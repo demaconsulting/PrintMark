@@ -12,9 +12,26 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         The <see cref="Code"/> is a stable identifier (<c>PM</c> followed by four digits) that callers can match
 ///         on; the <see cref="Message"/> is human-readable text that may change between releases. Instances are
-///         immutable and safe to share between threads.
+///         immutable and safe to share between threads. The full list of codes, with what raises each and how to fix it,
+///         is the help card <c>errors/codes</c> (<c>PrintMarkHelp.Catalog.Find("errors/codes")</c>, or
+///         <c>printmark help errors/codes</c>).
 ///     </para>
 /// </remarks>
+/// <example>
+///     Group the diagnostics of a result by code.
+///     <code language="csharp">
+/// using System;
+/// using System.Linq;
+/// using DemaConsulting.PrintMark;
+///
+/// var sources = new[] { new MarkdownSource("a.md", "# A\n\nSee [x](missing.md).\n") };
+/// new PrintMarkCompiler().Compile(sources, out var result);
+/// foreach (var group in result.Diagnostics.GroupBy(d => d.Code))
+/// {
+///     Console.WriteLine($"{group.Key}: {group.Count()} (first at {group.First().Source}:{group.First().Line})");
+/// }
+/// </code>
+/// </example>
 /// <param name="Severity">How serious the diagnostic is.</param>
 /// <param name="Code">Stable identifier of the kind of diagnostic, for example <c>PM0001</c>. Never empty.</param>
 /// <param name="Message">Human-readable description of the problem and of the fallback that was applied.</param>

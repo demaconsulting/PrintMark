@@ -96,7 +96,8 @@ exists. A part joins a run with its `run` key, and the printed numbers are also 
 ## Layers of a theme
 
 The page style is the built-in theme, then each project theme file (after the themes it extends, up to
-{{maxExtendsDepth}} levels), then the host's theme files, then `heading-numbers`, then `overrides`, then the host's
+{{maxExtendsDepth}} levels), then the host's theme files and the themes that the host gives as text, then
+`heading-numbers`, then `overrides`, then the host's
 options for page size, justification, and numbering.
 
 ## Strict and the YAML subset

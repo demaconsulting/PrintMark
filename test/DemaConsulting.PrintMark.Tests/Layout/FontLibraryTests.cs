@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
 
@@ -377,6 +378,64 @@ public class FontLibraryTests
     }
 
     /// <summary>
+    ///     Proves the order in which a custom family that has only some of its faces gives the nearest face: an italic face
+    ///     that is missing gives the upright face of the same weight, then the regular weight of the same slant, then the
+    ///     regular face, and an upright face is never replaced by an italic one.
+    /// </summary>
+    /// <param name="supplied">The faces that the family has: R (regular), B (bold), I (italic), BI (bold italic).</param>
+    /// <param name="bold">Whether the bold face is asked for.</param>
+    /// <param name="italic">Whether the italic face is asked for.</param>
+    /// <param name="expected">The face of the family that must be given.</param>
+    [Theory]
+    [InlineData("R,I", true, false, "R")]
+    [InlineData("R,I", true, true, "I")]
+    [InlineData("R,B", false, true, "R")]
+    [InlineData("R,B", true, true, "B")]
+    [InlineData("R,BI", true, false, "R")]
+    [InlineData("R,BI", false, true, "R")]
+    [InlineData("R,BI", true, true, "BI")]
+    [InlineData("R,B,I", true, true, "B")]
+    [InlineData("R,I,BI", true, false, "R")]
+    [InlineData("R,B,BI", false, true, "R")]
+    [InlineData("R", true, true, "R")]
+    public void FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder(string supplied, bool bold, bool italic, string expected)
+    {
+        // Arrange: one font file for each face that the family has (every file is a separate font instance)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var files = new Dictionary<string, string?> { ["R"] = null, ["B"] = null, ["I"] = null, ["BI"] = null };
+        foreach (var face in supplied.Split(','))
+        {
+            files[face] = $"{face}.ttf";
+            File.WriteAllBytes(Path.Join(scratch.Path, files[face]!), LiberationSansBytes());
+        }
+
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+        var custom = CustomFonts.Load([new FontSpec("Partial", files["R"]!, files["B"], files["I"], files["BI"])], scope, diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+        var exact = new Dictionary<string, PdfEmbeddedFont>
+        {
+            ["R"] = library.Resolve("Partial", false, false).Font,
+            ["B"] = library.Resolve("Partial", true, false).Font,
+            ["I"] = library.Resolve("Partial", false, true).Font,
+            ["BI"] = library.Resolve("Partial", true, true).Font
+        };
+
+        // Act
+        var given = library.Resolve("Partial", bold, italic);
+
+        // Assert: the face that was asked for (with its weight and slant) wraps the font of the expected face
+        Assert.Empty(diagnostics);
+        Assert.Equal(bold, given.Bold);
+        Assert.Equal(italic, given.Italic);
+        Assert.Same(exact[expected], given.Font);
+
+        // The faces that the family has are separate fonts, so the identity above tells them apart
+        var own = supplied.Split(',').Select(face => exact[face]).ToList();
+        Assert.Equal(own.Count, own.Distinct().Count());
+    }
+
+    /// <summary>
     ///     Proves that a face file that cannot be read, is not a font, or has a face missing is reported as an error with
     ///     its name, that the usable faces of the other families still load, and that a family without a regular face
     ///     is not defined.
@@ -568,6 +627,42 @@ public class FontLibraryTests
     }
 
     /// <summary>
+    ///     Proves that loading custom fonts with no file scope never throws: every face that the specifications name is
+    ///     reported as a PM0018 error saying that there is no file scope, the family is unusable, and text in it is drawn
+    ///     with the bundled sans-serif face.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont()
+    {
+        // Arrange: one family with two faces and one with a single face
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var custom = CustomFonts.Load(
+            [new FontSpec("Brand", "fonts/brand.ttf", "fonts/brand-bold.ttf", null, null), new FontSpec("Other", "other.otf", null, null, null)],
+            null,
+            diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+
+        // Assert: one error per face, naming the file and the reason
+        Assert.Equal(3, diagnostics.Count);
+        Assert.All(diagnostics, d =>
+        {
+            Assert.Equal((DiagnosticCodes.FontProblem, DiagnosticSeverity.Error), (d.Code, d.Severity));
+            Assert.Contains("no file scope", d.Message, StringComparison.Ordinal);
+            Assert.Equal(d.Source, d.Message.Split('\'')[1]);
+        });
+        Assert.Equal(["fonts/brand.ttf", "fonts/brand-bold.ttf", "other.otf"], diagnostics.Select(d => d.Source));
+
+        // Assert: the families are unusable and resolve to the bundled sans face, never an exception
+        Assert.Equal(0, custom.Count);
+        Assert.True(custom.IsUnusable("Brand"));
+        Assert.True(custom.IsUnusable("other"));
+        Assert.Equal("Liberation Sans", library.Resolve("Brand", false, false).Family);
+        Assert.Equal(("Liberation Sans", true), (library.Resolve("Other", true, false).Family, library.Resolve("Other", true, false).Bold));
+    }
+
+    /// <summary>
     ///     Proves that the list of bundled families cannot be changed by a caller: it is a read-only view, so the shared
     ///     names that validate and resolve families stay as they are.
     /// </summary>
@@ -641,5 +736,37 @@ public class FontLibraryTests
         Assert.Equal("x?y", standalone);
         Assert.Equal([0x2603, 0xFE0F], replaced);
         Assert.Equal([0x2713], substituted.Select(entry => entry.CodePoint));
+    }
+
+    /// <summary>
+    ///     Proves that the selector or joiner of a replaced symbol goes with that symbol also when the face has a glyph of
+    ///     its own for it (as a custom font may), and that the same characters after a character that was shown, or alone,
+    ///     are still judged by the glyphs of the face.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph()
+    {
+        // Arrange: a custom family whose font has glyphs for the zero-width joiner and non-joiner (the font of the bundled
+        // sans face, loaded as a custom font), so that the face can show both
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllBytes(Path.Join(scratch.Path, "joiners.ttf"), LiberationSansBytes());
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("Joiners", "joiners.ttf", null, null, null)], scope, []);
+        var face = new FontLibrary(kerning: false, custom).Resolve("Joiners", false, false);
+        var replaced = new List<int>();
+
+        // Act
+        var afterReplaced = FontLibrary.Substitute(face, "\u2603\u200D\u2603\u200C x", replaced);
+        var afterShown = FontLibrary.Substitute(face, "a\u200Db\u200C", replaced);
+        var standalone = FontLibrary.Substitute(face, "\u200D", replaced);
+
+        // Assert: the face can show both characters, the ones behind a replaced symbol are dropped without a report, and
+        // the ones behind a shown character or standing alone are kept because the face has a glyph for them
+        Assert.True(face.CanShow(0x200D));
+        Assert.True(face.CanShow(0x200C));
+        Assert.Equal("?? x", afterReplaced);
+        Assert.Equal("a\u200Db\u200C", afterShown);
+        Assert.Equal("\u200D", standalone);
+        Assert.Equal([0x2603, 0x2603], replaced);
     }
 }

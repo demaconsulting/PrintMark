@@ -20,7 +20,41 @@ namespace DemaConsulting.PrintMark;
 ///         same bytes on every run on the same .NET runtime. Two runtimes can compress the streams of the file
 ///         differently: the output is then equivalent (the same decoded content) but not necessarily byte-identical.
 ///     </para>
+///     <para>
+///         <b>Defaults and precedence.</b> Every option has a default that is documented on its property. Of the
+///         metadata options (<see cref="Title"/>, <see cref="Author"/>, <see cref="Subject"/>, <see cref="Keywords"/>,
+///         <see cref="Language"/>), a value that is set wins over the metadata of the front matter and of a project (with
+///         the overrides of <see cref="ProjectOverrides"/> on top of it); a value that is left unset follows it. Of the
+///         layout options, <see cref="PageSize"/>, <see cref="Justify"/>, and <see cref="NumberHeadings"/> are the highest
+///         level of the theme (above the built-in theme, theme files, and <see cref="Themes"/>), and are
+///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
+///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="ImageScope"/> and <see cref="Themes"/> apply
+///         to compilations without a project.
+///     </para>
 /// </remarks>
+/// <example>
+///     Options for a justified A4 document in British English with numbered headings and a fixed creation date, and a
+///     compiler that is shared by every compilation.
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.PrintMark;
+///
+/// var options = new CompileOptions
+/// {
+///     Title = "User Manual",
+///     Author = "DEMA Consulting",
+///     Keywords = ["manual", "pdf"],
+///     Language = "en-GB",
+///     PageSize = PageSize.A4,
+///     Justify = true,
+///     NumberHeadings = true,
+///     CreationDate = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero)
+/// };
+/// var compiler = new PrintMarkCompiler(options);
+/// var pdf = compiler.Compile([new MarkdownSource("manual.md", "# Introduction\n\nText.\n")], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} page(s)");
+/// </code>
+/// </example>
 public sealed class CompileOptions
 {
     /// <summary>
@@ -31,22 +65,34 @@ public sealed class CompileOptions
     /// <summary>
     ///     Gets the document title; shown by PDF readers, written to the metadata, and used in the running header.
     /// </summary>
-    /// <value>
-    ///     The title, or <see langword="null"/> (the default) to use the text of the first level-1 heading, then the
-    ///     name of the first source without its extension, then <c>Untitled</c>.
-    /// </value>
+    /// <remarks>
+    ///     The title, or <see langword="null"/> (the default) to use, in this order, the <c>title</c> of the metadata (the
+    ///     front matter of the sources, or the project metadata with <see cref="ProjectOverrides.Title"/> on top), the text
+    ///     of the first level-1 heading, the name of the first source without its extension, and <c>Untitled</c>. A title
+    ///     that is set wins over all of them, and is trimmed. A title that is empty or white space is rejected when the
+    ///     compiler is created (<see cref="ArgumentException"/>).
+    /// </remarks>
     public string? Title { get; init; }
 
     /// <summary>
     ///     Gets the author of the document, written to the metadata.
     /// </summary>
-    /// <value>The author, or <see langword="null"/> (the default) to record none.</value>
+    /// <remarks>
+    ///     The author, or <see langword="null"/> (the default) to use the <c>author</c> of the metadata (the front matter, or
+    ///     the project metadata with <see cref="ProjectOverrides.Author"/> on top) and record none when there is none. An
+    ///     author that is set wins over the metadata, for the PDF information only: the signatory blocks of a project still
+    ///     read the <c>author</c> list of the metadata.
+    /// </remarks>
     public string? Author { get; init; }
 
     /// <summary>
     ///     Gets the subject of the document, written to the metadata.
     /// </summary>
-    /// <value>The subject, or <see langword="null"/> (the default) to record none.</value>
+    /// <remarks>
+    ///     The subject, or <see langword="null"/> (the default) to use the <c>subject</c> of the metadata, else its
+    ///     <c>description</c> (the front matter or the project metadata), and record none when there is none. A subject
+    ///     that is set wins over the metadata.
+    /// </remarks>
     public string? Subject { get; init; }
 
     /// <summary>
@@ -72,11 +118,11 @@ public sealed class CompileOptions
     /// <summary>
     ///     Gets the keywords of the document, written to the metadata.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default.
     ///     The list must not be null and must not contain null entries; a compiler rejects null entries. A list that is
     ///     set, also an empty one, takes the place of the keywords of a project; leave it unset to use those.
-    /// </value>
+    /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
     public IReadOnlyList<string> Keywords
     {
@@ -97,11 +143,13 @@ public sealed class CompileOptions
     ///     Gets the natural language of the document as a language tag, written to the file so that screen readers
     ///     pronounce the text correctly.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     A tag such as <c>en-US</c> or <c>de</c>: letters, digits, and hyphens, starting with a language of two or three
     ///     letters. The default is <c>en-US</c>. A tag that is set, also <c>en-US</c>, takes the place of the language of a
-    ///     project; leave it unset to use that.
-    /// </value>
+    ///     project (its <c>language</c> metadata, or <c>lang</c>); leave it unset to use that. A value that is not a language
+    ///     tag is rejected when the compiler is created (<see cref="ArgumentException"/>), while one that comes from the
+    ///     metadata is reported as a diagnostic of the compilation instead.
+    /// </remarks>
     public string Language
     {
         get => _language!;
@@ -120,98 +168,140 @@ public sealed class CompileOptions
     /// <summary>
     ///     Gets the paper size of the pages.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     The paper size, or <see langword="null"/> (the default) to use the page size of the theme (US Letter in the
     ///     built-in theme). A size that is given counts above every theme file, so it is the highest level of the theme
     ///     precedence.
-    /// </value>
+    /// </remarks>
     public PageSize? PageSize { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether paragraphs are justified: stretched to the full text width, except the last
     ///     line of a paragraph.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> (the default) to follow the theme (ragged right in the built-in theme);
     ///     <see langword="true"/> or <see langword="false"/> overrides every theme file.
-    /// </value>
+    /// </remarks>
     public bool? Justify { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether headings are numbered by their place in the outline (1, 1.1, 1.2, 2, and so
     ///     on) and the number is printed as part of the heading.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> (the default) to follow the project and the theme (off in the built-in theme);
     ///     <see langword="true"/> or <see langword="false"/> overrides them.
-    /// </value>
+    /// </remarks>
     public bool? NumberHeadings { get; init; }
 
     /// <summary>
     ///     Gets the creation date to record in the PDF file.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     The date, or <see langword="null"/> (the default) to record no date, which keeps the output identical from run to
     ///     run. A caller that wants a date can pass a fixed one, for example from the <c>SOURCE_DATE_EPOCH</c>
     ///     environment variable. The date is stored to the whole second.
-    /// </value>
+    /// </remarks>
     public DateTimeOffset? CreationDate { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether the streams of the PDF file are compressed.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="true"/> by default, which gives the smallest file. Set to <see langword="false"/> to get a
-    ///     file that is identical on every .NET runtime, at the cost of a larger file.
-    /// </value>
+    ///     file that is identical on every .NET runtime (two runtimes can compress the same streams differently), at the
+    ///     cost of a larger file. With the same runtime the output is identical for identical input either way.
+    /// </remarks>
     public bool CompressStreams { get; init; } = true;
 
     /// <summary>
     ///     Gets the file scope through which the image files of the Markdown are read.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> by default: image files cannot be read (a figure whose picture is a file is then
     ///     replaced by text and reported), while diagrams written in the Markdown are still drawn. A file named in a
     ///     Markdown source is looked for relative to the folder of that source, as the source name is a path of the
     ///     scope. The caller owns the scope and must not dispose it before the compilation ends. A project brings its
-    ///     own scope and resource path, so this option applies to compilations without a project.
-    /// </value>
+    ///     own scope and resource path, so this option applies to compilations without a project. It is also the scope
+    ///     through which the font files and images that <see cref="Themes"/> name are read when the compilation has no
+    ///     scope of its own (the scope of the overload that writes a file takes precedence over it). When you create the
+    ///     scope with <c>Scope.Create</c>, every root must already be an existing folder, otherwise FileScope throws
+    ///     <c>PathException</c>; the scope may be shared by concurrent compilations but must not be disposed while they
+    ///     run.
+    /// </remarks>
     public DemaConsulting.FileScope.Scope? ImageScope { get; init; }
 
     /// <summary>
     ///     Gets the base address that links to files outside the document are made absolute with.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> by default: a relative link to a file that is not part of the document is written as
     ///     text and reported. With an absolute <c>http</c> or <c>https</c> address such as
     ///     <c>https://example.com/repo/blob/main/</c>, the path of the file relative to the folder of the project (the base
     ///     folder of the file scope without a project) is appended to it. A project can set the same with
     ///     <c>link-base-url</c>; this option wins. A compiler rejects a value that is not such an address.
-    /// </value>
+    /// </remarks>
     public string? LinkBaseUrl { get; init; }
 
     /// <summary>
     ///     Gets the PDF/A-3 level that the PDF file is identified with.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> (the default) to follow the project (<c>pdfa</c>, none when the project says nothing);
     ///     a value overrides the project. With a level other than <see cref="PdfALevel.None"/> the file records a creation and
     ///     modification date, taken from <see cref="CreationDate"/>, else from the <c>date</c> metadata of the project, else
     ///     1970-01-01 (reported as PM0033), and the finished file is checked with the PDF/A checker (findings are
     ///     reported as PM0034).
-    /// </value>
+    /// </remarks>
     public PdfALevel? PdfA { get; init; }
 
     /// <summary>
     ///     Gets a value indicating whether the Markdown sources are embedded in the PDF file as associated files.
     /// </summary>
-    /// <value>
+    /// <remarks>
     ///     <see langword="null"/> (the default) to follow the project (<c>attachments.sources</c>, off when the project says nothing);
     ///     <see langword="true"/> or <see langword="false"/> overrides it. Every source is embedded as UTF-8 text with the
     ///     relationship <c>Source</c> and the same fixed date as the PDF file, so the output stays reproducible. A source is
     ///     named by its path relative to the folder of the project file, or to the folder that all the sources share when
     ///     there is no project file (a source outside that folder keeps only its file name), so the names, and the file, do
     ///     not depend on the folder that the build runs in.
-    /// </value>
+    /// </remarks>
     public bool? AttachSources { get; init; }
+
+    /// <summary>
+    ///     The copied theme sources.
+    /// </summary>
+    private IReadOnlyList<ThemeSource> _themes = [];
+
+    /// <summary>
+    ///     Gets the themes, given as text, that style a compilation of Markdown sources.
+    /// </summary>
+    /// <remarks>
+    ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default,
+    ///     which gives the built-in theme. The list must not be null and must not contain null entries. The themes are
+    ///     layered in list order above the built-in theme, so a later theme wins over an earlier one for the keys they
+    ///     share and the keys that a theme does not mention survive. <see cref="PageSize"/>, <see cref="Justify"/>, and
+    ///     <see cref="NumberHeadings"/> still count above every theme. The fonts and images that a theme names are read
+    ///     through the scope that the compilation is given (the scope of the overload that writes a file), else through
+    ///     <see cref="ImageScope"/>; with neither, they cannot be read and are reported (PM0018, PM0019). A project
+    ///     compilation does not use this option: give the themes of a project to <see cref="ProjectOverrides.Themes"/>
+    ///     when it is loaded.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>
+    public IReadOnlyList<ThemeSource> Themes
+    {
+        get => _themes;
+        init
+        {
+            var copy = ReadOnlyCopy.Of(value);
+            if (copy.Any(theme => theme is null))
+            {
+                throw new ArgumentException("The themes must be a list without null entries.", nameof(value));
+            }
+
+            _themes = copy;
+        }
+    }
 }

@@ -4,16 +4,19 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 ### Verification Approach
 
-The unit is verified by unit tests in `PrintMarkCompilerTests.cs` and `PrintMarkCompilerProjectTests.cs` that use the
-public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`,
-`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF
-files back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification,
-and the embedded files). The stages behind the
-compiler (parser, theme, layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests
-that need a project write its files to a scratch folder and load it through a real trusted scope. Tests
-that touch the file system work in a scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is
-the one that the tests hand to the library, and delete what they create. Failures of the destination are provoked with
-real conditions, not mocks: a destination that is an existing folder, and a stream whose write throws.
+The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
+and `PrintMarkCompilerProjectTests.cs` that use the public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`,
+`MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility
+and PDF/A checks, and read the compiled PDF files back with PdfKit (page count, title, language, dates, media box, text,
+structure, links, the PDF/A identification, and the embedded files). `ApiExampleTests.cs` compiles every C# example of
+the API reference with Roslyn (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that
+the build copies next to the tests, and the project file of the library, which the test project copies as a `Content`
+link, as the source of the library description. The stages behind the compiler (parser, theme, layout, renderer) are
+documented dependencies and are used for real; nothing is mocked. Tests that need a project write its files to a scratch
+folder and load it through a real trusted scope. Tests that touch the file system work in a scratch folder of the Shared
+Package FileScope (`ScratchDirectory`), whose scope is the one that the tests hand to the library, and delete what they
+create. Failures of the destination are provoked with real conditions, not mocks: a destination that is an existing
+folder, and a stream whose write throws.
 
 ### Test Environment
 
@@ -92,6 +95,62 @@ the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
   formatting dropped), name of the first source without folder and extension, then `Untitled`.
+- `PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue`: null and empty names, a null text, and a
+  null base folder are rejected; empty text is accepted; value equality includes the base folder, also through a `with`
+  expression.
+- `PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen`: a byte order mark is honored and not part of
+  the text, the stream stays open and is at its end; a null stream, a write-only stream (naming `stream`), and a null or
+  empty name are rejected, and the `IOException` of a failing stream reaches the caller unchanged.
+- `PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder`: the name is the path as given, the text
+  is the file, the base folder is the folder of the file (empty for a file in the base folder of the scope); a path
+  outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is
+  an `ArgumentException` (a `PathException` of the file scope, as for a Markdown file), and null and empty
+  arguments are rejected.
+- `PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput`: a theme that sets A4 changes the media box for the byte, the
+  stream, and the file overload, with no file scope for the first two.
+- `PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions`: of two themes the later wins for a key
+  they share, a key that only the earlier names survives, reversing the list reverses the winner, and the page size,
+  justification, and heading numbers of the options win over both.
+- `PrintMarkCompiler_Compile_ThemeSource_InvalidText_ReportsPm0012AndSkipsTheLayer`: invalid YAML, a missing header, a
+  wrong version, a list root, an `extends` other than `default`, and empty, white-space, and comment-only text each give
+  one `PM0012` error with the name of the theme as the source, the themes around it still apply, the file is produced,
+  and the result is not a success; the empty text is called empty and a header problem names its line.
+- `PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource`: an unknown key is `PM0013` (Warning)
+  with the theme name and the line.
+- `PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope`: a font and a layer image in
+  the base folder are used through the scope of the call and through `ImageScope`, with no diagnostic; with another base
+  folder the same files are not found and are reported as `PM0018` and `PM0019`, and the text falls back to the bundled
+  font.
+- `PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems`: a scope whose roots exclude the
+  files, and a base folder that does not exist, give `PM0018` (Error) and `PM0019` with no exception, and the file is
+  written.
+- `PrintMarkCompiler_Compile_ThemeSource_WithoutScope_ReportsFontAndImageProblems`: the byte overload with a theme that
+  names a font and an image reports `PM0018` ("no file scope") and `PM0019`, uses the bundled font, and produces the
+  file.
+- `PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline`: a representative document (front matter,
+  headings, a paragraph with inline formatting and an external link, two lists, a table, and a code block) compiled with
+  a fixed creation date and no compression has the SHA-256 that the same document had at the base commit `8e314d2`, the
+  last commit before theme sources existed (the constant was produced from a worktree of that commit, not by the code
+  under test, and is changed only when the output of existing documents changes on purpose), the same length, one page,
+  no diagnostics, and a readable PDF file.
+- `PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes`: an empty list of themes and the default
+  options give the same bytes (fixed creation date, no compression), diagnostics, and page count.
+
+- `PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions`: the themes of the options do not change a project
+  compilation.
+- `PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull`: the list is empty by default and copied when
+  set, for the options and for the overrides; a null list and a null entry are rejected; the themes survive the merge of
+  the front matter into the options.
+
+#### API examples
+
+- `PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile`: the XML documentation file of the library (the
+  members and the `NamespaceDoc` classes of both public namespaces) and the library description of the project file are
+  read, and every C# example is compiled with Roslyn as a program of top-level statements against the assemblies of the
+  test host, with no namespace imported for the example. No example has a compile error; the namespace documentation of
+  each public namespace, a member of the help type, and the library description each have at least one example, and at
+  least thirty examples are found, so a rename or a lost link of the project file fails the test instead of passing with
+  nothing to check. A deliberately wrong example fails the test (checked once by hand when the test was written).
 
 #### Projects and options
 
@@ -132,6 +191,10 @@ the order of the stages is a failure.
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
   drawn with the scope and reported as not found without one.
+- `PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope`: the byte and the stream
+  overload, with `ImageScope` set, draw the picture beside the in-memory source and the image that an in-memory theme
+  names (two images, no diagnostic, the same bytes from both overloads) and leave the folder with exactly the files that
+  it had; without the scope the picture is `PM0024`, the theme image is `PM0019`, and nothing is drawn.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
 - `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a

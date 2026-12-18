@@ -230,10 +230,11 @@ sections:
             title: >-
               The Compiler shall take its options (title, author, subject, keywords, language, paper size,
               justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources,
-              the base address for links to other files, and the file scope for pictures) as an immutable object whose
+              the base address for links to other files, the file scope for pictures, and themes given as text) as an
+              immutable object whose
               defaults are no title, author, subject, keywords, or creation date, the language en-US, no choice of paper
               size, justification, heading numbers, PDF/A level, or attaching (so that the theme or the project
-              decides), and compressed streams.
+              decides), no themes given as text, and compressed streams.
             justification: |
               A caller must be able to rely on documented defaults, and an option that is not given must leave the
               decision to the theme or the project instead of overriding it.
@@ -248,6 +249,167 @@ sections:
             tests:
               - PrintMarkCompiler_CompileOptions_Keywords_AreCopiedWhenSet
               - PrintMarkCompiler_Constructor_Keywords_AreCopied
+
+          - id: PrintMark-Compiler-ThemeSource
+            title: >-
+              The Compiler shall accept a theme as a named source whose name is not null or empty and whose text is not
+              null (empty text is allowed and reported when it is applied), with a base folder for the resources of the
+              theme that is not null and is the base folder of the file scope by default, and compare theme sources by
+              value (name, text, and base folder).
+            justification: |
+              A name identifies the theme in diagnostics, so it must exist; a missing text or base folder is a
+              programming error that must surface to the caller, while empty text is a content problem that is reported
+              as a diagnostic like every other problem of a theme.
+            tests:
+              - PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue
+
+          - id: PrintMark-Compiler-ThemeSourceStream
+            title: >-
+              The Compiler shall read a theme source from a stream as UTF-8 text (honoring a byte order mark), leave the
+              stream open, reject a null or unreadable stream with an exception that names the stream, and let an
+              exception of the stream reach the caller unchanged.
+            justification: |
+              The caller owns the stream and may use it again; a stream that cannot be read or that fails is a problem
+              of the caller's environment, not of the theme.
+            tests:
+              - PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen
+
+          - id: PrintMark-Compiler-ThemeSourceFile
+            title: >-
+              The Compiler shall read a theme source from a file through a file scope as UTF-8 text with the path as
+              the name and the folder of the file as the base folder, and report a refused path, a malformed path, a
+              missing file, and a null argument with the standard exceptions of Markdown sources.
+            justification: |
+              A theme file is read only where the caller's file scope allows it, the base folder makes the fonts and
+              images beside the file work as they do for a theme file, and the exceptions stay the ones that callers
+              already handle for Markdown files.
+            children:
+              - PrintMark-Shared-FileScope-ReadFile
+              - PrintMark-Shared-FileScope-ErrorContract
+            tests:
+              - PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder
+
+          - id: PrintMark-Compiler-ThemeSourceOptions
+            title: >-
+              The Compiler shall take theme sources as a list in its options, apply them to a compilation of Markdown
+              sources through every overload, keep its own read-only copy of the list, and reject a null list or a null
+              entry.
+            justification: |
+              A host that generates documents has the theme in memory; a list that the caller changes afterwards must
+              not change the output of a compiler that is in use, and a null is a programming error that must surface
+              to the caller.
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
+              - PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull
+
+          - id: PrintMark-Compiler-ThemeSourceLayers
+            title: >-
+              The Compiler shall apply the theme sources of its options as theme layers in list order, above the
+              built-in theme and below the page size, justification, and heading number options.
+            justification: |
+              The order says which value wins when two themes name the same key, and the options of the call must stay
+              the highest level, so a caller can override one value of a shared theme for one document.
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
+              - PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions
+
+          - id: PrintMark-Compiler-ThemeSourceNoScope
+            title: >-
+              The Compiler shall apply a theme source that names no font file and no image file without a file scope,
+              through the overloads that return bytes or write a stream, and leave the files that a theme source names
+              to the rules of PrintMark-Compiler-ThemeSourceResources.
+            justification: |
+              A theme that is only text needs no file access, so a host that gives the compiler no scope still gets
+              the style; a theme that names a font or an image needs a file, and is handled by the resource rules
+              (a scope is needed, and its absence is a diagnostic).
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
+
+          - id: PrintMark-Compiler-ThemeSourceResources
+            title: >-
+              The Compiler shall look for the fonts and the images that a theme source names in its base folder
+              through the file scope of the compilation (the scope of the call, else the image scope of the options),
+              and report a file that is not found, that the scope refuses, or that cannot be read because there is no
+              file scope as a font problem (PM0018) or an image problem (PM0019), never as an exception, and still
+              produce the document.
+            justification: |
+              Every file that the library reads stays under the caller's policy, and a theme that names a resource
+              that is not there must not stop a build that can still produce a document.
+            children:
+              - PrintMark-Shared-FileScope-LinkPolicy
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope
+              - PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems
+              - PrintMarkCompiler_Compile_ThemeSource_WithoutScope_ReportsFontAndImageProblems
+
+          - id: PrintMark-Compiler-ThemeSourceProblems
+            title: >-
+              The Compiler shall report a theme source that is empty, is invalid YAML, lacks the header of this
+              version, is not a map of keys, or extends anything other than the built-in theme as an error (PM0012)
+              that names the theme (and the line where it is known), skip that layer while the other themes still
+              apply, report an unknown key as a warning that names the theme and the line, and still produce the
+              document.
+            justification: |
+              A theme is written by people or generated by code; every way in which one can be unusable must be named
+              with the name that the caller gave it, and one bad theme must not hide the effect of the others.
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_InvalidText_ReportsPm0012AndSkipsTheLayer
+              - PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource
+
+          - id: PrintMark-Compiler-ThemeSourceProjectIgnored
+            title: >-
+              The Compiler shall not use the theme sources of its options when it compiles a loaded project, whose
+              themes are layered when the project is loaded.
+            justification: |
+              The theme and the fonts of a project are loaded with it through its scope; a layer added at compile time
+              could not load fonts the same way. Ignoring the option, instead of rejecting it, lets one options object
+              serve both kinds of compilation.
+            tests:
+              - PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions
+
+          - id: PrintMark-Compiler-ThemeSourcesUnchanged
+            title: >-
+              The Compiler shall give the same bytes and the same diagnostics for options with an empty list of theme
+              sources as for options that do not mention it.
+            justification: |
+              A new input must not change the output of existing callers; documents are archived and compared byte by
+              byte.
+            tests:
+              - PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes
+
+          - id: PrintMark-Compiler-NoThemesBaselineOutput
+            title: >-
+              The Compiler shall give a document compiled without theme sources the same bytes, the same diagnostics,
+              and the same page count that it gave before theme sources were accepted.
+            justification: |
+              Documents are archived and compared byte by byte, so adding the option must not change a single byte of
+              the files of callers who never use it; the evidence is a fixed hash of a representative document taken
+              from the last commit before the option existed.
+            tests:
+              - PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline
+
+          - id: PrintMark-Compiler-ResourceReads
+            title: >-
+              The Compiler shall, for the overloads that return bytes or write a stream, write no file and read the
+              picture files of the Markdown, and the font files and images that theme sources name, only through the
+              file scope in the image scope option, and access no file when that option is not set.
+            justification: |
+              A caller that assesses file access and isolation must know exactly when a compilation that produces bytes
+              can read a file, and that the caller's scope is the only way it can.
+            tests:
+              - PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope
+
+          - id: PrintMark-Compiler-ApiExamples
+            title: >-
+              Every C# example in the XML documentation of the library, including the namespace documentation of both
+              public namespaces, and in the library description of the API reference shall compile against the public
+              API, using only the namespaces that the example itself imports.
+            justification: |
+              The XML documentation is the API reference that a reader copies from; an example that no longer compiles
+              after an API change would send the reader to the source code. Compiling every example with the compiler
+              platform in the tests makes such a change fail the build instead.
+            tests:
+              - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile
 
           - id: PrintMark-Compiler-OptionsApplied
             title: >-

@@ -5,9 +5,21 @@ namespace DemaConsulting.PrintMark;
 ///     result is usable without parsing message text.
 /// </summary>
 /// <remarks>
-///     The values are ordered from least to most serious, so a caller can compare severities directly.
-///     Only <see cref="Error"/> means that no usable output was produced.
+///     The values are ordered from least to most serious, so a caller can compare severities directly. Only
+///     <see cref="Error"/> makes <see cref="CompileResult.Success"/> false and stops a project from being compiled.
 /// </remarks>
+/// <example>
+///     Keep the warnings and errors of a result, and refuse a result that has an error.
+///     <code language="csharp">
+/// using System;
+/// using System.Linq;
+/// using DemaConsulting.PrintMark;
+///
+/// var pdf = new PrintMarkCompiler().Compile([new MarkdownSource("a.md", "# A\n\n&lt;div&gt;raw&lt;/div&gt;\n")], out var result);
+/// var notable = result.Diagnostics.Where(d => d.Severity >= DiagnosticSeverity.Warning).ToList();
+/// Console.WriteLine($"{notable.Count} notable of {result.Diagnostics.Count}, success: {result.Success}");
+/// </code>
+/// </example>
 public enum DiagnosticSeverity
 {
     /// <summary>
@@ -22,7 +34,9 @@ public enum DiagnosticSeverity
     Warning = 1,
 
     /// <summary>
-    ///     The compiler could not produce the output; no document was written.
+    ///     Something that was asked for could not be done. A project that has an error is not compiled (compiling it
+    ///     throws <see cref="InvalidOperationException"/>); a compilation of Markdown sources still returns the file,
+    ///     without the part that failed, and <see cref="CompileResult.Success"/> is false.
     /// </summary>
     Error = 2
 }

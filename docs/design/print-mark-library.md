@@ -12,7 +12,8 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
 - **Compiler (unit)**: the public entry point. It validates the sources and options, loads a project through the
   `Project` subsystem, runs the stages in order, collects their diagnostics, identifies the file as PDF/A and embeds
   attachments when asked, checks the finished file for accessibility problems, and delivers the PDF file. It also owns
-  the public supporting types (`MarkdownSource`, `CompileOptions`, `CompileResult`, `Diagnostic`, `DiagnosticSeverity`,
+  the public supporting types (`MarkdownSource`, `ThemeSource`, `CompileOptions`, `CompileResult`, `Diagnostic`,
+  `DiagnosticSeverity`,
   `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
@@ -41,12 +42,11 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   fields.
 
 The public types of the system are `PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`,
-`Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`, all described
-by *Compiler Design*, and `PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other type is
-internal, so that the model, theme, and the stages can evolve without an API
-commitment. Each source file of the system is described by the design document of the unit that owns it. Layout only
-reads the document model and the theme, and rendering only reads the layout, which is why those are plain immutable
-values.
+`ThemeSource`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`,
+all described by *Compiler Design*, and `PrintMarkHelp` and `HelpTags`, described by *PrintMarkHelp Design*. Every other
+type is internal, so that the model, theme, and the stages can evolve without an API commitment. Each source file of the
+system is described by the design document of the unit that owns it. Layout only reads the document model and the theme,
+and rendering only reads the layout, which is why those are plain immutable values.
 
 ## External Interfaces
 
@@ -65,13 +65,21 @@ values.
   non-null; `path` non-null and non-empty; a relative path is resolved against the base folder of the scope, and the
   link mode and roots of the scope decide whether the file may be read; I/O and access errors surface as the standard
   .NET exceptions.
+- **`ThemeSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null (empty text
+  is reported when the theme is applied); the `BaseFolder` property (default the base folder of the scope) is non-null.
+  **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
+  **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
+  the base folder to the folder of the file. A theme source is a theme file in memory: the fonts and images it names are
+  found in its base folder through the scope of the compilation.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
-  scope for pictures, and the base address for links, all optional.
+  scope for pictures, the base address for links, and the themes given as text (for compilations without a project),
+  all optional.
 - **`PrintMarkProject.Load(scope, path, overrides)`** and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
   method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope):
   the result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings
-  of the command line (title, author, metadata values, strict mode, output, and theme files) that win over the project.
+  of the command line (title, author, metadata values, strict mode, output, theme files, and themes given as text) that
+  win over the project.
 - **`Compile(project, ...)`** (inbound, method calls): the same three delivery forms as for sources, for a loaded
   project; the options that are set win over the metadata of the project.
 - **`CompileResult`** and **`Diagnostic`** (outbound, immutable records): the diagnostics have a severity, a stable code
@@ -92,11 +100,11 @@ values.
   empty signature fields is an error and the file then carries no PDF/A identification, because an empty field has no
   appearance.
 
-The result and value types of the API (`CompileResult`, `Diagnostic`, and `MarkdownSource`) are immutable, and
-`CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot change them
-afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same output (the
-compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees of FileScope,
-and the other public types make no further promise.
+The result and value types of the API (`CompileResult`, `Diagnostic`, `MarkdownSource`, and `ThemeSource`) are
+immutable, and `CompileOptions` and `ProjectOverrides` copy the lists that the caller gives them, so the caller cannot
+change them afterwards. One `PrintMarkCompiler` can be used from several threads at the same time and gives the same
+output (the compiler keeps no state between calls); the `Scope` that the caller supplies is governed by the guarantees
+of FileScope, and the other public types make no further promise.
 
 ## Dependencies
 
@@ -148,7 +156,8 @@ destination inside the document.
 4. **Parsing**: `MarkdownParser` parses each source with Markdig and converts the syntax tree to the document model
    (using the anchors and link targets of the `Navigation` subsystem), producing the blocks of all sources in order
    plus the diagnostics found.
-5. **Theme selection**: `ThemeLayers` layers the built-in theme, the themes of the project, and the overrides of the
+5. **Theme selection**: `ThemeLayers` layers the built-in theme, the themes of the project, the themes that the caller
+   supplied as text, and the overrides of the
    caller, and `ThemeBinder` types the result as a `Theme` for the requested `PageSize`.
 6. **Layout**: `Paginator` lays the document out with the theme, the page templates, and the document title:
    `BlockLayouter` turns the blocks into rows of lines measured with the fonts (tables, figures, code with highlighted

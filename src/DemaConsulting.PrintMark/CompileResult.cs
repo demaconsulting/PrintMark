@@ -9,6 +9,20 @@ namespace DemaConsulting.PrintMark;
 ///     <see cref="Diagnostic.Severity"/>. The result is immutable and safe to share between threads: it keeps its own
 ///     read-only copy of the diagnostics, so the list that was passed in can be changed afterwards without effect.
 /// </remarks>
+/// <example>
+///     Print the page count and stop on an error.
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.PrintMark;
+///
+/// var pdf = new PrintMarkCompiler().Compile([new MarkdownSource("a.md", "# A")], out CompileResult result);
+/// Console.WriteLine($"{result.PageCount} page(s), success: {result.Success}, {result.Diagnostics.Count} diagnostics");
+/// if (!result.Success)
+/// {
+///     throw new InvalidOperationException("The document has errors.");
+/// }
+/// </code>
+/// </example>
 /// <param name="Diagnostics">
 ///     The problems and notes found, in the order of the stages that found them (parsing, layout, rendering). Must not
 ///     be null or contain null; empty when the document compiled without anything to report.
@@ -32,7 +46,7 @@ public sealed record CompileResult(IReadOnlyList<Diagnostic> Diagnostics, int Pa
     /// <summary>
     ///     Gets the problems and notes found, in the order of the stages that found them.
     /// </summary>
-    /// <value>A read-only copy of the list given when the result was created; never null, empty when there is nothing to report.</value>
+    /// <remarks>A read-only copy of the list given when the result was created; never null, empty when there is nothing to report.</remarks>
     public IReadOnlyList<Diagnostic> Diagnostics
     {
         get => _diagnostics;
@@ -42,7 +56,7 @@ public sealed record CompileResult(IReadOnlyList<Diagnostic> Diagnostics, int Pa
     /// <summary>
     ///     Gets the number of pages of the PDF file.
     /// </summary>
-    /// <value>The number of pages; at least 1.</value>
+    /// <remarks>The number of pages; at least 1.</remarks>
     public int PageCount
     {
         get => _pageCount;
@@ -53,7 +67,7 @@ public sealed record CompileResult(IReadOnlyList<Diagnostic> Diagnostics, int Pa
     ///     Gets a value indicating whether the compilation produced no diagnostic of severity
     ///     <see cref="DiagnosticSeverity.Error"/>.
     /// </summary>
-    /// <value><see langword="true"/> when there is no error; warnings and notes do not make a compilation fail.</value>
+    /// <remarks><see langword="true"/> when there is no error; warnings and notes do not make a compilation fail.</remarks>
     public bool Success => Diagnostics.All(diagnostic => diagnostic.Severity != DiagnosticSeverity.Error);
 
     /// <summary>

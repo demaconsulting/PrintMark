@@ -10,6 +10,7 @@ every file through), create a `PrintMarkCompiler` with the options you want, and
 sources, the scope, and the PDF file to write:
 
 ```csharp
+using System;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
 
@@ -45,6 +46,8 @@ every file that the project names, through the scope, and collects the diagnosti
 which are never thrown:
 
 ```csharp
+using System;
+using System.Collections.Generic;
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
 
@@ -75,7 +78,8 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), and `ThemeFiles`. The project also offers
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, and `Themes` (themes given as
+text, see *Style a Document from Text*). The project also offers
 `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
@@ -84,6 +88,38 @@ The diagnostics of loading are part of the `CompileResult` of a project, followe
 strict project (`strict: true`, or `ProjectOverrides.Strict`) the warnings of loading are already errors, and so are an
 unresolved link (`PM0006`) or anchor (`PM0028`) in its Markdown files. Compiling Markdown sources without a project has
 no strict switch: read the severity of each diagnostic and treat the warnings that you do not accept as errors.
+
+### Signers and Revisions from Code
+
+Signatory blocks and revision histories are parts of a project (`kind: signatories` and `kind: revisions`), and their
+contents come from the metadata: the signers from the lists `author`, `reviewer`, and `approver`, and the revisions from
+the list `revisions`. The part layout is in the help cards `signatures` and `revisions`. A host that generates the
+document supplies the people through the metadata of the project, so either write them into the project file, or
+change them when the project is loaded with `ProjectOverrides.Meta`, whose dotted paths address an item of a list that
+the metadata holds (`approver.0.name` is the name of the first approver) and add one when the index is one past the end
+of the list:
+
+```csharp
+using System.Collections.Generic;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+
+var overrides = new ProjectOverrides
+{
+    Meta = new Dictionary<string, string>
+    {
+        ["approver.0.name"] = "Sam Reed",
+        ["approver.0.role"] = "Manager",
+    },
+};
+PrintMarkProject project = PrintMarkProject.Load(scope, "release/printmark.yaml", overrides);
+CompileResult result = new PrintMarkCompiler().Compile(project, scope);
+```
+
+`Title` and `Author` of the overrides replace the scalar `title` and `author` (an `author` list too), and they apply
+after `Meta`.
 
 ## Choose What the Library May Touch
 
@@ -94,7 +130,8 @@ directory of the process. The scope holds three choices, which govern every file
   `Scope.Trusted(folder)` takes a folder that you name);
 - the **link mode**: `LinkMode.Follow` (links are followed wherever they lead), `LinkMode.Within` (a link is followed
   only when its target is inside a root), or `LinkMode.Block` (every link is refused);
-- the **roots**, the folders that files must be in for `Within` and `Block`.
+- the **roots**, the folders that files must be in for `Within` and `Block`; each root must already exist, otherwise
+  creating the scope throws a `PathException`.
 
 ```csharp
 using DemaConsulting.FileScope;
@@ -117,6 +154,8 @@ A `MarkdownSource` is a name and a text, so Markdown that you build or download 
 with an `out` parameter returns the bytes of the PDF file, and a third overload writes to a stream:
 
 ```csharp
+using System;
+using System.IO;
 using DemaConsulting.PrintMark;
 
 var sources = new[]
@@ -136,9 +175,84 @@ compiler.Compile(sources, stream);
 ```
 
 The sources are compiled as one document in the order of the list, and each source needs a distinct name. The overloads
-that take a stream or return bytes touch no file, so they need no scope. A figure whose picture is a file needs one:
-set `CompileOptions.ImageScope` to read pictures through your scope, while diagrams that are written in the Markdown are
-drawn without one.
+that take a stream or return bytes write no file. They read a file only through the scope in `CompileOptions.ImageScope`
+(the pictures that the Markdown names, and the fonts and images that the `Themes` name), so they need no scope for text
+and diagrams: with `ImageScope` left at its default of none they access no file at all, and a figure whose picture is a
+file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are drawn. To read the
+pictures beside your Markdown files, set the option to your scope:
+
+```csharp
+using System.IO;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+
+// The picture of ![Pipeline](pic.png) in docs/guide.md is read from docs/pic.png through the scope
+using var stream = new MemoryStream();
+compiler.Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], stream);
+```
+
+## Style a Document from Text
+
+A theme is YAML, and a host that generates its documents often has it in memory. A `ThemeSource` is a theme file held
+as a name and a text (the YAML of a theme file, which starts with `printmark-theme: 1`). The name is the `Source` of
+every diagnostic of the theme. The text can come from a string, a stream, or a file:
+
+```csharp
+using System;
+using System.IO;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+using Stream themeStream = File.OpenRead("brand.theme.yaml");
+
+var brand = new ThemeSource("brand-theme", """
+    printmark-theme: 1
+    page-templates:
+      default:
+        size: a4
+    """);
+ThemeSource fromStream = ThemeSource.FromStream("stream-theme", themeStream);
+ThemeSource fromFile = ThemeSource.FromFile(scope, "themes/brand.theme.yaml");
+
+// Plain Markdown: the themes are layered in list order above the built-in theme
+var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [brand, fromStream, fromFile] });
+byte[] pdf = compiler.Compile([new MarkdownSource("guide.md", "# Guide")], out CompileResult result);
+
+// A project: the same themes, in the overrides that the project is loaded with
+PrintMarkProject project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [brand] });
+```
+
+The two lists differ because the theme and the fonts of a project are loaded with the project. `CompileOptions.Themes`
+is for a compilation of Markdown sources and is not used when a project is compiled; `ProjectOverrides.Themes` is for a
+project. A theme source follows the rules of a theme file:
+
+- **Order.** A later theme wins over an earlier one for the keys they share, and the keys that a theme does not mention
+  survive. For plain Markdown the order is the built-in theme, then the themes in list order, then `PageSize`,
+  `Justify`, and `NumberHeadings` of the options. For a project it is the built-in theme, the theme files of the
+  project, the `ThemeFiles` and then the `Themes` of the overrides, the heading numbering, the `overrides` key of the
+  project file, then the options. This order is fixed: a `ThemeSource` (also one made with `ThemeSource.FromFile`)
+  always comes after the theme files of the project and the `ThemeFiles` of the overrides, so it cannot be placed
+  between two of them. Among the `Themes` themselves, and for plain Markdown, the list order decides.
+- **Resources.** The fonts and the images of the page templates that a theme names are looked for in its `BaseFolder`
+  (`new ThemeSource(name, text) { BaseFolder = "assets" }`; the base folder of the scope by default, and the folder of
+  the file for `FromFile`), then on the resource path of a project. Every read goes through the scope of the
+  compilation: the scope of the `Compile(sources, scope, path)` call, else `CompileOptions.ImageScope`, and for a
+  project the scope that it was loaded with. A file that the scope refuses or that is not found is reported as `PM0018`
+  (font) or `PM0019` (image), and the document is still produced. With no scope at all a font or an image file cannot
+  be read, which is reported the same way.
+- **Problems.** A theme that is invalid YAML, lacks the header, is not a map, is empty, or extends anything but
+  `default` is a `PM0012` error that names the theme; that theme is skipped and the others still apply. An unknown key
+  is a warning with the line. In a project an error makes `HasErrors` true. To use a theme that extends another file,
+  give that file in `ProjectOverrides.ThemeFiles`.
+- **Attachments.** A project that sets `attachments.project-files` embeds its theme files by path, so a theme source,
+  which has no path, is not embedded.
+
+A project given as text is not offered: the project is tied to its folder (the output name, the link root, and the files
+that it names). A host that builds a project from generated YAML writes it into the folder of its scope.
 
 ## Compile Options
 
@@ -157,7 +271,8 @@ readable document:
 | `NumberHeadings` | the project and theme (off) | `true` or `false` overrides them |
 | `CreationDate` | none | Creation date to record; none keeps the output identical |
 | `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
-| `ImageScope` | none | The scope that picture files of the Markdown are read through |
+| `ImageScope` | none | The scope for picture files, and for fonts and images of `Themes` |
+| `Themes` | empty | Themes given as text, layered above the built-in theme; plain Markdown only |
 | `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
@@ -188,6 +303,13 @@ PrintMark cannot render are replaced by readable text and reported as diagnostic
 Misuse of the API is a programming error and throws before anything is written:
 
 ```csharp
+using System;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var scope = Scope.Trusted();
+var compiler = new PrintMarkCompiler();
+
 try
 {
     compiler.Compile([], scope, "guide.pdf");
@@ -225,6 +347,7 @@ areas `markdown`, `project`, and `theme`, and the scopes `authoring`, `design`, 
 host shows the cards that fit it by filtering on tags:
 
 ```csharp
+using System;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Loading;
 using DemaConsulting.PrintMark.Help;
@@ -244,6 +367,19 @@ HelpCatalog both = HelpCatalog.Create(builder => PrintMarkHelp.Configure(builder
 A card of yours may extend a library card with an overlay (`extends: project`), as the `printmark` tool does to add its
 command line. The complete examples in the cards are compiled by the tests of the library, so what the cards show is
 what the compiler accepts.
+
+`HelpSource.FromAssembly` reads the cards that your own project embeds, which needs two things. Your project must
+reference the `DemaConsulting.HelpCards` package directly: its MSBuild targets embed the `Help` folder of a project that
+has the reference itself, and the reference that you reach through `DemaConsulting.PrintMark` embeds nothing, so your
+assembly would hold no cards. The source also needs a name: put a `_source.md` file with a `name:` line
+(`name: my-host`) in the `Help` folder, or call `.WithName("my-host")` on the source; a source without a name makes
+`HelpCatalog.Create` fail. Cards that you hold in memory need neither: `HelpSource.FromFiles` takes a dictionary of file
+names and texts (including `_source.md`).
+
+The cards are the authoritative reference for the theme keys, the Markdown extensions, the project schema, the metadata
+keys, and the diagnostic codes, so look a topic up there instead of guessing: `catalog.Find("project")`,
+`catalog.Search(...)`, and `catalog.Render(card)` read them from code, and `printmark help`, `printmark help <topic>`
+(for example `printmark help errors/codes`), and `printmark help --search <words>` print the same cards.
 
 ## Thread Safety
 

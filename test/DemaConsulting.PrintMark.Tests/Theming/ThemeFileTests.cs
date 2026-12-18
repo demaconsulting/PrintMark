@@ -15,16 +15,29 @@ namespace DemaConsulting.PrintMark.Tests.Theming;
 ///     text) they exercise <c>ThemeBinder</c> (typing the merged tree), <c>FontLibrary</c> and <c>Paginator</c> (the theme
 ///     applied in a layout), and <c>FieldTemplate</c> (fields in templates). They are integration tests of the theme
 ///     pipeline, not unit tests of <c>ThemeLayers</c>: the unit requirements of <c>ThemeLayers</c> cite only the
-///     <c>ThemeLayersTests</c> file, and this file is reviewed with the Theming subsystem.
+///     <c>ThemeLayersTests</c> file, and this file is reviewed with the Theming subsystem. The dependency on the Layout
+///     subsystem is documented and justified in the Interfaces section of the Theming design (test-only dependency).
 /// </remarks>
 public class ThemeFileTests
 {
+    /// <summary>
+    ///     Reads theme text through the layering, with the header added, as a layer of the test file <c>test.yaml</c>.
+    /// </summary>
+    /// <param name="yaml">The theme text below the header line.</param>
+    /// <param name="diagnostics">Receives the problems, or <see langword="null"/> to collect them and throw when the text is unusable.</param>
+    /// <returns>The layer.</returns>
     private static YamlMap Text(string yaml, List<Diagnostic>? diagnostics = null)
     {
         diagnostics ??= [];
         return ThemeLayers.FromText("printmark-theme: 1\n" + yaml, "test.yaml", diagnostics) ?? throw new InvalidOperationException(string.Join("; ", diagnostics.Select(d => d.Message)));
     }
 
+    /// <summary>
+    ///     Binds the built-in theme with the given layers above it into a typed theme.
+    /// </summary>
+    /// <param name="diagnostics">Receives the problems of binding.</param>
+    /// <param name="layers">The layers, lowest first; a null layer is skipped.</param>
+    /// <returns>The typed theme.</returns>
     private static Theme Bind(List<Diagnostic> diagnostics, params YamlMap?[] layers) =>
         ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers]), diagnostics);
 
@@ -33,7 +46,7 @@ public class ThemeFileTests
     ///     the same positions, baselines, and texts on every page (the golden test for step-1 output).
     /// </summary>
     [Fact]
-    public void ThemeFile_BuiltIn_LayoutEqualsStepOneLayout()
+    public void ThemingSubsystem_BuiltIn_LayoutEqualsStepOneLayout()
     {
         // Arrange
         var blocks = new List<Block> { LayoutTestSupport.Head(1, "Title") };
@@ -66,7 +79,7 @@ public class ThemeFileTests
     ///     scalar counts only when given.
     /// </summary>
     [Fact]
-    public void ThemeFile_Precedence_FiveLevels_HaveGoldenValues()
+    public void ThemingSubsystem_Precedence_FiveLevels_HaveGoldenValues()
     {
         // Arrange: the same key (typography.justify) is written by every level
         var projectTheme = Text("typography: {justify: true}\n");
@@ -86,7 +99,7 @@ public class ThemeFileTests
     ///     Proves that the command-line scalars set the page size and heading numbers above every theme.
     /// </summary>
     [Fact]
-    public void ThemeFile_CommandLineScalars_SetPageSizeAndHeadingNumbers()
+    public void ThemingSubsystem_CommandLineScalars_SetPageSizeAndHeadingNumbers()
     {
         // Arrange
         var fileTheme = Text("page-templates:\n  default:\n    size: a5\nheading-numbers: {enabled: false}\n");
@@ -107,7 +120,7 @@ public class ThemeFileTests
     ///     Proves that <c>none</c> replaces an inherited node while other keys of the map are kept.
     /// </summary>
     [Fact]
-    public void ThemeFile_None_ReplacesInheritedNode()
+    public void ThemingSubsystem_None_ReplacesInheritedNode()
     {
         // Act
         var theme = Bind([], Text("page-templates:\n  default:\n    header: none\n    footer:\n      all: none\n"));
@@ -124,7 +137,7 @@ public class ThemeFileTests
     ///     a string, a list, or a map with a style.
     /// </summary>
     [Fact]
-    public void ThemeFile_SlotSet_BindsRowsAndFirstRules()
+    public void ThemingSubsystem_SlotSet_BindsRowsAndFirstRules()
     {
         // Arrange
         var yaml = """
@@ -162,7 +175,7 @@ public class ThemeFileTests
     ///     Proves that margins with a gutter and mirroring move the frame on verso pages while its width stays equal.
     /// </summary>
     [Fact]
-    public void Margins_Mirror_ShiftsFrameAndKeepsWidth()
+    public void ThemingSubsystem_Margins_Mirror_ShiftsFrameAndKeepsWidth()
     {
         // Arrange
         var margins = Bind([], Text("page-templates:\n  default:\n    margins: {top: 1in, bottom: 1in, left: 1in, right: 0.5in, gutter: 0.25in, mirror: true}\n")).Templates["default"];
@@ -183,7 +196,7 @@ public class ThemeFileTests
     ///     parent is PM0023.
     /// </summary>
     [Fact]
-    public void ThemeFile_Templates_Inherit()
+    public void ThemingSubsystem_Templates_Inherit()
     {
         // Arrange
         var diagnostics = new List<Diagnostic>();
@@ -205,7 +218,7 @@ public class ThemeFileTests
     ///     that no layer defines is an error with its file and line.
     /// </summary>
     [Fact]
-    public void ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell()
+    public void ThemingSubsystem_Spans_MergeAcrossLayersAndStyleAHeaderCell()
     {
         // Arrange
         var lower = Text("styles:\n  spans:\n    label: {bold: true, color: \"#102030\"}\n    old: {italic: true}\n");
@@ -240,7 +253,7 @@ public class ThemeFileTests
     ///     keys are PM0013 with a suggestion.
     /// </summary>
     [Fact]
-    public void ThemeFile_LaterAndUnknownKeys_AreWarnings()
+    public void ThemingSubsystem_LaterAndUnknownKeys_AreWarnings()
     {
         // Arrange
         var yaml = """
@@ -276,7 +289,7 @@ public class ThemeFileTests
     ///     Proves the late fields of a page and that a late field in a static context stays an error.
     /// </summary>
     [Fact]
-    public void FieldTemplate_LateFields_ExpandOnlyWithPageContext()
+    public void ThemingSubsystem_FieldTemplate_LateFields_ExpandOnlyWithPageContext()
     {
         // Arrange
         var identity = new PageIdentity(3, PageSide.Recto, "guide", 1, PageRole.Body, "main", 3, "3");

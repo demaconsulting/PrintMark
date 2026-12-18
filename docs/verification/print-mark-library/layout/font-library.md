@@ -60,6 +60,12 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol`: the word joiner and
   the zero-width no-break space vanish without a report, a selector after a replaced symbol goes with it, and the same
   selector standing alone is replaced by a question mark and reported.
+- `FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph`: with a custom family whose
+  font has glyphs for the zero-width joiner and non-joiner (the bundled sans font loaded as a custom font), the ones
+  behind a replaced symbol are dropped without a report (`?? x`), the ones behind a shown character and a joiner
+  standing alone are kept because the face can show them, and only the two symbols are reported. (The bundled fonts have
+  a glyph for U+200C and U+200D but none for U+FE0E and U+FE0F, so this case is the one where a selector or joiner of a
+  replaced symbol had survived.)
 - `FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone`: tabs, line feeds, and wide spaces
   survive and replacement works without a collection.
 - `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.
@@ -73,6 +79,12 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace`: a custom family loaded from the CFF test
   font replaces a bundled family of the same name (found ignoring case), a family with only a regular face gives it for
   bold and italic requests (each wrapped as asked), and an unrelated bundled family is unaffected.
+- `FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder` (eleven cases): families with a regular face
+  and some of bold, italic, and bold italic (each face is a separate font, so the identity of the font tells them
+  apart) give, for a face that is missing, the upright face of the same weight when an italic face was asked for (bold
+  italic with regular and bold gives bold), the regular weight of the same slant (bold italic with regular and italic
+  gives italic), and otherwise the regular face; an upright request never gives an italic face (bold with regular and
+  bold italic gives regular); a face that the family has is returned as asked.
 - `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads`: a file that is not a font, a file that does
   not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
   regular face keeps it and the families without one are not defined.
@@ -84,3 +96,6 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace`: a family of the theme whose only
   font file is not a font is resolved (by any case) to the bundled sans-serif face of the requested weight and slant,
   the diagnostic of the failed load is kept, and a family that nothing defines is still rejected.
+- `FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont`: loading two families with no file scope
+  reports one `PM0018` error per named face (three), each saying that there is no file scope and naming the file,
+  defines no family, and resolves both families to the bundled sans-serif face, with no exception.

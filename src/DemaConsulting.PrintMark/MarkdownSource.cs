@@ -72,6 +72,19 @@ public sealed record MarkdownSource
     ///     Thrown (as <see cref="FileNotFoundException"/> or another <see cref="IOException"/>) when the file cannot be
     ///     read; the caller decides how to report it.
     /// </exception>
+    /// <example>
+    ///     Read a Markdown file and compile it to bytes; a missing file or a path that the scope refuses throws.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var source = MarkdownSource.FromFile(scope, "guide.md");
+    /// var pdf = new PrintMarkCompiler().Compile([source], out var result);
+    /// Console.WriteLine($"{source.Name}: {pdf.Length} bytes, {result.PageCount} page(s)");
+    /// </code>
+    /// </example>
     public static MarkdownSource FromFile(Scope scope, string path)
     {
         // Validate first so that a null argument is reported against the right parameter name

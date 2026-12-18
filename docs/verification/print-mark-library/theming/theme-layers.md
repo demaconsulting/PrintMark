@@ -58,6 +58,13 @@ layer loses although no higher layer names it, is a failure.
   the header, with another version, or that is a list gives no tree and one error with the source.
 - `ThemeLayers_FromText_ExtendsOtherThanDefault_IsReportedAsError`: theme text that extends another file gives no tree
   and one `PM0012` error at the line of the `extends` key, and theme text that extends `default` is accepted.
+- `ThemeLayers_FromSource_Text_ReadsLikeFromTextAndReportsEmptyText`: a source has its keys without the header keys, an
+  `extends` other than `default` is the error of `FromText` at its line, text that holds only a comment gives no tree
+  and one `PM0012` error that names the source and says it is empty, and `FromText` itself stays silent about empty
+  text.
+- `ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope`: with a scope a font beside the base
+  folder, a font on the resource path, and an image that is nowhere are rewritten as for a theme file; without a scope
+  nothing is rewritten; `FromSources` gives one entry per source with null for the one that cannot be used.
 - `ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem`: a good file gives its keys, and a missing file, a file
   without the header, and a file with a null value give no tree and a problem.
 - `ThemeLayers_LoadFile_Extends_StartsFromTheParentTheme`: a file that extends `default` has the built-in values under

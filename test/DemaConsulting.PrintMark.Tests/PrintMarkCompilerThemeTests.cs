@@ -1,0 +1,610 @@
+using System.Security.Cryptography;
+using System.Text;
+using DemaConsulting.FileScope;
+
+namespace DemaConsulting.PrintMark.Tests;
+
+/// <summary>
+///     Unit tests for the Compiler unit's theme input: the <see cref="ThemeSource"/> record, and the
+///     <see cref="CompileOptions.Themes"/> and <see cref="ProjectOverrides.Themes"/> lists that carry it into a
+///     compilation of Markdown sources.
+/// </summary>
+public class PrintMarkCompilerThemeTests
+{
+    /// <summary>
+    ///     A theme that sets the paper size of the default page template to A4.
+    /// </summary>
+    private const string A4Theme = "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n";
+
+    /// <summary>
+    ///     The width of an A4 page in points.
+    /// </summary>
+    private const double A4Width = 595.28;
+
+    /// <summary>
+    ///     The width of a US Letter page in points.
+    /// </summary>
+    private const double LetterWidth = 612;
+
+    /// <summary>
+    ///     A theme that draws the image <c>logo.png</c> on every page.
+    /// </summary>
+    private const string LogoTheme = "printmark-theme: 1\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n";
+
+    /// <summary>
+    ///     A theme that defines the custom family <c>body</c> from <c>Body-Regular.ttf</c> and uses it for body text.
+    /// </summary>
+    private const string FontTheme = "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\n";
+
+    /// <summary>
+    ///     A stream whose capabilities and failures are chosen by the test.
+    /// </summary>
+    private sealed class TestStream(bool canRead, bool failOnRead) : Stream
+    {
+        public override bool CanRead => canRead;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+            // Nothing is buffered
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            failOnRead ? throw new IOException("The test stream failed.") : 0;
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            // The bytes are not needed
+        }
+    }
+
+    /// <summary>
+    ///     Writes a text file below a scratch folder, creating the folders.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path below it.</param>
+    /// <param name="text">The text.</param>
+    private static void WriteText(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>
+    ///     Writes the bundled Liberation Serif font as a custom font file, so that text drawn with it is recognizable.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path below it.</param>
+    private static void WriteSerifFont(ScratchDirectory scratch, string relative)
+    {
+        using var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!;
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var file = File.Create(path);
+        resource.CopyTo(file);
+    }
+
+    /// <summary>
+    ///     Writes a small PNG picture.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path below it.</param>
+    private static void WritePng(ScratchDirectory scratch, string relative)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, TestImages.Png(8, 8));
+    }
+
+    /// <summary>
+    ///     Compiles one Markdown text named <c>doc.md</c> to bytes.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="options">The options.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The readback of the PDF file.</returns>
+    private static PdfReadback Compile(string markdown, CompileOptions options, out CompileResult result) =>
+        PdfReadback.Open(new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out result));
+
+    /// <summary>
+    ///     Gets the width of the first page.
+    /// </summary>
+    /// <param name="pdf">The readback.</param>
+    /// <returns>The width in points.</returns>
+    private static double WidthOf(PdfReadback pdf) => pdf.Document.Pages[0].MediaBox.Width;
+
+    /// <summary>
+    ///     Proves that a theme source validates its arguments and compares by value, including the base folder.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue()
+    {
+        // Arrange / Act
+        var a = new ThemeSource("brand", A4Theme);
+        var b = new ThemeSource("brand", A4Theme);
+        var empty = new ThemeSource("empty", string.Empty);
+
+        // Assert: value equality, with the base folder part of it, and a default base folder of the scope itself
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, new ThemeSource("other", A4Theme));
+        Assert.NotEqual(a, new ThemeSource("brand", "printmark-theme: 1\n"));
+        Assert.Equal(string.Empty, a.BaseFolder);
+        Assert.Equal("assets", (a with { BaseFolder = "assets" }).BaseFolder);
+        Assert.NotEqual(a, a with { BaseFolder = "assets" });
+        Assert.Equal(a, a with { BaseFolder = string.Empty });
+
+        // Assert: empty text is allowed (it is reported when applied); the other arguments are validated
+        Assert.Equal(string.Empty, empty.Text);
+        Assert.Throws<ArgumentNullException>(() => new ThemeSource(null!, "x"));
+        Assert.Throws<ArgumentException>(() => new ThemeSource(string.Empty, "x"));
+        Assert.Throws<ArgumentNullException>(() => new ThemeSource("x", null!));
+        Assert.Throws<ArgumentNullException>(() => a with { BaseFolder = null! });
+    }
+
+    /// <summary>
+    ///     Proves that a theme is read from a stream as UTF-8, honoring a byte order mark, and that the stream is left
+    ///     open and unreadable arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen()
+    {
+        // Arrange: a UTF-8 text with a byte order mark and a non-ASCII character
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("printmark-theme: 1\n# caf\u00E9\n")).ToArray();
+        using var stream = new MemoryStream(bytes);
+
+        // Act
+        var source = ThemeSource.FromStream("brand", stream);
+
+        // Assert: the mark is not part of the text, the name is kept, the stream is open and at its end
+        Assert.Equal("brand", source.Name);
+        Assert.Equal("printmark-theme: 1\n# caf\u00E9\n", source.Text);
+        Assert.Equal(string.Empty, source.BaseFolder);
+        Assert.True(stream.CanRead);
+        Assert.Equal(bytes.Length, stream.Position);
+
+        // Assert: bad arguments, and the exception of a failing stream is not changed
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromStream(null!, stream));
+        Assert.Throws<ArgumentException>(() => ThemeSource.FromStream(string.Empty, stream));
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromStream("x", null!));
+        var writeOnly = Assert.Throws<ArgumentException>(() => ThemeSource.FromStream("x", new TestStream(false, false)));
+        Assert.Equal("stream", writeOnly.ParamName);
+        var failure = Assert.Throws<IOException>(() => ThemeSource.FromStream("x", new TestStream(true, true)));
+        Assert.Equal("The test stream failed.", failure.Message);
+    }
+
+    /// <summary>
+    ///     Proves that a theme is read from a file through the scope, with the folder of the file as the base folder, and
+    ///     that the scope's refusals, a missing file, and a malformed path reach the caller as the documented exceptions.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/brand/brand.yaml", A4Theme);
+        WriteText(scratch, "top.yaml", A4Theme);
+        using var scope = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["themes"] });
+
+        // Act
+        var nested = ThemeSource.FromFile(scope, "themes/brand/brand.yaml");
+        var top = ThemeSource.FromFile(scope, "top.yaml");
+
+        // Assert: the name is the path as given, the text is the file, the base folder is the folder of the file
+        Assert.Equal("themes/brand/brand.yaml", nested.Name);
+        Assert.Equal(A4Theme, nested.Text);
+        Assert.Equal("themes/brand", nested.BaseFolder);
+        Assert.Equal(string.Empty, top.BaseFolder);
+
+        // Assert: refusal, a missing file, a malformed path, and bad arguments
+        Assert.ThrowsAny<UnauthorizedAccessException>(() => ThemeSource.FromFile(narrow, "top.yaml"));
+        Assert.ThrowsAny<FileNotFoundException>(() => ThemeSource.FromFile(scope, "missing.yaml"));
+        var malformed = Assert.ThrowsAny<ArgumentException>(() => ThemeSource.FromFile(scope, "bad\0name.yaml"));
+        Assert.IsAssignableFrom<PathException>(malformed);
+        Assert.False(string.IsNullOrWhiteSpace(malformed.Message));
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(null!, "top.yaml"));
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(scope, null!));
+        Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scope, string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that an in-memory theme changes the output of a compilation through every overload, with no file scope
+    ///     needed for the byte and stream overloads.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [new ThemeSource("brand", A4Theme)] });
+        MarkdownSource[] sources = [new("doc.md", "# Hello")];
+        using var stream = new MemoryStream();
+
+        // Act
+        var bytes = compiler.Compile(sources, out var bytesResult);
+        compiler.Compile(sources, stream);
+        var fileResult = compiler.Compile(sources, scope, "out.pdf");
+        using var plain = Compile("# Hello", new CompileOptions(), out _);
+
+        // Assert: the three overloads agree and are A4 where the built-in theme is US Letter
+        using var fromBytes = PdfReadback.Open(bytes);
+        using var fromStream = PdfReadback.Open(stream.ToArray());
+        using var fromFile = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "out.pdf")));
+        Assert.Equal(LetterWidth, WidthOf(plain), 0.5);
+        Assert.All(new[] { fromBytes, fromStream, fromFile }, pdf => Assert.Equal(A4Width, WidthOf(pdf), 0.5));
+        Assert.Empty(bytesResult.Diagnostics);
+        Assert.Empty(fileResult.Diagnostics);
+        Assert.True(bytesResult.Success);
+    }
+
+    /// <summary>
+    ///     Proves the order of the layers of a plain compilation: a later theme wins over an earlier one, the keys that a
+    ///     later theme does not mention survive, and the page size, justification, and heading numbers of the options win
+    ///     over every theme.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions()
+    {
+        // Arrange: the first theme sets A4 and justification, the second sets Letter only
+        var first = new ThemeSource("first", "printmark-theme: 1\ntypography: {justify: true}\npage-templates:\n  default:\n    size: a4\n");
+        var second = new ThemeSource("second", "printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n");
+        var text = "# Title\n\n" + string.Join(' ', Enumerable.Range(0, 120).Select(i => "word" + (i % 17))) + "\n";
+
+        // Act
+        using var both = Compile(text, new CompileOptions { Themes = [first, second] }, out var bothResult);
+        using var reversed = Compile(text, new CompileOptions { Themes = [second, first] }, out _);
+        using var options = Compile(text, new CompileOptions { Themes = [first, second], PageSize = PageSize.A4, Justify = false, NumberHeadings = true }, out _);
+
+        // Assert: the later page size wins, and the justification of the earlier theme survives (Letter: right margin at 540)
+        Assert.Equal(LetterWidth, WidthOf(both), 0.5);
+        var body = both.Lines(0).Where(line => line.Top > 72 && line.Bottom < 720 && line.Text.StartsWith("word", StringComparison.Ordinal)).ToList();
+        Assert.True(body.Count > 2);
+        Assert.All(body.Take(body.Count - 1), line => Assert.Equal(540, line.Right, 1.5));
+        Assert.Empty(bothResult.Diagnostics);
+
+        // Assert: reversing the list reverses the winner
+        Assert.Equal(A4Width, WidthOf(reversed), 0.5);
+
+        // Assert: the options win over both themes (A4 page, ragged lines, numbered heading)
+        Assert.Equal(A4Width, WidthOf(options), 0.5);
+        var ragged = options.Lines(0).Where(line => line.Text.StartsWith("word", StringComparison.Ordinal)).ToList();
+        Assert.Contains(ragged.Take(ragged.Count - 1), line => line.Right < A4Width - 72 - 3);
+        Assert.Contains("1 Title", options.Text(0), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a theme that cannot be used is reported as PM0012 with the name of the theme, that the layer is
+    ///     skipped while the other themes still apply, and that the file is still produced.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_InvalidText_ReportsPm0012AndSkipsTheLayer()
+    {
+        // Arrange: the ways a theme text can be unusable
+        (string Name, string Text)[] bad =
+        [
+            ("invalid-yaml", "printmark-theme: 1\npage-templates: [unclosed\n"),
+            ("no-header", "page-templates:\n  default:\n    size: a4\n"),
+            ("wrong-version", "printmark-theme: 2\n"),
+            ("list-root", "- one\n- two\n"),
+            ("extends-other", "printmark-theme: 1\nextends: other.yaml\n"),
+            ("empty", string.Empty),
+            ("white-space", "  \n\t\n"),
+            ("comment-only", "# nothing but a comment\n")
+        ];
+
+        foreach (var (name, text) in bad)
+        {
+            // Act: the bad theme between two good ones, the second of which wins
+            var good = new ThemeSource("good", A4Theme);
+            using var pdf = Compile("# Hello", new CompileOptions { Themes = [good, new ThemeSource(name, text), new ThemeSource("last", "printmark-theme: 1\ntypography: {kerning: true}\n")] }, out var result);
+
+            // Assert: exactly one PM0012 error that names the theme, no exception, the good theme applied, the file produced
+            var problem = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem);
+            Assert.Equal(DiagnosticSeverity.Error, problem.Severity);
+            Assert.Equal(name, problem.Source);
+            Assert.False(result.Success, name);
+            Assert.Equal(A4Width, WidthOf(pdf), 0.5);
+            Assert.Equal(1, pdf.PageCount);
+        }
+
+        // Assert: the empty theme is described as empty, and the header problem knows its line
+        using var empty = Compile("x", new CompileOptions { Themes = [new ThemeSource("empty", " ")] }, out var emptyResult);
+        Assert.Contains("is empty", emptyResult.Diagnostics.Single(d => d.Code == DiagnosticCodes.ProjectFileProblem).Message, StringComparison.Ordinal);
+        using var header = Compile("x", new CompileOptions { Themes = [new ThemeSource("h", "# comment\nprintmark-theme: 3\n")] }, out var headerResult);
+        Assert.Equal(2, headerResult.Diagnostics.Single(d => d.Code == DiagnosticCodes.ProjectFileProblem).Line);
+    }
+
+    /// <summary>
+    ///     Proves that a key the theme reader does not know is reported as a warning that names the theme and the line.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource()
+    {
+        // Arrange
+        var theme = new ThemeSource("brand-theme", "printmark-theme: 1\nno-such-key: 1\n");
+
+        // Act
+        using var pdf = Compile("# Hello", new CompileOptions { Themes = [theme] }, out var result);
+
+        // Assert
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Equal("brand-theme", warning.Source);
+        Assert.Equal(2, warning.Line);
+        Assert.True(result.Success);
+        Assert.Equal(1, pdf.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves that the font and the image of a theme are looked for in its base folder through the scope, both with
+    ///     the scope of the compile call and with the image scope of the options, and only there.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope()
+    {
+        // Arrange: the font and the image are in the folder "assets"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteSerifFont(scratch, "assets/Body-Regular.ttf");
+        WritePng(scratch, "assets/logo.png");
+        using var scope = Scope.Trusted(scratch.Path);
+        MarkdownSource[] sources = [new("doc.md", "Custom font text.")];
+        ThemeSource Font(string folder) => new("fonts", FontTheme) { BaseFolder = folder };
+        ThemeSource Logo(string folder) => new("logo", LogoTheme) { BaseFolder = folder };
+
+        // Act: through the scope of the call, through the image scope of the options, and with the wrong base folder
+        var viaCall = new PrintMarkCompiler(new CompileOptions { Themes = [Font("assets"), Logo("assets")] }).Compile(sources, scope, "call.pdf");
+        var viaOptions = new PrintMarkCompiler(new CompileOptions { Themes = [Font("assets"), Logo("assets")], ImageScope = scope }).Compile(sources, out var optionsResult2);
+        var wrong = new PrintMarkCompiler(new CompileOptions { Themes = [Font(string.Empty), Logo(string.Empty)] }).Compile(sources, scope, "wrong.pdf");
+
+        // Assert: the custom font and the image are used with the right base folder, with no diagnostic
+        using var call = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "call.pdf")));
+        using var options = PdfReadback.Open(viaOptions);
+        Assert.Empty(viaCall.Diagnostics);
+        Assert.Empty(optionsResult2.Diagnostics);
+        foreach (var pdf in new[] { call, options })
+        {
+            Assert.Contains("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+            Assert.Contains("/Subtype /Image", pdf.Raw, StringComparison.Ordinal);
+        }
+
+        // Assert: from the base folder of the scope the files are not found, which is reported, and the text falls back
+        Assert.Contains(wrong.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("Body-Regular.ttf", StringComparison.Ordinal));
+        Assert.Contains(wrong.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem && d.Message.Contains("logo.png", StringComparison.Ordinal));
+        using var fallback = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "wrong.pdf")));
+        Assert.DoesNotContain("LiberationSerif", fallback.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a scope that refuses the files of a theme turns them into font and image problems, with no
+    ///     exception and with the document still produced, also when the base folder does not exist.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems()
+    {
+        // Arrange: the files exist, but only the folder "allowed" may be read
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteSerifFont(scratch, "denied/Body-Regular.ttf");
+        WritePng(scratch, "denied/logo.png");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "allowed"));
+        using var narrow = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["allowed"] });
+        MarkdownSource[] sources = [new("doc.md", "Custom font text.")];
+
+        // Act: the base folder is refused, and the base folder does not exist
+        var compiler = new PrintMarkCompiler(new CompileOptions
+        {
+            Themes = [new ThemeSource("denied", FontTheme + "page-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n") { BaseFolder = "denied" }]
+        });
+        var refused = compiler.Compile(sources, narrow, "allowed/out.pdf");
+        var absent = new PrintMarkCompiler(new CompileOptions { Themes = [new ThemeSource("absent", FontTheme + "page-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n") { BaseFolder = "no-such-folder" }] })
+            .Compile(sources, narrow, "allowed/absent.pdf");
+
+        // Assert: PM0018 for the font and PM0019 for the image, no exception, the files were written
+        foreach (var result in new[] { refused, absent })
+        {
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error);
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+            Assert.False(result.Success);
+        }
+
+        Assert.True(File.Exists(Path.Join(scratch.Path, "allowed", "out.pdf")));
+        Assert.True(File.Exists(Path.Join(scratch.Path, "allowed", "absent.pdf")));
+    }
+
+    /// <summary>
+    ///     Proves that a compilation with no file scope at all reports the font and the image that a theme names as
+    ///     problems instead of failing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ThemeSource_WithoutScope_ReportsFontAndImageProblems()
+    {
+        // Arrange: a theme that names a font file and a layer image, and no scope anywhere
+        var theme = new ThemeSource("assets-theme", FontTheme + "page-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+
+        // Act
+        using var pdf = Compile("Custom font text.", new CompileOptions { Themes = [theme] }, out var result);
+
+        // Assert: PM0018 (error, no file scope) and PM0019, the bundled font is used, and a file is produced
+        var font = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.Equal(DiagnosticSeverity.Error, font.Severity);
+        Assert.Contains("no file scope", font.Message, StringComparison.Ordinal);
+        Assert.Contains("Body-Regular.ttf", font.Message, StringComparison.Ordinal);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        Assert.False(result.Success);
+        Assert.Equal(1, pdf.PageCount);
+        Assert.Contains("LiberationSans", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     The Markdown of the document whose bytes are pinned by
+    ///     <see cref="PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline"/>: front
+    ///     matter, headings, a paragraph with inline formatting and an external link, a bulleted and a numbered list, a
+    ///     table, and a code block. The lines are joined with <c>\n</c> so that the text does not depend on the line
+    ///     endings of this file.
+    /// </summary>
+    private static readonly string BaselineMarkdown = string.Join(
+        "\n",
+        "---",
+        "title: Golden Document",
+        "author: Golden Author",
+        "---",
+        "",
+        "# Heading One",
+        "",
+        "A paragraph with *emphasis*, **strong text**, `inline code`, and a [link](https://example.com/page).",
+        "",
+        "## Heading Two",
+        "",
+        "- first item",
+        "- second item",
+        "",
+        "1. one",
+        "2. two",
+        "",
+        "| Name | Value |",
+        "|------|-------|",
+        "| a | 1 |",
+        "| b | 2 |",
+        "",
+        "```csharp",
+        "var x = 1;",
+        "```",
+        "");
+
+    /// <summary>
+    ///     The SHA-256 of the PDF file that <see cref="BaselineMarkdown"/> gave before theme sources existed.
+    /// </summary>
+    /// <remarks>
+    ///     This constant was NOT computed by the code under test. It was produced from the base commit <c>8e314d2</c> of
+    ///     the repository, the last commit before <see cref="ThemeSource"/> and <see cref="CompileOptions.Themes"/> were
+    ///     added: a detached git worktree of that commit was built outside the repository, a small console program
+    ///     compiled <see cref="BaselineMarkdown"/> there as the single source <c>doc.md</c> with the options
+    ///     <c>CreationDate = 2024-03-04T05:06:07Z</c> and <c>CompressStreams = false</c> (so that no runtime-dependent
+    ///     compressor output is involved), and the SHA-256 of the bytes was recorded (48,707 bytes, one page, no
+    ///     diagnostics). The same program on the feature code gave the same hash. The value may only be changed
+    ///     deliberately, in the same change that intentionally changes the output of existing documents, and with a
+    ///     justification.
+    /// </remarks>
+    private const string BaselineSha256 = "BAE6B36EB28790959314B1D12C4B5BF4803E7A2DDBE2E541976A837608AE0452";
+
+    /// <summary>
+    ///     Proves that a document without theme sources gives the same bytes as before theme sources existed, so that the
+    ///     existing PDF files of callers who never set the option are unchanged.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline()
+    {
+        // Arrange: the representative document, a fixed creation date, and no compression (runtime independent bytes)
+        var date = new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        var compiler = new PrintMarkCompiler(new CompileOptions { CreationDate = date, CompressStreams = false });
+
+        // Act
+        var bytes = compiler.Compile([new MarkdownSource("doc.md", BaselineMarkdown)], out var result);
+
+        // Assert: the bytes are those of the base commit, and nothing was reported
+        Assert.Equal(BaselineSha256, Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal(48707, bytes.Length);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(1, result.PageCount);
+        Assert.True(result.Success);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(1, pdf.PageCount);
+        Assert.Contains(pdf.Lines(0), line => line.Text.Contains("Heading One", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that an empty list of theme sources and the default options give the same bytes and the same
+    ///     diagnostics, so that the option has no effect until a theme is added.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes()
+    {
+        // Arrange: front matter, a table, and an HTML block so that several stages report something
+        var markdown = "---\ntitle: Same\n---\n\n# Heading\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<div>block</div>\n";
+        var date = new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
+
+        // Act
+        var defaults = new PrintMarkCompiler(new CompileOptions { CreationDate = date, CompressStreams = false })
+            .Compile([new MarkdownSource("doc.md", markdown)], out var defaultResult);
+        var empty = new PrintMarkCompiler(new CompileOptions { CreationDate = date, CompressStreams = false, Themes = [] })
+            .Compile([new MarkdownSource("doc.md", markdown)], out var emptyResult);
+
+        // Assert
+        Assert.Equal(defaults, empty);
+        Assert.Equal(defaultResult.Diagnostics, emptyResult.Diagnostics);
+        Assert.Equal(defaultResult.PageCount, emptyResult.PageCount);
+    }
+
+    /// <summary>
+    ///     Proves that the themes of the compile options are not used when a project is compiled, so that one options
+    ///     object can serve both kinds of compilation.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "a.md", "# Hello\n");
+        WriteText(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+
+        // Act
+        var bytes = new PrintMarkCompiler(new CompileOptions { Themes = [new ThemeSource("brand", A4Theme)] }).Compile(project, out var result);
+
+        // Assert: the page is US Letter, as the project says nothing else, and there is no diagnostic
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(LetterWidth, WidthOf(pdf), 0.5);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves the rules of the theme lists of the options and the overrides: empty by default, copied when set, null
+    ///     refused, and kept when the compiler derives the options of a compilation (front matter present).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull()
+    {
+        // Arrange
+        var theme = new ThemeSource("brand", A4Theme);
+        var list = new List<ThemeSource> { theme };
+
+        // Act
+        var options = new CompileOptions { Themes = list };
+        var overrides = new ProjectOverrides { Themes = list };
+        list.Add(new ThemeSource("later", A4Theme));
+
+        // Assert: defaults, copies
+        Assert.Empty(new CompileOptions().Themes);
+        Assert.Empty(new ProjectOverrides().Themes);
+        Assert.Equal([theme], options.Themes);
+        Assert.Equal([theme], overrides.Themes);
+
+        // Assert: null list and null entry are rejected by both
+        Assert.Throws<ArgumentNullException>(() => new CompileOptions { Themes = null! });
+        Assert.Throws<ArgumentNullException>(() => new ProjectOverrides { Themes = null! });
+        Assert.Throws<ArgumentException>(() => new CompileOptions { Themes = [theme, null!] });
+        Assert.Throws<ArgumentException>(() => new ProjectOverrides { Themes = [null!] });
+
+        // Assert: the themes survive the merge of the front matter into the options
+        using var pdf = Compile("---\ntitle: Front\nauthor: Someone\n---\n\n# Hello\n", new CompileOptions { Themes = [theme] }, out _);
+        Assert.Equal(A4Width, WidthOf(pdf), 0.5);
+    }
+}

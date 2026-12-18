@@ -27,9 +27,11 @@ The precedence of the layers, from the lowest to the highest, is fixed by the or
 
 1. the built-in `default` theme;
 2. the theme files of the project, in order, each with its `extends` chain first;
-3. the theme files of the command line, in order;
+3. the theme files of the command line, in order, and then the theme sources that the caller supplied as text, in order;
 4. the heading numbering of the project, and the `overrides` of the project;
 5. the command-line options for the page size, justification, and heading numbers, which count only when they are given.
+
+A compilation of Markdown sources has no project, so it passes the layers 1, 3 (the theme sources), and 5 only.
 
 The merge rules are: maps merge by key; a scalar or a list of a higher layer replaces the one below; the keyword `none`
 (a plain scalar) replaces whatever the lower layers have at that place; and the lists named `layers` (the page layers of
@@ -68,6 +70,20 @@ line of the key, instead of silently losing the inheritance.
 parent is loaded first and the tree of the file is merged over it, so the file changes only what it names. A theme that
 extends itself, themes that extend each other, and a chain that has reached `MaxExtendsDepth` files are errors
 (`ThemeCycle`, `PM0020`), and no tree is returned for the file that started the chain.
+
+##### ThemeLayers.FromSource(source, scope, resourcePaths, diagnostics) and FromSources(sources, scope, resourcePaths, diagnostics)
+
+`FromSource` reads a theme that the caller holds as a `ThemeSource` (see *Compiler Design*) and makes it a layer like a
+theme file that lies in the `BaseFolder` of the source. It calls `FromText` with the text and the name of the source, so
+the header, the shape, and the `extends` rules are those of `FromText` (which is not changed). `FromText` stays silent
+about text that holds nothing (empty, white space, or only comments: the YAML reader reads no node and has nothing to
+report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds
+a `ProjectFileProblem` (`PM0012`) error, "the theme '{name}' is empty", when the tree is missing and nothing was
+reported. With a scope the tree then goes through `ResolveResources` with the base folder of the source and the
+resource paths; without a scope (a compilation that has none) the paths stay as written and the later stages report
+the files that cannot be read (`CustomFonts.Load` with a null scope, and the `ImageLibrary` without a scope).
+`FromSources` applies `FromSource` to a list in order and returns one entry per source, null for a source that cannot be
+used, so the result can go to `Layer` as it is.
 
 ##### ThemeLayers.ResolveResources(tree, scope, folder, resourcePaths)
 
@@ -109,11 +125,11 @@ depth only when one is given, and names the project file as the source.
 
 Problems are added to the list that the caller passes, as errors of `ProjectFileProblem` (`PM0012`) for a path that is
 not valid or cannot be read, a file that is not found, a missing or wrong header, a value that is not a map, an
-`extends` that is not a path or, in theme text, is not `default`; and as `ThemeCycle` (`PM0020`) for a cycle or a chain
-that is too deep. A file that has a problem gives null so that the caller can go on with the other layers; the
-exceptions that file access can raise
-(`PathException`, `IOException`, `UnauthorizedAccessException`) are caught and become diagnostics. A call that checks
-whether a font or image exists never fails: access that is not allowed counts as not found.
+`extends` that is not a path or, in theme text, is not `default`, and text of a theme source that holds nothing; and as
+`ThemeCycle` (`PM0020`) for a cycle or a chain that is too deep. A file that has a problem gives null so that the caller
+can go on with the other layers; the exceptions that file access can raise (`PathException`, `IOException`,
+`UnauthorizedAccessException`) are caught and become diagnostics. A call that checks whether a font or image exists
+never fails: access that is not allowed counts as not found.
 
 #### Dependencies
 
@@ -122,11 +138,13 @@ whether a font or image exists never fails: access that is not allowed counts as
 - **BuiltInTheme**: `BuiltInThemeYaml.Text`, the lowest layer, and `BuiltInThemeYaml.Name`, the name `default`.
 - **FileScope** (Shared Package): the scope through which files are checked and read; see *FileScope Integration
   Design*.
-- **Compiler**: `Diagnostic`, `DiagnosticCodes`, and `PageSize`; see *Compiler Design*.
+- **Compiler**: `Diagnostic`, `DiagnosticCodes`, `PageSize`, and `ThemeSource`; see *Compiler Design*.
 
 #### Callers
 
 The project loader (`ProjectLoader`) builds levels 1 to 4 of the precedence for a project: the built-in layer, each
-theme file, the heading numbering, and the overrides (whose resource paths it resolves with `ResolveResources`); the
+theme file, the theme sources of the overrides, the heading numbering, and the overrides (whose resource paths it
+resolves with `ResolveResources`); the
 compiler adds level 5 from the options of the compilation and
-layers all of them. The binder calls `Merge` to resolve the inheritance of page templates.
+layers all of them. Without a project the compiler layers the built-in theme, the theme sources of its options
+(`FromSources`), and level 5. The binder calls `Merge` to resolve the inheritance of page templates.

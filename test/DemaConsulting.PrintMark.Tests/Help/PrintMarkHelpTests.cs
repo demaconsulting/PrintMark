@@ -335,6 +335,76 @@ public class PrintMarkHelpTests
     }
 
     /// <summary>
+    ///     Test that the hosting operations that the Help namespace documentation shows do what it says: the catalog lists the
+    ///     root cards in the order of the roots, finds a card by id (and returns null for an unknown id), searches by words
+    ///     and honors the maximum, renders a card as text, Markdown, and JSON, filters by tag, and merges with the cards of a
+    ///     host whose card links to the cards of the library by local id and by the qualified id of the source.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented()
+    {
+        // Arrange: the host source of the example (a card that links to the library by local id), and one that does not import
+        // the library and uses the name of the source in the link
+        var host = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: my-host\nschema: 2\n---\n",
+                ["publishing.md"] = "---\ntitle: Publishing\nsummary: How this host publishes documents.\n"
+                    + "tags:\n  - hosting\n---\nThe host compiles a project, see [[project]] and [[errors/codes]].\n"
+            },
+            "my-host").Imports(PrintMarkHelp.Source);
+        var qualified = HelpSource.FromFiles(
+            new Dictionary<string, string>
+            {
+                ["_source.md"] = "---\nname: other-host\nschema: 2\n---\n",
+                ["other.md"] = "---\ntitle: Other\nsummary: A card that names the source.\ntags:\n  - hosting\n---\n"
+                    + $"See [[{PrintMarkHelp.SourceName}:project|the project card]].\n"
+            },
+            "other-host");
+        var catalog = PrintMarkHelp.Catalog;
+
+        // Act: list, find, search, render, filter, and merge
+        var codes = catalog.Find("errors/codes");
+        var unknown = catalog.Find("no-such-card");
+        var hits = catalog.Search("signature block", new HelpSearchOptions { MaxResults = 3 });
+        var text = catalog.Render(codes!);
+        var markdown = catalog.Render(codes!, new HelpRenderOptions { Format = HelpFormat.Markdown });
+        var json = catalog.Render(codes!, new HelpRenderOptions { Format = HelpFormat.Json });
+        var view = catalog.Filter(includeTags: [HelpTags.Markdown], excludeTags: [HelpTags.Hosting]);
+        var merged = HelpCatalog.Create(builder => PrintMarkHelp.Configure(builder).AddSource(host));
+        var mergedQualified = HelpCatalog.Create(builder => PrintMarkHelp.Configure(builder).AddSource(qualified));
+
+        // Assert: the roots, the card by id, and the unknown id
+        Assert.Equal(PrintMarkHelp.RootIds, catalog.Roots.Select(root => root.Id));
+        Assert.Equal("errors/codes", codes!.Id);
+        Assert.Null(unknown);
+
+        // Assert: the search finds the card about signatures first, within the maximum, with the members the docs name
+        Assert.InRange(hits.Count, 1, 3);
+        Assert.Equal("signatures", hits[0].Id);
+        Assert.All(hits, hit => Assert.False(string.IsNullOrWhiteSpace(hit.Title) || string.IsNullOrWhiteSpace(hit.Summary)));
+        Assert.All(hits, hit => Assert.True(hit.Score > 0));
+
+        // Assert: every format shows the card, and the JSON is valid
+        Assert.Contains("PM0001", text, StringComparison.Ordinal);
+        Assert.Contains("PM0001", markdown, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(JsonValueKind.Object, document.RootElement.ValueKind);
+
+        // Assert: the view has only the cards of the area and none of the hosting cards
+        Assert.NotEmpty(view.Cards);
+        Assert.All(view.Cards, card => Assert.Contains(HelpTags.Markdown, card.Tags));
+        Assert.All(view.Cards, card => Assert.DoesNotContain(HelpTags.Hosting, card.Tags));
+        Assert.Null(view.Find("errors"));
+
+        // Assert: the merged catalog has the roots of the library and then the root of the host, and the card of the host
+        // renders; the qualified link of a source that does not import the library resolves as well
+        Assert.Equal([.. PrintMarkHelp.RootIds, "publishing"], merged.Roots.Select(root => root.Id));
+        Assert.Contains("Publishing", merged.Render(merged.Find("publishing")!), StringComparison.Ordinal);
+        Assert.Contains("other", mergedQualified.Roots.Select(root => root.Id));
+    }
+
+    /// <summary>
     ///     Test that the cards of the library pass the strict validation: sizes, line lengths, summaries, links, tokens,
     ///     the tag vocabulary, the expected roots, and the rule that forbids command-line text.
     /// </summary>

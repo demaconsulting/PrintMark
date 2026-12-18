@@ -12,13 +12,19 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <see cref="Load"/> reads everything (the project file, the metadata files, and every input file) through the
 ///         file scope, so a project that is loaded can be compiled with
-///         <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/> without touching a file. Problems
+///         <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/> without writing a file; the
+///         picture files of the Markdown are still read, through the same scope, while the project is compiled. Problems
 ///         with the contents of files (a bad key, a missing input) are reported in <see cref="Diagnostics"/>, never
 ///         thrown; check <see cref="HasErrors"/> before compiling.
 ///     </para>
 ///     <para>
 ///         A project file is native when it has the top-level key <c>printmark</c>; anything else is read as Pandoc
-///         defaults. A project is immutable.
+///         defaults (an imported <c>definition.yaml</c>, whose paths start at the base folder of the scope; the help
+///         cards <c>project/schema</c> and <c>project/pandoc</c> list the keys that each form reads).
+///         <see cref="LoadFiles"/> builds a project from plain Markdown files, without a project file. A project is
+///         immutable and safe to share between threads, and it can be compiled any number of times. A project cannot be
+///         read from text: it is built around the path of its file, and the files that it names are read through the
+///         scope, so a host that generates a project file writes it into the folder of its scope.
 ///     </para>
 /// </remarks>
 public sealed class PrintMarkProject
@@ -96,6 +102,10 @@ public sealed class PrintMarkProject
     /// <summary>
     ///     Gets the diagnostics found while loading, in the order found (after the strict-mode conversion).
     /// </summary>
+    /// <remarks>
+    ///     The problems and notes of loading; empty when there are none. Strict mode has already turned warnings into
+    ///     errors here.
+    /// </remarks>
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
 
     /// <summary>
@@ -106,17 +116,30 @@ public sealed class PrintMarkProject
     /// <summary>
     ///     Gets the layered document metadata.
     /// </summary>
+    /// <remarks>
+    ///     The metadata after every level was applied (front matter of the input files, metadata files, the inline
+    ///     <c>metadata</c> of the project, and the <see cref="ProjectOverrides"/>), so a host can read what a document will
+    ///     say before it compiles. Read a value with <see cref="MetaValue.TryGet"/>, for example <c>title</c> or
+    ///     <c>approver.0.name</c>.
+    /// </remarks>
     public MetaMap Metadata => Spec.Metadata;
 
     /// <summary>
     ///     Gets the output path: the literal override when one was given, else the expanded <c>output</c> of the project
     ///     joined to its folder, else <see langword="null"/>.
     /// </summary>
+    /// <remarks>
+    ///     The path as a path of the file scope, or <see langword="null"/> when neither <see cref="ProjectOverrides.Output"/>
+    ///     nor the project names one (then <see cref="PrintMarkCompiler"/> needs an explicit path or a stream).
+    /// </remarks>
     public string? ResolvedOutputPath => Spec.Output.Path;
 
     /// <summary>
     ///     Gets the input files, as paths for the file scope, in document order.
     /// </summary>
+    /// <remarks>
+    ///     The Markdown files of the content parts after patterns were expanded, in the order in which they are compiled.
+    /// </remarks>
     public IReadOnlyList<string> InputFiles => _inputFiles;
 
     /// <summary>
@@ -149,6 +172,28 @@ public sealed class PrintMarkProject
     ///     Loads a project that consists of Markdown files only (no project file): the files are one content part, and
     ///     the overrides (theme files, metadata, strict mode) apply as for a project file.
     /// </summary>
+    /// <remarks>
+    ///     The paths are paths of the scope, relative to its base folder. The title of the document is the metadata
+    ///     <c>title</c> (front matter of the files or <see cref="ProjectOverrides.Title"/>), else the first level-1
+    ///     heading. There is no <c>output</c> unless <see cref="ProjectOverrides.Output"/> gives one, so compile with an
+    ///     explicit path or to a stream. A file that cannot be read is a diagnostic of the project, not an exception.
+    /// </remarks>
+    /// <example>
+    ///     Load two Markdown files as one document with a title, and compile it to a file.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.LoadFiles(scope, ["intro.md", "usage.md"], new ProjectOverrides { Title = "Handbook" });
+    /// if (!project.HasErrors)
+    /// {
+    ///     var result = new PrintMarkCompiler().Compile(project, scope, "handbook.pdf");
+    ///     Console.WriteLine($"{result.PageCount} pages");
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="scope">The file scope through which every file is read. Must not be null; the caller owns it.</param>
     /// <param name="markdownFiles">The paths of the Markdown files in document order. Must not be null or empty.</param>
     /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
@@ -170,6 +215,35 @@ public sealed class PrintMarkProject
     /// <summary>
     ///     Loads a project from a project file or a Pandoc defaults file.
     /// </summary>
+    /// <remarks>
+    ///     The project file, the metadata files, the themes, the fonts, the images of the theme layers, and every input
+    ///     file are read now, through <paramref name="scope"/>; the scope is not needed to compile the project afterwards
+    ///     except to write the file. A project file with the top-level key <c>printmark</c> is native, and any other is
+    ///     read as Pandoc defaults. No file problem throws: a missing or refused file, a bad key, a missing input file, or
+    ///     a bad theme is a diagnostic in <see cref="Diagnostics"/> (usually <c>PM0012</c>), so check
+    ///     <see cref="HasErrors"/>. Only a null scope or a blank path throws.
+    /// </remarks>
+    /// <example>
+    ///     Load a project, print what loading found, and compile it when it has no error.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+    /// foreach (var diagnostic in project.Diagnostics)
+    /// {
+    ///     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code} {diagnostic.Source}:{diagnostic.Line}: {diagnostic.Message}");
+    /// }
+    ///
+    /// if (!project.HasErrors)
+    /// {
+    ///     Console.WriteLine($"{project.InputFiles.Count} input files, output: {project.ResolvedOutputPath}");
+    ///     new PrintMarkCompiler().Compile(project, scope);
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="scope">The file scope through which every file is read. Must not be null; the caller owns it.</param>
     /// <param name="path">The path of the project file, relative to the base folder of the scope.</param>
     /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>

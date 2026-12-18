@@ -619,6 +619,79 @@ public class ThemeLayersTests
     }
 
     /// <summary>
+    ///     Proves that a theme source is read like text (header and <c>extends</c> rules, the header keys stripped) and that
+    ///     <see cref="ThemeLayers.FromText"/> is not changed by it: text with nothing in it still gives no tree and no
+    ///     diagnostic there, where the source reports it.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_Text_ReadsLikeFromTextAndReportsEmptyText()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var tree = ThemeLayers.FromSource(new ThemeSource("brand", "printmark-theme: 1\nname: x\ntypography: {widows: 3}\n"), null, [], diagnostics);
+        var extends = ThemeLayers.FromSource(new ThemeSource("ext", "printmark-theme: 1\nextends: other.yaml\n"), null, [], diagnostics);
+        var viaText = ThemeLayers.FromText("  \n", "text", diagnostics);
+        var empty = ThemeLayers.FromSource(new ThemeSource("blank", "# nothing\n"), null, [], diagnostics);
+
+        // Assert: the header keys are stripped and the settings are there
+        Assert.Null(Node(tree, "printmark-theme"));
+        Assert.Null(Node(tree, "name"));
+        Assert.Equal("3", Scalar(tree, "typography", "widows"));
+
+        // Assert: the other-extends problem is the one of FromText, FromText stays silent about empty text, the source reports it
+        Assert.Null(extends);
+        Assert.Null(viaText);
+        Assert.Null(empty);
+        Assert.Collection(
+            diagnostics,
+            first => Assert.Equal(("ext", 2), (first.Source, first.Line)),
+            second =>
+            {
+                Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, "blank"), (second.Severity, second.Code, second.Source));
+                Assert.Contains("is empty", second.Message, StringComparison.Ordinal);
+            });
+    }
+
+    /// <summary>
+    ///     Proves that a theme source resolves the fonts and images it names against its base folder and then the resource
+    ///     folders when it has a scope, and leaves the paths as written when it has none.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope()
+    {
+        // Arrange: a font in the base folder, a font in a resource folder, an image in neither
+        const string yaml = "printmark-theme: 1\nfonts:\n  Beside: {regular: beside.ttf}\n  Shared: {regular: shared.ttf}\npage-templates:\n  cover:\n    layers:\n      - {id: logo, kind: image, src: logo.png}\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "assets/beside.ttf", "font");
+        Write(scratch, "res/shared.ttf", "font");
+        using var scope = Scope.Trusted(scratch.Path);
+        var source = new ThemeSource("brand", yaml) { BaseFolder = "assets" };
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var withScope = ThemeLayers.FromSource(source, scope, ["res"], diagnostics);
+        var withoutScope = ThemeLayers.FromSource(source, null, ["res"], diagnostics);
+        var list = ThemeLayers.FromSources([source, new ThemeSource("bad", "x: 1\n")], scope, [], diagnostics);
+
+        // Assert: found beside the source, found in the resource folder, and an image that is nowhere is named in the base folder
+        Assert.Equal("assets/beside.ttf", Scalar(withScope, "fonts", "Beside", "regular"));
+        Assert.Equal("res/shared.ttf", Scalar(withScope, "fonts", "Shared", "regular"));
+        Assert.Equal("assets/logo.png", Scalar(Assert.IsType<YamlSequence>(Node(withScope, "page-templates", "cover", "layers")).Items[0], "src"));
+
+        // Assert: without a scope nothing is rewritten
+        Assert.Equal("beside.ttf", Scalar(withoutScope, "fonts", "Beside", "regular"));
+        Assert.Equal("logo.png", Scalar(Assert.IsType<YamlSequence>(Node(withoutScope, "page-templates", "cover", "layers")).Items[0], "src"));
+
+        // Assert: a list gives one entry per source, in order, with null for the one that cannot be used
+        Assert.Equal(2, list.Count);
+        Assert.NotNull(list[0]);
+        Assert.Null(list[1]);
+        Assert.Single(diagnostics);
+    }
+
+    /// <summary>
     ///     Proves that the constants of a theme layer like every other key: by name through the extends chain, theme
     ///     files, and the overrides of the project, where the higher layer wins, and a constant that no higher layer names
     ///     is kept.

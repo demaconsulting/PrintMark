@@ -50,13 +50,16 @@ before:
    3, the language and the inline metadata of the project; level 4, the command line (each `Meta` entry set by dotted
    path, then `Title` and `Author`). `DocumentMetadata.Layer` merges the levels. The PDF information is derived and the
    language must be a language tag.
-5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, heading numbering of
-   the project, and the overrides are merged by `ThemeLayers.Layer` and typed by `ThemeBinder.Bind`. The `overrides`
-   first pass through `ThemeLayers.ResolveResources` with the project folder and the resource path, the resolver that
-   theme files use, so that a font or image path written in the project is found beside the project file, then on the
-   resource path, and a field path keeps the project folder. Custom fonts are loaded through the scope
-   (`CustomFonts.Load`), and the images that page layers name are read once so that a problem is reported when the
-   layer is used.
+5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
+   the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
+   of the project), heading numbering of the project, and the overrides are merged by `ThemeLayers.Layer` and typed by
+   `ThemeBinder.Bind`. A theme source that cannot be used adds a `PM0012` error that names it, so the project has
+   errors; the sources are not added to the files that `LoadAttachments` embeds, because they have no path in the
+   project. The `overrides` first pass through `ThemeLayers.ResolveResources` with the project folder and the resource
+   path, the resolver that theme files use, so that a font or image path written in the project is found beside the
+   project file, then on the resource path, and a field path keeps the project folder. Custom fonts are loaded through
+   the scope (`CustomFonts.Load`), and the images that page layers name are read once so that a problem is reported when
+   the layer is used.
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`

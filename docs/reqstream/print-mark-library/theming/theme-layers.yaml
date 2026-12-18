@@ -65,7 +65,8 @@ sections:
               - id: PrintMark-ThemeLayers-Precedence
                 title: >-
                   The ThemeLayers shall give the layers this order of precedence, from the lowest: the built-in theme,
-                  the theme files of the project, the theme files of the command line, the overrides of the project,
+                  the theme files of the project, the theme files of the command line and then the theme sources that
+                  the caller supplied as text, the overrides of the project,
                   and the options of the command line, with each level overriding the levels below it and an option
                   of the command line counting only when it is given.
                 justification: |
@@ -117,6 +118,31 @@ sections:
                 tests:
                   - ThemeLayers_FromText_HeaderAndShape_AreChecked
                   - ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem
+
+              - id: PrintMark-ThemeLayers-SourceText
+                title: >-
+                  The ThemeLayers shall read a theme that the caller supplies as a named text like theme text (the
+                  header, the shape, and the extends of the built-in theme only, with the keys of the header dropped
+                  from the tree), and report an error (PM0012) that names the theme, giving no tree, for text that is
+                  empty, holds only white space, or holds only comments.
+                justification: |
+                  A theme in memory must obey the rules of a theme file so that moving a theme between the two does not
+                  change its meaning, and a theme that holds nothing is a mistake of a generating program that would
+                  otherwise pass unnoticed.
+                tests:
+                  - ThemeLayers_FromSource_Text_ReadsLikeFromTextAndReportsEmptyText
+
+              - id: PrintMark-ThemeLayers-SourceResources
+                title: >-
+                  The ThemeLayers shall resolve the font and image paths of a theme source against its base folder and
+                  then the resource folders through the file scope when a scope is given, leave the paths as written
+                  when there is none, and read the sources of a list in order with an empty entry for each one that
+                  cannot be used.
+                justification: |
+                  A theme source behaves like a theme file that lies in its base folder; without a scope nothing can be
+                  tested, and the later stages report the files that cannot be read.
+                tests:
+                  - ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope
 
               - id: PrintMark-ThemeLayers-TextExtends
                 title: >-

@@ -105,10 +105,14 @@ internal sealed class CustomFonts
     ///     Reads and loads the faces of the font specifications.
     /// </summary>
     /// <param name="specs">The families.</param>
-    /// <param name="scope">The file scope; every face file is read through it.</param>
+    /// <param name="scope">
+    ///     The file scope; every face file is read through it. With <see langword="null"/> no face file can be read: each
+    ///     face is reported as <see cref="DiagnosticCodes.FontProblem"/> (Error) with the reason that there is no file
+    ///     scope, and the family is unusable, so that text in it is drawn with a bundled face.
+    /// </param>
     /// <param name="diagnostics">Receives a diagnostic for every face that cannot be used and every face embedded whole.</param>
     /// <returns>The faces that loaded.</returns>
-    public static CustomFonts Load(IEnumerable<FontSpec> specs, Scope scope, List<Diagnostic> diagnostics)
+    public static CustomFonts Load(IEnumerable<FontSpec> specs, Scope? scope, List<Diagnostic> diagnostics)
     {
         var result = new CustomFonts();
         foreach (var spec in specs)
@@ -119,7 +123,17 @@ internal sealed class CustomFonts
                          (spec.Regular, false, false), (spec.Bold, true, false), (spec.Italic, false, true), (spec.BoldItalic, true, true)
                      })
             {
-                if (path is not null && LoadFace(scope, path, spec.Family, diagnostics) is { } font)
+                if (path is null)
+                {
+                    continue;
+                }
+
+                if (scope is null)
+                {
+                    var name = FsPath.ToForwardSlashes(path);
+                    diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{spec.Family}' cannot be read: there is no file scope.", name));
+                }
+                else if (LoadFace(scope, path, spec.Family, diagnostics) is { } font)
                 {
                     faces[(bold, italic)] = font;
                 }

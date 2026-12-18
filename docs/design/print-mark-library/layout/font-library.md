@@ -42,11 +42,12 @@ each face reports the request it answers. `FontLibrary.BundledFamilies` is a rea
 ##### FontLibrary.Resolve(family, bold, italic)
 
 Returns the shared face. A custom family of the set wins over a bundled family of the same name; of a custom family the
-face that was asked for is returned, and a missing face falls back in a fixed order: the other slant of the same weight,
-the regular weight of the same slant, the regular face. Otherwise the family is matched ignoring case against the three
-bundled names. A family that the theme defines but whose fonts could not be loaded (the problem was reported as `PM0018`
-when the fonts were loaded, and the diagnostic is kept) is drawn with the bundled sans-serif face of the weight and
-slant that were asked for, so that one unusable font file does not stop the document; the theme binder accepts the
+face that was asked for is returned, and a missing face falls back in a fixed order: the other slant of the same weight
+(for an italic face that is missing, the upright face of the same weight; an upright face is never replaced by an italic
+one), the regular weight of the same slant, the regular face. Otherwise the family is matched ignoring case against the
+three bundled names. A family that the theme defines but whose fonts could not be loaded (the problem was reported as
+`PM0018` when the fonts were loaded, and the diagnostic is kept) is drawn with the bundled sans-serif face of the weight
+and slant that were asked for, so that one unusable font file does not stop the document; the theme binder accepts the
 family because the theme defines it, so layout must be able to resolve it. Preconditions: `family` is not null and names
 a custom, bundled, or unusable family. Postcondition: repeated calls with equal arguments return the same instance.
 
@@ -67,8 +68,11 @@ read, the file holds a font collection (more than one face), or PdfKit rejects t
 uses an unsupported feature, or its license forbids embedding. Each is added to `diagnostics` as `PM0018` (Error) with
 the file name and the reason, and the face is left out; any other exception is a defect and propagates. A font whose
 license forbids subsetting is loaded and reported as `PM0018` (Info) with its size, because it is embedded whole. A face
-with CFF outlines is subset like a TrueType face. A family without a usable regular face is not defined. Preconditions:
-the arguments are not null.
+with CFF outlines is subset like a TrueType face. A family without a usable regular face is not defined. With a null
+scope (a compilation of Markdown sources that has no file scope) no face can be read: each face the specifications name
+is added as `PM0018` (Error) "cannot be read: there is no file scope" and the family is not defined, so that text in it
+is drawn with the bundled sans-serif face; the path with a scope is unchanged. Preconditions: the `specs` and
+`diagnostics` arguments are not null.
 
 ##### FontLibrary.Substitute(face, text, replaced, substituted)
 
@@ -76,18 +80,20 @@ Walks the text by Unicode scalar value (a surrogate pair is one character). A ch
 up in a small table of substitutes for status symbols (the check marks U+2713, U+2714, U+2705, and U+2611 become the
 square root sign; the crosses U+2717, U+2718, U+274C, U+274E, and U+2612 become the multiplication sign; the warning
 sign and exclamation mark become `!`, and so on). When the table has an entry and the face can show the look-alike, the
-look-alike is written and the symbol is added to `substituted`; otherwise the character becomes `?` and its scalar
-value is added to `replaced`. Both are *reports*: a look-alike is a replacement too. Two groups of invisible characters
-are dropped without a report when the face has no glyph for them: the characters that only control breaking (the
-zero-width space U+200B, the word joiner U+2060, and the zero-width no-break space U+FEFF), which have nothing to show
+look-alike is written and the symbol is added to `substituted`; otherwise the character becomes `?` and its scalar value
+is added to `replaced`. Both are *reports*: a look-alike is a replacement too. Two groups of invisible characters are
+dropped without a report: the characters that only control breaking (the zero-width space U+200B, the word joiner
+U+2060, and the zero-width no-break space U+FEFF) when the face has no glyph for them, because they have nothing to show
 and are not unsupported characters; and the selectors and joiners (U+FE0E, U+FE0F, U+200C, U+200D) that directly follow
-a character that was itself replaced, which belong to that character. The same selector or joiner standing alone is an
-unsupported character like any other (a `?` and a report in `replaced`). White space that line breaking folds into
-spaces (`IsBreakingWhitespace`: any white
-space except the non-breaking spaces U+00A0, U+2007, and U+202F) is left alone because it is never drawn. A text without
-unshowable characters is returned as the same string instance. Preconditions: `face` and `text` are not null.
-`BlockLayouter.MakeShowable` reports `replaced` characters as `PM0008` (Warning) and `substituted` symbols as `PM0035`
-(Warning), each once per distinct character.
+a character that was itself replaced, which belong to that character, whether or not the face has a glyph of its own for
+them (a selector or joiner left behind a `?` or a look-alike means nothing, and a glyph of a custom font for it could be
+visible). The check for these comes before the check whether the face can show the character. The same selector or
+joiner standing alone, or after a character that was shown, is judged like any other character: shown when the face has
+a glyph for it, and otherwise an unsupported character (a `?` and a report in `replaced`). White space that line
+breaking folds into spaces (`IsBreakingWhitespace`: any white space except the non-breaking spaces U+00A0, U+2007, and
+U+202F) is left alone because it is never drawn. A text without unshowable characters is returned as the same string
+instance. Preconditions: `face` and `text` are not null. `BlockLayouter.MakeShowable` reports `replaced` characters as
+`PM0008` (Warning) and `substituted` symbols as `PM0035` (Warning), each once per distinct character.
 
 #### Error Handling
 

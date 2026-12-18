@@ -13,9 +13,26 @@ namespace DemaConsulting.PrintMark.Help;
 ///         (<see cref="All"/> is a plain list, so the host can add its own tags to a copy of it).
 ///     </para>
 ///     <para>
-///         The values are lower-case words that HelpCards accepts as tags (letters, digits, and single hyphens).
+///         The values are lower-case words that HelpCards accepts as tags (letters, digits, and single hyphens). A host
+///         writes them in the front matter of its own cards (<c>tags:</c> followed by a list), and uses them to
+///         <c>Filter</c> a <c>HelpCatalog</c>; <see cref="PrintMarkHelp.Configure"/> closes the vocabulary of a catalog to
+///         this list.
 ///     </para>
 /// </remarks>
+/// <example>
+///     List the cards of a view chosen by tags, with the tags that each card carries.
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.HelpCards.Catalog;
+/// using DemaConsulting.PrintMark.Help;
+///
+/// var designs = PrintMarkHelp.Catalog.Filter(includeTags: [HelpTags.Theme, HelpTags.Design], excludeTags: []);
+/// foreach (var card in designs.Cards)
+/// {
+///     Console.WriteLine($"{card.Id}: {string.Join(", ", card.Tags)}");
+/// }
+/// </code>
+/// </example>
 public static class HelpTags
 {
     /// <summary>

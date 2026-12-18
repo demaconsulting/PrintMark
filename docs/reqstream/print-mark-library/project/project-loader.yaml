@@ -241,6 +241,35 @@ sections:
                 tests:
                   - ProjectLoader_Load_ThemeInputs_AreLayeredAndApplied
 
+              - id: PrintMark-ProjectLoader-ThemeSources
+                title: >-
+                  The ProjectLoader shall layer the theme sources of the overrides after the theme files of the project
+                  and of the overrides, in list order, below the heading numbering and the overrides of the project
+                  file, for a project file and for a plain list of files, read their fonts and images through the file
+                  scope, and report a theme source that cannot be used as an error of the load that names the source,
+                  so that the project cannot be compiled.
+                justification: |
+                  A host that loads a project with a theme of its own needs the same layering rules and the same
+                  reporting as for a theme file; a bad theme belongs to the load, not to the moment the pages are laid
+                  out.
+                tests:
+                  - ProjectLoader_Load_ThemeSources_LayerAfterThemeFilesAndBelowTheProjectOverrides
+                  - ProjectLoader_Load_ThemeSources_InvalidTheme_IsALoadError
+                  - ProjectLoader_LoadFiles_ThemeSources_AreApplied
+                  - ProjectLoader_LoadFiles_ThemeSourceImage_IsResolvedAgainstTheBaseFolder
+                  - ProjectLoader_Load_ThemeSourceImage_IsResolvedOnTheResourcePathOfTheProject
+                  - ProjectLoader_LoadFiles_ThemeSourceImage_RefusedByScope_IsReportedAndNotRead
+
+              - id: PrintMark-ProjectLoader-ThemeSourcesNotAttached
+                title: >-
+                  The ProjectLoader shall not embed a theme source as an attachment when the project attaches its
+                  project files.
+                justification: |
+                  Attachment names are paths relative to the project folder, which keeps the file reproducible; a theme
+                  that exists only in memory has no such path.
+                tests:
+                  - ProjectLoader_Load_ThemeSources_AreNotAttached
+
               - id: PrintMark-ProjectLoader-ThemeResources
                 title: >-
                   The ProjectLoader shall load the fonts and the images of the theme layers through the file scope, and

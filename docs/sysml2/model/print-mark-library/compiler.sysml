@@ -29,8 +29,15 @@ package PrintMarkLibrary_Compiler {
         attribute text : String;
     }
 
+    attribute def ThemeSource {
+        doc /* A theme given as text instead of as a theme file: the YAML of a theme file under a name that every diagnostic of the theme carries as its source; the base folder is the folder of the file scope that the fonts and images of the theme are looked for in (empty by default, the base folder of the scope). */
+        attribute name : String;
+        attribute text : String;
+        attribute baseFolder : String;
+    }
+
     attribute def CompileOptions {
-        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no file scope for pictures). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
+        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no file scope for pictures; no themes given as text). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
@@ -50,6 +57,9 @@ package PrintMarkLibrary_Compiler {
         // The scope of FileScope through which the pictures named in the Markdown are read; absent by default, so that a
         // compilation reads no picture file and reports each picture as not found
         attribute imageScope : SharedPackages::FileScope [0..1];
+        // The themes given as text for a compilation of Markdown sources, layered in list order above the built-in theme
+        // and below the page size, justification, and heading number options; a project compilation does not use them
+        attribute themes : ThemeSource [0..*];
     }
 
     attribute def ProjectOverrides {
@@ -61,6 +71,8 @@ package PrintMarkLibrary_Compiler {
         attribute strict : Boolean [0..1];
         attribute output : String [0..1];
         attribute themeFiles : String [0..*];
+        // The themes given as text for a project, layered after the theme files; in-memory themes are not attached
+        attribute themes : ThemeSource [0..*];
     }
 
     attribute def PrintMarkProject {
@@ -89,7 +101,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes, and the generation of the revision history and signatories parts are part of this unit. */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes, and the generation of the revision history and signatories parts are part of this unit. */
 
         attribute options : CompileOptions;
 
@@ -99,6 +111,7 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/CompileOptions.cs",
                 "src/DemaConsulting.PrintMark/CompileResult.cs",
                 "src/DemaConsulting.PrintMark/MarkdownSource.cs",
+                "src/DemaConsulting.PrintMark/ThemeSource.cs",
                 "src/DemaConsulting.PrintMark/PageSize.cs",
                 "src/DemaConsulting.PrintMark/Diagnostic.cs",
                 "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs",
@@ -109,6 +122,8 @@ package PrintMarkLibrary_Compiler {
                 "src/DemaConsulting.PrintMark/GeneratedParts.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");

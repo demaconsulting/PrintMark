@@ -15,9 +15,11 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     </para>
 ///     <para>
 ///         <b>Precedence</b>, lowest to highest: the built-in <c>default</c> theme; the project theme files in order
-///         (each with its <c>extends</c> chain first); the command-line <c>--theme</c> files in order; the
+///         (each with its <c>extends</c> chain first); the command-line <c>--theme</c> files in order and then the theme
+///         sources that the caller supplied as text (<see cref="FromSource"/>), in order; the
 ///         <c>overrides</c> of the project; the command-line scalar options. Callers pass the layers in this order to
-///         <see cref="Layer"/>.
+///         <see cref="Layer"/>. A plain compilation of sources has no project, so its layers are the built-in theme, the
+///         theme sources, and the scalar options.
 ///     </para>
 ///     <para>
 ///         The <c>constants</c> of a theme are layered like every other key of the tree: constants of a higher layer
@@ -98,6 +100,59 @@ internal static class ThemeLayers
         }
 
         return StripHeader(map);
+    }
+
+    /// <summary>
+    ///     Reads a theme that the caller supplied as text and resolves the font and image files it names like a theme file
+    ///     that lies in the base folder of the source: <see cref="FromText"/> first, then the resource paths through the
+    ///     scope. Text that holds nothing (empty, white space, or only comments) is a PM0012 error, where a theme
+    ///     file that holds nothing is silently ignored.
+    /// </summary>
+    /// <param name="source">The theme source. Must not be null.</param>
+    /// <param name="scope">
+    ///     The file scope the resources are looked for through, or <see langword="null"/> for none, in which case the
+    ///     paths stay as written and the later stages report the files that cannot be read.
+    /// </param>
+    /// <param name="resourcePaths">The resource folders of the project, searched after the base folder of the source.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>The tree, or <see langword="null"/> when a problem makes the text unusable.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> or <paramref name="resourcePaths"/> is null.</exception>
+    public static YamlMap? FromSource(ThemeSource source, Scope? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(resourcePaths);
+
+        var before = diagnostics.Count;
+        var tree = FromText(source.Text, source.Name, diagnostics);
+        if (tree is null)
+        {
+            if (diagnostics.Count == before)
+            {
+                diagnostics.Add(Problem(
+                    DiagnosticCodes.ProjectFileProblem,
+                    $"The theme '{source.Name}' is empty; a theme starts with 'printmark-theme: 1'.",
+                    source.Name));
+            }
+
+            return null;
+        }
+
+        return scope is null ? tree : ResolveResources(tree, scope, source.BaseFolder, resourcePaths);
+    }
+
+    /// <summary>
+    ///     Reads the theme sources of a list, in order, as the layers of a theme.
+    /// </summary>
+    /// <param name="sources">The theme sources. Must not be null.</param>
+    /// <param name="scope">The file scope the resources are looked for through, or <see langword="null"/> for none.</param>
+    /// <param name="resourcePaths">The resource folders of the project.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>One entry per source, in order; the entry of a source that is unusable is <see langword="null"/>.</returns>
+    public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, Scope? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+
+        return [.. sources.Select(source => FromSource(source, scope, resourcePaths, diagnostics))];
     }
 
     /// <summary>

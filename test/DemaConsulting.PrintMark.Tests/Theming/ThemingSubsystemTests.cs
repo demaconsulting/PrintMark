@@ -1,3 +1,4 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
@@ -10,6 +11,25 @@ namespace DemaConsulting.PrintMark.Tests.Theming;
 /// </summary>
 public class ThemingSubsystemTests
 {
+    /// <summary>
+    ///     A theme that defines the family <c>Brand</c> from the font file <c>Body-Regular.ttf</c> and draws the images
+    ///     <c>logo.png</c> and <c>hero.png</c> on every page of the default template.
+    /// </summary>
+    private const string BrandTheme = "printmark-theme: 1\nfonts: {Brand: {regular: Body-Regular.ttf}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n      - {id: hero, kind: image, src: hero.png, box: {left: 50, top: 10, width: 30, height: 30}}\n";
+
+    /// <summary>
+    ///     Writes a text file below a scratch folder, creating the folders.
+    /// </summary>
+    /// <param name="scratch">The scratch folder.</param>
+    /// <param name="relative">The path below it.</param>
+    /// <param name="text">The text.</param>
+    private static void WriteFile(ScratchDirectory scratch, string relative, string text)
+    {
+        var path = Path.Join(scratch.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
     /// <summary>
     ///     The two supported paper sizes, so that each scenario covers both.
     /// </summary>
@@ -402,6 +422,129 @@ public class ThemingSubsystemTests
         Assert.Equal(595.28, toA4.Page.Width, 2);
         Assert.Equal(841.89, toA4.Page.Height, 2);
         Assert.Equal(595.28, toA4.Templates["cover"].Geometry.Width, 2);
+    }
+
+    /// <summary>
+    ///     Proves that theme sources supplied as text join the layers above the built-in theme and below the command-line
+    ///     options: a later source wins, a key that no later source names survives, and a command-line option beats them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine()
+    {
+        // Arrange: two sources that set the page size and justification, the second changing the size only
+        var diagnostics = new List<Diagnostic>();
+        List<ThemeSource> sources =
+        [
+            new("first", "printmark-theme: 1\ntypography: {justify: true}\npage-templates:\n  default:\n    size: a4\n"),
+            new("second", "printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n")
+        ];
+        var layers = ThemeLayers.FromSources(sources, null, [], diagnostics);
+
+        // Act
+        var plain = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers, ThemeLayers.CommandLine(null, null, null)]), diagnostics);
+        var option = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers, ThemeLayers.CommandLine(PageSize.A4, false, null)]), diagnostics);
+        var builtIn = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn()]), diagnostics);
+
+        // Assert: the second source wins for the size, the first survives for justification, the options win over both
+        Assert.Empty(diagnostics);
+        Assert.Equal(612, plain.Page.Width, 2);
+        Assert.True(plain.Typography.Justify);
+        Assert.False(builtIn.Typography.Justify);
+        Assert.Equal(595.28, option.Page.Width, 2);
+        Assert.False(option.Typography.Justify);
+    }
+
+    /// <summary>
+    ///     Proves that a theme source that cannot be used is reported as an error (PM0012) that names the source, gives
+    ///     no layer, and does not stop the sources around it: text without the header, empty text, text with only a
+    ///     comment, and text that extends a file are each skipped, and the good source still applies.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ThemeSourceProblems_AreReportedNamingTheSourceAndTheOthersStillApply()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        List<ThemeSource> sources =
+        [
+            new("no-header", "typography: {justify: true}\n"),
+            new("empty", string.Empty),
+            new("only-a-comment", "# nothing here\n"),
+            new("extends-a-file", "printmark-theme: 1\nextends: other.yaml\ntypography: {justify: true}\n"),
+            new("good", "printmark-theme: 1\nextends: default\ntypography: {widows: 3}\n")
+        ];
+
+        // Act
+        var layers = ThemeLayers.FromSources(sources, null, [], diagnostics);
+        var theme = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers]), diagnostics);
+
+        // Assert: one entry per source, null for the four that cannot be used, and one named error for each of them
+        Assert.Equal(5, layers.Count);
+        Assert.All(layers.Take(4), layer => Assert.Null(layer));
+        Assert.NotNull(layers[4]);
+        Assert.All(diagnostics, d => Assert.Equal((DiagnosticCodes.ProjectFileProblem, DiagnosticSeverity.Error), (d.Code, d.Severity)));
+        Assert.Equal(["no-header", "empty", "only-a-comment", "extends-a-file"], diagnostics.Select(d => d.Source));
+        Assert.Contains("empty", diagnostics[1].Message, StringComparison.Ordinal);
+
+        // Assert: the good source applies and the skipped ones changed nothing
+        Assert.Equal(3, theme.Typography.Widows);
+        Assert.False(theme.Typography.Justify);
+    }
+
+    /// <summary>
+    ///     Proves that the fonts and images that a theme source names are looked for in its base folder, then on the
+    ///     resource path, through the file scope, and that without a scope the paths stay as written.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope()
+    {
+        // Arrange: a font and an image in the base folder "assets", and an image only in the resource folder "res"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteFile(scratch, "assets/Body-Regular.ttf", "font");
+        WriteFile(scratch, "assets/logo.png", "png");
+        WriteFile(scratch, "res/hero.png", "png");
+        using var scope = Scope.Trusted(scratch.Path);
+        var source = new ThemeSource("brand", BrandTheme) { BaseFolder = "assets" };
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var withScope = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. ThemeLayers.FromSources([source], scope, ["res"], diagnostics)]), diagnostics);
+        var withoutScope = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. ThemeLayers.FromSources([source], null, ["res"], diagnostics)]), diagnostics);
+
+        // Assert: found beside the source first, then in the resource folder, and no problem is reported by this stage
+        Assert.Empty(diagnostics);
+        Assert.Equal("assets/Body-Regular.ttf", withScope.Fonts["Brand"].Regular);
+        Assert.Equal(["assets/logo.png", "res/hero.png"], withScope.Templates["default"].Layers.OfType<ImageLayer>().Select(layer => layer.Src));
+
+        // Assert: without a scope nothing can be tested, so the paths stay as written
+        Assert.Equal("Body-Regular.ttf", withoutScope.Fonts["Brand"].Regular);
+        Assert.Equal(["logo.png", "hero.png"], withoutScope.Templates["default"].Layers.OfType<ImageLayer>().Select(layer => layer.Src));
+    }
+
+    /// <summary>
+    ///     Proves that a folder that the file scope refuses counts as not holding the image: the image is taken from the
+    ///     resource folder that the scope allows instead of the refused base folder, and nothing is thrown, while a scope
+    ///     that allows the base folder finds the image there.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed()
+    {
+        // Arrange: the same image name in a folder beside the scope (refused) and in a resource folder of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteFile(scratch, "outside/logo.png", "png");
+        WriteFile(scratch, "p/res/logo.png", "png");
+        using var contained = Scope.Create(new ScopeOptions { BaseDirectory = Path.Join(scratch.Path, "p"), LinkMode = LinkMode.Within, Roots = ["."] });
+        using var trusted = Scope.Trusted(Path.Join(scratch.Path, "p"));
+        var source = new ThemeSource("brand", BrandTheme) { BaseFolder = "../outside" };
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var refused = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. ThemeLayers.FromSources([source], contained, ["res"], diagnostics)]), diagnostics);
+        var allowed = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. ThemeLayers.FromSources([source], trusted, ["res"], diagnostics)]), diagnostics);
+
+        // Assert: the refused folder is not used and no exception or error comes from this stage
+        Assert.Empty(diagnostics);
+        Assert.Equal("res/logo.png", refused.Templates["default"].Layers.OfType<ImageLayer>().First().Src);
+        Assert.Equal("../outside/logo.png", allowed.Templates["default"].Layers.OfType<ImageLayer>().First().Src);
     }
 
     /// <summary>

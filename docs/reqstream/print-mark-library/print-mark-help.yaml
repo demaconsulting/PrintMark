@@ -91,6 +91,18 @@ sections:
               - PrintMarkHelp_HostSource_BrokenLink_FailsWithFileAndLine
               - PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards
 
+          - id: PrintMark-PrintMarkHelp-HostOperations
+            title: >-
+              The PrintMarkHelp unit shall let a host list the root cards in the order of the roots, find a card by its
+              id, search the cards by words, render a card as text, Markdown, or JSON, filter the cards by tag, and
+              merge its own cards by the local id or the qualified id of the library source, as the namespace
+              documentation shows.
+            justification: |
+              The namespace documentation is how a downstream program learns to serve the cards; every operation it
+              describes must do what it says, or the documentation misleads the hosts that rely on it.
+            tests:
+              - PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented
+
           - id: PrintMark-PrintMarkHelp-ValidCards
             title: >-
               The PrintMarkHelp unit shall serve only cards that pass validation with warnings treated as errors, with

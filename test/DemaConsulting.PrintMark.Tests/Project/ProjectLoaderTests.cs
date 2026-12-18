@@ -9,6 +9,11 @@ namespace DemaConsulting.PrintMark.Tests.Project;
 /// </summary>
 public class ProjectLoaderTests
 {
+    /// <summary>
+    ///     A theme that draws the image <c>logo.png</c> on every page of the default template.
+    /// </summary>
+    private const string LogoTheme = "printmark-theme: 1\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n";
+
     private static void Write(ScratchDirectory scratch, string relative, string text)
     {
         var path = Path.Join(scratch.Path, relative);
@@ -809,6 +814,242 @@ public class ProjectLoaderTests
         Assert.Equal("p/brand/logo.png", NodeText(layers[0], "src"));
         Assert.Equal("p/res/only-in-res.png", NodeText(layers[1], "src"));
         Assert.Equal("p/pics/{part.hero}.png", NodeText(layers[2], "src"));
+    }
+
+    /// <summary>
+    ///     Proves the place of the theme sources of the overrides in the theme precedence: above the theme files of the
+    ///     project and of the overrides (in list order), and below the <c>overrides</c> of the project file.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ThemeSources_LayerAfterThemeFilesAndBelowTheProjectOverrides()
+    {
+        // Arrange: widows is set by the project theme, the theme file of the overrides, two sources, and the overrides key
+        // of the project; orphans by the files and the sources only; kerning by a source and the overrides key
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t1.yaml]\noverrides:\n  typography: {kerning: false}\n");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "t1.yaml", "printmark-theme: 1\ntypography: {widows: 1, orphans: 1, justify: true}\n");
+        Write(scratch, "t2.yaml", "printmark-theme: 1\ntypography: {widows: 2, orphans: 2}\n");
+        var overrides = new ProjectOverrides
+        {
+            ThemeFiles = ["t2.yaml"],
+            Themes =
+            [
+                new ThemeSource("first", "printmark-theme: 1\ntypography: {widows: 3, orphans: 3, kerning: true}\n"),
+                new ThemeSource("second", "printmark-theme: 1\ntypography: {widows: 4}\n")
+            ]
+        };
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", overrides);
+
+        // Assert: the later source wins, the key that only a file and an earlier source set is the earlier source's, a key
+        // that no source touches comes from the files, and the overrides key of the project file beats a source
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("4", NodeText(project.ThemeTree, "typography", "widows"));
+        Assert.Equal("3", NodeText(project.ThemeTree, "typography", "orphans"));
+        Assert.Equal("true", NodeText(project.ThemeTree, "typography", "justify"));
+        Assert.Equal("false", NodeText(project.ThemeTree, "typography", "kerning"));
+        Assert.Equal(4, project.Spec.Theme.Typography.Widows);
+        Assert.False(project.Spec.Theme.Typography.Kerning);
+    }
+
+    /// <summary>
+    ///     Proves that a theme source that cannot be used is an error of the load (so the project cannot be compiled), that it
+    ///     names the source, and that the other sources still apply.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ThemeSources_InvalidTheme_IsALoadError()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(scratch, "a.md", "x\n");
+        var overrides = new ProjectOverrides
+        {
+            Themes =
+            [
+                new ThemeSource("bad-theme", "no header: 1\n"),
+                new ThemeSource("empty-theme", string.Empty),
+                new ThemeSource("good-theme", "printmark-theme: 1\ntypography: {widows: 3, nonsense: 1}\n")
+            ]
+        };
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", overrides);
+
+        // Assert: two PM0012 errors, a warning for the key, and the good theme still applied
+        Assert.True(project.HasErrors);
+        Assert.Equal(["bad-theme", "empty-theme"], project.Diagnostics.Where(d => d.Code == DiagnosticCodes.ProjectFileProblem && d.Severity == DiagnosticSeverity.Error).Select(d => d.Source));
+        Assert.Contains(project.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Source == "good-theme");
+        Assert.Equal("3", NodeText(project.ThemeTree, "typography", "widows"));
+        Assert.Throws<InvalidOperationException>(() => new PrintMarkCompiler().Compile(project, out _));
+
+        // Assert: strict mode turns the warning of the source into an error as well
+        var strict = Load(scratch, "printmark.yaml", new ProjectOverrides { Strict = true, Themes = [overrides.Themes[2]] });
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that a plain list of files takes the theme sources of the overrides too, and that their fonts are read
+    ///     from the base folder through the scope while the project is loaded.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ThemeSources_AreApplied()
+    {
+        // Arrange: a font in the folder "assets"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
+        {
+            using var file = File.Create(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"));
+            resource.CopyTo(file);
+        }
+
+        var theme = new ThemeSource("brand", "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\n") { BaseFolder = "assets" };
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+
+        // Assert: loaded without a problem, the font path names the base folder, and the font is loaded
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("assets/Body-Regular.ttf", NodeText(project.ThemeTree, "fonts", "body", "regular"));
+        Assert.True(project.CustomFonts.Contains("body"));
+    }
+
+    /// <summary>
+    ///     Proves that the image of a layer that an in-memory theme names is looked for in the base folder of the theme
+    ///     source through the file scope while the project is loaded, and that the picture is then drawn when the project is
+    ///     compiled.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ThemeSourceImage_IsResolvedAgainstTheBaseFolder()
+    {
+        // Arrange: an image in the folder "assets" and a second one with the same name in the base folder of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "logo.png"), TestImages.Png(10, 10));
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "assets", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme) { BaseFolder = "assets" };
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert: the path names the base folder of the theme (not the file beside the Markdown), and the image is drawn
+        Assert.Empty(project.Diagnostics);
+        var layers = Assert.IsType<YamlSequence>(NodeOf(project.ThemeTree, "page-templates", "default", "layers")).Items;
+        Assert.Equal("assets/logo.png", NodeText(layers[0], "src"));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that the image of a theme source that the base folder does not hold is looked for on the resource path of
+    ///     the project, through the file scope.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ThemeSourceImage_IsResolvedOnTheResourcePathOfTheProject()
+    {
+        // Arrange: the project names the resource folder "res", which is the only place that holds the image
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\nresource-path: [res]\n");
+        Write(scratch, "p/a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "p", "res"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "p", "res", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme);
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml", new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        var layers = Assert.IsType<YamlSequence>(NodeOf(project.ThemeTree, "page-templates", "default", "layers")).Items;
+        Assert.Equal("p/res/logo.png", NodeText(layers[0], "src"));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that an image of a theme source that the file scope refuses is not read: the document is still produced,
+    ///     and the image is reported as a problem (PM0019) instead of an exception.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ThemeSourceImage_RefusedByScope_IsReportedAndNotRead()
+    {
+        // Arrange: a scope contained in the folder "p", and an image in the folder next to it that the theme names
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "outside"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "outside", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme) { BaseFolder = "../outside" };
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = Path.Join(scratch.Path, "p"),
+            LinkMode = LinkMode.Within,
+            Roots = ["."]
+        });
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert: no exception, the problem is the image problem that names the refused file, and nothing is drawn
+        Assert.False(project.HasErrors);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem && d.Message.Contains("logo.png", StringComparison.Ordinal));
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.DoesNotContain("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that a file name that begins with two dots, which is a name inside the folder and not the parent folder,
+    ///     is a match of a pattern like any other and keeps the form of a path relative to the base folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_PatternMatchingNameWithLeadingDots_StaysRelativeToTheBaseFolder()
+    {
+        // Arrange: a file whose name starts with two dots, and one with an ordinary name
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"..n*.md\", \"b?.md\"]\n");
+        Write(scratch, "..notes.md", "Dots\n");
+        Write(scratch, "b1.md", "Plain\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert: both are inside the base folder, so neither is an absolute path
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["..notes.md", "b1.md"], project.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that the theme sources are not embedded when the project attaches its files: the attachments are the
+    ///     same with and without them.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ThemeSources_AreNotAttached()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t1.yaml]\nattachments: {project-files: true}\n");
+        Write(scratch, "a.md", "x\n");
+        Write(scratch, "t1.yaml", "printmark-theme: 1\ntypography: {widows: 1}\n");
+
+        // Act
+        var without = Load(scratch, "printmark.yaml");
+        var with = Load(scratch, "printmark.yaml", new ProjectOverrides { Themes = [new ThemeSource("memory", "printmark-theme: 1\ntypography: {widows: 3}\n")] });
+
+        // Assert: the project file and the theme file are attached, and nothing for the theme source
+        Assert.Equal(["printmark.yaml", "t1.yaml"], without.Attachments.Select(a => a.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(without.Attachments.Select(a => a.Name), with.Attachments.Select(a => a.Name));
+        Assert.Equal("3", NodeText(with.ThemeTree, "typography", "widows"));
     }
 
     /// <summary>

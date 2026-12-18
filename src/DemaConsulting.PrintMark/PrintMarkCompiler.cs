@@ -31,12 +31,25 @@ namespace DemaConsulting.PrintMark;
 ///         .NET exceptions of the operation (<see cref="IOException"/> and its subclasses).
 ///     </para>
 ///     <para>
+///         <b>Sources.</b> The <c>sources</c> parameter of the overloads for Markdown is an
+///         <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>: pass an array
+///         (<c>new[] { source }</c>), a <see cref="List{T}"/>, or a collection expression written directly in the call
+///         (<c>Compile([source], out var result)</c>). A collection expression has no type of its own, so it cannot
+///         initialize a <c>var</c> variable (compiler error CS9176): declare the variable as <c>MarkdownSource[]</c> or
+///         <c>IReadOnlyList&lt;MarkdownSource&gt;</c>, or use <c>new[] { ... }</c>.
+///     </para>
+///     <para>
 ///         <b>Files.</b> The library touches a file only through a <see cref="Scope"/> that the caller creates and
 ///         owns (<see cref="MarkdownSource.FromFile(Scope, string)"/> reads a file, and
 ///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
 ///         chooses the base folder for relative paths, the link mode (follow, within, or block), and the allowed
-///         roots for every file the library reads or writes. The overloads that take a stream or return bytes touch
-///         no file.
+///         roots for every file the library reads or writes. The overloads that take a stream or return bytes write no
+///         file, but they can still read resources through <see cref="CompileOptions.ImageScope"/>: the image files
+///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
+///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
+///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
+///         written in the Markdown is still drawn. A compilation of a loaded project reads the picture files of the
+///         Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
@@ -52,7 +65,9 @@ namespace DemaConsulting.PrintMark;
 ///     </para>
 /// </remarks>
 /// <example>
+///     Compile a Markdown file to a PDF file and print what the compiler reports.
 ///     <code language="csharp">
+/// using System;
 /// using DemaConsulting.FileScope;
 /// using DemaConsulting.PrintMark;
 ///
@@ -137,7 +152,52 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and writes it to a stream.
     /// </summary>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <remarks>
+    ///     No file is written. The whole PDF file is built in memory first and then written to the stream in one piece, so
+    ///     a compilation that throws leaves the stream as it was. Use it for a response body, a network stream, or a file
+    ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the image
+    ///     scope of <see cref="CompileOptions.ImageScope"/>, but there is no other scope: the image files of the Markdown,
+    ///     and a font file or an image that a theme names, can only be read through the image scope, so this overload
+    ///     can read files when <see cref="CompileOptions.ImageScope"/> is set and accesses no file when it is
+    ///     <see langword="null"/>. The second example reads a picture beside the Markdown file this way.
+    /// </remarks>
+    /// <example>
+    ///     Compile in-memory Markdown to a stream.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = new PrintMarkCompiler().Compile([new MarkdownSource("note.md", "# Note\n\nHello.\n")], output);
+    /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
+    /// </code>
+    /// </example>
+    /// <example>
+    ///     Compile to a stream and let the compilation read the pictures beside the Markdown file: the stream overload
+    ///     writes no file, and the scope in <see cref="CompileOptions.ImageScope"/> is the only way it reads one.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
+    /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], output);
+    /// foreach (var diagnostic in result.Diagnostics)
+    /// {
+    ///     Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}"); // PM0024 for a picture that cannot be read
+    /// }
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="output">
     ///     The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when
     ///     the compilation throws.
@@ -172,9 +232,28 @@ public sealed class PrintMarkCompiler
     ///     atomically by the scope: to a temporary file in the folder of <paramref name="outputPath"/>, which then
     ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
     ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
-    ///     file untouched and leaves no temporary file.
+    ///     file untouched and leaves no temporary file. The scope is also the scope through which the image files of the
+    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read.
     /// </remarks>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <example>
+    ///     Compile two Markdown files to one PDF file inside a contained folder.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
+    /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
+    /// var sources = new[] { MarkdownSource.FromFile(scope, "intro.md"), MarkdownSource.FromFile(scope, "usage.md") };
+    /// var result = new PrintMarkCompiler().Compile(sources, scope, "out/manual.pdf");
+    /// Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="scope">The file scope through which the file is written. Must not be null; the caller owns it.</param>
     /// <param name="outputPath">The path of the PDF file to write; an existing file is replaced.</param>
     /// <returns>The diagnostics and the page count.</returns>
@@ -204,7 +283,33 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Compiles Markdown sources into a PDF file and returns its bytes.
     /// </summary>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <remarks>
+    ///     The simplest overload: it writes no file and takes no scope. It can still read files when
+    ///     <see cref="CompileOptions.ImageScope"/> is set (the image files of the Markdown, and the font files and images
+    ///     of <see cref="CompileOptions.Themes"/>), and it accesses no file when that option is <see langword="null"/>;
+    ///     a picture that is a file is then reported instead of read. The result reports the problems found; a compilation
+    ///     of sources returns the file also when it reports an error, so check <see cref="CompileResult.Success"/> before
+    ///     publishing it.
+    /// </remarks>
+    /// <example>
+    ///     Compile Markdown text to bytes and stop when the compilation reports an error.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// byte[] pdf = new PrintMarkCompiler().Compile([new MarkdownSource("a.md", "# A")], out var result);
+    /// if (!result.Success)
+    /// {
+    ///     throw new InvalidOperationException($"The document has errors: {result.Diagnostics.Count} diagnostics.");
+    /// }
+    ///
+    /// Console.WriteLine($"{pdf.Length} bytes");
+    /// </code>
+    /// </example>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
@@ -257,10 +362,18 @@ public sealed class PrintMarkCompiler
                 null));
         }
 
-        // Stage 2: the theme (built-in, project layers, then the options that were given), then the document model to pages
+        // Stage 2: the theme (built-in, project layers or the theme sources of the options, then the options that were given), then the document model to pages
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
-        var themeTree = ThemeLayers.Layer([project?.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
+        var resourceScope = scope ?? _options.ImageScope;
+        var themeTree = project is null
+            ? ThemeLayers.Layer(
+                [
+                    ThemeLayers.BuiltIn(),
+                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics),
+                    ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
+                ])
+            : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
         var theme = ThemeBinder.Bind(themeTree, themeDiagnostics);
         if (project is null)
         {
@@ -268,9 +381,12 @@ public sealed class PrintMarkCompiler
             diagnostics.AddRange(themeDiagnostics);
         }
 
-        var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
+        // A plain compilation reads the fonts of its theme sources here, through the scope it has (a project loaded its fonts)
+        var customFonts = project?.CustomFonts
+            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, resourceScope, diagnostics) : null);
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
-        var imageScope = scope ?? _options.ImageScope;
+        var imageScope = resourceScope;
         var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
@@ -413,6 +529,31 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Compiles a loaded project into a PDF file and writes it to a stream.
     /// </summary>
+    /// <remarks>
+    ///     The project has read its project file, metadata files, fonts, and Markdown files already, so no file is written
+    ///     and the only files that the compilation can still read are the pictures that the Markdown names, through the
+    ///     scope that loaded the project. The result lists the diagnostics of loading the
+    ///     project first and then those of the compilation. The <see cref="CompileOptions.Themes"/> of this compiler are not
+    ///     used: give the themes of a project to <see cref="ProjectOverrides.Themes"/> when it is loaded.
+    /// </remarks>
+    /// <example>
+    ///     Load a project, and compile it to a stream.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml");
+    /// if (!project.HasErrors)
+    /// {
+    ///     using var output = new MemoryStream();
+    ///     var result = new PrintMarkCompiler().Compile(project, output);
+    ///     Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
     /// <param name="output">The stream that receives the PDF file; must be writable. The stream is not closed.</param>
     /// <returns>The diagnostics of loading and compiling, and the page count.</returns>
@@ -436,6 +577,28 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Compiles a loaded project into a PDF file and writes it through a file scope.
     /// </summary>
+    /// <remarks>
+    ///     With no <paramref name="outputPath"/> the file is written to <see cref="PrintMarkProject.ResolvedOutputPath"/>,
+    ///     the <c>output</c> of the project file or <see cref="ProjectOverrides.Output"/>. The file is written atomically,
+    ///     as by the overload for sources. The scope should be the one that loaded the project, so that the output lies
+    ///     where the project expects it.
+    /// </remarks>
+    /// <example>
+    ///     Compile a project to the output path that it names.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.Load(scope, "printmark.yaml");
+    /// if (!project.HasErrors)
+    /// {
+    ///     var result = new PrintMarkCompiler().Compile(project, scope);
+    ///     Console.WriteLine($"{project.ResolvedOutputPath}: {result.PageCount} pages");
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
     /// <param name="scope">The file scope through which the file is written. The caller owns it.</param>
     /// <param name="outputPath">
@@ -469,7 +632,26 @@ public sealed class PrintMarkCompiler
     /// <remarks>
     ///     The metadata of the project supplies the title, author, subject, keywords, and language wherever this
     ///     compiler's options leave them unset, and heading numbers are on when either the options or the project ask for them.
+    ///     The <see cref="CompileOptions.Themes"/> of the options are not used: the themes of a project are layered when it
+    ///     is loaded (see <see cref="ProjectOverrides.Themes"/>).
     /// </remarks>
+    /// <example>
+    ///     Compile a project of plain Markdown files to bytes, with options of the compiler on top of the project.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var scope = Scope.Trusted();
+    /// var project = PrintMarkProject.LoadFiles(scope, ["intro.md", "usage.md"]);
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { PageSize = PageSize.A4, NumberHeadings = true });
+    /// if (!project.HasErrors)
+    /// {
+    ///     byte[] pdf = compiler.Compile(project, out var result);
+    ///     Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} pages");
+    /// }
+    /// </code>
+    /// </example>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
     /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
@@ -521,6 +703,7 @@ public sealed class PrintMarkCompiler
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
+            Themes = _options.Themes,
             LinkBaseUrl = _options.LinkBaseUrl
         };
 

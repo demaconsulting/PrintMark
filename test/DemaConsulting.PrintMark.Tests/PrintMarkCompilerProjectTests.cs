@@ -410,6 +410,47 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that the byte and stream overloads write no file and read resources only through the image scope of the
+    ///     options: with the scope they read the picture of the Markdown and the image that a theme names, and without it
+    ///     they report both and access no file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope()
+    {
+        // Arrange: a picture beside the in-memory source, an image that a theme names, and nothing else in the folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "docs"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "pic.png"), TestImages.Png(40, 20));
+        File.WriteAllBytes(Path.Join(scratch.Path, "logo.png"), TestImages.Png(10, 10));
+        var filesBefore = Directory.GetFileSystemEntries(scratch.Path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray();
+        MarkdownSource[] sources = [new MarkdownSource("docs/guide.md", "# Guide\n\n![Pipeline](pic.png)\n")];
+        var logo = new ThemeSource("logo-theme", "printmark-theme: 1\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var scoped = new PrintMarkCompiler(new CompileOptions { ImageScope = scope, Themes = [logo], CompressStreams = false });
+        var bytes = scoped.Compile(sources, out var bytesResult);
+        using var stream = new MemoryStream();
+        var streamResult = scoped.Compile(sources, stream);
+        var unscoped = new PrintMarkCompiler(new CompileOptions { Themes = [logo], CompressStreams = false });
+        var without = unscoped.Compile(sources, out var withoutResult);
+
+        // Assert: both overloads read the picture and the logo through the scope and give the same bytes, and no file appeared
+        Assert.Empty(bytesResult.Diagnostics);
+        Assert.Empty(streamResult.Diagnostics);
+        Assert.Equal(bytes, stream.ToArray());
+        using var drawn = PdfReadback.Open(bytes);
+        Assert.Equal(2, drawn.Operators(0).Count(op => op == "Do"));
+        Assert.Equal(filesBefore, Directory.GetFileSystemEntries(scratch.Path, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToArray());
+
+        // Assert: without the image scope no file is read, and the picture (PM0024) and the logo (PM0019) are reported
+        Assert.Contains(withoutResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound);
+        Assert.Contains(withoutResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        using var missing = PdfReadback.Open(without);
+        Assert.DoesNotContain("Do", missing.Operators(0));
+    }
+
+    /// <summary>
     ///     Proves that a PDF/A level identifies the file with its part and conformance letter, that the dates come from
     ///     the options, the date of the metadata, or a fixed date that is reported, and that without a level the file has no
     ///     identification.
