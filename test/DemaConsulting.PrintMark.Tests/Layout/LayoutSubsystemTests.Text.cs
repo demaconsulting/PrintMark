@@ -99,7 +99,7 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         const string footer = "page-templates:\n  default:\n    footer: {all: {left: \"{note}\", center: none, right: none}}\n";
-        Theme Themed(string spacing, TextAlignment alignment, string furnSpacing)
+        static Theme Themed(string spacing, TextAlignment alignment, string furnSpacing)
         {
             var theme = TemplateTheme($"styles:\n  body: {{letter-spacing: {spacing}}}\n  furn: {{letter-spacing: {furnSpacing}}}\n" + footer);
             return theme with { Body = theme.Body with { Alignment = alignment } };
@@ -130,7 +130,7 @@ public partial class LayoutSubsystemTests
         Assert.All(AllContent(center), line => Assert.Equal(306, line.Bounds.X + (line.Bounds.Width / 2), 3));
 
         // Assert: the footer text that fits without spacing is shortened to the cell when spacing makes it too wide
-        string Footer(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer).Text;
+        static string Footer(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Footer).Text;
         Assert.Equal(note, Footer(plain));
         Assert.NotEqual(note, Footer(spaced));
         Assert.All(spaced.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Footer), text => Assert.InRange(text.Bounds.Right, 72, 540.01));
@@ -401,7 +401,7 @@ public partial class LayoutSubsystemTests
 
         // Assert: the cells of the template have its size, spacing, and color
         Assert.DoesNotContain(layout.Diagnostics.Concat(reference.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
-        PlacedText Cell(PageLayout result, ItemRole role) => result.Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == role).OrderBy(item => item.Bounds.X).First();
+        static PlacedText Cell(PageLayout result, ItemRole role) => result.Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == role).OrderBy(item => item.Bounds.X).First();
         foreach (var role in new[] { ItemRole.Header, ItemRole.Footer })
         {
             var runs = Cell(layout, role).Runs;
@@ -472,7 +472,7 @@ public partial class LayoutSubsystemTests
         var before = PaginateParts(Parts(), none);
         var entries = ContentOf(before.Pages[0]).Skip(1).ToList();
         double Column(string number) => entries.SelectMany(line => line.Runs).Single(run => run.Text == number) is var run ? run.Width + (0.6 * run.Size) : 0;
-        string Gap(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        static string Gap(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         var own = TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: [{Gap(Column("1"))}, {Gap(Column("1.1"))}]}}}}\n");
         var wider = TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: [{Gap(Column("1") + 1)}, {Gap(Column("1.1"))}]}}}}\n");
 
@@ -700,13 +700,13 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_KeepSpaceAtTop_PagesThatABlockBegins_KeepTheSpaceBeforeIt()
     {
         // Arrange
-        Theme Themed(string h1, string body) => TemplateTheme($"styles:\n  h1: {{{h1}}}\n  body: {{{body}}}\n");
+        static Theme Themed(string h1, string body) => TemplateTheme($"styles:\n  h1: {{{h1}}}\n  body: {{{body}}}\n");
         var top = Themed("space-before: 36, start: next", "space-before: 12").Page.Margins.Top;
         var markdown = MarkdownParser.Parse([new MarkdownSource("t.md", "# Alpha\n\nText.\n\n# Beta\n\nMore.\n")]).Document;
         PartInput[] OnePart() => [new PartInput("body", 0, null, false, markdown)];
-        PartInput[] TwoParts() => [new PartInput("a", 0, null, false, Doc(Head(1, "Alpha"), Para("Text."))), new PartInput("b", 1, null, false, Doc(Head(1, "Beta"), Para("More."))) { Start = PartStart.Next }];
-        PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc(Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}")).ToArray()))];
-        double[] Tops(PageLayout layout) => [.. layout.Pages.Select(page => ContentOf(page)[0].Bounds.Y)];
+        static PartInput[] TwoParts() => [new PartInput("a", 0, null, false, Doc(Head(1, "Alpha"), Para("Text."))), new PartInput("b", 1, null, false, Doc(Head(1, "Beta"), Para("More."))) { Start = PartStart.Next }];
+        static PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc(Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}")).ToArray()))];
+        static double[] Tops(PageLayout layout) => [.. layout.Pages.Select(page => ContentOf(page)[0].Bounds.Y)];
 
         // Act: a heading that starts a page
         var startedKept = PaginateParts(OnePart(), Themed("space-before: 36, start: next, keep-space-at-top: true", "space-before: 12"));
@@ -813,7 +813,7 @@ public partial class LayoutSubsystemTests
         const string markdown = "# Alpha\n\nText.\n\n## Beta Row\n\nMore.\n\n## Gamma\n\nLast.\n";
         var document = MarkdownParser.Parse([new MarkdownSource("t.md", markdown)]).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
-        Theme Themed(string spacing) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation:\n  toc:\n    leader: {{glyph: \"-\", spacing: {spacing}}}\n");
+        static Theme Themed(string spacing) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation:\n  toc:\n    leader: {{glyph: \"-\", spacing: {spacing}}}\n");
         var spaced = Themed("5");
         var tight = Themed("0.5");
 
@@ -948,7 +948,7 @@ public partial class LayoutSubsystemTests
 
         var document = MarkdownParser.Parse([new MarkdownSource("t.md", text.ToString())]).Document;
         PartInput[] Parts() => [new PartInput("toc", 0, null, false, Doc()) { Kind = PartKind.Toc }, new PartInput("body", 1, null, false, document) { Start = PartStart.Next }];
-        Theme Themed(string gaps) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: {gaps}}}}}\n");
+        static Theme Themed(string gaps) => TemplateTheme($"heading-numbers: {{enabled: true}}\nnavigation: {{toc: {{number-gap: {gaps}}}}}\n");
 
         // Act
         List<PlacedText> Entries(Theme theme) => [.. ContentOf(PaginateParts(Parts(), theme).Pages.Single(page => page.Identity!.PartId == "toc")).Skip(1)];
@@ -983,12 +983,12 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_KeepSpaceAtTop_AlignmentAndTightPage_CountTheKeptSpaceOnTheFirstRowOnly()
     {
         // Arrange
-        Theme Themed(string valign, bool keep) => TemplateTheme(
+        static Theme Themed(string valign, bool keep) => TemplateTheme(
             $"styles:\n  h1: {{size: 10, line-height: 1.2, space-before: 36, space-after: 0{(keep ? ", keep-space-at-top: true" : string.Empty)}}}\n  body: {{size: 10, line-height: 1.2, space-before: 0, space-after: 0}}\n"
             + $"page-templates:\n  default:\n    content: {{valign: {valign}}}\n");
-        PartInput[] Short() => [new PartInput("body", 0, null, false, Doc(Head(1, "Alpha"), Para("Short text."), Para("More text.")))];
-        PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc([Head(1, "Alpha"), .. Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}"))]))];
-        double[] Tops(PageLayout layout) => [.. ContentOf(layout.Pages[0]).Select(text => text.Bounds.Y)];
+        static PartInput[] Short() => [new PartInput("body", 0, null, false, Doc(Head(1, "Alpha"), Para("Short text."), Para("More text.")))];
+        static PartInput[] Flow() => [new PartInput("body", 0, null, false, Doc([Head(1, "Alpha"), .. Enumerable.Range(1, 120).Select(i => (Block)Para($"Line {i}"))]))];
+        static double[] Tops(PageLayout layout) => [.. ContentOf(layout.Pages[0]).Select(text => text.Bounds.Y)];
 
         // Act
         var middleKept = PaginateParts(Short(), Themed("middle", true));

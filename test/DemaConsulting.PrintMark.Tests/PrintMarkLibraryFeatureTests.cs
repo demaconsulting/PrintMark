@@ -1672,7 +1672,7 @@ public class PrintMarkLibraryFeatureTests
         using var bottom = Build(scratch, "printmark: 1\nfiles: [a.md]\ntheme: [bottom.yaml]\nmetadata: {title: Guide}\n", out _);
 
         // Assert
-        double Top(PdfReadback pdf, string text) => pdf.Lines(0).Single(line => line.Text.Contains(text, StringComparison.Ordinal)).Top;
+        static double Top(PdfReadback pdf, string text) => pdf.Lines(0).Single(line => line.Text.Contains(text, StringComparison.Ordinal)).Top;
         Assert.Equal(Top(top, "Confidential"), Top(top, "Page 1 of 1"), 0.5);
         Assert.Equal(Top(bottom, "Template X"), Top(bottom, "Page 1 of 1"), 0.5);
         Assert.True(Top(bottom, "Page 1 of 1") > Top(bottom, "Confidential") + 4, "the page number is on the second line");
@@ -1761,8 +1761,8 @@ public class PrintMarkLibraryFeatureTests
         // Assert
         Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         Assert.DoesNotContain(placedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        (double Left, double Right) Line(PdfReadback pdf, string text) => Extent(pdf, 0, text);
-        (double Left, double Top, double Width, double Height) Rule(PdfReadback pdf) => pdf.Rectangles(0).Single(r => r.Height is > 0.9 and < 1.1 && r.Top < 100);
+        static (double Left, double Right) Line(PdfReadback pdf, string text) => Extent(pdf, 0, text);
+        static (double Left, double Top, double Width, double Height) Rule(PdfReadback pdf) => pdf.Rectangles(0).Single(r => r.Height is > 0.9 and < 1.1 && r.Top < 100);
 
         // The rule moves from 3 to 12 points under the row, and spans the frame moved by the inset (72-(-10) .. 540-20)
         Assert.Equal(468, Rule(plain).Width, 0.05);
@@ -1998,7 +1998,7 @@ public class PrintMarkLibraryFeatureTests
         // Assert
         Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         Assert.DoesNotContain(listedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        List<ReadLine> Entries(PdfReadback pdf, int page) => [.. pdf.Lines(page).Where(l => l.Top > 70 && l.Bottom < 700)];
+        static List<ReadLine> Entries(PdfReadback pdf, int page) => [.. pdf.Lines(page).Where(l => l.Top > 70 && l.Bottom < 700)];
 
         foreach (var (page, caption) in new[] { (1, "open"), (2, "farms") })
         {
@@ -2652,7 +2652,7 @@ public class PrintMarkLibraryFeatureTests
         using var unwrapped = Compile(Fence(".txt wrap=false"), out _);
 
         // Assert
-        List<ReadLine> Rows(PdfReadback pdf) => pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
+        static List<ReadLine> Rows(PdfReadback pdf) => pdf.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).ToList();
         Assert.True(Rows(small).All(row => row.FontSize < Rows(plain)[0].FontSize), "the code is set in the smaller size");
         Assert.Equal(7, Rows(small)[0].FontSize, 0.01);
         Assert.True(marked.Rectangles(0).Count > plain.Rectangles(0).Count, "the highlighted line has a box of its own");
@@ -2685,8 +2685,8 @@ public class PrintMarkLibraryFeatureTests
         Assert.DoesNotContain(plainResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         Assert.DoesNotContain(verticalResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         Assert.DoesNotContain(framedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        int Columns(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Width < 2 && r.Height > 5);
-        int Rows(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Height < 2 && r.Width > 100);
+        static int Columns(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Width < 2 && r.Height > 5);
+        static int Rows(PdfReadback pdf) => pdf.Rectangles(0).Count(r => r.Height < 2 && r.Width > 100);
 
         // The default has a line along the top, under the header, between the three body rows, and along the bottom
         Assert.Equal((0, 5), (Columns(plain), Rows(plain)));
@@ -2732,10 +2732,10 @@ public class PrintMarkLibraryFeatureTests
             Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
         }
 
-        double Foot(PdfReadback pdf, string text) => FootOf(pdf, 0, text);
-        List<double> NoteFeet(PdfReadback pdf) =>
+        static double Foot(PdfReadback pdf, string text) => FootOf(pdf, 0, text);
+        static List<double> NoteFeet(PdfReadback pdf) =>
             [.. FeetRightOf(pdf, 0, 120).Where(y => y > Foot(pdf, "Notes") + 1 && y < Foot(pdf, "Maple") - 1)];
-        bool Shaded(PdfReadback pdf, double foot) => pdf.Rectangles(0).Any(r => r.Height > 8 && r.Width > 200 && r.Top < foot && foot < r.Top + r.Height);
+        static bool Shaded(PdfReadback pdf, double foot) => pdf.Rectangles(0).Any(r => r.Height > 8 && r.Width > 200 && r.Top < foot && foot < r.Top + r.Height);
 
         // The table takes half the content width, or all of it
         Assert.Equal(468, plain.Rectangles(0).Where(r => r.Height > 8).Max(r => r.Width), 0.5);
@@ -2956,7 +2956,7 @@ public class PrintMarkLibraryFeatureTests
         using var four = Compile("four");
 
         // Assert: left edge, right edge of the right-aligned column, and the distance between the two body rows
-        double Pitch(PdfReadback pdf) => FootOf(pdf, 0, "Pear") - FootOf(pdf, 0, "Apple");
+        static double Pitch(PdfReadback pdf) => FootOf(pdf, 0, "Pear") - FootOf(pdf, 0, "Apple");
         foreach (var (pdf, left, right, extra) in new[] { (plain, 5d, 5d, 6d), (one, 6d, 6d, 12d), (two, 10d, 10d, 4d), (four, 4d, 2d, 4d) })
         {
             Assert.Equal(72 + left, Extent(pdf, 0, "Apple").Left, 1.0);
@@ -3045,7 +3045,7 @@ public class PrintMarkLibraryFeatureTests
             Assert.True(Body(placed).Max(l => l.Bottom) <= Rule(placed).Top + 0.01, "the content stays above the rule");
         }
 
-        double LastBody(PdfReadback pdf) => pdf.Lines(0).Where(l => l.Text.StartsWith("filler", StringComparison.Ordinal)).Max(l => l.Bottom);
+        static double LastBody(PdfReadback pdf) => pdf.Lines(0).Where(l => l.Text.StartsWith("filler", StringComparison.Ordinal)).Max(l => l.Bottom);
         Assert.True(LastBody(placed) < LastBody(plain) - 5, $"the footer takes more space: {LastBody(placed)} against {LastBody(plain)}");
         Assert.Empty(placed.AccessibilityIssues);
     }
@@ -3061,11 +3061,11 @@ public class PrintMarkLibraryFeatureTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "a.md", "Body one.\n");
         Write(scratch, "b.md", "Body two.\n");
-        string Cells(string tag, bool aligned) =>
+        static string Cells(string tag, bool aligned) =>
             $"        left: {{text: [\"Alpha Nursery {tag}\", \"{tag}a\"]{(aligned ? ", align: right" : string.Empty)}}}\n"
             + $"        center: {{text: [\"Beta Orchard {tag}\", \"{tag}b\"]{(aligned ? ", align: left" : string.Empty)}}}\n"
             + $"        right: {{text: [\"Gamma Pear Walk {tag}\", \"{tag}c\"]{(aligned ? ", align: center" : string.Empty)}}}\n";
-        string Theme(bool aligned) => "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all:\n" + Cells("H", aligned) + "    footer:\n      all:\n" + Cells("F", aligned);
+        static string Theme(bool aligned) => "printmark-theme: 1\npage-templates:\n  default:\n    header:\n      all:\n" + Cells("H", aligned) + "    footer:\n      all:\n" + Cells("F", aligned);
         Write(scratch, "plain.yaml", Theme(false));
         Write(scratch, "aligned.yaml", Theme(true));
         const string project = "printmark: 1\ntheme: [THEME]\nmetadata: {title: Guide}\nparts:\n  - {id: a, files: [a.md]}\n  - {id: b, files: [b.md], start: next}\n";
@@ -3182,7 +3182,7 @@ public class PrintMarkLibraryFeatureTests
         Assert.DoesNotContain(spacedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
 
         // Assert: from the first glyph to the last one, a text of n characters is n - 1 spacings wider
-        double Width(PdfReadback pdf, string text) => Extent(pdf, 0, text).Right - Extent(pdf, 0, text).Left;
+        static double Width(PdfReadback pdf, string text) => Extent(pdf, 0, text).Right - Extent(pdf, 0, text).Left;
         Assert.Equal(Width(plain, "Pear trees bloom early.") + (22 * 0.5), Width(spaced, "Pear trees bloom early."), 0.3);
         Assert.Equal(Width(plain, "Pippin") + (5 * 0.5), Width(spaced, "Pippin"), 0.3);
         Assert.Equal(Width(plain, "Orchard Notes") + (12 * 0.1 * SizeOf(plain, 0, "Orchard Notes")), Width(spaced, "Orchard Notes"), 0.5);
@@ -3250,7 +3250,7 @@ public class PrintMarkLibraryFeatureTests
         Assert.True(SizeOf(themed, 0, "Alpha") > 8);
 
         // Assert: the wrapped item of the list has the pitch of 1.8 lines, the paragraph above keeps the line height of the body
-        double Pitch(PdfReadback pdf)
+        static double Pitch(PdfReadback pdf)
         {
             var all = pdf.Lines(0);
             var first = all.ToList().FindIndex(line => line.Text.Contains("Planting", StringComparison.Ordinal));

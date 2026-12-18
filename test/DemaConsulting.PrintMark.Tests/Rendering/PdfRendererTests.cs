@@ -452,7 +452,7 @@ public class PdfRendererTests
         using var unjustified = Render(Layout([Line(paragraph, 100, 0, spacedRun)]), out _);
 
         // Assert: the second and third word start 6 and 12 points further right when justified, whatever the spacing
-        double StartOf(PdfReadback pdf, int index) => pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ElementAt(index).Bounds.Left;
+        static double StartOf(PdfReadback pdf, int index) => pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ElementAt(index).Bounds.Left;
         Assert.Equal(StartOf(unjustified, 3) + 6, StartOf(justified, 3), 0.01);
         Assert.Equal(StartOf(unjustified, 6) + 12, StartOf(justified, 6), 0.01);
         Assert.Equal(unjustified.Lines(0).Single().Right + 12, justified.Lines(0).Single().Right, 0.1);
@@ -477,7 +477,7 @@ public class PdfRendererTests
 
         // Assert: letters 'o', 't', 't' start the words; later words are shifted by 6 and 12 points
         Assert.Equal("one two three", justified.Lines(0).Single().Text);
-        double StartOf(PdfReadback pdf, int index) => pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ElementAt(index).Bounds.Left;
+        static double StartOf(PdfReadback pdf, int index) => pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).ElementAt(index).Bounds.Left;
         Assert.Equal(StartOf(plain, 0), StartOf(justified, 0), 0.01);
         Assert.Equal(StartOf(plain, 3) + 6, StartOf(justified, 3), 0.01);
         Assert.Equal(StartOf(plain, 6) + 12, StartOf(justified, 6), 0.01);

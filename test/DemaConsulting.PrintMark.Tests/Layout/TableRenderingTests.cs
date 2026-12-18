@@ -137,7 +137,7 @@ public class TableRenderingTests
     {
         // Arrange
         const string table = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |\n| 7 | 8 |\n| 9 | 0 |\n";
-        int Rectangles(string style)
+        static int Rectangles(string style)
         {
             using var pdf = TableTestSupport.Pdf(table, TableTestSupport.BindTheme($"styles: {{table: {{{style}}}}}", out _));
             return pdf.Rectangles(0).Count;
@@ -187,7 +187,7 @@ public class TableRenderingTests
         using var underneath = TableTestSupport.Pdf(markdown, below);
 
         // Assert
-        double Top(PdfReadback pdf, string start) => pdf.Lines(0).First(line => line.Text.StartsWith(start, StringComparison.Ordinal)).Top;
+        static double Top(PdfReadback pdf, string start) => pdf.Lines(0).First(line => line.Text.StartsWith(start, StringComparison.Ordinal)).Top;
         Assert.True(Top(above, "Table 1") < Top(above, "a"));
         Assert.True(Top(underneath, "Table 1") > Top(underneath, "1"));
         var tree = Tree(underneath, "Table");

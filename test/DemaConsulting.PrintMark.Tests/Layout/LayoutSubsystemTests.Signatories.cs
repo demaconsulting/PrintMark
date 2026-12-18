@@ -61,7 +61,7 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRows()
     {
         // Arrange: a content area of 40 points is shorter than the headings with the first block, and than a block
-        string Page(int margin) => $"page-templates:\n  default:\n    size: letter\n    margins: {{top: {margin}, bottom: {margin}, left: 72, right: 72}}\n";
+        static string Page(int margin) => $"page-templates:\n  default:\n    size: letter\n    margins: {{top: {margin}, bottom: {margin}, left: 72, right: 72}}\n";
         var rows = "  rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"]\n";
         var tall = TemplateTheme(StackedKeys + rows + Page(376));
         var roomy = TemplateTheme(StackedKeys + rows + Page(72));
@@ -261,7 +261,7 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxKeepsWholeBlocksAndReportsOverflow()
     {
         // Arrange
-        Theme Layered(string box) => TemplateTheme(
+        static Theme Layered(string box) => TemplateTheme(
             "signatories:\n  groups: [{id: g, key: g, heading: Signers}]\npage-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n"
             + "    layers:\n      - {id: sign, kind: signatories, layout: stacked, rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"], " + box + "}\n");
         var metadata = SignerMetadata(["name=Ann Author", "role=Writer"], ["name=Bob Boss", "role=Editor"], ["name=Cy Close", "role=Reader"]);
@@ -270,7 +270,7 @@ public partial class LayoutSubsystemTests
             theme,
             FontLibrary.Default,
             metadata);
-        List<string> LayerLines(PageLayout layout) => [.. layout.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content && text.Bounds.Y >= 99).Select(text => text.Text)];
+        static List<string> LayerLines(PageLayout layout) => [.. layout.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role == ItemRole.Content && text.Bounds.Y >= 99).Select(text => text.Text)];
 
         // Act
         var open = Lay(Layered("box: {left: 72, width: 300, top: 100}"));
@@ -357,10 +357,10 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         const string groups = "signatories:\n  groups: [{id: g, key: g, heading: One, empty: Nobody, show-empty: true}, {id: h, key: h, heading: Two, empty: Nobody, show-empty: true}]\n";
-        Theme Themed(string extra) => TemplateTheme(groups + extra);
+        static Theme Themed(string extra) => TemplateTheme(groups + extra);
         PartInput[] parts = [new PartInput("sign", 0, null, false, Doc()) { Kind = PartKind.Signatories }];
         PageLayout Lay(Theme theme) => Paginator.Paginate(parts, theme, FontLibrary.Default, MetaMap.Empty);
-        double Left(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().First(text => text.Text == "Nobody").Bounds.X;
+        static double Left(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().First(text => text.Text == "Nobody").Bounds.X;
 
         // Act
         var whole = Lay(Themed(string.Empty));
@@ -408,7 +408,7 @@ public partial class LayoutSubsystemTests
         // Act
         var before = LaySigners(plain, metadata);
         var after = LaySigners(gapped, metadata);
-        double Top(PageLayout layout, string text) => AllContent(layout).Single(line => line.Text == text).Bounds.Y;
+        static double Top(PageLayout layout, string text) => AllContent(layout).Single(line => line.Text == text).Bounds.Y;
 
         // Assert: the role of the first signer is 14 points lower, and so is everything below it, by the same 14 points
         Assert.Equal(["Signatures", "Signers", "Ann Author", "Writer", "Editor"], ContentLines(after));

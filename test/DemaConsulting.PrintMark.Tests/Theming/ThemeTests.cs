@@ -805,7 +805,7 @@ public class ThemeTests
         var theme = MakeTheme();
         var body = theme.Body;
         var changed = body with { Text = body.Text with { Size = 11 } };
-        PageTemplate Template(double width) =>
+        static PageTemplate Template(double width) =>
             new("late", new PageGeometry(width, 1), new Margins(Length.Zero, Length.Zero, Length.Zero, Length.Zero, Length.Zero, false), new ContentSpec(ContentValign.Top), null, null, "furn", 0, 0, []);
         (string Name, Func<Theme> Make, Theme Other)[] cases =
         [

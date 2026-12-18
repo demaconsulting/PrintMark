@@ -620,9 +620,9 @@ public class ProjectSubsystemTests
         // Arrange: the nodes are the root map (1), the value of printmark (1), the files list and its entry (2), the
         // metadata map (1), the list (1), and its items; the depth is 1 for the root and 1 more for each bracket
         const string Head = "printmark: 1\nfiles: [a.md]\n";
-        string Nodes(int items) => Head + "metadata: {list: [" + string.Join(',', Enumerable.Repeat("1", items)) + "]}\n";
-        string Depth(int brackets) => Head + "metadata: " + new string('[', brackets) + new string(']', brackets) + "\n";
-        string Size(int length) => Head + "#" + new string('x', length - Head.Length - 1);
+        static string Nodes(int items) => Head + "metadata: {list: [" + string.Join(',', Enumerable.Repeat("1", items)) + "]}\n";
+        static string Depth(int brackets) => Head + "metadata: " + new string('[', brackets) + new string(']', brackets) + "\n";
+        static string Size(int length) => Head + "#" + new string('x', length - Head.Length - 1);
         var cases = new Dictionary<string, (string Text, string Limit)>
         {
             ["nodes-at.yaml"] = (Nodes(YamlReader.MaxNodes - 6), string.Empty),

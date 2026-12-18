@@ -734,7 +734,7 @@ public class TocLayoutTests
         var pages = layout.Pages.Where(page => page.Identity!.PartId.StartsWith("toc", StringComparison.Ordinal)).ToList();
         Assert.True(pages.Count >= 2);
         const double Tolerance = 0.001;
-        bool IsStem(PlacedRule rule, double x) => Math.Abs(rule.Bounds.Width - 1) < Tolerance && Math.Abs(rule.Bounds.X - x) < Tolerance;
+        static bool IsStem(PlacedRule rule, double x) => Math.Abs(rule.Bounds.Width - 1) < Tolerance && Math.Abs(rule.Bounds.X - x) < Tolerance;
         Assert.Equal(50, pages.Sum(page => page.Items.OfType<PlacedRule>().Count(rule => Math.Abs(rule.Bounds.Height - 1) < Tolerance && rule.Bounds.Width > 1)));
 
         // Assert: the stems of level 2 are one line without a gap on each page, from the first to the last row of the page
@@ -844,7 +844,7 @@ public class TocLayoutTests
         Assert.Equal(3, entries.Count);
         Assert.Single(entries[0]);
         Assert.All(entries.Skip(1), lines => Assert.True(lines.Count > 1));
-        bool IsLeader(PlacedRun run) => run.Text.Length > 0 && run.Text.All(c => c == '.');
+        static bool IsLeader(PlacedRun run) => run.Text.Length > 0 && run.Text.All(c => c == '.');
         var widest = entries.Max(lines => lines[^1].Runs[^1].Width);
         var advance = entries[0][0].Runs[0].Face.Measure(".", entries[0][0].Runs[0].Size);
         foreach (var lines in entries)

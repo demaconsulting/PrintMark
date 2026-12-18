@@ -266,7 +266,7 @@ public class TableLayoutTests
         var rows = LayOut(markdown, "styles: {table: {borders: grid}}");
 
         // Assert: the header and the third row have an inner line; the spanning row has none
-        int Inner(FlowRow row) => row.Items.OfType<RowBox>().Count(box => box.X > 5 && box.X < FrameWidth - 5 && box.Height > 5);
+        static int Inner(FlowRow row) => row.Items.OfType<RowBox>().Count(box => box.X > 5 && box.X < FrameWidth - 5 && box.Height > 5);
         Assert.Equal(1, Inner(rows[0]));
         Assert.Equal(0, Inner(rows[1]));
         Assert.Equal(1, Inner(rows[2]));
@@ -306,10 +306,10 @@ public class TableLayoutTests
         const string markdown = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n";
 
         // Act
-        int Count(string mode, Func<RowBox, bool> select) =>
+        static int Count(string mode, Func<RowBox, bool> select) =>
             LayOut(markdown, $"styles: {{table: {{borders: {mode}}}}}").SelectMany(row => row.Items.OfType<RowBox>()).Count(select);
-        bool Vertical(RowBox box) => box.Width < 2 && box.Height > 5;
-        bool Horizontal(RowBox box) => box.Height < 2 && box.Width > 100;
+        static bool Vertical(RowBox box) => box.Width < 2 && box.Height > 5;
+        static bool Horizontal(RowBox box) => box.Height < 2 && box.Width > 100;
 
         // Assert: horizontal = top + header rule + one line between rows + bottom; a box has no line between rows;
         // grid adds 3 vertical lines per row; box has the 2 vertical lines of its frame per row
@@ -495,7 +495,7 @@ public class TableLayoutTests
         var plain = LayOut(markdown, $"styles: {{table: {{{stripes}}}}}");
 
         // Assert
-        bool[] Shaded(List<FlowRow> rows) => [.. rows.Skip(1).Select(row => row.Items.OfType<RowFill>().Any())];
+        static bool[] Shaded(List<FlowRow> rows) => [.. rows.Skip(1).Select(row => row.Items.OfType<RowFill>().Any())];
         Assert.Equal([true, false, true, false], Shaded(odd));
         Assert.Equal([false, true, false, true], Shaded(even));
         Assert.Equal(Describe(even), Describe(plain));
@@ -510,7 +510,7 @@ public class TableLayoutTests
     {
         // Arrange
         const string markdown = "| a | b |\n|---|---|\n| 1 | 2 |\n";
-        double Width(string width) => LayOut(markdown, $"styles: {{table: {{width: {width}}}}}")[0].Items.OfType<RowFill>().Single().Width;
+        static double Width(string width) => LayOut(markdown, $"styles: {{table: {{width: {width}}}}}")[0].Items.OfType<RowFill>().Single().Width;
 
         // Assert
         Assert.Equal(FrameWidth * 0.5, Width("50%"), 3);

@@ -73,7 +73,7 @@ public class PaginatorFlowTests
     {
         // Arrange
         var theme = ThemeOf(BaseTemplate);
-        PartInput[] Parts(PartStart start, int firstPartPages = 1) =>
+        static PartInput[] Parts(PartStart start, int firstPartPages = 1) =>
         [
             new PartInput("one", 0, null, false, Doc(Para(firstPartPages == 1 ? "First part." : Words(900)))),
             Part("two", 1, "Second part.", b => b.Start = start)
