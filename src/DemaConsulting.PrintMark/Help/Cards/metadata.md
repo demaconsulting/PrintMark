@@ -52,7 +52,7 @@ From the lowest priority to the highest:
 1. the YAML front matter of the input files, in file order;
 2. the files of `metadata-files`, in order;
 3. the project `language`, then the project `metadata`;
-4. what the host sets: metadata values with dotted paths such as `author.0.name`, then the title, then the author.
+4. what the host sets: dotted paths such as `author.0.name` ([[project/api]]), then the title, then the author.
 
 Maps merge by key, and scalars and lists replace. A broken front matter block is a `PM0012` warning, and the file is
 still printed.
@@ -73,4 +73,5 @@ UTC), else 1970-01-01 with the information `PM0033`. The metadata `date` alone d
 
 ## Diagnostics
 
-`PM0012`: a bad language, metadata key, or metadata file. `PM0033`: the fixed date. `PM0015`, `PM0016`: fields.
+`PM0012`: a bad language, metadata key, or file. `PM0033`: the fixed date. `PM0015`, `PM0016`: fields. `PM0037`: a list
+index.

@@ -888,6 +888,74 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test, through the entry point of the tool, that --meta paths with a list index work for a project given by
+    ///     --project and as the argument: an item is appended to the keywords, a list is created at index 0, and an index
+    ///     that cannot be applied is reported on the error stream as a PM0037 warning while the exit code stays 0.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse()
+    {
+        // Arrange: a project with two keywords and no author
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Book, keywords: [one, two]}\n");
+        var viaOption = folder.PathOf("via-option.pdf");
+        var viaArgument = folder.PathOf("via-argument.pdf");
+        string[] meta = ["--meta", "keywords.2=three", "--meta", "author.0.name=Zed", "--meta", "keywords.9=x"];
+
+        // Act
+        var optionError = RunMainCapturingError(["--project", project, "-o", viaOption, .. meta], out var optionExit);
+        var argumentError = RunMainCapturingError([project, "-o", viaArgument, .. meta], out var argumentExit);
+
+        // Assert: both forms write the file with the appended keyword and the created author, and warn once
+        Assert.Equal([0, 0], [optionExit, argumentExit]);
+        foreach (var error in new[] { optionError, argumentError })
+        {
+            Assert.Contains("Warning: ", error, StringComparison.Ordinal);
+            Assert.Contains("PM0037: The metadata override 'keywords.9' was ignored", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        }
+
+        foreach (var written in new[] { viaOption, viaArgument })
+        {
+            using var document = PdfFile.Open(written);
+            Assert.Equal("one, two, three", document.Info.Keywords);
+            Assert.Equal("Zed", document.Info.Author);
+        }
+    }
+
+    /// <summary>
+    ///     Test, through the entry point of the tool, that plain Markdown files with a --meta index that cannot be applied
+    ///     give a warning without a crash and a file, and that with --strict the same option is an error that exits 1 and
+    ///     writes no file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails()
+    {
+        // Arrange: a plain file with one keyword in its front matter
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "---\nkeywords: [front]\n---\n\n# Guide\n\nText.\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxError = RunMainCapturingError([input, "-o", lax, "--meta", "keywords.1=back", "--meta", "keywords.6=x"], out var laxExit);
+        var strictError = RunMainCapturingError([input, "-o", strict, "--strict", "--meta", "keywords.6=x"], out var strictExit);
+
+        // Assert: the warning names the path, the appended keyword is in the file; strict is an error and writes nothing
+        Assert.Equal(0, laxExit);
+        Assert.Contains("Warning: PM0037: The metadata override 'keywords.6' was ignored", laxError, StringComparison.Ordinal);
+        using (var document = PdfFile.Open(lax))
+        {
+            Assert.Equal("front, back", document.Info.Keywords);
+        }
+
+        Assert.Equal(1, strictExit);
+        Assert.Contains("Error: PM0037: The metadata override 'keywords.6' was ignored", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
     ///     Test that --justify changes the layout of the document and nothing else: the metadata is the same, and the
     ///     bytes of the file are not.
     /// </summary>

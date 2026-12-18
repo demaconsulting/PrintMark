@@ -9,7 +9,9 @@ namespace DemaConsulting.PrintMark;
 ///         The metadata values (<see cref="Title"/>, <see cref="Author"/>, <see cref="Meta"/>) form the highest level
 ///         of the metadata precedence: front matter of the input files, then the metadata files, then the inline
 ///         <c>metadata</c> of the project, then these. <see cref="Meta"/> keys are dotted paths into the metadata
-///         tree (<c>author.0.name</c>), and a value replaces what the lower levels hold at that path.
+///         tree (<c>author.0.name</c>), and a value replaces what the lower levels hold at that path; a path with a list
+///         index sets an item, appends one, or creates a list, and an index that cannot be applied is ignored with a
+///         PM0037 warning.
 ///     </para>
 ///     <para>
 ///         <b>Defaults and precedence.</b> Every value is optional, and the default of each is "no override": the project
@@ -81,17 +83,24 @@ public sealed class ProjectOverrides
     /// <remarks>
     ///     Empty by default (no override). A read-only copy of the dictionary that was set (compared by ordinal keys), so
     ///     changing that dictionary afterwards has no effect; it must not be null (<see cref="ArgumentNullException"/>).
-    ///     The values are text. The entries are applied one by one in the order of the dictionary, above the inline
-    ///     metadata of the project. A key is a path into the metadata tree: <c>subject</c>, <c>approver.0.name</c>. A
-    ///     path with an index addresses an item of a list that the lower levels already hold, and the index one past the end
-    ///     appends an item; a path cannot create a list that is not there. When there is no list at the key, an index is
-    ///     taken as a map key and no diagnostic is reported: <c>approver.0.name</c> on a project without <c>approver</c>
-    ///     creates a map keyed <c>0</c>, not a list (an index beyond the end of an existing list replaces that list with
-    ///     such a map), so the project file must name a placeholder entry. A revision entry has the fields
+    ///     The values are text. The entries are applied one by one in the enumeration order of the dictionary that was set,
+    ///     above the inline metadata of the project, so an entry sees the result of the entries before it. A key is a path
+    ///     into the metadata tree: <c>subject</c>, <c>approver.0.name</c>. A segment of digits is a list index:
+    ///     <list type="bullet">
+    ///         <item><description>an index within an existing list (lower than its length) sets that item or one of its fields;</description></item>
+    ///         <item><description>an index equal to the length of the list appends a new item;</description></item>
+    ///         <item><description>index <c>0</c> where the key holds no list at all creates a list with one item (so <c>approver.0.name</c> works on a project without <c>approver</c>);</description></item>
+    ///         <item><description>any other index cannot be applied: an index past the end of a list, an index into a text or a map, a nonzero index where nothing exists yet, or a segment that is not a number on a list. The override is ignored, an existing list or map is never replaced or changed, and a PM0037 warning names the path and the reason (an error in a strict project).</description></item>
+    ///     </list>
+    ///     Because the entries apply in order, an item must be added before a later entry sets a field of it: with three
+    ///     revisions, <c>revisions.3.version</c> must come before <c>revisions.3.date</c>, and a host that passes a sorted
+    ///     dictionary must remember that an ordinal sort puts <c>10</c> before <c>2</c>. A segment that is not a number
+    ///     is a map key and behaves as before: it sets or creates the key, and a text at that key is replaced by a map. A
+    ///     revision entry has the fields
     ///     <c>version</c>, <c>date</c>, <c>description</c>, and <c>author</c>: <c>revisions.1.version</c> is the version of
     ///     the second entry, and <c>revisions.1.description</c> its description. The help cards <c>revisions</c> and
     ///     <c>signatures</c> list every key (the other fields of an entry, the signer fields, groups, and columns). A key
-    ///     that is not a valid path is reported as a
+    ///     that is not a valid path (an empty segment) is reported as a
     ///     <c>PM0012</c> error of the project and the entry is skipped.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>

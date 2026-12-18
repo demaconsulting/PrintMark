@@ -339,6 +339,195 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     The project of the metadata index tests: three revisions, a list of keywords, a map, and a text.
+    /// </summary>
+    private const string IndexProject = """
+        printmark: 1
+        files: [a.md]
+        metadata:
+          title: Report
+          co: {name: Acme}
+          keywords: [alpha, beta]
+          revisions:
+            - {version: "1", date: d1}
+            - {version: "2", date: d2}
+            - {version: "3", date: d3}
+        """;
+
+    private static ProjectOverrides MetaOf(params (string Key, string Value)[] entries) =>
+        new() { Meta = entries.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal) };
+
+    /// <summary>
+    ///     Proves that a metadata override with an index sets a field of an existing item, that the index equal to the
+    ///     length of the list appends an item whose fields later entries fill, and that index 0 creates a list where none
+    ///     exists, all without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", MetaOf(
+            ("revisions.1.version", "2.5"),
+            ("revisions.3.version", "4"),
+            ("revisions.3.date", "d4"),
+            ("keywords.2", "gamma"),
+            ("approver.0.name", "Sam Reed")));
+
+        // Assert: set, appended and created, with nothing reported
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("2.5", Scalar(project, "revisions.1.version"));
+        Assert.Equal("d2", Scalar(project, "revisions.1.date"));
+        Assert.Equal("4", Scalar(project, "revisions.3.version"));
+        Assert.Equal("d4", Scalar(project, "revisions.3.date"));
+        Assert.Equal("gamma", Scalar(project, "keywords.2"));
+        Assert.Equal("Sam Reed", Scalar(project, "approver.0.name"));
+        Assert.Equal(4, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+        Assert.IsType<MetaList>(project.Metadata.Entries["approver"]);
+    }
+
+    /// <summary>
+    ///     Proves that an index that cannot be applied is a PM0037 warning that names the path and the reason and carries
+    ///     the project file as its source, that the override is ignored and the list, map and text it addressed are exactly
+    ///     as they were, and that the entries around it still apply.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "x\n");
+
+        // Act: past the end, into a text, into a map, a nonzero index with no key, a word on a list, and valid entries
+        var project = Load(scratch, "printmark.yaml", MetaOf(
+            ("subject", "Before"),
+            ("revisions.5.version", "x"),
+            ("title.0", "x"),
+            ("co.0", "x"),
+            ("approver.2.name", "x"),
+            ("keywords.first", "x"),
+            ("revisions.0.version", "1.1")));
+
+        // Assert: one warning for each refused entry, with its path, its reason, and the project as source
+        var warnings = project.Diagnostics.Where(d => d.Code == DiagnosticCodes.MetaOverrideIgnored).ToList();
+        Assert.Equal(5, warnings.Count);
+        Assert.All(warnings, w => Assert.Equal((DiagnosticSeverity.Warning, "printmark.yaml"), (w.Severity, w.Source)));
+        Assert.Equal(5, project.Diagnostics.Count);
+        Assert.False(project.HasErrors);
+        Assert.Contains("'revisions.5.version' was ignored: index 5 is past the end of the list 'revisions' (it has 3 items; use 0 to 3, where 3 appends an item)", warnings[0].Message, StringComparison.Ordinal);
+        Assert.Contains("'title.0' was ignored: 'title' holds a text, not a list, so it has no index 0", warnings[1].Message, StringComparison.Ordinal);
+        Assert.Contains("'co.0' was ignored: 'co' is a map with no key '0'", warnings[2].Message, StringComparison.Ordinal);
+        Assert.Contains("'approver.2.name' was ignored: 'approver' does not exist, so only index 0 can create the list", warnings[3].Message, StringComparison.Ordinal);
+        Assert.Contains("'keywords.first' was ignored: 'keywords' is a list and 'first' is not a list index", warnings[4].Message, StringComparison.Ordinal);
+        Assert.All(warnings, w => Assert.EndsWith("The metadata is unchanged.", w.Message, StringComparison.Ordinal));
+
+        // Assert: nothing was replaced or created, and the valid entries around the refused ones applied
+        Assert.Equal(["alpha", "beta"], Assert.IsType<MetaList>(project.Metadata.Entries["keywords"]).Items.Select(item => ((MetaScalar)item).Text));
+        Assert.Equal(3, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+        Assert.Equal("Report", Scalar(project, "title"));
+        Assert.Equal(["name"], Assert.IsType<MetaMap>(project.Metadata.Entries["co"]).Entries.Keys);
+        Assert.False(project.Metadata.Entries.ContainsKey("approver"));
+        Assert.Equal("Before", Scalar(project, "subject"));
+        Assert.Equal("1.1", Scalar(project, "revisions.0.version"));
+    }
+
+    /// <summary>
+    ///     Proves that the overrides apply in the order of the dictionary: an index that is one past the end only because
+    ///     an earlier entry appended an item is accepted, and the same entries in the other order refuse the first.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "x\n");
+
+        // Act: item 3 before item 4, and item 4 before item 3
+        var inOrder = Load(scratch, "printmark.yaml", MetaOf(("revisions.3.version", "4"), ("revisions.4.version", "5")));
+        var reversed = Load(scratch, "printmark.yaml", MetaOf(("revisions.4.version", "5"), ("revisions.3.version", "4")));
+
+        // Assert
+        Assert.Empty(inOrder.Diagnostics);
+        Assert.Equal("5", Scalar(inOrder, "revisions.4.version"));
+        var refused = Assert.Single(reversed.Diagnostics);
+        Assert.Equal(DiagnosticCodes.MetaOverrideIgnored, refused.Code);
+        Assert.Contains("'revisions.4.version'", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(4, Assert.IsType<MetaList>(reversed.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves that in strict mode (from the overrides or from the project file) the PM0037 warning is an error, and
+    ///     that the override is still ignored.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "lax.yaml", IndexProject);
+        Write(scratch, "strict.yaml", IndexProject.Replace("files: [a.md]", "files: [a.md]\nstrict: true", StringComparison.Ordinal));
+        Write(scratch, "a.md", "x\n");
+        var override5 = MetaOf(("revisions.5.version", "x"));
+
+        // Act
+        var lax = Load(scratch, "lax.yaml", override5);
+        var viaOption = Load(scratch, "lax.yaml", new ProjectOverrides { Strict = true, Meta = override5.Meta });
+        var viaFile = Load(scratch, "strict.yaml", override5);
+
+        // Assert
+        Assert.False(lax.HasErrors);
+        foreach (var project in new[] { viaOption, viaFile })
+        {
+            Assert.True(project.HasErrors);
+            var error = Assert.Single(project.Diagnostics);
+            Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.MetaOverrideIgnored), (error.Severity, error.Code));
+            Assert.Equal(3, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a list of Markdown files, which has no project file, reports the same warning without a source (a
+    ///     diagnostic never has an empty source), makes it an error in strict mode, applies the index rules, and reports a
+    ///     malformed key as an error without a source instead of failing.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\ntitle: Front\nkeywords: [alpha]\n---\nx\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var lax = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("keywords.1", "beta"), ("keywords.4", "x"), ("approver.0.name", "Sam Reed")));
+        var strict = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = MetaOf(("title.0", "x")).Meta });
+        var malformed = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("a..b", "x")));
+
+        // Assert: the warning has no source, the valid entries applied, and the refused one changed nothing
+        var warning = Assert.Single(lax.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MetaOverrideIgnored, (string?)null), (warning.Severity, warning.Code, warning.Source));
+        Assert.Contains("'keywords.4' was ignored: index 4 is past the end of the list 'keywords' (it has 2 items", warning.Message, StringComparison.Ordinal);
+        Assert.False(lax.HasErrors);
+        Assert.Equal("beta", Scalar(lax, "keywords.1"));
+        Assert.Equal("Sam Reed", Scalar(lax, "approver.0.name"));
+        Assert.Equal(2, Assert.IsType<MetaList>(lax.Metadata.Entries["keywords"]).Items.Count);
+
+        // Assert: strict makes it an error, and a malformed key is a PM0012 error without a source, not an exception
+        Assert.True(strict.HasErrors);
+        var strictError = Assert.Single(strict.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.MetaOverrideIgnored, (string?)null), (strictError.Severity, strictError.Code, strictError.Source));
+        var bad = Assert.Single(malformed.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, (string?)null), (bad.Severity, bad.Code, bad.Source));
+        Assert.Contains("'a..b'", bad.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a file scope that refuses a path gives an error diagnostic and not an exception.
     /// </summary>
     [Fact]

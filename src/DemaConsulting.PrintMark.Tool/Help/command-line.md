@@ -62,7 +62,7 @@ Markdown files or exactly one project file, not both.
 | `--author <text>`, `--subject <text>` | The document author and subject. |
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
-| `--meta <key=value>` | Set a metadata value; the key may be a path such as `author.0.name`. |
+| `--meta <key=value>` | Set a metadata value by path such as `author.0.name`; an index may add a list item. |
 | `--strict` | Make the findings listed under *Strict mode* errors. |
 | `--theme <file>` | A theme file, layered after the project's themes and below its `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
@@ -93,8 +93,9 @@ folder. Metadata, lowest level first: front matter, metadata files, the project 
 | `--depth <n>` | With `--validate`, the heading level (1 to 6) of the report; default 1. |
 
 **Strict mode.** `--strict` (or `strict: true` in a project) makes these findings errors: a link or anchor without a
-target, every warning found while the project, its metadata, and its themes are loaded (such as an unknown key), a
-field without a value in the `output` file name, and a PDF/A finding. An error exits 1 and writes no PDF file.
+target, every warning found while the project, its metadata, and its themes are loaded (such as an unknown key or a
+`--meta` index that cannot be applied), a field without a value in the `output` file name, and a PDF/A finding. An
+error exits 1 and writes no PDF file.
 Warnings found while the pages are laid out (such as a missing picture) stay warnings.
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that may

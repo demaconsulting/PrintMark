@@ -133,6 +133,51 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, how the metadata overrides treat list indexes: a
+    ///     field of an item is set, an item is appended, a list is created at index 0, and every other index is reported
+    ///     as PM0037 and ignored (an error in strict mode), for a project file and a plain list of files alike, with the
+    ///     list, map and text that were addressed unchanged.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_AppendCreateOrRefuse()
+    {
+        // Arrange: a project with two revisions and a front matter file with a keyword list
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata:\n  title: Handbook\n  revisions:\n    - {version: \"1\"}\n    - {version: \"2\"}\n");
+        Write(scratch, "a.md", "---\nkeywords: [alpha]\n---\nText\n");
+        var good = new Dictionary<string, string> { ["revisions.0.version"] = "1.1", ["revisions.2.version"] = "3", ["approver.0.name"] = "Sam Reed" };
+        var bad = new Dictionary<string, string> { ["revisions.9.version"] = "x", ["title.1"] = "x", ["approver.3.name"] = "x" };
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var applied = Load(scratch, "printmark.yaml", new ProjectOverrides { Meta = good });
+        var refused = Load(scratch, "printmark.yaml", new ProjectOverrides { Meta = bad });
+        var strict = Load(scratch, "printmark.yaml", new ProjectOverrides { Meta = bad, Strict = true });
+        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Meta = new Dictionary<string, string> { ["keywords.1"] = "beta", ["keywords.5"] = "x" } });
+
+        // Assert: set, appended and created without a report
+        Assert.Empty(applied.Diagnostics);
+        Assert.Equal(("1.1", "2", "3", "Sam Reed"), (Scalar(applied, "revisions.0.version"), Scalar(applied, "revisions.1.version"), Scalar(applied, "revisions.2.version"), Scalar(applied, "approver.0.name")));
+
+        // Assert: each refused index is one warning that names its path, and the metadata is as the project wrote it
+        Assert.Equal(3, refused.Diagnostics.Count(d => d is { Code: DiagnosticCodes.MetaOverrideIgnored, Severity: DiagnosticSeverity.Warning, Source: "printmark.yaml" }));
+        Assert.Equal(3, refused.Diagnostics.Count);
+        Assert.False(refused.HasErrors);
+        Assert.Equal(["'revisions.9.version'", "'title.1'", "'approver.3.name'"], refused.Diagnostics.Select(d => d.Message.Split(' ')[3]));
+        Assert.Equal(2, Assert.IsType<MetaList>(refused.Metadata.Entries["revisions"]).Items.Count);
+        Assert.Equal("Handbook", Scalar(refused, "title"));
+        Assert.False(refused.Metadata.Entries.ContainsKey("approver"));
+
+        // Assert: strict makes each an error; a plain list of files reports without a source and keeps the valid entry
+        Assert.True(strict.HasErrors);
+        Assert.All(strict.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.MetaOverrideIgnored), (d.Severity, d.Code)));
+        var plainReport = Assert.Single(plain.Diagnostics);
+        Assert.Null(plainReport.Source);
+        Assert.Equal("beta", Scalar(plain, "keywords.1"));
+        Assert.Equal(2, Assert.IsType<MetaList>(plain.Metadata.Entries["keywords"]).Items.Count);
+    }
+
+    /// <summary>
     ///     Proves that a project holds its parts of every kind in the order written, that a pattern is expanded in place, and
     ///     that each-file makes one part per matched file.
     /// </summary>
