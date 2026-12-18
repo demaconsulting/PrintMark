@@ -857,13 +857,21 @@ jobs:
           verification
 
       # === COMPILE USER GUIDE ===
-      # This section generates the User Guide document using PrintMark.
+      # This section generates the User Guide document using PrintMark. The pictures of the guide (the theme
+      # tutorial, the settings galleries, and the page anatomy) are made first: build-figures.ps1 compiles the small
+      # example projects of docs/user_guide/figures/ with the printmark tool installed above (so the pictures show
+      # this build), rasterizes the pages with the pinned CanvasNet, and writes them to
+      # docs/user_guide/generated/figures/. The guide is compiled with --strict, so a missing picture fails the build.
       # FileAssert validates that the PDF output contains expected content.
       # Downstream projects: Add any additional user guide steps here.
 
       - name: Create user guide output directory
         shell: bash
         run: mkdir -p docs/user_guide/generated
+
+      - name: Generate User Guide figures
+        shell: pwsh
+        run: ./docs/user_guide/figures/build-figures.ps1
 
       - name: Generate User Guide PDF with PrintMark
         env:
@@ -872,6 +880,7 @@ jobs:
         run: >
           printmark
           --project docs/user_guide/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark User Guide.pdf"

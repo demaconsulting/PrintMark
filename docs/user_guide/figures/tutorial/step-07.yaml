@@ -1,0 +1,18 @@
+---
+printmark: 1
+strict: true
+metadata-files: [metadata.yaml]
+theme:
+  - 02-page.theme.yaml
+  - 03-typography.theme.yaml
+  - 04-headings.theme.yaml
+  - 05-header-footer.theme.yaml
+  - 06-cover.theme.yaml
+  - 07-contents.theme.yaml
+parts:
+  - {id: cover, kind: cover}
+  - {id: contents, kind: toc, title: Contents, depth: 3, start: next}
+  - {id: text, files: [text.markdown], start: next}
+  - {id: table, files: [table.markdown], start: next}
+  - {id: figure, files: [figure.markdown], start: next}
+  - {id: code, files: [code.markdown], start: next}

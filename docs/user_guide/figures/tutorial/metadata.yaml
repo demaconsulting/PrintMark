@@ -1,0 +1,17 @@
+---
+# The fictional metadata of the tutorial document. It is fixed, so that the fields in the
+# header, the footer, and the cover read the same text on every build.
+title: Orchard Notes
+subtitle: A planting and care guide
+version: "1.2"
+date: 2026-03-01
+author:
+  - {name: Ada Quill, role: Author, company: Orchard Lane Press}
+reviewer:
+  - {name: Ben Carter, role: Reviewer, company: Orchard Lane Press}
+approver:
+  - {name: Sam Reed, role: Orchard manager, company: Orchard Lane Press}
+revisions:
+  - {version: "1.0", date: 2025-10-06, description: First planting guide for the young rows., author: A. Quill}
+  - {version: "1.1", date: 2025-12-15, description: Adds the winter pruning notes., author: A. Quill}
+  - {version: "1.2", date: 2026-03-01, description: Adds the watering log and the orchard plan., author: B. Carter}

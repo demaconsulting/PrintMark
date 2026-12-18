@@ -1,0 +1,10 @@
+---
+printmark-theme: 1
+styles:
+  code:
+    size: 9
+    line-height: 1.3
+    background: "#EEF3EA"
+    padding: 8
+    highlight: "#FFF3B0"
+    tokens: {property: "#2F6B3A", string: "#8A4B14", number: "#7A3E9D", comment: "#6B7A66"}

@@ -2,16 +2,22 @@
 
 ### Purpose
 
-DemaConsulting.CanvasNet.Tool draws the diagrams and pictures of the documentation at authoring time. It was chosen
-because it renders diagram sources (Mermaid, SVG, and other formats) to raster images with one command and can compare
-two images against a tolerance, so a committed picture can be checked against its source. The documents themselves are
+DemaConsulting.CanvasNet.Tool draws the diagrams and pictures of the documentation at authoring time, and it makes the
+figures of the user guide during the document build. It was chosen because it renders diagram sources (Mermaid, SVG, and
+other formats) and the pages of PDF files to raster images with one command, crops and frames them, and can compare two
+images against a tolerance, so a committed picture can be checked against its source. The documents themselves are
 compiled by PrintMark, which draws the diagram fences and pictures of the Markdown through the CanvasNet runtime
-library (see *CanvasNet Package Integration Design*); the tool is not part of the document build.
+library (see *CanvasNet Package Integration Design*); the tool is not needed to compile a document, except for the
+rasterized figures of the user guide, which the document build makes first (see *Integration Pattern*).
 
 ### Features Used
 
 - Rendering of Mermaid sources (`.mmd`) and SVG pictures (`.svg`) to PNG images (`canvasnet` with an input and an
   output file)
+- Rendering of one page of a PDF file to a PNG image (`canvasnet render <file>.pdf --page N --dpi D`), with `--crop`
+  (a rectangle in percent of the page) and `--pad` with `--pad-color` (a frame), which the figure build of the user
+  guide uses to turn the pages that PrintMark compiles into pictures. An SVG picture that embeds those PNG images
+  (`<image href="part.png">`) is a composite figure and is drawn the same way
 - Image comparison (`canvasnet compare`) of two images of the same size, which reports the mean absolute error, the
   root mean square error, the peak signal-to-noise ratio, the structural similarity, and the difference ratio,
   and exits with code 1 when a `--threshold` limit is exceeded. The check of the committed README banner
@@ -20,10 +26,54 @@ library (see *CanvasNet Package Integration Design*); the tool is not part of th
 
 ### Integration Pattern
 
-CanvasNet is invoked as a `dotnet tool` from the tool manifest (`dotnet canvasnet`), by the authors of the documentation
-and by `docs/images/render-hero.ps1`. The build-docs job runs the self-validation before the first document is compiled
-and stores `artifacts/canvasnet-self-validation.trx` as OTS evidence for ReqStream. Each run is a stateless command-line
-invocation: it reads the source files, writes the images, and exits, with no initialization or disposal.
+CanvasNet is invoked as a `dotnet tool` from the tool manifest (`dotnet canvasnet`), by the authors of the
+documentation, by `docs/images/render-hero.ps1`, and by `docs/user_guide/figures/build-figures.ps1`. The build-docs job
+runs the self-validation before the first document is compiled and stores `artifacts/canvasnet-self-validation.trx` as
+OTS evidence for ReqStream. Each run is a stateless command-line invocation: it reads the source files, writes the
+images, and exits, with no initialization or disposal.
+
+#### The Figures of the User Guide
+
+The user guide shows what a theme produces: the theme tutorial, the settings galleries in the theme chapters, and the
+page anatomy are pictures of pages. Each picture comes from a small example project in `docs/user_guide/figures/`. The
+script `build-figures.ps1` compiles each project with `printmark --strict`, renders one page of the PDF file to a PNG
+image with `dotnet canvasnet render` (`--crop`, `--pad`, `--strict`), draws the composite figures (an SVG picture that
+embeds several of those images, with labels) with the same tool, and writes the images to the folder
+`docs/user_guide/generated/figures/`. The user guide project finds them through its `resource-path`, and PrintMark
+embeds each one as a figure with a caption and alternative text.
+
+The figures are generated in the build-docs job, right before the user guide is compiled, and are never committed. The
+reasons are:
+
+- **The figures always show the build that they document.** The job installs the `printmark` tool from the package of
+  the same commit, so a figure shows what that build really draws. A committed image would show the renderer of an
+  older commit as soon as a layout or a theme default changes, which is the main way that a visual guide of a changing
+  tool goes wrong.
+- **There is nothing to go stale and no binary churn.** About two dozen images of 40 to 240 kilobytes would be committed
+  again whenever the renderer or a theme changes, and a check that they are current would need a tolerance (as the check
+  of the README banner has), because a drawing is not bit-for-bit the same on every operating system.
+- **The result is reproducible where it matters.** On one machine two runs of the figure build give identical PNG files
+  (the build-docs job runs on one image of one operating system), so the user guide of a CI run does not change from
+  run to run. A local build on another operating system may differ in a few anti-aliased pixels from the CI build;
+  that difference is documented, not hidden.
+- **It is cheap and exercised on every push.** The build makes about 45 small compilations and 25 renderings, and adds
+  about one minute to a job that already builds nine documents. A broken example project fails the pull request, not
+  the release.
+
+If the rasterization of a figure ever proves unreliable on the runner, the fallback is to commit the images with a
+tolerance check (`canvasnet compare --threshold rmse=1 --threshold diff-ratio=0.001`, as `render-hero.ps1 -Check`
+does) and to generate them with the same script and recipes, written to a committed folder.
+
+The script cannot let a missing or broken figure into the guide unnoticed:
+
+- It runs the pinned CanvasNet of the tool manifest (it works in the repository and refuses another version), compiles
+  every example project with `--strict`, and renders every page with `--strict`.
+- It stops with exit code 1 on the first failure, and when an expected PNG image is missing or empty.
+- It checks that every theme file that the chapters show as a snippet is shown exactly as the file reads, and that
+  every theme file copied from a built-in help card equals the card, so the text and the figures cannot drift apart.
+- The build compiles the user guide with `--strict`, so a figure that is missing (`PM0024`) or cannot be read (`PM0025`)
+  fails the build, and the FileAssert test `PrintMark_UserGuidePdf` requires that the text of the PDF file has no
+  placeholder for a missing image and has the captions of at least twenty figures.
 
 #### Failure Handling
 
@@ -41,7 +91,10 @@ code 1. The failure classes and the action of the caller are:
   with code 1. `render-hero.ps1 -Check` reports that the committed banner differs from a fresh drawing and fails.
 - **Unexpected error** (a defect of the tool): prints `Unexpected error: <message>` and exits with the non-zero code of
   the runtime. Any non-zero exit fails the calling step, and the defect is reported to the vendor.
+- **Failure in the figure build**: `build-figures.ps1` treats any non-zero exit of `canvasnet` (and of `printmark`) as
+  a failure, prints the output of the failed command, and exits with code 1, so the build-docs job fails before the
+  user guide is compiled.
 
 With `--json` a failure is also written to standard output as a JSON document that carries the error code, message,
-and hint. The CI use of the tool is the self-validation only: a failed validation exits non-zero, the build-docs job
-fails, and no document is compiled from a faulty renderer.
+and hint. The CI use of the tool is the self-validation and the figure build: a failed validation or a failed figure
+exits non-zero, the build-docs job fails, and no document is compiled from a faulty renderer.

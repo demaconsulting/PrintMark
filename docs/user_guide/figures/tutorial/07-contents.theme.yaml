@@ -1,0 +1,13 @@
+---
+printmark-theme: 1
+navigation:
+  toc:
+    leader: {glyph: ".", spacing: 4}
+    indent: 18
+    page-gap: 8
+    connector: {style: line, color: $leaf, width: 0.5pt, length: 8pt, levels: [2, 3]}
+styles:
+  toc-title: {color: $leaf}
+  toc-1: {bold: true, space-before: 8}
+  toc-2: {size: 10.5}
+  toc-3: {size: 10, color: "#52606D"}

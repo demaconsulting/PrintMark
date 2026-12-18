@@ -1,0 +1,17 @@
+---
+printmark-theme: 1
+styles:
+  draft-mark: {size: 96, bold: true, color: "#B03A2E"}
+page-templates:
+  default:
+    background: {color: "#FFF8E7"}
+    layers:
+      - id: draft
+        kind: watermark
+        text: DRAFT
+        style: draft-mark
+        align: center
+        valign: middle
+        when: "{draft|}"
+        z: over
+        opacity: 0.15

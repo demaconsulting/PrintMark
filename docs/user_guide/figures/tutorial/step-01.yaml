@@ -1,0 +1,9 @@
+---
+printmark: 1
+strict: true
+metadata-files: [metadata.yaml]
+parts:
+  - {id: text, files: [text.markdown]}
+  - {id: table, files: [table.markdown], start: next}
+  - {id: figure, files: [figure.markdown], start: next}
+  - {id: code, files: [code.markdown], start: next}

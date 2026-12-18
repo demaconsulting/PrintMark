@@ -73,7 +73,7 @@ document the library and the tool but never ship with them:
 
 - **ApiMark** — Markdown API reference generation tool
 - **BuildMark** — build-notes documentation tool
-- **CanvasNet tool** — authoring-time diagram and picture renderer, and CI self-validation
+- **CanvasNet tool** — authoring-time diagram and picture renderer, user guide figure builder, and CI self-validation
 - **FileAssert** — document assertion tool
 - **LintMark** — Markdown lint and auto-fix tool
 - **ReqStream** — requirements traceability tool
@@ -258,6 +258,14 @@ The tool follows the same rule: `Cli/` and `SelfTest/` are subsystems, and `Prog
 directly under the system. The `Help/` folder holds the help cards, which are data of the `HelpCommand` unit; the cards
 about the files that a user writes are in the library (`PrintMarkHelp`), and the folder of the tool holds only overlays
 that add the command line to them and the topics about the tool itself.
+
+The pictures of the user guide are not committed images. The folder `docs/user_guide/figures/` holds their sources:
+a manifest (`figures.psd1`), the script that builds them (`build-figures.ps1`), small example projects with their
+themes and Markdown text (`tutorial/` and `gallery/`), and the SVG composites that arrange the pages of those projects
+(`compose/`). The build-docs job runs the script before it compiles the user guide, and the script writes the PNG
+images to `docs/user_guide/generated/figures/`, which is a build output like every `generated/` folder. The
+schematics of the page anatomy (`docs/images/page-anatomy.svg` and `docs/images/layers-anatomy.svg`) are plain SVG
+sources that PrintMark draws itself. See *CanvasNet* in the OTS design for the reasons and the failure handling.
 
 ## Document Conventions
 

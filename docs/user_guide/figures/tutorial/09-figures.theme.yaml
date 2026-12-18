@@ -1,0 +1,5 @@
+---
+printmark-theme: 1
+styles:
+  figure: {align: center, caption: below, label: "Fig. {n}: ", space-before: 8, space-after: 12}
+  caption: {size: 9, italic: true, color: "#52606D", space-before: 6, space-after: 4, label-bold: true}

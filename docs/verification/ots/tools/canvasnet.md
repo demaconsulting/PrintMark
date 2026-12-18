@@ -6,8 +6,9 @@ in the CanvasNet OTS Software Requirements document.
 ### Required Functionality
 
 DemaConsulting.CanvasNet.Tool renders Mermaid diagram sources and SVG pictures of the documentation to PNG images and
-compares two images of the same size, reporting the differences as metrics. The tool is used at authoring time and is
-not part of the document build.
+compares two images of the same size, reporting the differences as metrics. The tool is used at authoring time, and the
+document build also uses it to turn the pages of the example projects of the user guide into figures (a page of a PDF
+file to a cropped and framed PNG image, and SVG composites of those images).
 
 ### Verification Approach
 
@@ -18,9 +19,18 @@ the results for ReqStream. The tool is also run by `docs/images/render-hero.ps1 
 README banner is current. The CanvasNet runtime library that PrintMark uses is verified separately, by the tests
 described in *CanvasNet Package Verification*.
 
+The figure build of the user guide (`docs/user_guide/figures/build-figures.ps1`) runs in the build-docs job right before
+the user guide is compiled. It is a functional check of the rendering of a PDF page, the crop and the frame, and the
+SVG composites on every document build: it renders every page with `--strict`, fails on any non-zero exit code, and
+fails when an expected PNG image is missing or empty; the compilation of the user guide with `--strict` and the
+FileAssert test `PrintMark_UserGuidePdf` then prove that every figure was found and embedded. The self-validation
+scenarios `CanvasNetTool_PdfMinimal` (a minimal PDF page) and `CanvasNetTool_CropResize` (a crop and a resize of an
+image) exercise the same operations on the tool itself. They are supporting evidence and trace to no requirement of this
+repository, because the requirements of the tool name the Mermaid, SVG, and comparison behavior.
+
 The self-validation scenarios do not record the failure exit codes of the tool or its `--threshold` limits; those
 behaviors are vendor-documented (`canvasnet help errors`, `canvasnet help compare`) and the repository relies on them
-only through `render-hero.ps1 -Check`.
+only through `render-hero.ps1 -Check` and through the figure build, which stops on any non-zero exit code.
 
 ### Test Scenarios
 

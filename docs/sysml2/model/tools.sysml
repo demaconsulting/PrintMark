@@ -44,7 +44,7 @@ package OtsTools {
     }
 
     part def CanvasNet {
-        doc /* OTS tool: DemaConsulting.CanvasNet.Tool, authoring-time diagram and picture renderer (and image comparison). */
+        doc /* OTS tool: DemaConsulting.CanvasNet.Tool, authoring-time diagram and picture renderer, image comparison, and renderer of the user guide figures. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/ots/tools/canvasnet.md");

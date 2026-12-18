@@ -1,0 +1,14 @@
+---
+printmark-theme: 1
+styles:
+  table:
+    size: 9.5
+    header-fill: $leaf
+    header-color: "#FFFFFF"
+    header-rule-width: 0
+    stripe-fill: "#EEF3EA"
+    borders: horizontal
+    border-color: "#C5D1BC"
+    padding: [4, 6]
+    repeat-header: true
+    caption: above
