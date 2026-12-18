@@ -923,10 +923,14 @@ reads the PDF file back.
 - `PrintMarkLibrary_Help_HostCatalog_ComposesLibraryAndHostCards` (`PrintMark-Lib-HelpHosting`): A host that imports the
   source of the library composes its own card, which links to a library card, with the library cards; a view by tags
   leaves out the cards about hosting and the card of the host.
-- `PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented` (`PrintMark-Lib-ApiReference`): The hosting operations
-  that the API reference describes for the help cards run as described: list the roots, find a card by id, search,
-  render as text, Markdown, and JSON, filter by tag, and merge with the cards of a host by the local id and by the
-  qualified id of the library source.
+- `PrintMarkLibrary_HelpCards_HostingOperations_MergeListFindSearchRenderAndFilter` (`PrintMark-Lib-ApiReference`): The
+  hosting operations that the API reference describes for the help cards run as described, through the public API of the
+  package alone: the host merges the library source into its own catalog (`PrintMarkHelp.Source` imported by a host
+  source, and `PrintMarkHelp.Configure`), lists the roots in the published order (the roots of the library first, then
+  the root of the host), finds a card by id (and gets null for an unknown id), searches by words within a maximum,
+  renders a card as text, Markdown, and valid JSON, filters by tag, and links to a card of the library by the local id
+  and by the qualified id of the library source. The unit scenario of the `PrintMarkHelp` unit that runs the same
+  operations (`PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented`) is cited by the requirement of that unit.
 - `PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile` (`PrintMark-Lib-ApiReference`): Every C# example
   of the XML documentation (both namespace documentation classes included) and of the library description of the API
   reference compiles against the public API with no namespace imported but the ones that the example names.

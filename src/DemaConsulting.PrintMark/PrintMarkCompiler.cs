@@ -43,8 +43,13 @@ namespace DemaConsulting.PrintMark;
 ///         owns (<see cref="MarkdownSource.FromFile(Scope, string)"/> reads a file, and
 ///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
 ///         chooses the base folder for relative paths, the link mode (follow, within, or block), and the allowed
-///         roots for every file the library reads or writes. The overloads that take a stream or return bytes touch
-///         no file.
+///         roots for every file the library reads or writes. The overloads that take a stream or return bytes write no
+///         file, but they can still read resources through <see cref="CompileOptions.ImageScope"/>: the image files
+///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
+///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
+///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
+///         written in the Markdown is still drawn. A compilation of a loaded project reads the picture files of the
+///         Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
@@ -148,11 +153,13 @@ public sealed class PrintMarkCompiler
     ///     Compiles Markdown sources into a PDF file and writes it to a stream.
     /// </summary>
     /// <remarks>
-    ///     No file is touched. The whole PDF file is built in memory first and then written to the stream in one piece, so
+    ///     No file is written. The whole PDF file is built in memory first and then written to the stream in one piece, so
     ///     a compilation that throws leaves the stream as it was. Use it for a response body, a network stream, or a file
     ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the image
-    ///     scope of <see cref="CompileOptions.ImageScope"/>, but there is no other scope: a font file or an image that a
-    ///     theme names can only be read through the image scope.
+    ///     scope of <see cref="CompileOptions.ImageScope"/>, but there is no other scope: the image files of the Markdown,
+    ///     and a font file or an image that a theme names, can only be read through the image scope, so this overload
+    ///     can read files when <see cref="CompileOptions.ImageScope"/> is set and accesses no file when it is
+    ///     <see langword="null"/>. The second example reads a picture beside the Markdown file this way.
     /// </remarks>
     /// <example>
     ///     Compile in-memory Markdown to a stream.
@@ -164,6 +171,27 @@ public sealed class PrintMarkCompiler
     /// using var output = new MemoryStream();
     /// var result = new PrintMarkCompiler().Compile([new MarkdownSource("note.md", "# Note\n\nHello.\n")], output);
     /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
+    /// </code>
+    /// </example>
+    /// <example>
+    ///     Compile to a stream and let the compilation read the pictures beside the Markdown file: the stream overload
+    ///     writes no file, and the scope in <see cref="CompileOptions.ImageScope"/> is the only way it reads one.
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
+    /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], output);
+    /// foreach (var diagnostic in result.Diagnostics)
+    /// {
+    ///     Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}"); // PM0024 for a picture that cannot be read
+    /// }
     /// </code>
     /// </example>
     /// <param name="sources">
@@ -256,9 +284,12 @@ public sealed class PrintMarkCompiler
     ///     Compiles Markdown sources into a PDF file and returns its bytes.
     /// </summary>
     /// <remarks>
-    ///     The simplest overload: no file and no scope. The result reports the problems found; a compilation of sources
-    ///     returns the file also when it reports an error, so check <see cref="CompileResult.Success"/> before publishing
-    ///     it. Image files can only be read when <see cref="CompileOptions.ImageScope"/> is set.
+    ///     The simplest overload: it writes no file and takes no scope. It can still read files when
+    ///     <see cref="CompileOptions.ImageScope"/> is set (the image files of the Markdown, and the font files and images
+    ///     of <see cref="CompileOptions.Themes"/>), and it accesses no file when that option is <see langword="null"/>;
+    ///     a picture that is a file is then reported instead of read. The result reports the problems found; a compilation
+    ///     of sources returns the file also when it reports an error, so check <see cref="CompileResult.Success"/> before
+    ///     publishing it.
     /// </remarks>
     /// <example>
     ///     Compile Markdown text to bytes and stop when the compilation reports an error.
@@ -499,7 +530,9 @@ public sealed class PrintMarkCompiler
     ///     Compiles a loaded project into a PDF file and writes it to a stream.
     /// </summary>
     /// <remarks>
-    ///     The project has read every file already, so no file is touched. The result lists the diagnostics of loading the
+    ///     The project has read its project file, metadata files, fonts, and Markdown files already, so no file is written
+    ///     and the only files that the compilation can still read are the pictures that the Markdown names, through the
+    ///     scope that loaded the project. The result lists the diagnostics of loading the
     ///     project first and then those of the compilation. The <see cref="CompileOptions.Themes"/> of this compiler are not
     ///     used: give the themes of a project to <see cref="ProjectOverrides.Themes"/> when it is loaded.
     /// </remarks>

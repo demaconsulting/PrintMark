@@ -280,8 +280,10 @@ internal sealed class FontLibrary
 
     /// <summary>
     ///     The invisible characters that belong to the character before them: the emoji and text presentation selectors
-    ///     and the zero-width joiners. Without a glyph in the face they are dropped without a report when the character
-    ///     before them was itself replaced (and reported), and are unsupported characters like any other otherwise.
+    ///     and the zero-width joiners. They are dropped without a report when the character before them was itself
+    ///     replaced (and reported), whether or not the face has a glyph of its own for them, because a selector or joiner
+    ///     that stays behind a question mark or a look-alike means nothing and could draw a visible glyph of the face. They
+    ///     are unsupported characters like any other when the face cannot show them and no replaced character comes before.
     /// </summary>
     private static readonly HashSet<int> SequenceCharacters = [0xFE0E, 0xFE0F, 0x200C, 0x200D];
 
@@ -394,7 +396,13 @@ internal sealed class FontLibrary
         var afterReplaced = false;
         foreach (var rune in text.EnumerateRunes())
         {
-            if (IsBreakingWhitespace(rune) || face.CanShow(rune.Value))
+            if (SequenceCharacters.Contains(rune.Value) && afterReplaced)
+            {
+                // A selector or joiner of a symbol that was replaced (and reported) goes with that symbol, even when the
+                // face has a glyph of its own for the selector (a custom font may)
+                result ??= new StringBuilder(text, 0, index, text.Length);
+            }
+            else if (IsBreakingWhitespace(rune) || face.CanShow(rune.Value))
             {
                 result?.Append(rune);
                 afterReplaced = false;
@@ -402,11 +410,6 @@ internal sealed class FontLibrary
             else if (BreakOnlyCharacters.Contains(rune.Value))
             {
                 // A character that only controls breaking has nothing to show and is not an unsupported character
-                result ??= new StringBuilder(text, 0, index, text.Length);
-            }
-            else if (SequenceCharacters.Contains(rune.Value) && afterReplaced)
-            {
-                // A selector or joiner of a symbol that was replaced (and reported) goes with that symbol
                 result ??= new StringBuilder(text, 0, index, text.Length);
             }
             else

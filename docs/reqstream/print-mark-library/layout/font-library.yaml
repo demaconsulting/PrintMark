@@ -108,6 +108,7 @@ sections:
                   - FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark
                   - FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported
                   - FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol
+                  - FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph
 
               - id: PrintMark-FontLibrary-Kerning
                 title: >-
@@ -129,17 +130,19 @@ sections:
                 title: >-
                   The FontLibrary shall provide the font families that a theme defines (TrueType or CFF outlines) by
                   family, weight, and slant, let a defined family take the place of a bundled family of the same name,
-                  and give the nearest defined face (the other slant, then the regular weight) when a family lacks the
-                  face that was asked for.
+                  and give, when a family lacks the face that was asked for, the nearest defined face in this order: the
+                  upright face of the same weight (when an italic face was asked for), the regular weight of the same
+                  slant, and the regular face; an upright face is never replaced by an italic one.
                 justification: |
                   Organizations set their documents in their own typefaces; a family that lacks a bold or italic face
-                  must still produce text rather than fail, and a theme must be able to replace a bundled family by
-                  name.
+                  must still produce text rather than fail, a theme must be able to replace a bundled family by name,
+                  and a fixed order keeps the text of the same family in the same face from one document to the next.
                 children:
                   - PrintMark-Shared-PdfKit-CffFontSubsets
                   - PrintMark-Shared-FileScope-TryRead
                 tests:
                   - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace
+                  - FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder
 
               - id: PrintMark-FontLibrary-CustomFontsNoScope
                 title: >-
@@ -156,14 +159,61 @@ sections:
               - id: PrintMark-FontLibrary-FontProblems
                 title: >-
                   The FontLibrary shall report as an error, with the file name and the reason, every theme font file
-                  that cannot be read, is a font collection, is not a usable font, uses a feature that the PDF library
-                  does not support, or forbids embedding, shall still load the other faces and families, shall not
-                  define a family that has no usable regular face, and shall report as information a font that must be
-                  embedded whole.
+                  that cannot be read or is not a usable font.
                 justification: |
-                  A font that fails to load must be named so that the author can fix it, and one bad file must not take
-                  the whole document down; a font that has to be embedded whole makes the PDF file much larger, which
-                  the author should know.
+                  A font that fails to load must be named so that the author can fix it, and a missing, refused, or
+                  corrupt file is the most common mistake of a theme.
+                tests:
+                  - FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads
+
+              - id: PrintMark-FontLibrary-FontProblemsCollection
+                title: >-
+                  The FontLibrary shall report as an error, with the file name and the reason, a theme font file that is
+                  a font collection.
+                justification: |
+                  A collection holds several faces and the theme names one, so which face is meant cannot be decided;
+                  the author must be told to supply a single font.
+                tests:
+                  - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity
+
+              - id: PrintMark-FontLibrary-FontProblemsFormat
+                title: >-
+                  The FontLibrary shall report as an error, with the file name and the reason, a theme font file in a
+                  format or with a feature that the PDF library does not support (a web font in the WOFF format, for
+                  example).
+                justification: |
+                  A file that looks like a font but uses a container that the PDF library cannot embed must be named, so
+                  that the author converts it instead of wondering why the text is not set in the font.
+                tests:
+                  - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity
+
+              - id: PrintMark-FontLibrary-FontProblemsEmbedding
+                title: >-
+                  The FontLibrary shall report as an error, with the file name and the reason, a theme font file whose
+                  license forbids embedding, and not define a family from it.
+                justification: |
+                  A PDF file embeds its fonts, so a font that forbids embedding must not be used, and the author must
+                  learn why.
+                tests:
+                  - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity
+
+              - id: PrintMark-FontLibrary-FontProblemsWhole
+                title: >-
+                  The FontLibrary shall report as information, with the file name, a theme font file that must be
+                  embedded whole, and still define its family.
+                justification: |
+                  A font that has to be embedded whole makes the PDF file much larger, which the author should know,
+                  but the font is licensed for use, so it is not an error.
+                tests:
+                  - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity
+
+              - id: PrintMark-FontLibrary-FontProblemsRecovery
+                title: >-
+                  The FontLibrary shall, when a theme font file has a problem, still load the other faces and families
+                  of the theme, and shall not define a family that has no usable regular face.
+                justification: |
+                  One bad file must not take the whole document down, and a family without a regular face cannot give
+                  text in the faces that it lacks.
                 tests:
                   - FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads
                   - FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity

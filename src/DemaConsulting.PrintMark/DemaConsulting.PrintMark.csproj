@@ -79,7 +79,7 @@ foreach (var diagnostic in result.Diagnostics)
 }
 ```
 
-Markdown and themes in memory, without a file or a scope (the themes are YAML text, described by the help card `theme`):
+Markdown and a text-only theme in memory, without a file or a scope (the themes are YAML text, described by the help card `theme`; picture files, and the fonts and images that a theme names, are read only when `CompileOptions.ImageScope` is set):
 
 ```csharp
 using System;

@@ -11,12 +11,14 @@ and bind the result, bind themes with unknown keys and wrong values, and expand 
 `Theming/ThemeFileTests.cs` is the second test file of the subsystem: it reads theme text through the layering and the
 binder together (the precedence of the layers, the built-in theme in a layout, page templates with inheritance, slots,
 and margins, and ignored and unknown keys) and also belongs to the review of the subsystem; the unit requirements of
-`ThemeLayers` do not cite it. The
-unit-level behavior of each unit is verified in the tests of that unit (see the verification documents of *Theme*,
-*BuiltInTheme*, *ThemeLayers*, *ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem
-tests use the YAML reader of the Project subsystem as a real collaborator and read theme text rather than files, so they
-bind text and do not use a file scope; reading theme files and their `extends` chains through a file scope is verified
-in the tests of the ThemeLayers unit.
+`ThemeLayers` do not cite it. Its tests are named `ThemingSubsystem_*` like those of the other file, and they lay out a
+document with the Layout subsystem (`FontLibrary`, `Paginator`) after binding, a dependency that exists only in tests
+and is documented and justified in the *Interfaces* section of the Theming design. The unit-level behavior of each unit
+is verified in the tests of that unit (see the verification documents of *Theme*, *BuiltInTheme*, *ThemeLayers*,
+*ThemeBinder*, *PageTemplate*, and *FieldTemplate*). No mocks are used. The subsystem tests use the YAML reader of the
+Project subsystem as a real collaborator and read theme text rather than files, so they bind text and do not use a file
+scope, except the scenarios of theme sources that name fonts and images, which use a scope on a scratch folder; reading
+theme files and their `extends` chains through a file scope is verified in the tests of the ThemeLayers unit.
 
 ### Test Environment
 
@@ -90,6 +92,18 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine`: two theme sources given as text
   are layered over the built-in look; the later wins for the page size, the justification of the earlier survives, and a
   command-line page size and justification win over both.
+- `ThemingSubsystem_Layers_ThemeSourceProblems_AreReportedNamingTheSourceAndTheOthersStillApply`: five theme sources
+  (no header, empty, only a comment, an `extends` of a file, and a good one that extends `default`) give one entry each,
+  null for the four that cannot be used, one `PM0012` error for each of them that names the source (the empty one says
+  it is empty), the good one applies (widows 3), and the skipped ones change nothing (justification stays off).
+- `ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope`: with
+  a scope, the font and an image that a source names are found in its base folder (`assets/...`) and an image that only
+  a resource folder holds is taken from there (`res/hero.png`), with no diagnostic from this stage; without a scope the
+  paths of the bound theme stay as written.
+- `ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed`: with a scope contained in a folder, a
+  base folder beside it that holds the image is refused and counts as not holding it, so the image of the resource
+  folder is used and nothing is thrown or reported by this stage, while a trusted scope finds the image in the base
+  folder (the later stages report a file that cannot be read when the compilation uses it).
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a
@@ -245,7 +259,7 @@ is named and not defined without one error for each text, or a field that does n
   (`PrintMark-Theming-CharacterStyles-LetterSpacing`): -5 and 50 points and -0.5 and 5 em are accepted; -5.1 and 50.1
   points and 5.1 and -0.6 em are four `PM0012` errors at their lines; 5 em of a 20 point span (100 points) is held to 50
   points when applied to text, and -0.5 em of a 40 point span (-20 points) to -5 points.
-- `ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell` (`PrintMark-Theming-CharacterStyles-Templates`,
+- `ThemingSubsystem_Spans_MergeAcrossLayersAndStyleAHeaderCell` (`PrintMark-Theming-CharacterStyles-Templates`,
   `-ClassCheck`): two theme layers merge their classes by class and by key (the upper layer changes the color of one
   class and adds another), a header cell that names both is placed with the merged styles, and a class that no layer
   defines is one `PM0012` error at the line of the text in its file.

@@ -37,6 +37,9 @@ diagnostic is a failure.
   gives exactly one PM0012 warning that names the pattern and the part (not one from the file scope and one from the
   loader), and a project whose only pattern matches nothing has that one report plus the one error that it has no
   input files.
+- `ProjectLoader_Load_PatternMatchingNameWithLeadingDots_StaysRelativeToTheBaseFolder`: a pattern that matches a file in
+  the base folder whose name begins with two dots (`..notes.md`, a name and not the parent folder) gives the path
+  relative to the base folder, like a name that does not, and not an absolute path.
 - `ProjectLoader_Load_RepeatedAndEachFile_ReportRepeatAndMakeOnePartPerFile`: a file that is listed twice is an error
   and is read once; each-file gives one part per file with the settings, and only the first restarts the run.
 - `ProjectLoader_Load_SameFileUnderOtherSpellings_IsReportedAsRepeated`,
@@ -82,6 +85,15 @@ diagnostic is a failure.
   unknown key is a warning that names it, and strict mode makes that warning an error.
 - `ProjectLoader_LoadFiles_ThemeSources_AreApplied`: a plain list of files takes a source whose font is in the base
   folder: no diagnostic, the font path names the base folder, and the family is loaded.
+- `ProjectLoader_LoadFiles_ThemeSourceImage_IsResolvedAgainstTheBaseFolder`: the layer image of a source with a base
+  folder is looked for there first (a file of the same name in the base folder of the scope is not used): the path in
+  the theme tree names the base folder, there is no diagnostic, and the compiled project draws the image.
+- `ProjectLoader_Load_ThemeSourceImage_IsResolvedOnTheResourcePathOfTheProject`: an image that the base folder does not
+  hold is found on the `resource-path` of the project: the path in the theme tree names the resource folder, and the
+  compiled project draws the image.
+- `ProjectLoader_LoadFiles_ThemeSourceImage_RefusedByScope_IsReportedAndNotRead`: with a scope contained in the project
+  folder and a source whose base folder is outside it, the project loads without an exception or an error, the
+  compilation reports the image as `PM0019` naming the file, and nothing is drawn.
 - `ProjectLoader_Load_ThemeSources_AreNotAttached`: a project that attaches its project files embeds the project file
   and its theme file, and the same names with and without a theme source.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and

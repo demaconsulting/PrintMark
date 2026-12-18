@@ -129,7 +129,9 @@ a date and take a fixed one instead of the clock.
 `Compile(sources, out result)` is the byte overload. The stream overload requires a non-null, writable stream
 (`ArgumentNullException` and `ArgumentException` naming `output`), compiles into memory first, and then writes all bytes
 in one call, so a failed compilation never leaves partial output; the stream is not closed, and an exception of the
-stream itself reaches the caller unchanged.
+stream itself reaches the caller unchanged. Neither the byte nor the stream overload writes a file, but both read
+resources through `ImageScope` when the options give one (the pictures of the Markdown, and the fonts and images of the
+theme sources); with no `ImageScope` they access no file, and a missing resource is a diagnostic.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and

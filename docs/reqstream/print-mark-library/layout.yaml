@@ -862,6 +862,11 @@ sections:
             children:
               - PrintMark-FontLibrary-CustomFonts
               - PrintMark-FontLibrary-FontProblems
+              - PrintMark-FontLibrary-FontProblemsCollection
+              - PrintMark-FontLibrary-FontProblemsFormat
+              - PrintMark-FontLibrary-FontProblemsEmbedding
+              - PrintMark-FontLibrary-FontProblemsWhole
+              - PrintMark-FontLibrary-FontProblemsRecovery
               - PrintMark-FontLibrary-CustomFontsNoScope
               - PrintMark-FontLibrary-FontFallback
 

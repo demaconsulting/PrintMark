@@ -12,7 +12,8 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <see cref="Load"/> reads everything (the project file, the metadata files, and every input file) through the
 ///         file scope, so a project that is loaded can be compiled with
-///         <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/> without touching a file. Problems
+///         <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/> without writing a file; the
+///         picture files of the Markdown are still read, through the same scope, while the project is compiled. Problems
 ///         with the contents of files (a bad key, a missing input) are reported in <see cref="Diagnostics"/>, never
 ///         thrown; check <see cref="HasErrors"/> before compiling.
 ///     </para>

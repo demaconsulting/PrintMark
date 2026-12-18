@@ -9,6 +9,11 @@ namespace DemaConsulting.PrintMark.Tests.Project;
 /// </summary>
 public class ProjectLoaderTests
 {
+    /// <summary>
+    ///     A theme that draws the image <c>logo.png</c> on every page of the default template.
+    /// </summary>
+    private const string LogoTheme = "printmark-theme: 1\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n";
+
     private static void Write(ScratchDirectory scratch, string relative, string text)
     {
         var path = Path.Join(scratch.Path, relative);
@@ -912,6 +917,116 @@ public class ProjectLoaderTests
         Assert.Empty(project.Diagnostics);
         Assert.Equal("assets/Body-Regular.ttf", NodeText(project.ThemeTree, "fonts", "body", "regular"));
         Assert.True(project.CustomFonts.Contains("body"));
+    }
+
+    /// <summary>
+    ///     Proves that the image of a layer that an in-memory theme names is looked for in the base folder of the theme
+    ///     source through the file scope while the project is loaded, and that the picture is then drawn when the project is
+    ///     compiled.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ThemeSourceImage_IsResolvedAgainstTheBaseFolder()
+    {
+        // Arrange: an image in the folder "assets" and a second one with the same name in the base folder of the scope
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "logo.png"), TestImages.Png(10, 10));
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "assets", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme) { BaseFolder = "assets" };
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert: the path names the base folder of the theme (not the file beside the Markdown), and the image is drawn
+        Assert.Empty(project.Diagnostics);
+        var layers = Assert.IsType<YamlSequence>(NodeOf(project.ThemeTree, "page-templates", "default", "layers")).Items;
+        Assert.Equal("assets/logo.png", NodeText(layers[0], "src"));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that the image of a theme source that the base folder does not hold is looked for on the resource path of
+    ///     the project, through the file scope.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ThemeSourceImage_IsResolvedOnTheResourcePathOfTheProject()
+    {
+        // Arrange: the project names the resource folder "res", which is the only place that holds the image
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/printmark.yaml", "printmark: 1\nfiles: [a.md]\nresource-path: [res]\n");
+        Write(scratch, "p/a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "p", "res"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "p", "res", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme);
+
+        // Act
+        var project = Load(scratch, "p/printmark.yaml", new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        var layers = Assert.IsType<YamlSequence>(NodeOf(project.ThemeTree, "page-templates", "default", "layers")).Items;
+        Assert.Equal("p/res/logo.png", NodeText(layers[0], "src"));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that an image of a theme source that the file scope refuses is not read: the document is still produced,
+    ///     and the image is reported as a problem (PM0019) instead of an exception.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ThemeSourceImage_RefusedByScope_IsReportedAndNotRead()
+    {
+        // Arrange: a scope contained in the folder "p", and an image in the folder next to it that the theme names
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/a.md", "x\n");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "outside"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "outside", "logo.png"), TestImages.Png(40, 20));
+        var theme = new ThemeSource("brand", LogoTheme) { BaseFolder = "../outside" };
+        using var scope = Scope.Create(new ScopeOptions
+        {
+            BaseDirectory = Path.Join(scratch.Path, "p"),
+            LinkMode = LinkMode.Within,
+            Roots = ["."]
+        });
+
+        // Act
+        var project = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Themes = [theme] });
+        var bytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var result);
+
+        // Assert: no exception, the problem is the image problem that names the refused file, and nothing is drawn
+        Assert.False(project.HasErrors);
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem && d.Message.Contains("logo.png", StringComparison.Ordinal));
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.DoesNotContain("Do", pdf.Operators(0));
+    }
+
+    /// <summary>
+    ///     Proves that a file name that begins with two dots, which is a name inside the folder and not the parent folder,
+    ///     is a match of a pattern like any other and keeps the form of a path relative to the base folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_PatternMatchingNameWithLeadingDots_StaysRelativeToTheBaseFolder()
+    {
+        // Arrange: a file whose name starts with two dots, and one with an ordinary name
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [\"..n*.md\", \"b?.md\"]\n");
+        Write(scratch, "..notes.md", "Dots\n");
+        Write(scratch, "b1.md", "Plain\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml");
+
+        // Assert: both are inside the base folder, so neither is an absolute path
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["..notes.md", "b1.md"], project.InputFiles);
     }
 
     /// <summary>

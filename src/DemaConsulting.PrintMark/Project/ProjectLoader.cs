@@ -539,7 +539,13 @@ internal static class ProjectLoader
     private static string ScopePath(Scope scope, string fullPath)
     {
         var relative = Path.GetRelativePath(scope.BaseDirectory, fullPath);
-        return FsPath.ToForwardSlashes(relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? fullPath : relative);
+
+        // Outside means that the first segment is exactly '..' (a file name such as '..notes.md' is inside)
+        var outside = relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            || relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal)
+            || Path.IsPathRooted(relative);
+        return FsPath.ToForwardSlashes(outside ? fullPath : relative);
     }
 
     /// <summary>

@@ -76,6 +76,32 @@ namespace DemaConsulting.PrintMark.Help;
 ///         host. A problem in a host card (a broken link, an unknown tag) fails the creation of the catalog with a
 ///         <c>HelpCatalogException</c> that names the file and the line.
 ///     </para>
+///     <para>
+///         Where the cards of the host live. A host that keeps its cards as Markdown files in the <c>Help</c> folder of its
+///         own project loads them with <c>HelpSource.FromAssembly</c>, and two conditions must hold or it gets an empty or
+///         invalid source instead of a merged catalog. First, the host project must reference the
+///         <c>DemaConsulting.HelpCards</c> package directly (its own <c>PackageReference</c>): the MSBuild targets of that
+///         package embed the <c>Help</c> folder of a project that has the direct reference, and the reference that the
+///         host reaches transitively through <c>DemaConsulting.PrintMark</c> embeds nothing, so the host assembly would hold
+///         no cards. Second, the source needs a name: the <c>Help</c> folder must contain a <c>_source.md</c> file with a
+///         <c>name:</c> line (<c>name: my-host</c>), or the source must be named in code with <c>WithName</c>; a source
+///         without a name makes the creation of the catalog fail. A host that has no folder of files (cards held in memory,
+///         or generated) uses <c>HelpSource.FromFiles</c> instead, as in the second example below, which needs no package
+///         reference of the host to embed anything.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using System.Reflection;
+/// using DemaConsulting.HelpCards.Catalog;
+/// using DemaConsulting.HelpCards.Loading;
+/// using DemaConsulting.PrintMark.Help;
+///
+/// // The cards of the host project (its Help folder, embedded because the host references DemaConsulting.HelpCards
+/// // itself). The name is given in code here; the Help folder may instead hold a _source.md file with "name: my-host".
+/// HelpSource mine = HelpSource.FromAssembly(Assembly.GetExecutingAssembly()).WithName("my-host").Imports(PrintMarkHelp.Source);
+/// HelpCatalog catalog = HelpCatalog.Create(builder => PrintMarkHelp.Configure(builder).AddSource(mine));
+/// Console.WriteLine($"{catalog.Cards.Count} cards");
+/// </code>
 ///     <code language="csharp">
 /// using System;
 /// using System.Collections.Generic;
@@ -84,8 +110,8 @@ namespace DemaConsulting.PrintMark.Help;
 /// using DemaConsulting.HelpCards.Loading;
 /// using DemaConsulting.PrintMark.Help;
 ///
-/// // One card of the host, which links to the library cards. A host would normally keep its cards as Markdown
-/// // files in its assembly and load them with HelpSource.FromAssembly.
+/// // One card of the host, which links to the library cards, held in memory: _source.md names the source, and no
+/// // embedded resource is needed. A host with its cards as files uses HelpSource.FromAssembly (previous example).
 /// HelpSource hostSource = HelpSource.FromFiles(
 ///     new Dictionary&lt;string, string&gt;
 ///     {

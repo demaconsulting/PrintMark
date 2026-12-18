@@ -52,6 +52,16 @@ the metadata values of the document. The family names in a theme (`Liberation Sa
 `Liberation Mono`, and the families a theme defines) refer to fonts; resolving a name to a font face is the job of the
 layout stage, not of this subsystem.
 
+Test-only dependency on the Layout subsystem: `Theming/ThemeFileTests.cs` (a test file of this subsystem, see *Theming
+Verification*) reads theme text through `ThemeLayers` and `ThemeBinder` and then lays out a small document with the
+Layout subsystem (`FontLibrary`, `Paginator`, and the layout test support) to prove that a bound theme changes what is
+laid out: the built-in theme file must give the layout of the code-built theme (a golden comparison, which only a
+layout can show), and a header cell must be placed with the merged character styles of two layers. The dependency
+exists only in tests: no unit of this subsystem uses the Layout subsystem, and it is the reason that this file is an
+integration test of the theme pipeline and is reviewed with the Theming subsystem (it is not cited by the unit
+requirements of `ThemeLayers`). The reverse dependency, Layout consuming the typed `Theme`, is the one the subsystem is
+built for.
+
 ### Design
 
 The compiler (or the project loader) builds the theme in two steps that this subsystem provides. First `ThemeLayers`

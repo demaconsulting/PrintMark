@@ -32,7 +32,9 @@ namespace DemaConsulting.PrintMark;
 ///         Markdown in memory. A source needs no file: <c>new MarkdownSource(name, text)</c> takes any text, and the
 ///         name is what diagnostics, the default title, and links between sources use. The overload that takes an
 ///         <c>out CompileResult</c> returns the bytes of the PDF file, and the overload that takes a stream writes the
-///         finished file to it in one piece (nothing is written when the compilation throws). Neither touches a file.
+///         finished file to it in one piece (nothing is written when the compilation throws). Neither writes a file,
+///         but both can read resources through the <c>CompileOptions.ImageScope</c> option (below), and they access no
+///         file when it is null.
 ///         Several sources are compiled as one document in the order given, and their names must be different. Image
 ///         files named in the Markdown can only be read when the compilation has a file scope (the
 ///         <c>CompileOptions.ImageScope</c> option); without one, a figure whose picture is a file is replaced by text and

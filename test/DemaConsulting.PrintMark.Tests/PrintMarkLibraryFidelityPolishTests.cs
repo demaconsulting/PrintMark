@@ -1,6 +1,5 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
-using DemaConsulting.PrintMark.Layout;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -149,12 +148,32 @@ public class PrintMarkLibraryFidelityPolishTests
     private static double BaselineOf(PdfReadback pdf, int page, PdfLetter letter) => pdf.Document.Pages[page].MediaBox.Height - letter.Origin.Y;
 
     /// <summary>
-    ///     Measures a text in the regular face of the default font family.
+    ///     Measures a text of spaces, periods, and digits in the regular face of the default font family from fixed
+    ///     advance widths, so that the expectation does not use the measurement of the library.
     /// </summary>
-    /// <param name="text">The text.</param>
+    /// <remarks>
+    ///     The advance widths are those of Liberation Sans in thousandths of an em, as a PDF file records them for the
+    ///     font: the space and the period 278 and every digit 556. They are the same as the widths of Helvetica and Arial,
+    ///     with which Liberation Sans is metric-compatible, and the tests that use them put only these characters in the
+    ///     texts that they measure.
+    /// </remarks>
+    /// <param name="text">The text of spaces, periods, and digits.</param>
     /// <param name="size">The font size.</param>
     /// <returns>The width in points.</returns>
-    private static double Measure(string text, double size) => FontLibrary.Default.Resolve("Liberation Sans", false, false).Measure(text, size);
+    private static double Measure(string text, double size) => text.Sum(Advance) * size / 1000;
+
+    /// <summary>
+    ///     Gets the advance width of a space, period, or digit in the regular face of the default font family.
+    /// </summary>
+    /// <param name="character">The character.</param>
+    /// <returns>The advance width in thousandths of an em.</returns>
+    private static int Advance(char character) =>
+        character switch
+        {
+            ' ' or '.' => 278,
+            >= '0' and <= '9' => 556,
+            _ => throw new ArgumentOutOfRangeException(nameof(character), character, "Only spaces, periods, and digits have a fixed width here.")
+        };
 
     /// <summary>
     ///     Asserts the sizes of the glyphs of a text that is drawn in small capitals: a lower case letter of the original text

@@ -103,7 +103,9 @@ the order of the stages is a failure.
   empty name are rejected, and the `IOException` of a failing stream reaches the caller unchanged.
 - `PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder`: the name is the path as given, the text
   is the file, the base folder is the folder of the file (empty for a file in the base folder of the scope); a path
-  outside the roots is refused, a missing file is a `FileNotFoundException`, and null and empty arguments are rejected.
+  outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is
+  an `ArgumentException` (a `PathException` of the file scope, as for a Markdown file), and null and empty
+  arguments are rejected.
 - `PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput`: a theme that sets A4 changes the media box for the byte, the
   stream, and the file overload, with no file scope for the first two.
 - `PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions`: of two themes the later wins for a key
@@ -125,8 +127,14 @@ the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_ThemeSource_WithoutScope_ReportsFontAndImageProblems`: the byte overload with a theme that
   names a font and an image reports `PM0018` ("no file scope") and `PM0019`, uses the bundled font, and produces the
   file.
-- `PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged`: an empty list of themes and the default options give the same
-  bytes (fixed creation date, no compression), diagnostics, and page count.
+- `PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline`: a representative document (front matter,
+  headings, a paragraph with inline formatting and an external link, two lists, a table, and a code block) compiled with
+  a fixed creation date and no compression has the SHA-256 that the same document had at the base commit `8e314d2`, the
+  last commit before theme sources existed (the constant was produced from a worktree of that commit, not by the code
+  under test, and is changed only when the output of existing documents changes on purpose), the same length, one page,
+  no diagnostics, and a readable PDF file.
+- `PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes`: an empty list of themes and the default
+  options give the same bytes (fixed creation date, no compression), diagnostics, and page count.
 
 - `PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions`: the themes of the options do not change a project
   compilation.
@@ -183,6 +191,10 @@ the order of the stages is a failure.
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
   drawn with the scope and reported as not found without one.
+- `PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope`: the byte and the stream
+  overload, with `ImageScope` set, draw the picture beside the in-memory source and the image that an in-memory theme
+  names (two images, no diagnostic, the same bytes from both overloads) and leave the folder with exactly the files that
+  it had; without the scope the picture is `PM0024`, the theme image is `PM0019`, and nothing is drawn.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
 - `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a

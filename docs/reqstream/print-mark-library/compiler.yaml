@@ -291,18 +291,39 @@ sections:
 
           - id: PrintMark-Compiler-ThemeSourceOptions
             title: >-
-              The Compiler shall apply the theme sources of its options to a compilation of Markdown sources as theme
-              layers in list order above the built-in theme and below the page size, justification, and heading number
-              options, for every overload and with no file scope needed, keep its own read-only copy of the list, and
-              reject a null list or a null entry.
+              The Compiler shall take theme sources as a list in its options, apply them to a compilation of Markdown
+              sources through every overload, keep its own read-only copy of the list, and reject a null list or a null
+              entry.
             justification: |
-              A host that generates documents has the theme in memory; the order says which value wins, the options of
-              the call must stay the highest level, and a list that the caller changes afterwards must not change the
-              output of a compiler that is in use.
+              A host that generates documents has the theme in memory; a list that the caller changes afterwards must
+              not change the output of a compiler that is in use, and a null is a programming error that must surface
+              to the caller.
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
+              - PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull
+
+          - id: PrintMark-Compiler-ThemeSourceLayers
+            title: >-
+              The Compiler shall apply the theme sources of its options as theme layers in list order, above the
+              built-in theme and below the page size, justification, and heading number options.
+            justification: |
+              The order says which value wins when two themes name the same key, and the options of the call must stay
+              the highest level, so a caller can override one value of a shared theme for one document.
             tests:
               - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
               - PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions
-              - PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull
+
+          - id: PrintMark-Compiler-ThemeSourceNoScope
+            title: >-
+              The Compiler shall apply a theme source that names no font file and no image file without a file scope,
+              through the overloads that return bytes or write a stream, and leave the files that a theme source names
+              to the rules of PrintMark-Compiler-ThemeSourceResources.
+            justification: |
+              A theme that is only text needs no file access, so a host that gives the compiler no scope still gets
+              the style; a theme that names a font or an image needs a file, and is handled by the resource rules
+              (a scope is needed, and its absence is a diagnostic).
+            tests:
+              - PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput
 
           - id: PrintMark-Compiler-ThemeSourceResources
             title: >-
@@ -354,7 +375,29 @@ sections:
               A new input must not change the output of existing callers; documents are archived and compared byte by
               byte.
             tests:
-              - PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged
+              - PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes
+
+          - id: PrintMark-Compiler-NoThemesBaselineOutput
+            title: >-
+              The Compiler shall give a document compiled without theme sources the same bytes, the same diagnostics,
+              and the same page count that it gave before theme sources were accepted.
+            justification: |
+              Documents are archived and compared byte by byte, so adding the option must not change a single byte of
+              the files of callers who never use it; the evidence is a fixed hash of a representative document taken
+              from the last commit before the option existed.
+            tests:
+              - PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline
+
+          - id: PrintMark-Compiler-ResourceReads
+            title: >-
+              The Compiler shall, for the overloads that return bytes or write a stream, write no file and read the
+              picture files of the Markdown, and the font files and images that theme sources name, only through the
+              file scope in the image scope option, and access no file when that option is not set.
+            justification: |
+              A caller that assesses file access and isolation must know exactly when a compilation that produces bytes
+              can read a file, and that the caller's scope is the only way it can.
+            tests:
+              - PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope
 
           - id: PrintMark-Compiler-ApiExamples
             title: >-

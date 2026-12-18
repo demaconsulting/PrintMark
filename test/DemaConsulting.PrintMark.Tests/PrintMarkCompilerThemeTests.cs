@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using DemaConsulting.FileScope;
 
@@ -190,7 +191,7 @@ public class PrintMarkCompilerThemeTests
 
     /// <summary>
     ///     Proves that a theme is read from a file through the scope, with the folder of the file as the base folder, and
-    ///     that the scope's refusals and a missing file reach the caller as the documented exceptions.
+    ///     that the scope's refusals, a missing file, and a malformed path reach the caller as the documented exceptions.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder()
@@ -212,9 +213,12 @@ public class PrintMarkCompilerThemeTests
         Assert.Equal("themes/brand", nested.BaseFolder);
         Assert.Equal(string.Empty, top.BaseFolder);
 
-        // Assert: refusal, a missing file, and bad arguments
+        // Assert: refusal, a missing file, a malformed path, and bad arguments
         Assert.ThrowsAny<UnauthorizedAccessException>(() => ThemeSource.FromFile(narrow, "top.yaml"));
         Assert.ThrowsAny<FileNotFoundException>(() => ThemeSource.FromFile(scope, "missing.yaml"));
+        var malformed = Assert.ThrowsAny<ArgumentException>(() => ThemeSource.FromFile(scope, "bad\0name.yaml"));
+        Assert.IsAssignableFrom<PathException>(malformed);
+        Assert.False(string.IsNullOrWhiteSpace(malformed.Message));
         Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(null!, "top.yaml"));
         Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(scope, null!));
         Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scope, string.Empty));
@@ -449,11 +453,88 @@ public class PrintMarkCompilerThemeTests
     }
 
     /// <summary>
-    ///     Proves that no theme sources means the output that there was before the option existed: an empty list and the
-    ///     default options give the same bytes and the same diagnostics.
+    ///     The Markdown of the document whose bytes are pinned by
+    ///     <see cref="PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline"/>: front
+    ///     matter, headings, a paragraph with inline formatting and an external link, a bulleted and a numbered list, a
+    ///     table, and a code block. The lines are joined with <c>\n</c> so that the text does not depend on the line
+    ///     endings of this file.
+    /// </summary>
+    private static readonly string BaselineMarkdown = string.Join(
+        "\n",
+        "---",
+        "title: Golden Document",
+        "author: Golden Author",
+        "---",
+        "",
+        "# Heading One",
+        "",
+        "A paragraph with *emphasis*, **strong text**, `inline code`, and a [link](https://example.com/page).",
+        "",
+        "## Heading Two",
+        "",
+        "- first item",
+        "- second item",
+        "",
+        "1. one",
+        "2. two",
+        "",
+        "| Name | Value |",
+        "|------|-------|",
+        "| a | 1 |",
+        "| b | 2 |",
+        "",
+        "```csharp",
+        "var x = 1;",
+        "```",
+        "");
+
+    /// <summary>
+    ///     The SHA-256 of the PDF file that <see cref="BaselineMarkdown"/> gave before theme sources existed.
+    /// </summary>
+    /// <remarks>
+    ///     This constant was NOT computed by the code under test. It was produced from the base commit <c>8e314d2</c> of
+    ///     the repository, the last commit before <see cref="ThemeSource"/> and <see cref="CompileOptions.Themes"/> were
+    ///     added: a detached git worktree of that commit was built outside the repository, a small console program
+    ///     compiled <see cref="BaselineMarkdown"/> there as the single source <c>doc.md</c> with the options
+    ///     <c>CreationDate = 2024-03-04T05:06:07Z</c> and <c>CompressStreams = false</c> (so that no runtime-dependent
+    ///     compressor output is involved), and the SHA-256 of the bytes was recorded (48,707 bytes, one page, no
+    ///     diagnostics). The same program on the feature code gave the same hash. The value may only be changed
+    ///     deliberately, in the same change that intentionally changes the output of existing documents, and with a
+    ///     justification.
+    /// </remarks>
+    private const string BaselineSha256 = "BAE6B36EB28790959314B1D12C4B5BF4803E7A2DDBE2E541976A837608AE0452";
+
+    /// <summary>
+    ///     Proves that a document without theme sources gives the same bytes as before theme sources existed, so that the
+    ///     existing PDF files of callers who never set the option are unchanged.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged()
+    public void PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline()
+    {
+        // Arrange: the representative document, a fixed creation date, and no compression (runtime independent bytes)
+        var date = new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        var compiler = new PrintMarkCompiler(new CompileOptions { CreationDate = date, CompressStreams = false });
+
+        // Act
+        var bytes = compiler.Compile([new MarkdownSource("doc.md", BaselineMarkdown)], out var result);
+
+        // Assert: the bytes are those of the base commit, and nothing was reported
+        Assert.Equal(BaselineSha256, Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal(48707, bytes.Length);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(1, result.PageCount);
+        Assert.True(result.Success);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(1, pdf.PageCount);
+        Assert.Contains(pdf.Lines(0), line => line.Text.Contains("Heading One", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that an empty list of theme sources and the default options give the same bytes and the same
+    ///     diagnostics, so that the option has no effect until a theme is added.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes()
     {
         // Arrange: front matter, a table, and an HTML block so that several stages report something
         var markdown = "---\ntitle: Same\n---\n\n# Heading\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<div>block</div>\n";

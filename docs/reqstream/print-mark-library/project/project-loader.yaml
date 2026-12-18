@@ -256,6 +256,9 @@ sections:
                   - ProjectLoader_Load_ThemeSources_LayerAfterThemeFilesAndBelowTheProjectOverrides
                   - ProjectLoader_Load_ThemeSources_InvalidTheme_IsALoadError
                   - ProjectLoader_LoadFiles_ThemeSources_AreApplied
+                  - ProjectLoader_LoadFiles_ThemeSourceImage_IsResolvedAgainstTheBaseFolder
+                  - ProjectLoader_Load_ThemeSourceImage_IsResolvedOnTheResourcePathOfTheProject
+                  - ProjectLoader_LoadFiles_ThemeSourceImage_RefusedByScope_IsReportedAndNotRead
 
               - id: PrintMark-ProjectLoader-ThemeSourcesNotAttached
                 title: >-

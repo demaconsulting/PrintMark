@@ -90,6 +90,7 @@ sections:
           - PrintMark-Compiler-FileScopeBase
           - PrintMark-Compiler-FileScopeRoots
           - PrintMark-Compiler-FileScopeErrors
+          - PrintMark-Compiler-ResourceReads
           - PrintMark-Project-FileAccess
           - PrintMark-Project-FileAccessRefusal
         tests:
@@ -709,14 +710,19 @@ sections:
           must not stop the document.
         children:
           - PrintMark-Theming-ThemeSources
+          - PrintMark-Theming-ThemeSourceValidation
+          - PrintMark-Theming-ThemeSourceResources
           - PrintMark-Compiler-ThemeSource
           - PrintMark-Compiler-ThemeSourceStream
           - PrintMark-Compiler-ThemeSourceFile
           - PrintMark-Compiler-ThemeSourceOptions
+          - PrintMark-Compiler-ThemeSourceLayers
+          - PrintMark-Compiler-ThemeSourceNoScope
           - PrintMark-Compiler-ThemeSourceResources
           - PrintMark-Compiler-ThemeSourceProblems
           - PrintMark-Compiler-ThemeSourceProjectIgnored
           - PrintMark-Compiler-ThemeSourcesUnchanged
+          - PrintMark-Compiler-NoThemesBaselineOutput
         tests:
           - PrintMarkLibrary_Themes_InMemoryTheme_StylesPlainAndProjectCompiles
 
@@ -2424,3 +2430,4 @@ sections:
           - PrintMark-PrintMarkHelp-HostOperations
         tests:
           - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile
+          - PrintMarkLibrary_HelpCards_HostingOperations_MergeListFindSearchRenderAndFilter

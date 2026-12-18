@@ -267,18 +267,41 @@ sections:
 
           - id: PrintMark-Theming-ThemeSources
             title: >-
-              The Theming subsystem shall accept themes that the caller holds as text, layer them in list order above
-              the built-in theme and the theme files and below the options of the command line, check them like a theme
-              file (header, shape, and extends of the built-in theme only), report text that holds nothing, and look
-              for the fonts and images they name in their base folder through the file scope when there is one.
+              The Theming subsystem shall accept themes that the caller holds as text and layer them in list order above
+              the built-in theme and the theme files and below the options of the command line.
             justification: |
-              A host application that generates its documents has its theme in memory, not in a file; the same rules as
-              for a theme file keep the result predictable, and the file scope keeps every file under the caller's
-              policy.
+              A host application that generates its documents has its theme in memory, not in a file; the same
+              precedence as for a theme file keeps the result predictable.
             tests:
               - ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine
+
+          - id: PrintMark-Theming-ThemeSourceValidation
+            title: >-
+              The Theming subsystem shall check a theme that the caller holds as text like a theme file (the header, the
+              shape, and an extends of the built-in theme only), report text that holds nothing, name the theme in each
+              error, skip a theme that cannot be used, and still apply the others.
+            justification: |
+              A theme in memory must obey the rules of a theme file so that moving it between the two does not change
+              its meaning, and a mistake of a generating program must be named so that it can be fixed without stopping
+              the document.
+            tests:
+              - ThemingSubsystem_Layers_ThemeSourceProblems_AreReportedNamingTheSourceAndTheOthersStillApply
             children:
               - PrintMark-ThemeLayers-SourceText
+
+          - id: PrintMark-Theming-ThemeSourceResources
+            title: >-
+              The Theming subsystem shall look for the fonts and images that a theme held as text names in its base
+              folder, then on the resource path, through the file scope when there is one, treat a folder that the scope
+              refuses as not holding the file, and leave the paths as written when there is no scope.
+            justification: |
+              A theme source behaves like a theme file that lies in its base folder, and the file scope keeps every
+              file under the caller's policy; without a scope nothing can be tested, and the later stages report the
+              files that cannot be read.
+            tests:
+              - ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope
+              - ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed
+            children:
               - PrintMark-ThemeLayers-SourceResources
 
           - id: PrintMark-Theming-LayerPrecedence
@@ -913,7 +936,7 @@ sections:
               A cover may need a class that no other part uses, without changing the classes of the theme.
             tests:
               - ThemingSubsystem_CharacterStyles_BindInTemplates_AddToAndChangeTheClassesOfTheTheme
-              - ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell
+              - ThemingSubsystem_Spans_MergeAcrossLayersAndStyleAHeaderCell
             children:
               - PrintMark-ThemeBinder-SpanStyles-Templates
 
@@ -945,7 +968,7 @@ sections:
               on every page.
             tests:
               - ThemingSubsystem_CharacterStyles_ClassCheck_CellsLayersAndSignatoryTexts_ReportUndefinedWithFileAndLine
-              - ThemeFile_Spans_MergeAcrossLayersAndStyleAHeaderCell
+              - ThemingSubsystem_Spans_MergeAcrossLayersAndStyleAHeaderCell
             children:
               - PrintMark-ThemeBinder-SpanClassCheck
               - PrintMark-ThemeBinder-SpanClassCheck-Layers

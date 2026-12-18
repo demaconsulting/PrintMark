@@ -90,8 +90,10 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
 ### Integration Pattern
 
 - **The library takes the scope from the caller.** `MarkdownSource.FromFile(Scope, path)` and
-  `PrintMarkCompiler.Compile(sources, Scope, path)` are the only places where the library touches a file, and both go
-  through the `Scope` that the caller creates, owns, and disposes. The library never creates a scope of its own and
+  `PrintMarkCompiler.Compile(sources, Scope, path)` read and write the Markdown and PDF files, and the other reads
+  (the pictures of the Markdown, the fonts and images of in-memory themes through `CompileOptions.ImageScope`, and
+  everything that a project loads) go through a `Scope` as well: every file goes through the `Scope` that the caller
+  creates, owns, and disposes. The library never creates a scope of its own and
   never uses the working directory, so the base folder, the link mode, and the roots of the caller govern every file,
   now and for the files that later versions resolve relative to the Markdown files. `Scope` is part of the public API of
   the library, so FileScope is a package dependency of the library.
