@@ -2857,7 +2857,7 @@ public class ThemeBinderTests
                   - {kind: text, box: {width: 100pt}, text: "[local]{.local}"}
 
             """;
-        int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
+        static int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
 
         // Act
         var diagnostics = new List<Diagnostic>();
@@ -2907,7 +2907,7 @@ public class ThemeBinderTests
                     right: "[f]{.not_defined}"
 
             """;
-        int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
+        static int LineOf(string text) => yaml.Split('\n').ToList().FindIndex(line => line.Contains(text, StringComparison.Ordinal)) + 2;
 
         // Act
         var diagnostics = new List<Diagnostic>();

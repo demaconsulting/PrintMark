@@ -1721,7 +1721,7 @@ public class BlockLayouterTests
         Assert.Equal((" ", 8d), (segments[0].Text, segments[0].Width));
         Assert.Equal("1.1", segments[1].Text);
         Assert.DoesNotContain(segments, segment => segment.Text.Contains('\u2514', StringComparison.Ordinal));
-        double TitleColumn(IReadOnlyList<LineSegment> line, int numberIndex) => line.Take(numberIndex + 2).Sum(segment => segment.Width);
+        static double TitleColumn(IReadOnlyList<LineSegment> line, int numberIndex) => line.Take(numberIndex + 2).Sum(segment => segment.Width);
         var unconnected = without[1].Items.OfType<RowText>().Single().Line.Segments;
         Assert.Equal(TitleColumn(unconnected, 0) + 8, TitleColumn(segments, 1), 6);
 
@@ -2214,7 +2214,7 @@ public class BlockLayouterTests
         AssertPieces(Line("PIP"), ["PIP"], 0.8, cellSize);
         AssertPieces(Line("PLAIN TEXT 42."), ["P", "LAIN", " ", "TEXT", " 42."], 0.8, null);
 
-        void AssertPieces(RowText line, string[]? expected, double scale, double? fullSize)
+        static void AssertPieces(RowText line, string[]? expected, double scale, double? fullSize)
         {
             var segments = line.Line.Segments;
             if (expected is not null)

@@ -366,8 +366,8 @@ public class PrintMarkCompilerThemeTests
         WritePng(scratch, "assets/logo.png");
         using var scope = Scope.Trusted(scratch.Path);
         MarkdownSource[] sources = [new("doc.md", "Custom font text.")];
-        ThemeSource Font(string folder) => new("fonts", FontTheme) { BaseFolder = folder };
-        ThemeSource Logo(string folder) => new("logo", LogoTheme) { BaseFolder = folder };
+        static ThemeSource Font(string folder) => new("fonts", FontTheme) { BaseFolder = folder };
+        static ThemeSource Logo(string folder) => new("logo", LogoTheme) { BaseFolder = folder };
 
         // Act: through the scope of the call, through the image scope of the options, and with the wrong base folder
         var viaCall = new PrintMarkCompiler(new CompileOptions { Themes = [Font("assets"), Logo("assets")] }).Compile(sources, scope, "call.pdf");

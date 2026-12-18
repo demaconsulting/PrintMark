@@ -1474,7 +1474,7 @@ public class RenderingSubsystemTests
         // Assert: the rectangle of the panel comes before the move to the start of the text of the run
         var page = pdf.Document.Pages[0];
         var operations = page.GetContentOperations().ToList();
-        double[] Numbers(PdfContentOperation operation) => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray();
+        static double[] Numbers(PdfContentOperation operation) => operation.Operands.Select(operand => ((DemaConsulting.PdfKit.Objects.PdfNumber)operand).ToDouble()).ToArray();
         var panelIndex = operations.FindIndex(operation => operation.Operator == "re"
             && Math.Abs(Numbers(operation)[0] - run.X) < 0.01
             && Math.Abs(page.MediaBox.Height - Numbers(operation)[1] - Numbers(operation)[3] - line.Bounds.Y) < 0.01);

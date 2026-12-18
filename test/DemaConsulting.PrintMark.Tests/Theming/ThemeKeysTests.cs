@@ -281,7 +281,7 @@ public partial class ThemeKeysTests
         var diagnostics = BindText(Text, "several");
 
         // Assert: the complete ordered list of diagnostics
-        Diagnostic Warning(int line, string text) => new(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, Source, line);
+        static Diagnostic Warning(int line, string text) => new(DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey, text, Source, line);
         Assert.Equal(
             new List<Diagnostic>
             {

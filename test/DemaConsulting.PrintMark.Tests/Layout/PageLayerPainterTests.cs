@@ -602,7 +602,7 @@ public class PageLayerPainterTests
         var bottom = FooterPage(rows + string.Format(System.Globalization.CultureInfo.InvariantCulture, cell, "bottom"));
 
         // Act
-        double Shift(IEnumerable<PlacedItem> before, IEnumerable<PlacedItem> after) => after.Single().Bounds.Y - before.Single().Bounds.Y;
+        static double Shift(IEnumerable<PlacedItem> before, IEnumerable<PlacedItem> after) => after.Single().Bounds.Y - before.Single().Bounds.Y;
         var boxShift = Shift(Shapes(top).Where(shape => shape.Fill is { } fill && fill == new Rgb(0x10, 0x20, 0x30)), Shapes(bottom).Where(shape => shape.Fill is { } fill && fill == new Rgb(0x10, 0x20, 0x30)));
         var textShift = FooterLine(bottom, "B").Bounds.Y - FooterLine(top, "B").Bounds.Y;
         var ruleShift = Shift(
@@ -1004,7 +1004,7 @@ public class PageLayerPainterTests
         var plain = HeaderPage(row);
         var tight = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, content-gap: 0}");
         var roomy = HeaderPage(row, "{style: single, color: \"#444444\", thickness: 1pt, content-gap: 12pt}");
-        PageLayout Footer(string gap) => LayLong(ThemeWithLayers(string.Empty, footerKeys.Replace("GAP", gap, StringComparison.Ordinal)), 900);
+        static PageLayout Footer(string gap) => LayLong(ThemeWithLayers(string.Empty, footerKeys.Replace("GAP", gap, StringComparison.Ordinal)), 900);
         var footerDefault = Footer("offset: 3pt");
         var footerGap = Footer("content-gap: 20pt");
 

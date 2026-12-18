@@ -976,7 +976,7 @@ public partial class LayoutSubsystemTests
         var bottom = PaginateParts(parts, ThreeLineFooterTheme("        valign: bottom\n"));
 
         // Assert
-        PlacedText Footer(PageLayout layout, string text) =>
+        static PlacedText Footer(PageLayout layout, string text) =>
             layout.Pages[0].Items.OfType<PlacedText>().Single(item => item.Role == ItemRole.Footer && item.Text == text);
         foreach (var layout in new[] { none, top, middle, bottom })
         {
@@ -1283,7 +1283,7 @@ public partial class LayoutSubsystemTests
         static string Chain(StructureNode? node) => node is null ? "-" : string.Join('>', node.PathFromRoot().Select(n => n.Kind));
         static string Line(PlacedText line) => $"T[{line.Bounds}|{line.Baseline:0.###}|{line.Role}|{Chain(line.Node)}|{string.Join(',', line.Runs.Select(Run))}]";
 
-        string Item(PlacedItem item) => item switch
+        static string Item(PlacedItem item) => item switch
         {
             PlacedText text => Line(text),
             PlacedTextBlock block => $"B[{block.Bounds}|{block.Over}|{block.Opacity}|{block.Rotate}|{block.Watermark}|{string.Join(';', block.Lines.Select(Line))}]",
@@ -1565,7 +1565,7 @@ public partial class LayoutSubsystemTests
             new("preface", 0, null, false, Doc(Para("Preface."))) { Run = "front" },
             new("body", 1, null, false, Doc(Para("Body."))) { Run = "main", Restart = true, Start = PartStart.Recto }
         ];
-        LayoutOptions Options(BlankPolicy blanks) => new(
+        static LayoutOptions Options(BlankPolicy blanks) => new(
             new Dictionary<string, RunSpec>
             {
                 ["front"] = new(PageNumberStyle.UpperAlpha, 3, blanks, "F-"),
@@ -1845,7 +1845,7 @@ public partial class LayoutSubsystemTests
               table: {borders: horizontal, padding: [3, 5, 3, 5], valign: top, stripe-start: even, width: 100%, outer-border-color: "#C9CED6"}
             """);
         var markdown = "Intro.\n\n" + TableTestSupport.Rows(90);
-        string Describe(PageLayout layout) => string.Join(
+        static string Describe(PageLayout layout) => string.Join(
             "|",
             layout.Pages.SelectMany(page => page.Items.Select(item => item switch
             {
@@ -1980,7 +1980,7 @@ public partial class LayoutSubsystemTests
         var listed = Paginator.Paginate(Parts(), off, FontLibrary.Default, MetaMap.Empty.With("title", new MetaScalar("Lists")), false, options);
 
         // Assert
-        List<PlacedText> Entries(PageLayout layout, string part) => [.. layout.Pages.Where(page => page.Identity!.PartId == part).SelectMany(ContentOf).Skip(1)];
+        static List<PlacedText> Entries(PageLayout layout, string part) => [.. layout.Pages.Where(page => page.Identity!.PartId == part).SelectMany(ContentOf).Skip(1)];
         foreach (var part in new[] { "toc", "lot", "lof" })
         {
             var lines = Entries(listed, part);
@@ -2165,7 +2165,7 @@ public partial class LayoutSubsystemTests
         var excluded = Paginator.Paginate(Parts(false), theme, FontLibrary.Default, MetaMap.Empty, false, options);
 
         // Assert: the headings are out of the contents only, the outline keeps them
-        List<string> Part(PageLayout layout, string id) => [.. layout.Pages.Where(page => page.Identity!.PartId == id).SelectMany(ContentOf).Select(line => line.Text)];
+        static List<string> Part(PageLayout layout, string id) => [.. layout.Pages.Where(page => page.Identity!.PartId == id).SelectMany(ContentOf).Select(line => line.Text)];
         Assert.Contains(Part(listed, "toc"), line => line.StartsWith("Hidden Chapter", StringComparison.Ordinal));
         Assert.DoesNotContain(Part(excluded, "toc"), line => line.Contains("Hidden Chapter", StringComparison.Ordinal));
         Assert.Contains("Hidden Chapter", excluded.Outline.Select(entry => entry.Title));
@@ -2235,7 +2235,7 @@ public partial class LayoutSubsystemTests
         var wide = Lay("padding: [2, 6, 2, 12]");
 
         // Assert
-        double HeaderX(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().First(text => text.Text == "Name").Bounds.X;
+        static double HeaderX(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedText>().First(text => text.Text == "Name").Bounds.X;
         Assert.Equal(72 + 5, HeaderX(plain), 0.01);
         Assert.Equal(72 + 12, HeaderX(wide), 0.01);
         Assert.Equal(DescribeItems(plain), DescribeItems(restated));
@@ -2285,8 +2285,8 @@ public partial class LayoutSubsystemTests
     {
         // Arrange
         const string markdown = "| Item | Notes |\n|---|---:|\n| Cedar | Prune lightly each winter, mulch the base well in spring, and water deeply through the dry weeks of late summer so the roots stay strong. |\n| Maple | Short. |\n";
-        Theme Themed(string options) => TableTestSupport.BindTheme($"styles:\n  table: {{{options}}}\n", out _);
-        PlacedText Line(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedText>().First(item => item.Text.StartsWith(text, StringComparison.Ordinal));
+        static Theme Themed(string options) => TableTestSupport.BindTheme($"styles:\n  table: {{{options}}}\n", out _);
+        static PlacedText Line(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedText>().First(item => item.Text.StartsWith(text, StringComparison.Ordinal));
 
         // Act
         var plain = TableTestSupport.Layout(markdown);
@@ -2314,14 +2314,14 @@ public partial class LayoutSubsystemTests
         Assert.Equal(540 - 10, Line(pair, "Short.").Bounds.Right, 0.01);
         Assert.Equal(540 - 2, Line(four, "Short.").Bounds.Right, 0.01);
         const string simple = "| A | B |\n|---|---|\n| Cedar | x |\n| Maple | y |\n";
-        double Pitch(Theme? theme) => Line(TableTestSupport.Layout(simple, theme), "Maple").Bounds.Y - Line(TableTestSupport.Layout(simple, theme), "Cedar").Bounds.Y;
+        static double Pitch(Theme? theme) => Line(TableTestSupport.Layout(simple, theme), "Maple").Bounds.Y - Line(TableTestSupport.Layout(simple, theme), "Cedar").Bounds.Y;
         Assert.Equal(Pitch(null) + 6, Pitch(Themed("padding: 6")), 0.01);
         Assert.Equal(Pitch(null) - 2, Pitch(Themed("padding: [2, 10]")), 0.01);
         Assert.Equal(Pitch(null) - 2, Pitch(Themed("padding: [1, 2, 3, 4]")), 0.01);
 
         // Assert: half of the content width, and the first body row shaded when the stripes start at the odd row
         Assert.Equal(234, top.Pages[0].Items.OfType<PlacedFill>().Max(fill => fill.Bounds.Width), 0.01);
-        bool Shaded(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedFill>().Any(fill => fill.Bounds.Width > 100 && fill.Bounds.Height > 8 && fill.Bounds.Y < Line(layout, text).Bounds.Y && Line(layout, text).Bounds.Y < fill.Bounds.Bottom && fill.Color != Rgb.FromHex("#E8ECF1"));
+        static bool Shaded(PageLayout layout, string text) => layout.Pages[0].Items.OfType<PlacedFill>().Any(fill => fill.Bounds.Width > 100 && fill.Bounds.Height > 8 && fill.Bounds.Y < Line(layout, text).Bounds.Y && Line(layout, text).Bounds.Y < fill.Bounds.Bottom && fill.Color != Rgb.FromHex("#E8ECF1"));
         Assert.True(Shaded(top, "Cedar") && !Shaded(top, "Maple"));
         Assert.True(Shaded(plain, "Maple") && !Shaded(plain, "Cedar"));
     }
@@ -2382,7 +2382,7 @@ public partial class LayoutSubsystemTests
         Assert.All(texts.Where(text => text.Node?.Kind == StructureKind.CodeBlock).SelectMany(text => text.Runs), run => Assert.Equal(0, run.LetterSpacing));
 
         // Assert: the text a reader gets is the same as without spacing
-        string TextOf(PageLayout layout) => string.Join(" ", layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => text.Text));
+        static string TextOf(PageLayout layout) => string.Join(" ", layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => text.Text));
         Assert.Contains("let Orchard = 1", TextOf(wide), StringComparison.Ordinal);
         Assert.Contains("Pippin", TextOf(wide), StringComparison.Ordinal);
         Assert.Equal(TextOf(narrow).Replace("\n", " ", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries).Order(), TextOf(wide).Replace("\n", " ", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries).Order());
@@ -2445,7 +2445,7 @@ public partial class LayoutSubsystemTests
         Assert.DoesNotContain(runs.Where(run => run.Text is not ("lane" or "pear")), run => Math.Abs(run.Size - 8) < 0.0001);
 
         // Assert: the lines of the long list item are 1.8 times the size apart, the lines of the paragraph before it are not
-        List<double> Pitch(PageLayout page, Func<PlacedText, bool> select) =>
+        static List<double> Pitch(PageLayout page, Func<PlacedText, bool> select) =>
             [.. ContentOf(page.Pages[0]).Where(select).Select(text => text.Bounds.Y).Zip(ContentOf(page.Pages[0]).Where(select).Select(text => text.Bounds.Y).Skip(1), (a, b) => b - a)];
         var items = Pitch(layout, text => text.Node?.Parent?.Kind == StructureKind.ListBody);
         Assert.NotEmpty(items);
@@ -2462,11 +2462,11 @@ public partial class LayoutSubsystemTests
     public void LayoutSubsystem_ContentGap_MovesTheBodyAwayFromTheRule()
     {
         // Arrange
-        Theme Themed(string gap) => TemplateTheme(
+        static Theme Themed(string gap) => TemplateTheme(
             "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n    header-distance: 60\n    footer-distance: 60\n"
             + $"    header:\n      rule: {{style: single, thickness: 1pt, color: \"#444444\"{gap}}}\n      all: {{left: Orchard}}\n"
             + $"    footer:\n      rule: {{style: single, thickness: 1pt, color: \"#444444\"{gap}}}\n      all: {{left: Rows}}\n");
-        PageLayout Lay(Theme theme) => PaginateParts([new PartInput("a", 0, null, false, Doc(Para(Words(900))))], theme);
+        static PageLayout Lay(Theme theme) => PaginateParts([new PartInput("a", 0, null, false, Doc(Para(Words(900))))], theme);
 
         // Act
         var plain = Lay(Themed(string.Empty));
@@ -2474,8 +2474,8 @@ public partial class LayoutSubsystemTests
         var roomy = Lay(Themed(", content-gap: 15pt"));
 
         // Assert: the rule does not move; the body starts that much nearer to or further from it
-        double RuleBottom(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedRule>().Min(rule => rule.Bounds.Bottom);
-        double FirstTop(PageLayout layout) => ContentOf(layout.Pages[0])[0].Bounds.Y;
+        static double RuleBottom(PageLayout layout) => layout.Pages[0].Items.OfType<PlacedRule>().Min(rule => rule.Bounds.Bottom);
+        static double FirstTop(PageLayout layout) => ContentOf(layout.Pages[0])[0].Bounds.Y;
         Assert.Equal(RuleBottom(plain), RuleBottom(roomy), 0.001);
         Assert.Equal(FirstTop(plain) - 3, FirstTop(tight), 0.001);
         Assert.Equal(FirstTop(plain) + 12, FirstTop(roomy), 0.001);

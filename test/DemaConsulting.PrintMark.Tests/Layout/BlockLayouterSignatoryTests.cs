@@ -79,7 +79,7 @@ public class BlockLayouterSignatoryTests
         var restated = baseTheme with { Table = baseTheme.EffectiveTable with { CellPadding = new Insets(3, 5, 3, 5) } };
         var own = baseTheme with { Table = baseTheme.EffectiveTable with { CellPadding = new Insets(1, 2, 9, 12), OuterBorderColor = new Rgb(0xFF, 0, 0) } };
 
-        List<FlowRow> Rows(Theme theme) =>
+        static List<FlowRow> Rows(Theme theme) =>
             [.. new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryRows(Request(theme, People("approver", "Ann Author")), 0)];
 
         // Act
@@ -118,7 +118,7 @@ public class BlockLayouterSignatoryTests
         Theme WithTransform(TextTransform transform) =>
             baseTheme with { Table = baseTheme.EffectiveTable with { Text = baseTheme.EffectiveTable.Text with { Transform = transform } } };
 
-        List<FlowRow> Rows(Theme theme, double width = Width) =>
+        static List<FlowRow> Rows(Theme theme, double width = Width) =>
             [.. new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryRows(Request(theme, People("approver", "Ann Author"), width: width), 0)];
 
         // Act
@@ -128,7 +128,7 @@ public class BlockLayouterSignatoryTests
         var narrowUpper = Rows(WithTransform(TextTransform.Uppercase), 230);
 
         // Assert: the header cells change, the signer's name and the group heading do not
-        List<RowText> Header(List<FlowRow> rows) => [.. rows.First(row => row.IsTableHeader && row.Items.OfType<RowText>().Count() >= 5).Items.OfType<RowText>()];
+        static List<RowText> Header(List<FlowRow> rows) => [.. rows.First(row => row.IsTableHeader && row.Items.OfType<RowText>().Count() >= 5).Items.OfType<RowText>()];
         Assert.Equal(["NAME", "ROLE", "COMPANY", "SIGNATURE", "DATE"], Header(upper).Select(text => text.Line.Text));
         Assert.Equal(["name", "role", "company", "signature", "date"], Header(lower).Select(text => text.Line.Text));
         Assert.Contains("Ann Author", TextOf(upper));
@@ -714,7 +714,7 @@ public class BlockLayouterSignatoryTests
         var missing = TableTestSupport.BindTheme(group + "  empty-text: {columns: [role, ghost]}\n", out _);
         var stacked = TableTestSupport.BindTheme(group + "  layout: stacked\n  empty-text: {align: right, columns: [role, signature]}\n", out _);
 
-        RowText Empty(Theme theme, out BlockLayouter layouter)
+        static RowText Empty(Theme theme, out BlockLayouter layouter)
         {
             layouter = new BlockLayouter(theme, FontLibrary.Default);
             return layouter.BuildSignatoryRows(Request(theme, MetaMap.Empty, explicitGroups: true), 0).SelectMany(row => row.Items).OfType<RowText>().Single(text => text.Line.Text == "Nobody");

@@ -202,7 +202,7 @@ public class ThemeLayersTests
         var overrides = Text("typography: {justify: true}\n");
 
         // Act
-        string? Justify(params YamlMap?[] layers) => Scalar(ThemeLayers.Layer(layers), "typography", "justify");
+        static string? Justify(params YamlMap?[] layers) => Scalar(ThemeLayers.Layer(layers), "typography", "justify");
 
         // Assert: every level overrides the levels below it
         Assert.Equal("false", Justify(builtIn));

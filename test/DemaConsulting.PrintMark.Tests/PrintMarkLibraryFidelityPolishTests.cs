@@ -462,7 +462,7 @@ public class PrintMarkLibraryFidelityPolishTests
         }
 
         // Assert: the text below the heading moves with it, and the distance between a paragraph and the next heading does not change
-        double Distance(PdfReadback pdf) => BaselineOf(pdf, 0, LetterOf(pdf, 0, "Second Chapter")) - BaselineOf(pdf, 0, LetterOf(pdf, 0, "Text of the first"));
+        static double Distance(PdfReadback pdf) => BaselineOf(pdf, 0, LetterOf(pdf, 0, "Second Chapter")) - BaselineOf(pdf, 0, LetterOf(pdf, 0, "Text of the first"));
         Assert.Equal(50, BaselineOf(kept, 0, LetterOf(kept, 0, "Text of the first")) - BaselineOf(plain, 0, LetterOf(plain, 0, "Text of the first")), 0.02);
         Assert.Equal(Distance(plain), Distance(kept), 0.02);
         Assert.Equal(plain.FoldedAllText, kept.FoldedAllText);

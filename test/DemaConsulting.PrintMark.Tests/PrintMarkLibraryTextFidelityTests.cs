@@ -323,7 +323,7 @@ public class PrintMarkLibraryTextFidelityTests
         using var spaced = WithTheme(scratch, "spaced.yaml");
 
         // Assert
-        IEnumerable<ReadLine> Body(PdfReadback pdf) => Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Lines(page)).Where(line => line.Text.StartsWith("word", StringComparison.Ordinal) || line.Text.Contains(" word", StringComparison.Ordinal));
+        static IEnumerable<ReadLine> Body(PdfReadback pdf) => Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Lines(page)).Where(line => line.Text.StartsWith("word", StringComparison.Ordinal) || line.Text.Contains(" word", StringComparison.Ordinal));
         Assert.All(Body(spaced), line => Assert.True(line.Left >= 71.9 && line.Right <= 540.01, $"'{line.Text}' stays inside the margins"));
         Assert.True(Body(spaced).Count() > Body(plain).Count());
         Assert.Equal(plain.FoldedAllText, spaced.FoldedAllText);
@@ -494,7 +494,7 @@ public class PrintMarkLibraryTextFidelityTests
         using var plain = NumberedDocument(plainScratch, NoGaps);
 
         // Assert
-        IEnumerable<string> Headings(PdfReadback pdf) => pdf.Elements.Where(e => e.Type is "H1" or "H2").Select(e => PdfReadback.Fold(e.Text));
+        static IEnumerable<string> Headings(PdfReadback pdf) => pdf.Elements.Where(e => e.Type is "H1" or "H2").Select(e => PdfReadback.Fold(e.Text));
         Assert.Equal(Headings(plain), Headings(gapped));
         Assert.Contains("1 Alpha Grove", Headings(gapped));
         Assert.Equal(plain.Document.Outline.Descendants().Select(item => item.Title), gapped.Document.Outline.Descendants().Select(item => item.Title));

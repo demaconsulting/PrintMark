@@ -756,7 +756,7 @@ public class PaginatorTests
         var document = Doc(Head(1, "Title"), Para(Words(500)), ListOf(true, false, "a", "b"), Quote(Para("q")), Code("x\ny"), Rule());
 
         // Act
-        string Describe(PageLayout layout) => string.Join(
+        static string Describe(PageLayout layout) => string.Join(
             "|",
             layout.Pages.SelectMany(page => page.Items.Select(item => $"{page.Number}:{item.GetType().Name}:{item.Bounds}:{(item as PlacedText)?.Text}")));
         var first = Describe(Paginate(document));
@@ -1179,7 +1179,7 @@ public class PaginatorTests
     public void Paginator_Paginate_PartNotInToc_DropsHeadingMarksOnly()
     {
         // Arrange: a contents, a list of tables, a listed part, and a part that asks to stay out of the contents
-        PartInput Body(string id, int index, string markdown, bool inToc) =>
+        static PartInput Body(string id, int index, string markdown, bool inToc) =>
             new(id, index, null, true, TableTestSupport.Parse(markdown).Document) { InToc = inToc };
         PartInput[] parts =
         [
