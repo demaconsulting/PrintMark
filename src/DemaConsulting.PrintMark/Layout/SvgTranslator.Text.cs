@@ -55,6 +55,12 @@ internal sealed partial class SvgTranslator
         ///     Gets or sets the shift of the baseline that the next run starts with.
         /// </summary>
         public double PendingDy { get; set; }
+
+        /// <summary>
+        ///     Gets the boxes of the runs placed so far (left, top, right, bottom in the user units of the <c>text</c> element: the
+        ///     advance of the run by the ascent and descent of its face), or <see langword="null"/> when no filter needs them.
+        /// </summary>
+        public List<(double Left, double Top, double Right, double Bottom)>? Cells { get; init; }
     }
 
     /// <summary>
@@ -66,18 +72,25 @@ internal sealed partial class SvgTranslator
     /// <param name="matrix">The transform of the element.</param>
     /// <param name="opacity">The opacity of the element.</param>
     /// <param name="depth">The nesting depth of the element.</param>
-    private void ReadText(XmlReader r, Dictionary<string, string> props, Style style, Matrix matrix, double opacity, int depth)
+    /// <param name="filter">The flat background that the element's filter draws behind the text, or <see langword="null"/> for none.</param>
+    private void ReadText(XmlReader r, Dictionary<string, string> props, Style style, Matrix matrix, double opacity, int depth, FloodFilter? filter)
     {
         var state = new TextState
         {
             X = SingleValue(props, "x") ?? 0,
             Y = SingleValue(props, "y") ?? 0,
             PendingDx = SingleValue(props, "dx") ?? 0,
-            PendingDy = SingleValue(props, "dy") ?? 0
+            PendingDy = SingleValue(props, "dy") ?? 0,
+            Cells = filter is null ? null : []
         };
 
+        var first = _ops.Count;
         ReadTextContent(r, style, state, matrix, opacity, depth);
         Flush(state, matrix, opacity);
+        if (filter is not null && style.Visible)
+        {
+            EmitFilterBox(filter, state.Cells!, matrix, first);
+        }
     }
 
     /// <summary>
@@ -275,6 +288,14 @@ internal sealed partial class SvgTranslator
             x += runs[i].Dx;
             y += runs[i].Dy;
             EmitText(runs[i], x, y, matrix, opacity);
+            if (state.Cells is not null && runs[i].Text.Length > 0)
+            {
+                var face = ResolveFace(runs[i].Style);
+                var baseline = y + BaselineShift(face, runs[i].Style);
+                var size = runs[i].Style.FontSize;
+                state.Cells.Add((x, baseline - face.Ascent(size), x + widths[i], baseline + face.Descent(size)));
+            }
+
             x += widths[i];
         }
 

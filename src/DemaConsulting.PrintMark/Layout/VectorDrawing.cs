@@ -51,7 +51,8 @@ internal enum VectorJoin : byte
 }
 
 /// <summary>
-///     One thing a <see cref="VectorDrawing"/> draws, in drawing order: a <see cref="VectorPath"/> or a <see cref="VectorText"/>.
+///     One thing a <see cref="VectorDrawing"/> draws, in drawing order: a <see cref="VectorPath"/>, a <see cref="VectorText"/>,
+///     or the start or end of a clip (<see cref="VectorClipStart"/> and <see cref="VectorClipEnd"/>).
 /// </summary>
 internal interface IVectorOp
 {
@@ -117,8 +118,21 @@ internal sealed record VectorText(
     double Alpha) : IVectorOp;
 
 /// <summary>
-///     A picture as drawing operations: paths and text, with no PDF and no CanvasNet types, so that layout can hold it and
-///     the renderer can replay it.
+///     Starts a clip: everything drawn until the matching <see cref="VectorClipEnd"/> is limited to the inside of a path (the
+///     clip of a marker: its box, turned and scaled with the marker). Clips nest like brackets.
+/// </summary>
+/// <param name="Verbs">The segments of the clip path in order.</param>
+/// <param name="Coordinates">The coordinate pairs of the segments, as in <see cref="VectorPath.Coordinates"/>, in the coordinates of the drawing.</param>
+internal sealed record VectorClipStart(IReadOnlyList<PathVerb> Verbs, IReadOnlyList<double> Coordinates) : IVectorOp;
+
+/// <summary>
+///     Ends the innermost clip that <see cref="VectorClipStart"/> began.
+/// </summary>
+internal sealed record VectorClipEnd : IVectorOp;
+
+/// <summary>
+///     A picture as drawing operations: paths, text, and clips, with no PDF and no CanvasNet types, so that layout can hold it
+///     and the renderer can replay it.
 /// </summary>
 /// <remarks>
 ///     The coordinates are in the units of the natural size of the picture (pixels of 1/96 inch; y grows downward), and the

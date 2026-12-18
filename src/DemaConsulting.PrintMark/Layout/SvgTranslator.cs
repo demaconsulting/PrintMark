@@ -34,14 +34,23 @@ internal sealed class SvgUnsupportedException : Exception
 ///         writes for Mermaid, PlantUML, and Vega-Lite and the common shapes of hand-written SVG: <c>g</c>, <c>rect</c>,
 ///         <c>circle</c>, <c>ellipse</c>, <c>line</c>, <c>polyline</c>, <c>polygon</c>, <c>path</c> (all commands), and
 ///         <c>text</c> with <c>tspan</c>; the <c>transform</c> functions, <c>viewBox</c>, colors with opacity, stroke width,
-///         caps, joins, miter limit and dashes, and the fonts by their family chain (Liberation Sans, Serif, and Mono).
+///         caps, joins, miter limit and dashes, and the fonts by their family chain (Liberation Sans, Serif, and Mono). It also
+///         draws the markers of shapes (arrowheads and other end shapes, see the markers part of this class) and the one filter
+///         that diagrams use for the background of a label (a flat color box behind text, see the filters part).
 ///     </para>
 ///     <para>
 ///         The rule is translate or fall back: whatever the translator cannot draw exactly (a gradient, a pattern, a clip path, a
-///         mask, a filter, a marker, an image, a style sheet, <c>use</c>, a character that the bundled fonts do not have, or a
-///         picture with more operations than the limit) returns a reason and no drawing at all, so that the caller draws the
-///         whole picture as pixels. A picture is never drawn in part. The input is never trusted: the XML is read with no
-///         DTD and no resolver, nesting, size, and operation counts are limited, and no content makes the translator throw.
+///         mask, any other filter, a marker used in a way that cannot be drawn exactly, an image, a style sheet, <c>use</c>, a
+///         character that the bundled fonts do not have, or a picture with more operations than the limit) returns a reason and
+///         no drawing at all, so that the caller draws the whole picture as pixels. A picture is never drawn in part. The input
+///         is never trusted: the XML is read with no DTD and no resolver, nesting, size, and operation counts are limited, and
+///         no content makes the translator throw.
+///     </para>
+///     <para>
+///         The reference for what is drawn exactly is the SVG definition (what browsers draw), not what a particular pixel
+///         renderer does: CanvasNet's pixel drawing leaves out <c>dominant-baseline</c> and measures the background of a label
+///         by the ink of the letters, so a drawing can differ from its pixels in those two places, and follows the SVG
+///         definition.
 ///     </para>
 ///     <para>
 ///         Translation is deterministic (no clock, no machine fonts) and an instance lives for one call. The static entry point
@@ -90,7 +99,7 @@ internal sealed partial class SvgTranslator
     /// </summary>
     private static readonly string[] UnsupportedProperties =
     [
-        "filter", "mask", "clip-path", "marker", "marker-start", "marker-mid", "marker-end", "text-decoration",
+        "filter", "mask", "clip-path", "text-decoration",
         "letter-spacing", "word-spacing", "textLength", "lengthAdjust", "writing-mode", "vector-effect", "paint-order",
         "rotate", "direction", "mix-blend-mode", "font", "text-overflow", "clip", "isolation"
     ];
@@ -109,9 +118,34 @@ internal sealed partial class SvgTranslator
     private readonly FontLibrary _fonts;
 
     /// <summary>
-    ///     The operations drawn so far.
+    ///     The operations drawn so far (while a marker is read, the operations of that marker).
     /// </summary>
-    private readonly List<IVectorOp> _ops = [];
+    private List<IVectorOp> _ops = [];
+
+    /// <summary>
+    ///     The markers that the SVG defines, by id, found before anything is drawn (a reference may come before its marker).
+    /// </summary>
+    private readonly Dictionary<string, DefinitionElement> _markerDefinitions = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The filters that the SVG defines, by id.
+    /// </summary>
+    private readonly Dictionary<string, DefinitionElement> _filterDefinitions = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The markers that were read, by id: a marker is read once and then placed as often as it is used.
+    /// </summary>
+    private readonly Dictionary<string, MarkerTemplate> _markerTemplates = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The filters that were read, by id.
+    /// </summary>
+    private readonly Dictionary<string, FloodFilter> _filters = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     How deep inside a marker the reading is (0 outside every marker); a marker may not use a marker.
+    /// </summary>
+    private int _markerDepth;
 
     /// <summary>
     ///     How many more operations may be added before the drawing is too complex.
@@ -153,6 +187,9 @@ internal sealed partial class SvgTranslator
     /// <param name="Baseline">The dominant baseline as written.</param>
     /// <param name="Preserve">Whether white space is preserved (<c>xml:space="preserve"</c>).</param>
     /// <param name="Visible">Whether shapes and text are drawn.</param>
+    /// <param name="MarkerStart">The id of the marker that starts a path, line, polyline, or polygon, or <see langword="null"/> for none.</param>
+    /// <param name="MarkerMid">The id of the marker at every vertex between the ends, or <see langword="null"/> for none.</param>
+    /// <param name="MarkerEnd">The id of the marker that ends a path, line, polyline, or polygon, or <see langword="null"/> for none.</param>
     private sealed record Style(
         Rgb? Fill,
         double FillColorAlpha,
@@ -174,14 +211,17 @@ internal sealed partial class SvgTranslator
         string Anchor,
         string Baseline,
         bool Preserve,
-        bool Visible)
+        bool Visible,
+        string? MarkerStart,
+        string? MarkerMid,
+        string? MarkerEnd)
     {
         /// <summary>
-        ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text).
+        ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text, no markers).
         /// </summary>
         public static Style Initial { get; } = new(
             new Rgb(0, 0, 0), 1, 1, null, 1, 1, 1, VectorCap.Butt, VectorJoin.Miter, 4, [], 0, false,
-            "sans-serif", 16, false, false, "start", "auto", false, true);
+            "sans-serif", 16, false, false, "start", "auto", false, true, null, null, null);
     }
 
     /// <summary>
@@ -257,17 +297,14 @@ internal sealed partial class SvgTranslator
     /// <returns>The drawing.</returns>
     private VectorDrawing Run(string svg, int naturalWidth, int naturalHeight)
     {
-        var settings = new XmlReaderSettings
+        // Markers and filters are found first, because a shape may refer to one that is defined further on
+        if (svg.Contains("marker", StringComparison.Ordinal) || svg.Contains("filter", StringComparison.Ordinal))
         {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = MaxSvgLength,
-            IgnoreComments = true,
-            CloseInput = false
-        };
+            CollectDefinitions(svg);
+        }
 
         using var stringReader = new StringReader(svg);
-        using var reader = XmlReader.Create(stringReader, settings);
+        using var reader = XmlReader.Create(stringReader, CreateReaderSettings());
         // Everything before the root element is skipped, except a reference to a style sheet, which would change the drawing
         while (reader.Read() && reader.NodeType != XmlNodeType.Element)
         {
@@ -299,6 +336,19 @@ internal sealed partial class SvgTranslator
         ReadChildren(reader, style, matrix, 1);
         return new VectorDrawing(naturalWidth, naturalHeight, _ops);
     }
+
+    /// <summary>
+    ///     Creates the settings that every read of the SVG text uses: no DTD, no resolver, and a limit on the size.
+    /// </summary>
+    /// <returns>The settings.</returns>
+    private static XmlReaderSettings CreateReaderSettings() => new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersInDocument = MaxSvgLength,
+        IgnoreComments = true,
+        CloseInput = false
+    };
 
     /// <summary>
     ///     Computes the transform from the user units of the root element to the natural size of the picture.
@@ -392,10 +442,11 @@ internal sealed partial class SvgTranslator
 
         // Elements of other namespaces (editor data) and the elements that draw nothing are skipped with their content
         var name = r.LocalName;
-        if (r.NamespaceURI == SvgNamespace && name == "defs")
+        if (r.NamespaceURI == SvgNamespace && name is "defs" or "marker" or "filter")
         {
-            // Nothing in definitions is drawn unless it is used, and every use (a paint server, a clip path, a marker, a
-            // filter, use) returns a reason; a style sheet in them would change how shapes are drawn without being used
+            // Nothing in definitions is drawn unless it is used, and every use (a paint server, a clip path, use) returns a
+            // reason; markers and filters were found before the drawing began and are drawn where a shape refers to them. A
+            // style sheet in them would change how shapes are drawn without being used
             SkipDefinitions(r);
             return;
         }
@@ -413,6 +464,7 @@ internal sealed partial class SvgTranslator
             return;
         }
 
+        var filter = TakeFilter(name, props);
         RejectUnsupported(props);
         var style = Inherit(parent, props);
         var matrix = props.TryGetValue("transform", out var transform) ? parentMatrix.Then(ParseTransform(transform)) : parentMatrix;
@@ -434,7 +486,12 @@ internal sealed partial class SvgTranslator
                 ReadChildren(r, style, matrix, depth);
                 return;
             case "text":
-                ReadText(r, props, style, matrix, opacity, depth);
+                if (filter is not null && opacity < 1)
+                {
+                    throw new SvgUnsupportedException("the SVG has an opacity on text with a filter");
+                }
+
+                ReadText(r, props, style, matrix, opacity, depth, filter);
                 return;
             default:
                 DrawShape(name, props, style, matrix, opacity);
@@ -531,6 +588,10 @@ internal sealed partial class SvgTranslator
         if (path is not null)
         {
             EmitPath(path, style, matrix, opacity, fillable);
+            if (name is "path" or "line" or "polyline" or "polygon")
+            {
+                DrawMarkers(path, style, matrix, opacity);
+            }
         }
     }
 
@@ -784,6 +845,20 @@ internal sealed partial class SvgTranslator
                     break;
                 case "visibility":
                     style = style with { Visible = value is not ("hidden" or "collapse") };
+                    break;
+                case "marker":
+                    // The shorthand sets all three markers
+                    var all = ParseMarkerReference(value);
+                    style = style with { MarkerStart = all, MarkerMid = all, MarkerEnd = all };
+                    break;
+                case "marker-start":
+                    style = style with { MarkerStart = ParseMarkerReference(value) };
+                    break;
+                case "marker-mid":
+                    style = style with { MarkerMid = ParseMarkerReference(value) };
+                    break;
+                case "marker-end":
+                    style = style with { MarkerEnd = ParseMarkerReference(value) };
                     break;
             }
         }

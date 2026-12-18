@@ -420,8 +420,12 @@ internal sealed class ImageLibrary
             (svg, width, height, notes) = (export.Svg, export.Width, export.Height, export.Notes);
         }
 
+        // The notes of the pixel drawing of an SVG file say what the pixels leave out (text without its dominant baseline, for
+        // one); the drawing is made from the SVG itself and does not leave that out, so they would be false for it. A
+        // diagram's notes come from the export, which is the picture that is drawn, so they stay
+        IReadOnlyList<string> kept = extension == ".svg" ? Array.Empty<string>() : notes;
         return SvgTranslator.TryTranslate(svg, width, height, fonts, MaxVectorOperations, out var drawing, out var reason)
-            ? new VectorOutcome(new Picture(null, width, height, true, notes, drawing), null, string.Empty)
+            ? new VectorOutcome(new Picture(null, width, height, true, kept, drawing), null, string.Empty)
             : new VectorOutcome(null, null, reason);
     }
 

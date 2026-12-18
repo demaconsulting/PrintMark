@@ -31,12 +31,36 @@ internal sealed partial class SvgTranslator
         public List<double> Coordinates { get; } = [];
 
         /// <summary>
+        ///     Gets the commands of the path as they were written: the first segment and the number of segments each one made (a
+        ///     command is one segment, except an arc, which becomes several curves). Markers sit on the ends of commands.
+        /// </summary>
+        public List<(int FirstVerb, int VerbCount)> Commands { get; } = [];
+
+        /// <summary>
+        ///     Makes the last <paramref name="count"/> commands one command (the curves an arc was split into).
+        /// </summary>
+        /// <param name="count">How many commands to join.</param>
+        public void JoinLast(int count)
+        {
+            if (count < 2 || count > Commands.Count)
+            {
+                return;
+            }
+
+            var first = Commands[^count].FirstVerb;
+            var total = Commands.Skip(Commands.Count - count).Sum(command => command.VerbCount);
+            Commands.RemoveRange(Commands.Count - count, count);
+            Commands.Add((first, total));
+        }
+
+        /// <summary>
         ///     Starts a subpath.
         /// </summary>
         /// <param name="x">The x coordinate.</param>
         /// <param name="y">The y coordinate.</param>
         public void MoveTo(double x, double y)
         {
+            Commands.Add((Verbs.Count, 1));
             Verbs.Add(PathVerb.MoveTo);
             Coordinates.Add(x);
             Coordinates.Add(y);
@@ -49,6 +73,7 @@ internal sealed partial class SvgTranslator
         /// <param name="y">The y coordinate of the end.</param>
         public void LineTo(double x, double y)
         {
+            Commands.Add((Verbs.Count, 1));
             Verbs.Add(PathVerb.LineTo);
             Coordinates.Add(x);
             Coordinates.Add(y);
@@ -65,6 +90,7 @@ internal sealed partial class SvgTranslator
         /// <param name="y">The y coordinate of the end.</param>
         public void CurveTo(double x1, double y1, double x2, double y2, double x, double y)
         {
+            Commands.Add((Verbs.Count, 1));
             Verbs.Add(PathVerb.CurveTo);
             Coordinates.Add(x1);
             Coordinates.Add(y1);
@@ -77,7 +103,11 @@ internal sealed partial class SvgTranslator
         /// <summary>
         ///     Closes the current subpath.
         /// </summary>
-        public void Close() => Verbs.Add(PathVerb.Close);
+        public void Close()
+        {
+            Commands.Add((Verbs.Count, 1));
+            Verbs.Add(PathVerb.Close);
+        }
     }
 
     /// <summary>
@@ -327,7 +357,9 @@ internal sealed partial class SvgTranslator
                         var sweep = cursor.Flag();
                         var x = offsetX + cursor.Number();
                         var y = offsetY + cursor.Number();
-                        budget -= Math.Max(0, ArcTo(path, currentX, currentY, rx, ry, rotation, large, sweep, x, y) - 1);
+                        var curves = ArcTo(path, currentX, currentY, rx, ry, rotation, large, sweep, x, y);
+                        path.JoinLast(curves);
+                        budget -= Math.Max(0, curves - 1);
                         currentX = x;
                         currentY = y;
                         break;

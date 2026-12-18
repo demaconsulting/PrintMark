@@ -19,7 +19,9 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///         One transform maps the drawing (units of 1/96 inch, y growing downward) to the box, so every coordinate of the
 ///         drawing is written as it is; text is written with the embedded font of its face and a text matrix that undoes the
 ///         flip of that transform, which keeps it upright and selectable. Opacity uses a graphics state that is set and
-///         restored around the one operation it belongs to; the stroke settings are written only when they change.
+///         restored around the one operation it belongs to; the stroke settings are written only when they change. A clip of
+///         the drawing (the box of a marker) is a saved graphics state with the clip path, restored at its end, with the
+///         remembered settings restored with it.
 ///     </para>
 ///     <para>
 ///         Output is deterministic: operations are written in the order of the drawing with numbers that PdfKit formats
@@ -54,6 +56,7 @@ internal static class VectorPainter
         content.Transform(new PdfMatrix(width / drawing.Width, 0, 0, -height / drawing.Height, x, pageHeight - yTop));
 
         var state = new PenState();
+        var saved = new Stack<PenState>();
         foreach (var op in drawing.Ops)
         {
             switch (op)
@@ -64,7 +67,25 @@ internal static class VectorPainter
                 case VectorText text:
                     DrawText(content, text, ref state);
                     break;
+                case VectorClipStart clip:
+                    // The settings that are known now are the ones that come back at the end of the clip
+                    saved.Push(state);
+                    content.SaveState();
+                    AppendSegments(content, clip.Verbs, clip.Coordinates);
+                    content.Clip().EndPath();
+                    break;
+                case VectorClipEnd when saved.Count > 0:
+                    content.RestoreState();
+                    state = saved.Pop();
+                    break;
             }
+        }
+
+        // A drawing that does not close its clips is still written as balanced content
+        while (saved.Count > 0)
+        {
+            content.RestoreState();
+            saved.Pop();
         }
 
         content.RestoreState();
@@ -255,11 +276,19 @@ internal static class VectorPainter
     /// </summary>
     /// <param name="content">The content builder.</param>
     /// <param name="path">The path.</param>
-    private static void AppendSegments(PdfContentBuilder content, VectorPath path)
+    private static void AppendSegments(PdfContentBuilder content, VectorPath path) =>
+        AppendSegments(content, path.Verbs, path.Coordinates);
+
+    /// <summary>
+    ///     Writes the segments of a path given as segments and coordinates.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="verbs">The segments.</param>
+    /// <param name="c">The coordinates of the segments.</param>
+    private static void AppendSegments(PdfContentBuilder content, IReadOnlyList<PathVerb> verbs, IReadOnlyList<double> c)
     {
-        var c = path.Coordinates;
         var index = 0;
-        foreach (var verb in path.Verbs)
+        foreach (var verb in verbs)
         {
             switch (verb)
             {
