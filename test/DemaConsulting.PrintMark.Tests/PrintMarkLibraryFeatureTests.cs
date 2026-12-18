@@ -3698,6 +3698,76 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves what a host can rely on when it supplies the revision history from code: an index within the history sets
+    ///     a field of that entry, the index one past the end appends an entry that shows in the document, an index past that
+    ///     is reported as PM0037 and leaves the three rows of the table as they were, a project with no history gets a
+    ///     one-row table from index 0, strict mode makes the report an error, and the project file is never changed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Revisions_MetaOverrides_SetAppendOrRefuseFromCode()
+    {
+        // Arrange: a project with three revisions, and one with none
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Release\n\nBody text.\n");
+        const string withHistory = "printmark: 1\nmetadata:\n  title: Release\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n    - {version: \"1.1\", date: 2026-02-03, description: Second release., author: Bob}\n    - {version: \"1.2\", date: 2026-03-04, description: Third release., author: Cy}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next}\n";
+        const string withoutHistory = "printmark: 1\nmetadata: {title: Release}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next}\n";
+        Write(scratch, "history.yaml", withHistory);
+        Write(scratch, "none.yaml", withoutHistory);
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act: set a field and append an entry; ask for an entry past the end; create the history; and ask strictly
+        var changed = PrintMarkProject.Load(scope, "history.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string>
+            {
+                ["revisions.1.description"] = "Second release, corrected.",
+                ["revisions.3.version"] = "2.0",
+                ["revisions.3.date"] = "2026-04-05",
+                ["revisions.3.description"] = "Added by the host.",
+                ["revisions.3.author"] = "Di"
+            }
+        });
+        var pastEnd = PrintMarkProject.Load(scope, "history.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["revisions.7.description"] = "Never shown." }
+        });
+        var created = PrintMarkProject.Load(scope, "none.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["revisions.0.version"] = "1.0", ["revisions.0.description"] = "Created from code." }
+        });
+        var strict = PrintMarkProject.Load(scope, "history.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["revisions.7.description"] = "Never shown." },
+            Strict = true
+        });
+        using var changedPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(changed, out var changedResult));
+        using var pastEndPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(pastEnd, out var pastEndResult));
+        using var createdPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(created, out var createdResult));
+
+        // Assert: the field was set and the entry was appended, with nothing reported
+        Assert.Empty(changedResult.Diagnostics);
+        Assert.Contains("Second release, corrected.", changedPdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Second release.", changedPdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("Added by the host.", changedPdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("First release.", changedPdf.AllText, StringComparison.Ordinal);
+
+        // Assert: the entry past the end is reported and ignored, and the table keeps its three rows
+        var report = Assert.Single(pastEndResult.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MetaOverrideIgnored, "history.yaml"), (report.Severity, report.Code, report.Source));
+        Assert.Contains("'revisions.7.description'", report.Message, StringComparison.Ordinal);
+        Assert.Contains("Third release.", pastEndPdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Never shown.", pastEndPdf.AllText, StringComparison.Ordinal);
+
+        // Assert: index 0 creates a one-row history, strict mode makes the report an error, and the files are as written
+        Assert.Empty(createdResult.Diagnostics);
+        Assert.Contains("Created from code.", createdPdf.AllText, StringComparison.Ordinal);
+        Assert.True(strict.HasErrors);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strict.Diagnostics).Severity);
+        Assert.Equal(withHistory, File.ReadAllText(Path.Join(scratch.Path, "history.yaml")));
+        Assert.Equal(withoutHistory, File.ReadAllText(Path.Join(scratch.Path, "none.yaml")));
+    }
+
+    /// <summary>
     ///     Proves, through the public API of the package alone, that the hosting operations for the help cards that the API
     ///     reference describes work as described: a host merges the cards of the library into a catalog of its own
     ///     (<c>PrintMarkHelp.Source</c> and <c>PrintMarkHelp.Configure</c>), lists the root cards, finds a card by id,

@@ -21,3 +21,9 @@ Name a project as the argument that ends in `.yaml` or `.yml`, or with `--projec
 project file, never both. `-o` or `--output <file>` replaces the `output` of the project (used as written) and is
 required when the project has none. Native paths are relative to the project folder, Pandoc paths to the working
 folder. A project with an error exits 1 and writes no PDF file. See [[command-line]].
+
+`--meta` keys may name a list index, counted from 0: `--meta revisions.1.version=2.0` sets a field of an item, and an
+index equal to the length appends an item, so add it before you set its other fields; the options apply in the order
+given. `--meta approver.0.name=Ada` creates the list when the project has none. A number on a map that already has that
+key is just that key. Any other index is ignored with the
+warning `PM0037`, which names the path and the reason; with `--strict` it is an error.

@@ -86,6 +86,12 @@ metadata of the project. The metadata keys that these options set are `title`, `
 `language`, and the keys that `--meta` names, which are the same values that headers, footers, covers, and output names
 print as fields. See *Metadata and Fields* for the order in which the levels of metadata override each other.
 
+A number in the key is a list index. It sets an item of an existing list, appends an item when it equals the length of
+the list (`--meta revisions.3.version=4.0` on three revisions), or creates the list when it is 0 and the key holds none.
+Any other index is ignored with the warning `PM0037`, which names the path and the reason (a number on a map that
+already has that key is just that map key); the options apply in the
+order that you write them, so add an item before you set another field of it. See *Metadata and Fields* for the rules.
+
 ```bash
 printmark printmark.yaml --meta version=2.1 --meta status=Released --author "Pat Writer"
 ```
@@ -119,7 +125,8 @@ file and exits with code 1:
   scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
   a project.
 - The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), the Pandoc `template` key
-  (`PM0014`), a file pattern that matches no file (`PM0012`), and the other loader warnings.
+  (`PM0014`), a file pattern that matches no file (`PM0012`), a `--meta` list index that cannot be applied (`PM0037`),
+  and the other loader warnings.
 - A finding of the PDF/A checker (`PM0034`).
 
 A field that has no value (`PM0015`) in the output file name of a project is an error. A field that has no value in a

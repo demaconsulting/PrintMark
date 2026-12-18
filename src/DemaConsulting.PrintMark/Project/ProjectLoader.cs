@@ -589,7 +589,8 @@ internal static class ProjectLoader
         levels.Add(model.Metadata);
         var metadata = DocumentMetadata.Layer(levels);
 
-        // Level 4: the command line, set path by path so that author.0.name reaches into a list of the lower levels
+        // Level 4: the command line, set path by path so that author.0.name reaches into a list of the lower levels;
+        // an index that cannot be applied is a PM0037 warning and the override is ignored
         foreach (var (key, value) in overrides.Meta)
         {
             metadata = SetFromCommandLine(metadata, key, value, diagnostics, model.Path);
@@ -610,23 +611,36 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Sets one command-line metadata value.
+    ///     Sets one command-line metadata value: an item of a list by index, an appended item, or a map key.
     /// </summary>
     /// <param name="metadata">The metadata so far.</param>
     /// <param name="key">The dotted path.</param>
     /// <param name="value">The value.</param>
-    /// <param name="diagnostics">Receives a problem when the path is malformed.</param>
-    /// <param name="source">The project file, for diagnostics.</param>
-    /// <returns>The changed metadata.</returns>
+    /// <param name="diagnostics">Receives an error when the path is malformed and a PM0037 warning when an index cannot be applied.</param>
+    /// <param name="source">The project file, for diagnostics; empty for a list of Markdown files, which has no project file.</param>
+    /// <returns>The changed metadata, or the metadata unchanged when the override is refused.</returns>
     private static MetaMap SetFromCommandLine(MetaMap metadata, string key, string value, List<Diagnostic> diagnostics, string source)
     {
+        // A list of Markdown files has no project file: the diagnostic then has no source (a source is never empty)
+        var diagnosticSource = source.Length == 0 ? null : source;
         try
         {
-            return metadata.With(key, new MetaScalar(value));
+            if (metadata.TryWith(key, new MetaScalar(value), out var changed, out var reason))
+            {
+                return changed;
+            }
+
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.MetaOverrideIgnored,
+                $"The metadata override '{key}' was ignored: {reason}. The metadata is unchanged.",
+                diagnosticSource,
+                null));
+            return metadata;
         }
         catch (ArgumentException ex)
         {
-            diagnostics.Add(Problem($"The metadata key '{key}' is not valid: {ex.Message}", source));
+            diagnostics.Add(Problem($"The metadata key '{key}' is not valid: {ex.Message}", diagnosticSource));
             return metadata;
         }
     }
@@ -758,10 +772,10 @@ internal static class ProjectLoader
     ///     Creates a PM0012 error.
     /// </summary>
     /// <param name="message">The message.</param>
-    /// <param name="source">The file.</param>
+    /// <param name="source">The file, or null when there is none.</param>
     /// <param name="line">The line, or null.</param>
     /// <returns>The diagnostic.</returns>
-    private static Diagnostic Problem(string message, string source, int? line = null) =>
+    private static Diagnostic Problem(string message, string? source, int? line = null) =>
         new(DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, message, source, line);
 
     /// <summary>

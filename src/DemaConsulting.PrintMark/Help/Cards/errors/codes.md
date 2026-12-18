@@ -41,6 +41,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0020 | Error | A theme or a page template extends itself, or is nested too deep. Break the cycle. |
 | PM0021 | Error | A part's first-page template has another content width than its template. |
 | PM0023 | Error | A part or template names a page template that is not defined; the message lists the names. |
+| PM0037 | Warning, Error in strict | A metadata override has a list index that cannot be applied; it is ignored. |
 
 ## Pictures, text, and layout
 

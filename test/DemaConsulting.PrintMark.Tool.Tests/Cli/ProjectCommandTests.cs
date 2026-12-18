@@ -606,6 +606,138 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that --meta paths with a list index reach the library in command-line order for a project given as the
+    ///     argument and with --project: an item is appended, a list is created at index 0, and an index that cannot be
+    ///     applied is reported as a warning (PM0037) and ignored, while the file is still written.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest(bool withProjectOption)
+    {
+        // Arrange: a project with a list of two keywords and no author
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Doc, keywords: [one, two]}\n");
+        var output = folder.PathOf("out.pdf");
+        string[] meta = ["--meta", "keywords.2=three", "--meta", "keywords.5=x", "--meta", "author.0.name=Zed", "--meta", "title.0=x"];
+
+        // Act
+        var result = withProjectOption ? Run(["--project", project, "-o", output, .. meta]) : Run([project, "-o", output, .. meta]);
+
+        // Assert: the item was appended and the author list created; the other two entries were reported and ignored
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(2, CountOf(result.Error, "Warning: "));
+        Assert.Equal(2, CountOf(result.Error, "PM0037"));
+        Assert.Contains("'keywords.5' was ignored: index 5 is past the end of the list 'keywords'", result.Error, StringComparison.Ordinal);
+        Assert.Contains("'title.0' was ignored: 'title' holds a text, not a list, so it has no index 0", result.Error, StringComparison.Ordinal);
+        using var document = PdfDocument.Open(File.ReadAllBytes(output));
+        Assert.Equal("one, two, three", document.Info.Keywords);
+        Assert.Equal("Zed", document.Info.Author);
+        Assert.Equal("Doc", document.Info.Title);
+    }
+
+    /// <summary>
+    ///     Test that plain Markdown files, which have no project file, take the same --meta index paths: the value is set,
+    ///     and an index that cannot be applied is a PM0037 warning without a file name and no crash, while the file is
+    ///     still written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile()
+    {
+        // Arrange: a plain file whose front matter holds one keyword
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("a.md", "---\nkeywords: [front]\n---\n\nText.\n");
+        var output = folder.PathOf("out.pdf");
+
+        // Act: replace item 0, append item 1, and name an index that is past the end
+        var result = Run(markdown, "-o", output, "--meta", "keywords.0=a", "--meta", "keywords.1=b", "--meta", "keywords.7=x");
+
+        // Assert: one warning that names the path and has no file; the other entries applied
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(1, CountOf(result.Error, "PM0037"));
+        Assert.Contains("Warning: PM0037: The metadata override 'keywords.7' was ignored: index 7 is past the end of the list 'keywords' (it has 2 items", result.Error, StringComparison.Ordinal);
+        using var document = PdfDocument.Open(File.ReadAllBytes(output));
+        Assert.Equal("a, b", document.Info.Keywords);
+    }
+
+    /// <summary>
+    ///     Test that with --strict a --meta index that cannot be applied is an error for a project and for plain files:
+    ///     exit code 1, the error is printed, and no file is written.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Doc, keywords: [one]}\n");
+        var viaProject = folder.PathOf("project.pdf");
+        var viaFiles = folder.PathOf("files.pdf");
+
+        // Act
+        var projectResult = Run(project, "-o", viaProject, "--strict", "--meta", "keywords.4=x");
+        var filesResult = Run(folder.PathOf("a.md"), "-o", viaFiles, "--strict", "--meta", "keywords.4=x");
+
+        // Assert
+        Assert.Equal(1, projectResult.ExitCode);
+        Assert.Contains("Error: ", projectResult.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0037", projectResult.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(viaProject));
+        Assert.Equal(1, filesResult.ExitCode);
+        Assert.Contains("Error: PM0037: The metadata override 'keywords.4' was ignored", filesResult.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(viaFiles));
+    }
+
+    /// <summary>
+    ///     Test that the --meta values with a list index reach the library in the order of the command line: the index
+    ///     one past the end is applied after the value that appended the item before it, and is reported (PM0037) and
+    ///     ignored before it.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MetaIndexOverrides_AreAppliedInCommandLineOrder()
+    {
+        // Arrange: a project with two keywords
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Doc, keywords: [one, two]}\n");
+        var inOrder = folder.PathOf("in-order.pdf");
+        var reversed = folder.PathOf("reversed.pdf");
+
+        // Act
+        var inOrderResult = Run(project, "-o", inOrder, "--meta", "keywords.2=three", "--meta", "keywords.3=four");
+        var reversedResult = Run(project, "-o", reversed, "--meta", "keywords.3=four", "--meta", "keywords.2=three");
+
+        // Assert: in order, both are appended and nothing is reported; reversed, the first is reported and ignored
+        Assert.Equal(0, inOrderResult.ExitCode);
+        Assert.Equal(0, CountOf(inOrderResult.Error, "PM0037"));
+        Assert.Equal(0, reversedResult.ExitCode);
+        Assert.Equal(1, CountOf(reversedResult.Error, "PM0037"));
+        Assert.Contains("'keywords.3' was ignored", reversedResult.Error, StringComparison.Ordinal);
+        using var inOrderDocument = PdfDocument.Open(File.ReadAllBytes(inOrder));
+        using var reversedDocument = PdfDocument.Open(File.ReadAllBytes(reversed));
+        Assert.Equal("one, two, three, four", inOrderDocument.Info.Keywords);
+        Assert.Equal("one, two, three", reversedDocument.Info.Keywords);
+    }
+
+    /// <summary>
+    ///     Counts the non-overlapping occurrences of a text.
+    /// </summary>
+    /// <param name="text">The text to search.</param>
+    /// <param name="needle">The text to count.</param>
+    /// <returns>The number of occurrences.</returns>
+    private static int CountOf(string text, string needle)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(needle, StringComparison.Ordinal); at >= 0; at = text.IndexOf(needle, at + needle.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
     ///     Test that plain Markdown files without any project option read their front matter as the metadata of the
     ///     document, the way a project does.
     /// </summary>

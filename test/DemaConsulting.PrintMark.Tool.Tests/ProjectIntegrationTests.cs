@@ -52,6 +52,73 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
+    ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
+    ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns()
+    {
+        // Arrange: a project with one revision and a revisions part
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "book/printmark.yaml", "printmark: 1\nmetadata:\n  title: Book\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next}\n");
+        Write(folder, "book/a.md", "# Intro\n\nText.\n");
+        string[] meta = ["--meta", "revisions.1.version=2.0", "--meta", "revisions.1.description=Added by the build.", "--meta", "revisions.5.version=9.9"];
+
+        // Act: with --project and with the project as the argument, and strictly
+        var viaOption = Runner.RunSeparately(out _, out var optionError, folder.Path, "dotnet", [_dllPath, "--project", "book/printmark.yaml", "-o", "option.pdf", .. meta]);
+        var viaArgument = Runner.RunSeparately(out _, out var argumentError, folder.Path, "dotnet", [_dllPath, "book/printmark.yaml", "-o", "argument.pdf", .. meta]);
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", [_dllPath, "book/printmark.yaml", "-o", "strict.pdf", "--strict", .. meta]);
+
+        // Assert: both forms write the file with the appended revision and warn about the index past the end only
+        Assert.Equal([0, 0], [viaOption, viaArgument]);
+        foreach (var error in new[] { optionError, argumentError })
+        {
+            Assert.Contains("Warning: book/printmark.yaml: PM0037: The metadata override 'revisions.5.version' was ignored", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("revisions.1.version", error, StringComparison.Ordinal);
+        }
+
+        foreach (var name in new[] { "option.pdf", "argument.pdf" })
+        {
+            var text = PdfFile.AllText(PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, name))));
+            Assert.Contains("Added by the build.", text, StringComparison.Ordinal);
+            Assert.Contains("First release.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("9.9", text, StringComparison.Ordinal);
+        }
+
+        // Assert: strict is an error, exits 1, and writes no file
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: book/printmark.yaml: PM0037", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a --meta path with an index within an existing list sets that item and no
+    ///     other: the description of the first of two revisions is replaced in the file, the second revision is as written,
+    ///     the tool exits with code 0, and nothing is reported on standard error.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MetaOption_Project_IndexPath_SetsAnItemOfAnExistingList()
+    {
+        // Arrange: a project with two revisions and a revisions part
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "book/printmark.yaml", "printmark: 1\nmetadata:\n  title: Book\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n    - {version: \"1.1\", date: 2026-02-03, description: Second release., author: Bob}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next}\n");
+        Write(folder, "book/a.md", "# Intro\n\nText.\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "book/printmark.yaml", "-o", "out.pdf", "--meta", "revisions.0.description=Corrected by the build.");
+
+        // Assert: exit code 0 and no report; the first revision has the new description and the second is as written
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0037", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        var text = PdfFile.AllText(PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"))));
+        Assert.Contains("Corrected by the build.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("First release.", text, StringComparison.Ordinal);
+        Assert.Contains("Second release.", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that Pandoc defaults use working-folder paths, report their ignored keys, and that --strict makes them fail.
     /// </summary>
     [Fact]

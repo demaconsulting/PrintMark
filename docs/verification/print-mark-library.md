@@ -296,6 +296,11 @@ reads the PDF file back.
   metadata holds a placeholder approver shows it on the signatories page as written; the `Meta` override
   `approver.0.name` and `approver.0.role` replace the name and the role, and `approver.1.name` adds a second signer,
   with no diagnostic and the project file unchanged.
+- `PrintMarkLibrary_Revisions_MetaOverrides_SetAppendOrRefuseFromCode` (`PrintMark-Lib-MetadataLayers`): A project with
+  three revisions and a revisions part: the `Meta` overrides change the description of the second revision and append a
+  fourth, and the file shows both with no diagnostic; an index past the end gives one PM0037 warning for the project
+  file, the file keeps its three rows and does not show the value; a project with no revisions and the index 0 gets a
+  one-row table; strict mode makes the report an error; and neither project file is changed.
 - `PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel` (`PrintMark-Lib-MetadataLayers`): Plain
   sources (no project) whose front matter gives the title, the authors, the subject, the keywords, and the language are
   compiled without options and with a title and an author option; the front matter fills the file properties (the title

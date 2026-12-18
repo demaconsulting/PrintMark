@@ -42,6 +42,30 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   file, heading numbers, the warning for the template, and the information for the filter key.
 - `ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey`: keys set at one to four levels have the value of the
   highest level that sets them, and the title and author of the PDF information come from the layered metadata.
+- `ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList`: with real files, command-line values for an
+  index within the revisions and the keywords of a project set that field and that keyword; the other items are as
+  written and nothing is reported.
+- `ProjectSubsystem_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList`: command-line values for the index after
+  the last revision and after the last keyword append them, the earlier items stay, and nothing is reported.
+- `ProjectSubsystem_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList`: a command-line value for index 0 of a
+  key that the metadata does not have creates a list of one item, and nothing is reported.
+- `ProjectSubsystem_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAsThatKey`: command-line values whose number
+  names a key of a map of the project set that key at depth; no report, and the map keeps its keys and stays a map.
+- `ProjectSubsystem_Load_MetaIndexOverrides_AreAppliedInTheOrderGiven`: the index after the last revision and then the
+  next is applied without a report; the same values in the other order give one PM0037 warning for the one that comes
+  first and append the other.
+- `ProjectSubsystem_Load_MetaIndexOverrides_IndexThatCannotApply_IsWarnedAndIgnored`: four indexes that cannot be
+  applied (past the end of a list, into a text, a number on a map without that key, above 0 where nothing exists) are
+  four PM0037 warnings that name their paths, with the project file as the source, and the metadata is as written.
+- `ProjectSubsystem_LoadFiles_MetaIndexOverrides_IndexThatCannotApply_WarnsWithoutSource`: for a list of Markdown files
+  the refused index is one PM0037 warning without a source, the valid value is applied, and the list has no extra item.
+- `ProjectSubsystem_Load_MetaIndexOverrides_Strict_IsAnError`: in strict mode the refused indexes are errors for a
+  project and for a list of Markdown files, and the metadata is as written.
+- `ProjectSubsystem_Load_MetaOverridesWithoutIndex_BehaveAsBefore`: command-line values with no index create a key and
+  nested maps and replace a text by a map, with no report.
+- `ProjectSubsystem_MetadataWith_IndexThatCannotApply_ThrowsArgumentException`: the metadata of a loaded project, set by
+  the public method, applies an index that can be applied and throws an argument exception for an index past the end and
+  for an index into a text; the metadata of the project is unchanged.
 - `ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns`: all eight kinds of parts in the order written, a
   pattern expanded in ordinal order, one part for each matched file with the settings of the part.
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path

@@ -63,7 +63,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def ProjectOverrides {
-        doc /* Values that override what a project file says, each of which counts only when given: the settings of the command line. The metadata values are a dictionary, modeled as parallel key and value lists. */
+        doc /* Values that override what a project file says, each of which counts only when given: the settings of the command line. The metadata values are a dictionary, modeled as parallel key and value lists, applied in order; a key with a list index sets, appends, or creates a list item (a number that names a key of an existing map is that key), and any other index is reported as PM0037 and ignored. */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute meta_key : String [0..*];

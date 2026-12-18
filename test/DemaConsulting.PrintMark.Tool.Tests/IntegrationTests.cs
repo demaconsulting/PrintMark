@@ -1421,6 +1421,39 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a --meta path with a list index works for plain Markdown files: an item is
+    ///     appended, an index that cannot be applied is a PM0037 warning on standard error that names the path (the tool
+    ///     does not fail, although a list of files has no project file), and with --strict it is an error that exits 1
+    ///     and writes no file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MetaOption_PlainFiles_IndexPath_WarnsPM0037()
+    {
+        // Arrange: a Markdown file whose front matter holds one keyword
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "---\nkeywords: [front]\n---\n# Guide\n\nText.\n");
+        var lax = folder.PathOf("lax.pdf");
+        var strict = folder.PathOf("strict.pdf");
+
+        // Act
+        var laxExit = Runner.RunSeparately(out _, out var laxError, null, "dotnet", _dllPath, input, "-o", lax, "--meta", "keywords.1=back", "--meta", "keywords.8=x");
+        var strictExit = Runner.RunSeparately(out _, out var strictError, null, "dotnet", _dllPath, input, "-o", strict, "--strict", "--meta", "keywords.8=x");
+
+        // Assert: a warning that names the path and the file with the appended keyword; strict fails and writes nothing
+        Assert.Equal(0, laxExit);
+        Assert.Contains("Warning: PM0037: The metadata override 'keywords.8' was ignored: index 8 is past the end of the list 'keywords'", laxError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unexpected error", laxError, StringComparison.Ordinal);
+        using (var document = PdfFile.Open(lax))
+        {
+            Assert.Equal("front, back", document.Info.Keywords);
+        }
+
+        Assert.Equal(1, strictExit);
+        Assert.Contains("Error: PM0037: The metadata override 'keywords.8' was ignored", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
     ///     Test that every PDF/A-3 level that --pdfa accepts identifies the file with its part and conformance letter,
     ///     whatever the case of the value, and that the level none gives no identification.
     /// </summary>

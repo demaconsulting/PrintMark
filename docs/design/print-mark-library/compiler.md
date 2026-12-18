@@ -50,7 +50,10 @@ All public types are immutable and safe to share between threads.
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
   the images of the page layers, the attachments, and the scope for links. The unit that reads the files is
   *ProjectLoader Design*.
-- `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy), `Strict`, `Output`,
+- `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy; dotted paths that
+  apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
+  that key, and any other index ignored with PM0037),
+  `Strict`, `Output`,
   `ThemeFiles` (a copy), and `Themes` (the themes given as text for a project, a copy, null entries rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
@@ -58,7 +61,7 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0036`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0037`.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
@@ -71,7 +74,8 @@ text, Warning: inside running text, or with an empty or remote address, which is
 mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file that is not found;
 an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014`
 (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a part has
-another content width than the template of the part, Error), `PM0023` (unknown template); layout `PM0008` (character
+another content width than the template of the part, Error), `PM0023` (unknown template), `PM0037` (a metadata override
+of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0008` (character
 that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a page layer
 that is missing, cannot be read, or cannot be decoded or embedded; the layer is left out) and `PM0022` (page layers),
 `PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and `PM0030` (table of contents), `PM0031` (code

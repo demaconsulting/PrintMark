@@ -28,6 +28,33 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
 - `DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths`: every text value by sorted dotted path.
 - `MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal`: nested paths create maps, list items are addressed,
   the original is unchanged, and a path with an empty segment is refused.
+- `MetaMap_TryWith_IndexWithinList_SetsTheFieldAndKeepsTheOriginal`: an index within a list of three revisions sets one
+  field of that item and one item of a list of texts; the other fields, the other items, and the original are unchanged.
+- `MetaMap_TryWith_IndexEqualToLength_AppendsAnEntry`: the index equal to the length appends a fourth revision (its
+  version, then its date), an item of an empty list, and a third keyword, and the first three revisions stay.
+- `MetaMap_TryWith_AbsentKeyIndexZero_CreatesAListWithOneEntry`: index 0 where no key exists creates a list with one
+  item, also below keys that do not exist and in a list of lists, and the other keys stay.
+- `MetaMap_TryWith_IndexPastEndOfList_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index past the end of a
+  list, an index past the end of an empty list, and a number too large for an integer; each is refused with the reason
+  that names the list and the valid range, and the same tree comes back.
+- `MetaMap_TryWith_IndexIntoText_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index into a text, the empty
+  text that `none` gives, a text below a numeric key, and a text in a list item; each is refused with the reason that
+  names the text, and the same tree comes back.
+- `MetaMap_TryWith_NumericSegmentOnMapWithoutKey_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of a numeric segment
+  on a map that does not have that key, also below a numeric key that the map has, and at the root; each is refused (an
+  index never creates a map key) with the reason that names the map, and the same tree comes back.
+- `MetaMap_TryWith_NonzeroIndexWhereNothingExists_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index above 0
+  where no key exists, also below keys that do not exist, below a list item, and below an existing map, which proves
+  that nothing is created partly; each is refused with the reason that names the key, and the same tree comes back.
+- `MetaMap_TryWith_NonNumberSegmentOnList_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of a word and a negative
+  number on a list; each is refused with the reason that names the list, and the same tree comes back.
+- `MetaMap_TryWith_NumericKeyOfExistingMap_SetsThatKey`: a numeric segment that names a key the map has is set as that
+  map key (also deeper in that entry, as a text value, and at the root), the other keys stay, no list is made, and the
+  original is unchanged.
+- `MetaMap_TryWith_NonIndexPaths_BehaveAsBefore`: keys are set and created, nested maps are created, a map is extended,
+  and a text at a key segment is replaced by a map.
+- `MetaMap_With_IndexThatCannotApply_ThrowsArgumentException`: the public method throws with the reason for a refused
+  index and applies an index that can be applied.
 - `MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith`: with keys that no sort or hash order would give in that
   sequence, the entries stay in the order first added through creation (a repeated key keeps its place and takes the
   last value), `Merge`, and `With`.

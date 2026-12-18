@@ -48,8 +48,14 @@ before:
 4. `LayerMetadata`: level 1, the front matter of the input files (parsed with `MarkdownParser`, read with `YamlReader`
    at warning severity and the line offset of the block); level 2, the metadata files in order (error severity); level
    3, the language and the inline metadata of the project; level 4, the command line (each `Meta` entry set by dotted
-   path, then `Title` and `Author`). `DocumentMetadata.Layer` merges the levels. The PDF information is derived and the
-   language must be a language tag.
+   path in the order of the dictionary, then `Title` and `Author`). `SetFromCommandLine` sets an entry with
+   `MetaMap.TryWith`: an index within a list sets the item, the index equal to the length appends, and index 0 where
+   the key has no list creates one, and a number that names a key a map already has is just that map key; any other
+   index leaves the metadata unchanged and adds a PM0037 warning, "The
+   metadata override '{key}' was ignored: {reason}. The metadata is unchanged.", and a malformed key (an empty
+   segment) adds the PM0012 error. The source of both is the project file, or null for a list of Markdown files, whose
+   model has an empty path (a diagnostic never has an empty source). `DocumentMetadata.Layer` merges the levels. The
+   PDF information is derived and the language must be a language tag.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project), heading numbering of the project, and the overrides are merged by `ThemeLayers.Layer` and typed by
@@ -90,7 +96,8 @@ says the same.
 #### Strict Mode
 
 Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
-the ignored Pandoc `template` (PM0014 as a warning), a pattern that matches nothing, a broken block of front matter, and
+the ignored Pandoc `template` (PM0014 as a warning), a pattern that matches nothing, a broken block of front matter, a
+metadata override whose list index cannot be applied (PM0037), and
 a missing output field (which the output step reports as a warning in strict mode). It applies to a usable project and
 to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
 the loader and keep their severity.

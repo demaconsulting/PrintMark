@@ -18,9 +18,10 @@ consistent.
 - **`MetaScalar`** (public): `Text` and `Origin` (the file that declared the value, null for the command line).
 - **`MetaList`** (public): `Items`.
 - **`MetaMap`** (public): `Entries` in the order first added, `Empty`, `Merge(over)` (maps merge by key, recursively; a
-  text or a list of `over` replaces), and `With(path, value)` (a copy with a value set, creating maps for missing
-  segments; a numeric segment addresses an item of an existing list; a node that cannot hold the segment is replaced by
-  a map). The insertion order is a guarantee by design: the entries are stored in an `OrderedDictionary` (an ordered
+  text or a list of `over` replaces), `With(path, value)` (a copy with a value set, creating maps for missing key
+  segments; a segment of digits is a list index, see `MetaMap.TryWith` below; a text at a key segment is replaced by a
+  map), and the internal `TryWith(path, value, out result, out reason)`. The insertion order is a guarantee by design:
+  the entries are stored in an `OrderedDictionary` (an ordered
   collection with a key index), never in a hash table whose enumeration order is not specified. A key that is added
   again keeps its first place and takes the last value; `Merge` keeps the keys of the lower map first and appends new
   keys of the upper map in their order; `With` keeps the place of an existing key and appends a new one.
@@ -38,6 +39,30 @@ keeps the last value.
 Parameters: `path` (`string`, not null; an empty string is the value itself) and the found `value`. A null path raises
 `ArgumentNullException`. A segment is a map key or a zero-based list index; an index that is past the end, negative, or
 not a number, a key that is not in the map, and a segment below a text all make the result false with no value.
+
+##### MetaMap.TryWith(path, value, out result, out reason)
+
+Parameters: `path` (`string`, not null or empty; dotted), `value` (not null), and the outputs `result` (the new map, or
+this map when the path is refused) and `reason` (null, or the text that says why the path was refused). The result is
+`true` when the value was set. A segment is an *index* when it is not empty and has only the digits 0 to 9 (a number
+too large for an integer is an index that is past the end of any list); any other segment is a *key*. The tree is
+walked from the root, and one rule applies to the node that a segment reaches:
+
+- **A list of *n* items**: an index below *n* changes that item; an index equal to *n* appends an item; an index above
+  *n* is refused. A key segment is refused, because it is not a list index.
+- **A map**: an index that names a key the map already has is just that key, so it is set (and a path may go on into
+  that entry) exactly as a key segment is; any other index is refused, because an index never creates a map key. A key
+  segment sets or creates the key.
+- **A text**: an index is refused, because a text has no index; a key segment replaces the text by a map.
+- **Nothing (no key yet)**: index `0` creates a list with one item; an index above 0 is refused; a key segment creates
+  a map.
+
+The walk is atomic: a refusal at any depth returns the original map and the reason, so nothing is created partly and an
+existing list or map is never replaced. The reason names the node, such as `index 5 is past the end of the list
+'revisions' (it has 3 items; use 0 to 3, where 3 appends an item)`, `'title' holds a text, not a list, so it has no
+index 0`, `'co' is a map with no key '0'; an index cannot be added to a map`, `'revisions' does not exist, so only
+index 0 can create the list`, or `'keywords' is a list and 'x' is not a list index`; the root is called "the
+metadata". An empty segment is not a refusal but a malformed path and throws, as `With` does.
 
 ##### DocumentMetadata.FromYaml(node) and FromRoot(root, diagnostics, severity)
 
@@ -69,7 +94,9 @@ both are set the preferred key wins.
 
 The value types reject null arguments with `ArgumentNullException` and a list or map that contains null with
 `ArgumentException`. `With` rejects an empty or malformed path (an empty segment) with an
-`ArgumentException`, which `ProjectLoader` turns into a diagnostic for a command-line key. A path that does not exist
+`ArgumentException`, which `ProjectLoader` turns into a PM0012 diagnostic for a command-line key, and it also throws an
+`ArgumentException` whose message is the reason when an index cannot be applied (`ProjectLoader` calls `TryWith`
+instead, so that the refusal is a PM0037 warning and not an exception). A path that does not exist
 makes `TryGet` return false; nothing else can fail.
 
 #### Dependencies

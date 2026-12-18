@@ -50,7 +50,7 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 `ProjectOverrides` carry what a host sets above the project file:
 
 - `Title`, `Author`, and `Meta` (metadata values by dotted path such as `author.0.name`): the highest level of the
-  metadata, see [[metadata]].
+  metadata, see [[metadata]]. A segment of digits is a list index; see *List indexes in Meta* below.
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
 - `Output`: the output path, used as written, without fields.
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
@@ -65,6 +65,25 @@ the PDF/A level, and whether the sources are attached. They win over the project
 compiled without a project takes its themes in `CompileOptions.Themes`, with the same `ThemeSource` type, layered
 between the built-in theme and the page size, justification, and numbering options; a project does not use
 `CompileOptions.Themes`.
+
+## List indexes in Meta
+
+The entries of `Meta` apply one by one in the order of the dictionary, so an entry sees the result of those before it:
+
+- An index inside an existing list sets that item or one of its fields: `revisions.1.version` is the version of the
+  second revision.
+- An index equal to the length of the list appends an item: with three revisions, `revisions.3.version` adds a fourth.
+  Add the item first, then set its other fields (`revisions.3.date`).
+- Index `0` where the key holds no list creates a list with one item, so `approver.0.name` needs no placeholder.
+- A number on a map that already has that key is just that map key and works as it always did
+  (`versions.1.name` where `versions` has the key `1`).
+- Any other index is refused: past the end of a list, into a text, a numeric key that a map does not have (an index
+  never creates a map key), a nonzero index where nothing exists, or a segment that is not a number on a list. The
+  entry is ignored, an existing list or map is never replaced or changed, and the warning `PM0037` names the path and
+  the reason. It is an error in strict mode.
+
+A path without an index sets or creates map keys. A host that sorts the dictionary must remember that the text `10`
+sorts before `2`.
 
 ## Results and errors
 

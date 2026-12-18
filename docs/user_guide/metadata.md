@@ -33,6 +33,24 @@ With `metadata: {version: "3.4.0"}` in the project and `--meta author.0.role="Le
 document has version 3.4.0 and a first author whose role is "Lead engineer". A `--meta` key is a path into the tree:
 dots separate the keys, and a number picks an item of a list.
 
+A number in the path is a list index, counted from 0, and it follows these rules:
+
+- A number inside the list sets that item or one of its fields: `--meta author.0.role=Lead` changes the first author.
+- A number equal to the length of the list appends an item. With three revisions, `--meta revisions.3.version=4.0`
+  adds a fourth; a later `--meta revisions.3.date=2026-05-01` fills another field of it.
+- `0` where the key holds no list creates a list with one item, so `--meta approver.0.name="Sam Reed"` works on a
+  project without an `approver`.
+- A number on a map that already has that key is just that key: `--meta versions.1.name=x` works where the map
+  `versions` has the key `1`. PrintMark never creates a map key from a number.
+- Any other number cannot be applied: a number past the end of a list, a number on a text, a number on a map that does
+  not have that key, or a number above 0 where nothing exists. PrintMark ignores that value, never replaces or changes
+  an existing list or map, and reports a
+  warning (`PM0037`) that names the path and the reason. With `--strict` or `strict: true` the warning is an error.
+
+The values apply in the order that they are given (the library: the order of the dictionary), so add an item before
+you set a later field of it: `revisions.4.version` before `revisions.3.version` is past the end of a list of three, and
+is ignored with a warning. A path without a number creates or replaces keys as before.
+
 ### Front Matter
 
 A block that starts on the first line of a Markdown file with `---` and ends with `---` is read as YAML metadata, and it

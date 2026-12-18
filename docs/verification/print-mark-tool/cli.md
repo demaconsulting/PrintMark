@@ -191,6 +191,36 @@ the title and the author of the front matter. This scenario is tested by
 `--meta subject=...`; the first file has the subject of the project and the second the subject of the option. This
 scenario is tested by `CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf`.
 
+**CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse**: `Program.Main` is run for a project with two keywords
+and no author, with `--project` and with the project as the argument, and with `--meta` values that append a third
+keyword, create the author, and name an index past the end; both runs exit with 0, write one `Warning:` with code
+`PM0037` to the error stream, and write a file that carries the three keywords and the author. This scenario is tested
+by `CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse`.
+
+**CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails**: `Program.Main` is run for a plain Markdown file
+with a keyword in its front matter and `--meta` values that append a keyword and name an index past the end; the run
+exits with 0, writes a `Warning: PM0037:` line, and the file carries both keywords; with `--strict` the run writes an
+`Error: PM0037:` line, exits with 1, and writes no file. This scenario is tested by
+`CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails`.
+
+**CliSubsystem_MetaFlow_Project_IndexOverride_SetsAnItemOfAnExistingList**: `Program.Main` is run for a project with two
+keywords, with `--project` and with the project as the argument, and for a plain Markdown file with two keywords in its
+front matter, each with a `--meta` value for index 0 of the keywords (an index within the existing list); every run
+exits with 0 and writes nothing to the error stream, and the file carries the new first keyword and the second keyword
+as written, and for the project the title as written. This scenario is tested by
+`CliSubsystem_MetaFlow_Project_IndexOverride_SetsAnItemOfAnExistingList`.
+
+**CliSubsystem_MetaFlow_Project_IndexOverrides_AreAppliedInCommandLineOrder**: `Program.Main` is run for a project with
+two keywords and two `--meta` values for the next two indexes, in order and in the other order; the first run exits with
+0, reports nothing, and writes four keywords; the second exits with 0, reports one `PM0037` warning for the index that
+came first, and writes three keywords. This scenario is tested by
+`CliSubsystem_MetaFlow_Project_IndexOverrides_AreAppliedInCommandLineOrder`.
+
+**CliSubsystem_MetaFlow_Project_IndexOverrideStrict_FailsAndWritesNothing**: `Program.Main` is run for a project with
+`--strict` and a `--meta` index past the end of the keywords; the run writes an `Error:` line with code `PM0037` that
+names the path, exits with 1, and writes no file. This scenario is tested by
+`CliSubsystem_MetaFlow_Project_IndexOverrideStrict_FailsAndWritesNothing`.
+
 **CliSubsystem_JustifyFlow_OnlyLayoutChanges**: A long paragraph is compiled without and with `--justify`; the title and
 author of the two files are the same and their bytes differ, so the option changes the layout and nothing else. This
 scenario is tested by `CliSubsystem_JustifyFlow_OnlyLayoutChanges`.

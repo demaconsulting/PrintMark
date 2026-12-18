@@ -133,6 +133,224 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     The project of the metadata index subsystem tests: a title, two keywords, a map with the numeric key 1, and two
+    ///     revisions, with one Markdown file.
+    /// </summary>
+    private const string IndexProject = "printmark: 1\nfiles: [a.md]\nmetadata:\n  title: Handbook\n  keywords: [alpha, beta]\n  versions: {1: {name: One}}\n  revisions:\n    - {version: \"1\", date: d1}\n    - {version: \"2\", date: d2}\n";
+
+    /// <summary>
+    ///     Loads <see cref="IndexProject"/> with command-line metadata values given in order.
+    /// </summary>
+    /// <param name="strict">Whether strict mode is set by the overrides.</param>
+    /// <param name="meta">The key and value of each override, applied in the order given.</param>
+    /// <returns>The loaded project.</returns>
+    private static PrintMarkProject LoadIndexProject(bool strict, params (string Key, string Value)[] meta)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "---\nkeywords: [front]\n---\nText\n");
+        var overrides = new ProjectOverrides { Strict = strict, Meta = meta.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal) };
+        return Load(scratch, "printmark.yaml", overrides);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a command-line value with an index within an
+    ///     existing list sets that item, whether a field of an item of maps or an item of a list of texts, and no other.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("revisions.0.version", "1.1"), ("keywords.1", "gamma"));
+
+        // Assert: only the addressed items changed, without a report
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(("1.1", "d1", "2"), (Scalar(project, "revisions.0.version"), Scalar(project, "revisions.0.date"), Scalar(project, "revisions.1.version")));
+        Assert.Equal(("alpha", "gamma"), (Scalar(project, "keywords.0"), Scalar(project, "keywords.1")));
+        Assert.Equal(2, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a command-line value whose index equals the
+    ///     length of a list appends an item and keeps the items before it.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("revisions.2.version", "3"), ("keywords.2", "gamma"));
+
+        // Assert: appended without a report, and the earlier items stay
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(("1", "2", "3"), (Scalar(project, "revisions.0.version"), Scalar(project, "revisions.1.version"), Scalar(project, "revisions.2.version")));
+        Assert.Equal("gamma", Scalar(project, "keywords.2"));
+        Assert.Equal(3, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a command-line value with index 0 for a key
+    ///     that the metadata does not have creates a list with one item.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("approver.0.name", "Sam Reed"));
+
+        // Assert: a list of one item, without a report
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("Sam Reed", Scalar(project, "approver.0.name"));
+        Assert.Single(Assert.IsType<MetaList>(project.Metadata.Entries["approver"]).Items);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a number that names a key which a map of the
+    ///     project already has is set as that map key, at any depth, and that no list is made from it.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAsThatKey()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("versions.1.name", "Uno"), ("versions.1.date", "d9"));
+
+        // Assert: the numeric key was set as a map key at depth, without a report, and no list was made
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(("Uno", "d9"), (Scalar(project, "versions.1.name"), Scalar(project, "versions.1.date")));
+        Assert.Equal(["1"], Assert.IsType<MetaMap>(project.Metadata.Entries["versions"]).Entries.Keys);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a command-line value whose index cannot be
+    ///     applied (past the end of a list, into a text, a number on a map without that key, above 0 where no key exists)
+    ///     is one PM0037 warning each with the project file as source, and is ignored: the metadata is as written.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_IndexThatCannotApply_IsWarnedAndIgnored()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("revisions.9.version", "x"), ("title.1", "x"), ("versions.2.name", "x"), ("approver.3.name", "x"));
+
+        // Assert: one warning for each refused entry, which names its path
+        Assert.Equal(4, project.Diagnostics.Count(d => d is { Code: DiagnosticCodes.MetaOverrideIgnored, Severity: DiagnosticSeverity.Warning, Source: "printmark.yaml" }));
+        Assert.Equal(4, project.Diagnostics.Count);
+        Assert.False(project.HasErrors);
+        Assert.Equal(["'revisions.9.version'", "'title.1'", "'versions.2.name'", "'approver.3.name'"], project.Diagnostics.Select(d => d.Message.Split(' ')[3]));
+
+        // Assert: the metadata is as the project wrote it
+        Assert.Equal(2, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+        Assert.Equal("Handbook", Scalar(project, "title"));
+        Assert.Equal(["1"], Assert.IsType<MetaMap>(project.Metadata.Entries["versions"]).Entries.Keys);
+        Assert.False(project.Metadata.Entries.ContainsKey("approver"));
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a list of Markdown files, which has no
+    ///     project file, reports an index that cannot be applied as a PM0037 warning that has no source, and applies the
+    ///     valid values.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_LoadFiles_MetaIndexOverrides_IndexThatCannotApply_WarnsWithoutSource()
+    {
+        // Arrange: a front matter file with one keyword
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\nkeywords: [alpha]\n---\nText\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Meta = new Dictionary<string, string> { ["keywords.1"] = "beta", ["keywords.5"] = "x" } });
+
+        // Assert: one warning without a source, the valid entry applied, and the list not longer than it should be
+        var report = Assert.Single(plain.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MetaOverrideIgnored, (string?)null), (report.Severity, report.Code, report.Source));
+        Assert.Equal("beta", Scalar(plain, "keywords.1"));
+        Assert.Equal(2, Assert.IsType<MetaList>(plain.Metadata.Entries["keywords"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that in strict mode a command-line value whose
+    ///     index cannot be applied is a PM0037 error, for a project file and for a list of Markdown files, and that it is
+    ///     still ignored.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_Strict_IsAnError()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "---\nkeywords: [alpha]\n---\nText\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = LoadIndexProject(true, ("revisions.9.version", "x"), ("title.1", "x"));
+        var plain = PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true, Meta = new Dictionary<string, string> { ["keywords.5"] = "x" } });
+
+        // Assert: each refused value is an error, and the metadata is as written
+        Assert.True(project.HasErrors);
+        Assert.Equal(2, project.Diagnostics.Count(d => d is { Code: DiagnosticCodes.MetaOverrideIgnored, Severity: DiagnosticSeverity.Error }));
+        Assert.Equal(2, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+        Assert.True(plain.HasErrors);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.MetaOverrideIgnored), (Assert.Single(plain.Diagnostics).Severity, plain.Diagnostics[0].Code));
+        Assert.Single(Assert.IsType<MetaList>(plain.Metadata.Entries["keywords"]).Items);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that the command-line values apply in the order
+    ///     given: the index one past the end is accepted when an earlier value appended the item before it, and refused
+    ///     when it comes first.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaIndexOverrides_AreAppliedInTheOrderGiven()
+    {
+        // Act
+        var inOrder = LoadIndexProject(false, ("revisions.2.version", "3"), ("revisions.3.version", "4"));
+        var reversed = LoadIndexProject(false, ("revisions.3.version", "4"), ("revisions.2.version", "3"));
+
+        // Assert
+        Assert.Empty(inOrder.Diagnostics);
+        Assert.Equal("4", Scalar(inOrder, "revisions.3.version"));
+        var refused = Assert.Single(reversed.Diagnostics);
+        Assert.Equal(DiagnosticCodes.MetaOverrideIgnored, refused.Code);
+        Assert.Contains("'revisions.3.version'", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(3, Assert.IsType<MetaList>(reversed.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves, with real files and the Project subsystem as a whole, that a command-line value without a list index
+    ///     keeps its meaning: it creates a key and nested maps, and replaces a text by a map, with no report.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_MetaOverridesWithoutIndex_BehaveAsBefore()
+    {
+        // Act
+        var project = LoadIndexProject(false, ("subject", "S"), ("extra.deep.key", "v"), ("title.sub", "T"));
+
+        // Assert: a key and nested maps were created, and a key segment replaced the text of the title by a map
+        Assert.Equal("S", Scalar(project, "subject"));
+        Assert.Equal("v", Scalar(project, "extra.deep.key"));
+        Assert.Equal("T", Scalar(project, "title.sub"));
+        Assert.Empty(project.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves, with the metadata of a loaded project, that the public method that sets a metadata value by a path
+    ///     throws an argument exception for an index that cannot be applied, and applies one that can.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_MetadataWith_IndexThatCannotApply_ThrowsArgumentException()
+    {
+        // Arrange
+        var project = LoadIndexProject(false);
+
+        // Act
+        var appended = project.Metadata.With("revisions.2.version", new MetaScalar("3"));
+
+        // Assert: an index that can be applied is set; one that cannot is an exception; the project metadata is unchanged
+        Assert.Equal("3", Assert.IsType<MetaScalar>(appended.TryGet("revisions.2.version", out var value) ? value : null).Text);
+        Assert.Throws<ArgumentException>(() => project.Metadata.With("revisions.9.version", new MetaScalar("x")));
+        Assert.Throws<ArgumentException>(() => project.Metadata.With("title.0", new MetaScalar("x")));
+        Assert.Equal(2, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
     ///     Proves that a project holds its parts of every kind in the order written, that a pattern is expanded in place, and
     ///     that each-file makes one part per matched file.
     /// </summary>

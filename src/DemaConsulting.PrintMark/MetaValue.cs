@@ -11,8 +11,8 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         The metadata of a document (title, author, version, and any other key the author writes) keeps its
 ///         structure: <c>author: [{name: A. Writer, role: Author}]</c> is a list of maps, not a flat string. A value
-///         is found by a dotted path (<c>author.0.name</c>) with <see cref="TryGet"/>. All values are text; the
-///         trees are immutable.
+///         is found by a dotted path (<c>author.0.name</c>) with <see cref="TryGet"/>, and <see cref="MetaMap.With"/>
+///         sets one by the same kind of path. All values are text; the trees are immutable.
 ///     </para>
 ///     <para>
 ///         <see cref="Flatten"/> gives a sorted dictionary of the scalars by dotted path; it is a derived view that is
@@ -305,16 +305,45 @@ public sealed class MetaMap : MetaValue
     }
 
     /// <summary>
-    ///     Returns a copy with a value set at a dotted path, creating maps for missing path segments.
+    ///     Returns a copy with a value set at a dotted path, creating maps for missing key segments.
     /// </summary>
     /// <param name="path">
-    ///     The dotted path, such as <c>author.0.name</c>; a numeric segment addresses an item of an existing list.
+    ///     The dotted path, such as <c>author.0.name</c>. A segment of digits is a list index: it sets the item of an
+    ///     existing list, appends an item when it equals the length of the list, or creates a list with one item when it is
+    ///     <c>0</c> and nothing exists at that key. On a map, a numeric segment that names a key the map already has is
+    ///     that map key, as before. Any other index (past the end of a list, into a text, a key a map does not have, or
+    ///     other than <c>0</c> where nothing exists) cannot be applied; an index never creates a map key. Any other
+    ///     segment is a map key.
     /// </param>
     /// <param name="value">The value to set. Must not be null.</param>
-    /// <returns>The new map.</returns>
-    /// <exception cref="ArgumentException">Thrown when the path is empty or has an empty segment.</exception>
+    /// <returns>The new map; this map is never changed.</returns>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the path is empty, has an empty segment, or has an index that cannot be applied (the message gives
+    ///     the reason); an existing list or map is never replaced and nothing is partly created.
+    /// </exception>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     public MetaMap With(string path, MetaValue value)
+    {
+        if (!TryWith(path, value, out var result, out var reason))
+        {
+            throw new ArgumentException(reason, nameof(path));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Sets a value at a dotted path like <see cref="With"/>, but reports a path whose index cannot be applied instead
+    ///     of throwing.
+    /// </summary>
+    /// <param name="path">The dotted path; see <see cref="With"/> for the rules of an index segment.</param>
+    /// <param name="value">The value to set. Must not be null.</param>
+    /// <param name="result">Receives the new map, or this map unchanged when the path was refused.</param>
+    /// <param name="reason">Receives the reason when the path was refused, else null.</param>
+    /// <returns><see langword="true"/> when the value was set; <see langword="false"/> when an index cannot be applied.</returns>
+    /// <exception cref="ArgumentException">Thrown when the path is empty or has an empty segment.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    internal bool TryWith(string path, MetaValue value, out MetaMap result, out string? reason)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(value);
@@ -325,7 +354,9 @@ public sealed class MetaMap : MetaValue
             throw new ArgumentException($"The path '{path}' has an empty segment.", nameof(path));
         }
 
-        return (MetaMap)SetAt(this, segments, 0, value);
+        var changed = SetAt(this, segments, 0, value, out reason);
+        result = changed is MetaMap map ? map : this;
+        return changed is not null;
     }
 
     /// <inheritdoc />
@@ -335,41 +366,129 @@ public sealed class MetaMap : MetaValue
     internal override IEnumerable<KeyValuePair<string, MetaValue>> Children() => Entries;
 
     /// <summary>
-    ///     Sets a value below a node and returns the changed copy.
+    ///     Sets a value below a node and returns the changed copy; nothing is changed when the path is refused.
     /// </summary>
-    /// <param name="node">The node to change; replaced by a map when it cannot hold the segment.</param>
+    /// <param name="node">The node to change, or null when nothing exists there yet.</param>
     /// <param name="segments">The path segments.</param>
     /// <param name="index">The segment to apply to the node.</param>
     /// <param name="value">The value to set.</param>
-    /// <returns>The new node.</returns>
-    private static MetaValue SetAt(MetaValue? node, string[] segments, int index, MetaValue value)
+    /// <param name="reason">Receives the reason when the path was refused, else null.</param>
+    /// <returns>The new node, or null when an index cannot be applied.</returns>
+    private static MetaValue? SetAt(MetaValue? node, string[] segments, int index, MetaValue value, out string? reason)
     {
+        reason = null;
         if (index == segments.Length)
         {
             return value;
         }
 
         var segment = segments[index];
-        if (node is MetaList list
-            && int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out var position)
-            && position <= list.Items.Count)
+        var isIndex = TryParseIndex(segment, out var position);
+        switch (node)
         {
-            var items = list.Items.ToList();
-            var changed = SetAt(position < items.Count ? items[position] : null, segments, index + 1, value);
-            if (position < items.Count)
-            {
-                items[position] = changed;
-            }
-            else
-            {
-                items.Add(changed);
-            }
+            case MetaList list when isIndex:
+                return SetInList(list, position, segments, index, value, out reason);
 
-            return new MetaList(items);
+            case MetaList:
+                reason = $"{Name(segments, index)} is a list and '{segment}' is not a list index";
+                return null;
+
+            case MetaMap missing when isIndex && !missing.Entries.ContainsKey(segment):
+                reason = $"{Name(segments, index)} is a map with no key '{segment}'; an index cannot be added to a map";
+                return null;
+
+            case MetaScalar when isIndex:
+                reason = $"{Name(segments, index)} holds a text, not a list, so it has no index {segment}";
+                return null;
+
+            case null when isIndex:
+                if (position != 0)
+                {
+                    reason = $"{Name(segments, index)} does not exist, so only index 0 can create the list";
+                    return null;
+                }
+
+                var first = SetAt(null, segments, index + 1, value, out reason);
+                return first is null ? null : new MetaList([first]);
+
+            default:
+                // A key segment (or a numeric key the map already has): a map is extended, and a text is replaced by a map
+                var entries = node is MetaMap existing
+                    ? new OrderedDictionary<string, MetaValue>(existing.Entries, StringComparer.Ordinal)
+                    : new OrderedDictionary<string, MetaValue>(StringComparer.Ordinal);
+                var child = SetAt(entries.GetValueOrDefault(segment), segments, index + 1, value, out reason);
+                if (child is null)
+                {
+                    return null;
+                }
+
+                entries[segment] = child;
+                return new MetaMap(entries);
+        }
+    }
+
+    /// <summary>
+    ///     Sets a value at an index of a list: an item within the list is changed and an index equal to its length appends.
+    /// </summary>
+    /// <param name="list">The list.</param>
+    /// <param name="position">The index.</param>
+    /// <param name="segments">The path segments.</param>
+    /// <param name="index">The segment that holds the index.</param>
+    /// <param name="value">The value to set.</param>
+    /// <param name="reason">Receives the reason when the path was refused, else null.</param>
+    /// <returns>The new list, or null when the index is past the end or a deeper segment cannot be applied.</returns>
+    private static MetaList? SetInList(MetaList list, int position, string[] segments, int index, MetaValue value, out string? reason)
+    {
+        var count = list.Items.Count;
+        if (position > count)
+        {
+            reason = $"index {segments[index]} is past the end of the list {Name(segments, index)} (it has {count} items; use 0 to {count}, where {count} appends an item)";
+            return null;
         }
 
-        var entries = node is MetaMap map ? new OrderedDictionary<string, MetaValue>(map.Entries, StringComparer.Ordinal) : new OrderedDictionary<string, MetaValue>(StringComparer.Ordinal);
-        entries[segment] = SetAt(entries.GetValueOrDefault(segment), segments, index + 1, value);
-        return new MetaMap(entries);
+        var changed = SetAt(position < count ? list.Items[position] : null, segments, index + 1, value, out reason);
+        if (changed is null)
+        {
+            return null;
+        }
+
+        var items = list.Items.ToList();
+        if (position < count)
+        {
+            items[position] = changed;
+        }
+        else
+        {
+            items.Add(changed);
+        }
+
+        return new MetaList(items);
     }
+
+    /// <summary>
+    ///     Decides whether a path segment is a list index: it is not empty and has only the digits 0 to 9.
+    /// </summary>
+    /// <param name="segment">The segment.</param>
+    /// <param name="position">Receives the index; a number too large for an integer is <see cref="int.MaxValue"/>, which is past the end of any list.</param>
+    /// <returns><see langword="true"/> when the segment is an index.</returns>
+    private static bool TryParseIndex(string segment, out int position)
+    {
+        position = 0;
+        if (segment.Length == 0 || !segment.All(char.IsAsciiDigit))
+        {
+            return false;
+        }
+
+        position = int.TryParse(segment, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : int.MaxValue;
+        return true;
+    }
+
+    /// <summary>
+    ///     Names the node that a segment is applied to, for a reason text.
+    /// </summary>
+    /// <param name="segments">The path segments.</param>
+    /// <param name="index">The segment applied to the node; the node is the path before it.</param>
+    /// <returns>The quoted path of the node, or "the metadata" for the root.</returns>
+    private static string Name(string[] segments, int index) =>
+        index == 0 ? "the metadata" : $"'{string.Join('.', segments.Take(index))}'";
 }
