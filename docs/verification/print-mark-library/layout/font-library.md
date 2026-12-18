@@ -84,3 +84,6 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace`: a family of the theme whose only
   font file is not a font is resolved (by any case) to the bundled sans-serif face of the requested weight and slant,
   the diagnostic of the failed load is kept, and a family that nothing defines is still rejected.
+- `FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont`: loading two families with no file scope
+  reports one `PM0018` error per named face (three), each saying that there is no file scope and naming the file,
+  defines no family, and resolves both families to the bundled sans-serif face, with no exception.

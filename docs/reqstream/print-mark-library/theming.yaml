@@ -265,6 +265,22 @@ sections:
               - PrintMark-ThemeBinder-CompleteTheme
               - PrintMark-ThemeBinder-Palette
 
+          - id: PrintMark-Theming-ThemeSources
+            title: >-
+              The Theming subsystem shall accept themes that the caller holds as text, layer them in list order above
+              the built-in theme and the theme files and below the options of the command line, check them like a theme
+              file (header, shape, and extends of the built-in theme only), report text that holds nothing, and look
+              for the fonts and images they name in their base folder through the file scope when there is one.
+            justification: |
+              A host application that generates its documents has its theme in memory, not in a file; the same rules as
+              for a theme file keep the result predictable, and the file scope keeps every file under the caller's
+              policy.
+            tests:
+              - ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine
+            children:
+              - PrintMark-ThemeLayers-SourceText
+              - PrintMark-ThemeLayers-SourceResources
+
           - id: PrintMark-Theming-LayerPrecedence
             title: >-
               The Theming subsystem shall let a higher layer of a theme (theme file, document overrides, command

@@ -19,7 +19,8 @@ The subsystem has six units:
 - **BuiltInTheme**: the default `Theme` for a `PageSize`, and the embedded YAML text of the default theme, which a test
   keeps equal to it.
 - **ThemeLayers**: reading theme files and text into trees of keys, merging the layers (built-in theme, theme files and
-  their `extends` chains, overrides, command-line options), and finding the files that a theme names.
+  their `extends` chains, themes that the caller supplies as text, overrides, command-line options), and finding the
+  files that a theme names.
 - **ThemeBinder**: binding a merged tree into a `Theme`, reporting unknown and invalid keys.
 - **PageTemplate**: the page master values (geometry, margins, header and footer cells, layers), heading numbers, and
   the typographic switches.
@@ -42,8 +43,8 @@ other paper-size name, and a page size that is not one of these is reported by t
 ### Interfaces
 
 Exposed (internal to the assembly): `Theme` and its parts, `BuiltInTheme.Create(PageSize)`, `ThemeLayers` (`BuiltIn`,
-`LoadFile`, `FromText`, `Layer`, `CommandLine`, `HeadingNumbers`), `ThemeBinder.Bind(tree, diagnostics)`, the page
-master records, and `FieldTemplate.Expand` with its `FieldContext`.
+`LoadFile`, `FromText`, `FromSource`, `FromSources`, `Layer`, `CommandLine`, `HeadingNumbers`),
+`ThemeBinder.Bind(tree, diagnostics)`, the page master records, and `FieldTemplate.Expand` with its `FieldContext`.
 
 Consumed: the YAML node trees of the Project subsystem (see *Project Design*), the file scope of the FileScope Shared
 Package for reading theme files and finding fonts and images, the diagnostic types and codes of the Compiler unit, and
@@ -55,7 +56,8 @@ layout stage, not of this subsystem.
 
 The compiler (or the project loader) builds the theme in two steps that this subsystem provides. First `ThemeLayers`
 produces a tree: the built-in tree is the lowest layer, then the theme files of the project and of the command line
-(each preceded by its `extends` chain), then the overrides of the project, then the options of the command line (page
+(each preceded by its `extends` chain), then the themes that the caller supplied as text, then the overrides of the
+project, then the options of the command line (page
 size, justification, heading numbers), which count only when given. Layers merge by key, so a layer changes only what it
 names. Second `ThemeBinder.Bind` types the merged tree into a `Theme`: every key it does not find is taken from the
 built-in values, every key it does not know is reported (`PM0013`, a warning that names the closest known key) and

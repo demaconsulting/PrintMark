@@ -350,4 +350,58 @@ public class PrintMarkLibraryLayoutTests
         Assert.True(project.HasErrors);
         Assert.Contains(project.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
     }
+
+    /// <summary>
+    ///     Proves at the level of the library that one in-memory theme styles a compilation of Markdown sources and a
+    ///     project alike: the paper size, a custom font from the base folder, and a header text come out the same, with no
+    ///     file written for the theme and the files of the project left untouched.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Themes_InMemoryTheme_StylesPlainAndProjectCompiles()
+    {
+        // Arrange: a theme as text with a paper size, a custom font from the folder "assets", and a running header
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
+        {
+            using var file = File.Create(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"));
+            resource.CopyTo(file);
+        }
+
+        var theme = new ThemeSource(
+            "brand-theme",
+            "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\npage-templates:\n  default:\n    size: a4\n    header:\n      all: {left: Brand Header}\n")
+        {
+            BaseFolder = "assets"
+        };
+        Write(scratch, "a.md", "Themed from text.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\n");
+        var before = new[] { "a.md", "printmark.yaml" }.Select(name => File.ReadAllText(Path.Join(scratch.Path, name))).ToList();
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act: a plain compilation with the theme in the options, and a project loaded with the theme in the overrides
+        var options = new CompileOptions { CompressStreams = false, Themes = [theme] };
+        var plainBytes = new PrintMarkCompiler(options).Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "plain.pdf");
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Themes = [theme] });
+        var projectBytes = new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out var projectResult);
+        using var plain = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "plain.pdf")));
+        using var projectPdf = PdfReadback.Open(projectBytes);
+
+        // Assert: no problems, and both documents have the A4 page, the header, and the font of the theme
+        Assert.Empty(plainBytes.Diagnostics);
+        Assert.Empty(project.Diagnostics);
+        Assert.Empty(projectResult.Diagnostics);
+        foreach (var pdf in new[] { plain, projectPdf })
+        {
+            Assert.Equal(595.28, pdf.Document.Pages[0].MediaBox.Width, 0.5);
+            Assert.Contains("Brand Header", pdf.Text(0), StringComparison.Ordinal);
+            Assert.Contains("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Themed", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        }
+
+        // Assert: the files that the compilations read are as they were, and the theme left no file of its own
+        Assert.Equal(before, new[] { "a.md", "printmark.yaml" }.Select(name => File.ReadAllText(Path.Join(scratch.Path, name))));
+        Assert.Equal(
+            ["a.md", "assets", "plain.pdf", "printmark.yaml"],
+            Directory.GetFileSystemEntries(scratch.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
 }

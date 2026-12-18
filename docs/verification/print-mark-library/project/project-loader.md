@@ -73,6 +73,17 @@ diagnostic is a failure.
   give errors and no exception.
 - `ProjectLoader_Load_ThemeInputs_AreLayeredAndApplied`: the theme files of the project, then of the command line, then
   the overrides, applied to the typed theme without a diagnostic.
+- `ProjectLoader_Load_ThemeSources_LayerAfterThemeFilesAndBelowTheProjectOverrides`: with a project theme file, a theme
+  file of the overrides, two theme sources, and an `overrides` key in the project, the later source wins for a key they
+  share, a key that only a file and an earlier source set comes from the source, a key only a file sets comes from the
+  file, the `overrides` key of the project beats a source, and there is no diagnostic.
+- `ProjectLoader_Load_ThemeSources_InvalidTheme_IsALoadError`: a source without a header and an empty source are
+  `PM0012` errors that name them, so the project has errors and cannot be compiled; a good source still applies, its
+  unknown key is a warning that names it, and strict mode makes that warning an error.
+- `ProjectLoader_LoadFiles_ThemeSources_AreApplied`: a plain list of files takes a source whose font is in the base
+  folder: no diagnostic, the font path names the base folder, and the family is loaded.
+- `ProjectLoader_Load_ThemeSources_AreNotAttached`: a project that attaches its project files embeds the project file
+  and its theme file, and the same names with and without a theme source.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

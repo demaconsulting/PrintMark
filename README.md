@@ -185,6 +185,17 @@ if (!project.HasErrors)
 }
 ```
 
+To style a document from code, give the compiler a theme as text (a `ThemeSource` can also be read from a stream or a
+file; `ProjectOverrides.Themes` does the same for a project):
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var brand = new ThemeSource("brand-theme", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [brand] });
+byte[] pdf = compiler.Compile([new MarkdownSource("guide.md", "# Guide")], out CompileResult result);
+```
+
 ## Help for AI Tools
 
 The library embeds help cards that explain how to write a project file, the Markdown of a document, a theme, signatory
@@ -212,7 +223,8 @@ member pages you need. After a restore, the files are in the NuGet global-packag
 `~/.nuget/packages/demaconsulting.printmark/<version>/api/api.md` (run
 `dotnet nuget locals global-packages --list` to find the folder), so an IDE or a coding agent can read them
 without network access. For example, the `PrintMarkCompiler` page lists the constructor and the `Compile`
-overloads.
+overloads. The reference describes the API; the help cards (see *Help for AI Tools*) describe the formats, so an
+agent reads both.
 
 ## Learn More
 

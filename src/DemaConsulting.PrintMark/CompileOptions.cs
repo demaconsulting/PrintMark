@@ -214,4 +214,40 @@ public sealed class CompileOptions
     ///     not depend on the folder that the build runs in.
     /// </value>
     public bool? AttachSources { get; init; }
+
+    /// <summary>
+    ///     The copied theme sources.
+    /// </summary>
+    private IReadOnlyList<ThemeSource> _themes = [];
+
+    /// <summary>
+    ///     Gets the themes, given as text, that style a compilation of Markdown sources.
+    /// </summary>
+    /// <value>
+    ///     A read-only copy of the list that was set, so changing that list afterwards has no effect; empty by default,
+    ///     which gives the built-in theme. The list must not be null and must not contain null entries. The themes are
+    ///     layered in list order above the built-in theme, so a later theme wins over an earlier one for the keys they
+    ///     share and the keys that a theme does not mention survive. <see cref="PageSize"/>, <see cref="Justify"/>, and
+    ///     <see cref="NumberHeadings"/> still count above every theme. The fonts and images that a theme names are read
+    ///     through the scope that the compilation is given (the scope of the overload that writes a file), else through
+    ///     <see cref="ImageScope"/>; with neither, they cannot be read and are reported (PM0018, PM0019). A project
+    ///     compilation does not use this option: give the themes of a project to <see cref="ProjectOverrides.Themes"/>
+    ///     when it is loaded.
+    /// </value>
+    /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>
+    public IReadOnlyList<ThemeSource> Themes
+    {
+        get => _themes;
+        init
+        {
+            var copy = ReadOnlyCopy.Of(value);
+            if (copy.Any(theme => theme is null))
+            {
+                throw new ArgumentException("The themes must be a list without null entries.", nameof(value));
+            }
+
+            _themes = copy;
+        }
+    }
 }

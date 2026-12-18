@@ -70,7 +70,7 @@ The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys a
 
 `extends` is `default` or a path relative to the theme file; a cycle or a chain deeper than {{maxExtendsDepth}} is
 `PM0020`. Maps merge by key, and a scalar, a list, or `none` replaces the lower value; the `layers` of a page
-template merge by `id`. The order of the layers is in [[project/schema]].
+template merge by `id`. The order of the layers is in [[project/schema]]; a host can give a theme as text.
 
 ## Values
 

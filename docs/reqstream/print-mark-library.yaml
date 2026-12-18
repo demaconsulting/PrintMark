@@ -667,6 +667,7 @@ sections:
           - PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder
           - PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel
           - PrintMarkLibrary_MetadataLayers_MetadataFile_WinsOverFrontMatterAndLosesToTheProject
+          - PrintMarkLibrary_Signatories_MetaOverrides_SupplySignersFromCode
 
       - id: PrintMark-Lib-Themes
         title: >-
@@ -693,6 +694,31 @@ sections:
         tests:
           - PrintMarkLibrary_Themes_BuiltInThemeFileAndOverrides_LayerInThatOrder
           - PrintMarkLibrary_Themes_UnknownKeyAndInvalidValue_AreReportedWithFileAndLine
+
+      - id: PrintMark-Lib-ThemeSources
+        title: >-
+          The library shall accept themes that the caller holds as text, from a string, a stream, or a file, for a
+          compilation of Markdown sources and for a project, layer them above the built-in theme and the theme files
+          and below the options of the caller, look for the fonts and images they name through the file scope of the
+          caller, and report a theme that cannot be used, or a resource that cannot be read, as a diagnostic.
+        tags: [system]
+        justification: |
+          A program that generates documents has its style in memory, not in a file next to the Markdown. Taking the
+          theme as text puts the style under the control of the caller without a temporary file, and the same rules as
+          for a theme file keep it predictable; a theme that cannot be used must be named so that it can be fixed, but
+          must not stop the document.
+        children:
+          - PrintMark-Theming-ThemeSources
+          - PrintMark-Compiler-ThemeSource
+          - PrintMark-Compiler-ThemeSourceStream
+          - PrintMark-Compiler-ThemeSourceFile
+          - PrintMark-Compiler-ThemeSourceOptions
+          - PrintMark-Compiler-ThemeSourceResources
+          - PrintMark-Compiler-ThemeSourceProblems
+          - PrintMark-Compiler-ThemeSourceProjectIgnored
+          - PrintMark-Compiler-ThemeSourcesUnchanged
+        tests:
+          - PrintMarkLibrary_Themes_InMemoryTheme_StylesPlainAndProjectCompiles
 
       - id: PrintMark-Lib-PageTemplates
         title: >-

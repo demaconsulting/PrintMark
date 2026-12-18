@@ -54,9 +54,17 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 - `Strict`: `true` makes the project strict, see [[errors/strict]].
 - `Output`: the output path, used as written, without fields.
 - `ThemeFiles`: more theme files, applied after the themes of the project and below its `overrides`.
+- `Themes`: themes that the host holds as text, a list of `ThemeSource` (`new ThemeSource(name, text)`, or
+  `ThemeSource.FromStream` and `ThemeSource.FromFile`). They apply after `ThemeFiles` and below the `overrides` of the
+  project. A theme source works as a theme file in its `BaseFolder`: its fonts and images are found there, then on the
+  resource path, through the scope. It can extend only `default`. A bad theme is a `PM0012` error of the load, and it is
+  not attached when the project attaches its files.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
-the PDF/A level, and whether the sources are attached. They win over the project and the themes.
+the PDF/A level, and whether the sources are attached. They win over the project and the themes. Plain Markdown that is
+compiled without a project takes its themes in `CompileOptions.Themes`, with the same `ThemeSource` type, layered
+between the built-in theme and the page size, justification, and numbering options; a project does not use
+`CompileOptions.Themes`.
 
 ## Results and errors
 

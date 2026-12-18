@@ -3648,4 +3648,48 @@ public class PrintMarkLibraryFeatureTests
         Assert.Contains("Tc", marked.Operators(0));
         Assert.Empty(marked.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Proves what a host can rely on when it supplies the signers from code: the dotted paths of the overrides
+    ///     (<c>approver.0.name</c>) address an item of the list that the project metadata holds, so a project that names a
+    ///     placeholder approver shows the name of the host instead, and the index one past the end of the list adds a
+    ///     signer; the project file is left as it was.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_MetaOverrides_SupplySignersFromCode()
+    {
+        // Arrange: a project with a body and a signatories part for the approvers, whose metadata holds one placeholder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Release\n\nApproved for production.\n");
+        const string project = "printmark: 1\nmetadata:\n  title: Release\n  approver:\n    - {name: Placeholder Name, role: Placeholder Role}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: sign, kind: signatories, groups: [approvers], start: next}\n";
+        Write(scratch, "printmark.yaml", project);
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act: as written, with the first approver replaced, and with a second approver added
+        var bare = PrintMarkProject.Load(scope, "printmark.yaml");
+        var replaced = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["approver.0.name"] = "Sam Reed", ["approver.0.role"] = "Manager" }
+        });
+        var second = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["approver.1.name"] = "Kim Lee" }
+        });
+        using var asWritten = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(bare, out var bareResult));
+        using var withSigner = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(replaced, out var replacedResult));
+        using var withSecond = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(second, out _));
+
+        // Assert: the placeholder is on the signatories page as written, and the supplied name and role replace it
+        Assert.Empty(bareResult.Diagnostics);
+        Assert.Empty(replacedResult.Diagnostics);
+        Assert.Contains("Placeholder Name", asWritten.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Sam Reed", withSigner.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Manager", withSigner.Text(1), StringComparison.Ordinal);
+        Assert.DoesNotContain("Placeholder", withSigner.AllText, StringComparison.Ordinal);
+
+        // Assert: the index one past the end of the list adds a second signer, and the file of the project was not changed
+        Assert.Contains("Kim Lee", withSecond.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Placeholder Name", withSecond.Text(1), StringComparison.Ordinal);
+        Assert.Equal(project, File.ReadAllText(Path.Join(scratch.Path, "printmark.yaml")));
+    }
 }

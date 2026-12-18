@@ -405,6 +405,36 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that theme sources supplied as text join the layers above the built-in theme and below the command-line
+    ///     options: a later source wins, a key that no later source names survives, and a command-line option beats them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine()
+    {
+        // Arrange: two sources that set the page size and justification, the second changing the size only
+        var diagnostics = new List<Diagnostic>();
+        List<ThemeSource> sources =
+        [
+            new("first", "printmark-theme: 1\ntypography: {justify: true}\npage-templates:\n  default:\n    size: a4\n"),
+            new("second", "printmark-theme: 1\npage-templates:\n  default:\n    size: letter\n")
+        ];
+        var layers = ThemeLayers.FromSources(sources, null, [], diagnostics);
+
+        // Act
+        var plain = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers, ThemeLayers.CommandLine(null, null, null)]), diagnostics);
+        var option = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. layers, ThemeLayers.CommandLine(PageSize.A4, false, null)]), diagnostics);
+        var builtIn = ThemeBinder.Bind(ThemeLayers.Layer([ThemeLayers.BuiltIn()]), diagnostics);
+
+        // Assert: the second source wins for the size, the first survives for justification, the options win over both
+        Assert.Empty(diagnostics);
+        Assert.Equal(612, plain.Page.Width, 2);
+        Assert.True(plain.Typography.Justify);
+        Assert.False(builtIn.Typography.Justify);
+        Assert.Equal(595.28, option.Page.Width, 2);
+        Assert.False(option.Typography.Justify);
+    }
+
+    /// <summary>
     ///     Proves that every text-bearing style of the built-in theme has enough contrast against the background it is
     ///     drawn on: body, headings, running text, links, quotations, table cells and headers, captions, table of
     ///     contents entries, admonition titles, and code and its tokens.

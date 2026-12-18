@@ -34,7 +34,8 @@ namespace DemaConsulting.PrintMark.Project;
 ///     </para>
 ///     <para>
 ///         <b>Theme.</b> The theme is layered here (see <see cref="ThemeLayers"/>): the built-in theme, the theme files
-///         of the project, the command-line theme files, the heading numbering of the project, and the <c>overrides</c>
+///         of the project, the command-line theme files, the theme sources supplied as text, the heading numbering of the
+///         project, and the <c>overrides</c>
 ///         of the project; the compiler adds the command-line options and types the result. The theme is typed once
 ///         here as well, so a bad theme is reported when the project is loaded, and the fonts it defines are read and
 ///         loaded through the scope.
@@ -325,8 +326,9 @@ internal static class ProjectLoader
     }
 
     /// <summary>
-    ///     Layers the theme of the project: the built-in theme, the theme files of the project, the theme files of the
-    ///     command line, the heading numbering of the project, and the <c>overrides</c> of the project (levels 1 to 4 of
+    ///     Layers the theme of the project: the built-in theme, the theme files of the project, the theme files and then
+    ///     the theme sources of the command line, the heading numbering of the project, and the <c>overrides</c> of the
+    ///     project (levels 1 to 4 of
     ///     the precedence; the compiler adds the command-line options as level 5).
     /// </summary>
     /// <param name="scope">The file scope.</param>
@@ -343,6 +345,8 @@ internal static class ProjectLoader
             layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics));
         }
 
+        // The themes that the caller supplied as text rank directly after the theme files, below the heading numbering and the overrides
+        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics));
         if (model.NumberHeadings)
         {
             layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));

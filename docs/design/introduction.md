@@ -154,6 +154,7 @@ src/DemaConsulting.PrintMark/
 ├── CompileOptions.cs           — Public options of a compilation (Compiler unit)
 ├── CompileResult.cs            — Public result: diagnostics and page count (Compiler unit)
 ├── MarkdownSource.cs           — Public named Markdown input (Compiler unit)
+├── ThemeSource.cs              — Public named theme given as text, a stream, or a file (Compiler unit)
 ├── PageSize.cs                 — Public paper size enumeration (Compiler unit)
 ├── PdfALevel.cs                — Public PDF/A conformance level enumeration (Compiler unit)
 ├── PrintMarkProject.cs         — Public loaded project that the compiler compiles (Compiler unit)

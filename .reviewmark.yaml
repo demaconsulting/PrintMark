@@ -127,6 +127,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/CompileOptions.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/CompileResult.cs"                               # unit source
       - "src/DemaConsulting.PrintMark/MarkdownSource.cs"                              # unit source
+      - "src/DemaConsulting.PrintMark/ThemeSource.cs"                                 # unit source
       - "src/DemaConsulting.PrintMark/PageSize.cs"                                    # unit source
       - "src/DemaConsulting.PrintMark/Diagnostic.cs"                                  # unit source
       - "src/DemaConsulting.PrintMark/DiagnosticSeverity.cs"                          # unit source
@@ -136,6 +137,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/ProjectOverrides.cs"                            # unit source
       - "src/DemaConsulting.PrintMark/GeneratedParts.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerTests.cs"               # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 

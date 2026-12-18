@@ -67,8 +67,11 @@ read, the file holds a font collection (more than one face), or PdfKit rejects t
 uses an unsupported feature, or its license forbids embedding. Each is added to `diagnostics` as `PM0018` (Error) with
 the file name and the reason, and the face is left out; any other exception is a defect and propagates. A font whose
 license forbids subsetting is loaded and reported as `PM0018` (Info) with its size, because it is embedded whole. A face
-with CFF outlines is subset like a TrueType face. A family without a usable regular face is not defined. Preconditions:
-the arguments are not null.
+with CFF outlines is subset like a TrueType face. A family without a usable regular face is not defined. With a null
+scope (a compilation of Markdown sources that has no file scope) no face can be read: each face the specifications name
+is added as `PM0018` (Error) "cannot be read: there is no file scope" and the family is not defined, so that text in it
+is drawn with the bundled sans-serif face; the path with a scope is unchanged. Preconditions: the `specs` and
+`diagnostics` arguments are not null.
 
 ##### FontLibrary.Substitute(face, text, replaced, substituted)
 

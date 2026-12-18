@@ -862,6 +862,7 @@ sections:
             children:
               - PrintMark-FontLibrary-CustomFonts
               - PrintMark-FontLibrary-FontProblems
+              - PrintMark-FontLibrary-CustomFontsNoScope
               - PrintMark-FontLibrary-FontFallback
 
           - id: PrintMark-Layout-Tables

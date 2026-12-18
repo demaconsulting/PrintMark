@@ -257,10 +257,18 @@ public sealed class PrintMarkCompiler
                 null));
         }
 
-        // Stage 2: the theme (built-in, project layers, then the options that were given), then the document model to pages
+        // Stage 2: the theme (built-in, project layers or the theme sources of the options, then the options that were given), then the document model to pages
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
-        var themeTree = ThemeLayers.Layer([project?.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
+        var resourceScope = scope ?? _options.ImageScope;
+        var themeTree = project is null
+            ? ThemeLayers.Layer(
+                [
+                    ThemeLayers.BuiltIn(),
+                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics),
+                    ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
+                ])
+            : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
         var theme = ThemeBinder.Bind(themeTree, themeDiagnostics);
         if (project is null)
         {
@@ -268,9 +276,12 @@ public sealed class PrintMarkCompiler
             diagnostics.AddRange(themeDiagnostics);
         }
 
-        var fonts = new FontLibrary(theme.Typography.Kerning, project?.CustomFonts);
+        // A plain compilation reads the fonts of its theme sources here, through the scope it has (a project loaded its fonts)
+        var customFonts = project?.CustomFonts
+            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, resourceScope, diagnostics) : null);
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
-        var imageScope = scope ?? _options.ImageScope;
+        var imageScope = resourceScope;
         var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
@@ -469,6 +480,8 @@ public sealed class PrintMarkCompiler
     /// <remarks>
     ///     The metadata of the project supplies the title, author, subject, keywords, and language wherever this
     ///     compiler's options leave them unset, and heading numbers are on when either the options or the project ask for them.
+    ///     The <see cref="CompileOptions.Themes"/> of the options are not used: the themes of a project are layered when it
+    ///     is loaded (see <see cref="ProjectOverrides.Themes"/>).
     /// </remarks>
     /// <param name="project">The project; must have no errors. See <see cref="PrintMarkProject.HasErrors"/>.</param>
     /// <param name="result">Receives the diagnostics of loading and compiling, and the page count.</param>
@@ -521,6 +534,7 @@ public sealed class PrintMarkCompiler
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
+            Themes = _options.Themes,
             LinkBaseUrl = _options.LinkBaseUrl
         };
 

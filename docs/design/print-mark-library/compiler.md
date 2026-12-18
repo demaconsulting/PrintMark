@@ -7,7 +7,8 @@ runs the stages of the pipeline, and returns the PDF file together with the diag
 `PrintMarkCompiler.cs` (the entry point), `CompileOptions.cs` and `CompileResult.cs` (its options and result),
 `PrintMarkProject.cs` and `ProjectOverrides.cs` (the public face of a loaded project), `GeneratedParts.cs` (the parts
 that the project generates from its metadata), `PdfALevel.cs`, and the public supporting types that it accepts and
-returns: `MarkdownSource.cs` (the input), `PageSize.cs` (the paper sizes), `Diagnostic.cs`, `DiagnosticSeverity.cs`, and
+returns: `MarkdownSource.cs` (the input), `ThemeSource.cs` (a theme given as text), `PageSize.cs` (the paper sizes),
+`Diagnostic.cs`, `DiagnosticSeverity.cs`, and
 `DiagnosticCodes.cs` (the report types and the stable codes of all stages).
 
 ### Purpose
@@ -30,20 +31,27 @@ All public types are immutable and safe to share between threads.
   the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
   `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default
   none), `CompressStreams` (default on), `ImageScope` (the scope through which pictures are read, default none), and
-  `LinkBaseUrl` (default none). The options remember whether `Language` and `Keywords` were set (the internal
+  `LinkBaseUrl` (default none), and `Themes` (the themes given as text for a compilation of Markdown sources, a
+  read-only copy, default empty, null entries rejected). The options remember whether `Language` and `Keywords` were
+  set (the internal
   `LanguageSet` and `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the
   place of the project's value, while an option that is not set leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
   empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark.
+- `ThemeSource` (record): `Name` (not null or empty; the `Source` of every diagnostic of the theme), `Text` (not null;
+  the YAML of a theme file, may be empty, which is reported when the theme is applied), and `BaseFolder` (an `init`
+  property, not null, empty by default; the folder of the file scope that the fonts and images of the theme are looked
+  for in). `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the stream open;
+  `FromFile(scope, path)` reads UTF-8 through the scope and sets `BaseFolder` to the folder of the path.
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
   the images of the page layers, the attachments, and the scope for links. The unit that reads the files is
   *ProjectLoader Design*.
 - `ProjectOverrides` (sealed class): the command-line settings `Title`, `Author`, `Meta` (a copy), `Strict`, `Output`,
-  and `ThemeFiles` (a copy).
+  `ThemeFiles` (a copy), and `Themes` (the themes given as text for a project, a copy, null entries rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
   four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
@@ -89,16 +97,20 @@ The private core that every `Compile` overload calls, for sources with or withou
    scope of the project, the scope of the call, or `ImageScope`), with the base address (options before project) and the
    strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
    the parser; without a project read the front matter (step 2); when the document has no blocks add the note `PM0009`.
-4. Choose the title (see *Title*), then the theme: the layers of the project (or the built-in theme) and the
-   command-line scalar options are merged by `ThemeLayers.Layer`, and `ThemeBinder.Bind` types the result; the problems
-   of a theme that belongs to a project were reported when the project loaded, so they are added only without a project.
-5. Create the fonts (`FontLibrary`, with the custom fonts of the project), the metadata (the project metadata, or
-   without a project the metadata of the front matter, with the
-   title added), and the images (`ImageLibrary` of the scope, or none); split the document into the parts the paginator
-   lays out (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources,
-   the fields of its front matter, the generated documents, and the flag of the part that says whether its headings are
-   in the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout
-   diagnostics.
+4. Choose the title (see *Title*), then the theme. With a project the layers of the project (or the built-in theme) and
+   the command-line scalar options are merged by `ThemeLayers.Layer`; without a project the layers are the built-in
+   theme, the theme sources of the options in list order (`ThemeLayers.FromSources`, see *Theme sources*), and the
+   scalar options, in one `Layer` call, so that no theme sources gives the two layers that there always were.
+   `ThemeBinder.Bind` types the result; the problems of a theme that belongs to a project were reported when the
+   project loaded, so they are added only without a project, where the problems of the theme sources come first.
+5. Create the fonts (`FontLibrary`, with the custom fonts of the project; without a project the custom fonts of the
+   theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the resource scope), the
+   metadata (the project metadata, or without a project the metadata of the front matter, with the title added), and the
+   images (`ImageLibrary` of the resource scope, or none), where the resource scope of a compilation without a project
+   is the scope of the call, else `ImageScope`, else none; split the document into the parts the paginator lays out
+   (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources, the
+   fields of its front matter, the generated documents, and the flag of the part that says whether its headings are in
+   the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics.
@@ -191,6 +203,39 @@ same for every caller and the tool's `CompileFunction` seam then needs no change
 null entry, and a list in which two entries have the same `Name` (`ArgumentException`). Names are compared exactly, so
 `A.md` and `a.md` are different sources. `MarkdownSource` itself rejects a null name (`ArgumentNullException`), an
 empty name (`ArgumentException`), and a null text (`ArgumentNullException`); an empty text is valid.
+
+#### Theme sources
+
+A `ThemeSource` is a theme file that the caller holds as text. It is applied as one more theme layer, by the same rules
+as a theme file, and it is read by `ThemeLayers.FromSource` (see *ThemeLayers Design*).
+
+- **Where the list is.** A compilation of Markdown sources has no project, so it has no other way to take a theme file:
+  the list is `CompileOptions.Themes`, copied by `MergeInfo` like the other options (a field that is not copied would be
+  dropped silently by every compilation). The theme and the fonts of a project are typed and loaded when the project is
+  loaded, through its scope, so a project takes its list in `ProjectOverrides.Themes`, the sibling of `ThemeFiles`,
+  where `ProjectLoader.BuildTheme` layers it. `CompileOptions.Themes` is therefore not used when a project is compiled
+  (the same split that `ImageScope` has); it is ignored, not rejected, so one options object serves both.
+- **Order.** Without a project: built-in theme, the sources in list order, the scalar options (`PageSize`, `Justify`,
+  `NumberHeadings`). With a project: built-in theme, theme files of the project, the theme files and then the sources of
+  the overrides, the heading numbering, the `overrides` key of the project file, the scalar options.
+- **Resources.** A source behaves as a theme file in its `BaseFolder`: fonts and layer images are looked for there first
+  and, for a project, then in the resource path of the project, always through the scope of the compilation (the project
+  scope; for a plain compilation the scope of the call, else `ImageScope`). A path that the scope refuses or that does
+  not exist is PM0018 (font) or PM0019 (layer image), never an exception. With no scope at all a font file cannot be
+  read: `CustomFonts.Load` takes a null scope, reports PM0018 for each face, and marks the family unusable, so the
+  bundled sans-serif face is used; the layer image is reported by the empty `ImageLibrary`. `BaseFolder` that does not
+  exist is not an error by itself.
+- **Problems** (no new codes). Invalid YAML, a missing or other header, a root that is not a map, `extends` other than
+  `default`, and text that holds nothing are PM0012 errors with the name of the theme as `Source`; the layer is skipped
+  and the others still apply. Unknown keys and bad values are PM0013 and the other codes of the theme binder, with the
+  name of the theme and the line. In a project any error makes `HasErrors` true. The null arguments of the constructor,
+  the factories, and the list properties are programming errors and throw.
+- **Not attached.** A project that sets `attachments.project-files` embeds its theme files by their paths; a source has
+  none, so it is left out.
+- **Out of scope.** A project given as text is not offered: the project model is built around the path of the file (its
+  folder, output name, link root, and the files it names, which are read through the scope anyway), so a host that wants
+  a generated project writes the file into the folder of its scope; for in-memory Markdown it uses
+  `Compile(sources, ...)` with `Themes`.
 
 #### PDF/A and attachments
 

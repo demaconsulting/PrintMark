@@ -87,6 +87,9 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Layers_FourLayers_HigherWinsAndUnmentionedValuesAreUntouched`: a theme file, the overrides of a
   document, and a command-line option are layered over the built-in look; the higher layer wins over the lower one, and
   every section that no layer names equals the built-in section.
+- `ThemingSubsystem_Layers_ThemeSources_SitAboveTheBuiltInThemeAndBelowTheCommandLine`: two theme sources given as text
+  are layered over the built-in look; the later wins for the page size, the justification of the earlier survives, and a
+  command-line page size and justification win over both.
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a

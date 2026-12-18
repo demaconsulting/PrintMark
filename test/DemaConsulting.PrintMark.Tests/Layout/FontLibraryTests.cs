@@ -568,6 +568,42 @@ public class FontLibraryTests
     }
 
     /// <summary>
+    ///     Proves that loading custom fonts with no file scope never throws: every face that the specifications name is
+    ///     reported as a PM0018 error saying that there is no file scope, the family is unusable, and text in it is drawn
+    ///     with the bundled sans-serif face.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont()
+    {
+        // Arrange: one family with two faces and one with a single face
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var custom = CustomFonts.Load(
+            [new FontSpec("Brand", "fonts/brand.ttf", "fonts/brand-bold.ttf", null, null), new FontSpec("Other", "other.otf", null, null, null)],
+            null,
+            diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+
+        // Assert: one error per face, naming the file and the reason
+        Assert.Equal(3, diagnostics.Count);
+        Assert.All(diagnostics, d =>
+        {
+            Assert.Equal((DiagnosticCodes.FontProblem, DiagnosticSeverity.Error), (d.Code, d.Severity));
+            Assert.Contains("no file scope", d.Message, StringComparison.Ordinal);
+            Assert.Equal(d.Source, d.Message.Split('\'')[1]);
+        });
+        Assert.Equal(["fonts/brand.ttf", "fonts/brand-bold.ttf", "other.otf"], diagnostics.Select(d => d.Source));
+
+        // Assert: the families are unusable and resolve to the bundled sans face, never an exception
+        Assert.Equal(0, custom.Count);
+        Assert.True(custom.IsUnusable("Brand"));
+        Assert.True(custom.IsUnusable("other"));
+        Assert.Equal("Liberation Sans", library.Resolve("Brand", false, false).Family);
+        Assert.Equal(("Liberation Sans", true), (library.Resolve("Other", true, false).Family, library.Resolve("Other", true, false).Bold));
+    }
+
+    /// <summary>
     ///     Proves that the list of bundled families cannot be changed by a caller: it is a read-only view, so the shared
     ///     names that validate and resolve families stay as they are.
     /// </summary>

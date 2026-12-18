@@ -292,6 +292,10 @@ reads the PDF file back.
   that only the front matter gives is used, the document number that the front matter and the metadata file give is the
   one of the file, and the author that the metadata file and the project give is the one of the project, in the header
   and in the file properties.
+- `PrintMarkLibrary_Signatories_MetaOverrides_SupplySignersFromCode` (`PrintMark-Lib-MetadataLayers`): A project whose
+  metadata holds a placeholder approver shows it on the signatories page as written; the `Meta` override
+  `approver.0.name` and `approver.0.role` replace the name and the role, and `approver.1.name` adds a second signer,
+  with no diagnostic and the project file unchanged.
 - `PrintMarkLibrary_MetadataLayers_PlainSourcesFrontMatter_IsTheLowestLevel` (`PrintMark-Lib-MetadataLayers`): Plain
   sources (no project) whose front matter gives the title, the authors, the subject, the keywords, and the language are
   compiled without options and with a title and an author option; the front matter fills the file properties (the title
@@ -306,6 +310,11 @@ reads the PDF file back.
 - `PrintMarkLibrary_Themes_UnknownKeyAndInvalidValue_AreReportedWithFileAndLine` (`PrintMark-Lib-Themes`): A theme
   file with a misspelled section on line 2 and a size that is not a number on line 4 gives a warning with a hint for the
   unknown key and an error for the value, each with the theme file and its line, and the project cannot be compiled.
+- `PrintMarkLibrary_Themes_InMemoryTheme_StylesPlainAndProjectCompiles` (`PrintMark-Lib-ThemeSources`): One theme given
+  as text, with an A4 page, a custom font from a base folder, and a running header, is applied once to a compilation of
+  a Markdown file through the options and once to a project through the overrides; both documents have the A4 page, the
+  header text, and the custom font, no diagnostic is reported, the Markdown file and the project file are unchanged,
+  and the theme leaves no file behind.
 - `PrintMarkLibrary_PageTemplates_SampleTheme_DrawsFurnitureRulesAndMirroredFrame` (`PrintMark-Lib-PageTemplates`): The
   sample theme gives a mirrored footer "Page X of Y", a double rule under the header and a single rule above the footer,
   header text that swaps sides on left-hand pages, and a frame that moves with the gutter.

@@ -4,16 +4,16 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 ### Verification Approach
 
-The unit is verified by unit tests in `PrintMarkCompilerTests.cs` and `PrintMarkCompilerProjectTests.cs` that use the
-public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`,
-`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF
-files back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification,
-and the embedded files). The stages behind the
-compiler (parser, theme, layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests
-that need a project write its files to a scratch folder and load it through a real trusted scope. Tests
-that touch the file system work in a scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is
-the one that the tests hand to the library, and delete what they create. Failures of the destination are provoked with
-real conditions, not mocks: a destination that is an existing folder, and a stream whose write throws.
+The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
+and `PrintMarkCompilerProjectTests.cs` that use the public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`,
+`MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility
+and PDF/A checks, and read the compiled PDF files back with PdfKit (page count, title, language, dates, media box, text,
+structure, links, the PDF/A identification, and the embedded files). The stages behind the compiler (parser, theme,
+layout, renderer) are documented dependencies and are used for real; nothing is mocked. Tests that need a project write
+its files to a scratch folder and load it through a real trusted scope. Tests that touch the file system work in a
+scratch folder of the Shared Package FileScope (`ScratchDirectory`), whose scope is the one that the tests hand to the
+library, and delete what they create. Failures of the destination are provoked with real conditions, not mocks: a
+destination that is an existing folder, and a stream whose write throws.
 
 ### Test Environment
 
@@ -92,6 +92,43 @@ the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
   formatting dropped), name of the first source without folder and extension, then `Untitled`.
+- `PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue`: null and empty names, a null text, and a
+  null base folder are rejected; empty text is accepted; value equality includes the base folder, also through a `with`
+  expression.
+- `PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen`: a byte order mark is honored and not part of
+  the text, the stream stays open and is at its end; a null stream, a write-only stream (naming `stream`), and a null or
+  empty name are rejected, and the `IOException` of a failing stream reaches the caller unchanged.
+- `PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder`: the name is the path as given, the text
+  is the file, the base folder is the folder of the file (empty for a file in the base folder of the scope); a path
+  outside the roots is refused, a missing file is a `FileNotFoundException`, and null and empty arguments are rejected.
+- `PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput`: a theme that sets A4 changes the media box for the byte, the
+  stream, and the file overload, with no file scope for the first two.
+- `PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions`: of two themes the later wins for a key
+  they share, a key that only the earlier names survives, reversing the list reverses the winner, and the page size,
+  justification, and heading numbers of the options win over both.
+- `PrintMarkCompiler_Compile_ThemeSource_InvalidText_ReportsPm0012AndSkipsTheLayer`: invalid YAML, a missing header, a
+  wrong version, a list root, an `extends` other than `default`, and empty, white-space, and comment-only text each give
+  one `PM0012` error with the name of the theme as the source, the themes around it still apply, the file is produced,
+  and the result is not a success; the empty text is called empty and a header problem names its line.
+- `PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource`: an unknown key is `PM0013` (Warning)
+  with the theme name and the line.
+- `PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope`: a font and a layer image in
+  the base folder are used through the scope of the call and through `ImageScope`, with no diagnostic; with another base
+  folder the same files are not found and are reported as `PM0018` and `PM0019`, and the text falls back to the bundled
+  font.
+- `PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems`: a scope whose roots exclude the
+  files, and a base folder that does not exist, give `PM0018` (Error) and `PM0019` with no exception, and the file is
+  written.
+- `PrintMarkCompiler_Compile_ThemeSource_WithoutScope_ReportsFontAndImageProblems`: the byte overload with a theme that
+  names a font and an image reports `PM0018` ("no file scope") and `PM0019`, uses the bundled font, and produces the
+  file.
+- `PrintMarkCompiler_Compile_NoThemes_OutputIsUnchanged`: an empty list of themes and the default options give the same
+  bytes (fixed creation date, no compression), diagnostics, and page count.
+- `PrintMarkCompiler_Compile_Project_IgnoresTheThemesOfTheOptions`: the themes of the options do not change a project
+  compilation.
+- `PrintMarkCompiler_CompileOptions_Themes_CopiesTheListAndRejectsNull`: the list is empty by default and copied when
+  set, for the options and for the overrides; a null list and a null entry are rejected; the themes survive the merge of
+  the front matter into the options.
 
 #### Projects and options
 

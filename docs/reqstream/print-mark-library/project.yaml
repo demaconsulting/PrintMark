@@ -56,6 +56,8 @@ sections:
             children:
               - PrintMark-ProjectFile-HeadingNumbers
               - PrintMark-ProjectLoader-ThemeLayers
+              - PrintMark-ProjectLoader-ThemeSources
+              - PrintMark-ProjectLoader-ThemeSourcesNotAttached
               - PrintMark-ProjectLoader-ThemeResources
 
           - id: PrintMark-Project-NativeProjectOutput

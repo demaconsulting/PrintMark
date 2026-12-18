@@ -141,6 +141,18 @@ sections:
                 tests:
                   - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace
 
+              - id: PrintMark-FontLibrary-CustomFontsNoScope
+                title: >-
+                  The FontLibrary shall, when custom fonts are loaded with no file scope, report every face that the
+                  specifications name as an error (PM0018) that says there is no file scope, define no family, and give
+                  the bundled sans-serif face for text in those families, without throwing.
+                justification: |
+                  A compilation of in-memory Markdown with a theme that names a font file has nothing to read the file
+                  through; the font must be reported and the document still produced, as for a font that cannot be
+                  read.
+                tests:
+                  - FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont
+
               - id: PrintMark-FontLibrary-FontProblems
                 title: >-
                   The FontLibrary shall report as an error, with the file name and the reason, every theme font file

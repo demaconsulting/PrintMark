@@ -318,6 +318,7 @@ public class PrintMarkCompilerTests
         Assert.Null(options.NumberHeadings);
         Assert.Null(options.CreationDate);
         Assert.True(options.CompressStreams);
+        Assert.Empty(options.Themes);
     }
 
     /// <summary>
