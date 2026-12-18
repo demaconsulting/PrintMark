@@ -76,10 +76,13 @@ style). A path joins its segments with `.`; `*` is a name that the author choose
 name that is not a fixed one, and a `?` after a segment makes it optional. The table also holds the names of the fixed
 styles as constants, which the switch of `ReadStyles` uses, so that the names and the sets cannot drift apart.
 `ThemeBinder` holds no list of keys of its own: every check goes through the private `CheckKeys`, which takes the set
-from the table. A key that starts with `x-` is free everywhere and is in no set. The set `CaptionBlock` is the one set
-that is not a place of its own: it is the keys that `ReadBlock` accepts for a caption (wider than those of the caption
-check, which reports `start`, `keep-with-next`, and `keep-space-at-top` first), kept apart from the listed sets so that
-the diagnostics of a caption are those of the lists that came before the table.
+from the table. A key that starts with `x-` is free everywhere and is in no set. The sets are immutable (an
+`ImmutableArray` of keys in each record and in the list `All`, and in the lists of style names and layer kinds), so no
+code can change the accepted vocabulary after the table is built. The set `CaptionBlock` is the one set that is not a
+place of its own: it is the keys that `ReadBlock` accepts for a caption (wider than those of the caption check, which
+reports `start`, `keep-with-next`, and `keep-space-at-top` first, so each of the three is reported once), kept apart
+from the listed sets so that the diagnostics of a caption are those of the lists that came before the table. It is not
+in `All`, so the tests name it as a probed helper and check it by itself.
 
 The diagnostics that the unit reports:
 

@@ -85,11 +85,16 @@ stay at the bottom of a page. There is no hyphenation.
 
 ## Keys
 
-- Text keys, for every style: `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5), `bold`, `italic`.
-- Block keys add `space-before` and `space-after` (0 to 1000), `align` (`left`, `center`, `right`, `justify`),
-  `keep-with-next`, `keep-space-at-top`, `start` (`any`, `next`, `recto`, `verso`), `letter-spacing`,
-  `text-transform` (`none`, `uppercase`, `lowercase`), `font-variant` (`normal`, `small-caps`), and
-  `small-caps-size`.
+- Text keys, for `body`, `h1` to `h6`, `toc-title`, `toc-1` to `toc-6`, and a custom style (`code`, `table`, and
+  `caption` take them too, among keys of their own): `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5),
+  `bold`, `italic`.
+- Block keys, for the same styles except `code`, `table`, and `caption`, add `space-before` and `space-after`
+  (0 to 1000), `align` (`left`, `center`, `right`, `justify`), `keep-with-next`, `keep-space-at-top`, `start`
+  (`any`, `next`, `recto`, `verso`), `letter-spacing`, `text-transform` (`none`, `uppercase`, `lowercase`),
+  `font-variant` (`normal`, `small-caps`), and `small-caps-size`. The styles `toc-1` to `toc-6` add `indent`.
+- `code`, `quote`, `list`, `rule`, `link`, `inline-code`, `figure`, `table`, and `caption` have key sets of their own
+  and do not take these two sets as they are: a key that a style lacks is an unknown key (`PM0013`), so follow the
+  card of the style (the links below the table name it).
 - `letter-spacing` is a number of points or a length such as `0.08em`, from -5 to 50 points; a percentage is an
   error. `small-caps-size` is 50% to 100% (or 0.5em to 1em), default 80%.
 - A color is `#RRGGBB` or `$name` from the palette, see [[theme]].

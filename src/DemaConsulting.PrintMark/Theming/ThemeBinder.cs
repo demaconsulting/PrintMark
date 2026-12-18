@@ -1295,7 +1295,7 @@ internal sealed class ThemeBinder
                     theme = theme with { Figure = ReadFigure(map, theme.Figure) };
                     break;
                 default:
-                    var index = Array.IndexOf(ThemeKeys.HeadingNames, entry.Key);
+                    var index = ThemeKeys.HeadingNames.IndexOf(entry.Key);
                     if (index >= 0)
                     {
                         headings[index] = ReadBlock(map, headings[index], entry.Key);

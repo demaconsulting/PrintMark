@@ -330,7 +330,8 @@ throws an `UnauthorizedAccessException`, and a file that cannot be written throw
 ## Help Cards
 
 The library embeds the same help cards that `printmark help` prints, so an editor, an agent, or your own tool can serve
-them. Every key of a theme is documented in the `theme` cards, each with an example that compiles. The static class
+them. Every key of a theme is documented in the `theme` cards, each with a working example (most compile; the ones that
+need font or picture files, or that exclude each other, are checked by binding them as a theme). The static class
 `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) exposes them:
 
 | Member | Meaning |

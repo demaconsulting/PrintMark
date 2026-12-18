@@ -10,6 +10,7 @@ see-also:
   - project/parts
   - metadata/fields
   - theme/signatories
+  - theme/signatories-details
   - theme/layers
   - pdfa
   - errors/codes
@@ -62,13 +63,14 @@ block. The project [[#project]] shows the part and the signers, [[#theme]] style
 ## The part
 
 The keys are the page keys of [[project/parts]], `title` (default `Signatures`), `groups`, `anchors`,
-`signature-fields`, and `toc`; the heading has the destination `part:<id>`. `groups` names groups of the theme; the
-default groups are:
+`signature-fields`, and `toc`; the heading has the destination `part:<id>`. `groups` names groups of the theme, and
+a group that it names is printed even when it has no signer. Without `groups` the groups of the theme are used,
+and the default groups are:
 
 | Group id | Metadata key | When it has no signer |
 | --- | --- | --- |
 | `authors` | `author` | The text `N/A` |
-| `reviewers` | `reviewer` | Left out |
+| `reviewers` | `reviewer` | Left out (`show-empty: false`) |
 | `approvers` | `approver` | The text `N/A` |
 
 A signer is a text (the name) or a map with `name`, `role`, `company`, and any key that a column or row reads.
@@ -78,7 +80,8 @@ is the `{n}` of the anchors and the fields.
 ## Theme keys
 
 `signatories` in the theme has `title`, `groups`, `columns`, `layout`, `rows`, `line`, `empty-text`, and more; they
-are described in [[theme/signatories]], with the lines, the columns, and the page layer of the same kind. In
+are described in [[theme/signatories]] (the groups, the rows, and the page layer of the same kind) and
+[[theme/signatories-details]] (the columns, the empty text, and the lines). In
 stacked rows
 a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or `{date-line:120pt}`, and
 `{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields.

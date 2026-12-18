@@ -29,20 +29,74 @@ public class PrintMarkHelpThemeKeyTests
 
     /// <summary>
     ///     Test that every key that the theme binder accepts, at every place, is shown by an example theme of a card at that
-    ///     place and is named in an inline code span of the same card.
+    ///     place (a key that the binder accepts only to report a later feature is exempt).
     /// </summary>
     [Fact]
-    public void PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExampleAndExplained()
+    public void PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExample()
     {
         // Arrange: the keys that the binder accepts and the cards of the library
         var cards = LibraryCards();
 
         // Act: compare them
-        var problems = ThemeKeyCoverage.Check(ThemeKeys.All, cards);
+        var problems = ThemeKeyCoverage.CheckShown(ThemeKeys.All, cards);
 
-        // Assert: the check has a real number of keys to look at, and none of them is missing or unexplained
+        // Assert: the check has a real number of keys to look at, and none of them is missing from the examples
         Assert.True(ThemeKeyCoverage.Requirements(ThemeKeys.All).Count > 350);
-        Assert.True(problems.Count == 0, $"{problems.Count} keys are not documented:\n{string.Join("\n", problems)}");
+        Assert.True(problems.Count == 0, $"{problems.Count} keys are not shown by an example:\n{string.Join("\n", problems)}");
+    }
+
+    /// <summary>
+    ///     Test that every key that the theme binder accepts, at every place, is named in an inline code span of the text of
+    ///     the card whose example shows it (and a key that no example can show, a later feature, in the text of some card).
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsExplainedInTheCardThatShowsIt()
+    {
+        // Arrange: the cards of the library
+        var cards = LibraryCards();
+
+        // Act
+        var problems = ThemeKeyCoverage.CheckExplained(ThemeKeys.All, cards);
+
+        // Assert: every key is explained
+        Assert.True(problems.Count == 0, $"{problems.Count} keys are not explained:\n{string.Join("\n", problems)}");
+    }
+
+    /// <summary>
+    ///     Test the later-feature keys: <c>content.columns</c> is accepted only to report that a later release will honor
+    ///     it, so no example can show it and still load without a problem, but the cards must name it in their text. The
+    ///     real cards pass both checks, a card set that does not name the key fails the explanation check (and only that
+    ///     one), and a set that is not marked as a later feature needs the example.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_ThemeKeys_LaterFeatureKeyNeedsNoExampleButIsNamedInTheText()
+    {
+        // Arrange: the content set with its later-feature key, the cards, the cards without the explanations of the key,
+        // and the same set without the mark
+        var cards = LibraryCards();
+        var unexplained = cards.Select(card => card with { Body = ThemeKeyCoverage.RemoveExplanations(card.Body, "columns") }).ToList();
+        var unmarked = ThemeKeys.Content with { Ignored = default };
+
+        // Act
+        var shown = ThemeKeyCoverage.CheckShown([ThemeKeys.Content], cards);
+        var explained = ThemeKeyCoverage.CheckExplained([ThemeKeys.Content], cards);
+        var unexplainedProblems = ThemeKeyCoverage.Check([ThemeKeys.Content], unexplained);
+        var unmarkedProblems = ThemeKeyCoverage.CheckShown([unmarked], cards);
+
+        // Assert: the key is a later feature, is not shown, yet the cards are complete for it
+        Assert.True(ThemeKeys.Content.IsIgnored("columns"));
+        Assert.Empty(shown);
+        Assert.Empty(explained);
+
+        // Assert: without the text the key is reported as not named in any card, and as nothing else
+        var problem = Assert.Single(unexplainedProblems);
+        Assert.Contains("content.columns", problem, StringComparison.Ordinal);
+        Assert.Contains("any card", problem, StringComparison.Ordinal);
+
+        // Assert: a key that is not marked as a later feature must be shown by an example, and no card shows this one
+        var unmarkedProblem = Assert.Single(unmarkedProblems);
+        Assert.Contains("content.columns", unmarkedProblem, StringComparison.Ordinal);
+        Assert.Contains("no example theme shows", unmarkedProblem, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -134,7 +188,7 @@ public class PrintMarkHelpThemeKeyTests
         // Assert: the misspelled key is the only problem of the first table, and every key of the second is a problem
         var keyProblem = Assert.Single(keyProblems);
         Assert.Contains("typography.zz-kerning", keyProblem, StringComparison.Ordinal);
-        Assert.Equal(misplaced.Keys.Count, placeProblems.Count);
+        Assert.Equal(misplaced.Keys.Length, placeProblems.Count);
         Assert.All(placeProblems, p => Assert.Contains("zz-typography", p, StringComparison.Ordinal));
     }
 

@@ -1,6 +1,6 @@
 ---
 title: Code blocks style
-summary: Code block fonts, colors, and line numbers.
+summary: Code block fonts, colors, and caption numbers.
 aliases:
   - code-highlighting
   - syntax-colors
@@ -17,7 +17,7 @@ examples:
     kind: source
     language: yaml
     save-as: code.theme.yaml
-    description: A light code block with numbered lines, a highlight color, and a color for each kind of token.
+    description: A light code block theme with a numbered caption label, a highlight color, a line number color, and a color for each kind of token.
     content: |
       printmark-theme: 1
       styles:
@@ -62,11 +62,11 @@ examples:
     kind: source
     language: markdown
     save-as: sample.markdown
-    description: A document with a captioned listing that has a highlighted line, and a YAML block.
+    description: A document with a captioned listing that has numbered lines and a highlighted line, and a YAML block.
     content: |
       # Code Sample
 
-      ```csharp {caption="Count trees" highlight="2"}
+      ```csharp {caption="Count trees" highlight="2" line-numbers}
       var trees = 12; // a count
       var name = "apple";
       return trees;
@@ -87,8 +87,11 @@ The `code` style under `styles` controls every code block; how to write a fence 
 - `background`: the panel behind the block, a color or `none`; `padding`: 0 to 100 points inside the panel.
 - `space-before` and `space-after`: 0 to 1000 points.
 - `highlight`: the color behind the lines of a fence option `highlight`.
-- `number`: `true` numbers the lines of every block, and `line-number-color` colors the numbers.
-- `label`: the caption label of a block with a `caption`, default `Listing {n}: `.
+- `line-number-color`: the color of the line numbers, default `#5F6672`. The lines are numbered by the fence option
+  `line-numbers` (see [[markdown/code]]), not by the theme.
+- `number`: whether a block with a `caption` takes a number in that caption, default `true` (`Listing 1: Count trees`);
+  with `false` the caption shows only its text. It does not number the lines.
+- `label`: the caption label of a numbered caption, with `{n}` for the number, default `Listing {n}: `.
 - `tokens`: the colors of the highlighted text, one key for each kind of token.
 
 ## Token colors

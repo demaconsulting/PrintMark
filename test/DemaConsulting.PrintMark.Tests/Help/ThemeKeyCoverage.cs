@@ -126,7 +126,7 @@ internal static partial class ThemeKeyCoverage
     }
 
     /// <summary>
-    ///     Checks the cards against the sets of keys.
+    ///     Checks the cards against the sets of keys: every key must be shown and explained.
     /// </summary>
     /// <param name="sets">The sets of the table of keys.</param>
     /// <param name="cards">The cards.</param>
@@ -134,22 +134,60 @@ internal static partial class ThemeKeyCoverage
     ///     The problems, one for each key that no example shows at its place, or that the card showing it does not explain;
     ///     empty when every key is shown and explained.
     /// </returns>
-    public static List<string> Check(IEnumerable<ThemeKeySet> sets, IReadOnlyList<CardText> cards)
+    public static List<string> Check(IEnumerable<ThemeKeySet> sets, IReadOnlyList<CardText> cards) =>
+        [.. Analyze(sets, cards).SelectMany(finding => new[] { finding.ShownProblem, finding.ExplainedProblem }.OfType<string>())];
+
+    /// <summary>
+    ///     Checks that every key is shown at its place by an example theme of some card. A key that the binder accepts only
+    ///     to report that it belongs to a later release cannot be in an example that loads without a problem, so it is
+    ///     exempt from this check (the explanation check still names it).
+    /// </summary>
+    /// <param name="sets">The sets of the table of keys.</param>
+    /// <param name="cards">The cards.</param>
+    /// <returns>The problems, one for each key that no example shows at its place; empty when every key is shown.</returns>
+    public static List<string> CheckShown(IEnumerable<ThemeKeySet> sets, IReadOnlyList<CardText> cards) =>
+        [.. Analyze(sets, cards).Select(finding => finding.ShownProblem).OfType<string>()];
+
+    /// <summary>
+    ///     Checks that every key is explained: named in an inline code span of the text of the card that shows it, or, for a
+    ///     key that no example can show because the binder only reports it as a later feature, of the text of any card. A key
+    ///     that no example shows is reported by <see cref="CheckShown"/> only.
+    /// </summary>
+    /// <param name="sets">The sets of the table of keys.</param>
+    /// <param name="cards">The cards.</param>
+    /// <returns>The problems, one for each key that is shown but not explained; empty when every key is explained.</returns>
+    public static List<string> CheckExplained(IEnumerable<ThemeKeySet> sets, IReadOnlyList<CardText> cards) =>
+        [.. Analyze(sets, cards).Select(finding => finding.ExplainedProblem).OfType<string>()];
+
+    /// <summary>
+    ///     What the check found about one key: the problem that no example shows it, and the problem that no text explains it.
+    /// </summary>
+    /// <param name="ShownProblem">The problem of a key that no example shows at its place, or <see langword="null"/>.</param>
+    /// <param name="ExplainedProblem">The problem of a key that no text explains, or <see langword="null"/>.</param>
+    private sealed record Finding(string? ShownProblem, string? ExplainedProblem);
+
+    /// <summary>
+    ///     Reads what every card shows and explains and judges every key of the sets.
+    /// </summary>
+    /// <param name="sets">The sets of the table of keys.</param>
+    /// <param name="cards">The cards.</param>
+    /// <returns>One finding for each requirement.</returns>
+    private static List<Finding> Analyze(IEnumerable<ThemeKeySet> sets, IReadOnlyList<CardText> cards)
     {
         // Read what every card shows, once
         var shown = cards.ToDictionary(card => card, card => ShownKeys(card.Examples));
         var spans = cards.ToDictionary(card => card, card => ExplainedKeys(card.Body));
-        var problems = new List<string>();
+        var findings = new List<Finding>();
         foreach (var requirement in Requirements(sets))
         {
             var places = PlaceExpression(requirement.Set.Path);
 
             // Ignored keys are only reported by the binder (a later feature) and cannot be in a working example
-            var mustBeShown = requirement.Set.Ignored?.Contains(requirement.Key) != true;
+            var mustBeShown = !requirement.Set.IsIgnored(requirement.Key);
             var showing = cards.Where(card => shown[card].Any(s => Matches(requirement, places, s))).ToList();
             if (mustBeShown && showing.Count == 0)
             {
-                problems.Add($"{requirement.Label}: no example theme shows the key at this place");
+                findings.Add(new Finding($"{requirement.Label}: no example theme shows the key at this place", null));
                 continue;
             }
 
@@ -157,11 +195,11 @@ internal static partial class ThemeKeyCoverage
             if (explaining.Count == 0)
             {
                 var where = mustBeShown ? string.Join(", ", showing.Select(card => card.Id)) : "any card";
-                problems.Add($"{requirement.Label}: not named in an inline code span of {where}");
+                findings.Add(new Finding(null, $"{requirement.Label}: not named in an inline code span of {where}"));
             }
         }
 
-        return problems;
+        return findings;
     }
 
     /// <summary>

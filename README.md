@@ -214,7 +214,9 @@ Console.WriteLine(catalog.Render(catalog.Find("project")!));
 HelpCatalog markdown = catalog.Filter([HelpTags.Markdown], [HelpTags.Hosting]);
 ```
 
-Every key of a theme is documented in the cards, each with an example that compiles. An agent that has only the tool
+Every key of a theme is documented in the cards, each with a working example: most examples compile, and the ones that
+need font or picture files, or that exclude each other (the line connector of the contents page), are checked by
+binding them as a theme. An agent that has only the tool
 finds the right card with `printmark help --all` (every card), `printmark help --tag theme` (the cards with a tag),
 `printmark help --search "header footer"` (a search by words), and `printmark help theme/header-footer --examples`
 (the examples of a card); a local tool is run as `dotnet printmark help ...`.

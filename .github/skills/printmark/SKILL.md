@@ -13,7 +13,8 @@ and the styles of text, tables, headings, and the table of contents.
 
 This skill covers how to find and run the tool and how to work on a document. It does not repeat
 the format reference: the tool's own help is the reference, always matches the installed version,
-and lists every key with a compiled example. Look the details up there instead of relying on
+and lists every key with a working example (most compile; the others are checked by binding). Look the details up
+there instead of relying on
 memory or on this skill.
 
 ## Prerequisites
@@ -93,8 +94,10 @@ examples before writing a key.
 | Hard limits, and file access | `limits`, `files` |
 | Every command-line option | `command-line` |
 
-Every key of a theme is documented in the cards under `theme`, each with an example that compiles
-(`help <card> --examples`).
+Every key of a theme is documented in the cards under `theme`, each with a working example
+(`help <card> --examples`). Most examples compile as they are. A few are snippets that need files that a card cannot
+carry (font files, pictures) or that exclude each other (the line connector of the contents page); they are checked
+by binding them as a theme and are meant to be adapted, not compiled alone.
 
 ## Workflow
 

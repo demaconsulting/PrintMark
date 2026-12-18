@@ -75,8 +75,16 @@ lower theme defines keeps the keys that you leave out; `none` as the value remov
 
 ## Inline code
 
-`inline-code` has `font` (the `code` family by default), `size` (points), `scale` (0.3 to 3, a multiple of the
-surrounding size), `color`, and `background` (a panel, or `none`). Give `size` or `scale`, not both: the snippet
+`inline-code` has `font`, `size`, `scale`, `color`, and `background`:
+
+- `font`: the family; the default is the family of the `code` style, Liberation Mono.
+- `size`: an absolute size, 1 to 400 points, that does not follow the surrounding text. Unset unless you give it.
+- `scale`: a multiple of the surrounding size, 0.3 to 3, default `0.9`.
+- `color`: the default is the color of the surrounding text.
+- `background`: a color for a panel behind the text, or `none`. The default is no panel of its own.
+
+Give `size` or `scale`, not both: both in one map is a `PM0012` error at the `scale`, and neither value is
+applied (the previous value stays). A value out of its range is also `PM0012` and is not applied. The snippet
 [[#scaled]] uses `scale`.
 
 ## Links

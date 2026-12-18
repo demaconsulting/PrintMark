@@ -18,6 +18,7 @@ children:
   - tables
   - toc
   - signatories
+  - signatories-details
 see-also:
   - project/schema
   - metadata/fields
@@ -78,7 +79,7 @@ The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys a
 
 `extends` is `default` or a path relative to the theme file; a cycle or a chain deeper than {{maxExtendsDepth}} is
 `PM0020`. Maps merge by key, and a scalar, a list, or `none` replaces the lower value; the `layers` of a page
-template merge by `id`. The order of the layers is in [[project/schema]]; a host can give a theme as text.
+template merge by `id`. The order of the layers is in [[project/schema]].
 
 ## Values
 
@@ -90,4 +91,4 @@ template merge by `id`. The order of the layers is in [[project/schema]]; a host
 
 ## Diagnostics
 
-A wrong value is a `PM0012` error that names the key and the range; see [[errors/codes]].
+A wrong value is a `PM0012` error that names the key; see [[errors/codes]].

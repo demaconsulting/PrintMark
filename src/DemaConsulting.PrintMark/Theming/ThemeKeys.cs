@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace DemaConsulting.PrintMark.Theming;
 
 /// <summary>
@@ -27,14 +29,25 @@ namespace DemaConsulting.PrintMark.Theming;
 ///     The <c>kind</c> of the layer that a place in a page layer needs (a place inside a layer carries the kind of the layer
 ///     that holds it); <see langword="null"/> for a place outside the layers or one that every kind has.
 /// </param>
-/// <param name="Ignored">The accepted keys that the binder only reports as a feature of a later release (their value is ignored).</param>
+/// <param name="Ignored">
+///     The accepted keys that the binder only reports as a feature of a later release (their value is ignored); the
+///     default value means none.
+/// </param>
 /// <param name="Open">Whether any other key is accepted too (the open set of custom style names), so that no key is unknown here.</param>
 internal sealed record ThemeKeySet(
     string Path,
-    IReadOnlyList<string> Keys,
+    ImmutableArray<string> Keys,
     string? Kind = null,
-    IReadOnlyList<string>? Ignored = null,
-    bool Open = false);
+    ImmutableArray<string> Ignored = default,
+    bool Open = false)
+{
+    /// <summary>
+    ///     Gets a value that tells whether a key is accepted only to report that it belongs to a later release.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="true"/> when the key is one of <see cref="Ignored"/>.</returns>
+    public bool IsIgnored(string key) => !Ignored.IsDefaultOrEmpty && Ignored.Contains(key);
+}
 
 /// <summary>
 ///     The table of the keys that a theme file accepts, by place: the single list that <see cref="ThemeBinder"/> checks
@@ -122,17 +135,17 @@ internal static class ThemeKeys
     /// <summary>
     ///     The names of the six heading styles, in level order.
     /// </summary>
-    public static readonly string[] HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
+    public static readonly ImmutableArray<string> HeadingNames = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
     /// <summary>
     ///     The names of the table-of-contents styles: the title and one for each of the six levels.
     /// </summary>
-    public static readonly string[] TocStyleNames = [StyleTocTitle, "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6"];
+    public static readonly ImmutableArray<string> TocStyleNames = [StyleTocTitle, "toc-1", "toc-2", "toc-3", "toc-4", "toc-5", "toc-6"];
 
     /// <summary>
     ///     The kinds of layers that a page template may have.
     /// </summary>
-    public static readonly string[] LayerKinds = ["rect", "image", "text", "rule", "watermark", "signatories"];
+    public static readonly ImmutableArray<string> LayerKinds = ["rect", "image", "text", "rule", "watermark", "signatories"];
 
     /// <summary>
     ///     The place of the <c>styles</c> section: at the root of the theme or inside a page template.
@@ -157,18 +170,18 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of a text style: font, size, color, line height, bold, and italic.
     /// </summary>
-    private static readonly string[] TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
+    private static readonly ImmutableArray<string> TextKeys = ["font", "size", "color", "line-height", "bold", "italic"];
 
     /// <summary>
     ///     The keys of a block style: the text keys plus spacing, alignment, page-start, and letter keys.
     /// </summary>
-    private static readonly string[] BlockKeys =
+    private static readonly ImmutableArray<string> BlockKeys =
         [.. TextKeys, "space-before", "space-after", "align", "keep-with-next", "start", "letter-spacing", "text-transform", "font-variant", "small-caps-size", "keep-space-at-top"];
 
     /// <summary>
     ///     The keys that every kind of layer has.
     /// </summary>
-    private static readonly string[] LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
+    private static readonly ImmutableArray<string> LayerCommonKeys = ["id", "kind", "box", "z", "on", "when", "enabled", "opacity"];
 
     /// <summary>
     ///     The keys of the root of a theme file.
@@ -323,7 +336,8 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys that the block reader accepts for a caption, which is wider than <see cref="Caption"/> (the caption
     ///     check reports the three keys that a caption never uses before the block reader sees them). It is the same place
-    ///     as <see cref="Caption"/> and so not part of <see cref="All"/>.
+    ///     as <see cref="Caption"/> and so not part of <see cref="All"/>; the tests probe it by name as the second check
+    ///     that the binder makes of a caption.
     /// </summary>
     internal static readonly ThemeKeySet CaptionBlock = Block with { Path = Caption.Path, Keys = [.. BlockKeys, "label-bold"] };
 
@@ -532,7 +546,7 @@ internal static class ThemeKeys
     /// <summary>
     ///     Every set of the table, one for each place that the binder checks the keys of.
     /// </summary>
-    public static readonly IReadOnlyList<ThemeKeySet> All =
+    public static readonly ImmutableArray<ThemeKeySet> All =
     [
         Root, Fonts, Typography, HeadingNumbers, Navigation, Bookmarks, Toc, TocLeader, TocConnector,
         Signatories, EmptyText, EmptyTextInset, SignatoryGroup, Columns, SignatoryLine, Anchors, SignatureFields, Revisions,

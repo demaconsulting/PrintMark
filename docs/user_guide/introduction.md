@@ -173,8 +173,8 @@ passes. It is the quickest way to prove that the installed tool works on a machi
 
 ## Working with an AI Agent
 
-An AI agent can write and fix PrintMark documents from the built-in help alone, because the cards hold every key with an
-example that compiles. The agent reads them with the installed tool: `dotnet printmark help` when PrintMark is a local
+An AI agent can write and fix PrintMark documents from the built-in help alone, because the cards hold every key with a
+working example. The agent reads them with the installed tool: `dotnet printmark help` when PrintMark is a local
 tool (after `dotnet tool restore`), or `printmark help` when it is a global tool. These commands find the card for a
 task:
 
@@ -186,11 +186,12 @@ printmark help theme/header-footer --examples
 ```
 
 `--all` lists every card, `--tag` lists the cards with a tag, `--search` finds a card by words, and `--examples` prints
-the compiled examples of a card. Every key of a theme is documented in the `theme` cards. The repository of PrintMark
-holds an agent skill, `.github/skills/printmark/SKILL.md`, that teaches an agent how to detect the tool, find the right
-card, compile with `--strict`, and fix a diagnostic. To use it in another repository, copy the folder
-`.github/skills/printmark/` into the skills folder of that repository; the skill points to the help instead of
-repeating it, so it stays correct as the tool changes.
+the examples of a card. Every key of a theme is documented in the `theme` cards, and most of the examples compile; the
+ones that need font or picture files, or that exclude each other, are checked by binding them as a theme. The repository
+of PrintMark holds an agent skill, `.github/skills/printmark/SKILL.md`, that teaches an agent how to detect the tool,
+find the right card, compile with `--strict`, and fix a diagnostic. To use it in another repository, copy the folder
+`.github/skills/printmark/` into the skills folder of that repository; the skill points to the help instead of repeating
+it, so it stays correct as the tool changes.
 
 # Continuous Compliance
 

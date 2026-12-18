@@ -1,12 +1,13 @@
 ---
 title: Signatory styles
-summary: Signatory groups, columns, rows, and lines.
+summary: Signatory groups, rows, and layers.
 aliases:
   - signatory-style
 tags:
   - design
   - theme
 see-also:
+  - theme/signatories-details
   - signatures
   - theme/layers
   - theme/tables
@@ -16,7 +17,7 @@ examples:
     kind: source
     language: yaml
     save-as: signing.theme.yaml
-    description: A stacked layout with its own groups, rows, and lines, and two signatories layers on the cover.
+    description: A stacked layout with its own groups, rows, and spacing, and two signatories layers on the cover.
     content: |
       printmark-theme: 1
       styles:
@@ -36,7 +37,6 @@ examples:
         row-style: sig-row
         signer-gap: 16
         row-gap: 4
-        line: {color: "#4B5563", width: 0.75, inset: 0, bottom-gap: 2, style: rule, length: 160, drop: 2}
       page-templates:
         cover:
           layers:
@@ -57,25 +57,6 @@ examples:
               layout: stacked
               groups: [approvers]
               rows: ["{signature-line:30ch}", "{name}"]
-  - name: table-layout
-    kind: snippet
-    language: yaml
-    save-as: table.theme.yaml
-    description: The keys of the table layout, with column headers, a row height, and the empty text.
-    content: |
-      printmark-theme: 1
-      styles:
-        sig-empty: {italic: true}
-      signatories:
-        layout: table
-        columns:
-          - {field: name, header: Signer, width: 3, align: left}
-          - {field: role, header: Role, width: 2, align: center}
-          - {field: signature, header: Signature, width: 4, align: right}
-          - {field: date, header: Date, width: 2}
-        column-headers: true
-        row-height: 40
-        empty-text: {align: center, inset: {left: 6, right: 6}, columns: [name, date]}
   - name: project
     kind: source
     language: yaml
@@ -105,36 +86,53 @@ examples:
 ---
 The `signatories` key of a theme styles the signatory part and the signatories layers; what the part
 holds and the DocuSign `anchors` and `signature-fields` are in [[signatures]]. The theme [[#theme]]
-is applied by [[#project]] to [[#plan]]; [[#table-layout]] shows the other layout.
+is applied by [[#project]] to [[#plan]]. The columns, the row height, the empty text, and the
+signing line are in [[theme/signatories-details]].
 
 ## Keys of the part
 
-- `title`, `groups`, `layout` (`table` or `stacked`), and `repeat-headings` (`true` repeats a group
-  heading when a group continues on the next page).
-- `groups`: entries with `id`, `key` (the metadata key, default the `id`), `heading`, `empty` (the text
-  for no signer, default `N/A`), and `show-empty` (`false` leaves an empty group out).
-- `group-heading-style` and `empty-style`: names of styles under `styles`.
-- `line`: the line to sign on, with `color`, `width` (0.1 to 20), `inset`, `bottom-gap`, `style`
-  (`rule` or `underscore`), `length`, and `drop` (0 to 20).
+- `title`: the heading of a `signatories` part that gives none, default `Signatures`.
+- `layout`: `table` (default) or `stacked`.
+- `repeat-headings`: `true` (default) repeats a group heading when a group continues on the next page.
+- `group-heading-style` (default `h3`), `empty-style` (default `body`), and `row-style` (default `body`): names of
+  styles under `styles`.
+- `groups`: entries with `id` (required, once each), `key` (the metadata key, default the `id`), `heading` (default
+  the `id` with a capital first letter), `empty` (the text for no signer, default `N/A`), and `show-empty` (default
+  `true`). The built-in groups are `authors`, `reviewers` (`show-empty: false`), and `approvers`.
 
-## Table layout
+## Empty groups
 
-`columns` entries have `field` (required), `header`, `width` (a weight), and `align`; the same keys
-serve the revision history, see [[revisions]]. `column-headers` shows the header row and
-`row-height` (1 to 400, default 34) sets the height of a signer row. `empty-text` has `align`,
-`inset` (a length or `{left, right}`), and `columns`, the first and the last field that the text spans.
+`show-empty: false` leaves a group out when it has no signer, but only when the groups are chosen by the theme.
+A part of the project (see [[project/parts]]) or a layer that names its `groups` prints every group that it
+names, even an empty one, whatever the `show-empty` of the group says.
 
 ## Stacked layout
 
-`rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`,
-`{name}`. `row-style` names the style of the rows, `signer-gap` the distance between signers, and
-`row-gap` the one between rows.
+`rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`, `{name}`;
+the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. Two numbers space the blocks, each an
+absolute length (a plain number is points; `%` and `em` are errors):
+
+- `signer-gap`: 0 to 200 points, default 14: the distance between signers.
+- `row-gap`: 0 to 200 points, default 0: the distance between rows of one signer.
 
 ## Signatories layer
 
-A layer of the kind `signatories` (see [[theme/layers]]) draws the signers in a box. Its keys are
-`groups` and `columns` (lists of ids and field names), `title`, `title-style`, `anchors` (`true` or
-`false`), `padding`, `border` (`{color, width}`), `layout`, and `rows`. It writes no signature fields.
+A layer of the kind `signatories` (see [[theme/layers]]) draws the signers in a box. Besides the keys
+that every layer has, it takes the settings below; everything else (the columns, the row height, the
+lines, the empty text, the spacing, and the styles of headings and rows) comes from the `signatories`
+section of the theme, which a layer cannot change. It writes no signature fields.
+
+- `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
+  theme, with `show-empty`.
+- `columns`: a list of field names for the table layout. A name that the theme lists keeps its header, weight, and
+  alignment; any other name gets a capitalized header, weight 1, and `left`.
+- `title` and `title-style`: a text above the groups (character classes allowed) and the name of its style; the
+  default style is that of the group headings.
+- `anchors`: `true` or `false`; by default the `anchors` setting of the theme (on).
+- `padding`: one, two, or four lengths, each 0 to 1000 points, default 0.
+- `border`: `{color, width}` or `none`; there is no border by default. In a map the `color` defaults to `#808080` and
+  the `width` (0 to 100 points) to 0.75.
+- `layout` and `rows`: as in the part, and by default those of the theme.
 
 ## Diagnostics
 

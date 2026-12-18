@@ -11,6 +11,8 @@ package PrintMarkLibrary_ThemeBinder {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryOptionChecks.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme-binder.md");

@@ -15,6 +15,7 @@ needs-review:
   - "docs/user_guide/**/*.md"    # User guide documentation
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
   - "src/**/Help/**"              # Built-in help cards of the library and the tool
+  - ".github/skills/printmark/SKILL.md"  # Agent skill that points to the help (reviewed with PrintMarkHelp)
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"           # Exclude npm dependencies
@@ -202,6 +203,7 @@ reviews:
       - "docs/verification/print-mark-library/print-mark-help.md"                     # unit verification
       - "src/DemaConsulting.PrintMark/Help/**"                                        # unit source (code, help cards)
       - "test/DemaConsulting.PrintMark.Tests/Help/**/*.cs"                            # unit tests
+      - ".github/skills/printmark/SKILL.md"                                           # agent skill (points to the help)
 
   # PrintMarkLibrary-Project Review (one per subsystem)
   - id: PrintMarkLibrary-Project
@@ -426,6 +428,8 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs"                           # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs"               # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs"       # unit tests (original vocabulary)
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs"            # unit test data (from 9650de7)
       - "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/SignatoryOptionChecks.cs"        # unit test support
       - "test/DemaConsulting.PrintMark.Tests/Navigation/ThemeNavigationTests.cs"      # unit tests

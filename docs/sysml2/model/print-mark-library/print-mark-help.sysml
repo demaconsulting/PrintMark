@@ -39,6 +39,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/tables.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/toc.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/theme/signatories.md",
+                "src/DemaConsulting.PrintMark/Help/Cards/theme/signatories-details.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/signatures.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/revisions.md",
                 "src/DemaConsulting.PrintMark/Help/Cards/attachments.md",
@@ -53,6 +54,7 @@ package PrintMarkLibrary_PrintMarkHelp {
                 "test/DemaConsulting.PrintMark.Tests/Help/PrintMarkHelpDiagnosticsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Help/PrintMarkHelpExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Help/PrintMarkHelpThemeKeyTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Help/PrintMarkHelpThemeFactTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Help/ThemeKeyCoverage.cs",
                 "test/DemaConsulting.PrintMark.Tests/Help/NoCommandLineTextRule.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs");
