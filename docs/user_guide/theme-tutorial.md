@@ -200,8 +200,8 @@ page-templates:
 
 The cover inherits the size of `default`, so it is A4 as well, and it has no header or footer:
 
-![A cover page with a green band across the top, the title Orchard Notes and its subtitle near the middle, a short
-green rule, and the version, the date, and the owner below](tutorial-06-cover.png){width=60%}
+![The upper part of a cover page with a green band across the top, the title Orchard Notes and its subtitle, a short
+green rule, and the version, the date, and the owner below](tutorial-06-cover.png){width=70%}
 
 See *Page Templates and Numbering*, the sections on layers and on covers.
 

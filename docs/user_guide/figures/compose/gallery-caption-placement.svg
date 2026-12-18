@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="890"
-     viewBox="0 0 1040 890">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1490" height="560"
+     viewBox="0 0 1490 560">
   <title>The place of the caption of a table and of a figure</title>
-  <rect width="1040" height="890" fill="#FFFFFF"/>
-  <text x="24" y="28" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">table: {caption: above}   figure: {caption: below}</text>
-  <image href="gallery-captions-default.png" x="24" y="40" width="992" height="392"/>
-  <text x="24" y="462" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">table: {caption: below}   figure: {caption: above}</text>
-  <image href="gallery-captions-swapped.png" x="24" y="474" width="992" height="392"/>
+  <rect width="1490" height="560" fill="#FFFFFF"/>
+  <text x="24" y="28" font-family="Liberation Mono" font-size="22" font-weight="bold" fill="#1B4F72">table: {caption: above}  figure: {caption: below}</text>
+  <image href="gallery-captions-default.png" x="24" y="38" width="701" height="499"/>
+  <text x="765" y="28" font-family="Liberation Mono" font-size="22" font-weight="bold" fill="#1B4F72">table: {caption: below}  figure: {caption: above}</text>
+  <image href="gallery-captions-swapped.png" x="765" y="38" width="701" height="499"/>
 </svg>

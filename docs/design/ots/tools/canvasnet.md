@@ -35,12 +35,16 @@ images, and exits, with no initialization or disposal.
 #### The Figures of the User Guide
 
 The user guide shows what a theme produces: the theme tutorial, the settings galleries in the theme chapters, and the
-page anatomy are pictures of pages. Each picture comes from a small example project in `docs/user_guide/figures/`. The
+page anatomy are pictures of pages. Each picture comes from a small example project in `docs/user_guide/figures/`: the
+manifest `figures.psd1` lists the figures, `tutorial/` and `gallery/` hold the example projects with their themes and
+Markdown text, and `compose/` holds the SVG composites that arrange the pages. The
 script `build-figures.ps1` compiles each project with `printmark --strict`, renders one page of the PDF file to a PNG
 image with `dotnet canvasnet render` (`--crop`, `--pad`, `--strict`), draws the composite figures (an SVG picture that
 embeds several of those images, with labels) with the same tool, and writes the images to the folder
-`docs/user_guide/generated/figures/`. The user guide project finds them through its `resource-path`, and PrintMark
-embeds each one as a figure with a caption and alternative text.
+`docs/user_guide/generated/figures/`, which is a build output like every `generated/` folder. The user guide project
+finds them through its `resource-path`, and PrintMark embeds each one as a figure with a caption and alternative text.
+The page anatomy and layer anatomy diagrams of the Page Templates chapter are not generated: they are the maintained
+SVG schematics `docs/images/page-anatomy.svg` and `docs/images/layers-anatomy.svg`, which PrintMark draws itself.
 
 The figures are generated in the build-docs job, right before the user guide is compiled, and are never committed. The
 reasons are:

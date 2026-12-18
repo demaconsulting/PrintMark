@@ -2,8 +2,8 @@
 # CanvasNet OTS Software Requirements
 #
 # Requirements for the CanvasNet command-line tool, which draws the diagrams and pictures of the documentation at
-# authoring time (for example the README banner). The CanvasNet runtime library that PrintMark ships is a Shared
-# Package with requirements of its own.
+# authoring time (for example the README banner) and the figures of the user guide in the document build. The
+# CanvasNet runtime library that PrintMark ships is a Shared Package with requirements of its own.
 
 sections:
   - title: OTS Software Requirements
@@ -24,6 +24,27 @@ sections:
               - CanvasNetTool_RenderMermaid
               - CanvasNetTool_RenderSvg
               - CanvasNetTool_RenderPng
+
+          - id: PrintMark-OTS-CanvasNet-RenderPdf
+            title: >-
+              CanvasNet shall render one selected page of a PDF file to a PNG image, and shall crop the rendered image
+              to a rectangle and pad it with a frame of a chosen color.
+            justification: |
+              The figures of the user guide are pages that PrintMark compiles from small example projects. The figure
+              build (docs/user_guide/figures/build-figures.ps1) turns each page into a picture with 'canvasnet render
+              <file>.pdf --page N --dpi D', cuts out the part that the figure shows with '--crop', and frames it with
+              '--pad' and '--pad-color'. Composite figures are SVG pictures that embed those PNG images and are drawn
+              by the SVG rendering that the Render requirement covers. A renderer that picked the wrong page, ignored
+              the crop, or lost the frame would leave the figures of the guide wrong. The script stops on any non-zero
+              exit code of the tool, which is how a page that does not exist fails the build; that failure exit is
+              documented by the vendor and is not a scenario of the self-validation. The tool's self-validation runs
+              in the build-docs job before the figures are made and records the PDF page, crop, and pad scenarios as
+              OTS evidence.
+            tags: [ots]
+            tests:
+              - CanvasNetTool_PdfMinimal
+              - CanvasNetTool_CropResize
+              - CanvasNetTool_RotateFlipPad
 
           - id: PrintMark-OTS-CanvasNet-Compare
             title: >-

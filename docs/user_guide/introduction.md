@@ -65,9 +65,10 @@ Read *Getting Started* first. The remaining chapters are references that you can
 | *Library Usage* | Call PrintMark from C# |
 | *Diagnostics* | Look up a code that PrintMark reported |
 
-The pictures of the *Theme Tutorial* and of the theme chapters are made by the documentation build, not drawn by hand:
-each one is a page of a small example project in `docs/user_guide/figures/` that the same PrintMark, which builds this
-guide, compiles first, so a picture always shows what that version of PrintMark does.
+The pictures of the *Theme Tutorial* and of the settings galleries in the theme chapters are made by the documentation
+build, not drawn by hand: each one is a page of a small example project in `docs/user_guide/figures/` that the same
+PrintMark, which builds this guide, compiles first, so a picture always shows what that version of PrintMark does. The
+page and layer anatomy diagrams of *Page Templates and Numbering* are the exception: they are maintained SVG schematics.
 
 The tool and the library also carry this knowledge as built-in help cards, which people and AI agents can read without
 this guide: `printmark help` lists the topics (`project`, `metadata`, `markdown`, `theme`, `errors`, and more), and

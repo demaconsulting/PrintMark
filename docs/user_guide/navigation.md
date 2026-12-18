@@ -139,8 +139,10 @@ navigation:
 
 A connector draws a mark before the number of the entries of some levels, for example a corner that shows how an entry
 hangs below its parent. Its `style` is `glyph` (the default) or `line`. The `color` is a color or a `$palette` name and
-is the text color of the entry when it is not written; `levels` is a list of levels from 1 to 6, one level, or `all`,
-and is the levels 2 to 6 when it is not written. The connector applies to the table of contents only, not to the lists.
+colors the connector mark (the glyph, or the hairlines) and is the color of the entry text when it is not written; the
+number and the title of the entry keep the color of their `toc-N` style. `levels` is a list of levels from 1 to 6, one
+level, or `all`, and is the levels 2 to 6 when it is not written. The connector applies to the table of contents only,
+not to the lists.
 
 A connector of the style `glyph` draws one character, and a space, before the number. The `glyph` is required and is one
 printable character (see below); the wrapped lines of a long title start after it. The connector is part of the link of

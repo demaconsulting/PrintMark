@@ -7,4 +7,4 @@
 
 Table: Weekly care tasks
 
-![Three rows of trees and the shed](images/rows.svg){width=45%}
+![Three rows of trees and the shed](images/rows.svg){width=80%}

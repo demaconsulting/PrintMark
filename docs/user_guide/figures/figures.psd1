@@ -67,7 +67,7 @@
         @{
             Name    = 'tutorial-06-cover'
             Renders = @(
-                @{Id = 'tutorial-06'; Project = 'tutorial/step-06.yaml'; Page = 1; Dpi = 130}
+                @{Id = 'tutorial-06'; Project = 'tutorial/step-06.yaml'; Page = 1; Dpi = 150; Crop = '0%,0%,72%,60%'}
             )
         }
         @{
@@ -157,8 +157,8 @@
         @{
             Name    = 'gallery-caption-placement'
             Renders = @(
-                @{Id = 'gallery-captions-default'; Project = 'gallery/captions/printmark.yaml'; Themes = @('gallery/captions/captions-default.theme.yaml'); Page = 1; Dpi = 150; Crop = '11.5%,14%,77.5%,23.5%'}
-                @{Id = 'gallery-captions-swapped'; Project = 'gallery/captions/printmark.yaml'; Themes = @('gallery/captions/captions-swapped.theme.yaml'); Page = 1; Dpi = 150; Crop = '11.5%,14%,77.5%,23.5%'}
+                @{Id = 'gallery-captions-default'; Project = 'gallery/captions/printmark.yaml'; Themes = @('gallery/captions/captions-default.theme.yaml'); Page = 1; Dpi = 200; Crop = '11.5%,14%,41%,22.5%'}
+                @{Id = 'gallery-captions-swapped'; Project = 'gallery/captions/printmark.yaml'; Themes = @('gallery/captions/captions-swapped.theme.yaml'); Page = 1; Dpi = 200; Crop = '11.5%,14%,41%,22.5%'}
             )
             Compose = 'compose/gallery-caption-placement.svg'
         }

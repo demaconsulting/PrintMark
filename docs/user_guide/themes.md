@@ -611,11 +611,11 @@ changes, and everything it does not state comes from the text around the span:
 | `letter-spacing` | A length from -5 to 50 points (a number is points), or `em` of the span size, -0.5 to 5 |
 
 A span that is inside text with a panel (for example inside another span that has a `background`) shows that panel
-unless it states its own `background`. A color gives the span a panel of its own, and `background: none` clears the
-panel of the surrounding text for the text of the span, so a class with `none` that is used inside a span with a panel
-leaves a gap in the panel; a class that does not state a `background` keeps the panel around it. A later theme layer or
-a page template that states a color for a class that said `none` makes it a panel again, and one that states `none` for
-a class with a color clears it.
+unless it states its own `background`. A `background` gives the span a panel of its own, and `background: none` clears
+the panel of the surrounding text for the text of the span, so a class with `none` that is used inside a span with a
+panel leaves a gap in the panel; a class that does not state a `background` keeps the panel around it, and a `color`
+alone changes only the color of the text. A later theme layer or a page template that states a `background` color for a
+class that said `none` makes it a panel again, and one that states `none` for a class with a `background` clears it.
 
 The limits of `letter-spacing` apply to the value as it is written: a length from -5 to 50 points, or an `em` from -0.5
 to 5, and anything outside is an error (`PM0012`). An `em` is then multiplied by the size of the span, and the spacing

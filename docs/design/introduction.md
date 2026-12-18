@@ -259,13 +259,11 @@ directly under the system. The `Help/` folder holds the help cards, which are da
 about the files that a user writes are in the library (`PrintMarkHelp`), and the folder of the tool holds only overlays
 that add the command line to them and the topics about the tool itself.
 
-The pictures of the user guide are not committed images. The folder `docs/user_guide/figures/` holds their sources:
-a manifest (`figures.psd1`), the script that builds them (`build-figures.ps1`), small example projects with their
-themes and Markdown text (`tutorial/` and `gallery/`), and the SVG composites that arrange the pages of those projects
-(`compose/`). The build-docs job runs the script before it compiles the user guide, and the script writes the PNG
-images to `docs/user_guide/generated/figures/`, which is a build output like every `generated/` folder. The
-schematics of the page anatomy (`docs/images/page-anatomy.svg` and `docs/images/layers-anatomy.svg`) are plain SVG
-sources that PrintMark draws itself. See *CanvasNet* in the OTS design for the reasons and the failure handling.
+The folder `docs/user_guide/figures/` holds the sources of the pictures of the user guide: a manifest (`figures.psd1`),
+a script (`build-figures.ps1`), small example projects (`tutorial/` and `gallery/`), and SVG composites (`compose/`).
+The pictures themselves are generated and are not committed; the script is described in *CanvasNet* in the OTS design.
+The schematics of the page anatomy (`docs/images/page-anatomy.svg` and `docs/images/layers-anatomy.svg`) are plain SVG
+sources that PrintMark draws itself.
 
 ## Document Conventions
 

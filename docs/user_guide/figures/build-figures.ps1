@@ -81,7 +81,9 @@ try {
     $manifest = Get-Content -LiteralPath (Join-Path $repo '.config/dotnet-tools.json') -Raw | ConvertFrom-Json
     $pinned = $manifest.tools.'demaconsulting.canvasnet.tool'.version
     $canvasVersion = (Invoke-Checked 'canvasnet --version' 'dotnet' @('canvasnet', '--version') | Out-String).Trim()
-    if (-not $canvasVersion.StartsWith($pinned)) {
+    # Only the build metadata ("+<commit>") may follow the pinned version: 0.2.20 is not 0.2.2
+    $canvasBase = ($canvasVersion -split '\+', 2)[0]
+    if ($canvasBase -ne $pinned) {
         throw "CanvasNet $canvasVersion is not the version $pinned of .config/dotnet-tools.json"
     }
     Write-Host "CanvasNet $canvasVersion"
