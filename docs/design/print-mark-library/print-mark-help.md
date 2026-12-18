@@ -21,7 +21,8 @@ unit does not compile anything and takes no part in the pipeline.
 **Hosting documentation.** How a host serves the cards is documented in code, in the XML documentation that ApiMark
 turns into the API reference: `Help/NamespaceDoc.cs` is the guide (what `Source`, `Catalog`, and `Configure` are and
 which to use; listing, finding, searching, rendering as text, Markdown, or JSON, and filtering by tag; merging with the
-cards of a host that imports the library; the card map as the authoritative reference for theme keys, Markdown
+cards of a host that imports the library; the card map as the authoritative reference for theme keys (every key, each
+with a compiled example), Markdown
 extensions, the project schema, metadata, and the PM codes; and the `printmark help` commands of the tool), and the
 members of `PrintMarkHelp` and `HelpTags` carry their own examples. The examples are compiled by `ApiExampleTests`, and
 the operations they show are executed by `PrintMarkHelp_Catalog_ListSearchAndRender_WorkAsDocumented`, so the guide
@@ -81,8 +82,12 @@ only the cards about themes, or without the cards about hosting, filters on thes
 | `markdown` | authoring | what is supported, admonitions, what is reported |
 | `markdown/tables`, `figures`, `code`, `spans`, `links` | authoring | one construct each, with its diagnostics |
 | `navigation` | authoring, design | contents, lists, bookmarks, heading numbers, page runs and labels |
-| `theme` | design | the structure of a theme file, layering, `extends`, palette, fonts, typography |
-| `theme/page-templates`, `header-footer`, `layers`, `typography`, `tables`, `toc` | design | the keys of each part |
+| `theme` | design | the structure of a theme file, layering, `extends`, palette, constants, defaults |
+| `theme/page-templates`, `header-footer` | design | page templates, running headers and footers |
+| `theme/layers`, `backgrounds` | design | layers on the page, backgrounds, pictures |
+| `theme/typography`, `headings`, `inline`, `blocks` | design | text styles, headings, spans, quotes, lists |
+| `theme/code`, `figures`, `tables`, `toc` | design | code, figures, tables, contents |
+| `theme/signatories` | design | the style of the signatory part and layer |
 | `signatures` | authoring, design | signatory parts, anchors for signing services, signature fields |
 | `revisions` | authoring, design | revision history parts and their theme keys |
 | `attachments` | authoring | files embedded in the PDF file |
@@ -109,6 +114,34 @@ file is compiled as a list of its Markdown files. HelpCards does not allow a fil
 example, so the Markdown files of the examples end in `.markdown`, which PrintMark reads as it reads any other
 extension. The cards of the library have no example of the kind `command`: the overlays of the tool hold every command
 and the results that it must give.
+
+**Theme examples.** A theme card shows its keys in example themes, and a theme that cannot be compiled with the card is
+a `snippet` that starts with `printmark-theme`: the `fonts` of `theme/typography` (a font file is loaded when the
+project is compiled, and a card cannot carry a binary file), the `image` of a background and of an image layer in
+`theme/backgrounds` (a picture of a layer must be PNG or JPEG, which a text card cannot carry either), and the connector
+of the contents page with `style: line` in `theme/toc` (a line connector excludes a glyph connector, so it cannot share
+the compiled theme). A snippet is not compiled, but the theme-key check binds it, like every other example theme.
+
+### Theme Key Coverage
+
+Every key that a theme file accepts is documented, and a test proves it. The set of keys is not written a second time:
+the check reads `ThemeKeys.All`, the table of the keys that `ThemeBinder` checks at each place of a theme (see
+*ThemeBinder Design*), and derives from it one requirement for each key and place (and, in a page layer, for each kind
+of layer: the keys that every kind has are required once, and a watermark takes the keys of the image and text layers).
+A key is *shown* when an example theme (source or snippet) of a card has it at a place that the set matches, which the
+check decides from the path of the key in the YAML tree (`styles.table.border-color`,
+`page-templates.cover.layers[].box.of`), so a key under the wrong style does not count; it is *explained* when the card
+that shows it names the key in an inline code span of its text (`` `key` ``, `` `key: value` ``, or the member of a map
+such as `` `{x, y}` ``), so a word in another card does not count either. The keys that the binder only reports as a
+later feature need the text alone.
+
+The test code is `Help/ThemeKeyCoverage.cs` (the check, on plain data: the example themes and the text of each card) and
+`Help/PrintMarkHelpThemeKeyTests.cs`. The tests prove the check with negative controls: a key that is added to a set but
+shown nowhere, a key that sits at the wrong place, a key whose backticks are removed from the card, and a set with a
+misspelled key or place are each reported. A second test binds every example theme on its own, on top of the built-in
+theme (as the loader does), and accepts nothing above information, so that the snippets that are not compiled are
+still working themes. A developer who adds a key adds it to `ThemeKeys` and then to a card, and the check names the
+place and the key until both are done.
 
 ### Key Methods
 
@@ -142,7 +175,7 @@ The cards themselves report nothing; they describe diagnostics that the compiler
 
 The unit uses the HelpCards package (OTS item `HelpCards`) and reads constants of the `YamlReader`, `ThemeLayers`,
 `MarkdownParser`, `BlockLayouter`, `ImageLibrary`, `PageNumbering`, `ThemeBinder`, and `LayoutOptions` code for its
-tokens.
+tokens. Its tests read the key table of `ThemeBinder` (`ThemeKeys`) and bind the example themes with `ThemeBinder`.
 
 ### Callers
 

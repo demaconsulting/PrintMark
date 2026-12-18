@@ -153,3 +153,23 @@ sections:
               - PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported
               - PrintMarkHelp_SourceExamples_CompileDeterministically
               - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler
+
+          - id: PrintMark-PrintMarkHelp-ThemeKeys
+            title: >-
+              The PrintMarkHelp unit shall show every key that the theme binder accepts, at the place where it is
+              accepted, in an example theme of a card and explain the key in the text of that card, and shall show only
+              example themes that load without a problem; the check shall derive the keys from those that the binder
+              accepts and shall report a key that no card shows at its place or that the card showing it does not
+              explain.
+            justification: |
+              A key that no example shows is a key that an author or an AI tool never learns, and an example with a key
+              at the wrong place teaches an error that the binder only reports as a warning. Deriving the keys from the
+              binder, and proving that the check finds an invented key, a misplaced key, and an unexplained key,
+              keeps the help complete when a key is added.
+            tests:
+              - PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExampleAndExplained
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoExampleShows
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyAtTheWrongPlace
+              - PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains
+              - PrintMarkHelp_ThemeKeys_CheckFindsADoctoredKeySet
+              - PrintMarkHelp_ThemeKeys_EveryThemeExampleBindsWithoutProblems

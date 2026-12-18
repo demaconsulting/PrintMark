@@ -5,15 +5,19 @@ This document describes the unit-level verification strategy for the `PrintMarkH
 ### Verification Approach
 
 The unit is verified by unit tests in `Help/PrintMarkHelpTests.cs`, `Help/PrintMarkHelpDiagnosticsTests.cs`, and
-`Help/PrintMarkHelpExampleTests.cs`, and by the system tests in `PrintMarkLibraryHelpTests.cs`, which use only the
-public API. The tests use the real embedded cards, the real HelpCards package (its catalog, validator, and example
-saving), and the real compiler; nothing is mocked. A host is simulated with a source that is held in memory
-(`HelpSource.FromFiles`) and that imports the source of the library. The check that the cards are true works on three
-levels: the validator (sizes, summaries, lines, links, tokens, tags, roots, and a rule of the product that forbids
-command-line text), the comparison of the diagnostic codes in the cards with the constants of the compiler (by
-reflection), and the compilation of every complete example in strict mode. Each of these checks has a negative control
-that proves that it can fail: a card text without a code, a card text with an invented code, text with a command word or
-an option, and examples that are defective in three different ways.
+`Help/PrintMarkHelpExampleTests.cs`, and `Help/PrintMarkHelpThemeKeyTests.cs` (with its helper
+`Help/ThemeKeyCoverage.cs`), and by the system tests in `PrintMarkLibraryHelpTests.cs`, which use only the public API.
+The tests use the real embedded cards, the real HelpCards package (its catalog, validator, and example saving), and the
+real compiler; nothing is mocked. A host is simulated with a source that is held in memory (`HelpSource.FromFiles`) and
+that imports the source of the library. The check that the cards are true works on three levels: the validator (sizes,
+summaries, lines, links, tokens, tags, roots, and a rule of the product that forbids command-line text), the comparison
+of the diagnostic codes in the cards with the constants of the compiler (by reflection), and the compilation of every
+complete example in strict mode. Each of these checks has a negative control that proves that it can fail: a card text
+without a code, a card text with an invented code, text with a command word or an option, and examples that are
+defective in three different ways. The completeness of the theme cards is checked against the key table of the theme
+binder (`ThemeKeys`): the check derives what every key needs from the table, so a key that is added there must be shown
+and explained in a card, and its negative controls prove that an invented key, a key at the wrong place, a key that the
+text does not name, and a doctored set are each reported.
 
 ### Test Environment
 
@@ -27,8 +31,10 @@ All scenarios below pass on every target framework. A card that the validator re
 is missing from or extra in the list, a tag outside the vocabulary or a card without a scope tag, a link or see-also
 entry that points nowhere or at a card that a view hides, a diagnostic code that is missing from the card of the codes
 or that a card names without the compiler defining it, command-line text in a card, a token that differs from its
-constant, an example that does not compile in strict mode or whose bytes change between two compilations, and a
-defective example that the harness does not report are failures.
+constant, an example that does not compile in strict mode or whose bytes change between two compilations, a
+defective example that the harness does not report, a theme key that no example shows at its place or that the card
+showing it does not name, an example theme that does not bind without a problem, and a negative control of the key
+check that does not fail are failures.
 
 ### Test Scenarios
 
@@ -102,6 +108,26 @@ defective example that the harness does not report are failures.
 - `PrintMarkHelp_ExampleHarness_DefectiveExamples_AreReported`: a project with the version 2 is an error and is not
   compiled, a document with an HTML block gives `PM0003`, and a document with an undefined span class gives `PM0036`.
 - `PrintMarkHelp_SourceExamples_CompileDeterministically`: the same card compiled twice gives the same bytes.
+
+#### Theme keys
+
+- `PrintMarkHelp_ThemeKeys_EveryAcceptedKeyIsShownByAnExampleAndExplained`: for every key of every set of the key table
+  of the theme binder (and, for a page layer, every kind of layer), an example theme of a card has the key at the place
+  of the set, and the card that shows it names the key in an inline code span of its text; a failure names each place
+  and key and the cards that were searched.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoExampleShows`: the table with the invented key `zz-invented` added to the
+  table style is reported for exactly that key, as shown by no example.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyAtTheWrongPlace`: a card with the key `header-fill` under the quote style does
+  not document the key of the table style, and the same card with the key under the table style does.
+- `PrintMarkHelp_ThemeKeys_CheckFindsAKeyThatNoProseExplains`: the real cards with the backticks of `max-pixel-width`
+  removed are reported for exactly that key, as not named in an inline code span, and a map of keys in one span
+  (`{dpi, max-height: 1}`) explains each of its members.
+- `PrintMarkHelp_ThemeKeys_CheckFindsADoctoredKeySet`: the typography set with a misspelled key is reported for exactly
+  that key, and the same set at a misspelled place is reported for every one of its keys.
+- `PrintMarkHelp_ThemeKeys_EveryThemeExampleBindsWithoutProblems`: every example theme of every card (a source example
+  or a snippet) is read and bound on top of the built-in theme, and nothing above information is reported; this holds
+  the snippets that cannot be compiled (fonts, the pictures of a background and of an image layer, and the line
+  connector of the contents page) to the same standard as the compiled ones.
 
 #### System tests through the public API
 

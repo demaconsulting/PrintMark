@@ -2401,6 +2401,21 @@ sections:
           - PrintMarkLibrary_Help_Examples_CompileThroughThePublicCompiler
           - PrintMarkLibrary_Help_Examples_EveryCardCompilesStrictlyThroughThePublicCompiler
 
+      - id: PrintMark-Lib-HelpThemeKeys
+        title: >-
+          The help cards of the library shall document every key that a theme file accepts, at every level from the
+          sections of the theme to the keys of a page layer, each shown by an example theme that loads without a
+          problem, so that a theme can be written from the help alone.
+        tags: [system]
+        justification: |
+          An unknown key of a theme is only a warning that an author or an AI tool cannot tell from a key that works,
+          and a key that the help leaves out is a key nobody finds or uses; a theme written from the help must name only
+          keys that exist and may use every key that does.
+        children:
+          - PrintMark-PrintMarkHelp-ThemeKeys
+        tests:
+          - PrintMarkLibrary_Help_ThemeCards_ExampleThemesCompileAndNameEveryRootSection
+
       - id: PrintMark-Lib-HelpCodes
         title: >-
           The help cards of the library shall document every diagnostic code that the library reports, and no card shall

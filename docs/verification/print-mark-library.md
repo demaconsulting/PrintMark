@@ -941,6 +941,15 @@ reads the PDF file back.
   files of every card that shows files are saved to a scratch folder, loaded strictly through the public loader (as a
   project file, a Pandoc defaults file, or Markdown files), and compiled through the public compiler; no card reports
   anything above information and every compilation makes at least one page.
+- `PrintMarkLibrary_Help_ThemeCards_ExampleThemesCompileAndNameEveryRootSection` (`PrintMark-Lib-HelpThemeKeys`): The
+  cards of the theme tree (the card `theme` and its children) and the cards `signatures`, `revisions`, and `navigation`
+  are read through the catalog; the card `theme` names every section of a theme file (`extends`, `name`, `palette`,
+  `fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`,
+  `defaults`, and `page-templates`), every one of them is a key at the root of an example theme of one of those cards,
+  and the files of every card of the tree that shows files are loaded strictly and compiled through the public compiler
+  with nothing above information. The key table is internal, so the proof that every key at every level is shown and
+  explained is made by the unit scenarios of the `PrintMarkHelp` unit, which the requirement
+  `PrintMark-PrintMarkHelp-ThemeKeys` cites.
 - `PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented` (`PrintMark-Lib-HelpCodes`): A project with an unknown
   key and a document with raw HTML, an unknown span class, and a link to a missing heading is loaded and compiled
   through the public API; every diagnostic code that is reported is named in the card `errors/codes`. The diagnostic
