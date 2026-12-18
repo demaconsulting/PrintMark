@@ -60,7 +60,7 @@ PrintMark provides:
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
-  how to read every diagnostic
+  how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)
 - 🔄 **Modern .NET**: Works with .NET 10 and .NET 11 on Windows, Linux, and macOS
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
@@ -213,6 +213,15 @@ Console.WriteLine(catalog.Render(catalog.Find("project")!));
 // A view of only the cards about the Markdown that a document contains, leaving out the cards for hosts
 HelpCatalog markdown = catalog.Filter([HelpTags.Markdown], [HelpTags.Hosting]);
 ```
+
+Every key of a theme is documented in the cards, each with an example that compiles. An agent that has only the tool
+finds the right card with `printmark help --all` (every card), `printmark help --tag theme` (the cards with a tag),
+`printmark help --search "header footer"` (a search by words), and `printmark help theme/header-footer --examples`
+(the examples of a card); a local tool is run as `dotnet printmark help ...`.
+
+AI agents in any repository that uses PrintMark can use the skill in this repository: copy the folder
+`.github/skills/printmark/` into the skills folder of that repository. The skill routes the agent to `printmark help`
+instead of repeating the documentation, so it stays correct as the tool changes.
 
 ## API Reference
 
