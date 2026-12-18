@@ -35,7 +35,8 @@ This user guide covers:
 - Metadata, fields, paths, and the file access policy that protects a build
 - The Markdown constructs that are rendered: text, lists, tables, figures, diagrams, code, admonitions, and links
 - Navigation: tables of contents, lists of figures and tables, bookmarks, and links between files
-- Themes: palette, fonts, typography, styles, and page templates with headers, footers, layers, and covers
+- Themes: palette, fonts, typography, styles, and page templates with headers, footers, layers, and covers, taught step
+  by step with a picture of each result
 - Signature blocks, the revision history, attachments, PDF/A, accessibility, and reproducible output
 - Library usage with examples, including error handling
 - The diagnostics and their codes
@@ -56,12 +57,17 @@ Read *Getting Started* first. The remaining chapters are references that you can
 | *Metadata and Fields* | Set document values and print them in headers, footers, and covers |
 | *Writing Markdown* | Know which Markdown renders, and how to write figures, code, and notes |
 | *Links, Contents, and Bookmarks* | Link between files, and generate contents pages and bookmarks |
+| *Theme Tutorial* | Build a theme step by step, and see the page that each step produces |
 | *Themes* | Change fonts, colors, and the look of every kind of block |
 | *Page Templates and Numbering* | Design pages, headers, footers, covers, and page numbers |
 | *Signatories, Revisions, and Attachments* | Add signature blocks, a revision history, and embedded files |
 | *PDF Output* | Check accessibility, PDF/A, reproducibility, and fonts |
 | *Library Usage* | Call PrintMark from C# |
 | *Diagnostics* | Look up a code that PrintMark reported |
+
+The pictures of the *Theme Tutorial* and of the theme chapters are made by the documentation build, not drawn by hand:
+each one is a page of a small example project in `docs/user_guide/figures/` that the same PrintMark, which builds this
+guide, compiles first, so a picture always shows what that version of PrintMark does.
 
 The tool and the library also carry this knowledge as built-in help cards, which people and AI agents can read without
 this guide: `printmark help` lists the topics (`project`, `metadata`, `markdown`, `theme`, `errors`, and more), and

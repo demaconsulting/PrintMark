@@ -449,6 +449,7 @@ tests:
             min: 3
           text:
             - contains: "User Guide"
+            - contains: "Theme Tutorial"
 
   # --- REQUIREMENTS DOCUMENT ---
   # Note: these tests run after ReqStream.

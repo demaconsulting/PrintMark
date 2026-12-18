@@ -12,6 +12,18 @@
 # Cards: theme files copied from the example of a built-in help card; the build fails when they differ.
 @{
     Snippets = @(
+        @{File = 'tutorial/02-page.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/03-typography.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/04-headings.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/05-header-footer.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/06-cover.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/07-contents.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/08-tables.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/09-figures.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/10-code.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/11-signatories.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/12-revisions.theme.yaml'; Document = 'theme-tutorial.md'}
+        @{File = 'tutorial/13-background.theme.yaml'; Document = 'theme-tutorial.md'}
     )
 
     Cards = @(
@@ -67,7 +79,7 @@
             Name    = 'tutorial-08-table-rollover'
             Renders = @(
                 @{Id = 'tutorial-08-end'; Project = 'tutorial/step-08.yaml'; Page = 4; Dpi = 200; Crop = '11.5%,76.9%,77.5%,20.1%'}
-                @{Id = 'tutorial-08-next'; Project = 'tutorial/step-08.yaml'; Page = 5; Dpi = 200; Crop = '11.5%,2.6%,77.5%,16.6%'}
+                @{Id = 'tutorial-08-next'; Project = 'tutorial/step-08.yaml'; Page = 5; Dpi = 200; Crop = '11.5%,2.6%,77.5%,17.8%'}
             )
             Compose = 'compose/tutorial-08-table-rollover.svg'
             Width   = 1700

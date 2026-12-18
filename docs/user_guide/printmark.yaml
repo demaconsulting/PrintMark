@@ -3,7 +3,7 @@
 printmark: 1
 language: en-US
 theme: [../theme/printmark-docs.theme.yaml]
-resource-path: [../images]
+resource-path: [../images, generated/figures]
 heading-numbers: {enabled: true, depth: 3}
 pdfa: a3u
 parts:
@@ -21,6 +21,7 @@ parts:
       - metadata.md
       - markdown.md
       - navigation.md
+      - theme-tutorial.md
       - themes.md
       - page-templates.md
       - signatories-revisions-attachments.md

@@ -51,6 +51,7 @@ reviews:
   - id: UserGuide-Figures
     title: Review that the User Guide Figures are Reproducible and Match Their Text
     context:
+      - "docs/user_guide/theme-tutorial.md"
       - "docs/design/ots/tools/canvasnet.md"
     paths:
       - "docs/user_guide/figures/**"                                # example projects, themes, composites, script
