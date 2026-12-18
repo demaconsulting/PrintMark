@@ -344,6 +344,19 @@ author are compiled with `--meta author=...` and with `--meta subject=...`; the 
 carries the author of the command line, and the second carries the subject and keeps the author of the front matter.
 This scenario is tested by `PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter`.
 
+**PrintMarkTool_MetaOption_PlainFiles_IndexPath_WarnsPM0037**: The tool is run as a process on a Markdown file whose
+front matter holds one keyword, with `--meta` values that append a keyword and name an index past the end; it exits
+with code 0, standard error holds `Warning: PM0037:` with the path and the reason and no `Unexpected error`, and the
+file carries both keywords; with `--strict` it writes `Error: PM0037:`, exits with code 1, and writes no file. This
+scenario is tested by `PrintMarkTool_MetaOption_PlainFiles_IndexPath_WarnsPM0037`.
+
+**PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns**: The tool is run as a process on a project with one
+revision and a revisions part, with `--project` and with the project as the argument, and with `--meta` values that
+append a second revision and name an index past the end; both runs exit with code 0, write one warning with the project
+file as the source and code `PM0037` for the index past the end only, and write a file that shows the appended revision
+and keeps the first; with `--strict` the tool writes an `Error:` with code `PM0037`, exits with code 1, and writes no
+file. This scenario is tested by `PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns`.
+
 **PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions**: A Markdown file whose front matter names a
 title, an author, and a subject (and whose first heading is another text) is compiled with no option, with `--strict`,
 and with `--meta version=1`; each run exits with code 0 and each file carries the title, the author, and the subject of

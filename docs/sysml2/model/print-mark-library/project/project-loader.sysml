@@ -2,7 +2,7 @@ package PrintMarkLibrary_ProjectLoader {
     private import SoftwareItemMetadata::*;
 
     part def ProjectLoader {
-        doc /* Loads a project in one staged pipeline: detects the kind of project file, reads it and everything it names through the file scope, expands the files in the order written (a file listed twice under any spelling is found by its identity), layers the metadata and the theme (the resources of the overrides are resolved against the project folder), works out a safe output path, reads the attachments with names that do not depend on the working folder, and applies strict mode, also to a project file that cannot be used. */
+        doc /* Loads a project in one staged pipeline: detects the kind of project file, reads it and everything it names through the file scope, expands the files in the order written (a file listed twice under any spelling is found by its identity), layers the metadata and the theme (the resources of the overrides are resolved against the project folder; a metadata override with a list index that cannot be applied is ignored and reported as the warning PM0037), works out a safe output path, reads the attachments with names that do not depend on the working folder, and applies strict mode, also to a project file that cannot be used. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Project/ProjectLoader.cs");

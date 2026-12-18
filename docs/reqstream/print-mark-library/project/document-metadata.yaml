@@ -60,6 +60,26 @@ sections:
                   - MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal
                   - MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith
 
+              - id: PrintMark-DocumentMetadata-IndexedSet
+                title: >-
+                  The DocumentMetadata shall, when it sets a value by a dotted path that holds a list index, set the
+                  item of a list for an index within the list, append an item for the index equal to the length of the
+                  list, create a list with one item for index 0 where no key exists, and refuse every other index (past
+                  the end of a list, into a text or a map, above 0 where no key exists, or a segment that is not a
+                  number on a list) with the reason, leaving the tree unchanged and never replacing a list or a map.
+                justification: |
+                  A host that supplies a revision history or the signers from code names the item by its index. The
+                  index must therefore either reach a list item or be refused with a reason: turning it into a map key
+                  would corrupt the list that the project wrote, silently. The rule is all or nothing for a path, so a
+                  refusal never leaves half of a path created.
+                tests:
+                  - MetaMap_TryWith_IndexWithinList_SetsTheFieldAndKeepsTheOriginal
+                  - MetaMap_TryWith_IndexEqualToLength_AppendsAnEntry
+                  - MetaMap_TryWith_AbsentKeyIndexZero_CreatesAListWithOneEntry
+                  - MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged
+                  - MetaMap_TryWith_NonIndexPaths_BehaveAsBefore
+                  - MetaMap_With_IndexThatCannotApply_ThrowsArgumentException
+
               - id: PrintMark-DocumentMetadata-YamlConversion
                 title: >-
                   The DocumentMetadata shall turn the tree of a YAML file into metadata with the plain word none as

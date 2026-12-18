@@ -200,9 +200,12 @@ sections:
         children:
           - PrintMark-Cli-CompileOptions
           - PrintMark-Cli-Meta
+          - PrintMark-Cli-MetaIndexPaths
         tests:
           - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
           - PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter
+          - PrintMarkTool_MetaOption_PlainFiles_IndexPath_WarnsPM0037
+          - PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns
 
       - id: PrintMark-Tool-FrontMatter
         title: >-

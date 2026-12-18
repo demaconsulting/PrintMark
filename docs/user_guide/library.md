@@ -96,8 +96,12 @@ contents come from the metadata: the signers from the lists `author`, `reviewer`
 the list `revisions`. The part layout is in the help cards `signatures` and `revisions`. A host that generates the
 document supplies the people through the metadata of the project, so either write them into the project file, or
 change them when the project is loaded with `ProjectOverrides.Meta`, whose dotted paths address an item of a list that
-the metadata holds (`approver.0.name` is the name of the first approver) and add one when the index is one past the end
-of the list:
+the metadata holds (`approver.0.name` is the name of the first approver). An index equal to the length of the list adds
+an item, and index 0 where the key holds no list creates a list with one item, so a project needs no placeholder
+signer. Any other index cannot be applied: an index past the end of a list, an index into a text or a map, or an index
+above 0 where nothing exists. The entry is ignored, an existing list or map is never replaced or changed, and the
+warning `PM0037` names the path and the reason (an error in a strict project). The entries apply in the order of the
+dictionary, so add an item before you set a later field of it:
 
 ```csharp
 using System.Collections.Generic;
@@ -112,6 +116,9 @@ var overrides = new ProjectOverrides
     {
         ["approver.0.name"] = "Sam Reed",
         ["approver.0.role"] = "Manager",
+        // A project with three revisions gets a fourth: add the item first, then set its other fields
+        ["revisions.3.version"] = "4.0",
+        ["revisions.3.description"] = "Added by the build",
     },
 };
 PrintMarkProject project = PrintMarkProject.Load(scope, "release/printmark.yaml", overrides);

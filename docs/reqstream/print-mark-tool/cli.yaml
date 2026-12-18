@@ -84,6 +84,21 @@ sections:
               - CliSubsystem_MetaFlow_PlainFiles_ReachesPdfMetadataOnly
               - CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf
 
+          - id: PrintMark-Cli-MetaIndexPaths
+            title: >-
+              The Cli subsystem shall let `--meta` values with a list index set an item, append an item, or create a
+              list, in the order of the command line, for a project and for Markdown files, and shall report an index
+              that cannot be applied as a warning on the error channel (an error with exit code 1 and no file in strict
+              mode) and ignore it.
+            justification: |
+              The index paths are how a build script supplies the items of a revision history or the signers, and the
+              option must behave the same however the document is named on the command line.
+            children:
+              - PrintMark-CompileCommand-MetaIndexPaths
+            tests:
+              - CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse
+              - CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails
+
           - id: PrintMark-Cli-FrontMatter
             title: >-
               The Cli subsystem shall make the front matter of Markdown files the metadata of the document whether the

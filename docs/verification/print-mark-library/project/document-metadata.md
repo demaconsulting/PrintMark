@@ -28,6 +28,21 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
 - `DocumentMetadata_Flatten_Tree_GivesSortedDottedPaths`: every text value by sorted dotted path.
 - `MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal`: nested paths create maps, list items are addressed,
   the original is unchanged, and a path with an empty segment is refused.
+- `MetaMap_TryWith_IndexWithinList_SetsTheFieldAndKeepsTheOriginal`: an index within a list of three revisions sets one
+  field of that item and one item of a list of texts; the other fields, the other items, and the original are unchanged.
+- `MetaMap_TryWith_IndexEqualToLength_AppendsAnEntry`: the index equal to the length appends a fourth revision (its
+  version, then its date), an item of an empty list, and a third keyword, and the first three revisions stay.
+- `MetaMap_TryWith_AbsentKeyIndexZero_CreatesAListWithOneEntry`: index 0 where no key exists creates a list with one
+  item, also below keys that do not exist and in a list of lists, and the other keys stay.
+- `MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index past the end of a
+  list (also of an empty list and a number too large for an integer), a nonzero index where nothing exists (also below
+  an existing map, which proves that nothing is created partly), an index into a text (also the empty text that `none`
+  gives), an index into a map (also a map that has that numeric key), a word and a negative number on a list, and an
+  index at the root; each is refused with the reason that names the node, and the same tree comes back.
+- `MetaMap_TryWith_NonIndexPaths_BehaveAsBefore`: keys are set and created, nested maps are created, a map is extended,
+  and a text at a key segment is replaced by a map.
+- `MetaMap_With_IndexThatCannotApply_ThrowsArgumentException`: the public method throws with the reason for a refused
+  index and applies an index that can be applied.
 - `MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith`: with keys that no sort or hash order would give in that
   sequence, the entries stay in the order first added through creation (a repeated key keeps its place and takes the
   last value), `Merge`, and `With`.

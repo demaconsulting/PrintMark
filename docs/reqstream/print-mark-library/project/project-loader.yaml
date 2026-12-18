@@ -109,6 +109,25 @@ sections:
                   - ProjectLoader_Load_FrontMatterOnly_LaterFileWinsAndOriginIsKept
                   - ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata
 
+              - id: PrintMark-ProjectLoader-MetaOverrideIndexes
+                title: >-
+                  The ProjectLoader shall apply the values of the command line in the order they are given, a value
+                  whose path has a list index setting an item, appending an item, or creating a list, and shall, for an
+                  index that cannot be applied, ignore the value, leave the metadata unchanged, and report a warning
+                  PM0037 that names the path and the reason (an error in strict mode), for a project file and for a
+                  list of Markdown files alike, the diagnostic of a list of files having no source.
+                justification: |
+                  A build script that supplies a revision history or the signers must be told when an index does not
+                  fit, and the document must not be changed in a way that nobody asked for. A list of Markdown files
+                  has no project file, and a diagnostic never carries an empty source, so the report must be made
+                  without one rather than fail.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList
+                  - ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores
+                  - ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached
+                  - ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError
+                  - ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource
+
               - id: PrintMark-ProjectLoader-MetadataOrigin
                 title: >-
                   The ProjectLoader shall keep the file in which each value of the metadata was first written.

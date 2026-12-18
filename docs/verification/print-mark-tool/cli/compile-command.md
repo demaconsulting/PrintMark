@@ -320,6 +320,23 @@ file. This scenario is tested by `CompileCommand_Run_PlainFilesWithStrict_Broken
 a subject is compiled with `--meta subject=...`; the subject of the option is in the information dictionary of the file.
 This scenario is tested by `CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter`.
 
+**CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest**: A project with two keywords and no
+author is compiled twice, with the project as the argument and with `--project`, and with four `--meta` values: an index
+equal to the length of the keywords, an index past the end of the keywords, index 0 of the absent author, and an index
+into the title text. Each run exits with code 0 and writes two `Warning:` lines with code `PM0037` that name the index
+past the end and the index into the text, and the file carries the three keywords, the created author, and the title as
+written. This scenario is tested by `CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest`.
+
+**CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile**: A plain Markdown file whose front matter
+holds one keyword is compiled with `--meta` values that replace item 0, append item 1, and name an index past the end;
+the run exits with code 0, writes one `Warning: PM0037:` line (with no file name, and no crash) that names the path and
+the reason, and the file carries the two keywords. This scenario is tested by
+`CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile`.
+
+**CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing**: A project and a plain Markdown file are each
+compiled with `--strict` and an index past the end of a list; each run writes an `Error:` with code `PM0037`, exits with
+1, and writes no file. This scenario is tested by `CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing`.
+
 **CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf**: A plain Markdown file whose front matter sets a title,
 an author, and a subject is compiled with no option; the title, the author, and the subject of the front matter are in
 the information dictionary of the file. This scenario is tested by

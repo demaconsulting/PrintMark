@@ -19,7 +19,8 @@ released, so scripts can match on them, and a message may be reworded between re
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
 error, in plain Markdown files as well as in a project, the warnings that are found while a project or theme is loaded
-become errors (an unknown key, a file pattern that matches no file, and the like), a finding of the PDF/A checker
+become errors (an unknown key, a file pattern that matches no file, a metadata override with a list index that cannot be
+applied, and the like), a finding of the PDF/A checker
 (`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
 without a value in a page header or footer is a warning instead of a note. Warnings that are found later, while the
 pages are laid out, stay warnings. See *Command-Line Reference*.
@@ -64,6 +65,7 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
 | `PM0035` | Warning | A symbol that the fonts lack was replaced by a look-alike |
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
+| `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 
 ## What to Do
 
@@ -151,6 +153,13 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
   part. Give both the same width, for example the same left and right margins.
 - `PM0023` names a part or a template that uses a page template that the theme does not define. The message lists the
   templates that exist.
+- `PM0037` means that a metadata override (`--meta`, or `ProjectOverrides.Meta`) has a list index that cannot be
+  applied. The message names the path and the reason: the index is past the end of a list (a list of three items takes
+  the indexes 0 to 3, and 3 appends an item), the key holds a text or a map and has no list index, a segment that is not
+  a number is used on a list, or the key does not exist and the index is above 0 (only index 0 creates a list). The
+  override is ignored, and an existing list or map is never replaced or changed. Fix the index, or add the earlier
+  items first, because the overrides apply in the order that they are given. It is an error in a strict build. See
+  *Metadata and Fields*.
 
 ### Figures and Layers
 

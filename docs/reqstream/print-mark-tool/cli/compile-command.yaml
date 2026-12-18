@@ -239,6 +239,22 @@ sections:
                   - CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten
                   - CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter
 
+              - id: PrintMark-CompileCommand-MetaIndexPaths
+                title: >-
+                  The CompileCommand class shall pass the `--meta` values whose key has a list index to the library in
+                  the order of the command line, for a project file and for Markdown files alike, report a warning
+                  PM0037 of the library for an index that cannot be applied, write the file with that value ignored,
+                  and, with `--strict`, report it as an error, exit with 1, and write no file.
+                justification: |
+                  A build script that supplies a revision history or the signers with `--meta` relies on the order of
+                  the options, and must be told which value was not used. A list of plain files has no project file, so
+                  the report must not depend on one, and a strict release build must fail instead of publishing a
+                  document without the value.
+                tests:
+                  - CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest
+                  - CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile
+                  - CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing
+
               - id: PrintMark-CompileCommand-FrontMatter
                 title: >-
                   The CompileCommand class shall compile Markdown files that are named without a project file, a theme

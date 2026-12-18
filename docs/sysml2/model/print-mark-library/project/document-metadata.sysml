@@ -33,7 +33,7 @@ package PrintMarkLibrary_DocumentMetadata {
     }
 
     part def DocumentMetadata {
-        doc /* Holds the metadata of a document as a tree read and set by dotted path, layers several trees with a fixed precedence, and maps the result to the PDF document information. The metadata value types are part of this unit. */
+        doc /* Holds the metadata of a document as a tree read and set by dotted path, layers several trees with a fixed precedence, and maps the result to the PDF document information. Setting a value by a path with a list index sets an item of a list, appends an item at the index equal to the length, or creates a one-item list at index 0 where no key exists; any other index is refused with a reason and the tree is unchanged. The metadata value types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

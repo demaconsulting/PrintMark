@@ -42,6 +42,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   file, heading numbers, the warning for the template, and the information for the filter key.
 - `ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey`: keys set at one to four levels have the value of the
   highest level that sets them, and the title and author of the PDF information come from the layered metadata.
+- `ProjectSubsystem_Load_MetaIndexOverrides_AppendCreateOrRefuse`: with real files, command-line values set an item,
+  append a revision, and create a list of approvers without a report; three indexes that cannot be applied are three
+  PM0037 warnings that name their paths, with the project file as the source, and leave the metadata as written; strict
+  mode makes them errors; and a list of Markdown files reports without a source and keeps the valid value.
 - `ProjectSubsystem_Load_PartsOfEveryKind_KeepOrderAndExpandPatterns`: all eight kinds of parts in the order written, a
   pattern expanded in ordinal order, one part for each matched file with the settings of the part.
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path

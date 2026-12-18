@@ -191,6 +191,18 @@ the title and the author of the front matter. This scenario is tested by
 `--meta subject=...`; the first file has the subject of the project and the second the subject of the option. This
 scenario is tested by `CliSubsystem_MetaFlow_Project_OverriddenValueIsInPdf`.
 
+**CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse**: `Program.Main` is run for a project with two keywords
+and no author, with `--project` and with the project as the argument, and with `--meta` values that append a third
+keyword, create the author, and name an index past the end; both runs exit with 0, write one `Warning:` with code
+`PM0037` to the error stream, and write a file that carries the three keywords and the author. This scenario is tested
+by `CliSubsystem_MetaFlow_Project_IndexOverrides_AppendAndRefuse`.
+
+**CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails**: `Program.Main` is run for a plain Markdown file
+with a keyword in its front matter and `--meta` values that append a keyword and name an index past the end; the run
+exits with 0, writes a `Warning: PM0037:` line, and the file carries both keywords; with `--strict` the run writes an
+`Error: PM0037:` line, exits with 1, and writes no file. This scenario is tested by
+`CliSubsystem_MetaFlow_PlainFiles_IndexOverride_WarnsAndStrictFails`.
+
 **CliSubsystem_JustifyFlow_OnlyLayoutChanges**: A long paragraph is compiled without and with `--justify`; the title and
 author of the two files are the same and their bytes differ, so the option changes the layout and nothing else. This
 scenario is tested by `CliSubsystem_JustifyFlow_OnlyLayoutChanges`.

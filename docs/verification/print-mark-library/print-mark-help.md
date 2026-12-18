@@ -90,7 +90,7 @@ control of the key check or of the fact check that does not fail are failures.
 
 #### Diagnostic codes
 
-- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 36 codes, `PM0001` to `PM0036`, and
+- `PrintMarkHelp_ErrorCodes_EveryDiagnosticCodeIsDocumented`: the compiler defines 37 codes, `PM0001` to `PM0037`, and
   the card `errors/codes` names every one and no other.
 - `PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode`: the comparison reports `PM0007` when the card text lacks it and
   `PM0099` when the text names it without a constant.

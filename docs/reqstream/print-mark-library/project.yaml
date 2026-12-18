@@ -150,6 +150,22 @@ sections:
               - PrintMark-ProjectLoader-MetadataLevels
               - PrintMark-ProjectLoader-MetadataOrigin
 
+          - id: PrintMark-Project-MetadataOverrideIndexes
+            title: >-
+              The Project subsystem shall let the values of the command line set an item of a metadata list by index,
+              append an item, or create a list, and shall report every other index as a warning (an error in strict
+              mode) and ignore it, without changing an existing list or map, for a project file and for a list of
+              Markdown files alike.
+            justification: |
+              A host or a build script that generates a revision history or the signers names the items by index; it
+              must be able to rely on a defined result, and on a report when the index does not fit, rather than a
+              list that is silently replaced or an item that is silently lost.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_AppendCreateOrRefuse
+            children:
+              - PrintMark-DocumentMetadata-IndexedSet
+              - PrintMark-ProjectLoader-MetaOverrideIndexes
+
           - id: PrintMark-Project-MetadataPdfInformation
             title: >-
               The Project subsystem shall map the combined metadata of a document to the document information of the PDF

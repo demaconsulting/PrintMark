@@ -55,6 +55,21 @@ diagnostic is a failure.
   and a broken block is a warning at its line in the file.
 - `ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata`: the front matter of a `title.txt` input of a
   documentation set (read through a Pandoc defaults file) provides the metadata of the document.
+- `ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList`: in a project with three revisions, the command-line
+  values set a field of the second revision, append a fourth (version, then date), append a keyword, and create a list
+  of approvers, and nothing is reported.
+- `ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores`: an index past the end of the revisions,
+  an index into the title text, an index into a map, a nonzero index where nothing exists, and a word on a list give
+  one PM0037 warning each, in order, with the path, the reason, and the project file as the source, and no other
+  diagnostic; the lists, the map, and the text are as written, nothing is created, and the valid values before and
+  after still apply.
+- `ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached`: the indexes 3 and 4 given in
+  that order are both applied, and given in the other order the index 4 is refused with one warning.
+- `ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError`: the same refused index is an error, and the load has
+  errors, with strict mode from the overrides and from the project file, and a warning without it.
+- `ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource`: for a list of Markdown files the refused index gives
+  a PM0037 warning whose source is null (and not an exception), the appended keyword and the created list are applied,
+  strict mode makes the warning an error, and a malformed key `a..b` is a PM0012 error with a null source.
 - `ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues`,
   `ProjectLoader_SanitizeFileNamePart_Value_IsHarmless`, `ProjectLoader_Load_BadOutput_IsError`,
   `ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField`, and
