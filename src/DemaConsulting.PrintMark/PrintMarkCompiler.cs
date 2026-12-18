@@ -31,6 +31,14 @@ namespace DemaConsulting.PrintMark;
 ///         .NET exceptions of the operation (<see cref="IOException"/> and its subclasses).
 ///     </para>
 ///     <para>
+///         <b>Sources.</b> The <c>sources</c> parameter of the overloads for Markdown is an
+///         <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>: pass an array
+///         (<c>new[] { source }</c>), a <see cref="List{T}"/>, or a collection expression written directly in the call
+///         (<c>Compile([source], out var result)</c>). A collection expression has no type of its own, so it cannot
+///         initialize a <c>var</c> variable (compiler error CS9176): declare the variable as <c>MarkdownSource[]</c> or
+///         <c>IReadOnlyList&lt;MarkdownSource&gt;</c>, or use <c>new[] { ... }</c>.
+///     </para>
+///     <para>
 ///         <b>Files.</b> The library touches a file only through a <see cref="Scope"/> that the caller creates and
 ///         owns (<see cref="MarkdownSource.FromFile(Scope, string)"/> reads a file, and
 ///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
@@ -158,7 +166,10 @@ public sealed class PrintMarkCompiler
     /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s)");
     /// </code>
     /// </example>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="output">
     ///     The stream that receives the PDF file; must be writable. The stream is not closed. Nothing is written when
     ///     the compilation throws.
@@ -204,14 +215,17 @@ public sealed class PrintMarkCompiler
     /// using DemaConsulting.FileScope;
     /// using DemaConsulting.PrintMark;
     ///
-    /// var folder = Path.GetFullPath("docs");
+    /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
     /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
     /// var sources = new[] { MarkdownSource.FromFile(scope, "intro.md"), MarkdownSource.FromFile(scope, "usage.md") };
     /// var result = new PrintMarkCompiler().Compile(sources, scope, "out/manual.pdf");
     /// Console.WriteLine($"{result.PageCount} pages, success: {result.Success}");
     /// </code>
     /// </example>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="scope">The file scope through which the file is written. Must not be null; the caller owns it.</param>
     /// <param name="outputPath">The path of the PDF file to write; an existing file is replaced.</param>
     /// <returns>The diagnostics and the page count.</returns>
@@ -261,7 +275,10 @@ public sealed class PrintMarkCompiler
     /// Console.WriteLine($"{pdf.Length} bytes");
     /// </code>
     /// </example>
-    /// <param name="sources">The Markdown sources, in document order. Must not be null or empty or contain null.</param>
+    /// <param name="sources">
+    ///     The Markdown sources, in document order, as an <see cref="IReadOnlyList{T}"/> of <see cref="MarkdownSource"/>
+    ///     (an array, a list, or a collection expression in the call). Must not be null or empty or contain null.
+    /// </param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>

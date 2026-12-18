@@ -235,8 +235,16 @@ namespace DemaConsulting.PrintMark;
 ///         in that metadata: a path with an index (<c>approver.0.name</c>) changes an item of a list that the project
 ///         metadata already holds, and the index one past the end of the list (<c>approver.1.name</c>) adds an item. A
 ///         path cannot create a list that is not there, so the project file names at least one placeholder signer (or
-///         revision) for the host to fill in; <c>Title</c> and <c>Author</c> replace the scalar values. The project file
-///         is never changed.
+///         revision) for the host to fill in. When there is no list at the key, the index is taken as a map key and no
+///         diagnostic is reported: <c>approver.0.name</c> on a project without <c>approver</c> creates a map whose key is
+///         <c>0</c>, not a list, so no signer comes from it and nothing says why (an index beyond the end of
+///         an existing list does the same and replaces that list with such a map). A revision entry has the fields
+///         <c>version</c>, <c>date</c>, <c>description</c>, and <c>author</c>, so a host sets the second entry of the
+///         history with paths such as <c>revisions.1.version</c> and <c>revisions.1.description</c>; the signer fields
+///         (<c>name</c>, <c>role</c>, <c>company</c>), the groups, the extra keys of an entry, and the columns are in the
+///         help cards <c>signatures</c> and <c>revisions</c>, which are the full reference (see
+///         <c>DemaConsulting.PrintMark.Help</c>). <c>Title</c> and <c>Author</c> replace the scalar values. The project
+///         file is never changed.
 ///     </para>
 ///     <code language="csharp">
 /// using System;
@@ -302,7 +310,9 @@ namespace DemaConsulting.PrintMark;
 ///         reads files it does not trust (documents from users, a repository checkout, an agent) uses
 ///         <c>Scope.Create</c> with a base folder, a <c>LinkMode</c> (<c>Within</c> follows a link only when its target is
 ///         inside a root, and <c>Block</c> refuses every link), and the allowed <c>Roots</c>; <c>Scope.Contained</c> is a
-///         shorthand for it. A path that the scope refuses is an <c>UnauthorizedAccessException</c>, a malformed path is
+///         shorthand for it. Every root must already be an existing folder (a root that is missing, or is a file, makes
+///         <c>Scope.Create</c> throw <c>PathException</c>, an <c>ArgumentException</c>), and the <c>BaseDirectory</c> must be
+///         a full path; the base folder is normally one of the roots, so create the folder first, as the example does. A path that the scope refuses is an <c>UnauthorizedAccessException</c>, a malformed path is
 ///         an <c>ArgumentException</c>, and a file that is missing is an <c>IOException</c>, all thrown by the members
 ///         that read or write one file that the caller names (<c>MarkdownSource.FromFile</c>,
 ///         <c>ThemeSource.FromFile</c>, and the compile overloads that write the PDF file). Loading a project reports
@@ -316,7 +326,7 @@ namespace DemaConsulting.PrintMark;
 /// using DemaConsulting.FileScope;
 /// using DemaConsulting.PrintMark;
 ///
-/// // Create the workspace of the example
+/// // Create the workspace of the example: a root must exist before Scope.Create, or it throws PathException
 /// var workspace = Path.GetFullPath("workspace");
 /// Directory.CreateDirectory(workspace);
 ///
@@ -345,8 +355,11 @@ namespace DemaConsulting.PrintMark;
 ///         Thread safety. <c>PrintMarkCompiler</c>, <c>CompileOptions</c>, <c>ProjectOverrides</c>,
 ///         <c>MarkdownSource</c>, <c>ThemeSource</c>, <c>CompileResult</c>, <c>Diagnostic</c>, the metadata types, and a
 ///         loaded <c>PrintMarkProject</c> are immutable and safe to share between threads; every compilation works on its
-///         own data, so one compiler can serve many requests at once. A <c>Scope</c> is the caller's: FileScope documents
-///         its own thread safety.
+///         own data, so one compiler can serve many requests at once. A <c>Scope</c> is the caller's, and FileScope
+///         documents it as immutable after creation and safe to use from several
+///         threads, so one scope can serve many concurrent compilations (they read, and write different files, through
+///         it); but <c>Dispose</c> must not run while an operation is in progress, so dispose it only after every
+///         compilation that uses it has returned.
 ///     </para>
 ///     <para>
 ///         Help for people and AI tools. The embedded help cards in <c>DemaConsulting.PrintMark.Help</c> are the

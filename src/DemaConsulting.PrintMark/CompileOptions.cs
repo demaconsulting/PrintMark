@@ -225,7 +225,10 @@ public sealed class CompileOptions
     ///     scope. The caller owns the scope and must not dispose it before the compilation ends. A project brings its
     ///     own scope and resource path, so this option applies to compilations without a project. It is also the scope
     ///     through which the font files and images that <see cref="Themes"/> name are read when the compilation has no
-    ///     scope of its own (the scope of the overload that writes a file takes precedence over it).
+    ///     scope of its own (the scope of the overload that writes a file takes precedence over it). When you create the
+    ///     scope with <c>Scope.Create</c>, every root must already be an existing folder, otherwise FileScope throws
+    ///     <c>PathException</c>; the scope may be shared by concurrent compilations but must not be disposed while they
+    ///     run.
     /// </remarks>
     public DemaConsulting.FileScope.Scope? ImageScope { get; init; }
 

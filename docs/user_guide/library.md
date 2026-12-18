@@ -126,7 +126,8 @@ directory of the process. The scope holds three choices, which govern every file
   `Scope.Trusted(folder)` takes a folder that you name);
 - the **link mode**: `LinkMode.Follow` (links are followed wherever they lead), `LinkMode.Within` (a link is followed
   only when its target is inside a root), or `LinkMode.Block` (every link is refused);
-- the **roots**, the folders that files must be in for `Within` and `Block`.
+- the **roots**, the folders that files must be in for `Within` and `Block`; each root must already exist, otherwise
+  creating the scope throws a `PathException`.
 
 ```csharp
 using DemaConsulting.FileScope;

@@ -84,7 +84,14 @@ public sealed class ProjectOverrides
     ///     The values are text. The entries are applied one by one in the order of the dictionary, above the inline
     ///     metadata of the project. A key is a path into the metadata tree: <c>subject</c>, <c>approver.0.name</c>. A
     ///     path with an index addresses an item of a list that the lower levels already hold, and the index one past the end
-    ///     appends an item; a path cannot create a list that is not there. A key that is not a valid path is reported as a
+    ///     appends an item; a path cannot create a list that is not there. When there is no list at the key, an index is
+    ///     taken as a map key and no diagnostic is reported: <c>approver.0.name</c> on a project without <c>approver</c>
+    ///     creates a map keyed <c>0</c>, not a list (an index beyond the end of an existing list replaces that list with
+    ///     such a map), so the project file must name a placeholder entry. A revision entry has the fields
+    ///     <c>version</c>, <c>date</c>, <c>description</c>, and <c>author</c>: <c>revisions.1.version</c> is the version of
+    ///     the second entry, and <c>revisions.1.description</c> its description. The help cards <c>revisions</c> and
+    ///     <c>signatures</c> list every key (the other fields of an entry, the signer fields, groups, and columns). A key
+    ///     that is not a valid path is reported as a
     ///     <c>PM0012</c> error of the project and the entry is skipped.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when the dictionary that is set is null.</exception>
