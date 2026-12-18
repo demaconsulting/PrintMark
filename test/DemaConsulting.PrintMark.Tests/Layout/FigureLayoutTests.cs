@@ -387,15 +387,15 @@ public class FigureLayoutTests
     // ----- vector pictures -----
 
     /// <summary>
-    ///     Proves that a vector picture is drawn at about 300 dpi of the width it is placed at, and that the dpi and the
-    ///     maximum pixel width of the style apply.
+    ///     Proves that a vector picture that cannot be drawn as vectors (a gradient) is drawn as pixels at about 300 dpi of
+    ///     the width it is placed at, and that the dpi and the maximum pixel width of the style apply.
     /// </summary>
     [Fact]
-    public void LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth()
+    public void LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("logo.svg", FigureWorkspace.Svg);
+        workspace.WriteText("logo.svg", FigureWorkspace.GradientSvg);
 
         // Act
         var normal = OnlyImage(workspace.Layout("![Logo](logo.svg){width=3in}\n"));
@@ -404,9 +404,9 @@ public class FigureLayoutTests
 
         // Assert
         Assert.Equal(216, normal.Bounds.Width, 0.001);
-        Assert.Equal(900, normal.Image.Width);
-        Assert.Equal(450, lowDpi.Image.Width);
-        Assert.Equal(500, capped.Image.Width);
+        Assert.Equal(900, normal.Image!.Width);
+        Assert.Equal(450, lowDpi.Image!.Width);
+        Assert.Equal(500, capped.Image!.Width);
     }
 
     /// <summary>

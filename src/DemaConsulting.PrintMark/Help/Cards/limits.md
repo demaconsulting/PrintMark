@@ -29,7 +29,8 @@ There is no limit on the number of parts, files, or attachments, and none on the
 | Limit | Value | What happens |
 | --- | --- | --- |
 | Raster image | {{maxRasterPixels}} pixels | `PM0025` warning: the file is not used. |
-| Vector picture or diagram | {{maxVectorPixels}} pixels | The width is reduced to stay within the limit. |
+| Vector picture or diagram | {{maxVectorOperations}} operations | More operations are drawn as pixels (`PM0038` information). |
+| Picture drawn as pixels | {{maxVectorPixels}} pixels | The width is reduced to stay within the limit. |
 | Code with `wrap=false` | {{codeMinSize}} points | `PM0031` warning: the lines wrap when still too wide. |
 | Table of contents passes | {{maxTocPasses}} | `PM0029` warning: the last pass is printed. |
 | Roman page numbers | up to {{maxRoman}} | Higher numbers are printed as digits. |

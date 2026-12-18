@@ -1367,10 +1367,11 @@ public class PrintMarkLibraryFeatureTests
         // Act
         using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
 
-        // Assert: four images in the file, three figures with numbered captions and alternative text, the fourth is decoration
+        // Assert: three images in the file (the SVG is a vector drawing with no image object), three figures with numbered
+        // captions and alternative text, and a decorative fourth picture
         Assert.True(result.Success);
         Assert.Empty(result.Diagnostics);
-        Assert.Equal(4, Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(3, Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
         Assert.Equal(["Red square", "Photo", "Blue logo"], pdf.Elements.Where(e => e.Type == "Figure").Select(e => e.Alt));
         var text = pdf.FoldedAllText;
         foreach (var caption in new[] { "Figure 1: Red square", "Figure 2: Photo", "Figure 3: Blue logo" })

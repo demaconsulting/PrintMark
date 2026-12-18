@@ -1,0 +1,808 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Xml;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Layout;
+
+/// <summary>
+///     Thrown inside <see cref="SvgTranslator"/> when a picture uses something that cannot be drawn as vectors exactly; it is
+///     caught by the translator and becomes the reason that the picture is drawn as pixels.
+/// </summary>
+#pragma warning disable S3871 // Exception types should be public: this one is an internal control-flow signal
+internal sealed class SvgUnsupportedException : Exception
+#pragma warning restore S3871
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="SvgUnsupportedException"/> class.
+    /// </summary>
+    /// <param name="reason">Why the picture cannot be drawn as vectors, worded to complete the sentence "is drawn as pixels, not as vectors: ...".</param>
+    public SvgUnsupportedException(string reason)
+        : base(reason)
+    {
+    }
+}
+
+/// <summary>
+///     Translates the SVG of a picture into a <see cref="VectorDrawing"/>: the paths and the real text that the SVG draws, or
+///     the reason that it cannot be done exactly.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The translator exists so that diagrams and SVG pictures can be written into the PDF file as vector graphics (sharp
+///         at every zoom and print resolution, with selectable text) instead of pixels. It understands the SVG that CanvasNet
+///         writes for Mermaid, PlantUML, and Vega-Lite and the common shapes of hand-written SVG: <c>g</c>, <c>rect</c>,
+///         <c>circle</c>, <c>ellipse</c>, <c>line</c>, <c>polyline</c>, <c>polygon</c>, <c>path</c> (all commands), and
+///         <c>text</c> with <c>tspan</c>; the <c>transform</c> functions, <c>viewBox</c>, colors with opacity, stroke width,
+///         caps, joins, miter limit and dashes, and the fonts by their family chain (Liberation Sans, Serif, and Mono).
+///     </para>
+///     <para>
+///         The rule is translate or fall back: whatever the translator cannot draw exactly (a gradient, a pattern, a clip path, a
+///         mask, a filter, a marker, an image, a style sheet, <c>use</c>, a character that the bundled fonts do not have, or a
+///         picture with more operations than the limit) returns a reason and no drawing at all, so that the caller draws the
+///         whole picture as pixels. A picture is never drawn in part. The input is never trusted: the XML is read with no
+///         DTD and no resolver, nesting, size, and operation counts are limited, and no content makes the translator throw.
+///     </para>
+///     <para>
+///         Translation is deterministic (no clock, no machine fonts) and an instance lives for one call. The static entry point
+///         is safe to call concurrently.
+///     </para>
+/// </remarks>
+internal sealed partial class SvgTranslator
+{
+    /// <summary>
+    ///     The default limit for the operations (shapes, path segments, and text runs) of one drawing.
+    /// </summary>
+    internal const int DefaultMaxOperations = 200_000;
+
+    /// <summary>
+    ///     The most characters of SVG text that are read.
+    /// </summary>
+    internal const int MaxSvgLength = 32_000_000;
+
+    /// <summary>
+    ///     The deepest nesting of elements that is read.
+    /// </summary>
+    internal const int MaxDepth = 64;
+
+    /// <summary>
+    ///     The most attributes one element may have.
+    /// </summary>
+    private const int MaxAttributes = 128;
+
+    /// <summary>
+    ///     The largest absolute coordinate (in drawing units) that is drawn; larger numbers are from hostile or broken input.
+    /// </summary>
+    private const double MaxCoordinate = 1e7;
+
+    /// <summary>
+    ///     The namespace of SVG elements.
+    /// </summary>
+    private const string SvgNamespace = "http://www.w3.org/2000/svg";
+
+    /// <summary>
+    ///     The namespace of the <c>xml:space</c> attribute.
+    /// </summary>
+    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>
+    ///     The properties whose use means that the picture cannot be drawn exactly (unless the value says "nothing").
+    /// </summary>
+    private static readonly string[] UnsupportedProperties =
+    [
+        "filter", "mask", "clip-path", "marker", "marker-start", "marker-mid", "marker-end", "text-decoration",
+        "letter-spacing", "word-spacing", "textLength", "lengthAdjust", "writing-mode", "vector-effect", "paint-order",
+        "rotate", "direction", "mix-blend-mode", "font", "text-overflow", "clip", "isolation"
+    ];
+
+    /// <summary>
+    ///     The values of an unsupported property that mean no effect.
+    /// </summary>
+    private static readonly HashSet<string> NeutralValues = new(StringComparer.Ordinal)
+    {
+        "none", "normal", "0", "0px", "ltr", "lr-tb", "horizontal-tb", "lr", "auto", "inherit", "visible", "clip", "isolate"
+    };
+
+    /// <summary>
+    ///     The fonts the text is drawn with.
+    /// </summary>
+    private readonly FontLibrary _fonts;
+
+    /// <summary>
+    ///     The operations drawn so far.
+    /// </summary>
+    private readonly List<IVectorOp> _ops = [];
+
+    /// <summary>
+    ///     How many more operations may be added before the drawing is too complex.
+    /// </summary>
+    private int _budget;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="SvgTranslator"/> class.
+    /// </summary>
+    /// <param name="fonts">The fonts the text is drawn with.</param>
+    /// <param name="maxOperations">The most operations the drawing may have.</param>
+    private SvgTranslator(FontLibrary fonts, int maxOperations)
+    {
+        _fonts = fonts;
+        _budget = maxOperations;
+    }
+
+    /// <summary>
+    ///     The inherited properties that decide how a shape or a run of text is drawn.
+    /// </summary>
+    /// <param name="Fill">The fill color, or <see langword="null"/> for none.</param>
+    /// <param name="FillColorAlpha">The opacity that the fill color itself carries.</param>
+    /// <param name="FillOpacity">The <c>fill-opacity</c>.</param>
+    /// <param name="Stroke">The stroke color, or <see langword="null"/> for none.</param>
+    /// <param name="StrokeColorAlpha">The opacity that the stroke color itself carries.</param>
+    /// <param name="StrokeOpacity">The <c>stroke-opacity</c>.</param>
+    /// <param name="StrokeWidth">The stroke width in user units.</param>
+    /// <param name="Cap">The line cap.</param>
+    /// <param name="Join">The line join.</param>
+    /// <param name="MiterLimit">The miter limit.</param>
+    /// <param name="Dash">The dash pattern in user units (empty for a solid line), with an even count.</param>
+    /// <param name="DashOffset">The dash offset in user units.</param>
+    /// <param name="EvenOdd">Whether the fill rule is even-odd.</param>
+    /// <param name="FontFamily">The font family chain as written.</param>
+    /// <param name="FontSize">The font size in user units.</param>
+    /// <param name="Bold">Whether the weight is bold.</param>
+    /// <param name="Italic">Whether the style is italic or oblique.</param>
+    /// <param name="Anchor">The text anchor: <c>start</c>, <c>middle</c>, or <c>end</c>.</param>
+    /// <param name="Baseline">The dominant baseline as written.</param>
+    /// <param name="Preserve">Whether white space is preserved (<c>xml:space="preserve"</c>).</param>
+    /// <param name="Visible">Whether shapes and text are drawn.</param>
+    private sealed record Style(
+        Rgb? Fill,
+        double FillColorAlpha,
+        double FillOpacity,
+        Rgb? Stroke,
+        double StrokeColorAlpha,
+        double StrokeOpacity,
+        double StrokeWidth,
+        VectorCap Cap,
+        VectorJoin Join,
+        double MiterLimit,
+        double[] Dash,
+        double DashOffset,
+        bool EvenOdd,
+        string FontFamily,
+        double FontSize,
+        bool Bold,
+        bool Italic,
+        string Anchor,
+        string Baseline,
+        bool Preserve,
+        bool Visible)
+    {
+        /// <summary>
+        ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text).
+        /// </summary>
+        public static Style Initial { get; } = new(
+            new Rgb(0, 0, 0), 1, 1, null, 1, 1, 1, VectorCap.Butt, VectorJoin.Miter, 4, [], 0, false,
+            "sans-serif", 16, false, false, "start", "auto", false, true);
+    }
+
+    /// <summary>
+    ///     Translates the SVG of a picture.
+    /// </summary>
+    /// <remarks>
+    ///     The drawing has the natural size of the picture: the <c>viewBox</c> is mapped into it with the default alignment
+    ///     (centered, whole picture visible), so a picture that is placed at any size keeps its proportions exactly as the
+    ///     pixels did. The method never throws for the content of <paramref name="svg"/>.
+    /// </remarks>
+    /// <param name="svg">The SVG text.</param>
+    /// <param name="naturalWidth">The natural width of the picture in pixels (what the pixel drawing of the same picture has), more than 0.</param>
+    /// <param name="naturalHeight">The natural height of the picture in pixels, more than 0.</param>
+    /// <param name="fonts">The fonts that text is drawn with.</param>
+    /// <param name="maxOperations">The most operations (shapes, path segments, text runs) that the drawing may have; a larger picture returns no drawing.</param>
+    /// <param name="drawing">Receives the drawing when the translation is exact.</param>
+    /// <param name="reason">Receives why no drawing could be made, worded to complete "is drawn as pixels, not as vectors: ..." (empty on success).</param>
+    /// <returns><see langword="true"/> when <paramref name="drawing"/> is set.</returns>
+    public static bool TryTranslate(
+        string svg,
+        int naturalWidth,
+        int naturalHeight,
+        FontLibrary fonts,
+        int maxOperations,
+        [NotNullWhen(true)] out VectorDrawing? drawing,
+        out string reason)
+    {
+        drawing = null;
+        reason = string.Empty;
+        ArgumentNullException.ThrowIfNull(svg);
+        ArgumentNullException.ThrowIfNull(fonts);
+        if (naturalWidth <= 0 || naturalHeight <= 0)
+        {
+            reason = "the picture has no size";
+            return false;
+        }
+
+        if (svg.Length > MaxSvgLength)
+        {
+            reason = "the SVG is too large";
+            return false;
+        }
+
+        try
+        {
+            drawing = new SvgTranslator(fonts, maxOperations).Run(svg, naturalWidth, naturalHeight);
+            return true;
+        }
+        catch (SvgUnsupportedException ex)
+        {
+            reason = ex.Message;
+        }
+        catch (XmlException ex)
+        {
+            // DTDs are prohibited, so a DOCTYPE lands here too; the message names the line and position of the text
+            reason = $"the SVG cannot be read as XML ({FirstLine(ex.Message)})";
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException or InvalidOperationException)
+        {
+            // Defensive: a value that no check above anticipated must still not end the document
+            reason = $"the SVG has a value that cannot be read ({FirstLine(ex.Message)})";
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Reads the SVG and builds the drawing.
+    /// </summary>
+    /// <param name="svg">The SVG text.</param>
+    /// <param name="naturalWidth">The natural width in pixels.</param>
+    /// <param name="naturalHeight">The natural height in pixels.</param>
+    /// <returns>The drawing.</returns>
+    private VectorDrawing Run(string svg, int naturalWidth, int naturalHeight)
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = MaxSvgLength,
+            IgnoreComments = true,
+            IgnoreProcessingInstructions = true,
+            CloseInput = false
+        };
+
+        using var stringReader = new StringReader(svg);
+        using var reader = XmlReader.Create(stringReader, settings);
+        reader.MoveToContent();
+        if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "svg" || reader.NamespaceURI != SvgNamespace)
+        {
+            throw new SvgUnsupportedException("the document is not an SVG picture");
+        }
+
+        // The root: its size and viewBox give the transform from the user units of the picture to its natural size
+        var props = ReadProperties(reader);
+        RejectUnsupported(props);
+        if (props.ContainsKey("transform"))
+        {
+            throw new SvgUnsupportedException("the SVG has a transform on the root element");
+        }
+        var matrix = RootMatrix(props, naturalWidth, naturalHeight);
+        var style = Inherit(Style.Initial, props);
+        if (props.TryGetValue("opacity", out var rootOpacity) && ParseOpacity(rootOpacity) < 1)
+        {
+            throw new SvgUnsupportedException("the SVG has an opacity on the whole picture");
+        }
+
+        ReadChildren(reader, style, matrix, 1);
+        return new VectorDrawing(naturalWidth, naturalHeight, _ops);
+    }
+
+    /// <summary>
+    ///     Computes the transform from the user units of the root element to the natural size of the picture.
+    /// </summary>
+    /// <param name="props">The properties of the root element.</param>
+    /// <param name="naturalWidth">The natural width in pixels.</param>
+    /// <param name="naturalHeight">The natural height in pixels.</param>
+    /// <returns>The transform.</returns>
+    private static Matrix RootMatrix(Dictionary<string, string> props, int naturalWidth, int naturalHeight)
+    {
+        if (props.TryGetValue("preserveAspectRatio", out var aspect) && aspect.Trim() is not ("xMidYMid" or "xMidYMid meet" or ""))
+        {
+            throw new SvgUnsupportedException($"the SVG uses the preserveAspectRatio '{Shorten(aspect)}'");
+        }
+
+        if (!props.TryGetValue("viewBox", out var viewBox))
+        {
+            // Without a viewBox the user units are pixels and the drawing is the size that the width and height give
+            if (!props.ContainsKey("width") || !props.ContainsKey("height"))
+            {
+                throw new SvgUnsupportedException("the SVG has neither a viewBox nor a width and height");
+            }
+
+            var width = Length(props, "width", 0);
+            var height = Length(props, "height", 0);
+            if (Math.Abs(width - naturalWidth) > 0.5 || Math.Abs(height - naturalHeight) > 0.5)
+            {
+                throw new SvgUnsupportedException("the size of the SVG differs from the size it is drawn at");
+            }
+
+            return Matrix.Identity;
+        }
+
+        var box = ParseNumberList(viewBox, "viewBox");
+        if (box.Count != 4 || box[2] <= 0 || box[3] <= 0)
+        {
+            throw new SvgUnsupportedException("the viewBox of the SVG is not valid");
+        }
+
+        // Centered and scaled to fit, which is what the default alignment of SVG means
+        var scale = Math.Min(naturalWidth / box[2], naturalHeight / box[3]);
+        var tx = ((naturalWidth - (box[2] * scale)) / 2) - (box[0] * scale);
+        var ty = ((naturalHeight - (box[3] * scale)) / 2) - (box[1] * scale);
+        return new Matrix(scale, 0, 0, scale, tx, ty);
+    }
+
+    /// <summary>
+    ///     Reads the content of the element the reader is on, element by element, and leaves the reader after its end tag.
+    /// </summary>
+    /// <param name="r">The reader, on a start element.</param>
+    /// <param name="style">The inherited style for the children.</param>
+    /// <param name="matrix">The transform of the element.</param>
+    /// <param name="depth">The nesting depth of the element.</param>
+    private void ReadChildren(XmlReader r, Style style, Matrix matrix, int depth)
+    {
+        if (r.IsEmptyElement)
+        {
+            r.Read();
+            return;
+        }
+
+        r.Read();
+        while (!r.EOF && r.NodeType != XmlNodeType.EndElement)
+        {
+            if (r.NodeType == XmlNodeType.Element)
+            {
+                ProcessElement(r, style, matrix, depth + 1);
+            }
+            else
+            {
+                r.Read();
+            }
+        }
+
+        r.Read();
+    }
+
+    /// <summary>
+    ///     Draws one element (and its children) and leaves the reader after its end tag.
+    /// </summary>
+    /// <param name="r">The reader, on a start element.</param>
+    /// <param name="parent">The style of the parent.</param>
+    /// <param name="parentMatrix">The transform of the parent.</param>
+    /// <param name="depth">The nesting depth of the element.</param>
+    private void ProcessElement(XmlReader r, Style parent, Matrix parentMatrix, int depth)
+    {
+        if (depth > MaxDepth)
+        {
+            throw new SvgUnsupportedException("the SVG is nested too deeply");
+        }
+
+        // Elements of other namespaces (editor data) and the elements that draw nothing are skipped with their content
+        var name = r.LocalName;
+        if (r.NamespaceURI != SvgNamespace || name is "title" or "desc" or "metadata" or "defs")
+        {
+            r.Skip();
+            return;
+        }
+
+        var props = ReadProperties(r);
+        if (props.TryGetValue("display", out var display) && display.Trim() == "none")
+        {
+            r.Skip();
+            return;
+        }
+
+        RejectUnsupported(props);
+        var style = Inherit(parent, props);
+        var matrix = props.TryGetValue("transform", out var transform) ? parentMatrix.Then(ParseTransform(transform)) : parentMatrix;
+        var opacity = props.TryGetValue("opacity", out var opacityText) ? ParseOpacity(opacityText) : 1;
+        if (opacity <= 0)
+        {
+            r.Skip();
+            return;
+        }
+
+        switch (name)
+        {
+            case "g":
+                if (opacity < 1)
+                {
+                    throw new SvgUnsupportedException("the SVG has an opacity on a group");
+                }
+
+                ReadChildren(r, style, matrix, depth);
+                return;
+            case "text":
+                ReadText(r, props, style, matrix, opacity, depth);
+                return;
+            default:
+                DrawShape(name, props, style, matrix, opacity);
+                r.Skip();
+                return;
+        }
+    }
+
+    /// <summary>
+    ///     Draws a shape element of the given name.
+    /// </summary>
+    /// <param name="name">The local name of the element.</param>
+    /// <param name="props">The attributes and style properties of the element.</param>
+    /// <param name="style">The style of the element.</param>
+    /// <param name="matrix">The transform of the element.</param>
+    /// <param name="opacity">The opacity of the element.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown for an element that is not a supported shape.</exception>
+    private void DrawShape(string name, Dictionary<string, string> props, Style style, Matrix matrix, double opacity)
+    {
+        PathData? path;
+        var fillable = true;
+        switch (name)
+        {
+            case "rect":
+                {
+                    var width = Length(props, "width", 0);
+                    var height = Length(props, "height", 0);
+                    var (rx, ry) = RectangleRadii(props, width, height);
+                    path = width > 0 && height > 0 ? RectanglePath(Length(props, "x", 0), Length(props, "y", 0), width, height, rx, ry) : null;
+                    break;
+                }
+
+            case "circle":
+                {
+                    var radius = Length(props, "r", 0);
+                    path = radius > 0 ? EllipsePath(Length(props, "cx", 0), Length(props, "cy", 0), radius, radius) : null;
+                    break;
+                }
+
+            case "ellipse":
+                {
+                    var rx = Length(props, "rx", 0);
+                    var ry = Length(props, "ry", 0);
+                    path = rx > 0 && ry > 0 ? EllipsePath(Length(props, "cx", 0), Length(props, "cy", 0), rx, ry) : null;
+                    break;
+                }
+
+            case "line":
+                path = new PathData();
+                path.MoveTo(Length(props, "x1", 0), Length(props, "y1", 0));
+                path.LineTo(Length(props, "x2", 0), Length(props, "y2", 0));
+                fillable = false;
+                break;
+            case "polyline":
+            case "polygon":
+                path = props.TryGetValue("points", out var points) ? PolyPath(points, name == "polygon") : null;
+                break;
+            case "path":
+                path = props.TryGetValue("d", out var data) ? ParsePathData(data, ref _budget) : null;
+                break;
+            default:
+                throw new SvgUnsupportedException($"the SVG uses the element '{name}'");
+        }
+
+        if (path is not null)
+        {
+            EmitPath(path, style, matrix, opacity, fillable);
+        }
+    }
+
+    /// <summary>
+    ///     Computes the corner radii of a rectangle: a missing one follows the other, and each is at most half the side.
+    /// </summary>
+    /// <param name="props">The attributes of the rectangle.</param>
+    /// <param name="width">The width of the rectangle.</param>
+    /// <param name="height">The height of the rectangle.</param>
+    /// <returns>The horizontal and vertical radius.</returns>
+    private static (double Rx, double Ry) RectangleRadii(Dictionary<string, string> props, double width, double height)
+    {
+        var hasX = props.ContainsKey("rx");
+        var hasY = props.ContainsKey("ry");
+        var rx = hasX ? Length(props, "rx", 0) : 0;
+        var ry = hasY ? Length(props, "ry", 0) : 0;
+        if (hasX && !hasY)
+        {
+            ry = rx;
+        }
+        else if (hasY && !hasX)
+        {
+            rx = ry;
+        }
+
+        return (Math.Clamp(rx, 0, width / 2), Math.Clamp(ry, 0, height / 2));
+    }
+
+    /// <summary>
+    ///     Adds the drawing operation for a path: its coordinates transformed into the drawing, with fill and stroke.
+    /// </summary>
+    /// <param name="path">The path in the coordinates of its element.</param>
+    /// <param name="style">The style of the element.</param>
+    /// <param name="matrix">The transform of the element into the drawing.</param>
+    /// <param name="opacity">The opacity of the element.</param>
+    /// <param name="fillable">Whether the element has an area that a fill paints (not a line).</param>
+    private void EmitPath(PathData path, Style style, Matrix matrix, double opacity, bool fillable)
+    {
+        var fill = fillable ? style.Fill : null;
+        var stroke = style.Stroke is not null && style.StrokeWidth > 0 ? style.Stroke : null;
+        var fillAlpha = style.FillColorAlpha * style.FillOpacity * opacity;
+        var strokeAlpha = style.StrokeColorAlpha * style.StrokeOpacity * opacity;
+        if (fillAlpha <= 0)
+        {
+            fill = null;
+        }
+
+        if (strokeAlpha <= 0)
+        {
+            stroke = null;
+        }
+
+        if (!style.Visible || path.Verbs.Count == 0 || (fill is null && stroke is null))
+        {
+            return;
+        }
+
+        // The opacity of a shape is applied to fill and stroke alike, which is exact only when only one of them is painted
+        if (opacity < 1 && fill is not null && stroke is not null)
+        {
+            throw new SvgUnsupportedException("the SVG has an opacity on a shape that has a fill and a stroke");
+        }
+
+        // A stroke width is scaled by one factor, which is exact for a similarity transform only
+        if (stroke is not null && !matrix.IsSimilarity())
+        {
+            throw new SvgUnsupportedException("the SVG scales a stroked shape unevenly or skews it");
+        }
+
+        Spend(1);
+        var coordinates = new double[path.Coordinates.Count];
+        for (var i = 0; i + 1 < coordinates.Length; i += 2)
+        {
+            var x = path.Coordinates[i];
+            var y = path.Coordinates[i + 1];
+            coordinates[i] = CheckCoordinate((matrix.A * x) + (matrix.C * y) + matrix.E);
+            coordinates[i + 1] = CheckCoordinate((matrix.B * x) + (matrix.D * y) + matrix.F);
+        }
+
+        var scale = matrix.LengthScale;
+        var dash = stroke is null ? [] : style.Dash.Select(length => length * scale).ToArray();
+        _ops.Add(new VectorPath(
+            path.Verbs.ToArray(),
+            coordinates,
+            fill,
+            fillAlpha,
+            style.EvenOdd,
+            stroke,
+            strokeAlpha,
+            stroke is null ? 0 : CheckCoordinate(style.StrokeWidth * scale),
+            style.Cap,
+            style.Join,
+            style.MiterLimit,
+            dash,
+            stroke is null || dash.Length == 0 ? 0 : style.DashOffset * scale));
+    }
+
+    /// <summary>
+    ///     Counts operations against the limit.
+    /// </summary>
+    /// <param name="count">The number of operations added.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown when the limit is exceeded.</exception>
+    private void Spend(int count)
+    {
+        _budget -= count;
+        if (_budget < 0)
+        {
+            throw new SvgUnsupportedException("the drawing has too many operations");
+        }
+    }
+
+    /// <summary>
+    ///     Checks that a coordinate of the drawing is a number of reasonable size.
+    /// </summary>
+    /// <param name="value">The coordinate.</param>
+    /// <returns>The same coordinate.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown when the coordinate is not finite or is far outside any picture.</exception>
+    private static double CheckCoordinate(double value) =>
+        double.IsFinite(value) && Math.Abs(value) <= MaxCoordinate
+            ? value
+            : throw new SvgUnsupportedException("the SVG has coordinates that are out of range");
+
+    /// <summary>
+    ///     Reads the attributes of the element the reader is on, then the declarations of its <c>style</c> attribute, which win.
+    /// </summary>
+    /// <param name="r">The reader, on a start element; it is back on the element afterwards.</param>
+    /// <returns>The properties by name (<c>xml:space</c> for the white space attribute).</returns>
+    private static Dictionary<string, string> ReadProperties(XmlReader r)
+    {
+        if (r.AttributeCount > MaxAttributes)
+        {
+            throw new SvgUnsupportedException("an element of the SVG has too many attributes");
+        }
+
+        var props = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (r.MoveToFirstAttribute())
+        {
+            do
+            {
+                if (r.NamespaceURI.Length == 0)
+                {
+                    props[r.LocalName] = r.Value;
+                }
+                else if (r.NamespaceURI == XmlNamespace && r.LocalName == "space")
+                {
+                    props["xml:space"] = r.Value;
+                }
+            }
+            while (r.MoveToNextAttribute());
+            r.MoveToElement();
+        }
+
+        if (props.TryGetValue("style", out var declarations))
+        {
+            foreach (var (name, value) in ParseStyleAttribute(declarations))
+            {
+                props[name] = value;
+            }
+        }
+
+        return props;
+    }
+
+    /// <summary>
+    ///     Throws for a property that makes the picture impossible to draw exactly.
+    /// </summary>
+    /// <param name="props">The properties of an element.</param>
+    private static void RejectUnsupported(Dictionary<string, string> props)
+    {
+        foreach (var name in UnsupportedProperties)
+        {
+            if (props.TryGetValue(name, out var value) && !NeutralValues.Contains(value.Trim()))
+            {
+                throw new SvgUnsupportedException($"the SVG uses '{name}', which cannot be drawn as vectors");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Applies the inherited properties of an element to the style of its parent.
+    /// </summary>
+    /// <param name="parent">The style of the parent.</param>
+    /// <param name="props">The properties of the element.</param>
+    /// <returns>The style of the element.</returns>
+    private static Style Inherit(Style parent, Dictionary<string, string> props)
+    {
+        var style = parent;
+        foreach (var (name, raw) in props)
+        {
+            var value = raw.Trim();
+            if (value == "inherit")
+            {
+                continue;
+            }
+
+            switch (name)
+            {
+                case "fill":
+                    style = style with { Fill = ParsePaint(value, out var fillAlpha), FillColorAlpha = fillAlpha };
+                    break;
+                case "stroke":
+                    style = style with { Stroke = ParsePaint(value, out var strokeAlpha), StrokeColorAlpha = strokeAlpha };
+                    break;
+                case "fill-opacity":
+                    style = style with { FillOpacity = ParseOpacity(value) };
+                    break;
+                case "stroke-opacity":
+                    style = style with { StrokeOpacity = ParseOpacity(value) };
+                    break;
+                case "stroke-width":
+                    style = style with { StrokeWidth = Math.Max(ParseLength(value, "stroke-width"), 0) };
+                    break;
+                case "stroke-linecap":
+                    style = style with { Cap = value switch { "round" => VectorCap.Round, "square" => VectorCap.Square, "butt" => VectorCap.Butt, _ => throw new SvgUnsupportedException($"the stroke-linecap '{Shorten(value)}' is not understood") } };
+                    break;
+                case "stroke-linejoin":
+                    style = style with { Join = value switch { "round" => VectorJoin.Round, "bevel" => VectorJoin.Bevel, "miter" or "miter-clip" or "arcs" => VectorJoin.Miter, _ => throw new SvgUnsupportedException($"the stroke-linejoin '{Shorten(value)}' is not understood") } };
+                    break;
+                case "stroke-miterlimit":
+                    style = style with { MiterLimit = Math.Max(ParseNumber(value, "stroke-miterlimit"), 1) };
+                    break;
+                case "stroke-dasharray":
+                    style = style with { Dash = ParseDashArray(value) };
+                    break;
+                case "stroke-dashoffset":
+                    style = style with { DashOffset = ParseLength(value, "stroke-dashoffset") };
+                    break;
+                case "fill-rule":
+                    style = style with { EvenOdd = value == "evenodd" };
+                    break;
+                case "font-family":
+                    style = style with { FontFamily = value };
+                    break;
+                case "font-size":
+                    style = style with { FontSize = ParseFontSize(value) };
+                    break;
+                case "font-weight":
+                    style = style with { Bold = ParseBold(value) };
+                    break;
+                case "font-style":
+                    style = style with { Italic = value is "italic" or "oblique" };
+                    break;
+                case "text-anchor":
+                    style = style with { Anchor = value is "middle" or "end" ? value : "start" };
+                    break;
+                case "dominant-baseline":
+                    style = style with { Baseline = value };
+                    break;
+                case "xml:space":
+                    style = style with { Preserve = value == "preserve" };
+                    break;
+                case "visibility":
+                    style = style with { Visible = value is not ("hidden" or "collapse") };
+                    break;
+            }
+        }
+
+        return style;
+    }
+
+    /// <summary>
+    ///     Parses a <c>stroke-dasharray</c>.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The lengths of dashes and gaps with an even count (an odd list is repeated), or an empty list for a solid line.</returns>
+    private static double[] ParseDashArray(string value)
+    {
+        if (value == "none")
+        {
+            return [];
+        }
+
+        var lengths = ParseNumberList(value, "dash length");
+        if (lengths.Count == 0 || lengths.Any(length => length < 0) || lengths.Sum() <= 0)
+        {
+            // A list that is empty, negative, or all zero draws a solid line
+            return [];
+        }
+
+        return lengths.Count % 2 == 0 ? [.. lengths] : [.. lengths, .. lengths];
+    }
+
+    /// <summary>
+    ///     Parses a font size in user units (a number, <c>px</c>, or <c>pt</c>).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The size in user units, more than 0 and at most 10000.</returns>
+    private static double ParseFontSize(string value)
+    {
+        var size = value.EndsWith("pt", StringComparison.Ordinal)
+            ? ParseNumber(value[..^2], "font-size") * 4 / 3
+            : ParseLength(value, "font-size");
+        return size is > 0 and <= 10_000 ? size : throw new SvgUnsupportedException($"the font-size '{Shorten(value)}' is not usable");
+    }
+
+    /// <summary>
+    ///     Parses a <c>font-weight</c> into bold or regular.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> for bold (700 and heavier, or the keywords).</returns>
+    private static bool ParseBold(string value) =>
+        value switch
+        {
+            "bold" or "bolder" => true,
+            "normal" or "lighter" => false,
+            _ => ParseNumber(value, "font-weight") >= 600
+        };
+
+    /// <summary>
+    ///     Takes the first line of a message and cuts it.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>The first line, at most 120 characters.</returns>
+    private static string FirstLine(string message)
+    {
+        var line = message.Split('\n', 2)[0].Trim();
+        return line.Length <= 120 ? line : line[..120] + "...";
+    }
+}

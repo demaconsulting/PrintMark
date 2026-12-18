@@ -161,6 +161,7 @@ public class PrintMarkHelpTests
             ["codeMinSize"] = BlockLayouter.SmallestShrunkSize.ToString(CultureInfo.InvariantCulture),
             ["maxRasterPixels"] = ImageLibrary.MaxDecodedPixels.ToString(CultureInfo.InvariantCulture),
             ["maxVectorPixels"] = ImageLibrary.MaxVectorPixels.ToString(CultureInfo.InvariantCulture),
+            ["maxVectorOperations"] = ImageLibrary.MaxVectorOperations.ToString(CultureInfo.InvariantCulture),
             ["maxRoman"] = PageNumbering.MaximumRoman.ToString(CultureInfo.InvariantCulture),
             ["maxSignatoryRows"] = ThemeBinder.MaxSignatoryRows.ToString(CultureInfo.InvariantCulture),
             ["maxTocPasses"] = LayoutOptions.Default.MaxTocPasses.ToString(CultureInfo.InvariantCulture),

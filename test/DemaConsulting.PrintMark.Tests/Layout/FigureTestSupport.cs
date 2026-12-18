@@ -23,6 +23,11 @@ internal sealed class FigureWorkspace : IDisposable
     /// </summary>
     public const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
+    /// <summary>
+    ///     An SVG picture that cannot be drawn as vectors (a gradient), so that it is drawn as pixels.
+    /// </summary>
+    public const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
+
     private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
 
     /// <summary>
@@ -40,7 +45,8 @@ internal sealed class FigureWorkspace : IDisposable
     public ImageLibrary Library { get; }
 
     /// <summary>
-    ///     Gets the scope over the scratch folder.
+    ///     Gets the scope over the scratch folder: a trusted scope (<c>IsContained</c> is false), the kind the command-line tool
+    ///     uses by default, so diagrams are drawn as vectors through it.
     /// </summary>
     public Scope Scope => _scratch.Scope;
 

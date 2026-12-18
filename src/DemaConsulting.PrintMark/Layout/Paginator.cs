@@ -1011,7 +1011,7 @@ internal static class Paginator
                         items.Add(new PlacedRule(new Area(left + stem.X, stemTop, stem.Width, stem.Bottom + (bridges ? gap : 0)), stem.Color));
                         break;
                     case RowImage image:
-                        items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node));
+                        items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
                         break;
                 }
             }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.FileScope;
@@ -12,12 +13,21 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <summary>
 ///     A picture that is ready to be placed on a page.
 /// </summary>
-/// <param name="Image">The image for the PDF file.</param>
-/// <param name="PixelWidth">The width in pixels.</param>
-/// <param name="PixelHeight">The height in pixels.</param>
-/// <param name="IsVector">Whether the picture was drawn from a vector source (SVG or a diagram) and can be drawn again at another resolution.</param>
+/// <param name="Image">The image for the PDF file, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
+/// <param name="PixelWidth">The width in pixels (for a drawing, the width of the pixel drawing of the same picture, which gives the natural size).</param>
+/// <param name="PixelHeight">The height in pixels (for a drawing, the height of the pixel drawing of the same picture).</param>
+/// <param name="IsVector">Whether the picture comes from a vector source (SVG or a diagram); one drawn as pixels can be drawn again at another resolution.</param>
 /// <param name="Notes">Notes of the renderer that do not stop the picture from being used.</param>
-internal sealed record Picture(PdfImage Image, int PixelWidth, int PixelHeight, bool IsVector, IReadOnlyList<string> Notes);
+/// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
+/// <param name="FallbackReason">Why a vector source is drawn as pixels, or <see langword="null"/> when it is a drawing or is not a vector source.</param>
+internal sealed record Picture(
+    PdfImage? Image,
+    int PixelWidth,
+    int PixelHeight,
+    bool IsVector,
+    IReadOnlyList<string> Notes,
+    VectorDrawing? Drawing = null,
+    string? FallbackReason = null);
 
 /// <summary>
 ///     Why a picture cannot be used.
@@ -41,10 +51,18 @@ internal sealed record PictureProblem(string Code, string Message);
 ///         The picture of a figure (<see cref="TryGetPicture"/>) is looked for next to the Markdown file first, then in
 ///         the resource folders, then as written. PNG and JPEG files that the PDF library can embed are passed through
 ///         unchanged; every other raster format, the PNG kinds the PDF library refuses by a specific error code (an alpha
-///         channel, interlacing, palette transparency, an unknown critical chunk), JPEG files it cannot embed, and the
-///         vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are decoded or drawn by CanvasNet into pixels. A damaged
-///         PNG is reported without decoding. A
-///         file is never given to CanvasNet by path: the bytes come through the scope.
+///         channel, interlacing, palette transparency, an unknown critical chunk), and JPEG files it cannot embed are decoded
+///         by CanvasNet into pixels. A damaged PNG is reported without decoding. A file is never given to CanvasNet by path:
+///         the bytes come through the scope.
+///     </para>
+///     <para>
+///         The vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are drawn as vectors when they can be: an SVG is translated
+///         by <see cref="SvgTranslator"/>, and the SVG of a diagram is exported by <see cref="CanvasNetSvgExport"/> (only
+///         through a trusted file scope) and translated the same way. The drawing has the natural size that the pixel
+///         drawing has, so the layout is identical. A source that cannot be drawn as vectors (a gradient, a pattern, a
+///         character outside the bundled fonts, too many operations, a scope that does not allow the export) is drawn
+///         into pixels by CanvasNet as before, and the reason is kept in <see cref="Picture.FallbackReason"/> for the
+///         caller to report. A mistake in the source is a problem, not a fallback.
 ///     </para>
 ///     <para>
 ///         A problem is reported once as <see cref="DiagnosticCodes.ImageProblem"/> by whoever asked; the library only
@@ -66,6 +84,12 @@ internal sealed class ImageLibrary
     internal const long MaxDecodedPixels = 40_000_000;
 
     /// <summary>
+    ///     The most operations (shapes, path segments, and text runs) that a vector drawing may have; a more complex
+    ///     picture is drawn as pixels.
+    /// </summary>
+    internal const int MaxVectorOperations = SvgTranslator.DefaultMaxOperations;
+
+    /// <summary>
     ///     The fraction by which the wanted resolution of a vector picture may differ from the one it was drawn at before
     ///     it is drawn again.
     /// </summary>
@@ -77,6 +101,15 @@ internal sealed class ImageLibrary
     private static readonly HashSet<string> VectorExtensions = new(StringComparer.Ordinal)
     {
         ".svg", ".mmd", ".mermaid", ".puml", ".pu", ".plantuml", ".vl", ".vl.json", ".mml"
+    };
+
+    /// <summary>
+    ///     The kinds of diagram sources (by extension) whose SVG is exported by CanvasNet and drawn as vectors. MathML
+    ///     equations are not among them: their glyphs are not in the bundled fonts, so they are always pixels.
+    /// </summary>
+    private static readonly HashSet<string> DiagramExtensions = new(StringComparer.Ordinal)
+    {
+        ".mmd", ".mermaid", ".puml", ".pu", ".plantuml", ".vl", ".vl.json"
     };
 
     /// <summary>
@@ -98,6 +131,11 @@ internal sealed class ImageLibrary
     private readonly FileReader? _reader;
 
     /// <summary>
+    ///     Exports the SVG of a diagram; CanvasNet through a scratch folder unless a test supplies another.
+    /// </summary>
+    private readonly SvgExporter _exporter;
+
+    /// <summary>
     ///     The resource folders searched after the path as written.
     /// </summary>
     private readonly IReadOnlyList<string> _folders;
@@ -116,6 +154,20 @@ internal sealed class ImageLibrary
     ///     The decoded or drawn pictures by source key and pixel width (0 for the natural size).
     /// </summary>
     private readonly Dictionary<(string Key, int Width), (Picture? Picture, PictureProblem? Problem)> _pictures = [];
+
+    /// <summary>
+    ///     The outcome of the attempt to draw a vector source as a drawing, by source key.
+    /// </summary>
+    private readonly Dictionary<string, VectorOutcome> _drawings = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The outcome of the attempt to draw a vector source as a drawing: the drawing as a picture, a problem with the
+    ///     source, or the reason that the source is drawn as pixels.
+    /// </summary>
+    /// <param name="Picture">The picture that is a drawing, or <see langword="null"/>.</param>
+    /// <param name="Problem">The problem with the source, or <see langword="null"/>.</param>
+    /// <param name="Reason">Why the source is drawn as pixels (when neither of the others is set).</param>
+    private sealed record VectorOutcome(Picture? Picture, PictureProblem? Problem, string Reason);
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ImageLibrary"/> class.
@@ -140,10 +192,28 @@ internal sealed class ImageLibrary
     /// <param name="folders">The resource folders searched after the path as written.</param>
     /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for a library with no files.</param>
     internal ImageLibrary(Scope? scope, IReadOnlyList<string> folders, FileReader? reader)
+        : this(scope, folders, reader, null)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="ImageLibrary"/> class with its own ways of reading a file and of
+    ///     exporting a diagram.
+    /// </summary>
+    /// <remarks>
+    ///     The exporter lets a test produce a failing or missing export on every operating system, which the file system and
+    ///     CanvasNet cannot do on demand; the behavior of the library is the same as with CanvasNet's own export.
+    /// </remarks>
+    /// <param name="scope">The file scope images are looked for through, or <see langword="null"/> for a library with no files.</param>
+    /// <param name="folders">The resource folders searched after the path as written.</param>
+    /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for a library with no files.</param>
+    /// <param name="exporter">Exports the SVG of a diagram, or <see langword="null"/> for the export through a scratch folder of <paramref name="scope"/>.</param>
+    internal ImageLibrary(Scope? scope, IReadOnlyList<string> folders, FileReader? reader, SvgExporter? exporter)
     {
         _scope = scope;
         _folders = folders;
         _reader = reader;
+        _exporter = exporter ?? CanvasNetSvgExport.Export;
     }
 
     /// <summary>
@@ -155,6 +225,15 @@ internal sealed class ImageLibrary
     /// <param name="decision">Receives the decision of the read.</param>
     /// <returns><see langword="true"/> when the file was read.</returns>
     internal delegate bool FileReader(string path, out byte[]? content, out PathDecision decision);
+
+    /// <summary>
+    ///     Exports the SVG of a diagram.
+    /// </summary>
+    /// <param name="scope">The file scope of the library, or <see langword="null"/> for none.</param>
+    /// <param name="source">The bytes of the diagram text.</param>
+    /// <param name="extension">The extension that names the kind of diagram.</param>
+    /// <returns>The SVG with its natural size, a problem with the source, or the reason that nothing was exported.</returns>
+    internal delegate SvgExportResult SvgExporter(Scope? scope, byte[] source, string extension);
 
     /// <summary>
     ///     Gets a library that finds no image: a new library for every call, because a library caches the pictures that
@@ -184,25 +263,31 @@ internal sealed class ImageLibrary
     }
 
     /// <summary>
-    ///     Gets the picture of a figure, drawn at a resolution that fits the size it is placed at.
+    ///     Gets the picture of a figure: a drawing of paths and text when the source can be drawn as vectors, else pixels at a
+    ///     resolution that fits the size it is placed at.
     /// </summary>
     /// <remarks>
     ///     <para>
     ///         Ask once without a width to learn the natural size of the picture, then again with the width in points that it
-    ///         will be placed at. A raster picture is the same for both asks (the PDF file scales it). A vector picture
-    ///         (SVG, Mermaid, PlantUML, Vega-Lite) is drawn again when the pixels it needs at the dpi of the style differ
-    ///         from the ones it has by more than ten percent; the width is limited by the style, by 8192 pixels, and by 16
-    ///         million pixels in all. Pictures are cached by their source and width, so the same diagram used twice is
-    ///         drawn once.
+    ///         will be placed at. A raster picture is the same for both asks (the PDF file scales it). A vector source (SVG,
+    ///         Mermaid, PlantUML, Vega-Lite) is a drawing with the natural size of its pixel drawing whenever
+    ///         <see cref="SvgTranslator"/> can draw it exactly (a diagram also needs a trusted file scope for the export), and
+    ///         then both asks give the same drawing, which is sharp at any size. Otherwise the picture is drawn into pixels
+    ///         and <see cref="Picture.FallbackReason"/> tells why: the pixels are drawn again when those needed at the dpi of
+    ///         the style differ from the ones it has by more than ten percent; the width is limited by the style, by 8192
+    ///         pixels, and by 16 million pixels in all. Pictures are cached by their source and width, so the same diagram
+    ///         used twice is drawn once.
     ///     </para>
     ///     <para>
-    ///         Nothing is thrown for a bad picture: the problem is returned, with the diagnostic code that reports it.
+    ///         Nothing is thrown for a bad picture: the problem is returned, with the diagnostic code that reports it. A
+    ///         mistake in a diagram or in an SVG is a problem; a picture that merely cannot be a drawing is not.
     ///     </para>
     /// </remarks>
     /// <param name="source">The picture and where it is.</param>
     /// <param name="sourceName">The name of the Markdown source, whose folder is searched first.</param>
     /// <param name="placedWidthPoints">The width in points the picture will be placed at, or <see langword="null"/> to get the natural size.</param>
-    /// <param name="style">The figure style that gives the resolution.</param>
+    /// <param name="style">The figure style that gives the resolution of pictures drawn as pixels.</param>
+    /// <param name="fonts">The fonts that the text of a drawing is drawn with.</param>
     /// <param name="picture">Receives the picture.</param>
     /// <param name="problem">Receives the problem when the picture cannot be used.</param>
     /// <returns><see langword="true"/> when the picture is available.</returns>
@@ -211,9 +296,11 @@ internal sealed class ImageLibrary
         string sourceName,
         double? placedWidthPoints,
         FigureStyle style,
+        FontLibrary fonts,
         out Picture picture,
         out PictureProblem problem)
     {
+        ArgumentNullException.ThrowIfNull(fonts);
         picture = null!;
         problem = null!;
 
@@ -228,6 +315,31 @@ internal sealed class ImageLibrary
         {
             problem = data.Problem!;
             return false;
+        }
+
+        // A vector source is a drawing when it can be one; otherwise the reason goes with the pixels that are drawn instead
+        string? fallbackReason = null;
+        if (source.Extension == ".svg" || DiagramExtensions.Contains(source.Extension))
+        {
+            if (!_drawings.TryGetValue(key, out var drawn))
+            {
+                drawn = Draw(key, data.Bytes, source.Extension, fonts);
+                _drawings[key] = drawn;
+            }
+
+            if (drawn.Problem is not null)
+            {
+                problem = drawn.Problem;
+                return false;
+            }
+
+            if (drawn.Picture is not null)
+            {
+                picture = drawn.Picture;
+                return true;
+            }
+
+            fallbackReason = drawn.Reason;
         }
 
         var natural = Decode(key, data.Bytes, source.Extension, 0);
@@ -249,7 +361,88 @@ internal sealed class ImageLibrary
             }
         }
 
+        if (fallbackReason is not null)
+        {
+            picture = picture with { FallbackReason = fallbackReason };
+        }
+
         return true;
+    }
+
+    /// <summary>
+    ///     Tries to make a drawing of a vector source: an SVG is translated as it is, and a diagram is exported to SVG first.
+    /// </summary>
+    /// <remarks>
+    ///     The natural size comes from CanvasNet (the pixel drawing at the natural size for an SVG, the size in the export for
+    ///     a diagram), so that the picture takes the place that the pixels took. A source that CanvasNet refuses is a problem,
+    ///     reported as before; anything else that prevents the drawing gives the reason and no drawing.
+    /// </remarks>
+    /// <param name="key">The key of the source.</param>
+    /// <param name="bytes">The bytes of the SVG file or the text of the diagram.</param>
+    /// <param name="extension">The extension of the source.</param>
+    /// <param name="fonts">The fonts that the text is drawn with.</param>
+    /// <returns>The drawing as a picture, a problem with the source, or the reason that the source is drawn as pixels.</returns>
+    private VectorOutcome Draw(string key, byte[] bytes, string extension, FontLibrary fonts)
+    {
+        string svg;
+        int width;
+        int height;
+        IReadOnlyList<string> notes;
+        if (extension == ".svg")
+        {
+            // The pixel drawing at the natural size tells the size, the notes, and whether CanvasNet accepts the SVG at all
+            var natural = Decode(key, bytes, extension, 0);
+            if (natural.Picture is null)
+            {
+                return new VectorOutcome(null, natural.Problem, string.Empty);
+            }
+
+            if (!TryDecodeUtf8(bytes, out svg))
+            {
+                return new VectorOutcome(null, null, "the SVG file is not UTF-8 text");
+            }
+
+            (width, height, notes) = (natural.Picture.PixelWidth, natural.Picture.PixelHeight, natural.Picture.Notes);
+        }
+        else
+        {
+            var export = _exporter(_scope, bytes, extension);
+            if (export.Problem is not null)
+            {
+                return new VectorOutcome(null, export.Problem, string.Empty);
+            }
+
+            if (export.Svg is null)
+            {
+                return new VectorOutcome(null, null, export.Reason);
+            }
+
+            (svg, width, height, notes) = (export.Svg, export.Width, export.Height, export.Notes);
+        }
+
+        return SvgTranslator.TryTranslate(svg, width, height, fonts, MaxVectorOperations, out var drawing, out var reason)
+            ? new VectorOutcome(new Picture(null, width, height, true, notes, drawing), null, string.Empty)
+            : new VectorOutcome(null, null, reason);
+    }
+
+    /// <summary>
+    ///     Decodes the bytes of a text file as UTF-8 (a byte order mark is dropped), without accepting bytes that are not UTF-8.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <param name="text">Receives the text.</param>
+    /// <returns><see langword="true"/> when the bytes are valid UTF-8.</returns>
+    private static bool TryDecodeUtf8(byte[] bytes, out string text)
+    {
+        try
+        {
+            text = new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
+            return true;
+        }
+        catch (DecoderFallbackException)
+        {
+            text = string.Empty;
+            return false;
+        }
     }
 
     /// <summary>
@@ -481,12 +674,74 @@ internal sealed class ImageLibrary
     /// </summary>
     /// <param name="isVector">Whether the picture is drawn from a vector source (a diagram) rather than a raster image.</param>
     /// <param name="exception">The exception of the viewer.</param>
+    /// <param name="scratchPath">The path of the private scratch folder that the viewer read the source from, which is removed from the message because it is different on every run, or <see langword="null"/> when the viewer read from memory.</param>
     /// <returns>The message.</returns>
-    private static string Describe(bool isVector, ViewerException exception)
+    internal static string Describe(bool isVector, ViewerException exception, string? scratchPath = null)
     {
         var where = string.IsNullOrWhiteSpace(exception.Location?.ToString()) ? string.Empty : $" ({exception.Location})";
         var hint = string.IsNullOrWhiteSpace(exception.Hint) ? string.Empty : $" {exception.Hint}";
-        return $"The {(isVector ? "diagram" : "image")} cannot be drawn: {exception.Message}{where}{hint}";
+        var message = $"The {(isVector ? "diagram" : "image")} cannot be drawn: {exception.Message}{where}{hint}";
+        return scratchPath is null ? message : WithoutScratchFolder(message, scratchPath);
+    }
+
+    /// <summary>
+    ///     Removes the scratch folder from the paths in a message, so that a file in it reads as its bare name
+    ///     (<c>picture.mmd</c>), like the name that the pixel drawing of the same source uses.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="scratchPath">The path of the scratch folder as created.</param>
+    /// <returns>The message without the folder of the scratch files.</returns>
+    private static string WithoutScratchFolder(string message, string scratchPath)
+    {
+        // The folder as created, with either slash and a separator after it, then any folder that carries the random name
+        var result = message;
+        foreach (var form in new[] { scratchPath, scratchPath.Replace('\\', '/'), scratchPath.Replace('/', '\\') }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            result = result.Replace(form + "\\", string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace(form + "/", string.Empty, StringComparison.OrdinalIgnoreCase)
+                .Replace(form, string.Empty, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return RemoveNamedScratchFolders(result);
+    }
+
+    /// <summary>
+    ///     Removes every path that ends in a scratch folder of the export (the name starts with <c>pm_vec_</c>) and its
+    ///     separator, in case the viewer wrote the path in another form than it was given (an expanded short name, another
+    ///     slash).
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text without those paths.</returns>
+    private static string RemoveNamedScratchFolders(string text)
+    {
+        const string marker = "pm_vec_";
+        var result = text;
+        var index = result.IndexOf(marker, StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            // The path starts after the last character that cannot be part of one, and ends after the separator that follows the name
+            var start = index;
+            while (start > 0 && !char.IsWhiteSpace(result[start - 1]) && result[start - 1] is not ('\'' or '"' or '(' or ')'))
+            {
+                start--;
+            }
+
+            var end = index + marker.Length;
+            while (end < result.Length && (char.IsAsciiLetterOrDigit(result[end]) || result[end] is '_' or '-'))
+            {
+                end++;
+            }
+
+            if (end < result.Length && result[end] is '\\' or '/')
+            {
+                end++;
+            }
+
+            result = result.Remove(start, end - start);
+            index = result.IndexOf(marker, start, StringComparison.Ordinal);
+        }
+
+        return result;
     }
 
     /// <summary>
