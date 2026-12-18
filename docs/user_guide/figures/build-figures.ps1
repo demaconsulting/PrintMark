@@ -148,7 +148,7 @@ try {
     }
 
     # --- Figures -----------------------------------------------------------------------------------------------------
-    $out = Join-Path $repo $OutDir
+    $out = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repo $OutDir }
     $work = Join-Path $out 'work'
     New-Item -ItemType Directory -Force -Path $work | Out-Null
 

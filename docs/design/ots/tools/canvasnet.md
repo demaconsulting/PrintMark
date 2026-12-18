@@ -49,16 +49,16 @@ reasons are:
   the same commit, so a figure shows what that build really draws. A committed image would show the renderer of an
   older commit as soon as a layout or a theme default changes, which is the main way that a visual guide of a changing
   tool goes wrong.
-- **There is nothing to go stale and no binary churn.** About two dozen images of 40 to 240 kilobytes would be committed
+- **There is nothing to go stale and no binary churn.** About two dozen images of 30 to 240 kilobytes would be committed
   again whenever the renderer or a theme changes, and a check that they are current would need a tolerance (as the check
   of the README banner has), because a drawing is not bit-for-bit the same on every operating system.
 - **The result is reproducible where it matters.** On one machine two runs of the figure build give identical PNG files
   (the build-docs job runs on one image of one operating system), so the user guide of a CI run does not change from
   run to run. A local build on another operating system may differ in a few anti-aliased pixels from the CI build;
   that difference is documented, not hidden.
-- **It is cheap and exercised on every push.** The build makes about 45 small compilations and 25 renderings, and adds
-  about one minute to a job that already builds nine documents. A broken example project fails the pull request, not
-  the release.
+- **It is cheap and exercised on every push.** The build makes about 40 small compilations and 50 renderings, which take
+  about two minutes on a developer machine, in a job that already builds nine documents. A broken example project fails
+  the pull request, not the release.
 
 If the rasterization of a figure ever proves unreliable on the runner, the fallback is to commit the images with a
 tolerance check (`canvasnet compare --threshold rmse=1 --threshold diff-ratio=0.001`, as `render-hero.ps1 -Check`

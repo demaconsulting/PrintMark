@@ -128,7 +128,8 @@ header:
 ```
 
 ![A header drawn by PrintMark and marked with the keys that make it: the three cells left, center, and right, the
-bottom edge of the row where the short cells stand, and the distances of the rule above and below it](header-anatomy.png)
+bottom edge of the row where the short cells stand, and the distances of the rule above and below
+it](header-anatomy.png)
 
 A cell is a text, a list of texts for several lines, or a map:
 
