@@ -861,8 +861,10 @@ jobs:
       # tutorial, the settings galleries, and the page anatomy) are made first: build-figures.ps1 compiles the small
       # example projects of docs/user_guide/figures/ with the printmark tool installed above (so the pictures show
       # this build), rasterizes the pages with the pinned CanvasNet, and writes them to
-      # docs/user_guide/generated/figures/. The guide is compiled with --strict, so a missing picture fails the build.
-      # FileAssert validates that the PDF output contains expected content.
+      # docs/user_guide/generated/figures/. The guide is compiled with --strict, which covers the project, theme and
+      # link diagnostics only: a missing or unreadable picture (PM0024, PM0025) stays a warning. FileAssert is the
+      # guard for the figures: it validates that the PDF output has the expected page count, the figure captions, and
+      # no placeholder for a missing image.
       # Downstream projects: Add any additional user guide steps here.
 
       - name: Create user guide output directory

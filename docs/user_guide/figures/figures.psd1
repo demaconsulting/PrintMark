@@ -46,7 +46,7 @@
         @{
             Name    = 'tutorial-03-typography'
             Renders = @(
-                @{Id = 'tutorial-03'; Project = 'tutorial/step-03.yaml'; Page = 1; Dpi = 200; Crop = '11.5%,14.5%,77%,24%'}
+                @{Id = 'tutorial-03'; Project = 'tutorial/step-03.yaml'; Page = 1; Dpi = 200; Crop = '11.5%,14.5%,77%,33%'}
             )
         }
         @{

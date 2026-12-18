@@ -17,8 +17,11 @@
     through its resource-path. The manifest of the figures is figures.psd1.
 
     The script fails (exit code 1) when PrintMark or CanvasNet fails, when an expected PNG file is missing or empty,
-    when a snippet that the user guide shows differs from the theme file that drew the figure, or when a theme file that
-    is copied from a built-in help card differs from the card.
+    when a page or a crop of the manifest is not within the page (CanvasNet would clip a crop silently), when a snippet
+    that the user guide shows differs from the theme file that drew the figure, or when a theme file that is copied from
+    a built-in help card differs from the card. Its --strict covers the compilation of the example projects and the
+    rendering of the pages; whether the guide embeds the pictures is checked by FileAssert, because a missing picture is
+    only a warning (PM0024) of the guide, also with --strict.
 
     CanvasNet is the version pinned in .config/dotnet-tools.json: the script runs in the repository, so that
     "dotnet canvasnet" resolves the tool of the manifest rather than another version installed globally.
@@ -179,6 +182,34 @@ try {
         }
     }
 
+    function Assert-Render {
+        # CanvasNet clips a crop that reaches outside the page without a word, so the manifest is checked here: the
+        # page is a whole number from 1 (CanvasNet itself fails when the PDF file has fewer pages), and the crop is
+        # four percentages that lie within the page (x, y, width, height; 0 to 100, with width and height above 0).
+        param($Render)
+        $id = $Render.Id
+        if ($Render.Page -isnot [int] -or $Render.Page -lt 1) {
+            throw "The render '$id' has the page '$($Render.Page)', which is not a whole number from 1"
+        }
+        if (-not $Render.ContainsKey('Crop')) { return }
+        $parts = @(([string]$Render.Crop) -split ',')
+        $values = @()
+        foreach ($part in $parts) {
+            $text = $part.Trim()
+            if ($text -notmatch '^\d+(\.\d+)?%$') {
+                throw "The crop '$($Render.Crop)' of the render '$id' is not four percentages (x%,y%,width%,height%)"
+            }
+            $values += [double]::Parse($text.TrimEnd('%'), [System.Globalization.CultureInfo]::InvariantCulture)
+        }
+        if ($values.Count -ne 4) {
+            throw "The crop '$($Render.Crop)' of the render '$id' is not four percentages (x%,y%,width%,height%)"
+        }
+        if ($values[2] -le 0 -or $values[3] -le 0 -or ($values[0] + $values[2]) -gt 100 -or
+            ($values[1] + $values[3]) -gt 100) {
+            throw "The crop '$($Render.Crop)' of the render '$id' reaches outside the page (x+width and y+height must be at most 100%)"
+        }
+    }
+
     $built = 0
     foreach ($figure in $manifestData.Figures) {
         if ($Only -and ($Only -notcontains $figure.Name)) { continue }
@@ -187,6 +218,7 @@ try {
         $composed = $figure.ContainsKey('Compose')
 
         foreach ($render in $figure.Renders) {
+            Assert-Render $render
             $pdf = Build-Pdf $render
             $target = if ($composed) { Join-Path $work ($render.Id + '.png') } else { $final }
             $arguments = @('canvasnet', 'render', $pdf, '--page', [string]$render.Page, '--dpi', [string]$render.Dpi)

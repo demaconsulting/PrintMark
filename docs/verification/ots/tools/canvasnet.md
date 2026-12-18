@@ -21,9 +21,12 @@ described in *CanvasNet Package Verification*.
 
 The figure build of the user guide (`docs/user_guide/figures/build-figures.ps1`) runs in the build-docs job right before
 the user guide is compiled. It is a functional check of the rendering of a PDF page, the crop and the frame, and the
-SVG composites on every document build: it renders every page with `--strict`, fails on any non-zero exit code, and
-fails when an expected PNG image is missing or empty; the compilation of the user guide with `--strict` and the
-FileAssert test `PrintMark_UserGuidePdf` then prove that every figure was found and embedded. The self-validation
+SVG composites on every document build: it renders every page with `--strict`, fails on any non-zero exit code, fails
+when a crop of the manifest is not within the page, and fails when an expected PNG image is missing or empty. The
+compilation of the user guide with `--strict` does not prove that the figures were embedded, because a missing or
+unreadable picture (`PM0024`, `PM0025`) stays a warning in strict mode; the FileAssert test `PrintMark_UserGuidePdf` is
+the check that the figures reached the guide (page minimum, figure captions, and no placeholder for a missing image).
+The self-validation
 scenarios `CanvasNetTool_PdfMinimal` (a minimal PDF page) and `CanvasNetTool_CropResize` (a crop and a resize of an
 image) exercise the same operations on the tool itself. They are supporting evidence and trace to no requirement of this
 repository, because the requirements of the tool name the Mermaid, SVG, and comparison behavior.

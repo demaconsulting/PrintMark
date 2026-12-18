@@ -62,7 +62,7 @@ page-templates:
 The pages are now A4, and the text column is narrower than before, with wider margins on the left and on the right:
 
 ![A whole A4 page with the running header at the top, a heading, text between wide side margins, and the footer at the
-bottom](tutorial-02-page.png){width=45%}
+bottom](tutorial-02-page.png){width=60%}
 
 A margin is a length, so `1in`, `25mm`, and `72` all work. See *Page Templates and Numbering*, the sections on
 templates and on page size and margins.
@@ -201,7 +201,7 @@ page-templates:
 The cover inherits the size of `default`, so it is A4 as well, and it has no header or footer:
 
 ![A cover page with a green band across the top, the title Orchard Notes and its subtitle near the middle, a short
-green rule, and the version, the date, and the owner below](tutorial-06-cover.png){width=45%}
+green rule, and the version, the date, and the owner below](tutorial-06-cover.png){width=60%}
 
 See *Page Templates and Numbering*, the sections on layers and on covers.
 
@@ -269,7 +269,7 @@ start of the second:
 
 ![Two parts of two pages divided by a dashed line: above it, the last rows of a striped table and the page footer; below
 it, the running header of the next page and the green header row of the table, repeated above the next
-rows](tutorial-08-table-rollover.png)
+rows](tutorial-08-table-rollover.png){width=72%}
 
 The key `caption: above` puts the caption (here "Table 1: Weekly care tasks for the orchard") over the table, and
 `stripe-fill` and `borders` set the look of the rows. See *Themes*, the section on tables.
@@ -353,8 +353,8 @@ signatories:
 Each signer has a line to sign and a line for the date, and the anchor of each line (`\s1\` and `\d1\`, `\s2\` and
 `\d2\`, and so on) stands where the line starts:
 
-![The start of a signature page: the heading Approvals, a group heading with a green header row, and one signer with a
-signature line and a date line, each marked with a red anchor text](tutorial-11-signatories.png)
+![The start of a signature page: the heading Approvals and two groups (Authors and Reviewers), each with a green header
+row and one signer with a signature line and a date line, marked with a red anchor text](tutorial-11-signatories.png)
 
 See *Signatories, Revisions, and Attachments*.
 
@@ -426,7 +426,7 @@ page-templates:
 The project of this step sets the metadata `draft: DRAFT`, and the pages show the mark:
 
 ![A text page on a warm paper-colored background with the word DRAFT in large faint red letters turned diagonally across
-the page](tutorial-13-background.png){width=45%}
+the page](tutorial-13-background.png){width=60%}
 
 The `z: over` key paints the mark over the text, and `opacity` keeps the text readable. See *Page Templates and
 Numbering*, the sections on layers and on backgrounds.

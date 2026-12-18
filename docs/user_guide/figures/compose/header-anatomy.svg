@@ -16,14 +16,14 @@
     <text x="700" y="58" font-size="18" fill="#52606D">with fields</text>
   </g>
   <g stroke="#52606D" stroke-width="1.5" fill="none">
-    <path d="M157 68V166"/>
-    <path d="M414 68V180"/>
-    <path d="M700 68V180"/>
+    <path d="M157 68V156"/>
+    <path d="M414 68V172"/>
+    <path d="M700 68V172"/>
   </g>
   <g fill="#52606D">
-    <circle cx="157" cy="166" r="3.5"/>
-    <circle cx="414" cy="180" r="3.5"/>
-    <circle cx="700" cy="180" r="3.5"/>
+    <circle cx="157" cy="156" r="3.5"/>
+    <circle cx="414" cy="172" r="3.5"/>
+    <circle cx="700" cy="172" r="3.5"/>
   </g>
 
   <!-- valign: bottom, the bottom edge of the row that the cells stand on -->

@@ -71,9 +71,12 @@ The script cannot let a missing or broken figure into the guide unnoticed:
 - It stops with exit code 1 on the first failure, and when an expected PNG image is missing or empty.
 - It checks that every theme file that the chapters show as a snippet is shown exactly as the file reads, and that
   every theme file copied from a built-in help card equals the card, so the text and the figures cannot drift apart.
-- The build compiles the user guide with `--strict`, so a figure that is missing (`PM0024`) or cannot be read (`PM0025`)
-  fails the build, and the FileAssert test `PrintMark_UserGuidePdf` requires that the text of the PDF file has no
-  placeholder for a missing image and has the captions of at least twenty figures.
+- It validates the numbers of the manifest: a page that does not exist is refused by CanvasNet, and a crop that is not
+  four percentages or that reaches outside the page (which CanvasNet would clip without a word) fails the script.
+- The build compiles the user guide with `--strict`, but that covers only project, theme, and link diagnostics: a figure
+  that is missing (`PM0024`) or cannot be read (`PM0025`) stays a warning. The guard for the pictures in the guide is
+  the FileAssert test `PrintMark_UserGuidePdf`, which requires a minimum page count, the captions of at least twenty
+  figures, and that the text of the PDF file has no placeholder for a missing image.
 
 #### Failure Handling
 
