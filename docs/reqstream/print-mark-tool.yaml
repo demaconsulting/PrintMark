@@ -200,12 +200,19 @@ sections:
         children:
           - PrintMark-Cli-CompileOptions
           - PrintMark-Cli-Meta
-          - PrintMark-Cli-MetaIndexPaths
+          - PrintMark-Cli-MetaIndexSetItem
+          - PrintMark-Cli-MetaIndexAppendItem
+          - PrintMark-Cli-MetaIndexCreateList
+          - PrintMark-Cli-MetaIndexOrder
+          - PrintMark-Cli-MetaIndexRefusedWarning
+          - PrintMark-Cli-MetaIndexPlainFilesRefusedWarning
+          - PrintMark-Cli-MetaIndexStrict
         tests:
           - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
           - PrintMarkTool_MetaOption_PlainFiles_ReachesPdfAndBeatsFrontMatter
           - PrintMarkTool_MetaOption_PlainFiles_IndexPath_WarnsPM0037
           - PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns
+          - PrintMarkTool_MetaOption_Project_IndexPath_SetsAnItemOfAnExistingList
 
       - id: PrintMark-Tool-FrontMatter
         title: >-

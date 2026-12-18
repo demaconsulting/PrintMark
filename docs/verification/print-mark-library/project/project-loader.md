@@ -55,9 +55,14 @@ diagnostic is a failure.
   and a broken block is a warning at its line in the file.
 - `ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata`: the front matter of a `title.txt` input of a
   documentation set (read through a Pandoc defaults file) provides the metadata of the document.
-- `ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList`: in a project with three revisions, the command-line
-  values set a field of the second revision, append a fourth (version, then date), append a keyword, and create a list
-  of approvers, and nothing is reported.
+- `ProjectLoader_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList`: in a project with three revisions and two
+  keywords, the command-line values set a field of the second revision and the first keyword; only those change, and
+  nothing is reported.
+- `ProjectLoader_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList`: the values for the index after the last
+  revision (version, then date) and the index after the last keyword append a fourth revision and a third keyword; the
+  earlier items stay, and nothing is reported.
+- `ProjectLoader_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList`: the value for index 0 of a key that the
+  metadata does not have creates a list of one item, and nothing is reported.
 - `ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores`: an index past the end of the revisions,
   an index into the title text, a number on a map without that key, a nonzero index where nothing exists, and a word on
   a list give one PM0037 warning each, in order, with the path, the reason, and the project file as the source, and no

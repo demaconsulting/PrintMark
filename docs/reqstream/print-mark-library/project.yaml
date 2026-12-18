@@ -150,21 +150,135 @@ sections:
               - PrintMark-ProjectLoader-MetadataLevels
               - PrintMark-ProjectLoader-MetadataOrigin
 
-          - id: PrintMark-Project-MetadataOverrideIndexes
+          - id: PrintMark-Project-MetaIndexSetItem
             title: >-
-              The Project subsystem shall let the values of the command line set an item of a metadata list by index,
-              append an item, or create a list, and shall report every other index as a warning (an error in strict
-              mode) and ignore it, without changing an existing list or map, for a project file and for a list of
-              Markdown files alike.
+              The Project subsystem shall let a value of the command line set an item of an existing metadata list by
+              its index, and no other item.
             justification: |
-              A host or a build script that generates a revision history or the signers names the items by index; it
-              must be able to rely on a defined result, and on a report when the index does not fit, rather than a
-              list that is silently replaced or an item that is silently lost.
+              A host or a build script that generates a revision history or the signers names the item by its index; it
+              must be able to change one item that the project wrote without replacing the list.
             tests:
-              - ProjectSubsystem_Load_MetaIndexOverrides_AppendCreateOrRefuse
+              - ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList
             children:
-              - PrintMark-DocumentMetadata-IndexedSet
-              - PrintMark-ProjectLoader-MetaOverrideIndexes
+              - PrintMark-DocumentMetadata-IndexSetItem
+              - PrintMark-ProjectLoader-MetaIndexSetItem
+
+          - id: PrintMark-Project-MetaIndexAppendItem
+            title: >-
+              The Project subsystem shall let a value of the command line append an item to a metadata list by naming
+              the index equal to the length of the list.
+            justification: |
+              A host adds the next revision or signer without having to know how the project wrote the list, and
+              without replacing it.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList
+            children:
+              - PrintMark-DocumentMetadata-IndexAppendItem
+              - PrintMark-ProjectLoader-MetaIndexAppendItem
+
+          - id: PrintMark-Project-MetaIndexCreateList
+            title: >-
+              The Project subsystem shall let a value of the command line with index 0 create a metadata list with one
+              item where the metadata has no such key.
+            justification: |
+              A project with no revision history or signers can still get its first item from code.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList
+            children:
+              - PrintMark-DocumentMetadata-IndexCreateList
+              - PrintMark-ProjectLoader-MetaIndexCreateList
+
+          - id: PrintMark-Project-MetaIndexNumericMapKey
+            title: >-
+              The Project subsystem shall treat a number in the path of a value of the command line that names a key
+              which a map of the metadata already has as that map key.
+            justification: |
+              A map keyed by numbers is not a list; its keys were addressable before indexes were defined and must stay
+              so.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAsThatKey
+            children:
+              - PrintMark-DocumentMetadata-IndexNumericMapKey
+              - PrintMark-ProjectLoader-MetaIndexNumericMapKey
+
+          - id: PrintMark-Project-MetaIndexOrder
+            title: >-
+              The Project subsystem shall apply the values of the command line in the order they are given, so that an
+              index is reached only when an earlier value created the item before it.
+            justification: |
+              A host that appends several items names them one after the other; the result must follow the order that
+              it wrote.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_AreAppliedInTheOrderGiven
+            children:
+              - PrintMark-ProjectLoader-MetaIndexOrder
+
+          - id: PrintMark-Project-MetaIndexRefusedIsWarned
+            title: >-
+              The Project subsystem shall report a value of the command line whose list index cannot be applied as the
+              warning PM0037 that names the path, with the project file as its source, and ignore the value, so that the
+              metadata is as the project wrote it.
+            justification: |
+              A host must be told when an index does not fit, and the document must not be changed in a way that nobody
+              asked for, such as a list that is silently replaced or an item that is silently lost.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_IndexThatCannotApply_IsWarnedAndIgnored
+            children:
+              - PrintMark-DocumentMetadata-IndexPastEnd
+              - PrintMark-DocumentMetadata-IndexIntoText
+              - PrintMark-DocumentMetadata-IndexOnMapWithoutKey
+              - PrintMark-DocumentMetadata-IndexNonzeroWhereNothingExists
+              - PrintMark-DocumentMetadata-IndexNonNumberOnList
+              - PrintMark-DocumentMetadata-IndexRefusalKeepsTree
+              - PrintMark-ProjectLoader-MetaIndexRefusedIsIgnored
+              - PrintMark-ProjectLoader-MetaIndexRefusedWarning
+
+          - id: PrintMark-Project-MetaIndexPlainFilesWithoutSource
+            title: >-
+              The Project subsystem shall report the PM0037 of a list of Markdown files, which has no project file,
+              without a source.
+            justification: |
+              A list of Markdown files has no project file, and a diagnostic never carries an empty source, so the
+              report must be made without one rather than fail.
+            tests:
+              - ProjectSubsystem_LoadFiles_MetaIndexOverrides_IndexThatCannotApply_WarnsWithoutSource
+            children:
+              - PrintMark-ProjectLoader-MetaIndexPlainFilesWithoutSource
+
+          - id: PrintMark-Project-MetaIndexStrict
+            title: >-
+              The Project subsystem shall report the PM0037 of a value of the command line whose list index cannot be
+              applied as an error in strict mode.
+            justification: |
+              A release build in strict mode must fail instead of publishing a document without the value.
+            tests:
+              - ProjectSubsystem_Load_MetaIndexOverrides_Strict_IsAnError
+            children:
+              - PrintMark-ProjectLoader-MetaIndexStrict
+
+          - id: PrintMark-Project-MetaIndexNonIndexPaths
+            title: >-
+              The Project subsystem shall give a value of the command line whose path holds no list index the meaning
+              that it had before indexes were defined.
+            justification: |
+              Existing projects and build scripts that set keys by path must not change their result because indexes
+              are now understood.
+            tests:
+              - ProjectSubsystem_Load_MetaOverridesWithoutIndex_BehaveAsBefore
+            children:
+              - PrintMark-DocumentMetadata-IndexNonIndexPaths
+
+          - id: PrintMark-Project-MetaIndexPublicSetThrows
+            title: >-
+              The Project subsystem shall make the public method that sets a value of the metadata of a project by
+              dotted path throw an ArgumentException when a list index cannot be applied.
+            justification: |
+              A host that edits the metadata through the public API has no diagnostic to read; it must learn of a
+              refused index from an exception.
+            tests:
+              - ProjectSubsystem_MetadataWith_IndexThatCannotApply_ThrowsArgumentException
+            children:
+              - PrintMark-DocumentMetadata-IndexPublicSetThrows
 
           - id: PrintMark-Project-MetadataPdfInformation
             title: >-

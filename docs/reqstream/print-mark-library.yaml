@@ -657,7 +657,16 @@ sections:
         children:
           - PrintMark-Project-MetadataLevels
           - PrintMark-Project-MetadataPdfInformation
-          - PrintMark-Project-MetadataOverrideIndexes
+          - PrintMark-Project-MetaIndexSetItem
+          - PrintMark-Project-MetaIndexAppendItem
+          - PrintMark-Project-MetaIndexCreateList
+          - PrintMark-Project-MetaIndexNumericMapKey
+          - PrintMark-Project-MetaIndexOrder
+          - PrintMark-Project-MetaIndexRefusedIsWarned
+          - PrintMark-Project-MetaIndexPlainFilesWithoutSource
+          - PrintMark-Project-MetaIndexStrict
+          - PrintMark-Project-MetaIndexNonIndexPaths
+          - PrintMark-Project-MetaIndexPublicSetThrows
           - PrintMark-Compiler-ProjectMetadata
           - PrintMark-Compiler-ProjectMetadataPrecedence
           - PrintMark-Compiler-PlainSourceMetadata

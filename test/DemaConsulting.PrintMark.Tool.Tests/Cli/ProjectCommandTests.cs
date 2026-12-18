@@ -690,6 +690,37 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that the --meta values with a list index reach the library in the order of the command line: the index
+    ///     one past the end is applied after the value that appended the item before it, and is reported (PM0037) and
+    ///     ignored before it.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_MetaIndexOverrides_AreAppliedInCommandLineOrder()
+    {
+        // Arrange: a project with two keywords
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("a.md", "Text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: Doc, keywords: [one, two]}\n");
+        var inOrder = folder.PathOf("in-order.pdf");
+        var reversed = folder.PathOf("reversed.pdf");
+
+        // Act
+        var inOrderResult = Run(project, "-o", inOrder, "--meta", "keywords.2=three", "--meta", "keywords.3=four");
+        var reversedResult = Run(project, "-o", reversed, "--meta", "keywords.3=four", "--meta", "keywords.2=three");
+
+        // Assert: in order, both are appended and nothing is reported; reversed, the first is reported and ignored
+        Assert.Equal(0, inOrderResult.ExitCode);
+        Assert.Equal(0, CountOf(inOrderResult.Error, "PM0037"));
+        Assert.Equal(0, reversedResult.ExitCode);
+        Assert.Equal(1, CountOf(reversedResult.Error, "PM0037"));
+        Assert.Contains("'keywords.3' was ignored", reversedResult.Error, StringComparison.Ordinal);
+        using var inOrderDocument = PdfDocument.Open(File.ReadAllBytes(inOrder));
+        using var reversedDocument = PdfDocument.Open(File.ReadAllBytes(reversed));
+        Assert.Equal("one, two, three, four", inOrderDocument.Info.Keywords);
+        Assert.Equal("one, two, three", reversedDocument.Info.Keywords);
+    }
+
+    /// <summary>
     ///     Counts the non-overlapping occurrences of a text.
     /// </summary>
     /// <param name="text">The text to search.</param>

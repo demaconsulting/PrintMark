@@ -179,30 +179,13 @@ public class DocumentMetadataTests
     }
 
     /// <summary>
-    ///     Proves that an index that cannot be applied is refused with a reason that names the node and the cause, that the
-    ///     result is the original tree, and that nothing is partly created: past the end of a list, a nonzero index where
-    ///     nothing exists, an index into a text, a numeric segment on a map that does not have that key (an index never
-    ///     creates a map key, even below a numeric key that the map has), a segment that is not a
-    ///     list index on a list, a number too large for an integer, and an index at the root.
+    ///     Asserts that an index is refused with a reason that names the node and the cause, that the result is the
+    ///     original tree, and that nothing is partly created or replaced.
     /// </summary>
-    [Theory]
-    [InlineData("revisions: [{version: a}]", "revisions.2.version", "index 2 is past the end of the list 'revisions' (it has 1 items; use 0 to 1, where 1 appends an item)")]
-    [InlineData("revisions: []", "revisions.1.version", "index 1 is past the end of the list 'revisions' (it has 0 items; use 0 to 0, where 0 appends an item)")]
-    [InlineData("title: T", "revisions.1.version", "'revisions' does not exist, so only index 0 can create the list")]
-    [InlineData("title: T", "title.0", "'title' holds a text, not a list, so it has no index 0")]
-    [InlineData("subtitle: none", "subtitle.0", "'subtitle' holds a text, not a list, so it has no index 0")]
-    [InlineData("co: {name: N}", "co.0", "'co' is a map with no key '0'; an index cannot be added to a map")]
-    [InlineData("co: {1: a}", "co.2", "'co' is a map with no key '2'; an index cannot be added to a map")]
-    [InlineData("m: {1: {x: 1}}", "m.1.y.5.q", "'m.1.y' does not exist, so only index 0 can create the list")]
-    [InlineData("m: {1: {x: 1}}", "m.1.x.0", "'m.1.x' holds a text, not a list, so it has no index 0")]
-    [InlineData("keywords: [a, b]", "keywords.x", "'keywords' is a list and 'x' is not a list index")]
-    [InlineData("keywords: [a, b]", "keywords.-1", "'keywords' is a list and '-1' is not a list index")]
-    [InlineData("keywords: [a, b]", "keywords.99999999999999999999", "index 99999999999999999999 is past the end of the list 'keywords'")]
-    [InlineData("a: [{b: 1}]", "a.0.c.3.d", "'a.0.c' does not exist, so only index 0 can create the list")]
-    [InlineData("a: [{b: 1}]", "a.0.b.0", "'a.0.b' holds a text, not a list, so it has no index 0")]
-    [InlineData("a: {x: 1}", "a.new.5.z", "'a.new' does not exist, so only index 0 can create the list")]
-    [InlineData("title: T", "0", "the metadata is a map with no key '0'; an index cannot be added to a map")]
-    public void MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason)
+    /// <param name="yaml">The metadata tree.</param>
+    /// <param name="path">The dotted path that holds the index.</param>
+    /// <param name="expectedReason">The text that the reason must contain.</param>
+    private static void AssertIndexRefused(string yaml, string path, string expectedReason)
     {
         // Arrange
         var meta = Meta(yaml);
@@ -218,6 +201,62 @@ public class DocumentMetadataTests
         Assert.Equal(before, meta.Flatten().ToDictionary(pair => pair.Key, pair => pair.Value));
         Assert.Equal(meta.Entries.Keys, Meta(yaml).Entries.Keys);
     }
+
+    /// <summary>
+    ///     Proves that an index past the end of a list (also of an empty list, and a number too large for an integer) is
+    ///     refused with a reason that names the list and the valid range, and that the tree is unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("revisions: [{version: a}]", "revisions.2.version", "index 2 is past the end of the list 'revisions' (it has 1 items; use 0 to 1, where 1 appends an item)")]
+    [InlineData("revisions: []", "revisions.1.version", "index 1 is past the end of the list 'revisions' (it has 0 items; use 0 to 0, where 0 appends an item)")]
+    [InlineData("keywords: [a, b]", "keywords.99999999999999999999", "index 99999999999999999999 is past the end of the list 'keywords'")]
+    public void MetaMap_TryWith_IndexPastEndOfList_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason) =>
+        AssertIndexRefused(yaml, path, expectedReason);
+
+    /// <summary>
+    ///     Proves that an index into a text (also the empty text that <c>none</c> gives, and a text below a numeric key or
+    ///     a list item) is refused with a reason that names the text, and that the tree is unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("title: T", "title.0", "'title' holds a text, not a list, so it has no index 0")]
+    [InlineData("subtitle: none", "subtitle.0", "'subtitle' holds a text, not a list, so it has no index 0")]
+    [InlineData("m: {1: {x: 1}}", "m.1.x.0", "'m.1.x' holds a text, not a list, so it has no index 0")]
+    [InlineData("a: [{b: 1}]", "a.0.b.0", "'a.0.b' holds a text, not a list, so it has no index 0")]
+    public void MetaMap_TryWith_IndexIntoText_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason) =>
+        AssertIndexRefused(yaml, path, expectedReason);
+
+    /// <summary>
+    ///     Proves that a numeric segment on a map that does not have that key (also below a numeric key that the map has,
+    ///     and at the root) is refused, because an index never creates a map key, and that the tree is unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("co: {name: N}", "co.0", "'co' is a map with no key '0'; an index cannot be added to a map")]
+    [InlineData("co: {1: a}", "co.2", "'co' is a map with no key '2'; an index cannot be added to a map")]
+    [InlineData("title: T", "0", "the metadata is a map with no key '0'; an index cannot be added to a map")]
+    public void MetaMap_TryWith_NumericSegmentOnMapWithoutKey_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason) =>
+        AssertIndexRefused(yaml, path, expectedReason);
+
+    /// <summary>
+    ///     Proves that an index above 0 where no key exists (also below keys that do not exist, below a list item, and
+    ///     below an existing map) is refused, so that nothing is partly created, and that the tree is unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("title: T", "revisions.1.version", "'revisions' does not exist, so only index 0 can create the list")]
+    [InlineData("m: {1: {x: 1}}", "m.1.y.5.q", "'m.1.y' does not exist, so only index 0 can create the list")]
+    [InlineData("a: [{b: 1}]", "a.0.c.3.d", "'a.0.c' does not exist, so only index 0 can create the list")]
+    [InlineData("a: {x: 1}", "a.new.5.z", "'a.new' does not exist, so only index 0 can create the list")]
+    public void MetaMap_TryWith_NonzeroIndexWhereNothingExists_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason) =>
+        AssertIndexRefused(yaml, path, expectedReason);
+
+    /// <summary>
+    ///     Proves that a segment that is not a list index on a list (a word, a negative number) is refused with a reason
+    ///     that names the list, and that the tree is unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("keywords: [a, b]", "keywords.x", "'keywords' is a list and 'x' is not a list index")]
+    [InlineData("keywords: [a, b]", "keywords.-1", "'keywords' is a list and '-1' is not a list index")]
+    public void MetaMap_TryWith_NonNumberSegmentOnList_IsRefusedWithReasonAndTreeIsUnchanged(string yaml, string path, string expectedReason) =>
+        AssertIndexRefused(yaml, path, expectedReason);
 
     /// <summary>
     ///     Proves that a numeric segment that names a key the map already has is just that map key, at any depth and at the

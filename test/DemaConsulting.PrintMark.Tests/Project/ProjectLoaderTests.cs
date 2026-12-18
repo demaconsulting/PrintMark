@@ -358,12 +358,11 @@ public class ProjectLoaderTests
         new() { Meta = entries.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal) };
 
     /// <summary>
-    ///     Proves that a metadata override with an index sets a field of an existing item, that the index equal to the
-    ///     length of the list appends an item whose fields later entries fill, and that index 0 creates a list where none
-    ///     exists, all without a diagnostic.
+    ///     Proves that a metadata override with an index within an existing list sets that item (a field of an item of
+    ///     maps, and an item of a list of texts) and no other, without a diagnostic.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList()
+    public void ProjectLoader_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -371,23 +370,62 @@ public class ProjectLoaderTests
         Write(scratch, "a.md", "x\n");
 
         // Act
-        var project = Load(scratch, "printmark.yaml", MetaOf(
-            ("revisions.1.version", "2.5"),
-            ("revisions.3.version", "4"),
-            ("revisions.3.date", "d4"),
-            ("keywords.2", "gamma"),
-            ("approver.0.name", "Sam Reed")));
+        var project = Load(scratch, "printmark.yaml", MetaOf(("revisions.1.version", "2.5"), ("keywords.0", "first")));
 
-        // Assert: set, appended and created, with nothing reported
+        // Assert: only the addressed items changed, with nothing reported
         Assert.Empty(project.Diagnostics);
         Assert.Equal("2.5", Scalar(project, "revisions.1.version"));
         Assert.Equal("d2", Scalar(project, "revisions.1.date"));
+        Assert.Equal("1", Scalar(project, "revisions.0.version"));
+        Assert.Equal("3", Scalar(project, "revisions.2.version"));
+        Assert.Equal("first", Scalar(project, "keywords.0"));
+        Assert.Equal("beta", Scalar(project, "keywords.1"));
+        Assert.Equal(3, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
+    }
+
+    /// <summary>
+    ///     Proves that a metadata override whose index equals the length of a list appends an item whose fields later
+    ///     entries fill, and that the items before it stay, without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", MetaOf(("revisions.3.version", "4"), ("revisions.3.date", "d4"), ("keywords.2", "gamma")));
+
+        // Assert: appended with nothing reported, and the earlier items stay
+        Assert.Empty(project.Diagnostics);
         Assert.Equal("4", Scalar(project, "revisions.3.version"));
         Assert.Equal("d4", Scalar(project, "revisions.3.date"));
         Assert.Equal("gamma", Scalar(project, "keywords.2"));
-        Assert.Equal("Sam Reed", Scalar(project, "approver.0.name"));
+        Assert.Equal("3", Scalar(project, "revisions.2.version"));
         Assert.Equal(4, Assert.IsType<MetaList>(project.Metadata.Entries["revisions"]).Items.Count);
-        Assert.IsType<MetaList>(project.Metadata.Entries["approver"]);
+    }
+
+    /// <summary>
+    ///     Proves that a metadata override with index 0 for a key that the metadata does not have creates a list with one
+    ///     item, without a diagnostic.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "printmark.yaml", IndexProject);
+        Write(scratch, "a.md", "x\n");
+
+        // Act
+        var project = Load(scratch, "printmark.yaml", MetaOf(("approver.0.name", "Sam Reed")));
+
+        // Assert: a list of one item, with nothing reported
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal("Sam Reed", Scalar(project, "approver.0.name"));
+        Assert.Single(Assert.IsType<MetaList>(project.Metadata.Entries["approver"]).Items);
     }
 
     /// <summary>

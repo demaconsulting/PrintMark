@@ -337,6 +337,11 @@ the reason, and the file carries the two keywords. This scenario is tested by
 compiled with `--strict` and an index past the end of a list; each run writes an `Error:` with code `PM0037`, exits with
 1, and writes no file. This scenario is tested by `CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing`.
 
+**CompileCommand_Run_MetaIndexOverrides_AreAppliedInCommandLineOrder**: A project with two keywords is compiled with two
+`--meta` values for the next two indexes, in order and in the other order; in order, both keywords are appended and no
+`PM0037` is written; in the other order, one `PM0037` warning names the index that came first and only the other keyword
+is appended. This scenario is tested by `CompileCommand_Run_MetaIndexOverrides_AreAppliedInCommandLineOrder`.
+
 **CompileCommand_Run_PlainFilesWithFrontMatter_MetadataIsInPdf**: A plain Markdown file whose front matter sets a title,
 an author, and a subject is compiled with no option; the title, the author, and the subject of the front matter are in
 the information dictionary of the file. This scenario is tested by

@@ -93,6 +93,32 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a --meta path with an index within an existing list sets that item and no
+    ///     other: the description of the first of two revisions is replaced in the file, the second revision is as written,
+    ///     the tool exits with code 0, and nothing is reported on standard error.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MetaOption_Project_IndexPath_SetsAnItemOfAnExistingList()
+    {
+        // Arrange: a project with two revisions and a revisions part
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "book/printmark.yaml", "printmark: 1\nmetadata:\n  title: Book\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\n    - {version: \"1.1\", date: 2026-02-03, description: Second release., author: Bob}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next}\n");
+        Write(folder, "book/a.md", "# Intro\n\nText.\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "book/printmark.yaml", "-o", "out.pdf", "--meta", "revisions.0.description=Corrected by the build.");
+
+        // Assert: exit code 0 and no report; the first revision has the new description and the second is as written
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0037", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        var text = PdfFile.AllText(PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"))));
+        Assert.Contains("Corrected by the build.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("First release.", text, StringComparison.Ordinal);
+        Assert.Contains("Second release.", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that Pandoc defaults use working-folder paths, report their ignored keys, and that --strict makes them fail.
     /// </summary>
     [Fact]

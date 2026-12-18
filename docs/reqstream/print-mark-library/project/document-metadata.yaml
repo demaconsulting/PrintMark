@@ -60,27 +60,131 @@ sections:
                   - MetaMap_With_DottedPath_SetsNestedValueWithoutChangingOriginal
                   - MetaMap_Entries_KeepFirstAddedOrderThroughMergeAndWith
 
-              - id: PrintMark-DocumentMetadata-IndexedSet
+              - id: PrintMark-DocumentMetadata-IndexSetItem
                 title: >-
-                  The DocumentMetadata shall, when it sets a value by a dotted path that holds a list index, set the
-                  item of a list for an index within the list, append an item for the index equal to the length of the
-                  list, create a list with one item for index 0 where no key exists, set a numeric key that a map
-                  already has as that map key, and refuse every other index (past the end of a list, into a text, a
-                  numeric key that a map does not have, above 0 where no key exists, or a segment that is not a number
-                  on a list) with the reason, leaving the tree unchanged, never creating a map key from an index, and
-                  never replacing a list or a map.
+                  The DocumentMetadata shall, when it sets a value by a dotted path with a list index below the length
+                  of an existing list, set that item of the list and no other, and leave the original tree unchanged.
                 justification: |
-                  A host that supplies a revision history or the signers from code names the item by its index. The
-                  index must therefore either reach a list item or an existing map key, or be refused with a reason:
-                  turning it into a new map key would corrupt the list that the project wrote, silently. The rule is
-                  all or nothing for a path, so a refusal never leaves half of a path created.
+                  A host that supplies a revision history or the signers from code names the item by its index, and
+                  changing one item must not disturb the others that the project wrote.
                 tests:
                   - MetaMap_TryWith_IndexWithinList_SetsTheFieldAndKeepsTheOriginal
+
+              - id: PrintMark-DocumentMetadata-IndexAppendItem
+                title: >-
+                  The DocumentMetadata shall, when it sets a value by a dotted path with a list index equal to the
+                  length of an existing list, append an item to a copy of the list and keep the items before it.
+                justification: |
+                  A host adds the next revision or signer by naming the index after the last one, without having to
+                  replace the list that the project wrote.
+                tests:
                   - MetaMap_TryWith_IndexEqualToLength_AppendsAnEntry
+
+              - id: PrintMark-DocumentMetadata-IndexCreateList
+                title: >-
+                  The DocumentMetadata shall, when it sets a value by a dotted path with the list index 0 for a key that
+                  does not exist, create a list with one item.
+                justification: |
+                  A project without a revision history or signers can still get the first item from code, so a host
+                  need not know whether the project wrote the list.
+                tests:
                   - MetaMap_TryWith_AbsentKeyIndexZero_CreatesAListWithOneEntry
+
+              - id: PrintMark-DocumentMetadata-IndexNumericMapKey
+                title: >-
+                  The DocumentMetadata shall, when a numeric segment of a dotted path names a key that a map already
+                  has, treat that segment as the map key, so that the value is set under that key as for any other key.
+                justification: |
+                  Metadata may hold a map keyed by numbers; a path to one of its keys worked before indexes were
+                  defined and must keep working, and the keys of a map are not list items.
+                tests:
                   - MetaMap_TryWith_NumericKeyOfExistingMap_SetsThatKey
-                  - MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexPastEnd
+                title: >-
+                  The DocumentMetadata shall refuse a dotted path whose list index is past the end of the list (above
+                  the length, or a number too large for an integer) and give the reason, which names the list and the
+                  indexes that can be used.
+                justification: |
+                  An index that skips an item would leave a gap that a list cannot hold; the caller must be told which
+                  indexes fit instead of getting a list that is silently changed.
+                tests:
+                  - MetaMap_TryWith_IndexPastEndOfList_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexIntoText
+                title: >-
+                  The DocumentMetadata shall refuse a dotted path whose list index addresses a text, and give the
+                  reason, which names the text.
+                justification: |
+                  A text has no items; treating the index as a new key would replace a value that the project wrote with
+                  something nobody asked for.
+                tests:
+                  - MetaMap_TryWith_IndexIntoText_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexOnMapWithoutKey
+                title: >-
+                  The DocumentMetadata shall refuse a dotted path with a numeric segment for a map that does not have
+                  that key (never creating a map key from an index), and give the reason, which names the map.
+                justification: |
+                  A number that is not an existing key can only be meant as a list index, and a map has none; making a
+                  key of it would corrupt a list that the project meant to write.
+                tests:
+                  - MetaMap_TryWith_NumericSegmentOnMapWithoutKey_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexNonzeroWhereNothingExists
+                title: >-
+                  The DocumentMetadata shall refuse a dotted path with a list index above 0 for a key that does not
+                  exist, and give the reason, which names the key.
+                justification: |
+                  Only the first item can create a list; a higher index would name items that do not exist.
+                tests:
+                  - MetaMap_TryWith_NonzeroIndexWhereNothingExists_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexNonNumberOnList
+                title: >-
+                  The DocumentMetadata shall refuse a dotted path whose segment for a list is not a list index (a word
+                  or a negative number), and give the reason, which names the list.
+                justification: |
+                  A list is addressed by number only; a word would otherwise silently replace a list that the project
+                  wrote.
+                tests:
+                  - MetaMap_TryWith_NonNumberSegmentOnList_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexRefusalKeepsTree
+                title: >-
+                  The DocumentMetadata shall, when it refuses a dotted path because of a list index, return the original
+                  tree, so that nothing of the path is created and no list or map is replaced, whatever the depth at
+                  which the index is refused.
+                justification: |
+                  The rule is all or nothing for a path: a refusal that left half of a path created would change the
+                  document in a way that nobody asked for, and the caller could not tell how.
+                tests:
+                  - MetaMap_TryWith_IndexPastEndOfList_IsRefusedWithReasonAndTreeIsUnchanged
+                  - MetaMap_TryWith_IndexIntoText_IsRefusedWithReasonAndTreeIsUnchanged
+                  - MetaMap_TryWith_NumericSegmentOnMapWithoutKey_IsRefusedWithReasonAndTreeIsUnchanged
+                  - MetaMap_TryWith_NonzeroIndexWhereNothingExists_IsRefusedWithReasonAndTreeIsUnchanged
+                  - MetaMap_TryWith_NonNumberSegmentOnList_IsRefusedWithReasonAndTreeIsUnchanged
+
+              - id: PrintMark-DocumentMetadata-IndexNonIndexPaths
+                title: >-
+                  The DocumentMetadata shall give a segment of a dotted path that is not a list index the meaning that
+                  it had before indexes were defined: it sets or creates a key, creates nested maps, extends a map, and
+                  replaces a text by a map.
+                justification: |
+                  Existing projects and scripts that set keys by path must not change their result because indexes are
+                  now understood.
+                tests:
                   - MetaMap_TryWith_NonIndexPaths_BehaveAsBefore
+
+              - id: PrintMark-DocumentMetadata-IndexPublicSetThrows
+                title: >-
+                  The DocumentMetadata shall make the public method that sets a value by dotted path throw an
+                  ArgumentException that carries the reason when a list index cannot be applied, and apply an index that
+                  can.
+                justification: |
+                  A caller of the public API has no diagnostic to read; it must learn of a refused index from an
+                  exception, and not get back a tree that silently lacks its value.
+                tests:
                   - MetaMap_With_IndexThatCannotApply_ThrowsArgumentException
 
               - id: PrintMark-DocumentMetadata-YamlConversion

@@ -357,6 +357,12 @@ file as the source and code `PM0037` for the index past the end only, and write 
 and keeps the first; with `--strict` the tool writes an `Error:` with code `PM0037`, exits with code 1, and writes no
 file. This scenario is tested by `PrintMarkTool_MetaOption_Project_IndexPath_AppendsAndWarns`.
 
+**PrintMarkTool_MetaOption_Project_IndexPath_SetsAnItemOfAnExistingList**: The tool is run as a process on a project
+with two revisions and a revisions part, with a `--meta` value for the description of the first revision (an index
+within the existing list); it exits with code 0, standard error holds no warning and no `PM0037`, and the file shows the
+new description of the first revision, no longer shows the old one, and still shows the description of the second
+revision as written. This scenario is tested by `PrintMarkTool_MetaOption_Project_IndexPath_SetsAnItemOfAnExistingList`.
+
 **PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithoutProjectOptions**: A Markdown file whose front matter names a
 title, an author, and a subject (and whose first heading is another text) is compiled with no option, with `--strict`,
 and with `--meta version=1`; each run exits with code 0 and each file carries the title, the author, and the subject of

@@ -109,26 +109,93 @@ sections:
                   - ProjectLoader_Load_FrontMatterOnly_LaterFileWinsAndOriginIsKept
                   - ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata
 
-              - id: PrintMark-ProjectLoader-MetaOverrideIndexes
+              - id: PrintMark-ProjectLoader-MetaIndexSetItem
                 title: >-
-                  The ProjectLoader shall apply the values of the command line in the order they are given, a value
-                  whose path has a list index setting an item, appending an item, or creating a list, a numeric key
-                  that a map already has being set as that map key, and shall, for an
-                  index that cannot be applied (including a numeric key that a map does not have), ignore the value,
-                  leave the metadata unchanged, and report a warning
-                  PM0037 that names the path and the reason (an error in strict mode), for a project file and for a
-                  list of Markdown files alike, the diagnostic of a list of files having no source.
+                  The ProjectLoader shall, for a value of the command line whose path holds a list index within an
+                  existing list, set that item and no other, without a diagnostic.
                 justification: |
-                  A build script that supplies a revision history or the signers must be told when an index does not
-                  fit, and the document must not be changed in a way that nobody asked for. A list of Markdown files
-                  has no project file, and a diagnostic never carries an empty source, so the report must be made
-                  without one rather than fail.
+                  A build script that supplies a revision history or the signers must be able to change one item that
+                  the project wrote, without replacing the list.
                 tests:
-                  - ProjectLoader_Load_MetaIndexOverrides_SetAppendAndCreateList
+                  - ProjectLoader_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList
+
+              - id: PrintMark-ProjectLoader-MetaIndexAppendItem
+                title: >-
+                  The ProjectLoader shall, for a value of the command line whose list index equals the length of an
+                  existing list, append an item that the values after it can fill, without a diagnostic.
+                justification: |
+                  A build script adds the next revision or signer by naming the index after the last one, one field at
+                  a time.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_AppendsAnItemAtTheLengthOfTheList
+
+              - id: PrintMark-ProjectLoader-MetaIndexCreateList
+                title: >-
+                  The ProjectLoader shall, for a value of the command line with list index 0 for a key that the metadata
+                  does not have, create a list with one item, without a diagnostic.
+                justification: |
+                  A build script need not know whether the project wrote the list before it supplies its first item.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_IndexZeroOfAbsentKey_CreatesAList
+
+              - id: PrintMark-ProjectLoader-MetaIndexNumericMapKey
+                title: >-
+                  The ProjectLoader shall set a value of the command line whose numeric segment names a key that a map
+                  of the metadata already has as that map key, without a diagnostic.
+                justification: |
+                  A map keyed by numbers is not a list; its keys were addressable before indexes were defined and must
+                  stay so.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAndMissingOneIsRefused
+
+              - id: PrintMark-ProjectLoader-MetaIndexOrder
+                title: >-
+                  The ProjectLoader shall apply the values of the command line in the order they are given, so that an
+                  index is reached only when an earlier value created the item before it.
+                justification: |
+                  A build script that appends several items names them one after the other; the result must follow
+                  the order that it wrote and not depend on any sorting.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached
+
+              - id: PrintMark-ProjectLoader-MetaIndexRefusedIsIgnored
+                title: >-
+                  The ProjectLoader shall, for a value of the command line with a list index that cannot be applied
+                  (including a numeric key that a map does not have), ignore the value and leave the metadata as it was
+                  before that value, while the values around it still apply.
+                justification: |
+                  The document must not be changed in a way that nobody asked for, and one value that does not fit must
+                  not discard the others of the same build.
+                tests:
                   - ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores
                   - ProjectLoader_Load_MetaIndexOverrides_NumericKeyOfExistingMap_IsSetAndMissingOneIsRefused
-                  - ProjectLoader_Load_MetaIndexOverrides_OrderOfTheEntries_DecidesWhetherAnIndexIsReached
+
+              - id: PrintMark-ProjectLoader-MetaIndexRefusedWarning
+                title: >-
+                  The ProjectLoader shall report a value of the command line with a list index that cannot be applied
+                  as the warning PM0037, which names the path and the reason and has the project file as its source.
+                justification: |
+                  A build script must be told which value was not used, and why, to be able to fix its call.
+                tests:
+                  - ProjectLoader_Load_MetaIndexOverrides_IndexThatCannotApply_WarnsAndIgnores
+
+              - id: PrintMark-ProjectLoader-MetaIndexStrict
+                title: >-
+                  The ProjectLoader shall report the PM0037 of a value of the command line with a list index that cannot
+                  be applied as an error when strict mode is set by the overrides or by the project file.
+                justification: |
+                  A release build in strict mode must fail instead of publishing a document without the value.
+                tests:
                   - ProjectLoader_Load_MetaIndexOverrides_Strict_IsAnError
+
+              - id: PrintMark-ProjectLoader-MetaIndexPlainFilesWithoutSource
+                title: >-
+                  The ProjectLoader shall, for a list of Markdown files, which has no project file, report the PM0037 of
+                  a list index that cannot be applied without a source, and not fail.
+                justification: |
+                  A list of Markdown files has no project file, and a diagnostic never carries an empty source, so the
+                  report must be made without one rather than fail.
+                tests:
                   - ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource
 
               - id: PrintMark-ProjectLoader-MetadataOrigin

@@ -34,12 +34,20 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
   version, then its date), an item of an empty list, and a third keyword, and the first three revisions stay.
 - `MetaMap_TryWith_AbsentKeyIndexZero_CreatesAListWithOneEntry`: index 0 where no key exists creates a list with one
   item, also below keys that do not exist and in a list of lists, and the other keys stay.
-- `MetaMap_TryWith_IndexThatCannotApply_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index past the end of a
-  list (also of an empty list and a number too large for an integer), a nonzero index where nothing exists (also below
-  an existing map, which proves that nothing is created partly), an index into a text (also the empty text that `none`
-  gives), a numeric segment on a map that does not have that key (also below a numeric key that the map has), a word and
-  a negative number on a list, and an
-  index at the root; each is refused with the reason that names the node, and the same tree comes back.
+- `MetaMap_TryWith_IndexPastEndOfList_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index past the end of a
+  list, an index past the end of an empty list, and a number too large for an integer; each is refused with the reason
+  that names the list and the valid range, and the same tree comes back.
+- `MetaMap_TryWith_IndexIntoText_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index into a text, the empty
+  text that `none` gives, a text below a numeric key, and a text in a list item; each is refused with the reason that
+  names the text, and the same tree comes back.
+- `MetaMap_TryWith_NumericSegmentOnMapWithoutKey_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of a numeric segment
+  on a map that does not have that key, also below a numeric key that the map has, and at the root; each is refused (an
+  index never creates a map key) with the reason that names the map, and the same tree comes back.
+- `MetaMap_TryWith_NonzeroIndexWhereNothingExists_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of an index above 0
+  where no key exists, also below keys that do not exist, below a list item, and below an existing map, which proves
+  that nothing is created partly; each is refused with the reason that names the key, and the same tree comes back.
+- `MetaMap_TryWith_NonNumberSegmentOnList_IsRefusedWithReasonAndTreeIsUnchanged`: a theory of a word and a negative
+  number on a list; each is refused with the reason that names the list, and the same tree comes back.
 - `MetaMap_TryWith_NumericKeyOfExistingMap_SetsThatKey`: a numeric segment that names a key the map has is set as that
   map key (also deeper in that entry, as a text value, and at the root), the other keys stay, no list is made, and the
   original is unchanged.

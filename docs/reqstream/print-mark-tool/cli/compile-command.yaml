@@ -239,20 +239,48 @@ sections:
                   - CompileCommand_Run_PlainFilesWithStrict_BrokenLinkIsErrorAndNothingWritten
                   - CompileCommand_Run_PlainFilesWithMeta_ValueIsInPdfAndBeatsFrontMatter
 
-              - id: PrintMark-CompileCommand-MetaIndexPaths
+              - id: PrintMark-CompileCommand-MetaIndexPass
                 title: >-
-                  The CompileCommand class shall pass the `--meta` values whose key has a list index to the library in
-                  the order of the command line, for a project file and for Markdown files alike, report a warning
-                  PM0037 of the library for an index that cannot be applied, write the file with that value ignored,
-                  and, with `--strict`, report it as an error, exit with 1, and write no file.
+                  The CompileCommand class shall pass the `--meta` values whose key has a list index to the library
+                  unchanged, for a project file and for Markdown files alike, and write the value that the library
+                  applied (an item set, an item appended, or a list created) to the file.
                 justification: |
-                  A build script that supplies a revision history or the signers with `--meta` relies on the order of
-                  the options, and must be told which value was not used. A list of plain files has no project file, so
-                  the report must not depend on one, and a strict release build must fail instead of publishing a
-                  document without the value.
+                  The index paths are how a build script supplies the items of a revision history or the signers; the
+                  tool does not decide what an index means, and a list of plain files, which has no project file, must
+                  take the same values.
                 tests:
                   - CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest
                   - CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile
+
+              - id: PrintMark-CompileCommand-MetaIndexOrder
+                title: >-
+                  The CompileCommand class shall pass the `--meta` values to the library in the order of the command
+                  line.
+                justification: |
+                  A build script that appends several items relies on the order of its options: an item can be
+                  appended only after the item before it.
+                tests:
+                  - CompileCommand_Run_MetaIndexOverrides_AreAppliedInCommandLineOrder
+
+              - id: PrintMark-CompileCommand-MetaIndexRefusedWarning
+                title: >-
+                  The CompileCommand class shall report the warning PM0037 of the library for a `--meta` index that
+                  cannot be applied on the error channel, for a project file and for Markdown files alike, and still
+                  write the file with that value ignored and exit with 0.
+                justification: |
+                  A build script must be told which value was not used. A list of plain files has no project file, so
+                  the report must not depend on one.
+                tests:
+                  - CompileCommand_Run_ProjectWithMetaIndexOverrides_AppendsAndWarnsForTheRest
+                  - CompileCommand_Run_PlainFilesWithMetaIndexOverride_WarnsAndWritesFile
+
+              - id: PrintMark-CompileCommand-MetaIndexStrict
+                title: >-
+                  The CompileCommand class shall, with `--strict`, report a `--meta` index that cannot be applied as an
+                  error, exit with 1, and write no file, for a project file and for Markdown files alike.
+                justification: |
+                  A strict release build must fail instead of publishing a document without the value.
+                tests:
                   - CompileCommand_Run_MetaIndexOverrideStrict_IsErrorAndWritesNothing
 
               - id: PrintMark-CompileCommand-FrontMatter
