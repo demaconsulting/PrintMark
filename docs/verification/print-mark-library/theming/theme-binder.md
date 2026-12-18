@@ -5,7 +5,8 @@ This document describes the unit-level verification strategy for the `ThemeBinde
 #### Verification Approach
 
 The unit is verified by unit tests in `Theming/ThemeBinderTests.cs` and `Theming/SignatoryThemeTests.cs` (the
-signatories and revisions sections). Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
+signatories and revisions sections), and, for the table of the keys that a theme file accepts, in
+`Theming/ThemeKeysTests.cs`. Each test writes a small theme as YAML text, builds the tree with `ThemeLayers`
 (read and layered over the built-in tree, as a project theme file is), binds it, and asserts on the typed values and on
 the diagnostics: their severity, code, message, source, and line. The tests of the options of the signatories share one
 check (`Theming/SignatoryOptionChecks.cs`) that proves, for one option, the default, the accepted values, the precedence
@@ -13,6 +14,19 @@ of theme layers, and the recovery from each wrong value with its file and line. 
 `PageTemplate`, `FontLibrary`, and the typed binder of `YamlReader` are documented dependencies and are used for real.
 Nothing is mocked. A value that the tree does not mention is compared with the built-in theme, so that a key that
 changes more than it names is caught.
+
+The tests of the key table (`Theming/ThemeKeysTests.cs`) do not name keys by hand. For each set of the table they write
+a theme that has every key of the set at its place, each with a value of no importance, plus one made-up key, bind it
+without the built-in layer, and read only the unknown-key warnings (`PM0013`): the made-up key must be the one key that
+is reported, and no key of the set may be. A place that has alternatives (the root and a page template for `styles`,
+header and footer, each kind of row, cell, and layer) is probed in each of its forms. The open set of style names is
+probed the other way round (nothing is reported, because any other name is a custom style), and two parents are given
+the entry that the binder needs before it reads the set at all (a background needs an `image` before its `focus` is
+read, and an image layer needs a `src`). Negative controls feed the same probe a set with a key that the binder does
+not accept, a set at a place that the binder never reads, and a closed set that claims to be open, and expect each to be
+reported, so that a probe that cannot fail would be found. A key that the binder accepts but the table lacks cannot be
+found by probing (the binder reads its keys from the table, so such a key would be reported as unknown at once), and the
+same is true of a place that is in neither; that is why every check of the binder goes through the table.
 
 #### Test Environment
 
@@ -33,6 +47,9 @@ differ from the requirement, a character style whose background does not tell a 
 whose unknown font is not `PM0018`, a constant that is bound wrongly (not flattened, not kept as text), a bad constant
 name or a constants section that is not a map and is not reported with its file and line, or an alignment that does not
 follow the precedence of cell, row, `all`, and header or footer, or a bad alignment that is not reported, is a failure.
+A key of the table that the binder reports as unknown at its place, a made-up key that is not reported at a place that
+the table lists, a set that the table defines and does not list, a place or a key that is listed twice, or a probe that
+does not report a doctored set, is a failure too.
 
 #### Test Scenarios
 
@@ -106,6 +123,14 @@ follow the precedence of cell, row, `all`, and header or footer, or a bad alignm
 - `ThemeBinder_Bind_UnknownKeys_AreWarningsWithSuggestionAndOthersApply`: a section and a style key that are close to
   known ones are two warnings with source, line, and the suggestion, a key with the prefix `x-` is not reported, and the
   known keys of the theme apply.
+- `ThemeKeys_Table_EveryKeyIsAcceptedAndABogusKeyIsReportedAtEveryPlace` (`PrintMark-ThemeBinder-UnknownKeys`): at every
+  form of the place of every set of the key table, a theme with all the keys of the set and a made-up key is bound; the
+  made-up key is the only unknown key reported, no key of the set is, and the set of style names reports none.
+- `ThemeKeys_Table_DetectsADoctoredSet` (`PrintMark-ThemeBinder-UnknownKeys`): the same probe reports a set with an
+  extra key as listed but not accepted, a set at a place that is not read as not reached, and a closed set that says it
+  is open, and reports nothing for the real set.
+- `ThemeKeys_All_ContainsEveryStaticSetOfTheTable` (`PrintMark-ThemeBinder-UnknownKeys`): every set that the key table
+  defines is in its list (so that it is probed), no place and kind is listed twice, and no set repeats a key.
 - `ThemeBinder_Bind_KeysOfLaterReleases_AreWarningsAndIgnored`: two style keys of later releases are two warnings with
   the later-feature code and no error, and the supported key applies.
 - `ThemeBinder_Bind_Constants_NestedMapsAndListsFlatten`: scalars are kept as written text (a number and a quoted
