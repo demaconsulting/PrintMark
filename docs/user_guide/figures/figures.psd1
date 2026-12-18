@@ -189,5 +189,12 @@
             )
             Compose = 'compose/gallery-justify.svg'
         }
+        @{
+            Name    = 'header-anatomy'
+            Renders = @(
+                @{Id = 'anatomy-header'; Project = 'anatomy/printmark.yaml'; Themes = @('anatomy/header.theme.yaml'); Page = 1; Dpi = 100; Crop = '5%,0%,90%,15%'}
+            )
+            Compose = 'compose/header-anatomy.svg'
+        }
     )
 }

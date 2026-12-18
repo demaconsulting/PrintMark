@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="740" viewBox="0 0 1240 740"
+     font-family="Liberation Sans">
+  <title>The layers of a page, from the one painted first to the one painted last</title>
+  <rect width="1240" height="740" fill="#FFFFFF"/>
+
+  <!-- Guide lines at the corners show that the four sheets are one page taken apart -->
+  <g stroke="#B8C4D0" stroke-width="2" stroke-dasharray="8 6" fill="none">
+    <path d="M60 570L60 150M360 570L360 150"/>
+    <path d="M130 490L130 70M440 490L440 70"/>
+  </g>
+
+  <!-- 1. The background: the page color, and a picture -->
+  <polygon points="130,620 440,620 360,700 50,700" fill="#FFF1CF" stroke="#8A6B4A" stroke-width="2.5"/>
+  <polygon points="280,640 400,640 365,674 245,674" fill="#E4C98C" stroke="#8A6B4A" stroke-width="1.5"/>
+
+  <!-- 2. Layers with z: under: a band, a rule, text, and pictures that stand behind the text -->
+  <polygon points="130,460 440,460 360,540 50,540" fill="#EDF3EA" stroke="#2F6B3A" stroke-width="2.5"/>
+  <polygon points="150,472 430,472 421,482 141,482" fill="#2F6B3A"/>
+  <polygon points="108,510 196,510 177,530 89,530" fill="#8FBF6F" stroke="#2F6B3A" stroke-width="1.5"/>
+
+  <!-- 3. The text of the page: the content, the header, and the footer -->
+  <polygon points="130,300 440,300 360,380 50,380" fill="#FFFFFF" stroke="#52606D" stroke-width="2.5"/>
+  <g stroke="#52606D" stroke-width="5" stroke-linecap="round">
+    <path d="M150 314L416 314" stroke="#9FB8D0"/>
+    <path d="M143 326L413 326"/>
+    <path d="M135 338L403 338"/>
+    <path d="M127 350L349 350"/>
+    <path d="M119 362L393 362"/>
+  </g>
+
+  <!-- 4. Layers with z: over: a watermark and a stamp that stand in front of the text -->
+  <polygon points="130,140 440,140 360,220 50,220" fill="#FFFFFF" fill-opacity="0.0" stroke="#B03A2E"
+           stroke-width="2.5" stroke-dasharray="10 6"/>
+  <text x="246" y="196" font-size="46" font-weight="bold" fill="#E2A9A2" text-anchor="middle"
+        transform="rotate(-14 246 196)">DRAFT</text>
+
+  <!-- The labels: a number, the key, and what it paints -->
+  <g fill="#1F2933">
+    <circle cx="540" cy="160" r="22" fill="#B03A2E"/>
+    <text x="540" y="168" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">4</text>
+    <text x="584" y="156" font-size="24" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">layers: z: over</text>
+    <text x="584" y="184" font-size="20" fill="#52606D">painted last, in front of the text: a watermark,</text>
+    <text x="584" y="208" font-size="20" fill="#52606D">a stamp, a rule, or the signers</text>
+
+    <circle cx="540" cy="340" r="22" fill="#52606D"/>
+    <text x="540" y="348" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3</text>
+    <text x="584" y="336" font-size="24" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">header, footer, content</text>
+    <text x="584" y="364" font-size="20" fill="#52606D">the text of the page, tagged for readers</text>
+
+    <circle cx="540" cy="500" r="22" fill="#2F6B3A"/>
+    <text x="540" y="508" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2</text>
+    <text x="584" y="496" font-size="24" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">layers: z: under</text>
+    <text x="584" y="524" font-size="20" fill="#52606D">the default, in the order listed: a band, a picture,</text>
+    <text x="584" y="548" font-size="20" fill="#52606D">a rule, or text that stands behind the text</text>
+
+    <circle cx="540" cy="660" r="22" fill="#8A6B4A"/>
+    <text x="540" y="668" font-size="24" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1</text>
+    <text x="584" y="656" font-size="24" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">background: {color, image}</text>
+    <text x="584" y="684" font-size="20" fill="#52606D">painted first: the page color, then a picture</text>
+  </g>
+
+  <!-- Painted first at the bottom, painted last at the top -->
+  <g stroke="#52606D" stroke-width="2" fill="none">
+    <path d="M30 700V80"/>
+    <path d="M22 94L30 78L38 94"/>
+  </g>
+  <text x="30" y="46" font-size="20" fill="#52606D">later</text>
+  <text x="30" y="728" font-size="20" fill="#52606D">first</text>
+</svg>

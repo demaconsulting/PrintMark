@@ -246,6 +246,7 @@ The [User Guide][link-guide] covers everything else:
 - [Command-line usage and options][link-guide-cli]
 - [Library usage][link-guide-library]
 - [Supported Markdown][link-guide-markdown]
+- [A visual theme tutorial, step by step][link-guide-tutorial]
 - [Diagnostics and their codes][link-guide-diagnostics]
 - [Accessibility][link-guide-accessibility]
 - [Reproducible output][link-guide-reproducible]
@@ -312,6 +313,7 @@ Version 1.1. The license text ships in both NuGet packages, and the PDF files em
 [link-guide-cli]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/command-line.md
 [link-guide-library]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/library.md
 [link-guide-markdown]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/markdown.md
+[link-guide-tutorial]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/theme-tutorial.md
 [link-guide-diagnostics]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/diagnostics.md
 [link-guide-accessibility]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/pdf-output.md#accessibility
 [link-guide-reproducible]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/pdf-output.md#reproducible-output

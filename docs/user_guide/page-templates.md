@@ -69,6 +69,14 @@ document may have its own size: a part that uses a landscape template makes land
 a part, and the template of the rest of the part, need the same content width (`PM0021`), because the text of one part
 flows from one page into the next.
 
+The figure shows where each of these keys acts on a US Letter page with the built-in values: the margins frame the
+content area where the text flows, and the header and the footer stand in the margins at their own distances from the
+page edge.
+
+![The anatomy of a page: a US Letter sheet with 72-point margins on every side, a dashed content area in the middle,
+a header row 36 points from the top edge with a rule below it, a footer row 36 points from the bottom edge with a rule
+above it, and the key that sets each distance](page-anatomy.svg)
+
 ## Headers and Footers
 
 The `header` and `footer` keys hold up to three cells on a row: `left`, `center`, and `right`. A row has the width of
@@ -105,6 +113,22 @@ merging also reaches into the template that is inherited and into the built-in t
 its position in the file is odd, unless the project sets `layout: {first-page-side: verso}`. Without `odd` and `even`,
 the row of `all` is used on every page. `first: none` leaves out the row of the first page of a part, and its rule with
 it; the room that the row would take stays free, so the content starts at the same place as on the other pages.
+
+The figure takes a header apart. It has three cells (the left one with two lines), the row stands on its bottom edge
+(`valign: bottom`), and a rule below the row stands at an `offset` from it and leaves a `content-gap` before the text:
+
+```yaml
+header:
+  valign: bottom
+  rule: {style: single, color: "#2F6B3A", thickness: 1.5pt, offset: 5pt, content-gap: 12pt}
+  all:
+    left: ["Orchard Lane Press", "Planting notes"]
+    center: "Draft"
+    right: "Page {page} of {pages}"
+```
+
+![A header drawn by PrintMark and marked with the keys that make it: the three cells left, center, and right, the
+bottom edge of the row where the short cells stand, and the distances of the rule above and below it](header-anatomy.png)
 
 A cell is a text, a list of texts for several lines, or a map:
 
@@ -252,6 +276,13 @@ layers:
 
 The watermark is drawn only when the metadata has a non-empty `draft` value, because of its `when`. A logo is an image
 layer, and a layer on `default` shows on every page that inherits it.
+
+The figure shows the order in which a page is painted. The background goes first, then the layers with `z: under`, then
+the text of the page (the content, the header, and the footer), and last the layers with `z: over`, so a watermark with
+`z: over` stands in front of the text, and a band with the default `z` stands behind it:
+
+![The four things that a page is painted from, as four sheets stacked from the bottom to the top: the background, the
+layers under the text, the text, and the layers over the text with a watermark](layers-anatomy.svg)
 
 Every layer has these keys:
 

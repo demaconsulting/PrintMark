@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="900" viewBox="0 0 1240 900"
+     font-family="Liberation Sans">
+  <title>Anatomy of a page: size, margins, header and footer, and content area</title>
+  <rect width="1240" height="900" fill="#FFFFFF"/>
+
+  <!-- The page: US Letter, 612 x 792 points, drawn at one pixel for each point and standing at (320, 50) -->
+  <rect x="320" y="50" width="612" height="792" fill="#FFFFFF" stroke="#52606D" stroke-width="2"/>
+
+  <!-- The margins, 72 points on every side -->
+  <g fill="#E3ECF4">
+    <rect x="321" y="51" width="610" height="71"/>
+    <rect x="321" y="770" width="610" height="71"/>
+    <rect x="321" y="122" width="71" height="648"/>
+    <rect x="860" y="122" width="71" height="648"/>
+  </g>
+
+  <!-- The content area, with lines of text that stand for the flowing content -->
+  <rect x="392" y="122" width="468" height="648" fill="#F6FAF3" stroke="#2F6B3A" stroke-width="2" stroke-dasharray="10 6"/>
+  <g fill="#B8C4D0">
+    <rect x="412" y="146" width="300" height="12" rx="3"/>
+    <rect x="412" y="178" width="428" height="8" rx="3"/>
+    <rect x="412" y="196" width="428" height="8" rx="3"/>
+    <rect x="412" y="214" width="428" height="8" rx="3"/>
+    <rect x="412" y="232" width="260" height="8" rx="3"/>
+    <rect x="412" y="264" width="428" height="8" rx="3"/>
+    <rect x="412" y="282" width="428" height="8" rx="3"/>
+    <rect x="412" y="300" width="428" height="8" rx="3"/>
+    <rect x="412" y="318" width="428" height="8" rx="3"/>
+    <rect x="412" y="336" width="340" height="8" rx="3"/>
+    <rect x="412" y="368" width="240" height="12" rx="3"/>
+    <rect x="412" y="400" width="428" height="8" rx="3"/>
+    <rect x="412" y="418" width="428" height="8" rx="3"/>
+    <rect x="412" y="436" width="428" height="8" rx="3"/>
+    <rect x="412" y="454" width="180" height="8" rx="3"/>
+    <rect x="412" y="486" width="428" height="8" rx="3"/>
+    <rect x="412" y="504" width="428" height="8" rx="3"/>
+    <rect x="412" y="522" width="428" height="8" rx="3"/>
+    <rect x="412" y="540" width="428" height="8" rx="3"/>
+    <rect x="412" y="558" width="380" height="8" rx="3"/>
+    <rect x="412" y="590" width="428" height="8" rx="3"/>
+    <rect x="412" y="608" width="428" height="8" rx="3"/>
+    <rect x="412" y="626" width="428" height="8" rx="3"/>
+    <rect x="412" y="644" width="300" height="8" rx="3"/>
+  </g>
+
+  <!-- The header row: 36 points from the top edge, with a rule below it -->
+  <rect x="392" y="86" width="468" height="12" fill="#9FB8D0"/>
+  <rect x="392" y="102" width="468" height="2" fill="#52606D"/>
+  <!-- The footer row: 36 points from the bottom edge, with a rule above it -->
+  <rect x="392" y="794" width="468" height="12" fill="#9FB8D0"/>
+  <rect x="392" y="784" width="468" height="2" fill="#52606D"/>
+
+  <!-- Dimension lines, in red: each has a tick at both ends -->
+  <g stroke="#C0392B" stroke-width="2.5" fill="none">
+    <!-- header-distance, from the top edge to the header row -->
+    <path d="M342 50V86M336 50H348M336 86H348"/>
+    <!-- margins.top -->
+    <path d="M372 50V122M366 50H378M366 122H378"/>
+    <!-- margins.left and margins.right -->
+    <path d="M320 440H392M320 434V446M392 434V446"/>
+    <path d="M860 440H932M860 434V446M932 434V446"/>
+    <!-- margins.bottom and footer-distance -->
+    <path d="M882 770V842M876 770H888M876 842H888"/>
+    <path d="M912 806V842M906 806H918M906 842H918"/>
+  </g>
+
+  <!-- Callouts on the left: a key in monospace, and what it sets -->
+  <g font-size="24" fill="#1F2933" text-anchor="end">
+    <text x="302" y="44" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">header-distance</text>
+    <text x="302" y="68" font-size="20" fill="#52606D">36 pt from the page edge</text>
+    <text x="302" y="124" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">margins.top</text>
+    <text x="302" y="148" font-size="20" fill="#52606D">72 pt</text>
+    <text x="302" y="254" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">content</text>
+    <text x="302" y="278" font-size="20" fill="#52606D">where the text flows</text>
+    <text x="302" y="302" font-size="20" fill="#52606D">(valign: top, middle,</text>
+    <text x="302" y="326" font-size="20" fill="#52606D">or bottom)</text>
+    <text x="302" y="424" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">margins.left</text>
+    <text x="302" y="448" font-size="20" fill="#52606D">72 pt</text>
+  </g>
+  <g stroke="#52606D" stroke-width="1.5" fill="none">
+    <path d="M310 62H342"/>
+    <path d="M310 118H372"/>
+    <path d="M310 262H392"/>
+    <path d="M310 436H356"/>
+  </g>
+  <g fill="#52606D">
+    <circle cx="342" cy="62" r="3.5"/>
+    <circle cx="372" cy="118" r="3.5"/>
+    <circle cx="392" cy="262" r="3.5"/>
+    <circle cx="356" cy="440" r="3.5"/>
+  </g>
+
+  <!-- Callouts on the right -->
+  <g font-size="24" fill="#1F2933">
+    <text x="952" y="60" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">size</text>
+    <text x="952" y="84" font-size="20" fill="#52606D">letter, 612 x 792 pt</text>
+    <text x="952" y="168" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">header</text>
+    <text x="952" y="192" font-size="20" fill="#52606D">three cells and a rule</text>
+    <text x="952" y="424" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">margins.right</text>
+    <text x="952" y="448" font-size="20" fill="#52606D">72 pt</text>
+    <text x="952" y="712" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">footer</text>
+    <text x="952" y="736" font-size="20" fill="#52606D">three cells and a rule</text>
+    <text x="952" y="794" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">margins.bottom</text>
+    <text x="952" y="818" font-size="20" fill="#52606D">72 pt</text>
+    <text x="952" y="858" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">footer-distance</text>
+    <text x="952" y="882" font-size="20" fill="#52606D">36 pt from the page edge</text>
+  </g>
+  <g stroke="#52606D" stroke-width="1.5" fill="none">
+    <path d="M944 54H932"/>
+    <path d="M944 162L862 96"/>
+    <path d="M944 432H920"/>
+    <path d="M944 706L862 796"/>
+    <path d="M944 788L892 808"/>
+    <path d="M944 852L914 826"/>
+  </g>
+  <g fill="#52606D">
+    <circle cx="932" cy="54" r="3.5"/>
+    <circle cx="862" cy="96" r="3.5"/>
+    <circle cx="920" cy="432" r="3.5"/>
+    <circle cx="862" cy="796" r="3.5"/>
+    <circle cx="892" cy="808" r="3.5"/>
+    <circle cx="914" cy="826" r="3.5"/>
+  </g>
+</svg>

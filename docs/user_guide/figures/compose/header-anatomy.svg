@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1140" height="350"
+     viewBox="0 0 1140 350" font-family="Liberation Sans">
+  <title>Anatomy of a header: cells, vertical alignment, rule, and distances</title>
+  <rect width="1140" height="350" fill="#FFFFFF"/>
+
+  <!-- The top of a page drawn by PrintMark, at one pixel for each pixel of the picture, standing at (30, 110) -->
+  <image href="anatomy-header.png" x="30" y="110" width="769" height="169"/>
+
+  <!-- The three cells -->
+  <g font-size="22" text-anchor="middle">
+    <text x="157" y="32" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">left</text>
+    <text x="157" y="58" font-size="18" fill="#52606D">two lines</text>
+    <text x="414" y="32" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">center</text>
+    <text x="414" y="58" font-size="18" fill="#52606D">one line</text>
+    <text x="700" y="32" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">right</text>
+    <text x="700" y="58" font-size="18" fill="#52606D">with fields</text>
+  </g>
+  <g stroke="#52606D" stroke-width="1.5" fill="none">
+    <path d="M157 68V166"/>
+    <path d="M414 68V180"/>
+    <path d="M700 68V180"/>
+  </g>
+  <g fill="#52606D">
+    <circle cx="157" cy="166" r="3.5"/>
+    <circle cx="414" cy="180" r="3.5"/>
+    <circle cx="700" cy="180" r="3.5"/>
+  </g>
+
+  <!-- valign: bottom, the bottom edge of the row that the cells stand on -->
+  <path d="M89 199H739" stroke="#C0392B" stroke-width="1.5" stroke-dasharray="7 5"/>
+
+  <!-- Callouts on the right: the keys of the row and of its rule -->
+  <g font-size="22">
+    <text x="840" y="150" font-family="Liberation Mono" font-weight="bold" fill="#C0392B">valign: bottom</text>
+    <text x="840" y="174" font-size="18" fill="#52606D">the short cells stand on</text>
+    <text x="840" y="196" font-size="18" fill="#52606D">the last line of the row</text>
+    <text x="840" y="244" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">rule.offset</text>
+    <text x="840" y="268" font-size="18" fill="#52606D">5 pt from the row to the rule</text>
+    <text x="840" y="312" font-family="Liberation Mono" font-weight="bold" fill="#1B4F72">rule.content-gap</text>
+    <text x="840" y="336" font-size="18" fill="#52606D">12 pt from the rule to the text</text>
+  </g>
+  <g stroke="#52606D" stroke-width="1.5" fill="none">
+    <path d="M832 144L745 198" stroke="#C0392B"/>
+    <path d="M832 238L778 204"/>
+    <path d="M832 306L778 218"/>
+  </g>
+  <g fill="#52606D">
+    <circle cx="745" cy="198" r="3.5" fill="#C0392B"/>
+    <circle cx="778" cy="204" r="3.5"/>
+    <circle cx="778" cy="218" r="3.5"/>
+  </g>
+
+  <!-- The distances of the rule, as brackets -->
+  <g stroke="#C0392B" stroke-width="2" fill="none">
+    <path d="M770 199V206M766 199H774M766 206H774"/>
+    <path d="M770 208V225M766 208H774M766 225H774"/>
+  </g>
+</svg>
