@@ -1,0 +1,9 @@
+---
+printmark-theme: 1
+# A narrow text column, so that the two examples of the figure can stand side by side
+page-templates:
+  default:
+    margins: {right: 4.1in}
+styles:
+  table: {caption: above}
+  figure: {caption: below}

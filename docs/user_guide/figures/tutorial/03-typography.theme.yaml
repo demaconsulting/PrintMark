@@ -1,0 +1,7 @@
+---
+printmark-theme: 1
+palette:
+  ink: "#26332B"
+typography: {kerning: true, justify: true, widows: 2, orphans: 2}
+styles:
+  body: {font: Liberation Serif, size: 11, color: $ink, line-height: 1.5, space-after: 8}

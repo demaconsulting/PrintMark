@@ -1,0 +1,5 @@
+---
+printmark: 1
+strict: true
+metadata: {title: Orchard Notes}
+files: [text.markdown]

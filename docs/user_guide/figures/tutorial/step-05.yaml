@@ -1,0 +1,14 @@
+---
+printmark: 1
+strict: true
+metadata-files: [metadata.yaml]
+theme:
+  - 02-page.theme.yaml
+  - 03-typography.theme.yaml
+  - 04-headings.theme.yaml
+  - 05-header-footer.theme.yaml
+parts:
+  - {id: text, files: [text.markdown]}
+  - {id: table, files: [table.markdown], start: next}
+  - {id: figure, files: [figure.markdown], start: next}
+  - {id: code, files: [code.markdown], start: next}

@@ -1,0 +1,12 @@
+---
+printmark-theme: 1
+signatories:
+  title: Approvals
+  layout: table
+  columns:
+    - {field: name, header: Name, width: 24}
+    - {field: role, header: Role, width: 22}
+    - {field: signature, header: Signature, width: 30}
+    - {field: date, header: Date, width: 14}
+  row-height: 40
+  anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#C0392B", size: 7}

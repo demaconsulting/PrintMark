@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="1036"
+     viewBox="0 0 1360 1036">
+  <title>A table that continues on the next page</title>
+  <rect width="1360" height="1036" fill="#FFFFFF"/>
+  <text x="37" y="28" font-family="Liberation Sans" font-size="24" font-weight="bold" fill="#1B4F72">End of one page</text>
+  <image href="tutorial-08-end.png" x="37" y="44" width="1285" height="475"/>
+  <line x1="0" y1="549" x2="1360" y2="549" stroke="#9AA5B1" stroke-width="3" stroke-dasharray="14 10"/>
+  <text x="37" y="590" font-family="Liberation Sans" font-size="24" font-weight="bold" fill="#1B4F72">Top of the next page: the header row is repeated</text>
+  <image href="tutorial-08-next.png" x="37" y="606" width="1285" height="420"/>
+</svg>

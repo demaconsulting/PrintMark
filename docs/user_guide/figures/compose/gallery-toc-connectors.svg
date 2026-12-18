@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="760"
+     viewBox="0 0 1040 760">
+  <title>Three connectors of a table of contents</title>
+  <rect width="1040" height="760" fill="#FFFFFF"/>
+  <text x="24" y="28" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">connector: none</text>
+  <image href="gallery-conn-none.png" x="24" y="40" width="992" height="194"/>
+  <text x="24" y="282" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">connector: {glyph: "└", color: "#2F6B3A", levels: [2]}</text>
+  <image href="gallery-conn-glyph.png" x="24" y="294" width="992" height="194"/>
+  <text x="24" y="536" font-family="Liberation Mono" font-size="21" font-weight="bold" fill="#1B4F72">connector: {style: line, width: 0.5, length: 6, levels: [2, 3]}</text>
+  <image href="gallery-conn-line.png" x="24" y="548" width="992" height="194"/>
+</svg>

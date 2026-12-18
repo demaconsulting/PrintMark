@@ -103,7 +103,7 @@ caption, in the Pandoc way. The picture sits in the figure style of the theme, w
 caption below it ("Figure 1: ..."):
 
 ```markdown
-![Boot timing of the control unit](images/boot-timing.png){width=60%}
+![Architecture of PrintMark](architecture.svg){width=60%}
 ```
 
 | Attribute | Meaning |
@@ -123,7 +123,7 @@ These kinds of image are read: PNG, JPEG, GIF, BMP, TIFF, SVG, and the diagram s
 unchanged. Everything else, including PNG files with an alpha channel and every vector kind, is drawn into pixels
 by CanvasNet, at the resolution that fits the size on the page (300 pixels per inch by default, at most 3600 pixels
 wide, see `dpi` and `max-pixel-width` of the figure style). A picture that is not found (`PM0024`) or cannot be read
-(`PM0025`) is replaced by a line such as `[Image: Boot timing]` and a warning.
+(`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning.
 
 ## Diagrams
 

@@ -1,0 +1,10 @@
+---
+printmark-theme: 1
+revisions:
+  title: Revision History
+  newest-first: true
+  columns:
+    - {field: version, header: Rev, width: 8, align: center}
+    - {field: date, header: Date, width: 16}
+    - {field: description, header: Change, width: 50}
+    - {field: author, header: By, width: 16}

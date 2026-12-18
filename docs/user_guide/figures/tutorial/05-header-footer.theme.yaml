@@ -1,0 +1,20 @@
+---
+printmark-theme: 1
+constants: {owner: Orchard Lane Press}
+styles:
+  furn: {size: 8.5, color: "#52606D", line-height: 1.3}
+page-templates:
+  default:
+    header:
+      valign: bottom
+      rule: {style: single, color: $leaf, thickness: 1pt}
+      all:
+        left: ["{title|Document}", "{theme.owner}"]
+        right: "Version {version|1.0}"
+    footer:
+      valign: top
+      rule: {style: single, color: $leaf, thickness: 1pt}
+      all:
+        left: "{subtitle|}"
+        center: none
+        right: "Page {page} of {pages}"

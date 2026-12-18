@@ -13,6 +13,8 @@ needs-review:
   - "docs/design/**/*.md"         # Design documentation files
   - "docs/verification/**/*.md"  # Verification documentation files
   - "docs/user_guide/**/*.md"    # User guide documentation
+  - "docs/user_guide/figures/**"  # Sources of the user guide figures: example projects, themes, composites, script
+  - "docs/images/*-anatomy.svg"  # Schematic figures of the user guide (page and layer anatomy)
   - "docs/sysml2/**/*.sysml"     # SysML2 architecture model
   - "src/**/Help/**"              # Built-in help cards of the library and the tool
   - ".github/skills/printmark/SKILL.md"  # Agent skill that points to the help (reviewed with PrintMarkHelp)
@@ -44,6 +46,17 @@ reviews:
     paths:
       - "README.md"                                                 # project readme
       - "docs/user_guide/**/*.md"                                   # user guide
+
+  # UserGuide-Figures Review (only one per repository)
+  - id: UserGuide-Figures
+    title: Review that the User Guide Figures are Reproducible and Match Their Text
+    context:
+      - "docs/user_guide/theme-tutorial.md"
+      - "docs/design/ots/tools/canvasnet.md"
+    paths:
+      - "docs/user_guide/figures/**"                                # example projects, themes, composites, script
+      - "docs/images/page-anatomy.svg"                              # schematic of a page
+      - "docs/images/layers-anatomy.svg"                            # schematic of the layers of a page
 
   # Decomposition Review (only one per repository)
   - id: Decomposition

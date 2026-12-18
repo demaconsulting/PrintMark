@@ -1,0 +1,4 @@
+---
+printmark-theme: 1
+styles:
+  table: {borders: none, header-fill: "#2F6B3A", header-color: "#FFFFFF", stripe-fill: "#EEF3EA"}

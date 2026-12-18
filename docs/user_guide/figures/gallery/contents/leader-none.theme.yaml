@@ -1,0 +1,5 @@
+---
+printmark-theme: 1
+navigation:
+  toc:
+    page-numbers: false

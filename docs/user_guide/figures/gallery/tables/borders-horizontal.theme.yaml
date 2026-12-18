@@ -1,0 +1,4 @@
+---
+printmark-theme: 1
+styles:
+  table: {borders: horizontal}

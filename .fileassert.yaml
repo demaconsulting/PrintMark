@@ -446,9 +446,14 @@ tests:
             - field: "Subject"
               contains: "Print-ready PDF publishing"
           pages:
-            min: 3
+            min: 100
           text:
             - contains: "User Guide"
+            - contains: "Theme Tutorial"
+            - contains: "Figure 20:"
+            # The text of the guide quotes the placeholder of a missing image twice, as examples (Architecture of
+            # PrintMark and alt text); any other placeholder is a figure that was not found or not read
+            - does-not-contain-regex: '\[Image:\s+(?!Architecture|alt text)'
 
   # --- REQUIREMENTS DOCUMENT ---
   # Note: these tests run after ReqStream.

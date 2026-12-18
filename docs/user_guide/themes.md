@@ -212,6 +212,11 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `widows` | The fewest lines of a paragraph that may stand alone at the top of a page, 1 to 10; default 2 |
 | `orphans` | The fewest lines of a paragraph that may stand alone at the bottom of a page, 1 to 10; default 2 |
 
+With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
+figure sets one paragraph both ways:
+
+![One paragraph twice: with a ragged right edge, and with lines that all end at the right margin](gallery-justify.png)
+
 ## Heading Numbers
 
 ```yaml
@@ -233,6 +238,12 @@ for each level of the outline (the last one serves the deeper levels), each from
 ```yaml
 heading-numbers: {enabled: true, depth: 3, gap: [28, 36, 44]}
 ```
+
+The figure compares the same headings without numbers, with the default dotted numbers, and with another separator and
+a gap for each level:
+
+![Three lists of the same headings: without numbers, numbered 1, 1.1, and 1.1.1 with one space after the number, and
+numbered 1, 1-1, and 1-1-1 with the titles lined up one column after the number](gallery-heading-numbers.png){width=90%}
 
 A gap never brings the title closer than the number and one space need, so a long number such as `1.10.3` pushes the
 title instead of running into it. The level is the depth in the outline (the first heading of a document is level 1
@@ -341,6 +352,12 @@ styles:
   spans:
     term: {font-variant: small-caps, small-caps-size: 85%}
 ```
+
+The figure sets one heading four ways: as it is, with the default size of the small capitals, with a smaller size, and
+as real capitals, which `text-transform: uppercase` makes of every letter:
+
+![A heading in four forms: lower case letters, small capitals at 80% of the size, small capitals at 65%, and capitals
+of the full size](gallery-small-caps.png){width=90%}
 
 Only the lower case letters change: capitals, digits, spaces, punctuation, and any letter that has no capital of a
 single character or whose capital the font cannot show (the German `ß`, for example) are drawn at the full size. A
@@ -490,6 +507,12 @@ styles:
 two columns (but not across a cell that spans them) with no line between the rows, and `none` draws no lines. The
 line under the header and the outer top and bottom lines stay in every mode but `none`.
 
+The figure compares the first five rows of one table (only its first two columns) in three border modes and with a
+colored header and stripes:
+
+![Four tables: no lines between the rows, thin lines between the rows, a line around every cell, and a green header with
+light green stripes and no lines](gallery-table-borders.png)
+
 A table with `padding: [4, 8, 6, 6]` has 4 points above the text, 8 on its right, 6 below, and 6 on its left; one number
 is used on every side, and two numbers are the vertical and the horizontal padding. With `valign: middle` or `bottom`, a
 cell with fewer lines than the tallest cell of its row sits lower: the text moves down by half or all of the missing
@@ -537,6 +560,12 @@ a table caption is left aligned. The `figure` style takes:
 | `dpi` | The resolution of a diagram or SVG that is drawn into pixels, 36 to 1200 | 300 |
 | `max-pixel-width` | The most pixels across for such a picture, 64 to 8192 | 3600 |
 
+The place of the caption is a key of the style of each kind, so a table and a figure can differ. The figure shows one
+table and one picture with their captions on the two sides:
+
+![Two copies of a table followed by a picture: the first with the table caption above the table and the figure caption
+below the picture, the second with the captions on the opposite sides](gallery-caption-placement.png)
+
 ### Admonitions
 
 ```yaml
@@ -582,11 +611,11 @@ changes, and everything it does not state comes from the text around the span:
 | `letter-spacing` | A length from -5 to 50 points (a number is points), or `em` of the span size, -0.5 to 5 |
 
 A span that is inside text with a panel (for example inside another span that has a `background`) shows that panel
-unless it states its own `background`. A color gives the span a panel of its own, and `background: none` clears the
-panel of the surrounding text for the text of the span, so a class with `none` that is used inside a span with a panel
-leaves a gap in the panel; a class that does not state a `background` keeps the panel around it. A later theme layer or
-a page template that states a color for a class that said `none` makes it a panel again, and one that states `none` for
-a class with a color clears it.
+unless it states its own `background`. A `background` gives the span a panel of its own, and `background: none` clears
+the panel of the surrounding text for the text of the span, so a class with `none` that is used inside a span with a
+panel leaves a gap in the panel; a class that does not state a `background` keeps the panel around it, and a `color`
+alone changes only the color of the text. A later theme layer or a page template that states a `background` color for a
+class that said `none` makes it a panel again, and one that states `none` for a class with a `background` clears it.
 
 The limits of `letter-spacing` apply to the value as it is written: a length from -5 to 50 points, or an `em` from -0.5
 to 5, and anything outside is an error (`PM0012`). An `em` is then multiplied by the size of the span, and the spacing

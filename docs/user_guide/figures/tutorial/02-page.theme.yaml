@@ -1,0 +1,6 @@
+---
+printmark-theme: 1
+page-templates:
+  default:
+    size: a4
+    margins: {top: 30mm, bottom: 28mm, left: 32mm, right: 32mm}

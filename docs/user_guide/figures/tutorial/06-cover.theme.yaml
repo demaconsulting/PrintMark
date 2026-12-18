@@ -1,0 +1,25 @@
+---
+printmark-theme: 1
+styles:
+  cover-title: {size: 36, bold: true, color: $leaf, line-height: 1.1, space-after: 10}
+  cover-sub: {size: 16, color: $ink}
+  cover-meta: {size: 10, color: $ink, space-after: 4}
+page-templates:
+  cover:
+    layers:
+      - {id: band, kind: rect, fill: $leaf, box: {left: 0, right: 0, top: 0, height: 1.2in}}
+      - id: title
+        kind: text
+        box: {left: 32mm, right: 32mm, top: 3.2in, height: 2.2in}
+        valign: bottom
+        text:
+          - {style: cover-title, text: "{title|Untitled}"}
+          - {style: cover-sub, text: "{subtitle|}"}
+      - {id: rule, kind: rect, fill: $leaf, box: {left: 32mm, width: 1.2in, top: 5.7in, height: 0.05in}}
+      - id: meta
+        kind: text
+        box: {left: 32mm, right: 32mm, top: 6in, height: 1in}
+        text:
+          - {style: cover-meta, text: "Version {version|-}"}
+          - {style: cover-meta, text: "{date|-}"}
+          - {style: cover-meta, text: "{theme.owner}"}

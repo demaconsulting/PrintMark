@@ -1,0 +1,11 @@
+---
+printmark-theme: 1
+page-templates:
+  default:
+    header:
+      valign: middle
+      rule: {style: single, color: "#2F6B3A", thickness: 1pt}
+      all:
+        left: {text: ["Orchard Lane Press", "Planting notes"], align: right}
+        center: "Draft"
+        right: "Page {page}"

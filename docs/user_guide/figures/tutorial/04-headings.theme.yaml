@@ -1,0 +1,9 @@
+---
+printmark-theme: 1
+palette:
+  leaf: "#2F6B3A"
+heading-numbers: {enabled: true, depth: 3, format: "{1}.{2}.{3}", gap: [30, 38, 46]}
+styles:
+  h1: {size: 24, color: $leaf, space-before: 26, space-after: 10}
+  h2: {size: 16, color: $leaf, space-before: 18, space-after: 6}
+  h3: {size: 12.5, color: $ink, space-before: 12, space-after: 4}

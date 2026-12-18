@@ -1,0 +1,13 @@
+---
+printmark-theme: 1
+styles:
+  furn: {size: 11, color: "#3E4C59", line-height: 1.2}
+page-templates:
+  default:
+    header:
+      valign: bottom
+      rule: {style: single, color: "#2F6B3A", thickness: 1.5pt, offset: 5pt, content-gap: 12pt}
+      all:
+        left: ["Orchard Lane Press", "Planting notes"]
+        center: "Draft"
+        right: "Page {page} of {pages}"
