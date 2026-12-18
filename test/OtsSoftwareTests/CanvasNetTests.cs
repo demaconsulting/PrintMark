@@ -1,5 +1,8 @@
 using System.Text;
+using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.CanvasNet.Viewer.Imaging;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
 namespace OtsSoftwareTests;
@@ -163,6 +166,85 @@ public class CanvasNetTests
 
         // The three drawings differ from each other in size
         Assert.Equal(3, new[] { flow, sequence, chart }.Select(diagram => (diagram.Width, diagram.Height)).Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Writes a source into a scratch folder, exports it as SVG through the public viewer operation with all file access
+    ///     confined to that folder, and returns the SVG text and the size of the picture, as PrintMark does for the diagram
+    ///     text that it draws as vector graphics.
+    /// </summary>
+    /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
+    /// <param name="text">The text of the source.</param>
+    /// <returns>The SVG text, and the width and height of the picture in pixels.</returns>
+    private static (string Svg, int Width, int Height) ExportSvg(string fileName, string text)
+    {
+        using var scratch = ScratchDirectory.Create("ots_svg_");
+        var input = scratch.WriteText(fileName, text);
+        var policy = FileAccessPolicy.UnderRoots(scratch.Path);
+        var request = new RenderRequest(scratch.PathOf("out.svg")) { Source = new SourceOptions { FileAccess = policy } };
+        var result = ImageRenderer.Execute(SourceLoader.Probe(input, policy), request);
+        var page = Assert.Single(result.Pages);
+        return (scratch.Scope.ReadAllText("out.svg"), (int)Math.Round((double)page.Result.Width), (int)Math.Round((double)page.Result.Height));
+    }
+
+    /// <summary>
+    ///     Proves that the SVG output that CanvasNet writes through its public viewer operation draws a Mermaid, a PlantUML, and
+    ///     a Vega-Lite diagram and an SVG picture as vector graphics with the labels as text (and no embedded picture), at the
+    ///     size of their pixel drawing, with the same bytes on every run, and that a picture that links to a file outside the
+    ///     allowed folder does not read it.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg()
+    {
+        // Arrange: a diagram of each kind and an SVG picture that links to a file outside the scratch folder
+        const string mermaid = "flowchart LR\n  Commit --> Build --> Test\n";
+        const string plantUml = "@start" + "uml\nAlice -> Bob: hello\n@end" + "uml\n";
+        const string vegaLite =
+            "{\"$schema\":\"https://vega.github.io/schema/vega-lite/v5.json\",\"title\":\"Totals\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":3},{\"a\":\"B\",\"b\":5}]}," +
+            "\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+        var linking = Svg.Replace("</svg>", "<image href=\"C:/Windows/win.ini\" width=\"10\" height=\"10\"/><text x=\"5\" y=\"20\">Label</text></svg>", StringComparison.Ordinal);
+        var sources = new[]
+        {
+            ("flow.mmd", mermaid, "Commit"),
+            ("sequence.puml", plantUml, "Alice"),
+            ("chart.vl.json", vegaLite, "Totals"),
+            ("picture.svg", linking, "Label")
+        };
+
+        foreach (var (fileName, text, label) in sources)
+        {
+            // Act
+            var (svg, width, height) = ExportSvg(fileName, text);
+            var (again, _, _) = ExportSvg(fileName, text);
+            var pixels = Draw(Encoding.UTF8.GetBytes(text), fileName);
+
+            // Assert: vector elements and the label as text, no raster picture, the pixel size, and the same text twice
+            Assert.StartsWith("<svg", svg, StringComparison.Ordinal);
+            Assert.True(svg.Contains("<path", StringComparison.Ordinal) || svg.Contains("<rect", StringComparison.Ordinal));
+            Assert.Contains($">{label}</text>", svg, StringComparison.Ordinal);
+            Assert.DoesNotContain("data:image", svg, StringComparison.Ordinal);
+            Assert.Equal((pixels.Width, pixels.Height), (width, height));
+            Assert.Equal(svg, again);
+        }
+
+        // The diagram is drawn with paths, and the link to the outside file is left as a link: its content is not embedded
+        Assert.Contains("<path", ExportSvg("flow.mmd", mermaid).Svg, StringComparison.Ordinal);
+        Assert.Contains("win.ini", ExportSvg("picture.svg", linking).Svg, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram with a mistake exported as SVG is refused with a viewer exception that has an error code that
+    ///     ends in <c>-error</c> and the line and column of the mistake.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_ImageRenderer_SvgOutput_SyntaxError_CarriesLocation()
+    {
+        // Act
+        var error = Assert.Throws<ViewerException>(() => ExportSvg("bad.mmd", "this is not ( a diagram\n"));
+
+        // Assert
+        Assert.EndsWith("-error", error.Code, StringComparison.Ordinal);
+        Assert.Equal((1, 1), (error.Location?.Line, error.Location?.Column));
     }
 
     /// <summary>

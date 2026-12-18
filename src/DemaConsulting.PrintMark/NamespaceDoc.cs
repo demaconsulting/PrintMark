@@ -38,7 +38,9 @@ namespace DemaConsulting.PrintMark;
 ///         Several sources are compiled as one document in the order given, and their names must be different. Image
 ///         files named in the Markdown can only be read when the compilation has a file scope (the
 ///         <c>CompileOptions.ImageScope</c> option); without one, a figure whose picture is a file is replaced by text and
-///         reported, while diagrams written in the Markdown are still drawn.
+///         reported, while diagrams written in the Markdown are still drawn, as pixels. With a trusted scope (not one that
+///         confines file access) diagrams and SVG pictures are written as vector graphics with real text; the ones that
+///         cannot be are drawn as pixels, with an information (<c>PM0038</c>) that says why.
 ///     </para>
 ///     <code language="csharp">
 /// using System;

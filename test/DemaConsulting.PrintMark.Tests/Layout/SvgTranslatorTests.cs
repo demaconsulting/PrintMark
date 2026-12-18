@@ -1,0 +1,989 @@
+using System.Globalization;
+using System.Text;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Tests for the SVG translator: every supported feature by example with exact numbers, every feature that is not
+///     supported returning a reason and no drawing, the limits, hostile input, and repeatable output. The translator
+///     takes SVG text, so none of these tests needs CanvasNet or a file.
+/// </summary>
+public class SvgTranslatorTests
+{
+    private static readonly FontLibrary Fonts = FontLibrary.Default;
+
+    /// <summary>
+    ///     Wraps SVG content in a root element of 200 by 100 units whose viewBox is the same.
+    /// </summary>
+    private static string Svg(string body, string attributes = "") =>
+        $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"{attributes}>{body}</svg>";
+
+    /// <summary>
+    ///     Translates an SVG and fails the test with the reason when no drawing is made.
+    /// </summary>
+    private static VectorDrawing Translate(string svg, int width = 200, int height = 100, int maxOperations = SvgTranslator.DefaultMaxOperations)
+    {
+        var translated = SvgTranslator.TryTranslate(svg, width, height, Fonts, maxOperations, out var drawing, out var reason);
+        Assert.True(translated, reason);
+        return drawing!;
+    }
+
+    /// <summary>
+    ///     Translates an SVG that cannot be drawn and returns the reason, after checking that no drawing was made.
+    /// </summary>
+    private static string Refused(string svg, int width = 200, int height = 100, int maxOperations = SvgTranslator.DefaultMaxOperations)
+    {
+        var translated = SvgTranslator.TryTranslate(svg, width, height, Fonts, maxOperations, out var drawing, out var reason);
+        Assert.False(translated);
+        Assert.Null(drawing);
+        Assert.NotEmpty(reason);
+        return reason;
+    }
+
+    private static VectorPath OnlyPath(VectorDrawing drawing) => Assert.IsType<VectorPath>(Assert.Single(drawing.Ops));
+
+    private static VectorText OnlyText(VectorDrawing drawing) => Assert.IsType<VectorText>(Assert.Single(drawing.Ops));
+
+    private static void AssertNumbers(IReadOnlyList<double> expected, IReadOnlyList<double> actual, double tolerance = 1e-9)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.True(Math.Abs(expected[i] - actual[i]) <= tolerance, $"Element {i}: expected {expected[i]}, actual {actual[i]}");
+        }
+    }
+
+    /// <summary>
+    ///     Writes a drawing as text with every number, so that two drawings can be compared and a difference is readable.
+    /// </summary>
+    private static string Dump(VectorDrawing drawing)
+    {
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"{drawing.Width}x{drawing.Height}\n");
+        foreach (var op in drawing.Ops)
+        {
+            switch (op)
+            {
+                case VectorPath path:
+                    text.Append(CultureInfo.InvariantCulture, $"P {string.Join(',', path.Verbs)} [{string.Join(',', path.Coordinates)}] fill={path.Fill}/{path.FillAlpha} eo={path.EvenOdd} stroke={path.Stroke}/{path.StrokeAlpha}/{path.StrokeWidth} {path.Cap} {path.Join} {path.MiterLimit} dash=[{string.Join(',', path.Dash)}]@{path.DashPhase}\n");
+                    break;
+                case VectorText run:
+                    text.Append(CultureInfo.InvariantCulture, $"T '{run.Text}' {run.Face.Family} b={run.Face.Bold} i={run.Face.Italic} {run.Size} [{run.A},{run.B},{run.C},{run.D},{run.E},{run.F}] {run.Color}/{run.Alpha}\n");
+                    break;
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static double Width(string text, double size, bool bold = false, bool italic = false, string family = BuiltInTheme.SansFamily) =>
+        Fonts.Resolve(family, bold, italic).Font.MeasureWidth(text, size, false);
+
+    // ----- shapes -----
+
+    /// <summary>
+    ///     Proves that a rectangle becomes one closed path of four corners with its fill and stroke.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Rect_FilledAndStroked_OneClosedPath()
+    {
+        // Arrange
+        var svg = Svg("<rect x=\"10\" y=\"20\" width=\"30\" height=\"40\" fill=\"#ff0000\" stroke=\"#00ff00\" stroke-width=\"2\"/>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        var path = OnlyPath(drawing);
+        Assert.Equal((200, 100), (drawing.Width, drawing.Height));
+        Assert.Equal([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close], path.Verbs);
+        AssertNumbers([10, 20, 40, 20, 40, 60, 10, 60], path.Coordinates);
+        Assert.Equal(new Rgb(255, 0, 0), path.Fill);
+        Assert.Equal(new Rgb(0, 255, 0), path.Stroke);
+        Assert.Equal(2, path.StrokeWidth, 9);
+    }
+
+    /// <summary>
+    ///     Proves that a rectangle with a corner radius has four curves, and that a radius is limited to half a side.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Rect_RoundedCorners_CurvesLimitedToHalfTheSide()
+    {
+        // Arrange: the radius of 50 is limited to 10, half the height
+        var svg = Svg("<rect x=\"0\" y=\"0\" width=\"100\" height=\"20\" rx=\"50\" fill=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: the straight top starts after the corner (a horizontal radius of 50 is limited to 50, a vertical one to 10)
+        Assert.Equal(4, path.Verbs.Count(verb => verb == PathVerb.CurveTo));
+        AssertNumbers([50, 0], path.Coordinates.Take(2).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a circle is four curves that start at the rightmost point.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Circle_FourCurvesFromTheRightmostPoint()
+    {
+        // Arrange
+        var svg = Svg("<circle cx=\"50\" cy=\"40\" r=\"10\" fill=\"#123456\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.Equal([PathVerb.MoveTo, PathVerb.CurveTo, PathVerb.CurveTo, PathVerb.CurveTo, PathVerb.CurveTo, PathVerb.Close], path.Verbs);
+        AssertNumbers([60, 40], path.Coordinates.Take(2).ToArray());
+        Assert.Equal(new Rgb(0x12, 0x34, 0x56), path.Fill);
+    }
+
+    /// <summary>
+    ///     Proves that an ellipse reaches its four extreme points.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Ellipse_ReachesItsExtremes()
+    {
+        // Arrange
+        var svg = Svg("<ellipse cx=\"100\" cy=\"50\" rx=\"40\" ry=\"20\" fill=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: the end points of the four curves are the bottom, left, top, and right extremes
+        var ends = new[] { (path.Coordinates[6], path.Coordinates[7]), (path.Coordinates[12], path.Coordinates[13]), (path.Coordinates[18], path.Coordinates[19]), (path.Coordinates[24], path.Coordinates[25]) };
+        Assert.Equal([(100.0, 70.0), (60.0, 50.0), (100.0, 30.0), (140.0, 50.0)], ends);
+    }
+
+    /// <summary>
+    ///     Proves that a line has a stroke and no fill, although the initial fill of SVG is black.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Line_StrokeOnly()
+    {
+        // Arrange
+        var svg = Svg("<line x1=\"0\" y1=\"0\" x2=\"10\" y2=\"10\" stroke=\"#000\" stroke-width=\"2\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.Null(path.Fill);
+        Assert.Equal(new Rgb(0, 0, 0), path.Stroke);
+        Assert.Equal([PathVerb.MoveTo, PathVerb.LineTo], path.Verbs);
+    }
+
+    /// <summary>
+    ///     Proves that a polygon is closed and a polyline is not, and that both take the initial black fill.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_PolygonAndPolyline_ClosedAndOpen()
+    {
+        // Arrange
+        var svg = Svg("<polygon points=\"0,0 10,0 10,10\"/><polyline points=\"0 0 5 5 10 0\"/>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        var polygon = Assert.IsType<VectorPath>(drawing.Ops[0]);
+        var polyline = Assert.IsType<VectorPath>(drawing.Ops[1]);
+        Assert.Equal([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close], polygon.Verbs);
+        Assert.Equal([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo], polyline.Verbs);
+        Assert.Equal(new Rgb(0, 0, 0), polyline.Fill);
+    }
+
+    /// <summary>
+    ///     Proves that shapes without size or without paint draw nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("<rect width=\"0\" height=\"10\"/>")]
+    [InlineData("<circle r=\"0\"/>")]
+    [InlineData("<ellipse rx=\"5\" ry=\"0\"/>")]
+    [InlineData("<rect width=\"10\" height=\"10\" fill=\"none\"/>")]
+    [InlineData("<rect width=\"10\" height=\"10\" fill=\"transparent\"/>")]
+    [InlineData("<rect width=\"10\" height=\"10\" display=\"none\"/>")]
+    [InlineData("<rect width=\"10\" height=\"10\" visibility=\"hidden\"/>")]
+    [InlineData("<rect width=\"10\" height=\"10\" opacity=\"0\"/>")]
+    [InlineData("<g display=\"none\"><rect width=\"10\" height=\"10\"/></g>")]
+    [InlineData("<defs><rect width=\"10\" height=\"10\"/></defs>")]
+    [InlineData("<title>Hello</title><desc>World</desc><metadata/>")]
+    public void SvgTranslator_TryTranslate_ShapeThatDrawsNothing_NoOperations(string body)
+    {
+        // Act
+        var drawing = Translate(Svg(body));
+
+        // Assert
+        Assert.Empty(drawing.Ops);
+    }
+
+    // ----- path data -----
+
+    /// <summary>
+    ///     Proves that absolute and relative lines, horizontal and vertical lines, and close are read exactly.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Path_LinesRelativeAndAbsolute()
+    {
+        // Arrange
+        var svg = Svg("<path d=\"M10 10 h20 v20 H10 z\" fill=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.Equal([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close], path.Verbs);
+        AssertNumbers([10, 10, 30, 10, 30, 30, 10, 30], path.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that a smooth curve reflects the previous control point.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Path_SmoothCurve_ReflectsTheControlPoint()
+    {
+        // Arrange
+        var svg = Svg("<path d=\"M0 0 C10 0 20 10 30 10 S50 20 60 20\" fill=\"none\" stroke=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: the second curve starts with the control point (40, 10), the reflection of (20, 10) about (30, 10)
+        AssertNumbers([0, 0, 10, 0, 20, 10, 30, 10, 40, 10, 50, 20, 60, 20], path.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that a quadratic curve becomes the cubic curve that draws the same shape, also for the smooth form.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Path_QuadraticCurves_BecomeEquivalentCubicCurves()
+    {
+        // Arrange
+        var svg = Svg("<path d=\"M0 0 Q30 0 30 30 T60 60\" fill=\"none\" stroke=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: Q: controls at two thirds toward (30, 0); T: the control (30, 60) is the reflection of (30, 0) about (30, 30)
+        AssertNumbers([0, 0, 20, 0, 30, 10, 30, 30, 30, 50, 40, 60, 60, 60], path.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that a half circle given as an arc becomes curves that end at the end point of the arc.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Path_Arc_BecomesCurvesEndingAtTheEndPoint()
+    {
+        // Arrange
+        var svg = Svg("<path d=\"M0 0 A10 10 0 0 1 20 0\" fill=\"none\" stroke=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.True(path.Verbs.Count(verb => verb == PathVerb.CurveTo) >= 2);
+        AssertNumbers([20, 0], path.Coordinates.TakeLast(2).ToArray(), 1e-3);
+    }
+
+    /// <summary>
+    ///     Proves that numbers written without separators, with exponents, and arc flags written without separators are read.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Path_CompactNumbers_Read()
+    {
+        // Arrange: M(10, -5.5) then an implicit lineto (0.5, 0.5), a lineto (10, 2), and an arc with its flags run together
+        var svg = Svg("<path d=\"M10-5.5.5.5L1e1 2a5 5 0 0110 0\" fill=\"none\" stroke=\"#000\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        AssertNumbers([10, -5.5, 0.5, 0.5, 10, 2], path.Coordinates.Take(6).ToArray());
+        AssertNumbers([20, 2], path.Coordinates.TakeLast(2).ToArray(), 1e-3);
+    }
+
+    /// <summary>
+    ///     Proves that path data that is not well formed is not drawn in part: the picture returns a reason.
+    /// </summary>
+    [Theory]
+    [InlineData("M 10")]
+    [InlineData("L 1 1")]
+    [InlineData("M 1 1 L")]
+    [InlineData("M 1 1 X 2 2")]
+    [InlineData("M 1 1 A 5 5 0 2 0 9 9")]
+    [InlineData("M 1 1 L 2 e")]
+    [InlineData("M 1 1 Z 3 3")]
+    public void SvgTranslator_TryTranslate_Path_MalformedData_ReasonNoDrawing(string data)
+    {
+        // Act
+        var reason = Refused(Svg($"<path d=\"{data}\" fill=\"#000\"/>"));
+
+        // Assert
+        Assert.Contains("path", reason, StringComparison.Ordinal);
+    }
+
+    // ----- transforms and viewBox -----
+
+    /// <summary>
+    ///     Proves that nested transforms are applied to the points in the right order.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Transform_TranslateAndScale_AppliedToPoints()
+    {
+        // Arrange: the scale is applied first, then the translation
+        var svg = Svg("<g transform=\"translate(10 20) scale(2)\"><rect x=\"1\" y=\"1\" width=\"2\" height=\"3\"/></g>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        AssertNumbers([12, 22, 16, 22, 16, 28, 12, 28], path.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that rotation, a matrix, and skew give the exact points.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Transform_RotateMatrixSkew_ExactPoints()
+    {
+        // Arrange
+        var rotated = Svg("<rect x=\"10\" y=\"0\" width=\"10\" height=\"5\" transform=\"rotate(90)\"/>");
+        var matrix = Svg("<rect x=\"1\" y=\"1\" width=\"1\" height=\"1\" transform=\"matrix(2 0 0 3 4 5)\"/>");
+        var skewed = Svg("<rect x=\"0\" y=\"10\" width=\"10\" height=\"10\" transform=\"skewX(45)\"/>");
+
+        // Act
+        var rotatedPath = OnlyPath(Translate(rotated));
+        var matrixPath = OnlyPath(Translate(matrix));
+        var skewedPath = OnlyPath(Translate(skewed));
+
+        // Assert: rotate(90) turns (x, y) into (-y, x); matrix(2 0 0 3 4 5) is x * 2 + 4 and y * 3 + 5; skewX(45) adds y to x
+        AssertNumbers([0, 10, 0, 20, -5, 20, -5, 10], rotatedPath.Coordinates);
+        AssertNumbers([6, 8, 8, 8, 8, 11, 6, 11], matrixPath.Coordinates);
+        AssertNumbers([10, 10, 20, 10, 30, 20, 20, 20], skewedPath.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that rotation about a point turns the point onto itself.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Transform_RotateAboutPoint_KeepsThePoint()
+    {
+        // Arrange: the lower left corner of the rectangle is the center of rotation
+        var svg = Svg("<rect x=\"50\" y=\"50\" width=\"10\" height=\"10\" transform=\"rotate(90 50 50)\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: (50, 50) stays; (60, 50) goes to (50, 60)
+        AssertNumbers([50, 50, 50, 60, 40, 60, 40, 50], path.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that the viewBox is scaled to the natural size, and centered when the proportions differ.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_ViewBox_ScaledAndCentered()
+    {
+        // Arrange: half the size, and a square view box in a wide picture, and a view box with an offset
+        var half = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"><rect x=\"10\" y=\"10\" width=\"10\" height=\"10\"/></svg>";
+        var square = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"10\" y=\"10\" width=\"10\" height=\"10\"/></svg>";
+        var offset = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"10 10 100 50\"><rect x=\"10\" y=\"10\" width=\"10\" height=\"10\"/></svg>";
+
+        // Act
+        var halfPath = OnlyPath(Translate(half));
+        var squarePath = OnlyPath(Translate(square));
+        var offsetPath = OnlyPath(Translate(offset));
+
+        // Assert
+        AssertNumbers([20, 20, 40, 20, 40, 40, 20, 40], halfPath.Coordinates);
+        AssertNumbers([60, 10, 70, 10, 70, 20, 60, 20], squarePath.Coordinates);
+        AssertNumbers([0, 0, 20, 0, 20, 20, 0, 20], offsetPath.Coordinates);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG with a size and no viewBox is drawn in pixels when the natural size is that size, and that a
+    ///     different natural size or no size at all returns a reason.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_NoViewBox_PixelsWhenTheSizeAgrees()
+    {
+        // Arrange
+        var sized = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200px\" height=\"100\"><rect x=\"1\" y=\"2\" width=\"3\" height=\"4\"/></svg>";
+        var unsized = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"3\" height=\"4\"/></svg>";
+
+        // Act
+        var path = OnlyPath(Translate(sized));
+        var differs = Refused(sized, 300, 100);
+        var missing = Refused(unsized);
+
+        // Assert
+        AssertNumbers([1, 2, 4, 2, 4, 6, 1, 6], path.Coordinates);
+        Assert.Contains("size", differs, StringComparison.Ordinal);
+        Assert.Contains("viewBox", missing, StringComparison.Ordinal);
+    }
+
+    // ----- paint -----
+
+    /// <summary>
+    ///     Proves that the forms of a color are read: three, four, six, and eight hexadecimal digits, rgb and rgba, percentages,
+    ///     and names, with the opacity that the color itself carries.
+    /// </summary>
+    [Theory]
+    [InlineData("#f80", 255, 136, 0, 1.0)]
+    [InlineData("#f808", 255, 136, 0, 0.5333333333)]
+    [InlineData("#112233", 0x11, 0x22, 0x33, 1.0)]
+    [InlineData("#11223380", 0x11, 0x22, 0x33, 0.5019607843)]
+    [InlineData("rgb(10, 20, 30)", 10, 20, 30, 1.0)]
+    [InlineData("rgb(100%, 0%, 50%)", 255, 0, 128, 1.0)]
+    [InlineData("rgba(0, 0, 0, 0.5)", 0, 0, 0, 0.5)]
+    [InlineData("RED", 255, 0, 0, 1.0)]
+    [InlineData("navy", 0, 0, 128, 1.0)]
+    public void SvgTranslator_TryTranslate_Fill_ColorForms_Read(string color, int red, int green, int blue, double alpha)
+    {
+        // Act
+        var path = OnlyPath(Translate(Svg($"<rect width=\"10\" height=\"10\" fill=\"{color}\"/>")));
+
+        // Assert
+        Assert.Equal(new Rgb((byte)red, (byte)green, (byte)blue), path.Fill);
+        Assert.Equal(alpha, path.FillAlpha, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the style attribute wins over the presentation attribute, and that fill, stroke, and stroke width are
+    ///     inherited from a group.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Style_AttributeAndInheritance()
+    {
+        // Arrange
+        var svg = Svg("<g fill=\"#0000ff\" stroke=\"#ff0000\" stroke-width=\"3\"><rect width=\"5\" height=\"5\"/><rect width=\"5\" height=\"5\" fill=\"red\" style=\"fill:#00ff00; stroke-width: 4\"/></g>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        var inherited = Assert.IsType<VectorPath>(drawing.Ops[0]);
+        var styled = Assert.IsType<VectorPath>(drawing.Ops[1]);
+        Assert.Equal((new Rgb(0, 0, 255), new Rgb(255, 0, 0), 3.0), (inherited.Fill, inherited.Stroke, inherited.StrokeWidth));
+        Assert.Equal((new Rgb(0, 255, 0), new Rgb(255, 0, 0), 4.0), (styled.Fill, styled.Stroke, styled.StrokeWidth));
+    }
+
+    /// <summary>
+    ///     Proves that the opacities of fill and stroke multiply the opacity of the color, and that the even-odd rule is kept.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Opacity_FillStrokeAndColorMultiply()
+    {
+        // Arrange
+        var svg = Svg("<rect width=\"5\" height=\"5\" fill=\"#ff000080\" fill-opacity=\"0.5\" stroke=\"#000\" stroke-opacity=\"0.25\" fill-rule=\"evenodd\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.Equal(0.5 * 128 / 255.0, path.FillAlpha, 9);
+        Assert.Equal(0.25, path.StrokeAlpha, 9);
+        Assert.True(path.EvenOdd);
+    }
+
+    /// <summary>
+    ///     Proves that the opacity of a shape that is only filled is applied, and that opacity on a shape with both fill and
+    ///     stroke, or on a group, is not exact and returns a reason.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Opacity_Element_AppliedOnlyWhereExact()
+    {
+        // Act
+        var path = OnlyPath(Translate(Svg("<rect width=\"5\" height=\"5\" fill=\"red\" opacity=\"0.5\"/>")));
+        var both = Refused(Svg("<rect width=\"5\" height=\"5\" fill=\"red\" stroke=\"blue\" opacity=\"0.5\"/>"));
+        var group = Refused(Svg("<g opacity=\"0.5\"><rect width=\"5\" height=\"5\"/></g>"));
+        var root = Refused(Svg("<rect width=\"5\" height=\"5\"/>", " opacity=\"0.5\""));
+
+        // Assert
+        Assert.Equal(0.5, path.FillAlpha, 9);
+        Assert.Contains("opacity", both, StringComparison.Ordinal);
+        Assert.Contains("opacity", group, StringComparison.Ordinal);
+        Assert.Contains("opacity", root, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the line cap, join, miter limit, and dashes are read, and that a dash list of odd length is repeated.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Stroke_CapJoinMiterAndDash()
+    {
+        // Arrange
+        var svg = Svg("<line x1=\"0\" y1=\"0\" x2=\"9\" y2=\"0\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"bevel\" stroke-miterlimit=\"7\" stroke-dasharray=\"4 2 1\" stroke-dashoffset=\"3\"/>");
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert
+        Assert.Equal((VectorCap.Round, VectorJoin.Bevel, 7.0), (path.Cap, path.Join, path.MiterLimit));
+        AssertNumbers([4, 2, 1, 4, 2, 1], path.Dash);
+        Assert.Equal(3, path.DashPhase, 9);
+    }
+
+    /// <summary>
+    ///     Proves that a stroke width, the dashes, and the dash offset are scaled with the shape, and that a stroke that cannot
+    ///     be scaled by one factor (uneven scaling) returns a reason while a fill does not need one.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform()
+    {
+        // Arrange
+        var scaled = Svg("<g transform=\"scale(2)\"><line x2=\"9\" stroke=\"#000\" stroke-width=\"1.5\" stroke-dasharray=\"3 1\" stroke-dashoffset=\"1\"/></g>");
+        var uneven = Svg("<g transform=\"scale(2 1)\"><line x2=\"9\" stroke=\"#000\"/></g>");
+        var unevenFill = Svg("<g transform=\"scale(2 1)\"><rect width=\"5\" height=\"5\"/></g>");
+
+        // Act
+        var path = OnlyPath(Translate(scaled));
+        var reason = Refused(uneven);
+        var fillPath = OnlyPath(Translate(unevenFill));
+
+        // Assert
+        Assert.Equal(3, path.StrokeWidth, 9);
+        AssertNumbers([6, 2], path.Dash);
+        Assert.Equal(2, path.DashPhase, 9);
+        Assert.Contains("unevenly", reason, StringComparison.Ordinal);
+        AssertNumbers([0, 0, 10, 0, 10, 5, 0, 5], fillPath.Coordinates);
+    }
+
+    // ----- text -----
+
+    /// <summary>
+    ///     Proves that a text becomes one run of real text with the Liberation Sans face, the size, the color, and the position.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_SimpleRun_FaceSizeColorAndPosition()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"10\" y=\"20\" font-size=\"16\" fill=\"#333333\">Hello</text>");
+
+        // Act
+        var text = OnlyText(Translate(svg));
+
+        // Assert
+        Assert.Equal("Hello", text.Text);
+        Assert.Equal((BuiltInTheme.SansFamily, false, false), (text.Face.Family, text.Face.Bold, text.Face.Italic));
+        Assert.Equal(16, text.Size);
+        Assert.Equal(new Rgb(0x33, 0x33, 0x33), text.Color);
+        AssertNumbers([1, 0, 0, 1, 10, 20], [text.A, text.B, text.C, text.D, text.E, text.F]);
+    }
+
+    /// <summary>
+    ///     Proves that the text that CanvasNet writes for a Mermaid node (inside a translated group, with the font family
+    ///     chain and preserved white space) is placed where the group and the x and y put it.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup()
+    {
+        // Arrange
+        var svg = Svg("<g class=\"mermaid-node-group\" transform=\"translate(54.898438 109)\"><text class=\"mermaid-label\" x=\"-16.898438\" y=\"5\" xml:space=\"preserve\" fill=\"#333333\" font-family=\"'Liberation Sans', Arial, Helvetica, sans-serif\" font-size=\"16\" font-weight=\"400\" font-style=\"normal\">Start</text></g>");
+
+        // Act
+        var text = OnlyText(Translate(svg));
+
+        // Assert
+        Assert.Equal("Start", text.Text);
+        Assert.Equal(38.0, text.E, 5);
+        Assert.Equal(114.0, text.F, 5);
+        Assert.False(text.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves that a middle or end anchor moves the run by half or all of its measured width.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_AnchorMiddleAndEnd_ShiftByTheMeasuredWidth()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"100\" y=\"20\" font-size=\"10\" text-anchor=\"middle\">Hello</text><text x=\"100\" y=\"40\" font-size=\"10\" text-anchor=\"end\">Hello</text>");
+        var width = Width("Hello", 10);
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        Assert.Equal(100 - (width / 2), Assert.IsType<VectorText>(drawing.Ops[0]).E, 6);
+        Assert.Equal(100 - width, Assert.IsType<VectorText>(drawing.Ops[1]).E, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the weight and the slant choose the bold and italic faces, and that the family chain chooses the
+    ///     first family that a bundled face stands for.
+    /// </summary>
+    [Theory]
+    [InlineData("'Liberation Sans', Arial, Helvetica, sans-serif", "700", "normal", BuiltInTheme.SansFamily, true, false)]
+    [InlineData("'Liberation Mono', 'Courier New', Courier, monospace", "400", "italic", BuiltInTheme.MonoFamily, false, true)]
+    [InlineData("Times New Roman, serif", "bold", "oblique", BuiltInTheme.SerifFamily, true, true)]
+    [InlineData("Papyrus", "599", "normal", BuiltInTheme.SansFamily, false, false)]
+    [InlineData("Papyrus, monospace", "600", "normal", BuiltInTheme.MonoFamily, true, false)]
+    [InlineData("'Noto Sans Math', serif", "400", "normal", BuiltInTheme.SerifFamily, false, false)]
+    public void SvgTranslator_TryTranslate_Text_FontChainWeightAndSlant_ChooseTheBundledFace(string family, string weight, string style, string expectedFamily, bool bold, bool italic)
+    {
+        // Arrange
+        var svg = Svg($"<text x=\"0\" y=\"10\" font-family=\"{family}\" font-weight=\"{weight}\" font-style=\"{style}\">A</text>");
+
+        // Act
+        var text = OnlyText(Translate(svg));
+
+        // Assert
+        Assert.Equal((expectedFamily, bold, italic), (text.Face.Family, text.Face.Bold, text.Face.Italic));
+    }
+
+    /// <summary>
+    ///     Proves that white space is collapsed and trimmed by default and kept when it is preserved.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_WhiteSpace_CollapsedUnlessPreserved()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"0\" y=\"10\">  a   b\n  c  </text><text x=\"0\" y=\"20\" xml:space=\"preserve\">a  b</text>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        Assert.Equal("a b c", Assert.IsType<VectorText>(drawing.Ops[0]).Text);
+        Assert.Equal("a  b", Assert.IsType<VectorText>(drawing.Ops[1]).Text);
+    }
+
+    /// <summary>
+    ///     Proves that the pieces of a text with tspan elements are runs that follow each other, with their own weight, and
+    ///     that a tspan with a position starts where it says and dx and dy shift the run.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_Tspan_RunsFollowAndCanBePositioned()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"10\" y=\"20\" font-size=\"16\">Ab<tspan font-weight=\"bold\">Cd</tspan><tspan x=\"100\" y=\"50\">E</tspan><tspan dx=\"5\" dy=\"3\">F</tspan></text>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        var runs = drawing.Ops.Cast<VectorText>().ToList();
+        Assert.Equal(["Ab", "Cd", "E", "F"], runs.Select(run => run.Text));
+        Assert.Equal(10, runs[0].E, 6);
+        Assert.Equal(10 + Width("Ab", 16), runs[1].E, 6);
+        Assert.True(runs[1].Face.Bold);
+        Assert.Equal((100.0, 50.0), (runs[2].E, runs[2].F));
+        Assert.Equal(100 + Width("E", 16) + 5, runs[3].E, 6);
+        Assert.Equal(53, runs[3].F, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the dominant baseline moves the alphabetic baseline by the metrics of the face.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_DominantBaseline_MiddleAndCentral()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"0\" y=\"50\" font-size=\"20\" dominant-baseline=\"middle\">x</text><text x=\"0\" y=\"50\" font-size=\"20\" dominant-baseline=\"central\">x</text>");
+        var face = Fonts.Resolve(BuiltInTheme.SansFamily, false, false);
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        Assert.Equal(50 + (face.Font.Metrics.XHeight * 20 / 2000.0), Assert.IsType<VectorText>(drawing.Ops[0]).F, 6);
+        Assert.Equal(50 + ((face.Ascent(20) - face.Descent(20)) / 2), Assert.IsType<VectorText>(drawing.Ops[1]).F, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a rotated group (as Vega-Lite writes axis labels) places the text through the whole matrix.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_RotatedGroup_MatrixPlacesTheRun()
+    {
+        // Arrange
+        var svg = Svg("<g transform=\"matrix(0 -1 1 0 2.5 16.5)\"><text x=\"9.5\" y=\"10\" font-size=\"10\" text-anchor=\"end\">A</text></g>");
+        var width = Width("A", 10);
+
+        // Act
+        var text = OnlyText(Translate(svg));
+
+        // Assert: the run starts at x = 9.5 - width, y = 10 in its own units; the matrix maps those to the drawing
+        AssertNumbers([0, -1, 1, 0], [text.A, text.B, text.C, text.D]);
+        Assert.Equal(12.5, text.E, 6);
+        Assert.Equal(16.5 - (9.5 - width), text.F, 6);
+    }
+
+    /// <summary>
+    ///     Proves that text that no bundled face can show returns a reason that names the character, and draws nothing.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt()
+    {
+        // Act
+        var reason = Refused(Svg("<text x=\"0\" y=\"10\">Hello \u65E5\u672C</text>"));
+
+        // Assert
+        Assert.Contains("U+65E5", reason, StringComparison.Ordinal);
+    }
+
+    // ----- what is not drawn as vectors -----
+
+    /// <summary>
+    ///     Proves that each feature that the translator cannot draw exactly (including text with an outline, with a position for each character, or with spacing or decoration) returns a reason that names it, and no drawing.
+    /// </summary>
+    [InlineData("<text x=\"0\" y=\"10\" stroke=\"#000\">A</text>", "outline")]
+    [InlineData("<text x=\"0 5 10\" y=\"10\">ABC</text>", "single characters")]
+    [InlineData("<text x=\"0\" y=\"10\" letter-spacing=\"2\">A</text>", "letter-spacing")]
+    [InlineData("<text x=\"0\" y=\"10\" text-decoration=\"underline\">A</text>", "text-decoration")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"0\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" font-size=\"2em\">A</text>", "font-size")]
+    [InlineData("<text x=\"0\" y=\"10\" dominant-baseline=\"ideographic\">A</text>", "dominant-baseline")]
+    [InlineData("<text x=\"0\" y=\"10\"><textPath href=\"#p\">A</textPath></text>", "textPath")]
+    [Theory]
+    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#g)\"/>", "gradient")]
+    [InlineData("<rect width=\"9\" height=\"9\" style=\"fill:url(#g)\"/>", "gradient")]
+    [InlineData("<pattern id=\"p\"/>", "pattern")]
+    [InlineData("<rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>", "clip-path")]
+    [InlineData("<rect width=\"9\" height=\"9\" mask=\"url(#m)\"/>", "mask")]
+    [InlineData("<rect width=\"9\" height=\"9\" filter=\"url(#f)\"/>", "filter")]
+    [InlineData("<path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#a)\"/>", "marker-end")]
+    [InlineData("<image href=\"x.png\" width=\"9\" height=\"9\"/>", "image")]
+    [InlineData("<use href=\"#a\"/>", "use")]
+    [InlineData("<style>.a{fill:red}</style>", "style")]
+    [InlineData("<foreignObject width=\"9\" height=\"9\"/>", "foreignObject")]
+    [InlineData("<svg width=\"9\" height=\"9\"/>", "svg")]
+    [InlineData("<switch/>", "switch")]
+    [InlineData("<rect width=\"9\" height=\"9\" fill=\"currentColor\"/>", "color")]
+    [InlineData("<rect width=\"9\" height=\"9\" fill=\"notacolor\"/>", "color")]
+    [InlineData("<rect width=\"9\" height=\"9\" fill=\"#12\"/>", "color")]
+    [InlineData("<rect width=\"9\" height=\"9\" transform=\"bogus(1)\"/>", "transform")]
+    [InlineData("<rect width=\"9\" height=\"9\" transform=\"matrix(1 2 3)\"/>", "transform")]
+    [InlineData("<rect width=\"9%\" height=\"9\"/>", "attribute 'width'")]
+    [InlineData("<rect width=\"9\" height=\"9\" stroke=\"#000\" stroke-linecap=\"weird\"/>", "stroke-linecap")]
+    [InlineData("<polyline points=\"a b c d\"/>", "point")]
+    public void SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing(string body, string expected)
+    {
+        // Act
+        var reason = Refused(Svg(body));
+
+        // Assert
+        Assert.Contains(expected, reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a root element that changes the placement (another alignment, a transform), or that is not an SVG,
+    ///     returns a reason.
+    /// </summary>
+    [Theory]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" preserveAspectRatio=\"none\"/>", "preserveAspectRatio")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\" transform=\"scale(2)\"/>", "transform")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 0 100\"/>", "viewBox")]
+    [InlineData("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1\"/>", "viewBox")]
+    [InlineData("<svg width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"/>", "not an SVG")]
+    [InlineData("<html xmlns=\"http://www.w3.org/2000/svg\"/>", "not an SVG")]
+    public void SvgTranslator_TryTranslate_RootThatCannotBePlaced_ReasonNoDrawing(string svg, string expected)
+    {
+        // Act
+        var reason = Refused(svg);
+
+        // Assert
+        Assert.Contains(expected, reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that elements of other namespaces (the data of editors) are skipped with their content.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_ForeignNamespaceElement_Skipped()
+    {
+        // Arrange
+        var svg = Svg("<meta:thing xmlns:meta=\"urn:example\"><rect width=\"1\" height=\"1\"/></meta:thing><rect width=\"9\" height=\"9\"/>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert
+        Assert.Single(drawing.Ops);
+    }
+
+    // ----- limits and hostile input -----
+
+    /// <summary>
+    ///     Proves that a drawing with more operations than the limit returns a reason, and one at the limit does not.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_TooManyOperations_ReasonNoDrawing()
+    {
+        // Arrange: ten rectangles, and the same ten as one path of ten lines
+        var rectangles = Svg(string.Concat(Enumerable.Repeat("<rect width=\"1\" height=\"1\"/>", 10)));
+        var path = Svg($"<path d=\"M0 0{string.Concat(Enumerable.Repeat(" l1 1", 10))}\" stroke=\"#000\"/>");
+
+        // Act
+        var ok = Translate(rectangles, maxOperations: 10);
+        var reasonRectangles = Refused(rectangles, maxOperations: 9);
+        var reasonPath = Refused(path, maxOperations: 5);
+
+        // Assert
+        Assert.Equal(10, ok.Ops.Count);
+        Assert.Contains("too many operations", reasonRectangles, StringComparison.Ordinal);
+        Assert.Contains("too many operations", reasonPath, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an arc counts for the curves it becomes, so that arcs cannot get around the limit.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_ManyArcs_CountedByTheirCurves()
+    {
+        // Arrange: each full-turn half circle pair is at least two curves
+        var svg = Svg($"<path d=\"M0 0{string.Concat(Enumerable.Repeat(" a5 5 0 1 1 10 0", 20))}\" stroke=\"#000\"/>");
+
+        // Act
+        var reason = Refused(svg, maxOperations: 30);
+
+        // Assert
+        Assert.Contains("too many operations", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that elements nested deeper than the limit return a reason instead of exhausting the stack.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing()
+    {
+        // Arrange
+        var svg = Svg(string.Concat(Enumerable.Repeat("<g>", 100_000)) + string.Concat(Enumerable.Repeat("</g>", 100_000)));
+
+        // Act
+        var reason = Refused(svg);
+
+        // Assert
+        Assert.Contains("nested too deeply", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a document type declaration is refused (no DTD, so no entity expansion), and that an external entity
+    ///     is never read.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded()
+    {
+        // Arrange
+        var bomb = "<?xml version=\"1.0\"?><!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><text x=\"0\" y=\"10\">&b;</text></svg>";
+        var external = "<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///C:/Windows/win.ini\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><text x=\"0\" y=\"10\">&x;</text></svg>";
+
+        // Act
+        var bombReason = Refused(bomb);
+        var externalReason = Refused(external);
+
+        // Assert
+        Assert.Contains("XML", bombReason, StringComparison.Ordinal);
+        Assert.Contains("XML", externalReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that text that is not XML, an empty text, and an SVG that is too large return a reason and do not throw.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing()
+    {
+        // Act
+        var broken = Refused("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><rect");
+        var empty = Refused(string.Empty);
+        var large = Refused(new string(' ', SvgTranslator.MaxSvgLength + 1));
+        var noSize = SvgTranslator.TryTranslate(Svg(string.Empty), 0, 100, Fonts, 10, out var drawing, out var reason);
+
+        // Assert
+        Assert.Contains("XML", broken, StringComparison.Ordinal);
+        Assert.Contains("XML", empty, StringComparison.Ordinal);
+        Assert.Contains("too large", large, StringComparison.Ordinal);
+        Assert.False(noSize);
+        Assert.Null(drawing);
+        Assert.Contains("no size", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that numbers that are huge, not finite, or have too many digits, and a path with a number that overflows,
+    ///     return a reason instead of an exception or a damaged drawing.
+    /// </summary>
+    [Theory]
+    [InlineData("<rect width=\"1e308\" height=\"1e308\"/>")]
+    [InlineData("<rect width=\"NaN\" height=\"1\"/>")]
+    [InlineData("<rect width=\"Infinity\" height=\"1\"/>")]
+    [InlineData("<path d=\"M0 0 L1e400 5\" stroke=\"#000\"/>")]
+    [InlineData("<path d=\"M0 0 L1e30 5\" stroke=\"#000\"/>")]
+    [InlineData("<g transform=\"scale(1e200)\"><rect width=\"1e200\" height=\"1\"/></g>")]
+    [InlineData("<g transform=\"translate(1e30)\"><circle r=\"1\"/></g>")]
+    [InlineData("<text x=\"1e30\" y=\"0\">A</text>")]
+    public void SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing(string body)
+    {
+        // Act
+        var reason = Refused(Svg(body));
+
+        // Assert
+        Assert.NotEmpty(reason);
+    }
+
+    /// <summary>
+    ///     Proves that garbage in every kind of attribute never throws: the translator returns a reason or a drawing.
+    /// </summary>
+    [Theory]
+    [InlineData("<rect width=\"5\" height=\"5\" style=\"::;;fill\"/>")]
+    [InlineData("<rect width=\"5\" height=\"5\" style=\"fill\"/>")]
+    [InlineData("<path d=\"\"/>")]
+    [InlineData("<path/>")]
+    [InlineData("<polygon points=\"\"/>")]
+    [InlineData("<polygon points=\"1\"/>")]
+    [InlineData("<g transform=\"\"><rect width=\"5\" height=\"5\"/></g>")]
+    [InlineData("<g transform=\"translate()\"><rect width=\"5\" height=\"5\"/></g>")]
+    [InlineData("<line stroke=\"#000\" stroke-dasharray=\"a b\"/>")]
+    [InlineData("<line stroke=\"#000\" stroke-dasharray=\"-1 -2\"/>")]
+    [InlineData("<line x2=\"5\" stroke=\"#000\" stroke-width=\"-3\"/>")]
+    [InlineData("<rect width=\"5\" height=\"5\" fill-opacity=\"high\"/>")]
+    [InlineData("<text font-size=\"-5\">A</text>")]
+    [InlineData("<text font-weight=\"heavy\">A</text>")]
+    [InlineData("<text></text>")]
+    [InlineData("<text x=\"\" y=\"\"> </text>")]
+    [InlineData("<text><tspan/></text>")]
+    [InlineData("<circle cx=\"a\" cy=\"b\" r=\"c\"/>")]
+    public void SvgTranslator_TryTranslate_GarbageValues_NeverThrow(string body)
+    {
+        // Act
+        var translated = SvgTranslator.TryTranslate(Svg(body), 200, 100, Fonts, 1000, out var drawing, out var reason);
+
+        // Assert: either a drawing or a reason, never both and never an exception
+        Assert.Equal(translated, drawing is not null);
+        Assert.Equal(translated, reason.Length == 0);
+    }
+
+    // ----- repeatable output -----
+
+    /// <summary>
+    ///     Proves that the same SVG gives the same drawing every time, so that the PDF file is the same.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_SameInput_SameDrawing()
+    {
+        // Arrange
+        var svg = Svg("<g transform=\"translate(5 5)\"><path d=\"M0 0 C10 0 20 10 30 10 A5 5 0 0 1 40 10 Z\" fill=\"#ececff\" stroke=\"#9370db\"/><text x=\"3\" y=\"4\" text-anchor=\"middle\">Check</text></g>");
+
+        // Act
+        var first = Dump(Translate(svg));
+        var second = Dump(Translate(svg));
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.Contains("T 'Check'", first, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a null argument is refused with an exception that names it (a programming error, not a content error).
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_NullArguments_Throw()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate(null!, 1, 1, Fonts, 1, out _, out _));
+        Assert.Throws<ArgumentNullException>(() => SvgTranslator.TryTranslate("<svg/>", 1, 1, null!, 1, out _, out _));
+    }
+}

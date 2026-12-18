@@ -258,7 +258,7 @@ internal sealed partial class SvgTranslator
         {
             var percent = part.EndsWith('%');
             var number = ParseNumber(percent ? part[..^1] : part, "color component");
-            return (byte)Math.Round(Math.Clamp(percent ? number * 2.55 : number, 0, 255));
+            return (byte)Math.Round(Math.Clamp(percent ? number * 255 / 100 : number, 0, 255));
         }
 
         if (parts.Length == 4)

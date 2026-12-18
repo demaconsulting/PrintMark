@@ -410,6 +410,37 @@ public class FigureLayoutTests
     }
 
     /// <summary>
+    ///     Proves that an SVG picture that is a drawing is placed at the same size and place as the pixels of the same size
+    ///     would be, that a picture that falls back to pixels has an Info note (PM0038) and the same place, and that a
+    ///     drawing has no note.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster()
+    {
+        // Arrange: the same 200 by 100 picture, once drawable as vectors and once with a gradient
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("vector.svg", FigureWorkspace.Svg);
+        workspace.WriteText("pixels.svg", FigureWorkspace.GradientSvg);
+
+        // Act
+        var vector = workspace.Layout("![Vector](vector.svg){width=3in}\n");
+        var pixels = workspace.Layout("![Pixels](pixels.svg){width=3in}\n");
+        var drawing = OnlyImage(vector);
+        var raster = OnlyImage(pixels);
+
+        // Assert
+        Assert.NotNull(drawing.Drawing);
+        Assert.Null(drawing.Image);
+        Assert.Null(raster.Drawing);
+        Assert.NotNull(raster.Image);
+        Assert.Equal(raster.Bounds, drawing.Bounds);
+        Assert.Empty(vector.Diagnostics);
+        var note = Assert.Single(pixels.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.VectorFallback), (note.Severity, note.Code));
+        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a diagram code block is drawn as a figure with its caption from the attributes.
     /// </summary>
     [Fact]

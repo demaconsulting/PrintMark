@@ -206,13 +206,13 @@ internal sealed class ImageLibrary
     /// </remarks>
     /// <param name="scope">The file scope images are looked for through, or <see langword="null"/> for a library with no files.</param>
     /// <param name="folders">The resource folders searched after the path as written.</param>
-    /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for a library with no files.</param>
+    /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for the way of <paramref name="scope"/> (and no files without a scope).</param>
     /// <param name="exporter">Exports the SVG of a diagram, or <see langword="null"/> for the export through a scratch folder of <paramref name="scope"/>.</param>
     internal ImageLibrary(Scope? scope, IReadOnlyList<string> folders, FileReader? reader, SvgExporter? exporter)
     {
         _scope = scope;
         _folders = folders;
-        _reader = reader;
+        _reader = reader ?? (scope is null ? null : scope.TryReadAllBytes);
         _exporter = exporter ?? CanvasNetSvgExport.Export;
     }
 
