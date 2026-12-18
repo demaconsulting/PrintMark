@@ -6,7 +6,7 @@
 # of contents) with its structure, make links clickable, write bookmarks and page labels, mark page decoration as such,
 # embed the fonts, attachments, and signature fields, identify the file as PDF/A, record the metadata, and give
 # reproducible output. Each is a child of the system requirement it helps satisfy, states one criterion that a subsystem
-# test can show, and links down to the unit requirements of the PdfRenderer and StructureTagger units.
+# test can show, and links down to the unit requirements of the PdfRenderer, StructureTagger, and VectorPainter units.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -209,6 +209,7 @@ sections:
               - RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes
             children:
               - PrintMark-PdfRenderer-Deterministic
+              - PrintMark-VectorPainter-Deterministic
 
           - id: PrintMark-Rendering-PageLabels
             title: >-
@@ -370,6 +371,36 @@ sections:
             children:
               - PrintMark-StructureTagger-FigureAlternativeText
               - PrintMark-PdfRenderer-FigureImages
+              - PrintMark-PdfRenderer-FigureDrawings
+
+          - id: PrintMark-Rendering-VectorFigures
+            title: >-
+              The Rendering subsystem shall draw a picture that layout gave as a vector drawing as paths and text of the
+              page, with no image in the file, inside its figure element with its alternative text (or as an artifact
+              when it is decoration), with the text in embedded fonts so that it can be selected and searched, such that
+              the checks of the PDF library for accessibility and for PDF/A find nothing in it.
+            justification: |
+              A drawing is sharp at any zoom and print resolution and its labels are text only when it is written as
+              paths and text; it must still be described for readers who cannot see it, must not clutter the reading
+              order when it is decoration, and must not cost the file its PDF/UA structure or PDF/A identification.
+            tests:
+              - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
+              - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
+              - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
+              - PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText
+              - PdfRenderer_Render_FigureVector_DesignView_MarkersAndLabelBackground_NoFallbackNote
+              - PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts
+              - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
+              - PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure
+              - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+            children:
+              - PrintMark-PdfRenderer-FigureDrawings
+              - PrintMark-VectorPainter-Placement
+              - PrintMark-VectorPainter-Backing
+              - PrintMark-VectorPainter-Paths
+              - PrintMark-VectorPainter-Text
+              - PrintMark-VectorPainter-Alpha
+              - PrintMark-VectorPainter-Clip
 
           - id: PrintMark-Rendering-TableOfContents
             title: >-

@@ -2,7 +2,8 @@
 # CanvasNet Shared Package Requirements
 #
 # Requirements for the DemaConsulting.CanvasNet.Viewer package, with which PrintMark draws pictures and diagrams into
-# pixels. CanvasNet is produced by another repository of the same program, so these requirements name only the
+# pixels (the fallback and the raster pictures) and writes diagrams as SVG text (for the vector drawing). CanvasNet is
+# produced by another repository of the same program, so these requirements name only the
 # advertised features that PrintMark relies on, never the internal design of the package. Each one is a child of the
 # PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that exercise the
 # feature end to end: directly by the tests in test/OtsSoftwareTests, and additionally by the tests of the Layout units
@@ -19,13 +20,15 @@ sections:
               CanvasNet shall draw an SVG picture into pixels at the natural size of the picture or at a requested
               width, with the proportions of the picture kept and its colors in the pixels.
             justification: |
-              A figure may be a vector picture, which PrintMark draws at the resolution that the print size needs. The
-              drawing is CanvasNet functionality that PrintMark does not reimplement.
+              A picture that PrintMark cannot draw as a vector drawing is drawn as pixels at the resolution that the
+              print size needs, and the pixels of the picture at its natural size give the size that the vector drawing
+              is laid out at. The drawing is CanvasNet functionality that PrintMark does not reimplement.
             tags: [shared]
             tests:
               - CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions
               - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
-              - LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth
+              - LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth
+              - ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels
 
           - id: PrintMark-Shared-CanvasNet-Diagrams
             title: >-
@@ -131,3 +134,51 @@ sections:
             tags: [shared]
             tests:
               - CanvasNet_Render_UnresolvedPicture_ListsDiagnosticAndDrawsTheRest
+
+          - id: PrintMark-Shared-CanvasNet-SvgOutput
+            title: >-
+              CanvasNet shall write a Mermaid, a PlantUML, or a Vega-Lite diagram, and an SVG picture, as SVG text in
+              which the shapes are paths and the text is text elements, with no raster picture embedded, at the same
+              natural size in pixels that it draws the picture at, and with the same text for the same source.
+            justification: |
+              PrintMark draws diagrams as vector graphics from the SVG that CanvasNet writes, because CanvasNet alone
+              knows how to lay out the diagram kinds; the paths and the text elements are what a vector drawing is made
+              from, the natural size keeps the layout of the document the same as with pixels, and the same text for
+              the same source keeps the output reproducible. The package offers this only as an operation that reads a
+              file and writes a file, which PrintMark uses in a private temporary folder.
+            tags: [shared]
+            tests:
+              - CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg
+              - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
+              - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
+              - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
+              - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
+              - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
+
+          - id: PrintMark-Shared-CanvasNet-SvgOutputFileAccess
+            title: >-
+              CanvasNet shall read no file outside the folders that the caller allows while it writes SVG text, so that
+              an SVG picture or a diagram that names a file outside them leaves the file unread and keeps only the
+              reference.
+            justification: |
+              The text of a diagram or an SVG picture comes from the author and may name any file; PrintMark confines
+              CanvasNet to its private temporary folder, and the confinement is what keeps an untrusted document from
+              making the compilation read a file of the machine.
+            tags: [shared]
+            tests:
+              - CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg
+
+          - id: PrintMark-Shared-CanvasNet-SvgOutputErrors
+            title: >-
+              CanvasNet shall refuse a source with a mistake that it is asked to write as SVG text (a diagram with a
+              syntax error) with the one kind of exception that carries an error code that ends in `-error`, and the
+              line and column of the mistake.
+            justification: |
+              PrintMark decides by the code whether the diagram is wrong (and reports it with its place) or the route
+              failed (and draws the diagram as pixels); the author of a diagram must find the mistake by its place
+              whichever way the diagram is drawn.
+            tags: [shared]
+            tests:
+              - CanvasNet_ImageRenderer_SvgOutput_SyntaxError_CarriesLocation
+              - CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder
+              - ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt

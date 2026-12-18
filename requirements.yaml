@@ -43,9 +43,11 @@ includes:
   - docs/reqstream/print-mark-library/layout/page-numbering.yaml
   - docs/reqstream/print-mark-library/layout/page-layer-painter.yaml
   - docs/reqstream/print-mark-library/layout/box-math.yaml
+  - docs/reqstream/print-mark-library/layout/svg-translator.yaml
   - docs/reqstream/print-mark-library/rendering.yaml
   - docs/reqstream/print-mark-library/rendering/pdf-renderer.yaml
   - docs/reqstream/print-mark-library/rendering/structure-tagger.yaml
+  - docs/reqstream/print-mark-library/rendering/vector-painter.yaml
   - docs/reqstream/print-mark-tool.yaml
   - docs/reqstream/print-mark-tool/platform-requirements.yaml
   - docs/reqstream/print-mark-tool/program.yaml

@@ -1,0 +1,116 @@
+---
+# Software Unit Requirements for VectorPainter
+#
+# These requirements describe what the VectorPainter unit must do: draw a vector drawing that layout placed in a box of
+# a page as the paths and text of the PDF file (never as an image), scaled to its box, clipped to it, and backed with
+# white, with the exact line, color, and opacity that the drawing states and with real text in the embedded fonts, and
+# give the same operations for the same drawing. Each is a child of the Rendering subsystem requirement it helps
+# satisfy, states one criterion that a unit test can show, and links down to the PdfKit requirement it relies on.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Rendering Requirements
+        sections:
+          - title: VectorPainter Requirements
+            requirements:
+              - id: PrintMark-VectorPainter-Placement
+                title: >-
+                  The VectorPainter shall draw a drawing as the paths and text of the page content (and not as an
+                  image), scaled to fill the box that layout gave it and turned upright, so that its top-left corner is
+                  the top-left corner of the box, and shall refuse a missing page content or drawing.
+                justification: |
+                  A drawing that is scaled or turned wrongly would be mirrored, misplaced, or the wrong size on the
+                  page, and an image object would take away the sharpness and the searchable text that a vector drawing
+                  is for.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
+                  - VectorPainter_Draw_Drawing_NoImageOperators
+                  - VectorPainter_Draw_NullArguments_Throw
+
+              - id: PrintMark-VectorPainter-Backing
+                title: >-
+                  The VectorPainter shall draw an opaque white rectangle of the box behind every drawing and clip the
+                  drawing to the box, so that nothing is drawn outside the box and a drawing looks the same on a page of
+                  any color.
+                justification: |
+                  A picture drawn as pixels is opaque white where it draws nothing; a vector drawing replaces the pixels
+                  and must not look different on a colored page or run over the text around it.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
+
+              - id: PrintMark-VectorPainter-Paths
+                title: >-
+                  The VectorPainter shall draw each path of a drawing with its lines and curves in order and with the
+                  fill, stroke, fill rule, color, line width, cap, join, miter limit, and dash pattern that the drawing
+                  states (and a solid line after a dashed one without a dash), writing a setting again only when it
+                  changes, and shall draw nothing for a path of a single point.
+                justification: |
+                  The paths are the diagram. Each must be painted the way the drawing says, and a setting that leaked
+                  from one path to the next would change its look; writing only changes keeps the file small.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule
+                  - VectorPainter_Draw_Path_CurveWritesSixNumbers
+                  - VectorPainter_Draw_Stroke_SettingsWrittenOnceWhileUnchanged
+                  - VectorPainter_Draw_Stroke_SolidAfterDashedResetsTheDash
+                  - VectorPainter_Draw_Colors_WrittenOnlyWhenTheyChange
+                  - VectorPainter_Draw_Path_OnlyAMove_DrawsNothing
+
+              - id: PrintMark-VectorPainter-Text
+                title: >-
+                  The VectorPainter shall draw each run of text of a drawing as text in the embedded font of its face,
+                  at the size, position, orientation, and color that the drawing states, upright however the drawing was
+                  turned to fit the box.
+                justification: |
+                  Labels that are text can be selected, searched, and read aloud, and printed sharp at any size; text
+                  that came out mirrored or in the wrong font would be unreadable, and a font that is not embedded would
+                  break the PDF/A identification.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Text_FontSizeMatrixAndText
+
+              - id: PrintMark-VectorPainter-Alpha
+                title: >-
+                  The VectorPainter shall draw a translucent fill, stroke, or run of text with the opacity that the
+                  drawing states, applied to that one item only and shared between items that state the same opacity,
+                  so that nothing after it is translucent.
+                justification: |
+                  Translucent areas show what is behind them (the overlap of boxes in a diagram); an opacity that stayed
+                  on would make the rest of the picture and the page after it faint.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
+                  - VectorPainter_Draw_Opacity_ColorSetAgainAfterTheRestore
+                  - VectorPainter_Draw_Text_TranslucentInsideSavedState
+
+              - id: PrintMark-VectorPainter-Clip
+                title: >-
+                  The VectorPainter shall confine the part of a drawing that the drawing marks as clipped (for example
+                  the box of an arrowhead) to the clip, and then lift the clip, with every setting that it remembers
+                  valid again, and shall keep the page content balanced for a drawing whose clips are not.
+                justification: |
+                  A clip that stayed in force would hide the rest of the picture, and a clip that was lifted too early
+                  would show what it should hide; unbalanced content would corrupt the page that follows.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Clip_SavedStateClipPathAndRestoredSettings
+                  - VectorPainter_Draw_UnbalancedClips_StillBalancedContent
+
+              - id: PrintMark-VectorPainter-Deterministic
+                title: >-
+                  The VectorPainter shall write the same operations, in the order of the drawing, whenever it draws the
+                  same drawing.
+                justification: |
+                  Reproducible output is a requirement of the library; a painter that depended on anything but the
+                  drawing would make the PDF file vary from run to run.
+                tests:
+                  - VectorPainter_Draw_SameDrawing_SameOperations

@@ -78,19 +78,23 @@ sections:
         title: >-
           The library shall read a Markdown file and write a PDF file only through a file scope that the caller
           supplies, so that the base folder, the link mode (follow, within, or block), and the allowed roots that the
-          caller chose govern every file that the library touches.
+          caller chose govern every file that the library touches, with the one exception of a private temporary folder
+          that it uses, only where the scope does not confine file access, to draw a diagram as a vector drawing.
         tags: [system]
         justification: |
           The library is used by tools that compile untrusted trees as well as by trusted ones, and later versions
           resolve images and included files relative to the Markdown files. Every file access of the library goes
           through the scope of the caller, so a link planted in a tree cannot make the library read or overwrite a file
-          that the caller did not allow, and the library has no file access of its own to audit.
+          that the caller did not allow, and the library has no file access of its own to audit, except the temporary
+          folder of a diagram, which holds only the text of the diagram and its result, is removed again, and is never
+          used for a caller who confined file access or gave no scope.
         children:
           - PrintMark-Compiler-FileScope
           - PrintMark-Compiler-FileScopeBase
           - PrintMark-Compiler-FileScopeRoots
           - PrintMark-Compiler-FileScopeErrors
           - PrintMark-Compiler-ResourceReads
+          - PrintMark-Compiler-VectorScope
           - PrintMark-Project-FileAccess
           - PrintMark-Project-FileAccessRefusal
         tests:
@@ -533,6 +537,7 @@ sections:
         tests:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
+          - PdfRenderer_Render_FigureVector_SameInput_SameBytesAcrossScratchFolders
 
       - id: PrintMark-Lib-Metadata
         title: >-
@@ -1183,6 +1188,56 @@ sections:
         tests:
           - PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption
           - PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports
+
+      - id: PrintMark-Lib-VectorPictures
+        title: >-
+          The library shall draw the diagrams (Mermaid, PlantUML, and Vega-Lite) and the SVG pictures of a document as
+          vector graphics in the PDF file, with their text as real text in embedded fonts, wherever they can be drawn
+          exactly that way, so that they stay sharp at any zoom and print resolution, their labels can be selected and
+          searched, without changing the layout of the document.
+        tags: [system]
+        justification: |
+          Technical documents are full of diagrams that are read on screen at any zoom and printed at the resolution of
+          the printer. A diagram of pixels is blurred when it is enlarged and its labels cannot be searched or copied; a
+          vector drawing has neither defect. The pages must stay as they are, so that a document does not change its
+          page breaks when a picture is drawn another way.
+        children:
+          - PrintMark-Layout-VectorPictures
+          - PrintMark-Rendering-VectorFigures
+        tests:
+          - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
+          - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
+          - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
+          - PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText
+          - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
+          - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+          - PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing
+          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
+
+      - id: PrintMark-Lib-VectorFallback
+        title: >-
+          The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
+          feature that a vector drawing cannot show, a character outside the bundled fonts, or too many drawing
+          operations, or the diagram cannot be drawn as a vector graphic where the caller confined file access or gave
+          no file scope) as pixels instead, with an informational diagnostic, PM0038, that states the reason, so that no
+          picture is lost, is never drawn in part or wrongly, and never fails a strict build.
+        tags: [system]
+        justification: |
+          A vector drawing is the better way to draw a diagram, but it is not always possible, and an author's picture
+          must never disappear or be drawn wrongly because of it. Pixels show every picture, and an informational note
+          (not a warning, because the picture is complete) tells the author why, and what to change if the vector
+          drawing matters. A caller that confined file access or gave no scope keeps that promise: the diagram is then
+          drawn as pixels, which needs no file.
+        children:
+          - PrintMark-Layout-VectorFallback
+          - PrintMark-Compiler-VectorScope
+        tests:
+          - PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038
+          - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
+          - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
+          - PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038
+          - PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced
+          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
 
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-

@@ -133,7 +133,8 @@ sections:
           overwrite a file outside it. The options and their values are the shared command-line contract of the tools
           of DEMA Consulting, and are provided by FileScope. The system tests cover every class of file: the inputs, the
           project and theme files, and each of the three outputs, with a path outside the roots and with a path through
-          a link.
+          a link, and a diagram, which the tool draws as a vector graphic by default and as pixels, with a note,
+          when the roots confine file access.
         children:
           - PrintMark-Cli-FileAccess
         tests:
@@ -146,6 +147,7 @@ sections:
           - PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
+          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
 
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.

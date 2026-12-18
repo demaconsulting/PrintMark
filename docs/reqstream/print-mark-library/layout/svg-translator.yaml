@@ -1,0 +1,224 @@
+---
+# Software Unit Requirements for SvgTranslator
+#
+# These requirements describe what the SvgTranslator unit must do: turn the text of an SVG picture (an SVG file, or a
+# diagram that CanvasNet wrote as SVG) into a drawing of paths and text that the PDF file can hold as vector graphics,
+# exactly as the SVG defines it, with the text as real text in the bundled fonts, and refuse every picture that it
+# cannot draw exactly, with a reason, instead of drawing it wrongly or in part. Each is a child of the Layout subsystem
+# requirement it helps satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: SvgTranslator Requirements
+            requirements:
+              - id: PrintMark-SvgTranslator-Shapes
+                title: >-
+                  The SvgTranslator shall draw the basic shapes of an SVG picture (rectangles, also with rounded
+                  corners, circles, ellipses, lines, polylines, and polygons) with the outline that the SVG defines for
+                  them, and shall draw nothing for a shape that has no extent.
+                justification: |
+                  Diagrams and drawings are built from these shapes; a corner that is too round or a circle that is not
+                  round would change what the author drew, and a shape with no extent must not leave a stray mark.
+                tests:
+                  - SvgTranslator_TryTranslate_Rect_FilledAndStroked_OneClosedPath
+                  - SvgTranslator_TryTranslate_Rect_RoundedCorners_CurvesLimitedToHalfTheSide
+                  - SvgTranslator_TryTranslate_Circle_FourCurvesFromTheRightmostPoint
+                  - SvgTranslator_TryTranslate_Ellipse_ReachesItsExtremes
+                  - SvgTranslator_TryTranslate_Line_StrokeOnly
+                  - SvgTranslator_TryTranslate_PolygonAndPolyline_ClosedAndOpen
+                  - SvgTranslator_TryTranslate_ShapeThatDrawsNothing_NoOperations
+
+              - id: PrintMark-SvgTranslator-Paths
+                title: >-
+                  The SvgTranslator shall draw the paths of an SVG picture with every command that the SVG defines for
+                  them (lines, curves of both kinds, smooth curves, and arcs, in absolute and relative form and in the
+                  compact number notation), and shall refuse a path whose data are malformed.
+                justification: |
+                  Mermaid, PlantUML, and Vega-Lite write almost all their lines and symbols as paths; a path that is
+                  drawn with a wrong curve or end point would be a different diagram, and malformed data must not be
+                  guessed at.
+                tests:
+                  - SvgTranslator_TryTranslate_Path_LinesRelativeAndAbsolute
+                  - SvgTranslator_TryTranslate_Path_SmoothCurve_ReflectsTheControlPoint
+                  - SvgTranslator_TryTranslate_Path_QuadraticCurves_BecomeEquivalentCubicCurves
+                  - SvgTranslator_TryTranslate_Path_Arc_BecomesCurvesEndingAtTheEndPoint
+                  - SvgTranslator_TryTranslate_Path_CompactNumbers_Read
+                  - SvgTranslator_TryTranslate_Path_MalformedData_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-Transforms
+                title: >-
+                  The SvgTranslator shall place everything of an SVG picture where the SVG puts it: with the transforms
+                  of its elements (translation, scaling, rotation also about a point, skewing, and matrices) applied to
+                  the shapes, the paths, and the width of their lines, and with the view box of the picture scaled and
+                  centered into the size that the picture is drawn at.
+                justification: |
+                  Diagrams position every node and label with groups and transforms, and a picture is drawn at a size
+                  that differs from its own units; a wrong placement would move labels away from their boxes.
+                tests:
+                  - SvgTranslator_TryTranslate_Transform_TranslateAndScale_AppliedToPoints
+                  - SvgTranslator_TryTranslate_Transform_RotateMatrixSkew_ExactPoints
+                  - SvgTranslator_TryTranslate_Transform_RotateAboutPoint_KeepsThePoint
+                  - SvgTranslator_TryTranslate_ViewBox_ScaledAndCentered
+                  - SvgTranslator_TryTranslate_NoViewBox_PixelsWhenTheSizeAgrees
+                  - SvgTranslator_TryTranslate_Stroke_ScaledWithTheTransform
+
+              - id: PrintMark-SvgTranslator-Paint
+                title: >-
+                  The SvgTranslator shall draw the fill and the stroke of every shape with the colors, opacities, fill
+                  rule, line width, caps, joins, miter limit, and dash pattern that the SVG gives it by attribute or
+                  style, including what a group passes to its elements, and shall apply an opacity only where the
+                  result equals the SVG result.
+                justification: |
+                  Color and line style carry the meaning of a diagram (dashed lines, translucent areas, emphasis); a
+                  group opacity over overlapping shapes cannot be reproduced by painting them one by one, so it must not
+                  be approximated.
+                tests:
+                  - SvgTranslator_TryTranslate_Fill_ColorForms_Read
+                  - SvgTranslator_TryTranslate_Style_AttributeAndInheritance
+                  - SvgTranslator_TryTranslate_Opacity_FillStrokeAndColorMultiply
+                  - SvgTranslator_TryTranslate_Opacity_Element_AppliedOnlyWhereExact
+                  - SvgTranslator_TryTranslate_Stroke_CapJoinMiterAndDash
+
+              - id: PrintMark-SvgTranslator-Text
+                title: >-
+                  The SvgTranslator shall draw the text of an SVG picture as text, not as outlines, in the bundled font
+                  face that its font family, weight, and style choose, at the position, size, and color that the SVG
+                  gives it (including the anchor and baseline, runs that follow each other, the collapse of white
+                  space, and the placement by groups and rotations), and shall refuse a picture with a character that
+                  the face cannot show, naming the character.
+                justification: |
+                  Labels that stay text can be selected, searched, and read by assistive technology, and are drawn with
+                  the same embedded fonts as the rest of the document; a character that the font lacks would print as a
+                  missing glyph, so the picture is drawn another way instead.
+                tests:
+                  - SvgTranslator_TryTranslate_Text_SimpleRun_FaceSizeColorAndPosition
+                  - SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup
+                  - SvgTranslator_TryTranslate_Text_AnchorMiddleAndEnd_ShiftByTheMeasuredWidth
+                  - SvgTranslator_TryTranslate_Text_FontChainWeightAndSlant_ChooseTheBundledFace
+                  - SvgTranslator_TryTranslate_Text_WhiteSpace_CollapsedUnlessPreserved
+                  - SvgTranslator_TryTranslate_Text_Tspan_RunsFollowAndCanBePositioned
+                  - SvgTranslator_TryTranslate_Text_DominantBaseline_MiddleAndCentral
+                  - SvgTranslator_TryTranslate_Text_RotatedGroup_MatrixPlacesTheRun
+                  - SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt
+
+              - id: PrintMark-SvgTranslator-Markers
+                title: >-
+                  The SvgTranslator shall draw the markers that a line, path, polyline, or polygon names at its start,
+                  its vertices, and its end (arrowheads and symbols) at the places and in the directions that the SVG
+                  defines, with the size, reference point, view box, units, and clipping of the marker, and shall refuse
+                  a picture whose marker it cannot draw exactly.
+                justification: |
+                  Arrowheads and end symbols give the direction and the kind of every relation in a diagram; they must
+                  sit on the end of their line and point the way it goes, and a marker that cannot be drawn exactly must
+                  not be left out or drawn somewhere else.
+                tests:
+                  - SvgTranslator_TryTranslate_MarkerEnd_Horizontal_ReferencePointOnTheEndInAClip
+                  - SvgTranslator_TryTranslate_MarkerEnd_AutoOnALineGoingDown_TurnedByNinetyDegrees
+                  - SvgTranslator_TryTranslate_Marker_Units_ScaleByStrokeWidthOrNot
+                  - SvgTranslator_TryTranslate_Marker_ViewBox_ContentScaledIntoTheBox
+                  - SvgTranslator_TryTranslate_Marker_ViewBoxOfAnotherShape_CenteredAndWholeContentVisible
+                  - SvgTranslator_TryTranslate_Marker_Overflow_ClipOnlyWhenNotVisible
+                  - SvgTranslator_TryTranslate_Polyline_StartMidEnd_FirstMiddleLastVertices
+                  - SvgTranslator_TryTranslate_MarkerMid_AtACorner_HalfwayBetweenTheDirections
+                  - SvgTranslator_TryTranslate_Polygon_StartAndEnd_SameVertexBothSidesOfTheClosingSegment
+                  - SvgTranslator_TryTranslate_Marker_Orient_StartAndEndDirections
+                  - SvgTranslator_TryTranslate_MarkerMid_OnAnArc_NotAtTheJointsOfItsCurves
+                  - SvgTranslator_TryTranslate_MarkerMid_PathWithMoveCurveAndClose_OneMarkerPerVertex
+                  - SvgTranslator_TryTranslate_MarkerEnd_OnACurve_FollowsTheFinalTangent
+                  - SvgTranslator_TryTranslate_MarkerEnd_ControlPointOnTheEnd_UsesThePreviousDistinctPoint
+                  - SvgTranslator_TryTranslate_Marker_DefinedLaterOutsideDefsAndDuplicated_FirstOneUsedAndNeverDrawnItself
+                  - SvgTranslator_TryTranslate_Marker_Inherited_AndShapesWithoutMarkersIgnoreIt
+                  - SvgTranslator_TryTranslate_Marker_ContentInheritsFromTheMarkersSurroundingsNotFromTheShape
+                  - SvgTranslator_TryTranslate_Marker_UnderTransformAndScaledRoot_FollowsBoth
+                  - SvgTranslator_TryTranslate_Marker_StrokedContentWithDashes_DashesScaledWithTheMarker
+                  - SvgTranslator_TryTranslate_Marker_TextContent_PlacedWithTheMarkerTransform
+                  - SvgTranslator_TryTranslate_Marker_NoBoxOrNoContent_OnlyTheShapeIsDrawn
+                  - SvgTranslator_TryTranslate_Marker_ZeroStrokeWidthNone_ShapeWithoutPaintStillHasMarkers
+                  - SvgTranslator_TryTranslate_Marker_UseThatCannotBeDrawn_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Marker_AttributeNotUnderstood_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Marker_UsesAMarker_ReasonNoDrawingAndNoRecursion
+
+              - id: PrintMark-SvgTranslator-LabelBackground
+                title: >-
+                  The SvgTranslator shall draw the plain background that an SVG picture puts behind a label with a
+                  filter of one flat color (the box of the label in a color with its own opacity), and shall refuse
+                  every other filter.
+                justification: |
+                  Design views keep their lines readable by clearing a box behind each label; drawing that box is
+                  needed for such pictures to stay vector, while any other filter (blur, shadow, lighting) has no exact
+                  equivalent in the vector drawing and must not be imitated.
+                tests:
+                  - SvgTranslator_TryTranslate_LabelFilter_WhiteBoxBehindTheTextFromItsBoundingBox
+                  - SvgTranslator_TryTranslate_LabelFilter_DominantBaselineMiddle_BoxFollowsTheText
+                  - SvgTranslator_TryTranslate_Filter_FloodColorAndOpacity_InTheBox
+                  - SvgTranslator_TryTranslate_Filter_DefinedLaterPercentRegionNamedResultAndStyleProperty_Works
+                  - SvgTranslator_TryTranslate_Filter_ScaledRootTransformAndTwoChunks_BoxIsTheUnionInTheDrawing
+                  - SvgTranslator_TryTranslate_Filter_TextThatDrawsNothing_NoBox
+                  - SvgTranslator_TryTranslate_Filter_NotTheFlatBackground_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Filter_UseThatCannotBeDrawn_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Filter_NoneAndUnused_NoBox
+                  - SvgTranslator_TryTranslate_Filter_SeveralTexts_EachHasItsOwnBox
+
+              - id: PrintMark-SvgTranslator-Unsupported
+                title: >-
+                  The SvgTranslator shall give no drawing at all, and a reason that names the feature, for an SVG
+                  picture that uses a feature that it cannot draw exactly (for example gradients, patterns, masks, clip
+                  paths, images, style sheets, or a root that cannot be placed), and shall skip elements of other XML
+                  namespaces, which have no meaning in the picture.
+                justification: |
+                  A picture drawn in part, or with a feature replaced by a guess, would be wrong without any sign.
+                  Giving nothing, and saying why, lets the caller draw the whole picture another way, and the reason
+                  tells the author what to change.
+                tests:
+                  - SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing
+                  - SvgTranslator_TryTranslate_RootThatCannotBePlaced_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_StyleSheetReference_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_ForeignNamespaceElement_Skipped
+
+              - id: PrintMark-SvgTranslator-Limits
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for an SVG picture that has more drawing
+                  operations than the limit that the caller sets (counting an arc by the curves that it becomes), that
+                  nests deeper than a fixed depth, or that defines more markers and filters than a fixed number.
+                justification: |
+                  A picture of enormous complexity, whether by mistake or on purpose, would take unbounded time and
+                  memory and make an enormous page; the caller draws such a picture as pixels, whose cost does not grow
+                  with the complexity.
+                tests:
+                  - SvgTranslator_TryTranslate_TooManyOperations_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_ManyArcs_CountedByTheirCurves
+                  - SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-Robustness
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for text that is not well-formed XML, is empty,
+                  or is too large, for a document type declaration (without expanding or fetching anything), and for
+                  numbers that are huge or not finite, and shall never throw for the content of a picture, however
+                  hostile, nor take time that grows faster than the size of the picture.
+                justification: |
+                  SVG comes from authors and tools that the person who runs the compilation may not trust; a hostile
+                  file must end in a picture that is drawn another way, and must not crash the compilation, read a file
+                  or an address, or exhaust the time or memory of the machine.
+                tests:
+                  - SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded
+                  - SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_GarbageValues_NeverThrow
+                  - SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown
+                  - SvgTranslator_TryTranslate_NullArguments_Throw
+
+              - id: PrintMark-SvgTranslator-Determinism
+                title: >-
+                  The SvgTranslator shall give equal drawings for equal SVG text, with the operations in the order of
+                  the picture and without any dependence on the clock, the machine, or installed fonts.
+                justification: |
+                  Reproducible output is a requirement of the library, and a drawing that varied from run to run would
+                  make the output vary with it.
+                tests:
+                  - SvgTranslator_TryTranslate_SameInput_SameDrawing
+                  - SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings

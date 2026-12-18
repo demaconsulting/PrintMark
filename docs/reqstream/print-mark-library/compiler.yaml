@@ -390,14 +390,31 @@ sections:
 
           - id: PrintMark-Compiler-ResourceReads
             title: >-
-              The Compiler shall, for the overloads that return bytes or write a stream, write no file and read the
-              picture files of the Markdown, and the font files and images that theme sources name, only through the
-              file scope in the image scope option, and access no file when that option is not set.
+              The Compiler shall, for the overloads that return bytes or write a stream, write no file of the caller and
+              read the picture files of the Markdown, and the font files and images that theme sources name, only
+              through the file scope in the image scope option, and access no file when that option is not set (the one
+              file access of its own is the private temporary folder of a diagram, see PrintMark-Compiler-VectorScope).
             justification: |
               A caller that assesses file access and isolation must know exactly when a compilation that produces bytes
               can read a file, and that the caller's scope is the only way it can.
             tests:
               - PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope
+
+          - id: PrintMark-Compiler-VectorScope
+            title: >-
+              The Compiler shall draw a diagram as a vector drawing only when the file scope in the image scope option
+              does not confine file access, shall touch no file for a diagram when that option is not set or the scope
+              confines file access (the diagram is then drawn as pixels, with an informational diagnostic that says
+              why), and shall draw an SVG file, which it reads through the scope, as a vector drawing whichever scope
+              it is read through.
+            justification: |
+              Drawing a diagram as vectors needs a private temporary folder, which is file access that a caller who
+              confined file access or gave no scope has not allowed; such a caller gets the same diagram as pixels, and
+              the note tells the author why it is not a vector drawing. An SVG file is read through the scope already,
+              so it needs nothing more.
+            tests:
+              - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
+              - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
 
           - id: PrintMark-Compiler-ApiExamples
             title: >-
@@ -637,11 +654,13 @@ sections:
 
           - id: PrintMark-Compiler-PictureFilesNoScope
             title: >-
-              The Compiler shall report a picture as not found when the options give no file scope.
+              The Compiler shall report a picture as not found when the options give no file scope, and shall draw a
+              diagram as pixels then, as it touches no file.
             justification: |
               A compilation without a scope touches no file and must say why a picture is missing.
             tests:
               - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
+              - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
 
           - id: PrintMark-Compiler-PdfA
             title: >-

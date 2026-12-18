@@ -386,6 +386,22 @@ sections:
                   - PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling
                   - PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure
 
+              - id: PrintMark-PdfRenderer-FigureDrawings
+                title: >-
+                  The PdfRenderer shall draw the vector drawing of a figure inside its figure element with the
+                  alternative text and the bounding box of the picture, and a drawing that has no element as an
+                  artifact, with no image written for it and the text of the drawing in embedded fonts.
+                justification: |
+                  A drawing needs the same description and the same place in the reading order as a picture of pixels,
+                  and its text must be real text of embedded fonts for the file to stay accessible and archivable.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - PdfRenderer_Render_FigureDrawings_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
+                  - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
+                  - PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure
+                  - PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts
+
               - id: PrintMark-PdfRenderer-EmptyCells
                 title: >-
                   The PdfRenderer shall keep an empty table cell in the structure so that every row of a table has all

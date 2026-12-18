@@ -243,6 +243,26 @@ sections:
               - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
               - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
 
+          - id: PrintMark-Shared-PdfKit-VectorContent
+            title: >-
+              PdfKit shall write the vector content of a page (paths of lines, curves, rectangles, and circles, filled
+              or stroked with a fill rule, a line width, caps, joins, and dash patterns, clip paths, transformations of
+              the coordinate system, and graphics states with an opacity) and text with an embedded font at a text
+              matrix, inside the marked content of a structure element or an artifact, such that the saved document
+              holds the operators that were written, the text can be extracted again, and the PDF/A-3 checker finds
+              nothing.
+            justification: |
+              PrintMark draws diagrams and SVG pictures as vector graphics with real text; writing the content operators
+              and keeping them inside the tagged structure is PdfKit functionality that PrintMark does not reimplement,
+              and the accessibility and archival claims of the document rest on it.
+            tags: [shared]
+            tests:
+              - PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText
+              - VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule
+              - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
+              - VectorPainter_Draw_Text_FontSizeMatrixAndText
+              - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+
           - id: PrintMark-Shared-PdfKit-NamedDestinations
             title: >-
               PdfKit shall register named destinations that lead to a position on a page, and shall resolve a name to
