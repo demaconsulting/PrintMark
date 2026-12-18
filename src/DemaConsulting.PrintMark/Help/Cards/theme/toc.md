@@ -1,12 +1,13 @@
 ---
 title: Contents and bookmarks style
-summary: Contents leaders, indents, connectors, and bookmarks.
+summary: Contents leaders, indents, connectors, entry styles, and bookmarks.
 tags:
   - design
   - theme
 see-also:
   - navigation
   - theme/typography
+  - theme/headings
   - project/parts
   - errors/codes
 examples:
@@ -14,7 +15,7 @@ examples:
     kind: source
     language: yaml
     save-as: toc.theme.yaml
-    description: A contents page with spaced dots, wider indents, connectors, and bookmarks to level 3.
+    description: A contents page with spaced dots, wider indents, glyph connectors, a style for each level, and bookmarks.
     content: |
       printmark-theme: 1
       navigation:
@@ -24,13 +25,46 @@ examples:
           indent: 18
           page-gap: 8
           title: Table of Contents
-          connector: {glyph: "-", levels: [2, 3]}
+          page-numbers: true
+          connector: {glyph: "-", style: glyph, color: "#6B7280", levels: [2, 3]}
           number-gap: 8
         bookmarks: {enabled: true, depth: 3, open-depth: 2}
       styles:
         toc-title: {size: 20}
-        toc-1: {bold: true, space-before: 8}
+        toc-1:
+          font: Liberation Serif
+          size: 11
+          color: "#1F2328"
+          line-height: 1.3
+          bold: true
+          italic: false
+          space-before: 8
+          space-after: 2
+          align: left
+          keep-with-next: false
+          start: any
+          letter-spacing: 0.01em
+          text-transform: none
+          font-variant: normal
+          small-caps-size: 80%
+          keep-space-at-top: false
+          indent: 0
+        toc-2: {size: 10.5, indent: 14}
+        toc-3: {size: 10, indent: 28}
+        toc-4: {size: 9.5, indent: 40}
+        toc-5: {size: 9, indent: 50}
+        toc-6: {size: 9, italic: true, indent: 60}
       heading-numbers: {enabled: true, depth: 3}
+  - name: line-connector
+    kind: snippet
+    language: yaml
+    save-as: connector.theme.yaml
+    description: A hairline connector instead of a glyph; it cannot be mixed with a glyph in one theme.
+    content: |
+      printmark-theme: 1
+      navigation:
+        toc:
+          connector: {style: line, width: 0.5, length: 6, color: "#6B7280", levels: [2, 3]}
   - name: project
     kind: source
     language: yaml
@@ -62,8 +96,10 @@ examples:
 
       # Use
 ---
-The `navigation` key of a theme styles the contents pages and the bookmarks; what goes into them is described in
-[[navigation]]. The theme [[#theme]] is applied by [[#project]] to [[#handbook]].
+The `navigation` key of a theme has `bookmarks` and `toc`. They style the bookmarks and the contents pages; what
+goes into them is described in [[navigation]]. The theme [[#theme]] is applied by
+[[#project]] to
+[[#handbook]]; the snippet [[#line-connector]] shows the other kind of connector.
 
 ## Bookmarks
 
@@ -86,15 +122,19 @@ levels that start expanded).
 | `connector` | `none`, or `{glyph, color, levels, style, width, length}`. |
 
 A connector draws a mark before the entries of the listed levels. `style` is `glyph` (default; needs one printable
-character) or `line` (a hairline with `width` 0.1 to 5 points and `length` 1 to 100 points, no glyph); `levels`
-lists the levels, 1 to 6, default 2 to 6. A wrong member keeps the previous connector, and every wrong member is
-reported.
+character as `glyph`) or `line` (a hairline with `width` 0.1 to 5 points and `length` 1 to 100 points, and no
+`glyph`); `color` colors the mark; `levels` lists the levels, 1 to 6, default 2 to 6. A wrong member keeps the
+previous connector, and every wrong member is reported.
 
 ## Entry styles
 
-`toc-title` and `toc-1` to `toc-6` are styles, see [[theme/typography]]. By default `toc-title` is `h1` with
-space after 12, and each entry is body text, bold with space before 6 on level 1; the `toc-N` styles also take
-`indent`.
+`toc-title` is the style of the title, and `toc-1`, `toc-2`, `toc-3`, `toc-4`, `toc-5`, and `toc-6` are the styles of
+the entries of each level. They take the keys of [[theme/typography]] (`font`, `size`, `color`,
+`line-height`, `bold`,
+`italic`, `space-before`, `space-after`, `align`, `keep-with-next`, `start`, `letter-spacing`, `text-transform`,
+`font-variant`, `small-caps-size`, `keep-space-at-top`), and the entry styles add `indent`: the offset of the entries
+of the level from the left edge, 0 to 400 points (default: the step of the level). By default `toc-title` is `h1`
+with space after 12, and each entry is body text, bold with space before 6 on level 1.
 
 ## Diagnostics
 

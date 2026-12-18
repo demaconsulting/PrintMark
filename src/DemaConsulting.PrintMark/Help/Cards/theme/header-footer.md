@@ -25,15 +25,23 @@ examples:
       page-templates:
         default:
           header:
-            rule: {color: $accent, thickness: 1pt, offset: 4pt}
-            all:
-              left: "[Doc: ]{.label}{title|Untitled}"
-              right: "{section|-}"
+            style: furn
+            valign: middle
+            inset: {left: 6pt, right: 6pt}
+            rule: {color: $accent, thickness: 1pt, gap: 1pt, offset: 4pt, content-gap: 6pt}
+            left: "[Doc: ]{.label}{title|Untitled}"
+            center: "{theme.owner}"
+            right:
+              text: "{section|-}"
+              align: right
+              valign: middle
+              rule: {style: single, color: "#C9CED6", thickness: 0.5pt, gap: 1pt, offset: 2pt}
+            all: {valign: bottom}
           footer:
             rule: {style: double, color: "#4B5563", thickness: 3pt}
             odd:
               left: "{theme.owner}"
-              right: {text: "{page}", style: badge, box: {background: $accent, padding: [3pt, 8pt], min-width: 24pt}}
+              right: {text: "{page}", style: badge, box: {background: $accent, padding: [3pt, 8pt], width: 30pt, height: 14pt, radius: 3pt}}
             even:
               left: {text: "{page}", style: badge, box: {background: $accent, padding: [3pt, 8pt], min-width: 24pt}}
               right: "{theme.owner}"
@@ -60,15 +68,16 @@ examples:
 
       Water the young trees weekly.
 ---
-A header or footer is part of a page template, see [[theme/page-templates]]. The theme [[#theme]] gives
-a mirrored footer and a ruled header; [[#project]] applies it to [[#notes]].
+A header or footer is part of a page template, see [[theme/page-templates]]. The theme [[#theme]]
+gives a mirrored footer and a ruled header; [[#project]] applies it to [[#notes]].
 
 ## Slots and pages
 
 A header or footer has a row for each kind of page: `all`, `odd`, `even`, and `first`. Cells written directly on
 the slot (`left`, `center`, `right`) are the base of `all`; `odd` and `even` merge over `all`, and `first` is used
 only when it is a map, and `first: none` leaves the first page without the row. The slot itself can be `none`. Keys
-of a slot are `style`, `rule`, `valign`, `inset`, and the rows.
+of a slot are `style`, `rule`, `valign`, `inset`, and the rows. A row has `valign` too, which its cells follow unless
+they set their own.
 
 ## Cells
 

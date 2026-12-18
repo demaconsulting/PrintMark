@@ -6,6 +6,9 @@ tags:
   - theme
 see-also:
   - theme
+  - theme/headings
+  - theme/blocks
+  - theme/inline
   - theme/tables
   - markdown/spans
   - errors/codes
@@ -18,7 +21,7 @@ examples:
     content: |
       printmark-theme: 1
       palette: {accent: "#2F6B3A"}
-      typography: {justify: true, widows: 3, orphans: 3}
+      typography: {kerning: true, justify: true, widows: 3, orphans: 3}
       styles:
         body: {size: 10.5, line-height: 1.5, space-after: 6}
         h1: {size: 24, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
@@ -33,6 +36,21 @@ examples:
           header:
             all:
               center: {text: Internal, style: callout}
+  - name: fonts
+    kind: snippet
+    language: yaml
+    save-as: fonts.theme.yaml
+    description: A font family with four faces and a body style that uses it; the font files are not part of the card.
+    content: |
+      printmark-theme: 1
+      fonts:
+        Brand:
+          regular: fonts/Brand-Regular.ttf
+          bold: fonts/Brand-Bold.ttf
+          italic: fonts/Brand-Italic.ttf
+          bold-italic: fonts/Brand-BoldItalic.ttf
+      styles:
+        body: {font: Brand}
   - name: project
     kind: source
     language: yaml
@@ -59,6 +77,12 @@ examples:
 The look of every kind of text is a style under `styles`. The theme [[#theme]] changes some of them;
 [[#project]] applies it to [[#sheet]].
 
+## Typography
+
+`typography` sets the text flow for the whole document: `kerning` (`true` by default), `justify` (`false`: ragged
+right), and `widows` and `orphans` (1 to 10, default 2), the fewest lines of a paragraph that may move to the top or
+stay at the bottom of a page. There is no hyphenation.
+
 ## Keys
 
 - Text keys, for every style: `font`, `size` (1 to 400), `color`, `line-height` (0.5 to 5), `bold`, `italic`.
@@ -83,13 +107,17 @@ The look of every kind of text is a style under `styles`. The theme [[#theme]] c
 | `spans` | Classes for `[text]{.class}`: `font`, `size`, `bold`, `italic`, `color`, `background`, and more. |
 | any other name | A custom block style, based on `furn`, that a cell or a layer names in its `style`. |
 
-The contents styles are described in [[theme/toc]], and the table style in [[theme/tables]].
+The contents styles are described in [[theme/toc]], and the table style in [[theme/tables]]. Headings are
+in [[theme/headings]]; quotes, lists, admonitions, and rules in [[theme/blocks]]; spans, inline code,
+and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [[theme/figures]].
 
 ## Fonts
 
-The bundled families are Liberation Sans, Serif, and Mono. `fonts` maps a family name to the files of its `regular`,
-`bold`, `italic`, and `bold-italic` faces; `regular` is required, and paths are relative to the theme file, then to
-`resource-path`. A `font` that is neither bundled nor defined is `PM0018`, and the previous font stays.
+The bundled families are Liberation Sans, Serif, and Mono. `fonts` maps a family name to the files of
+its `regular`, `bold`, `italic`, and `bold-italic` faces, as in [[#fonts]]; `regular` is required, and
+paths are relative to the theme file, then to `resource-path`. A `font` that is neither bundled nor
+defined is `PM0018`, and the previous font stays. The font files must exist when the project is compiled,
+so [[#fonts]] is checked as a theme but not compiled.
 
 ## Diagnostics
 

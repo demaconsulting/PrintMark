@@ -8,9 +8,16 @@ children:
   - page-templates
   - header-footer
   - layers
+  - backgrounds
   - typography
+  - headings
+  - inline
+  - blocks
+  - code
+  - figures
   - tables
   - toc
+  - signatories
 see-also:
   - project/schema
   - metadata/fields
@@ -23,6 +30,7 @@ examples:
     description: A theme with a palette, a constant, typography, a heading style, and a footer.
     content: |
       printmark-theme: 1
+      name: Orchard
       extends: default
       palette: {accent: "#2F6B3A"}
       constants: {company: Orchard Lane Press}
@@ -77,13 +85,9 @@ template merge by `id`. The order of the layers is in [[project/schema]]; a host
 - `palette`: `#RRGGBB` colors, used as `$name`. Built in: `ink`, `muted`, `running`, `link`, `panel`, `hairline`,
   `bar`.
 - `constants`: texts read as `{theme.name}`, see [[metadata/constants]].
-- `typography`: `kerning` (`true`), `justify` (`false`), `widows`, `orphans` (1 to 10, default 2); no hyphenation.
-- `heading-numbers`: `enabled` (`false`), `format` (`{1}.{2}...`), `depth` 1 to 6, `gap`.
-- `defaults`: `parts` (`content`, `cover`, `back-cover`, `toc`) names the page template of each kind of part, and
-  `blank-template` the one of an inserted blank page.
-- Lengths: `pt` (default), `mm`, `cm`, `in`, `em`, `%`. Fonts: the bundled Liberation families, or `fonts`.
+- `defaults`: the page template of each kind of part, see [[theme/page-templates]].
+- Lengths: `pt` (default), `mm`, `cm`, `in`, `em`, `%`.
 
 ## Diagnostics
 
-A wrong value is a `PM0012` error that names the key and the range. A page layer that cannot draw is `PM0019` or
-`PM0022`, a symbol replaced by a look-alike `PM0035`, and an undefined span class `PM0036`.
+A wrong value is a `PM0012` error that names the key and the range; see [[errors/codes]].

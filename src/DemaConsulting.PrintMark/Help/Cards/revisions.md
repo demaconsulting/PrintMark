@@ -17,14 +17,14 @@ examples:
     kind: source
     language: yaml
     save-as: printmark.yaml
-    description: A project with a revisions part before the body; the entries are in the metadata.
+    description: A project with a revisions part before the body; the entries are in the metadata key `changes`.
     content: |
       printmark: 1
       strict: true
       theme: [log.theme.yaml]
       metadata:
         title: Pump Manual
-        revisions:
+        changes:
           - {version: "1.0", date: 2026-01-10, description: First release, author: A. Writer}
           - {version: "1.1", date: 2026-03-02, description: Added the repair chapter, author: S. Reed}
       parts:
@@ -34,16 +34,18 @@ examples:
     kind: source
     language: yaml
     save-as: log.theme.yaml
-    description: A theme that shows the newest entry first, with three columns and its own title.
+    description: A theme that reads the list from another key, shows the newest entry first, and has three columns.
     content: |
       printmark-theme: 1
       revisions:
         title: Change Log
+        key: changes
+        empty: No changes yet.
         newest-first: true
         columns:
-          - {field: version, header: Rev, width: 10}
-          - {field: date, header: Date, width: 18}
-          - {field: description, header: Change, width: 50}
+          - {field: version, header: Rev, width: 10, align: center}
+          - {field: date, header: Date, width: 18, align: left}
+          - {field: description, header: Change, width: 50, align: left}
   - name: manual
     kind: source
     language: markdown

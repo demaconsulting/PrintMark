@@ -8,6 +8,7 @@ see-also:
   - theme
   - theme/header-footer
   - theme/layers
+  - theme/backgrounds
   - project/parts
   - errors/codes
 examples:
@@ -21,9 +22,13 @@ examples:
       page-templates:
         default:
           size: a4
-          margins: {top: 25mm, bottom: 25mm, left: 25mm, right: 25mm}
+          margins: {top: 25mm, bottom: 25mm, left: 25mm, right: 25mm, gutter: 8mm, mirror: true}
           header-distance: 12mm
           footer-distance: 12mm
+          style: furn
+          content: {valign: top}
+          styles:
+            body: {size: 10.5}
           header:
             all:
               left: "{title|Untitled}"
@@ -36,11 +41,15 @@ examples:
         wide:
           inherits: default
           orientation: landscape
+        memo:
+          inherits: default
+          size: {width: 148mm, height: 210mm}
         blank:
           inherits: default
           header: none
           footer: none
       defaults:
+        parts: {content: default, cover: opening, back-cover: opening, toc: default}
         blank-template: blank
   - name: project
     kind: source
@@ -82,9 +91,11 @@ defines four templates, and the project [[#project]] uses them for [[#plan]] and
 ## Built-in templates
 
 `default` is US Letter, portrait, with 72-point margins, a header that shows the title, and a footer that shows the
-page and the number of pages. `body` is empty, and `cover` and `toc` have no header or footer. The theme
-`defaults.parts` chooses the template of each kind of part. A page that the layout inserts to reach a recto or verso
-page uses `defaults.blank-template`, else a template named `blank`, else it is empty; an unknown name is `PM0023`.
+page and the number of pages. `body` is empty, and `cover` and `toc` have no header or footer. The theme key
+`defaults` has `parts`, which names the template of each kind of part (`content`, `cover`, `back-cover`, `toc`), and
+`blank-template`, the template of a page that the layout inserts to reach a recto or verso page; without it a
+template named `blank` is used, else the page is empty. An unknown name is `PM0023`. The theme [[#theme]] has a
+`memo` template of A5 size.
 
 ## Keys of a template
 
@@ -97,8 +108,9 @@ page uses `defaults.blank-template`, else a template named `blank`, else it is e
 | `header-distance`, `footer-distance` | 0 to 1000 points from the page edge (default 36), or a percentage. |
 | `style` | The style of the running text of the header and footer (default `furn`). |
 | `content` | `valign` (`top`, `middle`, `bottom`) of the text; `none` leaves no flowing text. |
+| `styles` | Styles for this template only; same keys as `styles` of the theme, and they win over it. |
 | `header`, `footer` | The running header and footer; `none` removes one, and `inherit` keeps the inherited one. |
-| `background` | `color`, `image`, `fit` (`cover`, `contain`, `stretch`), `focus`, `opacity`, under the text. |
+| `background` | `color`, `image`, `fit`, `focus`, `opacity`, under the text; see [[theme/backgrounds]]. |
 | `layers` | Rectangles, images, text, and rules on the page. |
 
 Headers and footers are described in [[theme/header-footer]], and layers in [[theme/layers]].

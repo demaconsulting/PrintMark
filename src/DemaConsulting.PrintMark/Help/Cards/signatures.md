@@ -9,6 +9,7 @@ tags:
 see-also:
   - project/parts
   - metadata/fields
+  - theme/signatories
   - theme/layers
   - pdfa
   - errors/codes
@@ -33,7 +34,7 @@ examples:
     kind: source
     language: yaml
     save-as: sign.theme.yaml
-    description: A stacked layout with DocuSign anchors; single quotes keep the backslashes.
+    description: A stacked layout with DocuSign anchors and signature fields; single quotes keep the backslashes.
     content: |
       printmark-theme: 1
       signatories:
@@ -41,7 +42,8 @@ examples:
         layout: stacked
         rows: ["{signature-line:44ch} {date-line:120pt}", "{name}", "{role}"]
         signer-gap: 18
-        anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', size: 3}
+        anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#FFFFFF", size: 3, offset-x: 0, offset-y: 0}
+        signature-fields: {enabled: true, name: "Sign{n}", height: 24}
   - name: release
     kind: source
     language: markdown
@@ -75,13 +77,11 @@ is the `{n}` of the anchors and the fields.
 
 ## Theme keys
 
-`signatories` in the theme has `title`, `groups` (`id`, `key`, `heading`, `empty`, `show-empty`), `columns`
-(`field`, `header`, `width`, `align`; default `name`, `role`, `company`, `signature`, `date`), `layout` (`table`,
-default, or `stacked`), `rows` (1 to {{maxSignatoryRows}} templates), `row-style`, `signer-gap`, `row-gap`,
-`row-height` (34), `line` (`color`, `width`, `inset`, `bottom-gap`, `style`, `length`, `drop`), and `empty-text`.
-A stacked row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or
-`{date-line:120pt}`, and `{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields, see
-[[theme/layers]].
+`signatories` in the theme has `title`, `groups`, `columns`, `layout`, `rows`, `line`, `empty-text`, and more; they
+are described in [[theme/signatories]], with the lines, the columns, and the page layer of the same kind. In
+stacked rows
+a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or `{date-line:120pt}`, and
+`{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields.
 
 ## DocuSign anchors and signature fields
 

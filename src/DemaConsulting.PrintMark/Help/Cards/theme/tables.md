@@ -1,12 +1,13 @@
 ---
 title: Table style
-summary: Table fills, borders, padding, widths, and captions.
+summary: Table text, fills, borders, padding, widths, header, and caption position.
 tags:
   - design
   - theme
 see-also:
   - markdown/tables
   - theme/typography
+  - theme/figures
   - navigation
   - errors/codes
 examples:
@@ -20,15 +21,38 @@ examples:
       palette: {accent: "#2F6B3A"}
       styles:
         table:
-          borders: grid
+          font: Liberation Sans
+          size: 9.5
+          color: "#1F2328"
+          line-height: 1.3
+          bold: false
+          italic: false
           header-fill: $accent
           header-color: "#FFFFFF"
+          header-bold: true
+          header-size: 10
+          stripe-fill: "#F6F7F9"
           stripe-start: odd
+          borders: grid
+          border-color: "#C9CED6"
+          border-width: 0.5
+          outer-border-color: "#4B5563"
+          outer-border-width: 1
+          header-rule-color: "#1F2328"
+          header-rule-width: 1.5
           padding: [3, 6]
           width: 80%
+          valign: middle
+          space-before: 8
+          space-after: 12
+          repeat-header: true
           caption: below
+          number: true
           label: "Table {n} - "
-        caption: {size: 9, space-before: 4}
+          text-transform: none
+          letter-spacing: 0.01em
+          font-variant: normal
+          small-caps-size: 80%
   - name: project
     kind: source
     language: yaml
@@ -56,12 +80,15 @@ examples:
 
       Table: Trees by row
 ---
-The `table` style under `styles` controls every table; how to write a table is in [[markdown/tables]]. The theme
-[[#theme]] restyles the tables of [[#rows]], which [[#project]] compiles.
+The `table` style under `styles` controls every table; how to write a table is in [[markdown/tables]].
+The theme [[#theme]] restyles the tables of [[#rows]], which [[#project]] compiles.
 
 ## Keys and defaults
 
-Besides the text keys of [[theme/typography]] (default Liberation Sans 9.5 points, line height 1.3):
+Besides the text keys `font`, `size`, `color`, `line-height`, `bold`, and `italic` of
+[[theme/typography]] (default
+Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, `letter-spacing`, `font-variant`, and
+`small-caps-size` as they are described there:
 
 | Key | Value and default |
 | --- | --- |
@@ -81,8 +108,7 @@ Besides the text keys of [[theme/typography]] (default Liberation Sans 9.5 point
 
 ## Captions
 
-The `caption` style (the block keys without `start`, `keep-with-next`, and `keep-space-at-top`) styles the caption: 9.5
-points, `#3F4752`, space before 4 and after 6, and `label-bold` (`true`). A table with a caption is listed by a
+The caption text is styled by the `caption` style, see [[theme/figures]]. A table with a caption is listed by a
 `list-of-tables` part, see [[navigation]]; the revision history table has no caption and is not listed.
 
 ## Diagnostics

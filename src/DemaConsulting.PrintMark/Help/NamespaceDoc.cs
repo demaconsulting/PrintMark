@@ -162,8 +162,11 @@ namespace DemaConsulting.PrintMark.Help;
 ///     <para>
 ///         What the cards cover. The API reference describes the code a host calls and deliberately does not repeat the
 ///         cards. The theme keys and styles are in the card <c>theme</c> and its children (<c>theme/page-templates</c>,
-///         <c>theme/header-footer</c>, <c>theme/layers</c>, <c>theme/typography</c>, <c>theme/tables</c>,
-///         <c>theme/toc</c>). The Markdown extensions and what is rendered or replaced are in <c>markdown</c>
+///         <c>theme/header-footer</c>, <c>theme/layers</c>, <c>theme/backgrounds</c>, <c>theme/typography</c>,
+///         <c>theme/headings</c>, <c>theme/inline</c>, <c>theme/blocks</c>, <c>theme/code</c>, <c>theme/figures</c>,
+///         <c>theme/tables</c>, <c>theme/toc</c>, <c>theme/signatories</c>); every key that a theme accepts is shown at its
+///         place by an example theme of a card and explained there. The Markdown extensions and what is rendered or
+///         replaced are in <c>markdown</c>
 ///         (<c>markdown/spans</c>, <c>markdown/code</c>, <c>markdown/figures</c>, <c>markdown/links</c>,
 ///         <c>markdown/tables</c>) and <c>navigation</c> (contents, lists of figures and tables, bookmarks, heading
 ///         numbers, page numbers). The project schema is in <c>project</c> (<c>project/schema</c>, <c>project/parts</c>,
