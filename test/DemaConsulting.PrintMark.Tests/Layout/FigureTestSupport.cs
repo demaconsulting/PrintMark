@@ -28,6 +28,28 @@ internal sealed class FigureWorkspace : IDisposable
     /// </summary>
     public const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
+    /// <summary>
+    ///     A small picture in the style of the design views that sysml2tools renders: two nodes (a plain and a rounded
+    ///     rectangle with centered, middle-aligned text), a dependency line between them with a filled arrowhead marker and a
+    ///     label with a flat white background filter on top of the line, and a line with a hollow diamond marker. It is drawn
+    ///     as vectors with markers and the label filter.
+    /// </summary>
+    public const string DesignViewSvg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300.00\" height=\"160.00\" viewBox=\"0 0 300.00 160.00\">"
+        + "<defs>"
+        + "<marker id=\"line-end-filled-arrow\" markerWidth=\"10.165175\" markerHeight=\"7\" refX=\"10.165175\" refY=\"3.5\" orient=\"auto\"><polygon points=\"0 0, 10 3.5, 0 7\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-linejoin=\"bevel\"/></marker>"
+        + "<marker id=\"line-end-hollow-diamond\" markerWidth=\"14\" markerHeight=\"8\" refX=\"13.27735\" refY=\"4\" orient=\"auto\"><polygon points=\"1 4, 7 0, 13 4, 7 8\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-linejoin=\"bevel\"/></marker>"
+        + "<filter id=\"label-bg\" x=\"-0.05\" y=\"-0.05\" width=\"1.1\" height=\"1.1\"><feFlood flood-color=\"#FFFFFF\"/><feComposite in=\"SourceGraphic\" operator=\"over\"/></filter>"
+        + "</defs>"
+        + "<rect x=\"20.00\" y=\"20.00\" width=\"120.00\" height=\"40.00\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\"/>"
+        + "<text x=\"80.00\" y=\"40.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"14.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\">Left node</text>"
+        + "<rect x=\"160.00\" y=\"100.00\" width=\"120.00\" height=\"40.00\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\" rx=\"8.00\" ry=\"8.00\"/>"
+        + "<text x=\"220.00\" y=\"120.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"14.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\">Right node</text>"
+        + "<path d=\"M 80.00 60.00 L 80.00 120.00 L 160.00 120.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-dasharray=\"4 3\" marker-end=\"url(#line-end-filled-arrow)\"/>"
+        + "<text x=\"80.00\" y=\"90.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"12.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\" filter=\"url(#label-bg)\">\u00ABdepend\u00BB</text>"
+        + "<path d=\"M 140.00 40.00 L 220.00 40.00 L 220.00 100.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" marker-end=\"url(#line-end-hollow-diamond)\"/>"
+        + "</svg>";
+
     private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
 
     /// <summary>

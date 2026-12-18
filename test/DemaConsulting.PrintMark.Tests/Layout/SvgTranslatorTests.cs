@@ -746,7 +746,7 @@ public class SvgTranslatorTests
     [InlineData("<rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>", "clip-path")]
     [InlineData("<rect width=\"9\" height=\"9\" mask=\"url(#m)\"/>", "mask")]
     [InlineData("<rect width=\"9\" height=\"9\" filter=\"url(#f)\"/>", "filter")]
-    [InlineData("<path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#a)\"/>", "marker-end")]
+    [InlineData("<path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#a)\"/>", "marker 'a'")]
     [InlineData("<image href=\"x.png\" width=\"9\" height=\"9\"/>", "image")]
     [InlineData("<use href=\"#a\"/>", "use")]
     [InlineData("<style>.a{fill:red}</style>", "style")]

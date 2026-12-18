@@ -122,6 +122,82 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
+    ///     Proves that an SVG picture in the style of the design views that sysml2tools renders (arrowhead and diamond markers,
+    ///     a label with the white background filter, and middle-aligned text) is a drawing with no fallback, with the
+    ///     markers as clipped shapes and the label as text.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("view.svg", FigureWorkspace.DesignViewSvg);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("view.svg"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert: a drawing of the natural size, the two heads inside clips, and the label text after its white box
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Image);
+        Assert.Empty(picture.FallbackReason ?? string.Empty);
+        var drawing = Assert.IsType<VectorDrawing>(picture.Drawing);
+        Assert.Equal(2, drawing.Ops.OfType<VectorClipStart>().Count());
+        Assert.Equal(2, drawing.Ops.OfType<VectorClipEnd>().Count());
+        var ops = drawing.Ops.ToList();
+        var label = ops.OfType<VectorText>().Single(text => text.Text.Contains("depend", StringComparison.Ordinal));
+        var box = Assert.IsType<VectorPath>(ops[ops.IndexOf(label) - 1]);
+        Assert.Equal(new Rgb(255, 255, 255), box.Fill);
+    }
+
+    /// <summary>
+    ///     Proves that the notes of the pixel drawing (text without its dominant baseline) are not reported for an SVG file that
+    ///     is drawn as vectors, because the drawing does not leave that out, and that they are reported when the same text is
+    ///     drawn as pixels.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels()
+    {
+        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a gradient)
+        const string Text = "<text x=\"100\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-size=\"12\">Middle</text>";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("vector.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">{Text}</svg>");
+        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        Assert.True(library.TryGetPicture(File("vector.svg"), "doc.md", 200, Style, FontLibrary.Default, out var vector, out _));
+        Assert.True(library.TryGetPicture(File("pixels.svg"), "doc.md", 200, Style, FontLibrary.Default, out var pixels, out _));
+
+        // Assert
+        Assert.NotNull(vector.Drawing);
+        Assert.Empty(vector.Notes);
+        Assert.Null(pixels.Drawing);
+        Assert.Contains(pixels.Notes, note => note.Contains("dominant-baseline", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a marker that uses itself is refused by the translator and is an error of the source as CanvasNet says
+    ///     (it refuses the SVG too), so that the picture is not drawn and the error is reported, never an endless drawing.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("loop.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><marker id=\"m\" markerWidth=\"5\" markerHeight=\"5\"><path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#m)\"/></marker></defs><path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#m)\"/></svg>");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("loop.svg"), "doc.md", 300, Style, FontLibrary.Default, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.NotNull(problem);
+        Assert.Contains("marker", problem.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     ///     Proves that an SVG that cannot be drawn as vectors is drawn as pixels, with the reason, and that its size is the
     ///     same as the drawing would have had.
     /// </summary>
@@ -130,6 +206,7 @@ public class ImageLibraryVectorTests
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\" filter=\"url(#f)\"/>", "filter")]
+    [InlineData("<path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#nope)\"/>", "marker 'nope'")]
     public void ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason(string body, string expected)
     {
         // Arrange

@@ -342,6 +342,58 @@ public class VectorPainterTests
     }
 
     /// <summary>
+    ///     Proves that a clip is written as a saved state, the path of the clip, and the clip operators, with everything it
+    ///     holds drawn inside, and that the state is restored at its end; and that the settings that the painter remembers are
+    ///     the ones that are in force after the restore (a color set inside the clip is written again outside it).
+    /// </summary>
+    [Fact]
+    public void VectorPainter_Draw_Clip_SavedStateClipPathAndRestoredSettings()
+    {
+        // Arrange: a red stroke, a clip with a blue stroke inside, then red again (still set) and blue (set again)
+        var red = new Rgb(255, 0, 0);
+        var blue = new Rgb(0, 0, 255);
+        var clip = new VectorClipStart([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close], [1, 2, 3, 2, 3, 4, 1, 4]);
+        var drawing = Drawing(Rectangle(null, red), clip, Rectangle(null, blue), new VectorClipEnd(), Rectangle(null, red), Rectangle(null, blue));
+
+        // Act
+        var operations = Paint(drawing);
+
+        // Assert: the clip path is written between a save and the clip operators, once, with its own coordinates
+        var operators = operations.Select(operation => operation.Operator).ToList();
+        var clipAt = operators.IndexOf("W", 4);
+        Assert.Equal(["q", "m", "l", "l", "l", "h", "W", "n"], operators.Skip(clipAt - 6).Take(8));
+        Assert.Equal([1.0, 2.0], Numbers(operations[clipAt - 5]));
+        Assert.Equal(operators.Count(op => op == "q"), operators.Count(op => op == "Q"));
+
+        // The colors: red, blue inside the clip, and blue again after the restore (red is in force there, so only blue is written)
+        var strokeColors = operations.Where(operation => operation.Operator == "RG").Select(Numbers).ToList();
+        Assert.Equal([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]], strokeColors);
+    }
+
+    /// <summary>
+    ///     Proves that a drawing that starts a clip and never ends it is still written as balanced content, and that the end of
+    ///     a clip that was not started changes nothing.
+    /// </summary>
+    [Fact]
+    public void VectorPainter_Draw_UnbalancedClips_StillBalancedContent()
+    {
+        // Arrange
+        var clip = new VectorClipStart([PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close], [0, 0, 10, 0, 10, 10]);
+        var open = Drawing(clip, clip, Rectangle(new Rgb(1, 2, 3)));
+        var stray = Drawing(new VectorClipEnd(), Rectangle(new Rgb(1, 2, 3)));
+
+        // Act
+        var openOperators = Paint(open).Select(operation => operation.Operator).ToList();
+        var strayOperators = Paint(stray).Select(operation => operation.Operator).ToList();
+
+        // Assert
+        Assert.Equal(openOperators.Count(op => op == "q"), openOperators.Count(op => op == "Q"));
+        Assert.Equal(3, openOperators.Count(op => op == "W"));
+        Assert.Equal(strayOperators.Count(op => op == "q"), strayOperators.Count(op => op == "Q"));
+        Assert.Equal(1, strayOperators.Count(op => op == "W"));
+    }
+
+    /// <summary>
     ///     Proves that a null content builder or drawing is a programming error that throws.
     /// </summary>
     [Fact]

@@ -131,6 +131,34 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
+    ///     Proves that a picture in the style of the design views that sysml2tools renders (arrowhead and diamond markers, a
+    ///     label with the white background filter) is vector with no fallback note: the markers are clipped shapes, the label
+    ///     has its white box before its text, the text is extractable, and the file is accessible.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_DesignView_MarkersAndLabelBackground_NoFallbackNote()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("view.svg", FigureWorkspace.DesignViewSvg);
+
+        // Act
+        var bytes = workspace.Compile("# Title\n\n![Design view](view.svg)\n", out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Empty(InfoVectorFallbacks(result.Diagnostics));
+        using var pdf = PdfReadback.Open(bytes);
+        AssertVector(pdf);
+
+        // The box of the figure and the two markers are clips
+        Assert.True(AllOperators(pdf).Count(op => op == "W") >= 3);
+        Assert.Contains("Left node", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("depend", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that fonts of the drawing are embedded (no font without a font file) so the file can be PDF/A.
     /// </summary>
     [Fact]
@@ -243,7 +271,8 @@ public class FigureVectorRenderingTests
         // Arrange
         using var workspace = new FigureWorkspace();
         workspace.WriteText("rich.svg", RichSvg);
-        var markdown = "# Title\n\n![Rich picture](rich.svg)\n\n" + Flow + "\n" + Sequence + "\n" + Chart;
+        workspace.WriteText("view.svg", FigureWorkspace.DesignViewSvg);
+        var markdown = "# Title\n\n![Rich picture](rich.svg)\n\n![Design view](view.svg)\n\n" + Flow + "\n" + Sequence + "\n" + Chart;
         var options = new CompileOptions { CompressStreams = false, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), Title = "Test", PdfA = level };
 
         // Act
@@ -337,6 +366,7 @@ public class FigureVectorRenderingTests
     [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
+    [InlineData("<path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#nope)\"/>", "marker 'nope'")]
     public void PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038(string body, string expected)
     {
         // Arrange
