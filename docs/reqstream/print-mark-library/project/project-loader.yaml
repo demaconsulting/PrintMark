@@ -420,7 +420,6 @@ sections:
                   problems that were found.
                 tests:
                   - ProjectLoader_Load_UnusableProjectFiles_ReportErrors
-                  - ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource
 
               - id: PrintMark-ProjectLoader-OutputNameThemeConstants
                 title: >-
