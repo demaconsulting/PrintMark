@@ -186,8 +186,13 @@ The sources are compiled as one document in the order of the list, and each sour
 that take a stream or return bytes write no file. They read a file only through the scope in `CompileOptions.ImageScope`
 (the pictures that the Markdown names, and the fonts and images that the `Themes` name), so they need no scope for text
 and diagrams: with `ImageScope` left at its default of none they access no file at all, and a figure whose picture is a
-file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are drawn. To read the
-pictures beside your Markdown files, set the option to your scope:
+file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are still drawn, as
+pixels, with the note `PM0038`. A diagram is written as vector graphics (paths and real text) only through a scope that
+does not confine file access, such as `Scope.Trusted`, because CanvasNet needs a private temporary folder to write its
+SVG: the library creates the folder inside the call, lets CanvasNet work only there, and deletes it. With no scope, or
+with a scope that confines file access (the `within` and `block` link modes), the library creates no folder and draws
+the diagram as pixels. An SVG file is a vector graphic through any scope, because it is read through the scope. To read
+the pictures beside your Markdown files, set the option to your scope:
 
 ```csharp
 using System.IO;

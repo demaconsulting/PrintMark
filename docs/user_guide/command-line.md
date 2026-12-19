@@ -160,9 +160,10 @@ nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, R
 | `--results <file>` | Writes the self-test results as `.trx` (TRX) or `.xml` (JUnit); `--result` also works |
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
-`--file-access` and `--allow-root` are described in *Paths and File Access*. The order of the actions is fixed:
-`--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the tool
-prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
+`--file-access` and `--allow-root` are described in *Paths and File Access*; they also decide whether diagrams are drawn
+as vector graphics (with `follow`) or as pixels (with `within`, `block`, or `--allow-root`). The order of the actions is
+fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the
+tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 
 ## Messages and Diagnostics
 

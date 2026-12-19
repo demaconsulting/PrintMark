@@ -66,6 +66,7 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0035` | Warning | A symbol that the fonts lack was replaced by a look-alike |
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
+| `PM0038` | Info | A diagram or SVG picture is drawn as pixels, not as vector graphics; the message says why |
 
 ## What to Do
 
@@ -170,6 +171,14 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
   PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite.
 - `PM0026` means that the source of a diagram has an error. The source is shown as a code block. As a note it carries a
   message of the renderer that did not stop the drawing.
+- `PM0038` is a note, not a warning, and never fails a strict build. It means that a diagram or an SVG picture is
+  drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a gradient, a pattern, a
+  mask, a clip path, a filter, an embedded image, or a style sheet, it has text in a character that the bundled fonts
+  lack, it has more than 200,000 drawing operations, or it is a diagram that was compiled with no file scope or with a
+  scope that confines file access. The picture is complete and has the same size and place. If you want vector
+  graphics, change the picture (remove the feature that the message names); for a diagram, let the tool follow links
+  (the default) or give the library a scope that does not confine file access. See *Vector Graphics or Pixels* in
+  *Writing Markdown*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out.
 - `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,

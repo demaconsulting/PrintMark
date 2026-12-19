@@ -113,5 +113,12 @@ the same file as an input file, the project file, or a theme file, also through 
 file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
 
+The one file that the tool makes for itself is a private temporary folder for each diagram (Mermaid, PlantUML, or
+Vega-Lite): PrintMark writes diagrams into the PDF file as vector graphics, and CanvasNet needs the folder to write the
+SVG of a diagram. The folder is made and deleted inside the compile, and CanvasNet is allowed to read nothing outside
+it. Because this is file access that a confined run did not ask for, it happens only with `--file-access follow` (the
+default). With `within`, `block`, or `--allow-root` no folder is made, and diagrams are drawn as pixels, with the note
+`PM0038` that says so. SVG files are read through the rules above, so they are vector graphics in every mode.
+
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
 are made with the `Scope` that you pass in, see *Library Usage*.
