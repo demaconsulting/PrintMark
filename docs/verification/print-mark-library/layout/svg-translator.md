@@ -101,6 +101,14 @@ the refusal at and beyond each limit; they do not measure time or memory, and no
   `color` is painted with that (the keyword is inherited, not the color), `color="currentColor"` keeps the inherited
   color, the opacity of the color is carried, and no `color` at all gives black.
 
+**Keyword properties** (`PrintMark-SvgTranslator-KeywordProperties`):
+
+- `SvgTranslator_TryTranslate_FillRule_InvalidValueIsIgnoredAndTheInheritedRuleKept`: an invalid `fill-rule` (as an
+  attribute, in a `style` attribute, empty, or on a nested group) keeps the even-odd rule of the parent, a valid value
+  in any case replaces it, and an invalid value without a parent rule leaves nonzero.
+- `SvgTranslator_TryTranslate_KeywordProperties_InvalidValueIsIgnoredAndTheInheritedValueKept`: an invalid
+  `text-anchor`, `font-style`, and `visibility` keep the centered, italic, and hidden state of the parent.
+
 **Importance** (`PrintMark-SvgTranslator-Importance`):
 `SvgTranslator_TryTranslate_Style_Important_WinsOverLaterDeclarations` (an important declaration wins before and after a
 later one, with white space and any letter case in the marker, over the presentation attribute, the last of two
@@ -198,8 +206,14 @@ that names the feature), `SvgTranslator_TryTranslate_RootThatCannotBePlaced_Reas
 operations and a polygon twelve, tested at the limit and one under it),
 `SvgTranslator_TryTranslate_HugePolyline_ReasonNoDrawing` (a quarter of a million points, which used to cost one
 operation, is refused with the default limit), `SvgTranslator_TryTranslate_DashListTooLong_ReasonNoDrawing` (a dash list
-of 300 entries), `SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the depth), and
-`SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing` and
+of 300 entries), `SvgTranslator_TryTranslate_ViewBoxWithMoreThanFourNumbers_ReasonNoDrawing` (a `viewBox` of five and of
+two million numbers, on the root and on a marker, is refused because of the count),
+`SvgTranslator_TryTranslate_TransformWithTooManyArguments_ReasonNoDrawing` (one more than each transform function takes,
+and two million, is refused), `SvgTranslator_TryTranslate_UnknownTransformFunctionWithMillionsOfArguments_NotUnderstood`
+(an unknown function is refused before its arguments are read),
+`SvgTranslator_TryTranslate_ListsOfTheLargestValidLength_AreRead` (a `matrix` of six numbers, a `rotate` of three, and a
+`viewBox` of four, with mixed separators, are still read), `SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the
+depth), and `SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing` and
 `SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing` (the number of markers and filters).
 
 **Malformed input** (`PrintMark-SvgTranslator-MalformedInput`):

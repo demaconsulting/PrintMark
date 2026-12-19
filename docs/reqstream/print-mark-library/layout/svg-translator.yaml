@@ -113,6 +113,20 @@ sections:
                   - SvgTranslator_TryTranslate_Style_Important_WinsOverLaterDeclarations
                   - SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing
 
+              - id: PrintMark-SvgTranslator-KeywordProperties
+                title: >-
+                  The SvgTranslator shall ignore a value of an inherited keyword property (the fill rule, the font
+                  style, the text anchor, and the visibility) that is not one of its keywords, so that the element
+                  keeps the value that it inherits from its parent, and shall match the keywords without regard to
+                  case.
+                justification: |
+                  CSS ignores an invalid declaration, so an element with a mistaken value is drawn like its parent; reading
+                  the mistake as the initial value would fill a shape of an even-odd group with the other rule, and
+                  silently show what a browser does not.
+                tests:
+                  - SvgTranslator_TryTranslate_FillRule_InvalidValueIsIgnoredAndTheInheritedRuleKept
+                  - SvgTranslator_TryTranslate_KeywordProperties_InvalidValueIsIgnoredAndTheInheritedValueKept
+
               - id: PrintMark-SvgTranslator-FontWeight
                 title: >-
                   The SvgTranslator shall work out a relative font weight (bolder or lighter) from the weight of the
@@ -240,17 +254,23 @@ sections:
                   The SvgTranslator shall give no drawing, and a reason, for an SVG picture that has more drawing
                   operations than the limit that the caller sets (counting every segment of a path, polyline, or
                   polygon, and an arc by the curves that it becomes), that nests deeper than a fixed depth, that
-                  defines more markers and filters than a fixed number, or whose dash list has more entries than a
-                  fixed number.
+                  defines more markers and filters than a fixed number, whose dash list has more entries than a
+                  fixed number, or that has a list of numbers (a viewBox, the arguments of a transform function) with
+                  more numbers than its syntax allows.
                 justification: |
                   A picture of enormous complexity, whether by mistake or on purpose, would take unbounded time and
                   memory and make an enormous page; the caller draws such a picture as pixels, whose cost does not grow
-                  with the complexity.
+                  with the complexity. A list of millions of numbers in one attribute is such a picture even when it is
+                  one operation.
                 tests:
                   - SvgTranslator_TryTranslate_TooManyOperations_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_PolylineAndPolygon_EverySegmentCountsAgainstTheLimit
                   - SvgTranslator_TryTranslate_HugePolyline_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_DashListTooLong_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_ViewBoxWithMoreThanFourNumbers_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_TransformWithTooManyArguments_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_UnknownTransformFunctionWithMillionsOfArguments_NotUnderstood
+                  - SvgTranslator_TryTranslate_ListsOfTheLargestValidLength_AreRead
                   - SvgTranslator_TryTranslate_ManyArcs_CountedByTheirCurves
                   - SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing

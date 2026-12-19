@@ -127,15 +127,20 @@ reported by `PM0038`.
 
 ##### The cascade that is read
 
-The translator applies what a browser does with the attributes it supports, and nothing in between. A declaration of
-the `style` attribute wins over the presentation attribute of the same name; within the `style` attribute the last
+The translator applies what a browser does with the attributes it supports, and nothing in between. A declaration of the
+`style` attribute wins over the presentation attribute of the same name; within the `style` attribute the last
 declaration wins unless an earlier one is marked `!important` (an important declaration wins over every other one of the
 attribute, and the last of the important ones wins among them). `currentColor` as a fill or a stroke is inherited as the
 keyword and resolved with the `color` property of the element that is painted (the rule of CSS Color 4, which CanvasNet
 and browsers follow), so a child that sets its own `color` is painted with that. All 148 color names of CSS are known
 (the table was checked against the colors that CanvasNet draws for every name). A root that is not displayed
 (`display="none"`) draws nothing at all, as the SVG definition says; it is still read for a style sheet, which could
-display it, and a hidden root with `visibility` follows the inheritance of that property (a child can be visible).
+display it, and a hidden root with `visibility` follows the inheritance of that property (a child can be visible). A
+property whose value is one of a few keywords (`fill-rule`, `font-style`, `text-anchor`, `visibility`, `xml:space`) is
+inherited, and a value that is not one of its keywords is invalid and ignored, as CSS says, so the element keeps the
+value that it inherits (`<g fill-rule="evenodd"><path fill-rule="invalid"/></g>` is filled with the even-odd rule);
+keywords are matched without regard to case. Properties whose invalid value would change the drawing in a way that
+cannot be kept (a line cap or join, a color, a length, a font size or weight) are not ignored: they refuse the picture.
 
 ##### Operation budget
 
@@ -237,8 +242,12 @@ precision on the way, so an arc far from the origin keeps its end point; the tes
 those of the arc converter of CanvasNet's geometry namespace, which the pixel drawing uses, so the vector arc is the
 pixel arc. Malformed data is a reason, not a guess. Transforms are 2 by 3 matrices multiplied in a fixed order; a stroke
 width is scaled with the transform, and a stroke under a transform that does not scale evenly is refused. A list of
-numbers (the points of a polyline, a dash list) is read one number at a time, so that a limit is met before a long list
-is held in memory.
+numbers (the points of a polyline, a dash list, a `viewBox`, the arguments of a transform function) is read one number
+at a time from the text itself (no copy of the list and no copy of a number), against a limit that its syntax states
+(four for a `viewBox`, at most six for a transform function, by function: `matrix` 6, `rotate` 3, `translate` and
+`scale` 2, `skewX` and `skewY` 1; 128 for a dash list), so that a limit is met before a long list is held in memory. The
+helper has no default for the limit and refuses a limit above 128, so a caller cannot ask for an unbounded list; a
+function that is not known is refused before its arguments are read.
 
 ##### Text (`SvgTranslator.Text.cs`)
 
