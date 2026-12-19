@@ -17,8 +17,10 @@ sections:
               - id: PrintMark-VectorPainter-Placement
                 title: >-
                   The VectorPainter shall draw a drawing as the paths and text of the page content (and not as an
-                  image), scaled to fill the box that layout gave it and turned upright, so that its top-left corner is
-                  the top-left corner of the box, and shall refuse a missing page content or drawing.
+                  image), scaled to fill the box that layout gave it and turned upright, so that every coordinate of the
+                  drawing lands at the same fraction of the box as in the drawing, its top-left corner is the top-left
+                  corner of the box, and text starts at its place and runs in its direction without being mirrored, and
+                  shall refuse a missing page content or drawing.
                 justification: |
                   A drawing that is scaled or turned wrongly would be mirrored, misplaced, or the wrong size on the
                   page, and an image object would take away the sharpness and the searchable text that a vector drawing
@@ -27,6 +29,8 @@ sections:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
                   - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
+                  - VectorPainter_Draw_Box_EveryCoordinateLandsAtTheScaledPlaceInThePage
+                  - VectorPainter_Draw_Text_FirstGlyphAtTheTransformedPointAndBaselineInTheTransformedDirection
                   - VectorPainter_Draw_Drawing_NoImageOperators
                   - VectorPainter_Draw_NullArguments_Throw
 
@@ -47,11 +51,12 @@ sections:
                 title: >-
                   The VectorPainter shall draw each path of a drawing with its lines and curves in order and with the
                   fill, stroke, fill rule, color, line width, cap, join, miter limit, and dash pattern that the drawing
-                  states (and a solid line after a dashed one without a dash), writing a setting again only when it
-                  changes, and shall draw nothing for a path of a single point.
+                  states, so that the settings of one path never change the look of another (a solid line after a dashed
+                  one has no dash), and shall draw nothing for a path of a single point.
                 justification: |
                   The paths are the diagram. Each must be painted the way the drawing says, and a setting that leaked
-                  from one path to the next would change its look; writing only changes keeps the file small.
+                  from one path to the next would change its look. How the painter avoids writing a setting again is a
+                  design decision (see the design of the unit), not a behavior that a user of the file can see.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
@@ -75,19 +80,23 @@ sections:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
                   - VectorPainter_Draw_Text_FontSizeMatrixAndText
+                  - VectorPainter_Draw_Text_FirstGlyphAtTheTransformedPointAndBaselineInTheTransformedDirection
 
               - id: PrintMark-VectorPainter-Alpha
                 title: >-
-                  The VectorPainter shall draw a translucent fill, stroke, or run of text with the opacity that the
-                  drawing states, applied to that one item only and shared between items that state the same opacity,
-                  so that nothing after it is translucent.
+                  The VectorPainter shall draw a translucent fill, stroke, or run of text with exactly the opacity that
+                  the drawing states for it (the fill opacity for the fill and the text, the stroke opacity for the
+                  stroke), applied to that one item only, so that nothing after it is translucent.
                 justification: |
                   Translucent areas show what is behind them (the overlap of boxes in a diagram); an opacity that stayed
-                  on would make the rest of the picture and the page after it faint.
+                  on, or a fill opacity that was applied to the stroke, would change the picture and make the rest of
+                  it and the page after it faint. That equal opacities share one resource of the file is a design
+                  decision (see the design of the unit), not a behavior that a user of the file can see.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
                   - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
+                  - VectorPainter_Draw_Opacity_ValuesAreExactForFillStrokeBothAndTextAndDoNotLeak
                   - VectorPainter_Draw_Opacity_ColorSetAgainAfterTheRestore
                   - VectorPainter_Draw_Text_TranslucentInsideSavedState
 

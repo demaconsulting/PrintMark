@@ -60,6 +60,8 @@ sections:
                 tests:
                   - PdfRenderer_Render_EmptyPageAndEmbeddedFont_AreValid
                   - PdfRenderer_Render_EmbeddedFonts_AreSubsetsWithGlyphsForEveryDrawnCharacter
+                  - PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing
+                  - PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs
 
               - id: PrintMark-PdfRenderer-Justification
                 title: >-
@@ -287,6 +289,7 @@ sections:
                   PDF/A must not cost the accessibility of the file, and a claim that the checker rejects is worthless.
                 tests:
                   - PdfRenderer_Render_PdfALevel_IsIdentifiedNextToPdfUa
+                  - PdfRenderer_Render_FigureVector_PdfA_NoFindings
 
               - id: PrintMark-PdfRenderer-PdfASignatureFields
                 title: >-
@@ -399,8 +402,12 @@ sections:
                 tests:
                   - PdfRenderer_Render_FigureDrawings_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
                   - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
+                  - PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement
                   - PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure
+                  - PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure
                   - PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts
+                  - PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing
+                  - PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs
 
               - id: PrintMark-PdfRenderer-EmptyCells
                 title: >-

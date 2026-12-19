@@ -5,12 +5,13 @@ This document describes the unit-level verification strategy for the `Compiler` 
 ### Verification Approach
 
 The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
-`PrintMarkCompilerProjectTests.cs`, and `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
-files of unique content in a folder outside the folder of the scope) that use the public API (`PrintMarkCompiler`,
-`CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`,
-`ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files back with PdfKit
-(page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and the embedded
-files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
+`PrintMarkCompilerProjectTests.cs`, `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
+files of unique content in a folder outside the folder of the scope), and `PrintMarkCompilerVectorScopeTests.cs`
+(whether a diagram is a vector drawing or pixels for each kind of scope, by every way that compiles) that use the public
+API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`,
+`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files
+back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and
+the embedded files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
 (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that the build copies next to the
 tests, and the project file of the library, which the test project copies as a `Content` link, as the source of the
 library description. The stages behind the compiler (parser, theme, layout, renderer) are documented dependencies and
@@ -211,6 +212,22 @@ others, or a diagnostic out of the order of the stages is a failure.
   file, and a PlantUML diagram whose included file, is a real, readable file outside the folder (by absolute path or
   `..`), written in the Markdown, is reported once as `PM0026` and shows nothing of the file (no unique text, no pixel
   of its color), with no scope, with a scope that confines file access, and with a trusted scope.
+- `PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload` (`PrintMark-Compiler-VectorScope`
+  and `PrintMark-Compiler-PictureFilesNoScope`, in `PrintMarkCompilerVectorScopeTests.cs`): a Mermaid diagram compiled
+  by the byte overload and by the stream overload with no image scope is an image object in the file, with the same
+  bytes from both overloads and one `Info` note `PM0038` that says that there is no file scope and no warning or error,
+  so the diagram was drawn by the route that needs no file.
+- `PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay` (same file): with a
+  scope that confines file access (the link mode within, one root) the diagram is one image object and the note `PM0038`
+  says that the scope confines file access, by the overload that writes through the scope, the byte overload, the stream
+  overload, and a loaded project, and an SVG file of the same folder is drawn as paths and text in all four; the folder
+  holds only the two files that the test wrote.
+- `PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay` (same file): with a trusted scope the
+  same four ways draw the diagram with no image object, with its labels as text, with no diagnostic, and the byte
+  overload and the stream overload give the same bytes; the folder holds only the Markdown file (the private temporary
+  folder of the export is not in the folder of the scope).
+- `PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough` (same file, with a confining and a trusted
+  scope): an SVG file read through the scope is paths and text with no image object and no diagnostic by every way.
 - `PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError`: the same diagrams with their data inline
   compile with no error by each of those scopes, so that the report above is the file access.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the

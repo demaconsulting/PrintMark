@@ -539,7 +539,6 @@ sections:
         tests:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
-          - PdfRenderer_Render_FigureVector_SameInput_SameBytesAcrossScratchFolders
 
       - id: PrintMark-Lib-Metadata
         title: >-
@@ -1210,14 +1209,6 @@ sections:
           - PrintMarkLibrary_VectorPictures_DiagramsAndSvgFile_ArePathsAndTextWithAlternativeText
           - PrintMarkLibrary_VectorPictures_PdfA3StrictProject_ReportsNoFinding
           - PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes
-          - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
-          - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
-          - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
-          - PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText
-          - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
-          - PdfRenderer_Render_FigureVector_PdfA_NoFindings
-          - PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing
-          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
 
       - id: PrintMark-Lib-VectorFallback
         title: >-
@@ -1240,12 +1231,6 @@ sections:
           - PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038
           - PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector
           - PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail
-          - PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038
-          - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
-          - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
-          - PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038
-          - PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced
-          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
 
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-

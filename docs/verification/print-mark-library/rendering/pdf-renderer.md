@@ -121,10 +121,20 @@ failure.
   box of its area, a drawing without an element is drawn as an artifact, neither writes an image object or a `Do`
   operator, and the file has no finding.
 - `PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings`,
-  `PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure`, and
+  `PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement`,
+  `PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure`,
+  `PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure`, and
   `PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts` (same file, compiled from Markdown): the figure with its
-  alternative text and caption, the decoration as an artifact with no figure, and the text of a drawing in embedded
-  fonts only.
+  alternative text and caption, every glyph of the drawing in the marked content of its figure element (or an artifact
+  of the layout type for a decoration) and none untagged, the decoration as an artifact with no figure, and the text of
+  a drawing in embedded fonts only.
+- `PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing` and
+  `PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs` (same file): the glyphs
+  of the embedded font program, read back from its glyph location table, are exactly the glyphs that the pages draw with
+  that font, for the text of a drawing alone and for a drawing mixed with ordinary text (one program for the face).
+- `PdfRenderer_Render_FigureVector_PdfA_NoFindings` (same file, for PDF/A-3a, 3u, and 3b): a document with vector
+  figures and translucent fills and strokes is free of findings of the PDF/A and the accessibility checkers and carries
+  the identification of the level.
 - `PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure`: an empty cell is a `TD` element beside the cell with text.
 - `PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling`,
   `PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure`, and

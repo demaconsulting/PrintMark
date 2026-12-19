@@ -76,15 +76,16 @@ sections:
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
                   The ImageLibrary shall draw a diagram as a vector drawing only when the file scope that it was given
-                  does not confine file access (the diagram is then exported in a private temporary folder, which it
-                  removes, with CanvasNet confined to that folder), shall touch no file for a diagram when it has no
-                  file scope or a scope that confines file access, and shall report a diagram with a mistake with the
-                  same message whichever way it is drawn, without the name of the temporary folder.
+                  does not confine file access, shall touch no file for a diagram when it has no file scope or a scope
+                  that confines file access (it draws the diagram as pixels instead, and says why), and shall report a
+                  diagram with a mistake with the same message whichever way it is drawn, without the name of any
+                  temporary folder.
                 justification: |
                   A caller that compiles untrusted trees or that promised to touch no file must be able to rely on
-                  that promise: the temporary folder is the one file access that the library makes for itself, so it is
-                  used only where the caller's scope allows it, and the diagram is drawn as pixels, which needs no file,
-                  everywhere else. A random folder name in a message would make the output differ from run to run.
+                  that promise: exporting a diagram as vectors is the one file access that the library makes for itself
+                  (a private temporary folder, see the design of the unit), so it is used only where the caller's scope
+                  allows it, and the diagram is drawn as pixels, which needs no file, everywhere else. A random folder
+                  name in a message would make the output differ from run to run.
                 children:
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
                 tests:

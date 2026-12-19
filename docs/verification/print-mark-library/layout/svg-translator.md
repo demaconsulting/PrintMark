@@ -31,8 +31,11 @@ in the library assembly.
 All scenarios below pass on every target framework. A shape, path, or text at another place or size than the SVG
 defines, a color, opacity, or line setting that differs from the SVG, text that is not text (or in another face than the
 font family, weight, and style choose), a drawing for a picture that uses a feature that the unit cannot draw exactly, a
-reason that does not name the feature, a picture that is drawn in part, an exception for any content, an unbounded time
-or memory for a hostile picture, or two different drawings for equal text is a failure.
+reason that does not name the feature, a picture that is drawn in part, an exception for any content, a picture that
+exceeds a documented limit (the size of the text, the number of drawing operations, the depth, the number of markers and
+filters, or the entries of a dash list) and is drawn, or is refused without a reason, or two different drawings for
+equal text is a failure. The unit bounds its work by those limits (a refusal when one is passed), and the tests prove
+the refusal at and beyond each limit; they do not measure time or memory, and no scenario claims a threshold for either.
 
 #### Test Scenarios
 
@@ -145,8 +148,11 @@ SVG definition says and as CanvasNet draws it; the scenario was checked against 
 `SvgTranslator_TryTranslate_Marker_Orient_StartAndEndDirections`,
 `SvgTranslator_TryTranslate_MarkerMid_OnAnArc_NotAtTheJointsOfItsCurves`,
 `SvgTranslator_TryTranslate_MarkerMid_PathWithMoveCurveAndClose_OneMarkerPerVertex`,
-`SvgTranslator_TryTranslate_MarkerEnd_OnACurve_FollowsTheFinalTangent`, and
-`SvgTranslator_TryTranslate_MarkerEnd_ControlPointOnTheEnd_UsesThePreviousDistinctPoint`); size, units, view box, and
+`SvgTranslator_TryTranslate_MarkerEnd_OnACurve_FollowsTheFinalTangent`,
+`SvgTranslator_TryTranslate_MarkerEnd_ControlPointOnTheEnd_UsesThePreviousDistinctPoint`, and
+`SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown` (a polyline of 40,000 vertices on
+one point gets all 39,998 middle markers; the scenario shows that every vertex is placed, and measures no time)); size,
+units, view box, and
 overflow (`SvgTranslator_TryTranslate_Marker_Units_ScaleByStrokeWidthOrNot`,
 `SvgTranslator_TryTranslate_Marker_ViewBox_ContentScaledIntoTheBox`,
 `SvgTranslator_TryTranslate_Marker_ViewBoxOfAnotherShape_CenteredAndWholeContentVisible`, and
@@ -196,19 +202,27 @@ of 300 entries), `SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the d
 `SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing` and
 `SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing` (the number of markers and filters).
 
-**Robustness** (`PrintMark-SvgTranslator-Robustness`):
+**Malformed input** (`PrintMark-SvgTranslator-MalformedInput`):
+`SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing` (text that is not well-formed, empty text, text one
+character over the size limit, and a picture with no size each give no drawing and a reason).
+
+**Document type** (`PrintMark-SvgTranslator-DocumentType`):
 `SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded` (a document type declaration with an entity
-is refused and nothing is expanded), `SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing`,
+is refused with a reason and nothing is expanded).
+
+**Number range** (`PrintMark-SvgTranslator-NumberRange`):
 `SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing`,
 `SvgTranslator_TryTranslate_DerivedNumbersOutOfRange_ReasonNoDrawing` (seven cases of numbers that are finite as written
 and become infinite or too large after the transforms: a dash that a scale makes infinite or too large, a dash offset, a
 miter limit, the factors of a text matrix from one scale, from two nested scales, and from an extreme view box, with the
 origin of the text at zero) and `SvgTranslator_TryTranslate_Marker_ContentScaledOutOfRange_ReasonNoDrawing` (the same
-for the text and the dashes of a marker that a huge stroke width scales),
-`SvgTranslator_TryTranslate_GarbageValues_NeverThrow` (a parameterized scenario over values that no check anticipates:
-no exception), `SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown` (a polyline of
-tens of thousands of vertices on one point is placed in a single pass), and
-`SvgTranslator_TryTranslate_NullArguments_Throw`.
+for the text and the dashes of a marker that a huge stroke width scales).
+
+**Never throws** (`PrintMark-SvgTranslator-NeverThrows`): `SvgTranslator_TryTranslate_GarbageValues_NeverThrow` (a
+parameterized scenario over values that no check anticipates: no exception).
+
+**Arguments** (`PrintMark-SvgTranslator-Arguments`): `SvgTranslator_TryTranslate_NullArguments_Throw` (a missing
+argument is an argument exception).
 
 **Determinism** (`PrintMark-SvgTranslator-Determinism`): `SvgTranslator_TryTranslate_SameInput_SameDrawing` and
 `SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings`: translating the same text twice gives equal drawings

@@ -183,6 +183,7 @@ sections:
                   - SvgTranslator_TryTranslate_Marker_Orient_StartAndEndDirections
                   - SvgTranslator_TryTranslate_MarkerMid_OnAnArc_NotAtTheJointsOfItsCurves
                   - SvgTranslator_TryTranslate_MarkerMid_PathWithMoveCurveAndClose_OneMarkerPerVertex
+                  - SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown
                   - SvgTranslator_TryTranslate_MarkerEnd_OnACurve_FollowsTheFinalTangent
                   - SvgTranslator_TryTranslate_MarkerEnd_ControlPointOnTheEnd_UsesThePreviousDistinctPoint
                   - SvgTranslator_TryTranslate_Marker_DefinedLaterOutsideDefsAndDuplicated_FirstOneUsedAndNeverDrawnItself
@@ -255,25 +256,57 @@ sections:
                   - SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing
 
-              - id: PrintMark-SvgTranslator-Robustness
+              - id: PrintMark-SvgTranslator-MalformedInput
                 title: >-
                   The SvgTranslator shall give no drawing, and a reason, for text that is not well-formed XML, is empty,
-                  or is too large, for a document type declaration (without expanding or fetching anything), and for
-                  numbers that are huge or not finite, or that become so by the transforms of the picture (a length of a
-                  dash, a miter limit, a factor that places text), and shall never throw for the content of a picture,
-                  however hostile, nor take time that grows faster than the size of the picture.
+                  or is larger than the fixed size limit.
                 justification: |
-                  SVG comes from authors and tools that the person who runs the compilation may not trust; a hostile
-                  file must end in a picture that is drawn another way, and must not crash the compilation, read a file
-                  or an address, or exhaust the time or memory of the machine.
+                  SVG comes from authors and tools that the person who runs the compilation may not trust; text that is
+                  not a document, or that is too large to read, must end in a picture that is drawn another way and not
+                  in a guess at what it meant.
+                tests:
+                  - SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-DocumentType
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for an SVG text that has a document type
+                  declaration, without expanding an entity or fetching anything that the declaration names.
+                justification: |
+                  A document type declaration can expand entities into text of exponential size or name an external
+                  file or address; refusing it without processing it keeps a hostile file from reading anything or
+                  exhausting the memory of the machine.
                 tests:
                   - SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded
-                  - SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-NumberRange
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for a picture with a number that is huge or not
+                  finite, or that becomes so by the transforms of the picture (a length of a dash, a dash offset, a
+                  miter limit, or a factor that places text).
+                justification: |
+                  A number that cannot be written into a PDF file, or that overflows when it is scaled, would corrupt
+                  the page or be drawn as a different shape; the picture is drawn another way instead.
+                tests:
                   - SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_DerivedNumbersOutOfRange_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_ContentScaledOutOfRange_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-NeverThrows
+                title: >-
+                  The SvgTranslator shall not throw an exception for the content of a picture, however hostile; a
+                  picture that it cannot draw ends in no drawing and a reason.
+                justification: |
+                  A hostile file must not crash the compilation: an exception from the translator would stop a document
+                  that can still be produced with the picture drawn another way.
+                tests:
                   - SvgTranslator_TryTranslate_GarbageValues_NeverThrow
-                  - SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown
+
+              - id: PrintMark-SvgTranslator-Arguments
+                title: >-
+                  The SvgTranslator shall refuse a missing argument with an argument exception.
+                justification: |
+                  A missing argument is a mistake of the caller, not of the picture, and is reported where it is made.
+                tests:
                   - SvgTranslator_TryTranslate_NullArguments_Throw
 
               - id: PrintMark-SvgTranslator-Determinism

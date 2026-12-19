@@ -67,12 +67,15 @@ words:
   - LASTEXITCODE
   - layouter
   - lintmark
+  - loca
   - Markdig
+  - maxp
   - mindmap
   - natbib
   - ncipollo
   - nestings
   - netstandard
+  - notdef
   - numberlines
   - pdfa
   - pdfaid

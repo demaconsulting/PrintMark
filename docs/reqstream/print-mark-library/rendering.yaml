@@ -207,6 +207,7 @@ sections:
               without changing what the file says.
             tests:
               - RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes
+              - PdfRenderer_Render_FigureVector_SameInput_SameBytesAcrossScratchFolders
             children:
               - PrintMark-PdfRenderer-Deterministic
               - PrintMark-VectorPainter-Deterministic
@@ -390,8 +391,13 @@ sections:
               - PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText
               - PdfRenderer_Render_FigureVector_DesignView_MarkersAndLabelBackground_NoFallbackNote
               - PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts
+              - PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing
+              - PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs
               - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings
+              - PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement
               - PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure
+              - PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure
+              - PdfRenderer_Render_FigureVector_SvgFile_OpacityValuesAreThoseOfTheSvgAndDoNotLeak
               - PdfRenderer_Render_FigureVector_PdfA_NoFindings
             children:
               - PrintMark-PdfRenderer-FigureDrawings

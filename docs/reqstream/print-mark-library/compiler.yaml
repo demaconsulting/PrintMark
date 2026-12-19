@@ -165,11 +165,12 @@ sections:
           - id: PrintMark-Compiler-FileScope
             title: >-
               The Compiler shall read a Markdown file and write a PDF file only through a file scope that the caller
-              supplies and owns (a null scope is rejected), and use no other way to touch a file.
+              supplies and owns (a null scope is rejected), and use no other way to touch a file (the one exception is
+              the private temporary folder of a diagram, see PrintMark-Compiler-VectorScope).
             justification: |
               The caller, not the library, knows whether the Markdown tree is trusted. Taking the scope from the caller
               puts every file under the caller's policy, and a banned-API rule of the build keeps the library from
-              bypassing it.
+              bypassing it; the temporary folder of a diagram exists only where the caller's scope allows it.
             children:
               - PrintMark-Shared-FileScope-ScratchWorkspace
               - PrintMark-Shared-FileScope-ScratchFixtures
@@ -413,8 +414,10 @@ sections:
               the note tells the author why it is not a vector drawing. An SVG file is read through the scope already,
               so it needs nothing more.
             tests:
-              - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
-              - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
+              - PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay
+              - PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay
+              - PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough
 
           - id: PrintMark-Compiler-PictureFileAccess
             title: >-
@@ -681,7 +684,7 @@ sections:
               A compilation without a scope touches no file and must say why a picture is missing.
             tests:
               - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
-              - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
 
           - id: PrintMark-Compiler-PdfA
             title: >-
