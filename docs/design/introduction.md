@@ -83,6 +83,7 @@ document the library and the tool but never ship with them:
 - **SonarScanner** — SonarCloud analysis submission tool
 - **SysML2Tools** — architecture model lint and diagram rendering tool
 - **TextLint** — spell-checking tool
+- **veraPDF** — PDF/A and PDF/UA validation tool
 - **VersionMark** — tool-version documentation tool
 - **xUnit** — unit-testing framework
 - **YamlLint** — YAML lint and auto-fix tool

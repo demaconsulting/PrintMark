@@ -380,6 +380,13 @@ scenario is tested by `PrintMarkTool_PlainFiles_FrontMatter_IsReadWithAndWithout
 each run exits with code 0 without an error, and the file carries part 3 with the conformance letter A, B, U, B, and no
 identification for `none`. This scenario is tested by `PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel`.
 
+**VeraPdf_Samples_PdfA3a_Compliant**, **VeraPdf_Samples_PdfA3b_Compliant**, and **VeraPdf_Samples_PdfA3u_Compliant**:
+the eight sample documents are compiled with the packaged tool and `--pdfa a3a` (three samples), `--pdfa a3b` (two), and
+`--pdfa a3u` (three); veraPDF validates each file against the PDF/A-3 profile of its level and reports it as compliant
+with no failed rule. This scenario is tested by `VeraPdf_Samples_PdfA3a_Compliant`, `VeraPdf_Samples_PdfA3b_Compliant`,
+and `VeraPdf_Samples_PdfA3u_Compliant`, the FileAssert tests of the build that run before ReqStream (see the veraPDF
+verification document).
+
 **PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate` flag is combined with
 `--depth 3`; the combined output contains `###` (heading at depth 3) and the tool exits with code 0. This scenario is
 tested by `PrintMarkTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.

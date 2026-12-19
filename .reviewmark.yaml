@@ -1107,6 +1107,14 @@ reviews:
       - "docs/design/ots/tools/textlint.md"                         # OTS integration design
       - "docs/verification/ots/tools/textlint.md"                   # OTS verification
 
+  # OTS-VeraPDF Review (one per OTS item)
+  - id: OTS-VeraPDF
+    title: Review that veraPDF Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/verapdf.yaml"                     # OTS requirements
+      - "docs/design/ots/tools/verapdf.md"                          # OTS integration design
+      - "docs/verification/ots/tools/verapdf.md"                    # OTS verification
+
   # OTS-VersionMark Review (one per OTS item)
   - id: OTS-VersionMark
     title: Review that VersionMark Provides Required Functionality

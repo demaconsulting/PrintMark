@@ -22,7 +22,9 @@ PrintMark produced meaningful, correctly formed output for every document of the
 FileAssert is invoked as a `dotnet tool` (`dotnet fileassert`) from `.github/workflows/build.yaml` after each PrintMark
 compilation step (Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, User Guide, Requirements,
 and Trace Matrix documents) with the tag of the document group, and via `.fileassert.yaml` for its self-validation
-configuration. The build job asserts the SonarScanner analysis and the NuGet packages after packing; in the build-docs
+configuration. The build job asserts the SonarScanner analysis and the NuGet packages after packing; the
+pdfa-validation job asserts the veraPDF reports of the samples (tag `verapdf-samples`) and the validate-documents job
+those of the nine documents (tag `verapdf-documents`, after ReqStream); in the build-docs
 job the Requirements and Trace Matrix assertions run after ReqStream has generated the final documents, and all other
 document assertions run before ReqStream. It is a stateless CLI invocation — each run reads a
 configuration/target file, asserts, and exits with a pass/fail code (exit code 1 when an assertion fails); there is no

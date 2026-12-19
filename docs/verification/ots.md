@@ -47,6 +47,7 @@ its requirements to those tests.
 | SonarScanner | FileAssert assertion on the `report-task.txt` of the submitted analysis |
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |
 | TextLint | Self-validation CLI suite plus pipeline evidence via `lint.ps1 -All` |
+| veraPDF | FileAssert assertions on the veraPDF reports of the samples, with a negative control; the documents are a gate |
 | VersionMark | Self-validation CLI suite plus pipeline evidence via version data |
 | xUnit | Self-validation via discovery, execution, and TRX reporting of tests |
 | YamlLint | Self-validation CLI suite plus pipeline evidence via `lint.ps1 -All` |

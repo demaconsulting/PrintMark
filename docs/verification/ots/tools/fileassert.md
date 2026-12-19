@@ -22,11 +22,13 @@ requirement evidence.
 Second, FileAssert is used throughout the pipeline to validate the generated outputs. These assertions are integration
 evidence, and they run in two groups:
 
-- **Before ReqStream**: the SonarScanner analysis and the NuGet packages in the build job, and in the build-docs job the
-  Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, and User Guide documents. Their results
-  are in the TRX files that `reqstream --enforce` reads.
+- **Before ReqStream**: the SonarScanner analysis and the NuGet packages in the build job, the veraPDF reports of the
+  samples in the pdfa-validation job (they are also the evidence for the veraPDF requirements), and in the build-docs
+  job the Build Notes, Code Quality, Review Plan, Review Report, Design, Verification, and User Guide documents. Their
+  results are in the TRX files that `reqstream --enforce` reads.
 - **After ReqStream**: the Requirements and Trace Matrix documents, which ReqStream and PrintMark can only produce after
-  the report step. These assertions confirm the final outputs and run after the traceability gate.
+  the report step, and the veraPDF reports of the nine documents in the validate-documents job, which validates the
+  documents after build-docs. These assertions confirm the final outputs and run after the traceability gate.
 
 If FileAssert were non-functional, the assertion steps would fail or produce incorrect results, so a passing CI build is
 also transitive evidence that FileAssert asserted document content at each stage of the pipeline.

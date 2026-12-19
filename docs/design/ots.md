@@ -51,6 +51,7 @@ OTS items fall into two categories:
 | SonarScanner | Submits the static analysis and coverage of the build to SonarCloud |
 | SysML2Tools | Validates the SysML2 architecture model and renders its views to SVG |
 | TextLint | Spell-checks documentation, configuration, and source files |
+| veraPDF | Validates the PDF/A-3 and PDF/UA-1 output against the standards in CI |
 | VersionMark | Captures and publishes tool-version information |
 | xUnit | Discovers and executes unit and integration tests |
 | YamlLint | Lints and auto-fixes YAML files |

@@ -241,12 +241,16 @@ with an independent reader.
   (`PdfUaChecker`, the evidence named in the requirement) reports no finding and the library's own check adds no
   `PM0011` warning. The checker is a finder of common structural defects, so the scenario proves tagged structure that
   passes it, not conformance to the whole of PDF/UA.
-- `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
+- `VeraPdf_Samples_PdfUa1_Compliant` (`PrintMark-Lib-TaggedPdf`): A FileAssert test of the build that runs before
+  ReqStream. The eight sample documents compiled with the packaged tool are validated by veraPDF against the PDF/UA-1
+  profile, and each report is compliant with no failed rule (see the veraPDF verification document). This is evidence
+  for the sample documents and not a certification of other input.-
+  `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
   of the same input by separate compilers on the same runtime give identical bytes, with and without a date, with and
   without stream compression; no date is in the file unless one is given; a given date changes the bytes; and the
-  uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in
-  one test run: the suite runs on every target framework and each run proves identical bytes on its own runtime
-  (compressed bytes can differ between .NET 10 and .NET 11 and are not compared across runtimes).
+  uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in one
+  test run: the suite runs on every target framework and each run proves identical bytes on its own runtime (compressed
+  bytes can differ between .NET 10 and .NET 11 and are not compared across runtimes).
 - `PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock` (`PrintMark-Lib-Deterministic`): The one
   exception to "a date only when supplied": a PDF/A file compiled without a date records the fixed date 1970-01-01 and
   reports `PM0033` as an information, two compilations are identical (so no clock value is used), and a file without
@@ -928,6 +932,12 @@ reads the PDF file back.
   an error in strict mode) cannot be provoked through the public API of a conforming library, so that behavior is
   verified by the unit scenario `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict` of the requirement
   `PrintMark-Compiler-PdfACheck`.
+- `VeraPdf_Samples_PdfA3a_Compliant`, `VeraPdf_Samples_PdfA3b_Compliant`, and `VeraPdf_Samples_PdfA3u_Compliant`
+  (`PrintMark-Lib-PdfA`): FileAssert tests of the build that run before ReqStream. The sample documents compiled with
+  the packaged tool at the level a3a (three samples), a3b (two), and a3u (three) are validated by veraPDF against the
+  PDF/A-3 profile of their level, and each report is compliant with no failed rule. The library has no command line, so
+  the evidence is the output of the tool; it covers the sample documents and is not a certification of other input (see
+  the veraPDF verification document).
 - `PrintMarkLibrary_PdfA_WithSignatureFields_IsAnErrorAndWritesNoClaim` (`PrintMark-Lib-PdfASignatureFields`): A project
   with `pdfa: a3u` and a signatories part with signature fields does not compile successfully, reports `PM0032` as an
   error that names the rule, and the file carries no PDF/A identification.
