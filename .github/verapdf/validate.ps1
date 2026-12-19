@@ -17,8 +17,10 @@
     keeps the Markdown and spelling linters of the repository from checking the text of the rules).
 
     Only the veraPDF exit codes 0 (all files compliant) and 1 (at least one file is not compliant) mean that the
-    validation ran; any other exit code, and a missing, empty, or unparsable report, fails the script at once. All
-    files are validated before the script fails on a non-compliant one.
+    validation ran; any other exit code, and a missing, empty, unparsable, malformed, or contradictory report, fails
+    the script at once. A report is accepted only when it holds exactly one validation report for the requested
+    profile, with the verdict 'true' or 'false', numeric failed rule and failed check counts, and a verdict that
+    agrees with the exit code and the counts. All files are validated before the script fails on a non-compliant one.
 
 .PARAMETER Prepare
     Builds the printmark-verapdf image and prints the veraPDF version. No other parameter is needed.
@@ -43,7 +45,7 @@
 .PARAMETER ExpectNonCompliant
     Negative control: the files are expected to violate the profile. The script then succeeds when every file is
     reported as not compliant and fails when a file is reported as compliant. It still fails on an exit code other
-    than 0 or 1 and on a missing, empty, or unparsable report.
+    than 0 or 1 and on a missing, empty, unparsable, malformed, or contradictory report.
 
 .EXAMPLE
     pwsh .github/verapdf/validate.ps1 -Prepare
@@ -127,6 +129,14 @@ foreach ($pattern in $Path) {
 }
 $files = @($files | Sort-Object -Property FullName -Unique)
 
+# The profileName that veraPDF writes into the report of each profile.
+$expectedProfile = switch ($Flavor) {
+    '3a' { 'PDF/A-3a validation profile' }
+    '3b' { 'PDF/A-3b validation profile' }
+    '3u' { 'PDF/A-3u validation profile' }
+    'ua1' { 'PDF/UA-1 validation profile' }
+}
+
 New-Item -ItemType Directory -Force -Path $ReportDir | Out-Null
 $reportRoot = (Resolve-Path $ReportDir).Path
 
@@ -179,20 +189,59 @@ foreach ($file in $files) {
         Stop-Validation "The veraPDF report for $($file.Name) (profile $Flavor) is not valid XML: $($_.Exception.Message)"
     }
 
-    $validation = $xml.SelectSingleNode('//validationReport')
-    $details = $xml.SelectSingleNode('//validationReport/details')
+    # The report must hold exactly one validation result, with a well-formed verdict that matches the requested
+    # profile and the exit code of veraPDF; anything else is a malformed or contradictory report and always fails,
+    # also in the negative control, where a broken report must not pass as a non-compliant file.
+    $validations = @($xml.SelectNodes('//validationReport'))
+    if ($validations.Count -ne 1) {
+        Stop-Validation ("The veraPDF report for $($file.Name) (profile $Flavor) holds $($validations.Count) " +
+            'validation reports instead of one.')
+    }
+    $validation = $validations[0]
+    $details = $validation.SelectSingleNode('details')
     $batch = $xml.SelectSingleNode('//batchSummary')
-    if (-not $validation -or -not $details -or -not $batch) {
+    if (-not $details -or -not $batch) {
         Stop-Validation "The veraPDF report for $($file.Name) (profile $Flavor) lacks its validation result."
     }
     if ($batch.GetAttribute('failedToParse') -ne '0') {
         Stop-Validation "veraPDF could not parse $($file.Name) (profile $Flavor)."
     }
 
-    $compliant = $validation.GetAttribute('isCompliant') -eq 'true'
-    $failedRules = $details.GetAttribute('failedRules')
-    $failedChecks = $details.GetAttribute('failedChecks')
+    $verdictText = $validation.GetAttribute('isCompliant')
+    if ($verdictText -ne 'true' -and $verdictText -ne 'false') {
+        Stop-Validation ("The veraPDF report for $($file.Name) (profile $Flavor) has the verdict '$verdictText' " +
+            "instead of 'true' or 'false'.")
+    }
+    $compliant = $verdictText -eq 'true'
+
+    $counts = @{}
+    foreach ($name in 'failedRules', 'failedChecks') {
+        $value = 0
+        if (-not [int]::TryParse($details.GetAttribute($name), [System.Globalization.NumberStyles]::None,
+                [System.Globalization.CultureInfo]::InvariantCulture, [ref]$value)) {
+            Stop-Validation ("The veraPDF report for $($file.Name) (profile $Flavor) has the non-numeric " +
+                "$name '$($details.GetAttribute($name))'.")
+        }
+        $counts[$name] = $value
+    }
+    $failedRules = $counts['failedRules']
+    $failedChecks = $counts['failedChecks']
+
     $profile = $validation.GetAttribute('profileName')
+    if ($profile -ne $expectedProfile) {
+        Stop-Validation ("The veraPDF report for $($file.Name) is for the profile '$profile' instead of " +
+            "'$expectedProfile' (profile $Flavor).")
+    }
+
+    if ($compliant -and ($exitCode -ne 0 -or $failedRules -ne 0 -or $failedChecks -ne 0)) {
+        Stop-Validation ("The veraPDF report for $($file.Name) (profile $Flavor) contradicts itself: it is compliant " +
+            "with the exit code $exitCode, $failedRules failed rules, and $failedChecks failed checks.")
+    }
+    if (-not $compliant -and ($exitCode -ne 1 -or $failedRules -eq 0)) {
+        Stop-Validation ("The veraPDF report for $($file.Name) (profile $Flavor) contradicts itself: it is not " +
+            "compliant with the exit code $exitCode and $failedRules failed rules.")
+    }
+
     $verdict = if ($compliant) { 'PASS' } else { 'FAIL' }
     $line = "$verdict $Flavor $($file.Name) failedRules=$failedRules failedChecks=$failedChecks ($profile)"
     Write-Host $line

@@ -1175,6 +1175,30 @@ jobs:
         run: >
           dotnet tool restore
 
+      # The guard fails when the downloaded set of documents differs from the nine that the veraPDF validation and the
+      # exact counts of the verapdf-documents tests in .fileassert.yaml expect, and names the places to update; so a
+      # dropped or an extra document is reported by name before the validation instead of as a count mismatch after it.
+      - name: Check the set of documents
+        shell: bash
+        run: |
+          expected=$(printf '%s\n' \
+            "PrintMark Build Notes.pdf" \
+            "PrintMark Code Quality.pdf" \
+            "PrintMark Requirements.pdf" \
+            "PrintMark Review Plan.pdf" \
+            "PrintMark Review Report.pdf" \
+            "PrintMark Software Design.pdf" \
+            "PrintMark Trace Matrix.pdf" \
+            "PrintMark User Guide.pdf" \
+            "PrintMark Verification Design.pdf" | LC_ALL=C sort)
+          actual=$(ls -1 artifacts/documents | LC_ALL=C sort)
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::The documents artifact and the list of documents in this step differ; update this list" \
+              "and the counts of the verapdf-documents tests in .fileassert.yaml"
+            diff <(echo "$expected") <(echo "$actual") || true
+            exit 1
+          fi
+
       - name: Pull the pinned veraPDF image
         shell: pwsh
         run: ./.github/verapdf/validate.ps1 -Prepare

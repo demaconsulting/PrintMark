@@ -91,7 +91,8 @@ tools:
     regex: '(?i)demaconsulting\.sysml2tools\.tool\s+(?<version>\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?)'
 
   # veraPDF (PDF/A and PDF/UA validator, captured from the --version output of the pinned Docker image that the
-  # pdfa-validation job builds and tags as printmark-verapdf)
+  # pdfa-validation job builds and tags as printmark-verapdf; the capture and CI use Docker, and local Podman runs show
+  # the version with 'podman run --rm printmark-verapdf --version')
   verapdf:
     command: docker run --rm printmark-verapdf --version
     regex: '(?i)veraPDF (?<version>\d+\.\d+\.\d+)'

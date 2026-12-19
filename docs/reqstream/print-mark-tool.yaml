@@ -307,16 +307,12 @@ sections:
         justification: |
           Archives and regulators accept long-term documents in PDF/A, so the choice must be available to a build
           without editing the project. The three levels differ in what the file promises (appearance, Unicode text, a
-          tagged structure), so each is identified in its own way and each is checked. An independent validator accepts
-          the sample documents that the tool writes at each level; the evidence is the output of the tool itself.
+          tagged structure), so each is identified in its own way and each is checked.
         children:
           - PrintMark-Cli-PdfA
         tests:
           - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
           - PrintMarkTool_PdfALevel_Provided_IdentifiesTheLevel
-          - VeraPdf_Samples_PdfA3a_Compliant
-          - VeraPdf_Samples_PdfA3b_Compliant
-          - VeraPdf_Samples_PdfA3u_Compliant
 
       - id: PrintMark-Tool-PdfASignatureFields
         title: >-

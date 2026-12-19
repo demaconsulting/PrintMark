@@ -183,7 +183,9 @@ pwsh ./build.ps1 -Changed
 The build validates the PDF/A-3 and PDF/UA-1 output of the sample documents and of the documents of the project with
 the independent validator [veraPDF][verapdf], which runs as a Docker image that is pinned by version and digest in
 `.github/verapdf/Dockerfile`. To run the same validation on your machine, install Docker or Podman and PowerShell 7,
-then build the image and validate a compiled sample:
+then build the image and validate a compiled sample (the CI jobs and the VersionMark capture of the veraPDF version use
+Docker; add `-Engine podman` to the helper commands to use Podman locally, and run
+`podman run --rm printmark-verapdf --version` to show the version of a local image):
 
 ```bash
 # Build the pinned veraPDF image (tagged printmark-verapdf)
@@ -199,9 +201,11 @@ pwsh .github/verapdf/validate.ps1 -Flavor ua1 -Path artifacts/pdfa-local/formal-
 ```
 
 The helper writes an XML report for each file and profile, and a readable summary that lists the failed rules, to the
-report folder. It fails when a file is not compliant. The `pdfa-validation` and `validate-documents` jobs of
+report folder. It fails when a file is not compliant, and when a report is malformed or contradictory. The
+`pdfa-validation` and `validate-documents` jobs of
 `.github/workflows/build.yaml` run it; a new sample needs an entry in the level table of the workflow and a new count in
-the `verapdf` tests of `.fileassert.yaml`.
+the `verapdf` tests of `.fileassert.yaml`, and a new or removed project document needs an update of the list of
+document names in the `validate-documents` job and of the counts in `.fileassert.yaml`.
 
 ## Documentation
 
