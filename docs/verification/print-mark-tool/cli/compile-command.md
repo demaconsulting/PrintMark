@@ -227,6 +227,12 @@ given; an `Error:` line that names the problem is reported without a `(Parameter
 no PDF file is written. This scenario is tested by
 `CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName`.
 
+**CompileCommand_Run_PlainFilesInvalidLanguage_ReportsErrorWithoutSource**: A language that is not a language tag is
+given for Markdown files with no project file, together with `--strict` and, in a second run, `--meta`, so that the
+files are loaded as a project; an `Error:` line with code `PM0012` and no file name names the language, the line has no
+`(Parameter '...')` suffix and is not the report of an exception, the exit code is 1, and no PDF file is written. This
+scenario is tested by `CompileCommand_Run_PlainFilesInvalidLanguage_ReportsErrorWithoutSource`.
+
 **CompileCommand_Run_SourceDateEpoch_SetsCreationDate**: `SOURCE_DATE_EPOCH` is set to a whole number of seconds; the
 creation date of the PDF file is the date that the number stands for, and without the variable the file has no date.
 This scenario is tested by `CompileCommand_Run_SourceDateEpoch_SetsCreationDate`.

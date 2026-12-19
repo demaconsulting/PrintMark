@@ -22,15 +22,16 @@ public sealed record MarkdownSource
     ///     Initializes a new instance of the <see cref="MarkdownSource"/> record.
     /// </summary>
     /// <param name="name">
-    ///     Name used in diagnostics, usually the path the text came from. Must not be null or empty.
+    ///     Name used in diagnostics, usually the path the text came from. Must not be null, empty, or white space.
     /// </param>
     /// <param name="text">The Markdown text. Must not be null; may be empty.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="text"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty or white space.</exception>
     public MarkdownSource(string name, string text)
     {
-        // Reject values that would make every later diagnostic or title ambiguous
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        // Reject values that would make every later diagnostic or title ambiguous; the name is the source of a
+        // diagnostic, which is never empty or white space
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(text);
 
         Name = name;

@@ -132,13 +132,15 @@ sections:
 
           - id: PrintMark-Compiler-Sources
             title: >-
-              The Compiler shall accept Markdown as named sources whose name is not null or empty and whose text is not
-              null (empty text is allowed).
+              The Compiler shall accept Markdown as named sources whose name is not null, empty, or white space and
+              whose text is not null (empty text is allowed).
             justification: |
-              A name identifies the source in diagnostics and as the fallback title, so it must exist; a missing text is
-              a programming error that must surface to the caller.
+              A name identifies the source in diagnostics and as the fallback title, so it must exist, and it is the
+              source of every diagnostic about the text, which is never empty or white space; a missing text is a
+              programming error that must surface to the caller.
             tests:
               - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
+              - PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected
 
           - id: PrintMark-Compiler-SourceValue
             title: >-
@@ -253,16 +255,18 @@ sections:
 
           - id: PrintMark-Compiler-ThemeSource
             title: >-
-              The Compiler shall accept a theme as a named source whose name is not null or empty and whose text is not
-              null (empty text is allowed and reported when it is applied), with a base folder for the resources of the
-              theme that is not null and is the base folder of the file scope by default, and compare theme sources by
-              value (name, text, and base folder).
+              The Compiler shall accept a theme as a named source whose name is not null, empty, or white space and
+              whose text is not null (empty text is allowed and reported when it is applied), with a base folder for the
+              resources of the theme that is not null and is the base folder of the file scope by default, and compare
+              theme sources by value (name, text, and base folder).
             justification: |
-              A name identifies the theme in diagnostics, so it must exist; a missing text or base folder is a
+              A name identifies the theme in diagnostics and is their source, which is never empty or white space, so
+              it must exist; a missing text or base folder is a
               programming error that must surface to the caller, while empty text is a content problem that is reported
               as a diagnostic like every other problem of a theme.
             tests:
               - PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue
+              - PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected
 
           - id: PrintMark-Compiler-ThemeSourceStream
             title: >-

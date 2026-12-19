@@ -70,6 +70,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 
 - `PrintMarkCompiler_Compile_InvalidSources_ThrowArgumentExceptions`: null, empty, a null entry, and repeated names (the
   message names the repeated name), and a null stream.
+- `PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected`: a name that is white space is rejected by the
+  constructor, as it would be the empty source of a diagnostic.
 - `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`: argument validation, value equality, and
   a byte order mark that is honored when reading a file through a scope; a null scope, a null path, and an empty path
   are rejected.
@@ -99,6 +101,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
   formatting dropped), name of the first source without folder and extension, then `Untitled`.
+- `PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected`: a name that is white space is rejected by the
+  constructor and by `FromStream`, as it would be the empty source of a diagnostic.
 - `PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue`: null and empty names, a null text, and a
   null base folder are rejected; empty text is accepted; value equality includes the base folder, also through a `with`
   expression.

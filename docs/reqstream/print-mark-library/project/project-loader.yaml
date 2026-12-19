@@ -53,6 +53,7 @@ sections:
                   - ProjectLoader_Load_SameFileUnderOtherSpellings_IsReportedAsRepeated
                   - ProjectLoader_Load_SpellingsDifferingInCase_FollowTheCaseRulesOfThePlatform
                   - ProjectLoader_Load_HardLinkToAnInput_IsTheSameFile
+                  - ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource
 
               - id: PrintMark-ProjectLoader-FileExpansionMissing
                 title: >-
@@ -73,6 +74,7 @@ sections:
                   act on.
                 tests:
                   - ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning
+                  - ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource
                   - ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral
 
               - id: PrintMark-ProjectLoader-NoInputFiles
@@ -418,6 +420,7 @@ sections:
                   problems that were found.
                 tests:
                   - ProjectLoader_Load_UnusableProjectFiles_ReportErrors
+                  - ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource
 
               - id: PrintMark-ProjectLoader-OutputNameThemeConstants
                 title: >-

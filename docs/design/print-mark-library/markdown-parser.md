@@ -18,10 +18,11 @@ author is told what differs.
 
 ### Data Model
 
-`MarkdownSource` (public, immutable, owned by the Compiler unit) holds a `Name` (non-empty, used in diagnostics, as the
-folder that relative links and pictures start from, and as the fallback title) and the Markdown `Text`. `ParseResult`
-(internal record) holds the `Document`, the list of `Diagnostic` values in discovery order, and the `FrontMatter`
-blocks (source name, YAML text, and the number of lines to add to a line of the text to get the line of the source).
+`MarkdownSource` (public, immutable, owned by the Compiler unit) holds a `Name` (not empty or white space, used in
+diagnostics, as the folder that relative links and pictures start from, and as the fallback title) and the Markdown
+`Text`. `ParseResult` (internal record) holds the `Document`, the list of `Diagnostic` values in discovery order, and
+the `FrontMatter` blocks (source name, YAML text, and the number of lines to add to a line of the text to get the line
+of the source).
 
 The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, bare-URL links, pipe tables, grid
 tables, footnotes, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the

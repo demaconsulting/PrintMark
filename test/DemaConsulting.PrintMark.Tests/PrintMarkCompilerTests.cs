@@ -275,6 +275,19 @@ public class PrintMarkCompilerTests
     }
 
     /// <summary>
+    ///     Proves that a markdown source whose name is white space is rejected, because the name is the source of every
+    ///     diagnostic about the text and a diagnostic never has a source that is empty or white space (the compile would
+    ///     otherwise fail with an exception instead of reporting the problem).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => new MarkdownSource(" ", "<div>x</div>\n"));
+        Assert.Throws<ArgumentException>(() => new MarkdownSource("\t\n", "x"));
+    }
+
+    /// <summary>
     ///     Proves that a markdown source validates its arguments, compares by value, and reads files as UTF-8.
     /// </summary>
     [Fact]

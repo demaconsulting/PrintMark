@@ -130,6 +130,21 @@ public class PrintMarkCompilerThemeTests
     private static double WidthOf(PdfReadback pdf) => pdf.Document.Pages[0].MediaBox.Width;
 
     /// <summary>
+    ///     Proves that a theme source whose name is white space is rejected, because the name is the source of every
+    ///     diagnostic about the theme and a diagnostic never has a source that is empty or white space.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected()
+    {
+        // Arrange
+        using var stream = new MemoryStream("printmark-theme: 1\n"u8.ToArray());
+
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => new ThemeSource(" ", A4Theme));
+        Assert.Throws<ArgumentException>(() => ThemeSource.FromStream("\t", stream));
+    }
+
+    /// <summary>
     ///     Proves that a theme source validates its arguments and compares by value, including the base folder.
     /// </summary>
     [Fact]

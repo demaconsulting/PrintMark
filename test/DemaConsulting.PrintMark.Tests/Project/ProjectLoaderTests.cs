@@ -594,6 +594,46 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that a list of Markdown files, which has no project file, reports the problems of the list as a whole
+    ///     (a file listed twice, a pattern that matches nothing, a language that is not a language tag)
+    ///     with no source, as a diagnostic never has an empty source, instead of failing, and that strict mode makes the
+    ///     warning an error.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "x\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var repeated = PrintMarkProject.LoadFiles(scope, ["a.md", "./a.md"]);
+        var emptyPattern = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"]);
+        var emptyPatternStrict = PrintMarkProject.LoadFiles(scope, ["a.md", "none/*.md"], new ProjectOverrides { Strict = true });
+        var badLanguage = PrintMarkProject.LoadFiles(scope, ["a.md"], MetaOf(("language", "not a tag")));
+
+        // Assert: a file listed twice is a PM0012 error with no source
+        var repeat = Assert.Single(repeated.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, (string?)null), (repeat.Severity, repeat.Code, repeat.Source));
+        Assert.Contains("is listed more than once", repeat.Message, StringComparison.Ordinal);
+        Assert.True(repeated.HasErrors);
+
+        // Assert: a pattern that matches nothing is one PM0012 warning with no source, and an error in strict mode
+        var warning = Assert.Single(emptyPattern.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.ProjectFileProblem, (string?)null), (warning.Severity, warning.Code, warning.Source));
+        Assert.Contains("'none/*.md'", warning.Message, StringComparison.Ordinal);
+        Assert.False(emptyPattern.HasErrors);
+        var strictError = Assert.Single(emptyPatternStrict.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, (string?)null), (strictError.Severity, strictError.Code, strictError.Source));
+
+        // Assert: a language that is not a language tag is an error with no source
+        var language = Assert.Single(badLanguage.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, (string?)null), (language.Severity, language.Code, language.Source));
+        Assert.Contains("'not a tag' is not a language tag", language.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a file scope that refuses a path gives an error diagnostic and not an exception.
     /// </summary>
     [Fact]
