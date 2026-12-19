@@ -58,6 +58,7 @@ words:
   - enduml
   - FEFF
   - FILESCOPE
+  - flavour
   - gantt
   - GPOS
   - IDAT
@@ -106,6 +107,7 @@ words:
   - unidirectionality
   - unshowable
   - venv
+  - verapdf
   - xmpmeta
   - xpacket
   - yamlfix

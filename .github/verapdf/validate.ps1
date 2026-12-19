@@ -13,7 +13,8 @@
     report is written to <ReportDir>/<file name as a slug>-<Flavour>.xml (for example 'PrintMark Build Notes.pdf'
     validated with 3u becomes printmark-build-notes-3u.xml), without a byte order mark. FileAssert judges these
     reports in the build; this script makes a failure readable in the log, the GitHub step summary, and the
-    summaries <ReportDir>/summary-<Flavour>.md and .txt (one line per file and one line per failed rule).
+    summary <ReportDir>/summary-<Flavour>.log (one line per file and one line per failed rule; the .log extension
+    keeps the Markdown and spelling linters of the repository from checking the text of the rules).
 
     Only the veraPDF exit codes 0 (all files compliant) and 1 (at least one file is not compliant) mean that the
     validation ran; any other exit code, and a missing, empty, or unparsable report, fails the script at once. All
@@ -30,7 +31,7 @@
     'artifacts/documents/*.pdf' works on every platform, and a file name may contain spaces.
 
 .PARAMETER ReportDir
-    The folder for the XML reports and the Markdown summary. It is created when it does not exist.
+    The folder for the XML reports and the text summary. It is created when it does not exist.
 
 .PARAMETER Image
     The name of the local image. Defaults to printmark-verapdf, the name that -Prepare builds and that the veraPDF
@@ -222,8 +223,7 @@ foreach ($file in $files) {
 
 [void]$markdown.AppendLine()
 $summaryName = "summary-$Flavour"
-[System.IO.File]::WriteAllText((Join-Path $reportRoot "$summaryName.md"), $markdown.ToString(), $utf8)
-[System.IO.File]::WriteAllText((Join-Path $reportRoot "$summaryName.txt"), $text.ToString(), $utf8)
+[System.IO.File]::WriteAllText((Join-Path $reportRoot "$summaryName.log"), $text.ToString(), $utf8)
 if ($env:GITHUB_STEP_SUMMARY) {
     [System.IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, $markdown.ToString(), $utf8)
 }
