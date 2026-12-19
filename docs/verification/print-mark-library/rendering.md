@@ -6,16 +6,16 @@ This document describes the subsystem-level verification strategy for the Render
 
 The subsystem is verified by integration tests in `Rendering/RenderingSubsystemTests.cs` that send documents, built
 directly from the document model, through `Paginator.Paginate` with the built-in theme and then through
-`PdfRenderer.Render`, so that layout and both units of the subsystem work together the way the compiler uses them. Each
-test reads the resulting PDF file back with PdfKit, independently of the code under test: the text and its glyphs (font,
-size, color, and starting point), the logical structure (types, nesting, text, and pages of the elements), the link
-annotations, the rectangles of the page content with the marked content around them, the embedded font programs, the
-metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The helper
-`PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers that only
-the rendering tests need. The subsystem tests that use the page templates of a theme make the theme from a small YAML
-text. Tables, figures, tables of contents, signature fields, links, PDF/A, and attachments have scenarios of their own
-that go through the subsystem (hand-built layouts for the placed items, the compiler for Markdown tables and for a
-project), and the feature tests of those features add further evidence. Nothing is mocked; the subsystem has no
+`PdfRenderer.Render`, so that layout and the three units of the subsystem work together the way the compiler uses them.
+Each test reads the resulting PDF file back with PdfKit, independently of the code under test: the text and its glyphs
+(font, size, color, and starting point), the logical structure (types, nesting, text, and pages of the elements), the
+link annotations, the rectangles of the page content with the marked content around them, the embedded font programs,
+the metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The
+helper `PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers
+that only the rendering tests need. The subsystem tests that use the page templates of a theme make the theme from a
+small YAML text. Tables, figures, tables of contents, signature fields, links, PDF/A, and attachments have scenarios of
+their own that go through the subsystem (hand-built layouts for the placed items, the compiler for Markdown tables and
+for a project), and the feature tests of those features add further evidence. Nothing is mocked; the subsystem has no
 dependencies beyond the layout types, the theme, the project types, and PdfKit, all of which are used for real.
 
 ### Test Environment
@@ -147,6 +147,29 @@ decoration text that is in the structure is a failure.
 - `RenderingSubsystem_Render_Figures_HaveAlternativeTextOrAreArtifacts`: a figure element has its alternative text, a
   caption element follows it at the same depth, a picture without an element is drawn as an artifact, and the file has
   no finding.
+- `PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage`,
+  `PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage`,
+  `PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage`, and
+  `PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText` (`PrintMark-Rendering-VectorFigures`, in
+  `Layout/FigureVectorRenderingTests.cs`, which compile Markdown with the public compiler and a trusted scope and read
+  the file back): a Mermaid flowchart, a PlantUML sequence, a Vega-Lite chart, and an SVG file with a rounded dashed
+  rectangle, a translucent circle, curves, an arc, and bold text have paths painted (`m`, `c`, `f`, `S`) and text shown
+  (`BT`, `Tf`, `Tj`), a dash and a graphics state where the picture has them, no image object and no `Do`, and the
+  labels of the picture are in the extracted text.
+- `PdfRenderer_Render_FigureVector_DesignView_MarkersAndLabelBackground_NoFallbackNote` (same file): a picture in the
+  style of the design views of the SysML2 tool (arrowhead and diamond markers, a label with the white background) is a
+  vector drawing with the markers as clipped shapes, the label with its white box before its text, extractable text, an
+  accessible file, and no `PM0038`.
+- `PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts` (same file): the text of a drawing is shown in Liberation
+  faces whose font programs are embedded, and no standard font is named.
+- `PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings` and
+  `PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure` (same file): a described drawing is a figure element
+  with its alternative text, a caption beside it, a bounding box, no untagged letter, and no finding of the
+  accessibility checker; a drawing with neither alternative text nor caption is an artifact with no figure and no
+  caption.
+- `PdfRenderer_Render_FigureVector_PdfA_NoFindings` (same file, for PDF/A-3u and PDF/A-3b): a document with every kind
+  of vector figure and translucent colors has no `PM0034` and no `PM0011`, no image object, and no accessibility
+  finding.
 - `RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks`: a project with a table of contents and a list
   of tables gives two `TOC` elements whose entries are `TOCI` items that each hold a link, and no finding.
 

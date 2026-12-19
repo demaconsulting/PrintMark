@@ -13,10 +13,11 @@ of this repository that use the real package, never a mock or test double. The t
   `PdfKitTests.cs` builds small documents with PdfKit directly, introduces one defect at a time, and reads the saved
   files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, the
   outline, the page labels, the embedded files, the PDF/A checker, the annotations, and the document information). It
-  also covers kerning, CFF subsets, PNG files, and the signature fields of the signing package.
-- **Tests of the features through PrintMark**: the features used for drawing, links, metadata, navigation, attachments,
+  also covers kerning, CFF subsets, PNG files, vector content, and the signature fields of the signing package.
+- **Tests of the features through PrintMark**: the features used for drawing (including the vector drawings of figures),
+  links, metadata, navigation, attachments,
   PDF/A, signature fields, and reproducibility are proven by the tests of the Rendering units (`PdfRendererTests`,
-  `StructureTaggerTests`), of the Compiler unit, and of
+  `VectorPainterTests`, `StructureTaggerTests`), of the Compiler unit, and of
   the system (`PrintMarkLibraryTests`), which render documents and read the files back with the same readers.
 
 The tests prove that PrintMark gets what it needs from the package; they do not re-verify the internals of the package.
@@ -163,6 +164,17 @@ fully transparent palette entry is a color key mask. The PNG files are built by 
 `PdfKit_Image_PngFiles_AreEmbeddedAsTheyAreAndReadBackFromTheSavedDocument`,
 `ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`, and
 `ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`.
+
+**Vector Content** (`PrintMark-Shared-PdfKit-VectorContent`): a figure element with alternative text and a bounding box
+is drawn with a clip, a flipping transformation, a filled and stroked rectangle, a dashed rounded line, a circle with a
+translucent graphics state, and a text with an embedded font at a text matrix, all inside the marked content of the
+figure; the saved document, opened again, has the operators of the clip, the fill and stroke, the dash, the curves, the
+graphics state, the text object, and the marked content, no image, the text `Label` extracted as text, and no finding of
+the accessibility checker or of the PDF/A-3 checker. Tested by
+`PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText`,
+`VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule`,
+`VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared`, `VectorPainter_Draw_Text_FontSizeMatrixAndText`,
+and `PdfRenderer_Render_FigureVector_PdfA_NoFindings`.
 
 **Named Destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`) and **Outlines**
 (`PrintMark-Shared-PdfKit-Outlines`): three pages with two named destinations and three outline items (one with a

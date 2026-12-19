@@ -36,10 +36,10 @@ constituent software items, specifically:
 - **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
   **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SignatoryModel**, **Paginator**,
-  **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
-- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
-  **StructureTagger** units
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SvgTranslator**, **SignatoryModel**,
+  **Paginator**, **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
+- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer**,
+  **VectorPainter**, and **StructureTagger** units
 - **PrintMarkTool (System)** — The command-line tool `printmark` that compiles Markdown files or a project into a PDF
   file with the library
 - **Program (Unit)** — The entry point of the tool: error handling, dispatch, version, and usage output
@@ -55,10 +55,11 @@ of the PrintMark packages:
 - **Markdig** — Markdown parser (library)
 - **YamlDotNet** — YAML parser (library)
 - **Liberation Fonts** — bundled typefaces, embedded in the output (library)
-- **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and signature fields
+- **PdfKit** (Shared Package) — PDF writing, font embedding, vector content, navigation, attachments, PDF/A-3, and
+  signature fields
   (library)
 - **FileScope** (Shared Package) — file and path access with a caller-chosen link policy (library and tool)
-- **CanvasNet** (Shared Package) — drawing of SVG pictures and diagrams (library)
+- **CanvasNet** (Shared Package) — drawing of SVG pictures and diagrams, and SVG output of diagrams (library)
 - **HelpCards** — built-in help library (library and tool)
 - **TestResults** — test-results serialization library (tool)
 
@@ -102,6 +103,9 @@ The major features that arrived with projects and themes are verified at system 
 - **Page numbering and part starts**: Read back the page labels and the blank pages that a part rule inserts
 - **Tables, figures, diagrams, code, admonitions**: Compile Markdown that uses each construct and read back the tagged
   structure (table cells, figures with alternative text, code, notes)
+- **Vector pictures**: Compile diagrams and SVG pictures and read back the page content (paths and text, no image
+  object), the figure structure, the PDF/A and accessibility findings, the same bytes for the same input, and, for every
+  fallback to pixels, the information that names the reason
 - **Contents, bookmarks, cross-file links**: Read back the contents entries with page numbers, the outline, the named
   destinations, and the link annotations; strict mode turns a missing target into an error
 - **Signatories, revisions, signature fields**: Read back the generated tables and signature lines; the empty signature
