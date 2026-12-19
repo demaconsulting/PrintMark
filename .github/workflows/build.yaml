@@ -1178,10 +1178,15 @@ jobs:
       # The guard fails when the downloaded set of documents differs from the nine that the veraPDF validation and the
       # exact counts of the verapdf-documents tests in .fileassert.yaml expect, and names the places to update; so a
       # dropped or an extra document is reported by name before the validation instead of as a count mismatch after it.
+      # The documents artifact is the docs/generated folder of build-docs: the nine PDF files and build_notes.md, the
+      # Markdown report that build-docs copies next to the Build Notes PDF file. That Markdown file is not validated,
+      # but the guard lists it so that any other extra file, and any file in a subfolder, still fails the guard (the
+      # list is of relative paths).
       - name: Check the set of documents
         shell: bash
         run: |
           expected=$(printf '%s\n' \
+            "build_notes.md" \
             "PrintMark Build Notes.pdf" \
             "PrintMark Code Quality.pdf" \
             "PrintMark Requirements.pdf" \
@@ -1191,7 +1196,7 @@ jobs:
             "PrintMark Trace Matrix.pdf" \
             "PrintMark User Guide.pdf" \
             "PrintMark Verification Design.pdf" | LC_ALL=C sort)
-          actual=$(ls -1 artifacts/documents | LC_ALL=C sort)
+          actual=$(cd artifacts/documents && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
           if [ "$expected" != "$actual" ]; then
             echo "::error::The documents artifact and the list of documents in this step differ; update this list" \
               "and the counts of the verapdf-documents tests in .fileassert.yaml"
