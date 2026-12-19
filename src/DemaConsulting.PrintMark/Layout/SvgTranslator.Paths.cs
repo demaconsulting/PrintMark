@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Numerics;
-using DemaConsulting.CanvasNet.Geometry;
 
 namespace DemaConsulting.PrintMark.Layout;
 
@@ -175,26 +173,54 @@ internal sealed partial class SvgTranslator
     /// <summary>
     ///     Builds the path of a <c>polyline</c> or <c>polygon</c> from its <c>points</c>.
     /// </summary>
+    /// <remarks>
+    ///     The points are read one at a time and every segment is taken from the budget as it is made, like a command of path
+    ///     data, so that a list of millions of points is refused after the budget's worth of them, before the path is built.
+    /// </remarks>
     /// <param name="points">The value of the <c>points</c> attribute.</param>
     /// <param name="close">Whether the shape is a polygon, which is closed.</param>
+    /// <param name="budget">The number of segments that may still be added; reduced by the segments made.</param>
     /// <returns>The path, or <see langword="null"/> when there are fewer than two points.</returns>
-    private static PathData? PolyPath(string points, bool close)
+    /// <exception cref="SvgUnsupportedException">Thrown for a value that is not a number or for more segments than the budget.</exception>
+    private static PathData? PolyPath(string points, bool close, ref int budget)
     {
-        var numbers = ParseNumberList(points, "point");
-        if (numbers.Count < 4)
+        var path = new PathData();
+        double? pendingX = null;
+        foreach (var range in points.AsSpan().SplitAny(ListSeparators))
+        {
+            var (offset, length) = range.GetOffsetAndLength(points.Length);
+            if (length == 0)
+            {
+                continue;
+            }
+
+            var number = ParseNumber(points.Substring(offset, length), "point");
+            if (pendingX is not { } x)
+            {
+                pendingX = number;
+                continue;
+            }
+
+            pendingX = null;
+            Charge(ref budget, 1);
+            if (path.Verbs.Count == 0)
+            {
+                path.MoveTo(x, number);
+            }
+            else
+            {
+                path.LineTo(x, number);
+            }
+        }
+
+        if (path.Verbs.Count < 2)
         {
             return null;
         }
 
-        var path = new PathData();
-        path.MoveTo(numbers[0], numbers[1]);
-        for (var i = 2; i + 1 < numbers.Count; i += 2)
-        {
-            path.LineTo(numbers[i], numbers[i + 1]);
-        }
-
         if (close)
         {
+            Charge(ref budget, 1);
             path.Close();
         }
 
@@ -258,10 +284,7 @@ internal sealed partial class SvgTranslator
             var relative = char.IsLower(command);
             var offsetX = relative ? currentX : 0;
             var offsetY = relative ? currentY : 0;
-            if (--budget < 0)
-            {
-                throw new SvgUnsupportedException("the drawing has too many operations");
-            }
+            Charge(ref budget, 1);
 
             switch (char.ToUpperInvariant(command))
             {
@@ -359,7 +382,7 @@ internal sealed partial class SvgTranslator
                         var y = offsetY + cursor.Number();
                         var curves = ArcTo(path, currentX, currentY, rx, ry, rotation, large, sweep, x, y);
                         path.JoinLast(curves);
-                        budget -= Math.Max(0, curves - 1);
+                        Charge(ref budget, Math.Max(0, curves - 1));
                         currentX = x;
                         currentY = y;
                         break;
@@ -400,8 +423,15 @@ internal sealed partial class SvgTranslator
             y);
 
     /// <summary>
-    ///     Adds an elliptical arc as cubic curves, with the conversion that CanvasNet draws the same arc with.
+    ///     Adds an elliptical arc as cubic curves, worked out in double precision by the endpoint conversion of the SVG
+    ///     definition (the same arc, and the same split into curves of at most a quarter turn, that CanvasNet draws as pixels).
     /// </summary>
+    /// <remarks>
+    ///     The coordinates are not narrowed to single precision on the way, so an arc far from the origin keeps its end point
+    ///     and control points exactly as written. An arc with a radius of zero is a straight line; an arc whose end point is its
+    ///     start draws nothing; radii that are too small to reach the end point are enlarged, and negative radii are taken as
+    ///     positive, as the SVG definition says.
+    /// </remarks>
     /// <param name="path">The path.</param>
     /// <param name="x0">The x coordinate of the start.</param>
     /// <param name="y0">The y coordinate of the start.</param>
@@ -412,25 +442,150 @@ internal sealed partial class SvgTranslator
     /// <param name="sweep">The sweep flag.</param>
     /// <param name="x">The x coordinate of the end.</param>
     /// <param name="y">The y coordinate of the end.</param>
-    /// <returns>The number of cubic curves added (none for an arc that draws nothing).</returns>
+    /// <returns>The number of segments added (none for an arc that draws nothing, one line for a radius of zero).</returns>
     private static int ArcTo(PathData path, double x0, double y0, double rx, double ry, double rotation, bool large, bool sweep, double x, double y)
     {
-        var curves = new List<(Vector2, Vector2, Vector2)>();
-        SvgArcConverter.ToBeziers(
-            new Vector2((float)x0, (float)y0),
-            new Vector2((float)rx, (float)ry),
-            (float)rotation,
-            large,
-            sweep,
-            new Vector2((float)x, (float)y),
-            curves);
-        foreach (var (control1, control2, end) in curves)
+        // An arc that ends where it starts draws nothing, and the current point stays where it is
+        if (Math.Abs(x - x0) + Math.Abs(y - y0) < double.Epsilon)
         {
-            path.CurveTo(control1.X, control1.Y, control2.X, control2.Y, end.X, end.Y);
+            return 0;
         }
 
-        // An arc that the converter drops (start and end alike) draws nothing, and the current point stays where it is
-        return curves.Count;
+        rx = Math.Abs(rx);
+        ry = Math.Abs(ry);
+        if (rx <= 0 || ry <= 0)
+        {
+            path.LineTo(x, y);
+            return 1;
+        }
+
+        var (sin, cos) = Math.SinCos(rotation * Math.PI / 180);
+        var arc = ArcCenter(x0, y0, rx, ry, sin, cos, large, sweep, x, y);
+
+        // Curves of at most a quarter turn each; the small tolerance keeps a half or three quarter turn at two or three curves
+        var count = Math.Max(1, (int)Math.Ceiling((Math.Abs(arc.Sweep) / (Math.PI / 2)) - 1e-9));
+        var step = arc.Sweep / count;
+        var handle = 4.0 / 3.0 * Math.Tan(step / 4);
+        for (var i = 0; i < count; i++)
+        {
+            var from = arc.Start + (i * step);
+            var to = from + step;
+            var (startX, startY) = ArcPoint(arc, sin, cos, from);
+            var (startDx, startDy) = ArcTangent(arc, sin, cos, from);
+            var (endX, endY) = i == count - 1 ? (x, y) : ArcPoint(arc, sin, cos, to);
+            var (endDx, endDy) = ArcTangent(arc, sin, cos, to);
+            path.CurveTo(
+                startX + (handle * startDx),
+                startY + (handle * startDy),
+                endX - (handle * endDx),
+                endY - (handle * endDy),
+                endX,
+                endY);
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    ///     An ellipse that an arc lies on, with the angle of the arc along it.
+    /// </summary>
+    /// <param name="CenterX">The x coordinate of the center.</param>
+    /// <param name="CenterY">The y coordinate of the center.</param>
+    /// <param name="Rx">The horizontal radius, enlarged when the end points were too far apart for it.</param>
+    /// <param name="Ry">The vertical radius, enlarged in the same proportion.</param>
+    /// <param name="Start">The angle of the start of the arc on the ellipse, in radians.</param>
+    /// <param name="Sweep">The angle that the arc covers, in radians (positive for the sweep flag set).</param>
+    private readonly record struct ArcEllipse(double CenterX, double CenterY, double Rx, double Ry, double Start, double Sweep);
+
+    /// <summary>
+    ///     Converts the end point form of an arc to its center form (the implementation notes of the SVG definition).
+    /// </summary>
+    /// <param name="x0">The x coordinate of the start.</param>
+    /// <param name="y0">The y coordinate of the start.</param>
+    /// <param name="rx">The horizontal radius, more than 0.</param>
+    /// <param name="ry">The vertical radius, more than 0.</param>
+    /// <param name="sin">The sine of the rotation of the ellipse.</param>
+    /// <param name="cos">The cosine of the rotation of the ellipse.</param>
+    /// <param name="large">The large-arc flag.</param>
+    /// <param name="sweep">The sweep flag.</param>
+    /// <param name="x">The x coordinate of the end, different from the start.</param>
+    /// <param name="y">The y coordinate of the end.</param>
+    /// <returns>The ellipse and the angles of the arc.</returns>
+    private static ArcEllipse ArcCenter(double x0, double y0, double rx, double ry, double sin, double cos, bool large, bool sweep, double x, double y)
+    {
+        // The start in the coordinates of the ellipse, with its center halfway between the end points
+        var halfDx = (x0 - x) / 2;
+        var halfDy = (y0 - y) / 2;
+        var x1 = (cos * halfDx) + (sin * halfDy);
+        var y1 = (-sin * halfDx) + (cos * halfDy);
+
+        // Radii that are too small are enlarged until the ellipse just reaches both end points, and then the end points are
+        // opposite on it: its center is halfway between them (no square root of a rounding error)
+        var excess = (x1 * x1 / (rx * rx)) + (y1 * y1 / (ry * ry));
+        var centered = excess >= 1;
+        if (centered)
+        {
+            var factor = Math.Sqrt(excess);
+            rx *= factor;
+            ry *= factor;
+        }
+
+        var rx2 = rx * rx;
+        var ry2 = ry * ry;
+        var numerator = (rx2 * ry2) - (rx2 * y1 * y1) - (ry2 * x1 * x1);
+        var denominator = (rx2 * y1 * y1) + (ry2 * x1 * x1);
+        var sign = large == sweep ? -1 : 1;
+        var coefficient = centered ? 0 : Math.Sqrt(Math.Max(0, numerator / denominator)) * sign;
+        var centerX1 = coefficient * rx * y1 / ry;
+        var centerY1 = -coefficient * ry * x1 / rx;
+        var centerX = (cos * centerX1) - (sin * centerY1) + ((x0 + x) / 2);
+        var centerY = (sin * centerX1) + (cos * centerY1) + ((y0 + y) / 2);
+
+        var start = Math.Atan2((y1 - centerY1) / ry, (x1 - centerX1) / rx);
+        var end = Math.Atan2((-y1 - centerY1) / ry, (-x1 - centerX1) / rx);
+        var delta = end - start;
+        if (sweep && delta < 0)
+        {
+            delta += 2 * Math.PI;
+        }
+        else if (!sweep && delta > 0)
+        {
+            delta -= 2 * Math.PI;
+        }
+
+        return new ArcEllipse(centerX, centerY, rx, ry, start, delta);
+    }
+
+    /// <summary>
+    ///     Gets the point of an ellipse at an angle.
+    /// </summary>
+    /// <param name="arc">The ellipse.</param>
+    /// <param name="sin">The sine of the rotation of the ellipse.</param>
+    /// <param name="cos">The cosine of the rotation of the ellipse.</param>
+    /// <param name="angle">The angle in radians.</param>
+    /// <returns>The point.</returns>
+    private static (double X, double Y) ArcPoint(ArcEllipse arc, double sin, double cos, double angle)
+    {
+        var (sinAngle, cosAngle) = Math.SinCos(angle);
+        var u = arc.Rx * cosAngle;
+        var v = arc.Ry * sinAngle;
+        return (arc.CenterX + (cos * u) - (sin * v), arc.CenterY + (sin * u) + (cos * v));
+    }
+
+    /// <summary>
+    ///     Gets the derivative of an ellipse with respect to its angle (the direction of the curve and its speed).
+    /// </summary>
+    /// <param name="arc">The ellipse.</param>
+    /// <param name="sin">The sine of the rotation of the ellipse.</param>
+    /// <param name="cos">The cosine of the rotation of the ellipse.</param>
+    /// <param name="angle">The angle in radians.</param>
+    /// <returns>The derivative.</returns>
+    private static (double Dx, double Dy) ArcTangent(ArcEllipse arc, double sin, double cos, double angle)
+    {
+        var (sinAngle, cosAngle) = Math.SinCos(angle);
+        var u = -arc.Rx * sinAngle;
+        var v = arc.Ry * cosAngle;
+        return ((cos * u) - (sin * v), (sin * u) + (cos * v));
     }
 
     /// <summary>

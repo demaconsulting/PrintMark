@@ -585,6 +585,48 @@ public class SvgTranslatorMarkerTests
     // ----- hostile input -----
 
     /// <summary>
+    ///     Proves that the markers of a path with two subpaths are placed as the SVG defines it: one start marker at the first
+    ///     vertex of the path, one end marker at its last vertex, and a middle marker at every other vertex, which includes the
+    ///     end of the first subpath and the start of the second (what the pixel drawing of CanvasNet does as well).
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_Marker_TwoSubpaths_StartOnceEndOnceMidAtEveryOtherVertex()
+    {
+        // Arrange: four vertices, M(10,10) L(30,10) M(50,10) L(70,10); three markers that are one dot each
+        var svg = Svg(
+            "<defs><marker id=\"s\" markerWidth=\"2\" markerHeight=\"2\" refX=\"1\" refY=\"1\" overflow=\"visible\"><rect width=\"2\" height=\"2\" fill=\"#f00\"/></marker>"
+            + "<marker id=\"m\" markerWidth=\"2\" markerHeight=\"2\" refX=\"1\" refY=\"1\" overflow=\"visible\"><rect width=\"2\" height=\"2\" fill=\"#0f0\"/></marker>"
+            + "<marker id=\"e\" markerWidth=\"2\" markerHeight=\"2\" refX=\"1\" refY=\"1\" overflow=\"visible\"><rect width=\"2\" height=\"2\" fill=\"#00f\"/></marker></defs>"
+            + "<path d=\"M10 10 L30 10 M50 10 L70 10\" fill=\"none\" stroke=\"#000\" marker-start=\"url(#s)\" marker-mid=\"url(#m)\" marker-end=\"url(#e)\"/>");
+
+        // Act
+        var dots = Paths(Translate(svg)).Skip(1).ToList();
+
+        // Assert: the start (red) once, the two middle (green) ones at the join of the subpaths, the end (blue) once
+        Assert.Equal([new Rgb(255, 0, 0), new Rgb(0, 255, 0), new Rgb(0, 255, 0), new Rgb(0, 0, 255)], dots.Select(dot => dot.Fill!.Value).ToArray());
+        Assert.Equal([[9.0, 9.0], [29.0, 9.0], [49.0, 9.0], [69.0, 9.0]], dots.Select(dot => dot.Coordinates.Take(2).ToArray()).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a number of a marker that a scale makes out of range is refused: the four factors of the text of a marker
+    ///     and the dashes of its stroke are checked like the numbers of the shape itself.
+    /// </summary>
+    [Theory]
+    [InlineData("<text x=\"0\" y=\"0\">A</text>")]
+    [InlineData("<path d=\"M0 0 L0 0\" fill=\"none\" stroke=\"#000\" stroke-width=\"1e-5\" stroke-dasharray=\"1 1\"/>")]
+    public void SvgTranslator_TryTranslate_Marker_ContentScaledOutOfRange_ReasonNoDrawing(string content)
+    {
+        // Arrange: the marker is scaled by the stroke width of the shape, which is huge and the stroke of which is none
+        var svg = Svg($"<defs><marker id=\"m\" markerWidth=\"10\" markerHeight=\"10\" overflow=\"visible\">{content}</marker></defs><path d=\"M10 10 L20 20\" fill=\"none\" stroke=\"none\" stroke-width=\"1e8\" marker-end=\"url(#m)\"/>");
+
+        // Act
+        var reason = Refused(svg);
+
+        // Assert
+        Assert.Contains("out of range", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a shape with more vertices than the operation limit allows returns a reason without drawing: a path of a
     ///     quarter of a million segments (read once, no marker is placed), and a polyline whose markers alone are too many.
     /// </summary>
@@ -639,18 +681,40 @@ public class SvgTranslatorMarkerTests
         var svg = Svg($"<defs>{Arrow}</defs><polyline points=\"10,10 50,20 90,80\" fill=\"none\" stroke=\"#000\" marker-start=\"url(#a)\" marker-mid=\"url(#a)\" marker-end=\"url(#a)\"/>");
 
         // Act
-        var first = Translate(svg);
-        var second = Translate(svg);
+        var first = Dump(Translate(svg));
+        var second = Dump(Translate(svg));
 
-        // Assert
-        Assert.Equal(first.Ops.Count, second.Ops.Count);
-        for (var i = 0; i < first.Ops.Count; i++)
+        // Assert: every field of every operation is the same, clips and text included
+        Assert.Equal(first, second);
+        Assert.Contains("[ MoveTo", first, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Writes a drawing as text with every field of every operation, so that two drawings can be compared exactly.
+    /// </summary>
+    private static string Dump(VectorDrawing drawing)
+    {
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"{drawing.Width}x{drawing.Height}\n");
+        foreach (var op in drawing.Ops)
         {
-            Assert.Equal(first.Ops[i].GetType(), second.Ops[i].GetType());
-            if (first.Ops[i] is VectorPath path)
+            switch (op)
             {
-                AssertNumbers(path.Coordinates, ((VectorPath)second.Ops[i]).Coordinates, 0);
+                case VectorPath path:
+                    text.Append(CultureInfo.InvariantCulture, $"P {string.Join(',', path.Verbs)} [{string.Join(',', path.Coordinates)}] fill={path.Fill}/{path.FillAlpha} eo={path.EvenOdd} stroke={path.Stroke}/{path.StrokeAlpha}/{path.StrokeWidth} {path.Cap} {path.Join} {path.MiterLimit} dash=[{string.Join(',', path.Dash)}]@{path.DashPhase}\n");
+                    break;
+                case VectorText run:
+                    text.Append(CultureInfo.InvariantCulture, $"T '{run.Text}' {run.Face.Family} b={run.Face.Bold} i={run.Face.Italic} {run.Size} [{run.A},{run.B},{run.C},{run.D},{run.E},{run.F}] {run.Color}/{run.Alpha}\n");
+                    break;
+                case VectorClipStart clip:
+                    text.Append(CultureInfo.InvariantCulture, $"[ {string.Join(',', clip.Verbs)} [{string.Join(',', clip.Coordinates)}]\n");
+                    break;
+                case VectorClipEnd:
+                    text.Append("]\n");
+                    break;
             }
         }
+
+        return text.ToString();
     }
 }

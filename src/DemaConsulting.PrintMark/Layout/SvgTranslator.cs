@@ -80,6 +80,11 @@ internal sealed partial class SvgTranslator
     private const int MaxAttributes = 128;
 
     /// <summary>
+    ///     The most entries a <c>stroke-dasharray</c> may have (every path of a picture carries a copy of it).
+    /// </summary>
+    private const int MaxDashEntries = 128;
+
+    /// <summary>
     ///     The largest absolute coordinate (in drawing units) that is drawn; larger numbers are from hostile or broken input.
     /// </summary>
     private const double MaxCoordinate = 1e7;
@@ -181,7 +186,7 @@ internal sealed partial class SvgTranslator
     /// <param name="EvenOdd">Whether the fill rule is even-odd.</param>
     /// <param name="FontFamily">The font family chain as written.</param>
     /// <param name="FontSize">The font size in user units.</param>
-    /// <param name="Bold">Whether the weight is bold.</param>
+    /// <param name="FontWeight">The font weight, 1 through 1000.</param>
     /// <param name="Italic">Whether the style is italic or oblique.</param>
     /// <param name="Anchor">The text anchor: <c>start</c>, <c>middle</c>, or <c>end</c>.</param>
     /// <param name="Baseline">The dominant baseline as written.</param>
@@ -190,6 +195,10 @@ internal sealed partial class SvgTranslator
     /// <param name="MarkerStart">The id of the marker that starts a path, line, polyline, or polygon, or <see langword="null"/> for none.</param>
     /// <param name="MarkerMid">The id of the marker at every vertex between the ends, or <see langword="null"/> for none.</param>
     /// <param name="MarkerEnd">The id of the marker that ends a path, line, polyline, or polygon, or <see langword="null"/> for none.</param>
+    /// <param name="Color">The <c>color</c> property, which <c>currentColor</c> stands for.</param>
+    /// <param name="ColorAlpha">The opacity that the <c>color</c> itself carries.</param>
+    /// <param name="FillIsCurrent">Whether the fill is <c>currentColor</c> (inherited as that keyword, so that it follows the <c>color</c> of the element that is painted).</param>
+    /// <param name="StrokeIsCurrent">Whether the stroke is <c>currentColor</c>.</param>
     private sealed record Style(
         Rgb? Fill,
         double FillColorAlpha,
@@ -206,7 +215,7 @@ internal sealed partial class SvgTranslator
         bool EvenOdd,
         string FontFamily,
         double FontSize,
-        bool Bold,
+        double FontWeight,
         bool Italic,
         string Anchor,
         string Baseline,
@@ -214,14 +223,24 @@ internal sealed partial class SvgTranslator
         bool Visible,
         string? MarkerStart,
         string? MarkerMid,
-        string? MarkerEnd)
+        string? MarkerEnd,
+        Rgb Color,
+        double ColorAlpha,
+        bool FillIsCurrent,
+        bool StrokeIsCurrent)
     {
         /// <summary>
         ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text, no markers).
         /// </summary>
         public static Style Initial { get; } = new(
             new Rgb(0, 0, 0), 1, 1, null, 1, 1, 1, VectorCap.Butt, VectorJoin.Miter, 4, [], 0, false,
-            "sans-serif", 16, false, false, "start", "auto", false, true, null, null, null);
+            "sans-serif", 16, 400, false, "start", "auto", false, true, null, null, null, new Rgb(0, 0, 0), 1, false, false);
+
+        /// <summary>
+        ///     Gets a value indicating whether the weight is one that the bold face stands for (600 and heavier, which is the
+        ///     choice of the bold face where only the regular and the bold face exist).
+        /// </summary>
+        public bool Bold => FontWeight >= 600;
     }
 
     /// <summary>
@@ -321,6 +340,13 @@ internal sealed partial class SvgTranslator
 
         // The root: its size and viewBox give the transform from the user units of the picture to its natural size
         var props = ReadProperties(reader);
+        if (props.TryGetValue("display", out var rootDisplay) && rootDisplay.Trim() == "none")
+        {
+            // A root that is not displayed draws nothing, whatever it holds; a style sheet in it could display it, though
+            SkipDefinitions(reader);
+            return new VectorDrawing(naturalWidth, naturalHeight, _ops);
+        }
+
         RejectUnsupported(props);
         if (props.ContainsKey("transform"))
         {
@@ -501,10 +527,11 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
-    ///     Skips a <c>defs</c> element with its content, after checking that it holds no style sheet.
+    ///     Skips an element with its content, after checking that it holds no style sheet and is not nested too deeply: a
+    ///     <c>defs</c> element, or a root element that is not displayed.
     /// </summary>
-    /// <param name="r">The reader, on the <c>defs</c> start element; it is after the end tag afterwards.</param>
-    /// <exception cref="SvgUnsupportedException">Thrown when the definitions contain a <c>style</c> element, whose rules the translator does not apply.</exception>
+    /// <param name="r">The reader, on the start element; it is after the end tag afterwards.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown when the element contains a <c>style</c> element, whose rules the translator does not apply.</exception>
     private static void SkipDefinitions(XmlReader r)
     {
         using (var subtree = r.ReadSubtree())
@@ -576,7 +603,7 @@ internal sealed partial class SvgTranslator
                 break;
             case "polyline":
             case "polygon":
-                path = props.TryGetValue("points", out var points) ? PolyPath(points, name == "polygon") : null;
+                path = props.TryGetValue("points", out var points) ? PolyPath(points, name == "polygon", ref _budget) : null;
                 break;
             case "path":
                 path = props.TryGetValue("d", out var data) ? ParsePathData(data, ref _budget) : null;
@@ -672,7 +699,7 @@ internal sealed partial class SvgTranslator
         }
 
         var scale = matrix.LengthScale;
-        var dash = stroke is null ? [] : style.Dash.Select(length => length * scale).ToArray();
+        var dash = stroke is null ? [] : ScaleLengths(style.Dash, scale);
         _ops.Add(new VectorPath(
             path.Verbs.ToArray(),
             coordinates,
@@ -684,9 +711,9 @@ internal sealed partial class SvgTranslator
             stroke is null ? 0 : CheckCoordinate(style.StrokeWidth * scale),
             style.Cap,
             style.Join,
-            style.MiterLimit,
+            CheckCoordinate(style.MiterLimit),
             dash,
-            stroke is null || dash.Length == 0 ? 0 : style.DashOffset * scale));
+            stroke is null || dash.Length == 0 ? 0 : CheckCoordinate(style.DashOffset * scale)));
     }
 
     /// <summary>
@@ -694,25 +721,44 @@ internal sealed partial class SvgTranslator
     /// </summary>
     /// <param name="count">The number of operations added.</param>
     /// <exception cref="SvgUnsupportedException">Thrown when the limit is exceeded.</exception>
-    private void Spend(int count)
+    private void Spend(int count) => Charge(ref _budget, count);
+
+    /// <summary>
+    ///     Takes operations from a budget.
+    /// </summary>
+    /// <param name="budget">The number of operations that may still be added; reduced by <paramref name="count"/>.</param>
+    /// <param name="count">The number of operations added.</param>
+    /// <exception cref="SvgUnsupportedException">Thrown when the budget is used up.</exception>
+    private static void Charge(ref int budget, int count)
     {
-        _budget -= count;
-        if (_budget < 0)
+        budget -= count;
+        if (budget < 0)
         {
             throw new SvgUnsupportedException("the drawing has too many operations");
         }
     }
 
     /// <summary>
-    ///     Checks that a coordinate of the drawing is a number of reasonable size.
+    ///     Checks that a number that is put into the drawing (a coordinate, a length, or a factor of a matrix, after every
+    ///     transform is applied) is of reasonable size.
     /// </summary>
-    /// <param name="value">The coordinate.</param>
-    /// <returns>The same coordinate.</returns>
-    /// <exception cref="SvgUnsupportedException">Thrown when the coordinate is not finite or is far outside any picture.</exception>
+    /// <param name="value">The number.</param>
+    /// <returns>The same number.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown when the number is not finite or is far outside any picture.</exception>
     private static double CheckCoordinate(double value) =>
         double.IsFinite(value) && Math.Abs(value) <= MaxCoordinate
             ? value
-            : throw new SvgUnsupportedException("the SVG has coordinates that are out of range");
+            : throw new SvgUnsupportedException("the SVG has numbers that are out of range");
+
+    /// <summary>
+    ///     Scales lengths (the dashes of a stroke) and checks each result.
+    /// </summary>
+    /// <param name="lengths">The lengths in user units.</param>
+    /// <param name="scale">The factor to the drawing.</param>
+    /// <returns>The lengths in the drawing.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown when a result is out of range.</exception>
+    private static double[] ScaleLengths(IEnumerable<double> lengths, double scale) =>
+        lengths.Select(length => CheckCoordinate(length * scale)).ToArray();
 
     /// <summary>
     ///     Reads the attributes of the element the reader is on, then the declarations of its <c>style</c> attribute, which win.
@@ -746,9 +792,20 @@ internal sealed partial class SvgTranslator
 
         if (props.TryGetValue("style", out var declarations))
         {
-            foreach (var (name, value) in ParseStyleAttribute(declarations))
+            // A declaration that is marked important wins over the others of the attribute whatever their order (CSS); of
+            // equal priority the last one wins
+            var important = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (name, value, isImportant) in ParseStyleAttribute(declarations))
             {
-                props[name] = value;
+                if (isImportant || !important.Contains(name))
+                {
+                    props[name] = value;
+                }
+
+                if (isImportant)
+                {
+                    important.Add(name);
+                }
             }
         }
 
@@ -789,11 +846,14 @@ internal sealed partial class SvgTranslator
 
             switch (name)
             {
+                case "color":
+                    style = WithColor(style, value);
+                    break;
                 case "fill":
-                    style = style with { Fill = ParsePaint(value, out var fillAlpha), FillColorAlpha = fillAlpha };
+                    style = WithFill(style, value);
                     break;
                 case "stroke":
-                    style = style with { Stroke = ParsePaint(value, out var strokeAlpha), StrokeColorAlpha = strokeAlpha };
+                    style = WithStroke(style, value);
                     break;
                 case "fill-opacity":
                     style = style with { FillOpacity = ParseOpacity(value) };
@@ -805,10 +865,10 @@ internal sealed partial class SvgTranslator
                     style = style with { StrokeWidth = Math.Max(ParseLength(value, "stroke-width"), 0) };
                     break;
                 case "stroke-linecap":
-                    style = style with { Cap = value switch { "round" => VectorCap.Round, "square" => VectorCap.Square, "butt" => VectorCap.Butt, _ => throw new SvgUnsupportedException($"the stroke-linecap '{Shorten(value)}' is not understood") } };
+                    style = style with { Cap = ParseCap(value) };
                     break;
                 case "stroke-linejoin":
-                    style = style with { Join = value switch { "round" => VectorJoin.Round, "bevel" => VectorJoin.Bevel, "miter" or "miter-clip" or "arcs" => VectorJoin.Miter, _ => throw new SvgUnsupportedException($"the stroke-linejoin '{Shorten(value)}' is not understood") } };
+                    style = style with { Join = ParseJoin(value) };
                     break;
                 case "stroke-miterlimit":
                     style = style with { MiterLimit = Math.Max(ParseNumber(value, "stroke-miterlimit"), 1) };
@@ -829,7 +889,7 @@ internal sealed partial class SvgTranslator
                     style = style with { FontSize = ParseFontSize(value) };
                     break;
                 case "font-weight":
-                    style = style with { Bold = ParseBold(value) };
+                    style = style with { FontWeight = ParseFontWeight(value, style.FontWeight) };
                     break;
                 case "font-style":
                     style = style with { Italic = value is "italic" or "oblique" };
@@ -863,8 +923,103 @@ internal sealed partial class SvgTranslator
             }
         }
 
-        return style;
+        return ResolveCurrentColors(style);
     }
+
+    /// <summary>
+    ///     Applies the <c>color</c> property.
+    /// </summary>
+    /// <param name="style">The style so far.</param>
+    /// <param name="value">The value of the property.</param>
+    /// <returns>The style with the color; unchanged for <c>currentColor</c>, which keeps the color that is inherited.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for a value that is not a color.</exception>
+    private static Style WithColor(Style style, string value)
+    {
+        if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
+        {
+            return style;
+        }
+
+        // A color that is "transparent" has no opacity, which paints nothing
+        if (value.Equals("transparent", StringComparison.OrdinalIgnoreCase))
+        {
+            return style with { Color = new Rgb(0, 0, 0), ColorAlpha = 0 };
+        }
+
+        var color = ParsePaint(value, out var alpha) ?? throw new SvgUnsupportedException($"the color '{Shorten(value)}' is not understood");
+        return style with { Color = color, ColorAlpha = alpha };
+    }
+
+    /// <summary>
+    ///     Applies the <c>fill</c> property.
+    /// </summary>
+    /// <param name="style">The style so far.</param>
+    /// <param name="value">The value of the property.</param>
+    /// <returns>The style with the fill; <c>currentColor</c> is kept as that keyword and resolved with the color of the element.</returns>
+    private static Style WithFill(Style style, string value) =>
+        value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)
+            ? style with { FillIsCurrent = true }
+            : style with { Fill = ParsePaint(value, out var alpha), FillColorAlpha = alpha, FillIsCurrent = false };
+
+    /// <summary>
+    ///     Applies the <c>stroke</c> property.
+    /// </summary>
+    /// <param name="style">The style so far.</param>
+    /// <param name="value">The value of the property.</param>
+    /// <returns>The style with the stroke; <c>currentColor</c> is kept as that keyword and resolved with the color of the element.</returns>
+    private static Style WithStroke(Style style, string value) =>
+        value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)
+            ? style with { StrokeIsCurrent = true }
+            : style with { Stroke = ParsePaint(value, out var alpha), StrokeColorAlpha = alpha, StrokeIsCurrent = false };
+
+    /// <summary>
+    ///     Gives a fill or stroke of <c>currentColor</c> the color of the element that it belongs to, which is how CSS inherits
+    ///     the keyword: a child with its own <c>color</c> is painted with that, not with the color of its parent.
+    /// </summary>
+    /// <param name="style">The style of an element with all of its properties applied.</param>
+    /// <returns>The style with the colors that <c>currentColor</c> stands for.</returns>
+    private static Style ResolveCurrentColors(Style style)
+    {
+        if (style.FillIsCurrent)
+        {
+            style = style with { Fill = style.Color, FillColorAlpha = style.ColorAlpha };
+        }
+
+        return style.StrokeIsCurrent ? style with { Stroke = style.Color, StrokeColorAlpha = style.ColorAlpha } : style;
+    }
+
+    /// <summary>
+    ///     Parses a <c>stroke-linecap</c>.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The cap.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for another value.</exception>
+    private static VectorCap ParseCap(string value) =>
+        value switch
+        {
+            "round" => VectorCap.Round,
+            "square" => VectorCap.Square,
+            "butt" => VectorCap.Butt,
+            _ => throw new SvgUnsupportedException($"the stroke-linecap '{Shorten(value)}' is not understood")
+        };
+
+    /// <summary>
+    ///     Parses a <c>stroke-linejoin</c>: the three joins that the drawing has. The joins of SVG 2 that differ from them
+    ///     (<c>miter-clip</c> cuts a miter that is too long instead of making it a bevel, <c>arcs</c> rounds the corner with an arc
+    ///     of the curvature of the lines) cannot be drawn exactly, so the whole picture is drawn as pixels.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The join.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for <c>miter-clip</c>, <c>arcs</c>, and any other value.</exception>
+    private static VectorJoin ParseJoin(string value) =>
+        value switch
+        {
+            "round" => VectorJoin.Round,
+            "bevel" => VectorJoin.Bevel,
+            "miter" => VectorJoin.Miter,
+            "miter-clip" or "arcs" => throw new SvgUnsupportedException($"the stroke-linejoin '{value}' cannot be drawn as vectors"),
+            _ => throw new SvgUnsupportedException($"the stroke-linejoin '{Shorten(value)}' is not understood")
+        };
 
     /// <summary>
     ///     Parses a <c>stroke-dasharray</c>.
@@ -878,7 +1033,7 @@ internal sealed partial class SvgTranslator
             return [];
         }
 
-        var lengths = ParseNumberList(value, "dash length");
+        var lengths = ParseNumberList(value, "dash length", MaxDashEntries);
         if (lengths.Count == 0 || lengths.Any(length => length < 0) || lengths.Sum() <= 0)
         {
             // A list that is empty, negative, or all zero draws a solid line
@@ -902,17 +1057,40 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
-    ///     Parses a <c>font-weight</c> into bold or regular.
+    ///     Parses a <c>font-weight</c>: a keyword, or a number from 1 through 1000; <c>bolder</c> and <c>lighter</c> are worked out
+    ///     from the weight of the parent by the table of CSS.
     /// </summary>
     /// <param name="value">The value.</param>
-    /// <returns><see langword="true"/> for bold (700 and heavier, or the keywords).</returns>
-    private static bool ParseBold(string value) =>
-        value switch
+    /// <param name="inherited">The weight of the parent.</param>
+    /// <returns>The weight.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown when the value is not a keyword or a number from 1 through 1000.</exception>
+    private static double ParseFontWeight(string value, double inherited)
+    {
+        switch (value)
         {
-            "bold" or "bolder" => true,
-            "normal" or "lighter" => false,
-            _ => ParseNumber(value, "font-weight") >= 600
-        };
+            case "normal":
+                return 400;
+            case "bold":
+                return 700;
+            case "bolder":
+                if (inherited < 350)
+                {
+                    return 400;
+                }
+
+                return inherited < 550 ? 700 : 900;
+            case "lighter":
+                if (inherited < 550)
+                {
+                    return 100;
+                }
+
+                return inherited < 750 ? 400 : 700;
+            default:
+                var weight = ParseNumber(value, "font-weight");
+                return weight is >= 1 and <= 1000 ? weight : throw new SvgUnsupportedException($"the font-weight '{Shorten(value)}' is not usable");
+        }
+    }
 
     /// <summary>
     ///     Takes the first line of a message and cuts it.

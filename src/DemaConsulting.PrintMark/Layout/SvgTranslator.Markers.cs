@@ -551,17 +551,17 @@ internal sealed partial class SvgTranslator
                 {
                     Coordinates = TransformCoordinates(path.Coordinates, matrix),
                     StrokeWidth = path.Stroke is null ? 0 : CheckCoordinate(path.StrokeWidth * scale),
-                    Dash = path.Dash.Select(length => length * scale).ToArray(),
-                    DashPhase = path.DashPhase * scale
+                    Dash = ScaleLengths(path.Dash, scale),
+                    DashPhase = CheckCoordinate(path.DashPhase * scale)
                 };
             case VectorText text:
                 var combined = matrix.Then(new Matrix(text.A, text.B, text.C, text.D, text.E, text.F));
                 return text with
                 {
-                    A = combined.A,
-                    B = combined.B,
-                    C = combined.C,
-                    D = combined.D,
+                    A = CheckCoordinate(combined.A),
+                    B = CheckCoordinate(combined.B),
+                    C = CheckCoordinate(combined.C),
+                    D = CheckCoordinate(combined.D),
                     E = CheckCoordinate(combined.E),
                     F = CheckCoordinate(combined.F)
                 };
