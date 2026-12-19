@@ -189,11 +189,12 @@ public class CanvasNetTests
     /// <param name="scratch">The scratch folder: the only root of the file access policy.</param>
     /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
     /// <param name="text">The text of the source.</param>
+    /// <param name="allowAll">Whether the file access policy allows every file (the control of a test), instead of only the scratch folder.</param>
     /// <returns>The SVG text, and the width and height of the picture in pixels.</returns>
-    private static (string Svg, int Width, int Height) ExportSvg(ScratchDirectory scratch, string fileName, string text)
+    private static (string Svg, int Width, int Height) ExportSvg(ScratchDirectory scratch, string fileName, string text, bool allowAll = false)
     {
         var input = scratch.WriteText(fileName, text);
-        var policy = FileAccessPolicy.UnderRoots(scratch.Path);
+        var policy = allowAll ? FileAccessPolicy.AllowAll : FileAccessPolicy.UnderRoots(scratch.Path);
         var request = new RenderRequest(scratch.PathOf("out.svg")) { Source = new SourceOptions { FileAccess = policy } };
         var result = ImageRenderer.Execute(SourceLoader.Probe(input, policy), request);
         var page = Assert.Single(result.Pages);
@@ -272,7 +273,17 @@ public class CanvasNetTests
         Assert.Contains("INSIDE_5B2C", diagram, StringComparison.Ordinal);
 
         // Act and assert, outside: every way to name the readable file outside the folder is refused, and nothing of it is in the output
-        var references = new[] { ("absolute", outsideData, outsideInclude), ("file URI", "file:///" + outsideData, "file:///" + outsideInclude), ("parent folder", $"../{outsideFolder}/data.json", $"../{outsideFolder}/participants.puml") };
+        var references = new[] { ("absolute", outsideData, outsideInclude), ("file URI", FileUriOf(outsideData), FileUriOf(outsideInclude)), ("parent folder", $"../{outsideFolder}/data.json", $"../{outsideFolder}/participants.puml") };
+
+        // Control: every reference is one that the renderer resolves (the chart shows the file when the policy allows all
+        // files), so that a denial above is the policy and not a reference that names nothing
+        using var control = ScratchDirectory.Create("ots_control_");
+        foreach (var (kind, dataReference, _) in references)
+        {
+            var allowed = ExportSvg(control, "control.vl.json", Chart(dataReference), allowAll: true).Svg;
+            Assert.True(allowed.Contains("OUTSIDE-SENTINEL", StringComparison.Ordinal), $"{kind}: the reference names no file");
+        }
+
         foreach (var (kind, dataReference, includeReference) in references)
         {
             var chartError = Assert.Throws<ViewerException>(() => ExportSvg(scratch, "outside.vl.json", Chart(dataReference)));
@@ -287,7 +298,7 @@ public class CanvasNetTests
     }
 
     /// <summary>
-    ///     Exports a source like <see cref="ExportSvg(ScratchDirectory, string, string)"/> and returns the viewer exception
+    ///     Exports a source like <see cref="ExportSvg(ScratchDirectory, string, string, bool)"/> and returns the viewer exception
     ///     instead of throwing it.
     /// </summary>
     /// <param name="scratch">The scratch folder: the only root of the file access policy.</param>
@@ -313,6 +324,15 @@ public class CanvasNetTests
     /// <returns>The text of the chart.</returns>
     private static string Chart(string url) =>
         "{\"data\":{\"url\":\"" + url + "\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+
+    /// <summary>
+    ///     Makes the <c>file:</c> reference of an absolute path with forward slashes, with exactly three slashes before the
+    ///     path on every system (<c>file:///C:/dir/file</c>, <c>file:///dir/file</c>): a reference with four slashes names
+    ///     no file that a renderer resolves.
+    /// </summary>
+    /// <param name="path">The absolute path with forward slashes.</param>
+    /// <returns>The <c>file:</c> reference.</returns>
+    private static string FileUriOf(string path) => "file:///" + path.TrimStart('/');
 
     /// <summary>
     ///     Makes the text of a PlantUML sequence diagram that includes a file.

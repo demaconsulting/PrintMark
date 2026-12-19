@@ -74,10 +74,24 @@ internal sealed class OutsideSentinel : IDisposable
     public string Reference(string kind, string name) => kind switch
     {
         "absolute" => PathOf(name),
-        "file-uri" => "file:///" + PathOf(name),
+        "file-uri" => FileUriOf(PathOf(name)),
         "parent" => $"../{FolderName}/{name}",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown way to name a file.")
     };
+
+    /// <summary>
+    ///     Makes the <c>file:</c> reference of an absolute path with forward slashes: <c>file:///</c> and the path of a
+    ///     system with drive letters (<c>C:/dir/file</c>), and <c>file://</c> and the path of a system whose absolute paths
+    ///     start with a slash (<c>/dir/file</c>), so that the reference has exactly three slashes before the path on every
+    ///     system.
+    /// </summary>
+    /// <remarks>
+    ///     A reference with four slashes (<c>file:////dir/file</c>) is no file reference that a renderer resolves, so it
+    ///     proves nothing about the file access policy.
+    /// </remarks>
+    /// <param name="path">The absolute path with forward slashes.</param>
+    /// <returns>The <c>file:</c> reference.</returns>
+    public static string FileUriOf(string path) => "file:///" + path.TrimStart('/');
 
     /// <inheritdoc/>
     public void Dispose() => _folder.Dispose();

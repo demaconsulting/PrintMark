@@ -267,7 +267,9 @@ public class ImageLibraryFileAccessTests
         var file = language == "vega-lite" ? "data.json" : "skin.puml";
         foreach (var way in language == "vega-lite" ? new[] { "absolute", "file-uri", "parent" } : new[] { "absolute", "parent" })
         {
-            var (text, extension) = DiagramNaming(language, sentinel.Reference(way, file));
+            var reference = sentinel.Reference(way, file);
+            Assert.DoesNotContain("////", reference, StringComparison.Ordinal);
+            var (text, extension) = DiagramNaming(language, reference);
             if (asFile)
             {
                 workspace.WriteText("named" + extension, text);
