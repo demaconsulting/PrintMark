@@ -55,8 +55,9 @@ build. Only the `output` file name of a project, which is expanded while the pro
 ## What stays as it is
 
 Warnings found while laying out the pages stay warnings: `PM0002`, `PM0008`, `PM0022`, `PM0024` to `PM0027`, `PM0029`,
-`PM0031`, `PM0035`, and `PM0036`. Information stays information. A host that must fail on these checks the result for
-warnings itself.
+`PM0031`, `PM0035`, and `PM0036`. Information stays information: `PM0038` (a diagram or SVG picture drawn as pixels, not
+as vectors) never fails a strict build, because the picture is complete. A host that must fail on these checks the
+result for warnings itself.
 
 ## Even when the project is unusable
 

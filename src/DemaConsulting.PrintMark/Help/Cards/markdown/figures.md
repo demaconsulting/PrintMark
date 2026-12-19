@@ -1,6 +1,6 @@
 ---
 title: Figures and diagrams
-summary: Images and diagrams as numbered figures, their size and alt text, and the kinds that are supported.
+summary: 'Images and diagrams as numbered figures: size, alt text, kinds, and vector or pixels.'
 tags:
   - authoring
   - markdown
@@ -49,8 +49,23 @@ it limits the height to 80 percent.
 The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, SVG, `.mmd` (Mermaid), `.puml` (PlantUML), and
 `.vl.json` (Vega-Lite). A fenced block with the language `mermaid`, `plantuml` (or `puml`), or `vega-lite` (`vegalite`,
 `vl`) is a diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and the source stays
-readable as code when the diagram cannot be drawn. A raster file may have at most {{maxRasterPixels}} pixels, and a
-vector picture or diagram is reduced to at most {{maxVectorPixels}} pixels.
+readable as code when the diagram cannot be drawn. A raster file may have at most {{maxRasterPixels}} pixels.
+
+## Vector or pixels
+
+Diagrams and SVG pictures are written into the PDF file as vector graphics: paths and real text, so they stay sharp at
+any zoom and print resolution and their labels can be selected and searched. They sit inside the figure with its alt
+text, at the same size and place as pixels would take. A picture is a vector drawing only when all of it can be drawn
+exactly, else the whole picture is drawn as pixels and `PM0038` (information) says why. What falls back: gradients,
+patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets,
+`use`, text with a character that the bundled fonts lack (for example Japanese), and a picture of more than
+{{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
+
+A diagram needs a private temporary folder to be written as vectors, which the library makes only when the
+file scope of the host does not confine file access; with no scope, or a scope that confines files, a diagram
+is drawn as pixels and `PM0038` says so, see [[files]]. An SVG file is a vector drawing with any scope. The
+`dpi` and `max-pixel-width` of the figure style, and the limit of {{maxVectorPixels}} pixels, apply only to
+pictures drawn as pixels, see [[theme/figures]].
 
 ## Where files are searched
 
@@ -65,3 +80,5 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 - `PM0025` (warning): an unsupported kind, a damaged file, or a file over the size limit.
 - `PM0026` (warning): a diagram has an error, and its source is shown as code. Notes of a diagram renderer are
   information.
+- `PM0038` (information): a diagram or SVG picture is drawn as pixels, not as vectors; the message names the reason and
+  the picture is complete. It never fails a strict build.
