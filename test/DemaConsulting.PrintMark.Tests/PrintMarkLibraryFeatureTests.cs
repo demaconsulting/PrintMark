@@ -383,6 +383,190 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     The Markdown of the vector picture scenarios: an SVG file, and a Mermaid, a PlantUML, and a Vega-Lite diagram.
+    /// </summary>
+    private const string VectorPictures =
+        "# Pictures\n\n![A badge](badge.svg)\n\n"
+        + "```mermaid {caption=\"The flow\"}\ngraph LR\n  A[Parse] --> B[Layout] --> C[Render]\n```\n\n"
+        + "```plantuml {caption=\"The talk\"}\n@startuml\nAlice -> Bob: Hello\n@enduml\n```\n\n"
+        + "```vega-lite {caption=\"The sales\"}\n{\"title\":\"Quarterly\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}\n```\n";
+
+    /// <summary>
+    ///     The SVG file of the vector picture scenarios: a rounded dashed rectangle, a translucent circle, and bold text.
+    /// </summary>
+    private const string BadgeSvg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">"
+        + "<rect x=\"10\" y=\"10\" width=\"120\" height=\"60\" rx=\"8\" fill=\"#2060c0\" stroke=\"#000\" stroke-width=\"3\" stroke-dasharray=\"6 3\"/>"
+        + "<circle cx=\"150\" cy=\"50\" r=\"30\" fill=\"#ff0000\" fill-opacity=\"0.4\"/>"
+        + "<text x=\"20\" y=\"90\" font-family=\"Arial\" font-size=\"14\" font-weight=\"bold\">Badge text</text></svg>";
+
+    /// <summary>
+    ///     Counts the image objects of a PDF file, which are the pictures that are drawn as pixels.
+    /// </summary>
+    /// <param name="pdf">The file; compiled without stream compression.</param>
+    /// <returns>The number of image objects.</returns>
+    private static int ImageObjectCount(PdfReadback pdf) =>
+        Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count;
+
+    /// <summary>
+    ///     Proves that the diagrams (Mermaid, PlantUML, Vega-Lite) and the SVG file of a document, compiled through the public
+    ///     compiler with a trusted file scope, are vector graphics: paths and real text and no image object, each in a figure
+    ///     element with its alternative text, and the file passes the accessibility check.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorPictures_DiagramsAndSvgFile_ArePathsAndTextWithAlternativeText()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "badge.svg", BadgeSvg);
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([new MarkdownSource("doc.md", VectorPictures)], new CompileOptions { ImageScope = scope, CompressStreams = false }, out var result);
+
+        // Assert: no image object and no image drawn; paths painted and text shown
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(0, ImageObjectCount(pdf));
+        var operators = Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Operators).ToList();
+        Assert.DoesNotContain("Do", operators);
+        Assert.Contains("m", operators);
+        Assert.Contains("c", operators);
+        Assert.Contains("d", operators);
+        Assert.Contains("BT", operators);
+        Assert.Contains(operators, op => op is "Tj" or "TJ");
+        Assert.Contains(operators, op => op is "f" or "S" or "B");
+
+        // The labels of the pictures are text that a reader can extract
+        foreach (var label in new[] { "Badge text", "Parse", "Layout", "Render", "Alice", "Bob", "Quarterly" })
+        {
+            Assert.Contains(label, pdf.FoldedAllText, StringComparison.Ordinal);
+        }
+
+        // Each picture is a figure with its alternative text (the caption for a diagram), and the file is accessible
+        Assert.Equal(["A badge", "The flow", "The talk", "The sales"], pdf.Elements.Where(e => e.Type == "Figure").Select(e => e.Alt));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a document with vector pictures that asks for PDF/A-3 in strict mode has no finding of the PDF/A check
+    ///     or of the accessibility check, still has no image object, and carries the PDF/A identification.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorPictures_PdfA3StrictProject_ReportsNoFinding()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "badge.svg", BadgeSvg);
+        Write(scratch, "a.md", VectorPictures);
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nstrict: true\nmetadata: {title: Doc, date: 2026-01-01}\npdfa: a3u\nfiles: [a.md]\n", out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(0, ImageObjectCount(pdf));
+        Assert.Equal("U", pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the same document compiled twice, each time through a file scope of its own (so that the private
+    ///     temporary folder of each diagram has another random name), gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "badge.svg", BadgeSvg);
+
+        // Act
+        byte[] Run()
+        {
+            using var scope = Scope.Trusted(scratch.Path);
+            var options = new CompileOptions { ImageScope = scope, CreationDate = GivenDate, Title = "Doc" };
+            return new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", VectorPictures)], out _);
+        }
+
+        var first = Run();
+        var second = Run();
+
+        // Assert
+        Assert.Equal(first, second);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram compiled with no file scope, which must touch no file, is drawn as pixels (one image) with
+    ///     one informational diagnostic that names the missing scope, and that nothing is lost.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038()
+    {
+        // Act
+        using var pdf = Compile("# Flow\n\n```mermaid {caption=\"The flow\"}\ngraph LR\n  A[Parse] --> B[Layout]\n```\n", out var result);
+
+        // Assert
+        Assert.True(result.Success);
+        var note = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Contains("no file scope", note.Message, StringComparison.Ordinal);
+        Assert.Equal(1, ImageObjectCount(pdf));
+        Assert.Equal("The flow", Assert.Single(pdf.Elements, e => e.Type == "Figure").Alt);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram compiled through a scope that confines file access is drawn as pixels with the informational
+    ///     diagnostic, while an SVG file read through the same scope stays a vector drawing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "badge.svg", BadgeSvg);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+
+        // Act
+        using var pdf = Compile([new MarkdownSource("doc.md", VectorPictures)], new CompileOptions { ImageScope = contained, CompressStreams = false }, out var result);
+
+        // Assert: the three diagrams are pixels and each is explained once; the SVG file is vector
+        Assert.True(result.Success);
+        var notes = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.VectorFallback).ToList();
+        Assert.Equal(3, notes.Count);
+        Assert.All(notes, note => Assert.Contains("confines file access", note.Message, StringComparison.Ordinal));
+        Assert.Equal(3, ImageObjectCount(pdf));
+        Assert.Contains("Badge text", pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG file that a vector drawing cannot show exactly (a gradient) is drawn as pixels with one
+    ///     informational diagnostic that names the reason, and that this never fails a strict project.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        Write(scratch, "a.md", "# Alpha\n\n![A fade](fade.svg)\n");
+
+        // Act
+        using var pdf = Build(scratch, "printmark: 1\nstrict: true\nmetadata: {title: Doc, date: 2026-01-01}\nfiles: [a.md]\n", out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var note = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+        Assert.Equal(3, note.Line);
+        Assert.Equal(1, ImageObjectCount(pdf));
+        Assert.Equal("A fade", Assert.Single(pdf.Elements, e => e.Type == "Figure").Alt);
+    }
+
+    /// <summary>
     ///     Proves that captions are numbered in order, separately for figures and tables, and that the lists of figures and
     ///     tables of a project name them with their numbers.
     /// </summary>

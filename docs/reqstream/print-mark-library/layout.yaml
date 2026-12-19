@@ -989,6 +989,7 @@ sections:
             children:
               - PrintMark-ImageLibrary-VectorFallback
               - PrintMark-ImageLibrary-DiagramScope
+              - PrintMark-BlockLayouter-FigurePixelFallback
               - PrintMark-SvgTranslator-Unsupported
               - PrintMark-SvgTranslator-Limits
               - PrintMark-SvgTranslator-Robustness

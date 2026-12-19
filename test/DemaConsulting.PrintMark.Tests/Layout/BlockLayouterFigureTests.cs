@@ -166,4 +166,52 @@ public class BlockLayouterFigureTests
         var report = Assert.Single(layouter.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.DiagramRenderFailed);
         Assert.Equal(1, report.Line);
     }
+
+    /// <summary>
+    ///     Proves that a picture that cannot be a vector drawing (an SVG with a gradient) is placed as pixels at the size it
+    ///     has, and reported once as information with the code PM0038, the reason, the source, and the line, and never as a
+    ///     warning, and that the figure still gets its number.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Figure_PixelFallbackReportedAsInfoOnce()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("fade.svg", FigureWorkspace.GradientSvg);
+
+        // Act
+        var (rows, layouter) = Run(workspace, "Intro.\n\n![Fade](fade.svg)\n");
+
+        // Assert
+        var image = Assert.Single(ImagesOf(rows));
+        Assert.NotNull(image.Image);
+        Assert.Null(image.Drawing);
+        Assert.Contains("Figure 1: Fade", TextOf(rows));
+        var note = Assert.Single(layouter.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Equal((FigureWorkspace.Source, 3), (note.Source, note.Line));
+        Assert.Contains("is drawn as pixels, not as vectors", note.Message, StringComparison.Ordinal);
+        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a picture that is a vector drawing is placed as a drawing of the same size and gives no PM0038 note.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_Figure_VectorDrawingPlacedWithoutNote()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("pic.svg", FigureWorkspace.Svg);
+
+        // Act
+        var (rows, layouter) = Run(workspace, "![Vector](pic.svg)\n");
+
+        // Assert: 200 by 100 pixels at 0.75 points per pixel
+        var image = Assert.Single(ImagesOf(rows));
+        Assert.NotNull(image.Drawing);
+        Assert.Null(image.Image);
+        Assert.Equal((150, 75), (image.Width, image.Height));
+        Assert.DoesNotContain(layouter.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.VectorFallback);
+    }
 }

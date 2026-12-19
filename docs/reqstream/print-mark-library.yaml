@@ -1205,6 +1205,9 @@ sections:
           - PrintMark-Layout-VectorPictures
           - PrintMark-Rendering-VectorFigures
         tests:
+          - PrintMarkLibrary_VectorPictures_DiagramsAndSvgFile_ArePathsAndTextWithAlternativeText
+          - PrintMarkLibrary_VectorPictures_PdfA3StrictProject_ReportsNoFinding
+          - PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes
           - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
           - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
           - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
@@ -1232,6 +1235,9 @@ sections:
           - PrintMark-Layout-VectorFallback
           - PrintMark-Compiler-VectorScope
         tests:
+          - PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038
+          - PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector
+          - PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail
           - PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038
           - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
           - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
