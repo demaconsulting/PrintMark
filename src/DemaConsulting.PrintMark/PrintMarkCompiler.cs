@@ -440,7 +440,10 @@ public sealed class PrintMarkCompiler
     private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
     {
         var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
-        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images };
+
+        // A library caches what it draws and is not safe for concurrent use, but a loaded project may be compiled by several
+        // threads at once, so every compilation lays out with a library of its own (the layer images read at load are shared)
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images.ForCompilation() };
     }
 
     /// <summary>

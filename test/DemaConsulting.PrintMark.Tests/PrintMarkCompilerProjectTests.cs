@@ -720,4 +720,72 @@ public class PrintMarkCompilerProjectTests
         Assert.Equal("Override Subject", document.Info.Subject);
         Assert.Throws<ArgumentNullException>(() => new ProjectOverrides { Meta = null! });
     }
+
+    /// <summary>
+    ///     Proves that one loaded project can be compiled by many threads at once, with figures (pictures, SVG as vectors and
+    ///     as pixels, and a Mermaid, a Vega-Lite and a PlantUML diagram) and the images of theme layers (one written literally,
+    ///     one read when the page is laid out), and that every compilation gives the bytes of a compilation that nothing ran
+    ///     beside, with no exception and no diagnostic that a compilation alone does not give.
+    /// </summary>
+    /// <param name="kind">The kind of scope that the project is loaded through: <c>trusted</c> (diagrams are vectors) or <c>contained</c> (pixels).</param>
+    [Theory]
+    [InlineData("trusted")]
+    [InlineData("contained")]
+    public void PrintMarkCompiler_CompileProject_ConcurrentCompilesOfOneProject_GiveIdenticalBytes(string kind)
+    {
+        // Arrange: a folder with everything that the document draws, and two projects loaded from it (the compilations of
+        // the first one start with no picture cached, which is when caches are written)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        const string chart = "{\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+        Write(scratch, "a.md", string.Join(
+            "\n\n",
+            "# Figures",
+            "![A photo](photo.png)",
+            "![A vector picture](shapes.svg)",
+            "![A pixel picture](gradient.svg)",
+            "```mermaid {caption=\"Flow\"}\nflowchart LR\n  A[Start] --> B{Check}\n  B -->|yes| C(Done)\n```",
+            "```vega-lite {caption=\"Sales\"}\n" + chart + "\n```",
+            "```plantuml {caption=\"Talk\"}\n@start" + "uml\nAlice -> Bob: Hello\n@end" + "uml\n```",
+            "![The photo again](photo.png)\n"));
+        scratch.Write("photo.png", TestImages.Png(40, 20));
+        scratch.Write("logo.png", TestImages.Png(10, 10));
+        scratch.Write("tall.png", TestImages.Png(20, 40));
+        Write(scratch, "shapes.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>");
+        Write(scratch, "gradient.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        Write(
+            scratch,
+            "t.yaml",
+            "printmark-theme: 1\nconstants: {logo: tall}\npage-templates:\n  default:\n    layers:\n"
+            + "      - {id: fixed, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n"
+            + "      - {id: named, kind: image, src: \"{theme.logo}.png\", fit: contain, box: {left: 72, top: 20, width: 40, height: 40}}\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\ntheme: [t.yaml]\nmetadata: {title: Guide}\n");
+        using var scope = kind == "contained" ? Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within) : Scope.Trusted(scratch.Path);
+        var options = new CompileOptions { CompressStreams = false, CreationDate = Date };
+        var alone = PrintMarkProject.Load(scope, "printmark.yaml");
+        var shared = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(alone.HasErrors, string.Join("; ", alone.Diagnostics.Select(d => d.Message)));
+        var expected = new PrintMarkCompiler(options).Compile(alone, out var expectedResult);
+
+        // Act: compile the other project from many threads at once
+        var compiler = new PrintMarkCompiler(options);
+        var results = new byte[24][];
+        var diagnostics = new IReadOnlyList<Diagnostic>[results.Length];
+        Parallel.For(
+            0,
+            results.Length,
+            new ParallelOptions { MaxDegreeOfParallelism = 12 },
+            i =>
+            {
+                results[i] = compiler.Compile(shared, out var result);
+                diagnostics[i] = result.Diagnostics;
+            });
+
+        // Assert: the same bytes and the same diagnostics as the compilation that ran alone, and the document has what it draws
+        Assert.All(results, bytes => Assert.Equal(expected, bytes));
+        Assert.All(diagnostics, found => Assert.Equal(expectedResult.Diagnostics.Select(d => (d.Code, d.Message)), found.Select(d => (d.Code, d.Message))));
+        Assert.DoesNotContain(expectedResult.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        using var pdf = PdfReadback.Open(expected);
+        Assert.True(pdf.PageCount >= 1);
+        Assert.True(pdf.Raw.Split("/Subtype /Image", StringSplitOptions.None).Length > 3, "the pictures and the layer images are images of the file");
+    }
 }

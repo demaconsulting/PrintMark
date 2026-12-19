@@ -281,6 +281,37 @@ internal sealed class ImageLibrary
     public static ImageLibrary None => new(null, []);
 
     /// <summary>
+    ///     Makes the library for one compilation of a loaded project: the same scope, folders, reader, and exporter, the
+    ///     images of the layers that were read when the project was loaded, and empty caches for everything else.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A library is not safe for concurrent use (its caches are plain dictionaries), but a loaded project is, and it
+    ///         can be compiled by several threads at once. The project therefore keeps one library that is only ever written
+    ///         while it is loaded (the images of the layers whose path is written literally), and every compilation lays out
+    ///         with its own copy made by this method, as a compilation of plain sources does with a library of its own. The
+    ///         copy is confined to the compilation, so nothing is locked, compilations do not wait for each other, and the
+    ///         figures are read again for each compilation, as they are for sources (a figure that changed between two
+    ///         compilations is not served from an older one). The pictures that the layers share are immutable.
+    ///     </para>
+    ///     <para>
+    ///         The library that this method is called on must not be written to after it is shared; the loader only calls
+    ///         <see cref="TryGet"/> on it before the project exists.
+    ///     </para>
+    /// </remarks>
+    /// <returns>A new library for one compilation.</returns>
+    public ImageLibrary ForCompilation()
+    {
+        var copy = new ImageLibrary(_scope, _folders, _reader, _exporter);
+        foreach (var (source, entry) in _cache)
+        {
+            copy._cache[source] = entry;
+        }
+
+        return copy;
+    }
+
+    /// <summary>
     ///     Gets an image.
     /// </summary>
     /// <param name="source">The path of the image as written in the layer.</param>
