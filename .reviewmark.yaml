@@ -156,6 +156,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector or pixel diagrams by scope)
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 
@@ -729,6 +730,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"    # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"       # test support
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
 
   # PrintMarkLibrary-Rendering-PdfRenderer Review (one per unit)
   - id: PrintMarkLibrary-Rendering-PdfRenderer
@@ -749,6 +752,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # unit tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs"  # unit tests
 
@@ -766,6 +770,7 @@ reviews:
       - "docs/verification/print-mark-library/rendering/vector-painter.md"            # unit verification
       - "src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs"                     # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)
   - id: PrintMarkLibrary-Rendering-StructureTagger

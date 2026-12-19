@@ -29,6 +29,71 @@ internal enum WorkspaceScope
 }
 
 /// <summary>
+///     Reads the glyphs that an embedded TrueType font subset really holds, so that a test can compare them with the glyphs
+///     that the pages draw.
+/// </summary>
+internal static class EmbeddedFontReadback
+{
+    /// <summary>
+    ///     Gets the glyph numbers that an embedded font program has an outline for (the glyph <c>.notdef</c> and the glyphs
+    ///     without outline, such as the space, are not in the set).
+    /// </summary>
+    /// <param name="program">The font program, as the bytes of a TrueType file.</param>
+    /// <returns>The numbers of the glyphs that have an outline.</returns>
+    public static IReadOnlySet<int> GlyphsWithOutline(byte[] program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var tables = new Dictionary<string, (int Offset, int Length)>(StringComparer.Ordinal);
+        var tableCount = U16(program, 4);
+        for (var i = 0; i < tableCount; i++)
+        {
+            var entry = 12 + (16 * i);
+            tables[System.Text.Encoding.ASCII.GetString(program, entry, 4)] = ((int)U32(program, entry + 8), (int)U32(program, entry + 12));
+        }
+
+        var glyphCount = U16(program, tables["maxp"].Offset + 4);
+        var longOffsets = U16(program, tables["head"].Offset + 50) == 1;
+        var loca = tables["loca"].Offset;
+        long Location(int glyph) => longOffsets ? U32(program, loca + (4 * glyph)) : 2L * U16(program, loca + (2 * glyph));
+
+        var glyphs = new HashSet<int>();
+        for (var glyph = 1; glyph < glyphCount; glyph++)
+        {
+            // A glyph that the subset dropped has an empty range in the location table
+            if (Location(glyph + 1) > Location(glyph))
+            {
+                glyphs.Add(glyph);
+            }
+        }
+
+        return glyphs;
+    }
+
+    /// <summary>
+    ///     Reads the glyphs that the pages of a file draw and the glyphs that each embedded font holds, by font.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>For each font (by its name with the subset tag) the glyph numbers drawn with a visible character and the glyph numbers with an outline in the embedded program.</returns>
+    public static IReadOnlyDictionary<string, (IReadOnlySet<int> Drawn, IReadOnlySet<int> Embedded)> ByFont(PdfReadback pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        var result = new Dictionary<string, (IReadOnlySet<int>, IReadOnlySet<int>)>(StringComparer.Ordinal);
+        foreach (var group in Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Letters).GroupBy(letter => letter.FontName, StringComparer.Ordinal))
+        {
+            var drawn = group.Where(letter => !string.IsNullOrWhiteSpace(letter.Text)).Select(letter => letter.GlyphId ?? -1).ToHashSet();
+            var program = group.First().Font.Program!.GetData(pdf.Document);
+            result[group.Key] = (drawn, GlyphsWithOutline(program));
+        }
+
+        return result;
+    }
+
+    private static int U16(byte[] data, int offset) => (data[offset] << 8) | data[offset + 1];
+
+    private static long U32(byte[] data, int offset) => ((long)U16(data, offset) << 16) | (uint)U16(data, offset + 2);
+}
+
+/// <summary>
 ///     A scratch folder with image files, and the ways to lay out and render Markdown that refers to them: shared by the
 ///     figure tests so that each test shows only the Markdown and what it expects.
 /// </summary>

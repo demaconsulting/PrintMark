@@ -59,6 +59,22 @@ public class VectorPainterTests
         return [.. page.GetContentOperations()];
     }
 
+    /// <summary>
+    ///     Paints a drawing into a box on a page of 792 points, saves the file, and reads it back the way a consumer would:
+    ///     the paths and the text with every transform applied, and the glyphs with their places.
+    /// </summary>
+    private static PdfReadback PaintToFile(VectorDrawing drawing, double x, double yTop, double width, double height)
+    {
+        using var document = PdfDocument.Create();
+        var page = document.AddPage(new PdfRectangle(0, 0, 612, PageHeight));
+        var content = page.BeginContent();
+        VectorPainter.Draw(content, drawing, x, yTop, width, height, PageHeight);
+        content.Finish();
+        using var stream = new MemoryStream();
+        document.Save(stream, new PdfSaveOptions());
+        return PdfReadback.Open(stream.ToArray());
+    }
+
     private static string Operators(IEnumerable<PdfContentOperation> operations) => string.Join(' ', operations.Select(operation => operation.Operator));
 
     private static double[] Numbers(PdfContentOperation operation) => [.. operation.Operands.Select(operand => ((PdfNumber)operand).ToDouble())];
@@ -391,6 +407,120 @@ public class VectorPainterTests
         Assert.Equal(3, openOperators.Count(op => op == "W"));
         Assert.Equal(strayOperators.Count(op => op == "q"), strayOperators.Count(op => op == "Q"));
         Assert.Equal(1, strayOperators.Count(op => op == "W"));
+    }
+
+    /// <summary>
+    ///     Proves the opacity values themselves, resolved from the graphics states in the resources of the page: a fill, a
+    ///     stroke, a path with both, and text each get exactly the opacity of the drawing for the right operation (the fill
+    ///     opacity is the non-stroking <c>ca</c>, the stroke opacity the stroking <c>CA</c>, never swapped), and the
+    ///     operation that follows each translucent one is fully opaque, so no opacity leaks past its restore.
+    /// </summary>
+    [Fact]
+    public void VectorPainter_Draw_Opacity_ValuesAreExactForFillStrokeBothAndTextAndDoNotLeak()
+    {
+        // Arrange: every translucent item is followed by an opaque one of the same kind
+        var black = new Rgb(0, 0, 0);
+        var drawing = Drawing(
+            Rectangle(black, fillAlpha: 0.5),
+            Rectangle(black),
+            Rectangle(null, black, strokeAlpha: 0.25),
+            Rectangle(null, black),
+            Rectangle(black, new Rgb(1, 2, 3), fillAlpha: 0.3, strokeAlpha: 0.7),
+            Rectangle(black, new Rgb(1, 2, 3)),
+            Rectangle(black, new Rgb(1, 2, 3), strokeAlpha: 0.4),
+            Rectangle(black, new Rgb(1, 2, 3)),
+            new VectorText("Hi", Sans, 12, 1, 0, 0, 1, 5, 20, black, 0.6),
+            new VectorText("Hi", Sans, 12, 1, 0, 0, 1, 5, 20, black, 1));
+
+        // Act
+        using var pdf = PaintToFile(drawing, 72, 100, 100, 50);
+        var (paints, texts) = PageContentReadback.Read(pdf.Document.Pages[0], pdf.Document);
+
+        // Assert: the first paint is the white backing (opaque); then the fill and stroke opacity in force for each path
+        Assert.Equal((1.0, 1.0), (paints[0].FillAlpha, paints[0].StrokeAlpha));
+        Assert.Equal(
+            [(0.5, 1.0), (1.0, 1.0), (1.0, 0.25), (1.0, 1.0), (0.3, 0.7), (1.0, 1.0), (1.0, 0.4), (1.0, 1.0)],
+            paints.Skip(1).Select(paint => (paint.FillAlpha, paint.StrokeAlpha)));
+        Assert.Equal([0.6, 1.0], texts.Select(text => text.FillAlpha));
+    }
+
+    /// <summary>
+    ///     Proves that a drawing is placed exactly: every coordinate of a path lands at the box origin plus the drawing
+    ///     coordinate scaled to the box, with the top of the drawing at the top of the box (y flipped), for boxes with
+    ///     different origins, sizes, and aspect ratios, and the clip and the white backing are the box itself.
+    /// </summary>
+    [Theory]
+    [InlineData(200, 100, 72, 100, 100, 50)]
+    [InlineData(200, 100, 10, 5, 120, 30)]
+    [InlineData(96, 96, 300, 400, 50, 200)]
+    [InlineData(40, 400, 0, 0, 612, 792)]
+    public void VectorPainter_Draw_Box_EveryCoordinateLandsAtTheScaledPlaceInThePage(double drawingWidth, double drawingHeight, double x, double yTop, double width, double height)
+    {
+        // Arrange: a rectangle and a curve with known coordinates
+        var rectangle = Rectangle(new Rgb(1, 2, 3));
+        var curve = new VectorPath([PathVerb.MoveTo, PathVerb.CurveTo], [4, 8, 12, 16, 20, 24, 28, 32], null, 1, false, new Rgb(0, 0, 0), 1, 1, VectorCap.Butt, VectorJoin.Miter, 4, [], 0);
+        var drawing = new VectorDrawing(drawingWidth, drawingHeight, [rectangle, curve]);
+
+        // Act
+        using var pdf = PaintToFile(drawing, x, yTop, width, height);
+        var (paints, _) = PageContentReadback.Read(pdf.Document.Pages[0], pdf.Document);
+
+        // Assert: independent of the painter, a point (px, py) of the drawing is at (x + px w / dw, 792 - yTop - py h / dh)
+        (double X, double Y) Place(double px, double py) => (x + (px * width / drawingWidth), PageHeight - yTop - (py * height / drawingHeight));
+        var backing = paints[0];
+        AssertPoints([(x, PageHeight - yTop - height), (x + width, PageHeight - yTop - height), (x + width, PageHeight - yTop), (x, PageHeight - yTop)], backing.Points);
+        AssertPoints([Place(10, 20), Place(40, 20), Place(40, 60), Place(10, 60)], paints[1].Points);
+        AssertPoints([Place(4, 8), Place(12, 16), Place(20, 24), Place(28, 32)], paints[2].Points);
+    }
+
+    /// <summary>
+    ///     Proves that text is placed and oriented by the text matrix of the drawing through the whole page transform: the
+    ///     first glyph starts at the transformed point of the matrix, the baseline runs in the transformed direction (upright
+    ///     for the identity, downward for a quarter turn, upward for the opposite quarter turn, and squashed for a diagonal
+    ///     in a box of another aspect ratio), and the text is not mirrored.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 0, 0, 1, 0)]
+    [InlineData(0, 1, -1, 0, 90)]
+    [InlineData(0, -1, 1, 0, 270)]
+    [InlineData(-1, 0, 0, -1, 180)]
+    [InlineData(0.7071067811865476, 0.7071067811865476, -0.7071067811865476, 0.7071067811865476, 26.56505117707799)]
+    public void VectorPainter_Draw_Text_FirstGlyphAtTheTransformedPointAndBaselineInTheTransformedDirection(double a, double b, double c, double d, double expectedDegrees)
+    {
+        // Arrange: a drawing of 200 by 100 units in a box of 120 by 30 points, so that the scale is not uniform (0.6 by 0.3)
+        const double x = 40, yTop = 60, width = 120, height = 30;
+        var drawing = Drawing(new VectorText("Hello", Sans, 16, a, b, c, d, 50, 60, new Rgb(0, 0, 0), 1));
+
+        // Act
+        using var pdf = PaintToFile(drawing, x, yTop, width, height);
+        var letters = pdf.Letters(0);
+
+        // Assert: the origin is the matrix translation (50, 60) of the drawing, placed in the page
+        Assert.Equal("Hello", string.Concat(letters.Select(letter => letter.Text)));
+        Assert.Equal(x + (50 * width / 200), letters[0].Origin.X, 6);
+        Assert.Equal(PageHeight - yTop - (60 * height / 100), letters[0].Origin.Y, 6);
+
+        // The baseline direction is the (a, b) direction of the matrix scaled by the box, clockwise on the page, for every glyph
+        Assert.All(letters, letter => Assert.Equal(expectedDegrees, letter.Rotation, 4));
+
+        // Not mirrored: the glyph body lies on the "up" side of its baseline. Up is the direction of (0, -1) in the text
+        // matrix, which is (-c, -d) in the drawing and (-c sx, d sy) on the page (the page y axis points up)
+        var upX = -c * width / 200;
+        var upY = d * height / 100;
+        var letter = letters[0];
+        var centerX = (letter.Bounds.Left + letter.Bounds.Right) / 2;
+        var centerY = (letter.Bounds.Bottom + letter.Bounds.Top) / 2;
+        Assert.True(((centerX - letter.Origin.X) * upX) + ((centerY - letter.Origin.Y) * upY) > 0, "The glyph must lie on the up side of its baseline.");
+    }
+
+    private static void AssertPoints(IReadOnlyList<(double X, double Y)> expected, IReadOnlyList<(double X, double Y)> actual)
+    {
+        Assert.Equal(expected.Count, actual.Count);
+        for (var i = 0; i < expected.Count; i++)
+        {
+            Assert.Equal(expected[i].X, actual[i].X, 6);
+            Assert.Equal(expected[i].Y, actual[i].Y, 6);
+        }
     }
 
     /// <summary>

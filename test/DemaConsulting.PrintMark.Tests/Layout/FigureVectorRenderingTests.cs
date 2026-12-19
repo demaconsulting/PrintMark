@@ -176,6 +176,83 @@ public class FigureVectorRenderingTests
         Assert.All(pdf.Lines(0), line => Assert.Contains("Liberation", line.FontName, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    ///     Proves that the embedded font subset of a document whose only text is the label of a drawing holds exactly the
+    ///     glyphs that are drawn (the label, the header, and the footer): every glyph of the drawing is in the subset, and no
+    ///     glyph that nothing draws is, so a larger label gives a larger subset that has the extra glyphs.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing()
+    {
+        // Arrange: the same face with a small label and with a large one
+        using var small = SvgLabelPdf("ab");
+        using var large = SvgLabelPdf("abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789");
+
+        // Act
+        var smallFonts = EmbeddedFontReadback.ByFont(small);
+        var largeFonts = EmbeddedFontReadback.ByFont(large);
+
+        // Assert: in each document every font holds exactly what is drawn with it
+        foreach (var fonts in new[] { smallFonts, largeFonts })
+        {
+            Assert.All(fonts.Values, font =>
+            {
+                Assert.NotEmpty(font.Drawn);
+                Assert.Equal(font.Drawn.Order(), font.Embedded.Order());
+            });
+        }
+
+        // The large label adds glyphs that the small subset does not have, and its program is the larger one
+        var smallFont = Assert.Single(smallFonts, font => font.Key.EndsWith("+LiberationSans", StringComparison.Ordinal)).Value;
+        var largeFont = Assert.Single(largeFonts, font => font.Key.EndsWith("+LiberationSans", StringComparison.Ordinal)).Value;
+        Assert.True(largeFont.Embedded.Count > smallFont.Embedded.Count + 40);
+        Assert.Subset(largeFont.Embedded.ToHashSet(), smallFont.Embedded.ToHashSet());
+    }
+
+    /// <summary>
+    ///     Proves that a document with ordinary text and the label of a drawing in the same face embeds one font program for
+    ///     the face, with the union of the glyphs of both (and nothing else), so that the text of the drawing neither opens
+    ///     a second subset nor is missing from the first.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs()
+    {
+        // Arrange: the paragraph and the label use different letters
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("label.svg", SvgWithLabel("Zyx"));
+
+        // Act
+        using var pdf = workspace.Pdf("Plain words.\n\n![Label](label.svg)\n");
+        var fonts = EmbeddedFontReadback.ByFont(pdf);
+
+        // Assert: one program per face, once in the file
+        var regular = Assert.Single(fonts, font => font.Key.EndsWith("LiberationSans", StringComparison.Ordinal));
+        Assert.Equal(fonts.Count, System.Text.RegularExpressions.Regex.Matches(pdf.Raw, "/FontFile2", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+
+        // The subset holds what the paragraph draws and what the drawing draws, and nothing else
+        var figureGlyphs = pdf.Letters(0).Where(letter => letter.MarkedContent?.Tag?.Value == "Figure" && !string.IsNullOrWhiteSpace(letter.Text)).Select(letter => letter.GlyphId ?? -1).ToHashSet();
+        var paragraphGlyphs = pdf.Letters(0).Where(letter => letter.MarkedContent?.Tag?.Value == "P" && !string.IsNullOrWhiteSpace(letter.Text)).Select(letter => letter.GlyphId ?? -1).ToHashSet();
+        Assert.Equal(3, figureGlyphs.Count);
+        Assert.Empty(figureGlyphs.Intersect(paragraphGlyphs));
+        Assert.Equal(regular.Value.Drawn.Order(), regular.Value.Embedded.Order());
+        Assert.Subset(regular.Value.Embedded.ToHashSet(), figureGlyphs.Union(paragraphGlyphs).ToHashSet());
+        Assert.Subset(regular.Value.Drawn.ToHashSet(), figureGlyphs.Union(paragraphGlyphs).ToHashSet());
+    }
+
+    private static string TagOf(PdfLetter letter) => letter.MarkedContent?.Tag?.Value ?? string.Empty;
+
+    private static string TextOf(IEnumerable<PdfLetter> glyphs) => PdfReadback.Fold(string.Concat(glyphs.Select(letter => letter.Text)));
+
+    private static string SvgWithLabel(string label) =>
+        $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"60\" viewBox=\"0 0 400 60\"><text x=\"5\" y=\"30\" font-family=\"Arial\" font-size=\"14\">{label}</text></svg>";
+
+    private static PdfReadback SvgLabelPdf(string label)
+    {
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("label.svg", SvgWithLabel(label));
+        return workspace.Pdf("![Label](label.svg)\n");
+    }
+
     // ----- tagging -----
 
     /// <summary>
@@ -226,6 +303,101 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
+    ///     Proves the association of the drawing text with the structure, glyph by glyph: every glyph of a described drawing
+    ///     is in the marked content of its Figure element (and of no other element, and in no artifact), the Figure element
+    ///     holds exactly those glyphs as its own text with no element of its own below it, the alternative text is the
+    ///     description of the picture and the labels stay extractable text next to it, and no glyph is untagged.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("rich.svg", RichSvg);
+        string[] labels = ["Hello SVG", "Start", "Check", "Done", "Retry", "yes", "no"];
+
+        // Act
+        using var pdf = workspace.Pdf("# Title\n\n![Rich picture](rich.svg)\n\n" + Flow + "\nAfter.\n");
+        var elements = Structure(pdf);
+        var figures = elements.Where(element => RenderingReadback.TypeOf(element) == "Figure").ToList();
+        var letters = Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Letters).ToList();
+        var figureText = TextOf(letters.Where(letter => TagOf(letter) == "Figure"));
+
+        // Assert: every glyph is marked content of exactly one structure element or an artifact (the content that the
+        // drawing wrote is in Figure sequences), and no glyph is outside the structure
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
+        Assert.All(letters, letter => Assert.Contains(TagOf(letter), new[] { "H1", "Figure", "Caption", "P", "Artifact" }));
+
+        // The labels are drawn by the Figure sequences, and nowhere else
+        foreach (var label in labels)
+        {
+            Assert.Contains(label, figureText, StringComparison.Ordinal);
+            Assert.DoesNotContain(label, TextOf(letters.Where(letter => TagOf(letter) != "Figure")), StringComparison.Ordinal);
+        }
+
+        // The Figure elements own those glyphs as their text, in order, and have no child element of their own
+        Assert.Equal(2, figures.Count);
+        Assert.Equal(figureText.Replace(" ", string.Empty, StringComparison.Ordinal), string.Concat(figures.Select(figure => RenderingReadback.FoldedText(figure))).Replace(" ", string.Empty, StringComparison.Ordinal));
+        Assert.Equal("Hello SVG", PdfReadback.Fold(figures[0].GetText()));
+        Assert.All(figures, figure => Assert.DoesNotContain(elements, element => ReferenceEquals(element.Parent, figure)));
+
+        // The alternative text is the description of the picture, and it does not replace the drawn text
+        Assert.Equal("Rich picture", figures[0].AlternateDescription);
+        Assert.Equal("Flow", figures[1].AlternateDescription);
+        Assert.NotEqual(figures[1].AlternateDescription, PdfReadback.Fold(figures[1].GetText()));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that every glyph of a decorative drawing is an artifact of the layout type, in no element of the structure
+    ///     (not even in a Figure), so that assistive technology skips it, while the text stays in the file.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("rich.svg", RichSvg);
+
+        // Act
+        using var pdf = workspace.Pdf("# Title\n\n![](rich.svg)\n\nText.\n");
+        var letters = pdf.Letters(0);
+        var layoutGlyphs = letters.Where(letter => RenderingReadback.ArtifactType(letter) == "Layout").ToList();
+
+        // Assert: the label is drawn, all of it as layout artifact glyphs, and the structure never holds it
+        Assert.Equal("Hello SVG", string.Concat(layoutGlyphs.Select(letter => letter.Text)));
+        Assert.All(layoutGlyphs, letter => Assert.True(RenderingReadback.IsArtifact(letter)));
+        Assert.DoesNotContain(Structure(pdf), element => RenderingReadback.FoldedText(element).Contains("Hello", StringComparison.Ordinal));
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the opacity of a picture as the SVG states it, read from the resources of the finished page: the circle
+    ///     with <c>fill-opacity</c> 0.4 has a fill opacity of 0.4 and a stroke opacity of 1, the arc with an eight-digit
+    ///     color has the stroke opacity of its alpha channel, and everything else is opaque, so no opacity leaks.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_SvgFile_OpacityValuesAreThoseOfTheSvgAndDoNotLeak()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("rich.svg", RichSvg);
+
+        // Act
+        using var pdf = workspace.Pdf("![Rich picture](rich.svg)\n");
+        var (paints, texts) = PageContentReadback.Read(pdf.Document.Pages[0], pdf.Document);
+
+        // Assert: the white backing, the rectangle, the circle, the curve, and the arc are painted in this order
+        Assert.Equal(5, paints.Count);
+        Assert.Equal([1.0, 1.0, 0.4, 1.0, 1.0], paints.Select(paint => paint.FillAlpha));
+        Assert.Equal([1.0, 1.0, 1.0, 1.0], paints.Take(4).Select(paint => paint.StrokeAlpha));
+        Assert.Equal(128 / 255.0, paints[4].StrokeAlpha, 4);
+        Assert.NotEmpty(texts);
+        Assert.All(texts, text => Assert.Equal(1.0, text.FillAlpha));
+    }
+
+    /// <summary>
     ///     Proves at the level of the renderer that a placed drawing is drawn inside its Figure element with the bounding box
     ///     of its area, that a decorative one is an artifact, and that neither writes an image.
     /// </summary>
@@ -261,12 +433,14 @@ public class FigureVectorRenderingTests
 
     /// <summary>
     ///     Proves that a document with each kind of vector figure and translucent colors has no PDF/A finding and no
-    ///     accessibility finding at the PDF/A-3u and PDF/A-3b levels.
+    ///     accessibility finding at every supported PDF/A-3 level (a, b, and u), carries that identification, and does
+    ///     contain translucent drawing (so the check exercises transparency).
     /// </summary>
     [Theory]
-    [InlineData(PdfALevel.A3u)]
-    [InlineData(PdfALevel.A3b)]
-    public void PdfRenderer_Render_FigureVector_PdfA_NoFindings(PdfALevel level)
+    [InlineData(PdfALevel.A3a, "A")]
+    [InlineData(PdfALevel.A3u, "U")]
+    [InlineData(PdfALevel.A3b, "B")]
+    public void PdfRenderer_Render_FigureVector_PdfA_NoFindings(PdfALevel level, string conformance)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -284,7 +458,16 @@ public class FigureVectorRenderingTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is "PM0034" or "PM0011");
         Assert.Empty(InfoVectorFallbacks(result.Diagnostics));
         Assert.Equal(0, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
         Assert.Empty(pdf.AccessibilityIssues);
+        var info = pdf.Document.GetXmpInfo();
+        Assert.Equal((3, conformance), (info?.PdfA?.Part ?? 0, info?.PdfA?.Conformance));
+        Assert.Equal(1, info?.PdfUaPart);
+
+        // The document has translucent fills and strokes, so the checker did look at transparency
+        var paints = Enumerable.Range(0, pdf.PageCount).SelectMany(page => PageContentReadback.Read(pdf.Document.Pages[page], pdf.Document).Paints).ToList();
+        Assert.Contains(paints, paint => paint.FillAlpha < 1);
+        Assert.Contains(paints, paint => paint.StrokeAlpha < 1);
     }
 
     // ----- repeatable bytes -----
