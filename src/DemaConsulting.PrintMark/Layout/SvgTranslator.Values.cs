@@ -246,11 +246,20 @@ internal sealed partial class SvgTranslator
     /// <param name="what">What the number is, for the reason.</param>
     /// <returns>The finite value.</returns>
     /// <exception cref="SvgUnsupportedException">Thrown when the text is not a finite number.</exception>
-    private static double ParseNumber(string text, string what)
+    private static double ParseNumber(string text, string what) => ParseNumber(text.AsSpan(), what);
+
+    /// <summary>
+    ///     Parses one number from a slice of text without copying it.
+    /// </summary>
+    /// <param name="text">The text of the number; white space around it is ignored.</param>
+    /// <param name="what">What the number is, for the reason.</param>
+    /// <returns>The finite value.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown when the text is not a finite number.</exception>
+    private static double ParseNumber(ReadOnlySpan<char> text, string what)
     {
         if (!double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
         {
-            throw new SvgUnsupportedException($"the {what} '{Shorten(text)}' is not a number");
+            throw new SvgUnsupportedException($"the {what} '{Shorten(text.ToString())}' is not a number");
         }
 
         return value;
@@ -290,20 +299,30 @@ internal sealed partial class SvgTranslator
     private static readonly char[] ListSeparators = [' ', ',', '\t', '\r', '\n'];
 
     /// <summary>
-    ///     Splits a list of numbers separated by white space and/or commas, reading it one number at a time.
+    ///     The most numbers that any list of numbers of an SVG may have, whatever the caller asks for: no syntax of the subset
+    ///     (a <c>viewBox</c>, the arguments of a transform function, a dash array) has more, so a longer list is not read.
+    /// </summary>
+    private const int MaxListNumbers = 128;
+
+    /// <summary>
+    ///     Splits a list of numbers separated by white space and/or commas, reading it one number at a time without copying
+    ///     the text of a number, and refusing a list that is longer than the syntax allows before it is read further.
     /// </summary>
     /// <param name="text">The text of the list.</param>
     /// <param name="what">What the list is, for the reason.</param>
-    /// <param name="limit">The most numbers that the list may have.</param>
+    /// <param name="limit">The most numbers that the list may have: the count that its syntax allows, at most <see cref="MaxListNumbers"/>. There is no default, so that a caller always states the bound of its syntax.</param>
     /// <returns>The numbers in order.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="limit"/> is less than 1 or more than <see cref="MaxListNumbers"/> (a programming error, not a property of the SVG).</exception>
     /// <exception cref="SvgUnsupportedException">Thrown when an entry is not a number or the list has more than <paramref name="limit"/> numbers.</exception>
-    private static List<double> ParseNumberList(string text, string what, int limit = int.MaxValue)
+    private static List<double> ParseNumberList(ReadOnlySpan<char> text, string what, int limit)
     {
-        var values = new List<double>();
-        foreach (var range in text.AsSpan().SplitAny(ListSeparators))
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaxListNumbers);
+        var values = new List<double>(Math.Min(limit, 8));
+        foreach (var range in text.SplitAny(ListSeparators))
         {
-            var (offset, length) = range.GetOffsetAndLength(text.Length);
-            if (length == 0)
+            var token = text[range];
+            if (token.IsEmpty)
             {
                 continue;
             }
@@ -313,7 +332,7 @@ internal sealed partial class SvgTranslator
                 throw new SvgUnsupportedException($"the {what} list has more than {limit} numbers");
             }
 
-            values.Add(ParseNumber(text.Substring(offset, length), what));
+            values.Add(ParseNumber(token, what));
         }
 
         return values;
@@ -468,11 +487,28 @@ internal sealed partial class SvgTranslator
             }
 
             var name = text[position..open].Trim();
-            var args = ParseNumberList(text[(open + 1)..close], "transform argument");
+            var args = ParseNumberList(text.AsSpan(open + 1, close - open - 1), "transform argument", TransformArgumentLimit(name, text));
             result = result.Then(TransformFunction(name, args, text));
             position = close + 1;
         }
     }
+
+    /// <summary>
+    ///     Gets the most arguments that a transform function takes.
+    /// </summary>
+    /// <param name="name">The name of the function.</param>
+    /// <param name="text">The whole attribute, for the reason.</param>
+    /// <returns>The count: 6 for <c>matrix</c>, 3 for <c>rotate</c>, 2 for <c>translate</c> and <c>scale</c>, and 1 for <c>skewX</c> and <c>skewY</c>.</returns>
+    /// <exception cref="SvgUnsupportedException">Thrown for a function that is not one of those.</exception>
+    private static int TransformArgumentLimit(string name, string text) =>
+        name switch
+        {
+            "matrix" => 6,
+            "rotate" => 3,
+            "translate" or "scale" => 2,
+            "skewX" or "skewY" => 1,
+            _ => throw new SvgUnsupportedException($"the transform '{Shorten(text)}' is not understood")
+        };
 
     /// <summary>
     ///     Builds the matrix of one transform function.

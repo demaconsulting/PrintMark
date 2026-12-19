@@ -87,6 +87,11 @@ internal sealed partial class SvgTranslator
     private const int MaxDashEntries = 128;
 
     /// <summary>
+    ///     The numbers of a <c>viewBox</c>: the origin and the size.
+    /// </summary>
+    private const int ViewBoxNumbers = 4;
+
+    /// <summary>
     ///     The largest absolute coordinate (in drawing units) that is drawn; larger numbers are from hostile or broken input.
     /// </summary>
     private const double MaxCoordinate = 1e7;
@@ -410,7 +415,7 @@ internal sealed partial class SvgTranslator
             return Matrix.Identity;
         }
 
-        var box = ParseNumberList(viewBox, "viewBox");
+        var box = ParseNumberList(viewBox, "viewBox", ViewBoxNumbers);
         if (box.Count != 4 || box[2] <= 0 || box[3] <= 0)
         {
             throw new SvgUnsupportedException("the viewBox of the SVG is not valid");
@@ -881,8 +886,8 @@ internal sealed partial class SvgTranslator
                 case "stroke-dashoffset":
                     style = style with { DashOffset = ParseLength(value, "stroke-dashoffset") };
                     break;
-                case "fill-rule":
-                    style = style with { EvenOdd = value == "evenodd" };
+                case "fill-rule" or "font-style" or "text-anchor" or "xml:space" or "visibility":
+                    style = WithKeyword(style, name, value);
                     break;
                 case "font-family":
                     style = style with { FontFamily = value };
@@ -893,20 +898,8 @@ internal sealed partial class SvgTranslator
                 case "font-weight":
                     style = style with { FontWeight = ParseFontWeight(value, style.FontWeight) };
                     break;
-                case "font-style":
-                    style = style with { Italic = value is "italic" or "oblique" };
-                    break;
-                case "text-anchor":
-                    style = style with { Anchor = value is "middle" or "end" ? value : "start" };
-                    break;
                 case "dominant-baseline":
                     style = style with { Baseline = value };
-                    break;
-                case "xml:space":
-                    style = style with { Preserve = value == "preserve" };
-                    break;
-                case "visibility":
-                    style = style with { Visible = value is not ("hidden" or "collapse") };
                     break;
                 case "marker":
                     // The shorthand sets all three markers
@@ -927,6 +920,41 @@ internal sealed partial class SvgTranslator
 
         return ResolveCurrentColors(style);
     }
+
+    /// <summary>
+    ///     Applies a property whose value is one of a few keywords. A value that is not one of them is invalid, and CSS
+    ///     ignores an invalid value, so the property keeps the value that it inherits (it is not reset to its initial value).
+    /// </summary>
+    /// <param name="style">The style so far, with the inherited values.</param>
+    /// <param name="name">The name of the property: <c>fill-rule</c>, <c>font-style</c>, <c>text-anchor</c>, <c>xml:space</c>, or <c>visibility</c>.</param>
+    /// <param name="value">The trimmed value.</param>
+    /// <returns>The style with the keyword applied; the same style for an invalid value.</returns>
+    private static Style WithKeyword(Style style, string name, string value)
+    {
+        switch (name)
+        {
+            case "fill-rule":
+                return KeywordOf(value, "nonzero", "evenodd") is { } rule ? style with { EvenOdd = rule == "evenodd" } : style;
+            case "font-style":
+                return KeywordOf(value, "normal", "italic", "oblique") is { } fontStyle ? style with { Italic = fontStyle != "normal" } : style;
+            case "text-anchor":
+                return KeywordOf(value, "start", "middle", "end") is { } anchor ? style with { Anchor = anchor } : style;
+            case "visibility":
+                return KeywordOf(value, "visible", "hidden", "collapse") is { } visibility ? style with { Visible = visibility == "visible" } : style;
+            default:
+                // xml:space is an XML attribute, whose values are case-sensitive
+                return value is "default" or "preserve" ? style with { Preserve = value == "preserve" } : style;
+        }
+    }
+
+    /// <summary>
+    ///     Finds the keyword that a value is (a CSS keyword is matched without regard to the case of ASCII letters).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="keywords">The valid keywords, in lower case.</param>
+    /// <returns>The keyword in lower case, or <see langword="null"/> when the value is none of them.</returns>
+    private static string? KeywordOf(string value, params string[] keywords) =>
+        keywords.FirstOrDefault(keyword => keyword.Equals(value, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     ///     Applies the <c>color</c> property.

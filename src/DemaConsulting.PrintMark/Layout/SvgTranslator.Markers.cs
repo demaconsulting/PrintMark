@@ -392,7 +392,7 @@ internal sealed partial class SvgTranslator
             return Matrix.Identity;
         }
 
-        var box = ParseNumberList(text, "viewBox");
+        var box = ParseNumberList(text, "viewBox", ViewBoxNumbers);
         if (box.Count != 4 || box[2] <= 0 || box[3] <= 0)
         {
             throw new SvgUnsupportedException($"{what} has a viewBox that is not valid");

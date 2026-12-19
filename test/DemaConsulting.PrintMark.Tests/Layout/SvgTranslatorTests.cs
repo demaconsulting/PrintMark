@@ -1327,6 +1327,148 @@ public class SvgTranslatorTests
         Assert.Contains("dash", reason, StringComparison.Ordinal);
     }
 
+    // ----- lists of numbers -----
+
+    /// <summary>
+    ///     Proves that a <c>viewBox</c> with more than its four numbers is refused for the root and for a marker, however long
+    ///     the list, with a reason and no drawing, and that a list of millions of numbers is refused when the fifth is read
+    ///     (it is neither collected nor parsed).
+    /// </summary>
+    [Theory]
+    [InlineData(5, "root")]
+    [InlineData(2_000_000, "root")]
+    [InlineData(5, "marker")]
+    [InlineData(2_000_000, "marker")]
+    public void SvgTranslator_TryTranslate_ViewBoxWithMoreThanFourNumbers_ReasonNoDrawing(int count, string where)
+    {
+        // Arrange: a viewBox that starts with a valid box and goes on
+        var list = "0 0 200 100" + string.Concat(Enumerable.Repeat(" 1", count - 4));
+        var svg = where == "root"
+            ? Svg("<rect width=\"5\" height=\"5\"/>").Replace("viewBox=\"0 0 200 100\"", $"viewBox=\"{list}\"", StringComparison.Ordinal)
+            : Svg($"<defs><marker id=\"a\" viewBox=\"{list}\" markerWidth=\"6\" markerHeight=\"6\"><rect width=\"1\" height=\"1\"/></marker></defs><path d=\"M 20 50 L 100 50\" stroke=\"#000\" marker-end=\"url(#a)\"/>");
+
+        // Act
+        var reason = Refused(svg);
+
+        // Assert: refused because of the count, not because a number is wrong
+        Assert.Contains("viewBox list has more than 4 numbers", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the arguments of a transform function are limited to the count that the function takes (6 for
+    ///     <c>matrix</c>, 3 for <c>rotate</c>, 2 for <c>translate</c> and <c>scale</c>, 1 for <c>skewX</c> and <c>skewY</c>):
+    ///     one more is refused with a reason and no drawing, and so is a list of millions of numbers.
+    /// </summary>
+    [Theory]
+    [InlineData("matrix", 6)]
+    [InlineData("rotate", 3)]
+    [InlineData("translate", 2)]
+    [InlineData("scale", 2)]
+    [InlineData("skewX", 1)]
+    [InlineData("skewY", 1)]
+    public void SvgTranslator_TryTranslate_TransformWithTooManyArguments_ReasonNoDrawing(string function, int maximum)
+    {
+        // Arrange
+        var oneMore = string.Join(' ', Enumerable.Repeat("1", maximum + 1));
+        var millions = string.Concat(Enumerable.Repeat("1 ", 2_000_000));
+
+        // Act
+        var reason = Refused(Svg($"<rect width=\"5\" height=\"5\" transform=\"{function}({oneMore})\"/>"));
+        var hugeReason = Refused(Svg($"<rect width=\"5\" height=\"5\" transform=\"{function}({millions})\"/>"));
+
+        // Assert
+        Assert.Contains($"transform argument list has more than {maximum} numbers", reason, StringComparison.Ordinal);
+        Assert.Contains($"transform argument list has more than {maximum} numbers", hugeReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a transform function that is not known is refused as not understood, without its arguments being read,
+    ///     however many there are.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_UnknownTransformFunctionWithMillionsOfArguments_NotUnderstood()
+    {
+        // Arrange
+        var millions = string.Concat(Enumerable.Repeat("1 ", 2_000_000));
+
+        // Act
+        var reason = Refused(Svg($"<rect width=\"5\" height=\"5\" transform=\"wobble({millions})\"/>"));
+
+        // Assert
+        Assert.Contains("is not understood", reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the lists of the largest valid length still work: a <c>matrix</c> of six numbers, a <c>rotate</c> of
+    ///     three, and a <c>viewBox</c> of four, with separators of commas and white space in any mix.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_ListsOfTheLargestValidLength_AreRead()
+    {
+        // Arrange
+        var svg = Svg("<rect width=\"5\" height=\"5\" transform=\"matrix(1,0 ,0\t1\n10,20) rotate(0 , 0 0)\"/>").Replace("viewBox=\"0 0 200 100\"", "viewBox=\"0,0 200\t100\"", StringComparison.Ordinal);
+
+        // Act
+        var path = OnlyPath(Translate(svg));
+
+        // Assert: the matrix moved the rectangle by 10 and 20
+        Assert.Equal(10, path.Coordinates[0], 9);
+        Assert.Equal(20, path.Coordinates[1], 9);
+    }
+
+    // ----- keyword properties -----
+
+    /// <summary>
+    ///     Proves that a <c>fill-rule</c> that is not <c>nonzero</c> or <c>evenodd</c> is ignored, so that the rule of the
+    ///     parent is kept (the property is inherited), whether the invalid value is an attribute or in a style; that a valid
+    ///     value (in any case) replaces the inherited one; and that an invalid value without a parent rule leaves the initial
+    ///     <c>nonzero</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("<g fill-rule=\"evenodd\"><rect width=\"5\" height=\"5\" fill-rule=\"invalid\"/></g>", true)]
+    [InlineData("<g fill-rule=\"evenodd\"><rect width=\"5\" height=\"5\" style=\"fill-rule: bogus\"/></g>", true)]
+    [InlineData("<g fill-rule=\"evenodd\"><rect width=\"5\" height=\"5\" fill-rule=\"\"/></g>", true)]
+    [InlineData("<g fill-rule=\"evenodd\"><rect width=\"5\" height=\"5\" fill-rule=\"nonzero\"/></g>", false)]
+    [InlineData("<g fill-rule=\"nonzero\"><rect width=\"5\" height=\"5\" fill-rule=\"EvenOdd\"/></g>", true)]
+    [InlineData("<g fill-rule=\"evenodd\"><g fill-rule=\"nonsense\"><rect width=\"5\" height=\"5\"/></g></g>", true)]
+    [InlineData("<rect width=\"5\" height=\"5\" fill-rule=\"invalid\"/>", false)]
+    public void SvgTranslator_TryTranslate_FillRule_InvalidValueIsIgnoredAndTheInheritedRuleKept(string body, bool evenOdd)
+    {
+        // Act
+        var path = OnlyPath(Translate(Svg(body)));
+
+        // Assert
+        Assert.Equal(evenOdd, path.EvenOdd);
+    }
+
+    /// <summary>
+    ///     Proves that the other keyword properties (<c>text-anchor</c>, <c>font-style</c>, and <c>visibility</c>) keep the
+    ///     value that they inherit when their own value is invalid, as CSS says, and are not reset to their initial values
+    ///     (<c>xml:space</c> needs no case: the XML reader refuses an invalid value, and the SVG is drawn as pixels).
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_TryTranslate_KeywordProperties_InvalidValueIsIgnoredAndTheInheritedValueKept()
+    {
+        // Arrange: a group with each property, and a text and a rectangle in it that give an invalid value of their own
+        var svg = Svg(
+            "<g text-anchor=\"middle\" font-style=\"italic\" xml:space=\"preserve\">" +
+            "<text x=\"100\" y=\"20\" font-size=\"10\" text-anchor=\"sideways\" font-style=\"slanted\">a  b</text></g>" +
+            "<g visibility=\"hidden\"><rect width=\"5\" height=\"5\" visibility=\"maybe\"/></g>" +
+            "<rect x=\"10\" width=\"5\" height=\"5\" visibility=\"maybe\"/>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert: the text is centered, italic, and keeps its white space; the rectangle in the hidden group stays hidden;
+        // the rectangle of its own has the initial visibility (visible)
+        Assert.Equal(2, drawing.Ops.Count);
+        var text = Assert.IsType<VectorText>(drawing.Ops[0]);
+        Assert.Equal("a  b", text.Text);
+        Assert.True(text.Face.Italic);
+        Assert.Equal(100 - (Width("a  b", 10, italic: true) / 2), text.E, 6);
+        Assert.Equal(10, Assert.IsType<VectorPath>(drawing.Ops[1]).Coordinates[0], 9);
+    }
+
     // ----- repeatable output -----
 
     /// <summary>
