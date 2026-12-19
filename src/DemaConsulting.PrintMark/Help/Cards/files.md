@@ -79,6 +79,12 @@ the diagram renderer can read no other file. The library does this only when the
 no folder is made: the diagram is drawn as pixels, with the information `PM0038` that says why. An SVG file needs no
 folder, because it is read through the scope, so it is a vector drawing with any scope.
 
+A picture never makes the library read another file. An SVG that links to an image or uses another file, the data file
+of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, whatever the scope (none, one that
+confines file access, or `Scope.Trusted`), also when the file is inside an allowed root; a diagram that needs such a
+file is reported as `PM0026`. Put everything that a picture shows into the picture itself. A loaded project can be
+compiled by several threads at once, because every compilation keeps its own pictures.
+
 ## Writing
 
 The compiler writes the PDF file through the scope, completely or not at all, so an existing file is replaced only by a

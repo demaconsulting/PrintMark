@@ -218,6 +218,11 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   source, and the line (and never a warning), that an SVG file stays a vector drawing through a contained scope, that
   pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still
   gives a document.
+- `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead` (`PrintMark-Layout-PictureFileAccess`,
+  in `Layout/FigureLayoutTests.cs`): with the image library of a scope that confines file access and of a trusted scope,
+  an SVG picture that links to a real, readable PNG outside the folder of the scope is placed (one image), a Vega-Lite
+  chart whose data file is a real, readable file outside the folder is not placed and is reported as `PM0026`, and the
+  PDF file made from both has no pixel of the color of the PNG and none of the unique text of the data file.
 - `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
   lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
 - `LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine`: a themed footer whose left cell has two

@@ -19,9 +19,16 @@ under the OTS tools).
   `.svg`) writes a Mermaid, PlantUML, or Vega-Lite diagram, and an SVG picture, as SVG text in which the shapes are
   paths and the text is text elements, with no raster picture embedded, at the same natural size in pixels that the
   pixel drawing has and with the same text for the same source. Its source options carry a file access policy
-  (`FileAccessPolicy.UnderRoots`) that confines what the operation may read, so a picture that names another file leaves
-  it unread, and a diagram with a syntax error raises the `ViewerException` with an error code that ends in `-error`,
+  (`FileAccessPolicy.UnderRoots`) that confines what the operation may read, so a data file or an included file of a
+  diagram that lies outside the folder is refused with the error code `file-access-denied` (one inside the folder is
+  read), and a diagram with a syntax error raises the `ViewerException` with an error code that ends in `-error`,
   the line, and the column. PrintMark draws diagrams as vector graphics from this text (see *Integration Pattern*).
+- **File access of a render** (`PrintMark-Shared-CanvasNet-RenderFileAccess`): `CanvasNetViewer.Render` loads the files
+  that a picture names (the image of an SVG, the data of a chart, the include of a diagram) only under
+  `ViewerRenderOptions.FileAccess`, whose default allows every local file, and resolves them against
+  `ViewerRenderOptions.Folder`, which has no default for a stream, so that a render of a stream with no folder loads
+  none. PrintMark always passes a policy that denies every file and no folder, so that what a picture names is never
+  loaded by CanvasNet (see *Integration Pattern*).
 - **Raster pictures** (`PrintMark-Shared-CanvasNet-RasterPictures`, `-RasterColor`, and `-RasterAlpha`): the same call
   decodes the raster formats (PNG including interlaced files, JPEG, GIF, BMP, TIFF) into pixels of the size of the
   picture, with the red, green, and blue of every pixel kept (a JPEG within the loss of that format) and, for a PNG
@@ -44,12 +51,18 @@ that output; it verifies no requirement.
 
 ### Integration Pattern
 
-CanvasNet is a runtime dependency referenced by the package reference of the library project and shipped as a
-dependency of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses it (and the
-`SvgTranslator` unit, for one public arithmetic helper that converts an SVG arc into curves). The unit never
-gives CanvasNet a path of the caller: it reads the bytes of the file through the file scope of the caller, so the link
-policy and the roots of the scope govern the picture too, and passes them as a `MemoryStream` with a file name whose
-extension names the kind of source. Two routes lead from a source to the PDF file:
+CanvasNet is a runtime dependency referenced by the package reference of the library project and shipped as a dependency
+of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses it (and the `SvgTranslator` unit,
+for one public arithmetic helper that converts an SVG arc into curves). The unit never gives CanvasNet a path of the
+caller: it reads the bytes of the file through the file scope of the caller, so the link policy and the roots of the
+scope govern the picture too, and passes them as a `MemoryStream` with a file name whose extension names the kind of
+source. The default policy of `CanvasNetViewer.Render` allows every local file (the earlier versions of the package
+confined files by default), and CanvasNet resolves the files that a picture names against a folder that, for a stream,
+the caller must give; the unit gives none and always passes a policy that denies every file
+(`ImageLibrary.PictureFileAccess`, through `ImageLibrary.PictureOptions`), so that no file that a picture names is
+loaded by CanvasNet whatever the scope is, also when the file is inside the roots, and the guarantee does not rest on
+the absence of a default folder. The export of a diagram is the one other call of CanvasNet, and it has a policy of its
+own that is confined to the scratch folder (below). Two routes lead from a source to the PDF file:
 
 - **Vector route** (the default for an SVG file and, under a trusted scope, for a diagram). An SVG file is translated by
   `SvgTranslator` from its own text. A diagram is exported to SVG text by `CanvasNetSvgExport`, because the SVG writers
@@ -109,7 +122,9 @@ PDF content, is in *SvgTranslator Design*.
 - A call of the renderer is stateless and safe to make from several threads, and draws the same pixels for the same
   input on the same machine; the SVG text that the viewer operation writes is the same for the same source.
 - The renderer does not read any file or fetch anything from the network on its own: the source and what it embeds are
-  those that the caller passes, and the SVG operation reads only inside the folders that its file access policy allows.
+  those that the caller passes, and it loads a file that a picture names only when its file access policy allows it and
+  it was given a folder to resolve against (PrintMark gives it neither a folder nor a policy that allows a file for a
+  picture; the SVG operation reads only inside the folders that its file access policy allows).
 - The size that the SVG operation reports for a picture equals the size of the pixel drawing of the same picture, so
   that the layout does not depend on the route.
 - The SVG that the package writes for a diagram uses the paths, shapes, and text elements that `SvgTranslator` reads,

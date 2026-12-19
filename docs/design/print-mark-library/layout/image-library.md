@@ -44,8 +44,44 @@ through the file scope, remembers what it has found, and never lets a bad pictur
   limits (`MaxVectorPixels`, 16 million, and `MaxDecodedPixels`, 40 million) apply only to pictures drawn as pixels.
 - The internal constructor takes an exporter (`SvgExporter`, by default `CanvasNetSvgExport.Export`) so that tests can
   inject the route that fails.
+- **`PictureFileAccess`** and **`PictureOptions(width)`**: the options of every render of CanvasNet that the unit makes
+  (the natural-size probe of an SVG and the drawing of pixels), see *File access of the pictures*.
 
-The class is not thread safe; one instance serves one compilation.
+The class is not thread safe; one instance serves one compilation (see `ForCompilation`).
+
+#### File access of the pictures
+
+A picture is text that the author of the document controls, and may name any file of the machine: the image of an SVG
+(`image` with `href` or `xlink:href`, a nested SVG, `use`), the data file of a Vega-Lite chart, the file that a PlantUML
+diagram includes. The unit reads every file through the file scope of the caller, so the roots and the link policy that
+the caller chose govern all of them; a file that a picture names would be read by CanvasNet outside the scope. The unit
+therefore gives CanvasNet the bytes of a picture and never a file of the caller, and no folder to look in, and states
+the policy under which CanvasNet may load the files that a picture names:
+
+- **Pixels and the natural size** (`Render`): every render runs with `PictureOptions`, whose `FileAccess` is
+  `PictureFileAccess`, a policy that denies every file (a policy made from a function, named `no-linked-files`), and
+  whose `Folder` is not set. CanvasNet resolves the references of a picture that it reads from a stream only against a
+  folder, so with no folder it loads nothing (the image is left out with a note, and a chart or a diagram that needs a
+  file fails). The policy makes that a promise of the library instead of a behavior of one version of the package: the
+  default policy of CanvasNet allows every local file, so a version that began to look somewhere by default (the folder
+  of the process, for example) would read a file that the scope may not allow. The policy is the same whatever the
+  scope is (none, one that confines file access, or a trusted one): what a picture names is not loaded at all, also when
+  the file is inside the roots, because a derivation from the roots (`UnderRoots`) would allow the files of the roots
+  and the scope is not the source of the folder that CanvasNet would resolve against. A feature that wants the linked
+  files of a picture must read them through the scope and hand them to CanvasNet.
+- **Export of a diagram** (`CanvasNetSvgExport`): the operation reads the source from the private scratch folder and
+  runs with a policy under that folder alone (`FileAccessPolicy.UnderRoots(scratch)`, given both to the probe of the
+  source and to the operation), so the data file or the included file that a diagram names is read only when it is in
+  the scratch folder, which holds nothing but the source and the output: any other file (an absolute path, a `file:`
+  reference, a path through `..`) is refused with the error code `file-access-denied`, and the route then falls back to
+  the pixels, which load nothing either. An SVG source is not exported at all; it is translated from its own text, and
+  the translator reads no file and draws no `image` or `use` element (it falls back to pixels, with the reason).
+
+Alternatives that were considered for the pixel route: (a) the policy of the roots of the scope (`UnderRoots`) with a
+folder: rejected, because it would make linked files loadable that the library has never loaded, and the result would
+depend on the scope; (b) leaving the default policy because there is no folder: rejected, because the guarantee would
+rest on a default that is outside the repository (the earlier versions of the package confined files by default, the
+current one does not).
 
 #### Key Methods
 
@@ -116,6 +152,25 @@ The method never throws for the content or the file system and is safe for concu
 folder). Everything CanvasNet could touch is confined to the scratch folder, so a diagram or SVG that names another file
 leaves it unread.
 
+##### ImageLibrary.ForCompilation()
+
+Makes the library for one compilation of a loaded project. A loaded project is immutable and may be compiled by several
+threads at once, but a library caches what it draws in plain dictionaries and is not thread safe. The project keeps one
+library, which is written only while the project is loaded (the loader asks it for the images of the layers whose path
+is written literally, so that a problem shows when the project is loaded), and every compilation lays out with its own
+copy of it. The copy has the same scope, folders, reader, and exporter, the entries of the cache of layer images (the
+images and the reasons, which are immutable), and empty caches for the figures, the sources, the drawings, and the
+pixels. Options that were considered: (a) a lock around every method, or concurrent dictionaries with lazy entries:
+rejected, because compilations would wait for each other on the slowest picture (a diagram export takes about half a
+second) or would share a mutable cache that has to be kept consistent across a failing picture, and a figure file that
+changed between two compilations would be served from the older one; (b) one library per compilation made from the scope
+and the resource path again: the same as the chosen one but without the layer images of the load, so those would be read
+for every compilation; chosen: the copy of the cache of layers, which keeps the reads of the load and costs only the
+copy of a dictionary. The consequence is that the figures of a project are read, decoded, and exported again for every
+compilation, as they are for plain sources, which is the cost of a safe project; the output is identical. The method
+must not be called on a library that is written to at the same time; the loader finishes with the library before the
+project exists.
+
 ##### ImageLibrary.TryGet(source, out image, out problem)
 
 Returns the image of a template layer by path: the path as written, then the resource folders, read through the scope
@@ -159,5 +214,6 @@ way, and no pixel attempt follows a source error of the export.
 #### Callers
 
 `BlockLayouter` (the pictures of figures), `PageLayerPainter` (the images of template layers), `ProjectLoader` (which
-reads the images that a theme writes literally when the project is loaded), and `Compiler` (which creates the library
-for a compilation from the file scope and hands it to the layout).
+reads the images that a theme writes literally when the project is loaded, into the library of the project), and
+`Compiler` (which creates the library for a compilation of plain sources from the file scope, and takes a copy of the
+library of the project for a compilation of a project, and hands it to the layout).

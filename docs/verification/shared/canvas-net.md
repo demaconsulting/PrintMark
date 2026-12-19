@@ -33,8 +33,9 @@ All scenarios below pass on every target framework. A drawing with another size 
 wrong color or alpha, a blank diagram or one without the distinctive fill color of its renderer, a picture above the
 pixel limit that is drawn or a picture at the limit that is refused, a failure that is not a `ViewerException`, SVG text
 that has no text element for a label, that embeds a raster picture, that has another size than the pixel drawing, or
-that differs between two runs, a file outside the allowed folder that is read, or a diagram with a mistake that is not
-refused with an error code and a location is a failure.
+that differs between two runs, a file outside the allowed folder that is read (a file that a picture names under a
+policy that denies it, or outside the folders of a confining policy), a file inside the allowed folder that is not read,
+or a diagram with a mistake that is not refused with an error code and a location is a failure.
 
 ### Test Scenarios
 
@@ -48,10 +49,15 @@ Tested by `CanvasNet_Render_Svg_DrawsPixelsAtRequestedWidthKeepingProportions`,
 a PlantUML sequence, a Vega-Lite chart, and an SVG picture, each written to a scratch folder and rendered to an `.svg`
 file by the viewer operation, give SVG text that starts with the `svg` element, has paths (or rectangles) and the label
 of the picture as a text element, embeds no raster picture, has the size in pixels of the pixel drawing of the same
-source, and is the same text when written again. The SVG picture that links to a file outside the folder keeps only the
-reference: the operation, confined to the folder by a file access policy, does not read the file. A text that is not a
-diagram is refused with a `ViewerException` whose code ends in `-error` and whose location is line 1, column 1. Tested
-by `CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg`,
+source, and is the same text when written again. A Vega-Lite chart whose data file, and a PlantUML diagram whose
+included file, is inside the scratch folder are drawn with the content of the file (unique text in the file shows in the
+SVG); the same sources that name a real, readable file of another folder (by absolute path, `file:` reference, or `..`)
+never read it: the operation, confined to the scratch folder by a file access policy, refuses them with the error code
+`file-access-denied` (a PlantUML include written as a `file:` reference is not taken as a path by PlantUML and is left
+out), and the unique text of that file is in neither the message nor the output. A text that is not a diagram is refused
+with a `ViewerException` whose code ends in `-error` and whose location is line 1, column 1. Tested by
+`CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg`,
+`CanvasNet_ImageRenderer_SvgOutput_FileAccessPolicy_ReadsInsideAndDeniesOutsideFiles`,
 `CanvasNet_ImageRenderer_SvgOutput_SyntaxError_CarriesLocation`,
 `CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize`,
 `CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder`,
@@ -59,6 +65,16 @@ by `CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg`,
 `ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt`, and
 `PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage` (the last three show that PrintMark can draw what
 the package writes).
+
+**Render File Access** (`PrintMark-Shared-CanvasNet-RenderFileAccess`): an SVG picture that names a real PNG file, a
+Vega-Lite chart whose data is a real file, and a PlantUML diagram that includes a real file are rendered from a stream
+with the folder of the files and the default policy (which allows every file), and each reads its file (the picture is
+drawn with the image, the chart and the diagram render); the same render with a policy that denies every file leaves the
+image out with the note `image-access-denied` and refuses the chart and the diagram with the error code
+`file-access-denied`; and the render of the SVG picture from a stream with a denying policy and no folder gives the same
+pixels as with the folder. Tested by `CanvasNet_Render_DenyAllFileAccessPolicy_LoadsNoFileThatThePictureNames`,
+`ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad` (the same with the policy of PrintMark), and
+`ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder` (every render of PrintMark carries that policy).
 
 **Diagrams** (`PrintMark-Shared-CanvasNet-Diagrams`): a Mermaid flow, a PlantUML sequence, and a Vega-Lite chart are
 each drawn into pixels of a useful size with more than 50 distinct colors (so the drawing is not blank), with the

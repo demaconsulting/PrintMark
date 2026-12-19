@@ -191,8 +191,12 @@ pixels, with the note `PM0038`. A diagram is written as vector graphics (paths a
 does not confine file access, such as `Scope.Trusted`, because CanvasNet needs a private temporary folder to write its
 SVG: the library creates the folder inside the call, lets CanvasNet work only there, and deletes it. With no scope, or
 with a scope that confines file access (the `within` and `block` link modes), the library creates no folder and draws
-the diagram as pixels. An SVG file is a vector graphic through any scope, because it is read through the scope. To read
-the pictures beside your Markdown files, set the option to your scope:
+the diagram as pixels. An SVG file is a vector graphic through any scope, because it is read through the scope. A
+picture can never make the library read another file: an SVG that links to an image or uses another file, the data file
+of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, with no scope, with a scope that
+confines file access, and with a trusted scope alike (the file is not drawn, and a diagram that needs it is reported as
+`PM0026`). The library gives CanvasNet the bytes of the picture only, so a picture has to draw everything that it shows
+itself. To read the pictures beside your Markdown files, set the option to your scope:
 
 ```csharp
 using System.IO;
@@ -399,7 +403,9 @@ keys, and the diagnostic codes, so look a topic up there instead of guessing: `c
 ## Thread Safety
 
 A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every
-compilation works on its own data. A loaded `PrintMarkProject` is immutable as well.
+compilation works on its own data. A loaded `PrintMarkProject` is immutable as well, and one project can be compiled by
+several threads at once: every compilation reads and caches its pictures in its own set, so concurrent compilations give
+the same bytes as one that runs alone, and a picture file that changed between two compilations is read again.
 
 ## API Reference
 

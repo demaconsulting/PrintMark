@@ -5,18 +5,20 @@ This document describes the unit-level verification strategy for the `Compiler` 
 ### Verification Approach
 
 The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
-and `PrintMarkCompilerProjectTests.cs` that use the public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`,
-`MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility
-and PDF/A checks, and read the compiled PDF files back with PdfKit (page count, title, language, dates, media box, text,
-structure, links, the PDF/A identification, and the embedded files). `ApiExampleTests.cs` compiles every C# example of
-the API reference with Roslyn (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that
-the build copies next to the tests, and the project file of the library, which the test project copies as a `Content`
-link, as the source of the library description. The stages behind the compiler (parser, theme, layout, renderer) are
-documented dependencies and are used for real; nothing is mocked. Tests that need a project write its files to a scratch
-folder and load it through a real trusted scope. Tests that touch the file system work in a scratch folder of the Shared
-Package FileScope (`ScratchDirectory`), whose scope is the one that the tests hand to the library, and delete what they
-create. Failures of the destination are provoked with real conditions, not mocks: a destination that is an existing
-folder, and a stream whose write throws.
+`PrintMarkCompilerProjectTests.cs`, and `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
+files of unique content in a folder outside the folder of the scope) that use the public API (`PrintMarkCompiler`,
+`CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`,
+`ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files back with PdfKit
+(page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and the embedded
+files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
+(`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that the build copies next to the
+tests, and the project file of the library, which the test project copies as a `Content` link, as the source of the
+library description. The stages behind the compiler (parser, theme, layout, renderer) are documented dependencies and
+are used for real; nothing is mocked. Tests that need a project write its files to a scratch folder and load it through
+a real trusted scope. Tests that touch the file system work in a scratch folder of the Shared Package FileScope
+(`ScratchDirectory`), whose scope is the one that the tests hand to the library, and delete what they create. Failures
+of the destination are provoked with real conditions, not mocks: a destination that is an existing folder, and a stream
+whose write throws.
 
 ### Test Environment
 
@@ -29,8 +31,9 @@ that differs between two runs on the same runtime, a date in the file that nobod
 request is the fixed 1970-01-01 of PDF/A and attachments, reported as `PM0033`; a value of the clock is always a
 failure), a file that is replaced or damaged after a failed compilation or write, a temporary file left behind, a
 closed stream, a project with errors that compiles, an option that does not win over the project, a link problem that
-is not an error in a strict project, a PDF/A claim or an attachment that is missing or wrong, or a diagnostic out of
-the order of the stages is a failure.
+is not an error in a strict project, a PDF/A claim or an attachment that is missing or wrong, a file that a picture
+names that is read or drawn, a compilation of a loaded project that gives other bytes or diagnostics when it runs beside
+others, or a diagnostic out of the order of the stages is a failure.
 
 ### Test Scenarios
 
@@ -195,6 +198,21 @@ the order of the stages is a failure.
   overload, with `ImageScope` set, draw the picture beside the in-memory source and the image that an in-memory theme
   names (two images, no diagnostic, the same bytes from both overloads) and leave the folder with exactly the files that
   it had; without the scope the picture is `PM0024`, the theme image is `PM0019`, and nothing is drawn.
+- `PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile` (in
+  `PrintMarkCompilerFileAccessTests.cs`): an SVG file that names a real, readable PNG or SVG file outside the folder of
+  the scope (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is compiled with a scope
+  that confines file access and with a trusted scope by the overload that writes through the scope, the byte overload
+  with an image scope, the stream overload, and a loaded project, and none of the four PDF files has a pixel of the
+  unique color of the file.
+- `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot`: the positive control: a picture
+  file and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a
+  file that is drawn), and an SVG that names a file inside the folder does not load it.
+- `PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead`: a Vega-Lite chart whose data
+  file, and a PlantUML diagram whose included file, is a real, readable file outside the folder (by absolute path or
+  `..`), written in the Markdown, is reported once as `PM0026` and shows nothing of the file (no unique text, no pixel
+  of its color), with no scope, with a scope that confines file access, and with a trusted scope.
+- `PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError`: the same diagrams with their data inline
+  compile with no error by each of those scopes, so that the report above is the file access.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
 - `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a
@@ -253,6 +271,13 @@ the order of the stages is a failure.
 
 - `PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput`: eight parallel compilations with one compiler give
   the same bytes.
+- `PrintMarkCompiler_CompileProject_ConcurrentCompilesOfOneProject_GiveIdenticalBytes`: a project that is loaded and
+  compiled from twenty-four threads at once (twelve at a time) with a picture used twice, a vector SVG, an SVG drawn as
+  pixels, a Mermaid, a Vega-Lite, and a PlantUML diagram, and two layer images (one with a path written literally, one
+  read when the page is laid out from a constant of the theme) gives, for every compilation, the bytes and the
+  diagnostics of a compilation of a second copy of the project that ran alone, through a trusted scope (the diagrams are
+  vector drawings) and through a contained scope (pixels). The compilations start with no picture cached, which is when
+  the caches are written; the test failed in each run of an experiment in which the library of the project was shared.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
   file when given. The one exception is the fixed date of PDF/A and attachments, a constant and never a value of the
   clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).

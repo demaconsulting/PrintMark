@@ -19,7 +19,7 @@ package PrintMarkLibrary_ImageLibrary {
     }
 
     part def ImageLibrary {
-        doc /* Finds the pictures of figures and page layers through the file scope, gives raster sources to the PDF file as images, gives SVG pictures and diagrams as vector drawings wherever they can be drawn exactly (a diagram only through a private temporary folder, and only for a file scope that does not confine file access) and as pixels at a resolution that fits the size they are placed at everywhere else, with the reason, remembers the outcome, and reports what cannot be used instead of failing. The supporting Picture and PictureProblem types and the export of a diagram to SVG are part of this unit. */
+        doc /* Finds the pictures of figures and page layers through the file scope, gives raster sources to the PDF file as images, gives SVG pictures and diagrams as vector drawings wherever they can be drawn exactly (a diagram only through a private temporary folder, and only for a file scope that does not confine file access) and as pixels at a resolution that fits the size they are placed at everywhere else, with the reason, remembers the outcome, and reports what cannot be used instead of failing. It lets CanvasNet load no file that a picture names (every render runs with a policy that denies every file, and the export of a diagram is confined to its private folder), and gives each compilation of a loaded project a library of its own, so that compilations that run at the same time share no cache. The supporting Picture and PictureProblem types and the export of a diagram to SVG are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -27,7 +27,9 @@ package PrintMarkLibrary_ImageLibrary {
                 "src/DemaConsulting.PrintMark/Layout/CanvasNetSvgExport.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/image-library.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/image-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/image-library.yaml");

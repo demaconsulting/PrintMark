@@ -120,5 +120,10 @@ it. Because this is file access that a confined run did not ask for, it happens 
 default). With `within`, `block`, or `--allow-root` no folder is made, and diagrams are drawn as pixels, with the note
 `PM0038` that says so. SVG files are read through the rules above, so they are vector graphics in every mode.
 
+A picture can never make PrintMark read a file that you did not name: an SVG that links to an image or uses another
+file, the data file of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded in any mode (also
+not when the file is inside an allowed root), and a diagram that needs such a file is reported as `PM0026`. Put
+everything that a picture shows into the picture itself.
+
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
 are made with the `Scope` that you pass in, see *Library Usage*.

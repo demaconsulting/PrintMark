@@ -65,7 +65,12 @@ All public types are immutable and safe to share between threads.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
-what makes one compiler safe to use from several threads.
+what makes one compiler safe to use from several threads. A loaded project is shared in the same way: it holds the
+immutable results of loading (sources, theme tree, fonts, the metadata) and one `ImageLibrary` that is written only
+while the project is loaded, and every compilation of the project lays out with its own copy of that library
+(`ImageLibrary.ForCompilation`, see *ImageLibrary Design*), so that the caches of pictures, which are plain
+dictionaries, are never shared between compilations that run at the same time (a loaded project that was compiled by
+several threads at once raced on them before this).
 
 Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info: a row span is ignored so that the cell
 stays in its own row, or block content in a cell is written as plain text), `PM0002` (image replaced by its alternative
@@ -140,7 +145,12 @@ theme sources); with no `ImageScope` they access no file, and a missing resource
 that the library makes for itself is the private scratch folder in which CanvasNet writes the SVG of a diagram
 (*SvgTranslator Design*); it is used only when the scope does not confine file access (a trusted scope), so a compile
 with no scope, or with a contained scope, touches no other file and draws the diagram as pixels, with the information
-`PM0038` that says why. An SVG file is read through the scope and is a vector drawing whatever the scope.
+`PM0038` that says why. An SVG file is read through the scope and is a vector drawing whatever the scope. A picture
+never makes the compiler read a file: the files that an SVG picture names (an image, a nested SVG, a `use`), the data
+file of a chart, and the file that a diagram includes are loaded by no scope (none, one that confines file access, or a
+trusted one), also when they are inside the roots, because the library gives CanvasNet the bytes of the picture only and
+a policy that denies every file (see *File access of the pictures* in *ImageLibrary Design*); a diagram that needs
+such a file is reported as `PM0026`, an SVG is drawn without it.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and

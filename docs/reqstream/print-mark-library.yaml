@@ -95,6 +95,7 @@ sections:
           - PrintMark-Compiler-FileScopeErrors
           - PrintMark-Compiler-ResourceReads
           - PrintMark-Compiler-VectorScope
+          - PrintMark-Compiler-PictureFileAccess
           - PrintMark-Project-FileAccess
           - PrintMark-Project-FileAccessRefusal
         tests:
@@ -532,6 +533,7 @@ sections:
           - PrintMark-Rendering-Determinism
           - PrintMark-Compiler-Deterministic
           - PrintMark-Compiler-DeterministicThreads
+          - PrintMark-Compiler-ProjectThreads
           - PrintMark-Compiler-DeterministicInputs
           - PrintMark-Compiler-DeterministicDate
         tests:

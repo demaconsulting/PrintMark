@@ -944,6 +944,21 @@ sections:
               - PrintMark-ImageLibrary-PixelFallback
               - PrintMark-ImageLibrary-Reuse
               - PrintMark-ImageLibrary-Independence
+              - PrintMark-ImageLibrary-CompilationIndependence
+
+          - id: PrintMark-Layout-PictureFileAccess
+            title: >-
+              The Layout subsystem shall read no file that a picture names (the images that an SVG picture links to, the
+              data file of a chart, the file that a diagram includes), whatever file scope the pictures are read
+              through, and shall lay out the document with the picture drawn without the file, or with the source of a
+              diagram that needs the file shown as code and reported.
+            justification: |
+              A document whose pictures name files must not make the compilation read a file that the caller did not
+              allow, so that a document from an untrusted tree can be laid out safely.
+            tests:
+              - LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead
+            children:
+              - PrintMark-ImageLibrary-PictureFileAccess
 
           - id: PrintMark-Layout-VectorPictures
             title: >-

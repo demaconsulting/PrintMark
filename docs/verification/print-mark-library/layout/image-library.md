@@ -5,20 +5,22 @@ This document describes the unit-level verification strategy for the `ImageLibra
 #### Verification Approach
 
 The unit is verified by unit tests in `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the lookup, the
-problems, and the pictures drawn as pixels) and `Layout/ImageLibraryVectorTests.cs` (the vector drawings and their
-fallbacks) that create a library over a scratch directory (a `ScratchDirectory` of the FileScope shared package, whose
-scope is the real file scope), write small image files and diagram sources into it (the generators of `TestImages.cs`
-make valid and damaged PNG files of every kind the unit distinguishes, a plain JPEG, and an SVG), ask for pictures, and
-assert on the picture (size in pixels, alpha, vector flag, drawing or image, fallback reason, identity for the cache) or
-on the problem (code and message). CanvasNet and PdfKit are used for real because the unit exists to route between them:
-the tests prove which route a file takes by its outcome (embedded unchanged, decoded, or drawn as a vector drawing). A
-library without a scope (`ImageLibrary.None`) proves the cases without files. The vector tests use the real export of
-CanvasNet through a real scratch folder for a trusted scope, and a contained scope (`Scope.Contained`) and no scope for
-the guard. The one thing that cannot be had on demand, a scratch folder that fails or an export that gives a picture
-that cannot be drawn, is made with the internal constructor that takes the exporter (a function that returns the result
-of an export); the tests of `CanvasNetSvgExport` call the real route. The folder of the export is deleted by the unit
-and its name is random, so the tests prove that it is nowhere in a message instead of looking for it. Nothing else is
-mocked.
+problems, and the pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings and their
+fallbacks), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names, with real files with unique content
+in a folder outside the roots of the scope), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a
+compilation of a loaded project) that create a library over a scratch directory (a `ScratchDirectory` of the FileScope
+shared package, whose scope is the real file scope), write small image files and diagram sources into it (the generators
+of `TestImages.cs` make valid and damaged PNG files of every kind the unit distinguishes, a plain JPEG, and an SVG), ask
+for pictures, and assert on the picture (size in pixels, alpha, vector flag, drawing or image, fallback reason, identity
+for the cache) or on the problem (code and message). CanvasNet and PdfKit are used for real because the unit exists to
+route between them: the tests prove which route a file takes by its outcome (embedded unchanged, decoded, or drawn as a
+vector drawing). A library without a scope (`ImageLibrary.None`) proves the cases without files. The vector tests use
+the real export of CanvasNet through a real scratch folder for a trusted scope, and a contained scope
+(`Scope.Contained`) and no scope for the guard. The one thing that cannot be had on demand, a scratch folder that fails
+or an export that gives a picture that cannot be drawn, is made with the internal constructor that takes the exporter (a
+function that returns the result of an export); the tests of `CanvasNetSvgExport` call the real route. The folder of the
+export is deleted by the unit and its name is random, so the tests prove that it is nowhere in a message instead of
+looking for it. Nothing else is mocked.
 
 #### Test Environment
 
@@ -33,8 +35,9 @@ picture drawn twice for the same source and width, a diagram exported twice for 
 as pixels at a resolution that differs from the wanted one by more than ten percent, a missing report code or reason,
 a raster picture that is redrawn, a vector drawing whose natural size differs from the size of the pixel drawing of the
 same picture, a diagram that touches a file when the scope is missing or confines file access, a message that holds the
-name of the scratch folder, a picture that is drawn in part, or a picture that is lost because it cannot be a drawing is
-a failure.
+name of the scratch folder, a picture that is drawn in part, a picture that is lost because it cannot be a drawing, a
+file that a picture names (outside the roots of the scope, or inside them) that is read or drawn, or a cache that a
+compilation of a loaded project shares with another is a failure.
 
 #### Test Scenarios
 
@@ -137,3 +140,36 @@ a failure.
   once.
 - `ImageLibrary_None_EachCall_IsAnIndependentLibraryThatConcurrentCompilationsMayUse`: two calls give two instances, and
   eight threads that each use their own no-scope library all draw a diagram without a failure.
+- `ImageLibrary_ForCompilation_StartsWithTheLayerImagesAndKeepsFiguresApart` (in
+  `Layout/ImageLibraryCompilationCopyTests.cs`): the library that a compilation of a loaded project gets from the
+  library of the project has the layer images (and the reason that one is missing) that were read at load without
+  reading the files again; a figure is read once by each library that is asked for it, so what one compilation reads is
+  neither in the library of the project nor in another compilation's (a counting reader of files proves the reads).
+- `ImageLibrary_ForCompilation_ManyThreadsEachWithItsOwnLibrary_GetTheSamePictures`: thirty-two threads that each take
+  their own library from one library of a project draw a picture, a vector SVG, a gradient SVG as pixels, and a diagram
+  as a vector drawing through a trusted scope, and every thread gets the same four pictures with no exception.
+- `ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder`: the options of every render of CanvasNet (at the natural
+  size and at a width) hold the policy of the library that denies every file and no folder to look in.
+- `ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad`: a real PNG named by an SVG, a real data file
+  of a chart, and a real included file of a diagram are loaded by CanvasNet under its default policy when it is given
+  their folder (so the check can see the files), and are left out or refused (`image-access-denied`,
+  `file-access-denied`) under the policy of the library.
+- `ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile` (in
+  `Layout/ImageLibraryFileAccessTests.cs`): an SVG file of the scope that names a real, readable file outside the roots
+  (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is a picture (pixels, because it
+  uses an element that is not drawn as vectors) with a scope that confines file access and with a trusted scope, and the
+  PDF file made from it has no pixel of the unique color of the file. The `OutsideSentinel` helper makes the real files
+  in a folder of their own, next to the folder of the scope, and counts pixels of a color in every stream of a PDF file.
+- `ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot`: the positive control: a picture file
+  inside the roots and an SVG that draws the color itself are drawn (the count is above zero, so the check sees a drawn
+  file), and a file that an SVG names is not loaded even when it is inside the roots.
+- `ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead`: a Vega-Lite chart whose data
+  file, and a PlantUML diagram whose included file, is a real, readable file outside the roots is a problem
+  (`PM0026` code) and no picture, with no scope, with a scope that confines file access, and with a trusted scope (which
+  exports the diagram in a private folder to which CanvasNet is confined), for the text of a diagram and for a file of
+  the scope, and the unique text of the file is not in the message.
+- `ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile`: an include written as a `file:` reference is
+  not taken as a path by PlantUML; whether the diagram is drawn or refused it has nothing of the file (no pixel of the
+  color that the file sets and no path with it).
+- `ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn`: the same diagrams with their data inline are drawn in
+  every kind of scope (a drawing only with a trusted scope), so that the refusals above are the file access.

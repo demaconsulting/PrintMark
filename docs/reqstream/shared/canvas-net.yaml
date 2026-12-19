@@ -157,16 +157,35 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-SvgOutputFileAccess
             title: >-
-              CanvasNet shall read no file outside the folders that the caller allows while it writes SVG text, so that
-              an SVG picture or a diagram that names a file outside them leaves the file unread and keeps only the
-              reference.
+              CanvasNet shall read, while it writes SVG text, only the files that the caller allows (those inside the
+              folders of the file access policy), so that a diagram whose data file or included file lies outside them,
+              whether named by an absolute path, a `file:` reference, or a path through `..`, is refused with the error
+              code `file-access-denied` and shows nothing of the file, while the same reference to a file inside them is
+              read.
             justification: |
-              The text of a diagram or an SVG picture comes from the author and may name any file; PrintMark confines
-              CanvasNet to its private temporary folder, and the confinement is what keeps an untrusted document from
-              making the compilation read a file of the machine.
+              The text of a diagram comes from the author and may name any file; PrintMark confines CanvasNet to its
+              private temporary folder, and the confinement is what keeps an untrusted document from making the
+              compilation read a file of the machine. The reading of a file inside the folder shows that the refusal is
+              the policy and not a failure of the feature.
             tags: [shared]
             tests:
+              - CanvasNet_ImageRenderer_SvgOutput_FileAccessPolicy_ReadsInsideAndDeniesOutsideFiles
               - CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg
+
+          - id: PrintMark-Shared-CanvasNet-RenderFileAccess
+            title: >-
+              CanvasNet shall load, when it draws a picture that it is given as a stream, no file that the picture names
+              (the image of an SVG, the data file of a chart, the file that a diagram includes) when the file access
+              policy of the render denies it, also when the render is given a folder to look in, and shall load none
+              when it is given no folder.
+            justification: |
+              PrintMark gives CanvasNet the bytes of a picture and never a folder, and states a policy that denies every
+              file, so that what a picture names is never read by the renderer, whatever default a version of the
+              package has. The same render under the default policy that allows every file shows that the denial is
+              the policy.
+            tags: [shared]
+            tests:
+              - CanvasNet_Render_DenyAllFileAccessPolicy_LoadsNoFileThatThePictureNames
 
           - id: PrintMark-Shared-CanvasNet-SvgOutputErrors
             title: >-

@@ -416,6 +416,27 @@ sections:
               - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
               - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
 
+          - id: PrintMark-Compiler-PictureFileAccess
+            title: >-
+              The Compiler shall read no file that a picture of the document names (the images that an SVG picture links
+              to, the data file of a chart, the file that a diagram includes), with no file scope, with a scope that
+              confines file access, and with a trusted scope, through every overload and through a loaded project,
+              including a file that lies inside the roots of the scope; the document shall be produced with the picture
+              drawn without the file, or with a diagram that needs the file reported as a diagram that cannot be drawn,
+              and the pictures that are files of the scope, and the diagrams that name no file, shall be drawn as
+              before.
+            justification: |
+              A caller who confines file access, or who compiles an untrusted tree, relies on the scope as the only way
+              that a compilation reads a file. A picture is text that the author of the document controls, so it must
+              never be a way to read a file that the scope would refuse, or that the caller never named.
+            children:
+              - PrintMark-Layout-PictureFileAccess
+            tests:
+              - PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile
+              - PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot
+              - PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead
+              - PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError
+
           - id: PrintMark-Compiler-ApiExamples
             title: >-
               Every C# example in the XML documentation of the library, including the namespace documentation of both
@@ -879,6 +900,20 @@ sections:
               State shared between compilations would make the same input give different files.
             tests:
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+
+          - id: PrintMark-Compiler-ProjectThreads
+            title: >-
+              The Compiler shall give the same bytes and the same diagnostics for every compilation of one loaded
+              project when it is compiled from several threads at once, with figures (pictures, SVG, and diagrams as
+              vector drawings and as pixels) and layer images, as it gives for a compilation that nothing runs beside.
+            justification: |
+              A loaded project is documented as immutable and safe to share, and a host that serves many requests
+              compiles one project from many threads; a cache shared by the compilations would make them fail or give
+              different files.
+            children:
+              - PrintMark-ImageLibrary-CompilationIndependence
+            tests:
+              - PrintMarkCompiler_CompileProject_ConcurrentCompilesOfOneProject_GiveIdenticalBytes
 
           - id: PrintMark-Compiler-DeterministicInputs
             title: >-
