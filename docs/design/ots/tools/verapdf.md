@@ -13,8 +13,8 @@ documents and the documents of the project, not to every possible input.
 ### Features Used
 
 - The command-line application (`verapdf`), delivered as the official Docker image `verapdf/cli` (its entry point is
-  `verapdf`), run with `--flavour` for the profiles `3a`, `3b`, `3u`, and `ua1`, and with `--format mrr` for the
-  machine-readable XML report
+  `verapdf`), run with the option that selects the validation profile (`3a`, `3b`, `3u`, or `ua1`), and with
+  `--format mrr` for the machine-readable XML report
 - The report attributes `profileName`, `isCompliant`, `failedRules`, `failedChecks`, and `failedToParse`, and the
   `clause` of a failed rule
 
@@ -31,8 +31,8 @@ Dockerfile.
 The helper `.github/verapdf/validate.ps1` (PowerShell 7, which runs the same way on the Linux runner and on a
 development machine) does the work. With `-Prepare` it builds the image (`docker build --tag printmark-verapdf
 .github/verapdf`, three attempts because the pull from Docker Hub can fail transiently) and prints the version. Without
-it, the helper runs `docker` or `podman` (whichever is installed) once per file and flavour with `--format mrr`, writes
-the XML report `{file name as a slug}-{flavour}.xml` without a byte order mark, and accepts only the exit codes 0 and 1
+it, the helper runs `docker` or `podman` (whichever is installed) once per file and profile with `--format mrr`, writes
+the XML report `{file name as a slug}-{profile}.xml` without a byte order mark, and accepts only the exit codes 0 and 1
 of veraPDF (all files compliant, or at least one not compliant). Any other exit code, and a missing, empty, or
 unparsable report, or a file that failed to parse, fails the step. The helper then prints one line per file and, for a
 file that is not compliant, one line per failed rule (clause, number of failed checks, and description) to the log, to
@@ -66,7 +66,7 @@ appears in the build notes.
 To run the validation on a development machine, build the image with `pwsh .github/verapdf/validate.ps1 -Prepare`,
 compile a sample with the tool (for example `printmark --project samples/formal-report/printmark.yaml --pdfa a3u
 --output artifacts/pdfa-local/formal-report.pdf`), and run
-`pwsh .github/verapdf/validate.ps1 -Flavour 3u -Path artifacts/pdfa-local/formal-report.pdf -ReportDir
+`pwsh .github/verapdf/validate.ps1 -Flavor 3u -Path artifacts/pdfa-local/formal-report.pdf -ReportDir
 artifacts/verapdf/local`. Add a sample or a document by updating the table of samples in the workflow and the counts of
 the tests in `.fileassert.yaml`.
 

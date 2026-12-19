@@ -570,7 +570,7 @@ jobs:
             --output artifacts/pdfa/control/no-pdfa.pdf
 
       # === VALIDATE WITH VERAPDF ===
-      # The helper validates every file and writes an XML report per file and flavour to artifacts/verapdf/. Only the
+      # The helper validates every file and writes an XML report per file and profile to artifacts/verapdf/. Only the
       # veraPDF exit codes 0 and 1 count as a validation; any other exit code, and a missing or unparsable report,
       # fails the step. A non-compliant sample fails the step with the failed rules listed in the log and in the step
       # summary, after all validations ran. The control is the other way around: -ExpectNonCompliant makes a compliant
@@ -580,11 +580,11 @@ jobs:
         shell: pwsh
         run: |
           $runs = @(
-            @{ Flavour = '3a'; Path = 'artifacts/pdfa/a3a/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
-            @{ Flavour = '3b'; Path = 'artifacts/pdfa/a3b/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
-            @{ Flavour = '3u'; Path = 'artifacts/pdfa/a3u/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
-            @{ Flavour = 'ua1'; Path = 'artifacts/pdfa/a3?/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
-            @{ Flavour = '3b'; Path = 'artifacts/pdfa/control/*.pdf'; ReportDir = 'artifacts/verapdf/controls';
+            @{ Flavor = '3a'; Path = 'artifacts/pdfa/a3a/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
+            @{ Flavor = '3b'; Path = 'artifacts/pdfa/a3b/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
+            @{ Flavor = '3u'; Path = 'artifacts/pdfa/a3u/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
+            @{ Flavor = 'ua1'; Path = 'artifacts/pdfa/a3?/*.pdf'; ReportDir = 'artifacts/verapdf/samples' },
+            @{ Flavor = '3b'; Path = 'artifacts/pdfa/control/*.pdf'; ReportDir = 'artifacts/verapdf/controls';
                ExpectNonCompliant = $true }
           )
           $failed = $false
@@ -1158,7 +1158,7 @@ jobs:
           sparse-checkout: |
             .github/verapdf
             .fileassert.yaml
-            .config/dotnet-tools.json
+            .config
 
       - name: Download documents
         uses: actions/download-artifact@v8
@@ -1187,8 +1187,8 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          foreach ($flavour in '3u', 'ua1') {
-            ./.github/verapdf/validate.ps1 -Flavour $flavour -Path 'artifacts/documents/*.pdf' `
+          foreach ($flavor in '3u', 'ua1') {
+            ./.github/verapdf/validate.ps1 -Flavor $flavor -Path 'artifacts/documents/*.pdf' `
               -ReportDir artifacts/verapdf/documents
             if ($LASTEXITCODE -ne 0) { $failed = $true }
           }

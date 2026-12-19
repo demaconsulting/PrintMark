@@ -9,11 +9,11 @@
     -Prepare builds the printmark-verapdf image from .github/verapdf/Dockerfile (the pinned veraPDF image, retried
     three times because the pull from Docker Hub can fail transiently) and prints the veraPDF version.
 
-    Otherwise each PDF file is validated with 'veraPDF --flavour <Flavour> --format mrr' and the machine-readable XML
-    report is written to <ReportDir>/<file name as a slug>-<Flavour>.xml (for example 'PrintMark Build Notes.pdf'
+    Otherwise each PDF file is validated with 'veraPDF --flavour <Flavor> --format mrr' and the machine-readable XML
+    report is written to <ReportDir>/<file name as a slug>-<Flavor>.xml (for example 'PrintMark Build Notes.pdf'
     validated with 3u becomes printmark-build-notes-3u.xml), without a byte order mark. FileAssert judges these
     reports in the build; this script makes a failure readable in the log, the GitHub step summary, and the
-    summary <ReportDir>/summary-<Flavour>.log (one line per file and one line per failed rule; the .log extension
+    summary <ReportDir>/summary-<Flavor>.log (one line per file and one line per failed rule; the .log extension
     keeps the Markdown and spelling linters of the repository from checking the text of the rules).
 
     Only the veraPDF exit codes 0 (all files compliant) and 1 (at least one file is not compliant) mean that the
@@ -23,7 +23,7 @@
 .PARAMETER Prepare
     Builds the printmark-verapdf image and prints the veraPDF version. No other parameter is needed.
 
-.PARAMETER Flavour
+.PARAMETER Flavor
     The veraPDF validation profile: 3a, 3b, 3u (PDF/A-3 levels), or ua1 (PDF/UA-1).
 
 .PARAMETER Path
@@ -47,7 +47,7 @@
 
 .EXAMPLE
     pwsh .github/verapdf/validate.ps1 -Prepare
-    pwsh .github/verapdf/validate.ps1 -Flavour 3u -Path artifacts/pdfa-local/formal-report.pdf `
+    pwsh .github/verapdf/validate.ps1 -Flavor 3u -Path artifacts/pdfa-local/formal-report.pdf `
         -ReportDir artifacts/verapdf/local
 #>
 [CmdletBinding()]
@@ -55,7 +55,7 @@ param(
     [switch]$Prepare,
 
     [ValidateSet('3a', '3b', '3u', 'ua1')]
-    [string]$Flavour,
+    [string]$Flavor,
 
     [string[]]$Path,
 
@@ -115,8 +115,8 @@ if ($Prepare) {
 }
 
 # --- Validate ---
-if (-not $Flavour -or -not $Path -or -not $ReportDir) {
-    Stop-Validation 'Specify -Flavour, -Path, and -ReportDir (or -Prepare to build the image).'
+if (-not $Flavor -or -not $Path -or -not $ReportDir) {
+    Stop-Validation 'Specify -Flavor, -Path, and -ReportDir (or -Prepare to build the image).'
 }
 
 $files = @()
@@ -133,22 +133,22 @@ $reportRoot = (Resolve-Path $ReportDir).Path
 $text = [System.Text.StringBuilder]::new()
 $markdown = [System.Text.StringBuilder]::new()
 $expectation = if ($ExpectNonCompliant) { ' (negative control: non-compliance expected)' } else { '' }
-[void]$markdown.AppendLine("### veraPDF $Flavour$expectation")
+[void]$markdown.AppendLine("### veraPDF $Flavor$expectation")
 [void]$markdown.AppendLine()
 
 $problems = 0
 foreach ($file in $files) {
     $slug = ($file.BaseName.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
-    $reportPath = Join-Path $reportRoot "$slug-$Flavour.xml"
+    $reportPath = Join-Path $reportRoot "$slug-$Flavor.xml"
     $stderrPath = [System.IO.Path]::GetTempFileName()
-    Write-Host "=== veraPDF --flavour $Flavour $($file.Name) ==="
+    Write-Host "=== veraPDF --flavour $Flavor $($file.Name) ==="
 
     # One argument per value: the folder mount and the file name may contain spaces.
     $arguments = @(
         'run', '--rm',
         '--volume', "$($file.DirectoryName):/data:ro",
         $Image,
-        '--flavour', $Flavour,
+        '--flavour', $Flavor,
         '--format', 'mrr',
         '--maxfailuresdisplayed', '10',
         "/data/$($file.Name)"
@@ -166,27 +166,27 @@ foreach ($file in $files) {
     # 8 encryption, 9 internal exception, 10 report write error, 11 multiprocessing failure, 12 interrupted.
     if ($exitCode -ne 0 -and $exitCode -ne 1) {
         if ($stderr) { Write-Host $stderr }
-        Stop-Validation "veraPDF failed with exit code $exitCode for $($file.Name) (flavour $Flavour)."
+        Stop-Validation "veraPDF failed with exit code $exitCode for $($file.Name) (profile $Flavor)."
     }
     if ([string]::IsNullOrWhiteSpace($report) -or $report -notmatch '<validationReport ') {
         if ($stderr) { Write-Host $stderr }
-        Stop-Validation "veraPDF produced no validation report for $($file.Name) (flavour $Flavour)."
+        Stop-Validation "veraPDF produced no validation report for $($file.Name) (profile $Flavor)."
     }
     try {
         $xml = [xml]$report
     }
     catch {
-        Stop-Validation "The veraPDF report for $($file.Name) (flavour $Flavour) is not valid XML: $($_.Exception.Message)"
+        Stop-Validation "The veraPDF report for $($file.Name) (profile $Flavor) is not valid XML: $($_.Exception.Message)"
     }
 
     $validation = $xml.SelectSingleNode('//validationReport')
     $details = $xml.SelectSingleNode('//validationReport/details')
     $batch = $xml.SelectSingleNode('//batchSummary')
     if (-not $validation -or -not $details -or -not $batch) {
-        Stop-Validation "The veraPDF report for $($file.Name) (flavour $Flavour) lacks its validation result."
+        Stop-Validation "The veraPDF report for $($file.Name) (profile $Flavor) lacks its validation result."
     }
     if ($batch.GetAttribute('failedToParse') -ne '0') {
-        Stop-Validation "veraPDF could not parse $($file.Name) (flavour $Flavour)."
+        Stop-Validation "veraPDF could not parse $($file.Name) (profile $Flavor)."
     }
 
     $compliant = $validation.GetAttribute('isCompliant') -eq 'true'
@@ -194,7 +194,7 @@ foreach ($file in $files) {
     $failedChecks = $details.GetAttribute('failedChecks')
     $profile = $validation.GetAttribute('profileName')
     $verdict = if ($compliant) { 'PASS' } else { 'FAIL' }
-    $line = "$verdict $Flavour $($file.Name) failedRules=$failedRules failedChecks=$failedChecks ($profile)"
+    $line = "$verdict $Flavor $($file.Name) failedRules=$failedRules failedChecks=$failedChecks ($profile)"
     Write-Host $line
     [void]$text.AppendLine($line)
     [void]$markdown.AppendLine("- **$verdict** ``$($file.Name)``: $failedRules failed rules, $failedChecks failed checks ($profile)")
@@ -211,26 +211,26 @@ foreach ($file in $files) {
 
     if ($ExpectNonCompliant) {
         if ($compliant) {
-            Write-Host "::error::$($file.Name) was expected to violate the $Flavour profile but veraPDF reports it as compliant."
+            Write-Host "::error::$($file.Name) was expected to violate the $Flavor profile but veraPDF reports it as compliant."
             $problems++
         }
     }
     elseif (-not $compliant) {
-        Write-Host "::error::$($file.Name) is not compliant with the $Flavour profile."
+        Write-Host "::error::$($file.Name) is not compliant with the $Flavor profile."
         $problems++
     }
 }
 
 [void]$markdown.AppendLine()
-$summaryName = "summary-$Flavour"
+$summaryName = "summary-$Flavor"
 [System.IO.File]::WriteAllText((Join-Path $reportRoot "$summaryName.log"), $text.ToString(), $utf8)
 if ($env:GITHUB_STEP_SUMMARY) {
     [System.IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, $markdown.ToString(), $utf8)
 }
 
 if ($problems -gt 0) {
-    Write-Host "veraPDF flavour ${Flavour}: $problems of $($files.Count) file(s) did not give the expected verdict."
+    Write-Host "veraPDF profile ${Flavor}: $problems of $($files.Count) file(s) did not give the expected verdict."
     exit 1
 }
-Write-Host "veraPDF flavour ${Flavour}: $($files.Count) file(s) gave the expected verdict."
+Write-Host "veraPDF profile ${Flavor}: $($files.Count) file(s) gave the expected verdict."
 exit 0

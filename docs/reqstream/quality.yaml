@@ -126,17 +126,18 @@ sections:
 
       - id: Quality-PdfValidation
         title: >-
-          The repository's build pipeline shall validate the PDF/A-3 and PDF/UA-1 output of PrintMark, for its sample
-          documents and for its own controlled documents, with an independent standards validator, and shall fail on a
-          violation.
+          The repository's build pipeline shall validate the PDF/A-3 and PDF/UA-1 output of PrintMark for its sample
+          documents with an independent standards validator, before the requirements are enforced, and shall fail on
+          a violation.
         tags: [quality]
         justification: |
           A checker inside the product is not independent of the code that it checks, so the claim of PDF/A-3 and
           PDF/UA-1 output needs a validator that comes from outside. The build validates the sample documents, compiled
-          at each PDF/A-3 level, before ReqStream so that the verdicts are evidence, and a negative control proves that
-          the validator rejects a file without PDF/A. The nine controlled documents of the project are validated after
-          ReqStream as a gate, so a violation fails the build, but their verdicts are not requirement evidence. The
-          validation covers these documents and does not certify other documents. This grouping requirement links
+          by the packaged tool at each PDF/A-3 level, before ReqStream so that the verdicts are evidence, and a
+          negative control proves that the validator rejects a file without PDF/A. The nine controlled documents of
+          the project are additionally validated after ReqStream as a gate, so a violation fails the build, but their
+          verdicts are not requirement evidence and this requirement does not rest on them. The validation covers the
+          samples and the project documents and does not certify other documents. This grouping requirement links
           the OTS evidence to the quality root.
         children:
           - PrintMark-OTS-VeraPdf-Validation

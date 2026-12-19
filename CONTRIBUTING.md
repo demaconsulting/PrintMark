@@ -192,9 +192,9 @@ pwsh .github/verapdf/validate.ps1 -Prepare
 # Compile a sample as PDF/A-3u, then validate it against PDF/A-3u and PDF/UA-1
 dotnet run --project src/DemaConsulting.PrintMark.Tool --configuration Release -- \
   --project samples/formal-report/printmark.yaml --pdfa a3u --output artifacts/pdfa-local/formal-report.pdf
-pwsh .github/verapdf/validate.ps1 -Flavour 3u -Path artifacts/pdfa-local/formal-report.pdf \
+pwsh .github/verapdf/validate.ps1 -Flavor 3u -Path artifacts/pdfa-local/formal-report.pdf \
   -ReportDir artifacts/verapdf/local
-pwsh .github/verapdf/validate.ps1 -Flavour ua1 -Path artifacts/pdfa-local/formal-report.pdf \
+pwsh .github/verapdf/validate.ps1 -Flavor ua1 -Path artifacts/pdfa-local/formal-report.pdf \
   -ReportDir artifacts/verapdf/local
 ```
 
