@@ -493,14 +493,17 @@ sections:
         title: >-
           The library shall record the structure of the document (headings, paragraphs, lists with their markers,
           quotations, code, and links) in the PDF output as tagged structure for which the accessibility checker of the
-          PDF library (the PDF/UA checks of PdfKit) reports no finding, and shall mark page decoration as such.
+          PDF library (the PDF/UA checks of PdfKit) reports no finding, and shall mark page decoration as such. An
+          independent PDF/UA-1 validator shall report no failed rule on the sample documents of the project.
         tags: [system]
         justification: |
           Tagged structure is what makes a PDF file usable with assistive technology and is a requirement for
           accessible, regulated documentation. The pass condition is objective: the checker of the PDF library, which
           applies the structural rules of PDF/UA that it implements (tags, heading levels, alternative text, title, and
           language), finds nothing in the finished file. The checker finds common defects and is not a validator of the
-          whole standard, so the requirement claims tagged structure that passes it, not conformance beyond it.
+          whole standard, so the independent validator veraPDF checks the PDF/UA-1 profile on the sample documents that
+          the packaged tool compiles. The requirement claims tagged structure that passes both on these documents, not
+          certified conformance for every possible input.
         children:
           - PrintMark-Layout-StructureInformation
           - PrintMark-Rendering-Structure
@@ -511,6 +514,7 @@ sections:
           - PrintMark-Compiler-AccessibilityCheck
         tests:
           - PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker
+          - VeraPdf_Samples_PdfUa1_Compliant
 
       - id: PrintMark-Lib-Deterministic
         title: >-
@@ -1478,11 +1482,17 @@ sections:
           The library shall, when asked, write a PDF/A-3 file at the conformance level a3a, a3b, or a3u that the caller
           names, in addition to the PDF/UA tagging that every output has, shall write no PDF/A identification when no
           level is named, and shall report a finding of the conformance check as a warning (as an error in strict mode).
+          The sample documents of the project, compiled at each level, shall be accepted by an independent PDF/A
+          validator for that level.
         tags: [system]
         justification: |
           Archives and regulators accept long-term documents in the PDF/A format, and PDF/A-3 allows the attachments
           that the library embeds. The three levels of PDF/A-3 (accessible, basic, and Unicode) suit different archives.
-          A document that claims a standard it does not meet is worse than one that does not claim it.
+          A document that claims a standard it does not meet is worse than one that does not claim it. The conformance
+          check finds common defects, and an independent validator (veraPDF) confirms the PDF/A-3 profile of each level
+          on the sample documents that the packaged tool compiles. The library has no command line, so this evidence is
+          the output of the tool, which adds no PDF/A logic of its own. It covers the sample documents and does not
+          certify other documents.
         children:
           - PrintMark-Compiler-PdfA
           - PrintMark-Compiler-PdfADate
@@ -1494,6 +1504,9 @@ sections:
           - PrintMarkLibrary_PdfA_Default_LeavesTheOutputAsItWas
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
           - PrintMarkLibrary_PdfA_ConformingDocument_ReportsNoFindingEvenWhenStrict
+          - VeraPdf_Samples_PdfA3a_Compliant
+          - VeraPdf_Samples_PdfA3b_Compliant
+          - VeraPdf_Samples_PdfA3u_Compliant
 
       - id: PrintMark-Lib-PdfASignatureFields
         title: >-
