@@ -8,6 +8,27 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Tests.Layout;
 
 /// <summary>
+///     The kind of file scope that the image library of a <see cref="FigureWorkspace"/> has.
+/// </summary>
+internal enum WorkspaceScope
+{
+    /// <summary>
+    ///     A trusted scope over the scratch folder: nothing is confined, and diagrams are exported as vectors.
+    /// </summary>
+    Trusted,
+
+    /// <summary>
+    ///     A scope that confines file access to the scratch folder (link mode within).
+    /// </summary>
+    Contained,
+
+    /// <summary>
+    ///     No scope: the library reads no file.
+    /// </summary>
+    None
+}
+
+/// <summary>
 ///     A scratch folder with image files, and the ways to lay out and render Markdown that refers to them: shared by the
 ///     figure tests so that each test shows only the Markdown and what it expects.
 /// </summary>
@@ -52,13 +73,33 @@ internal sealed class FigureWorkspace : IDisposable
 
     private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
 
+    private readonly Scope? _contained;
+
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class.
+    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class with a trusted scope over the scratch folder.
     /// </summary>
     /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
     public FigureWorkspace(params string[] resourceFolders)
+        : this(WorkspaceScope.Trusted, resourceFolders)
     {
-        Library = new ImageLibrary(_scratch.Scope, resourceFolders);
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class with the kind of file scope that the image
+    ///     library has.
+    /// </summary>
+    /// <param name="kind">The kind of scope of the image library.</param>
+    /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
+    public FigureWorkspace(WorkspaceScope kind, params string[] resourceFolders)
+    {
+        if (kind == WorkspaceScope.Contained)
+        {
+            _contained = Scope.Contained(_scratch.Path, [_scratch.Path], LinkMode.Within);
+        }
+
+        Library = kind == WorkspaceScope.None
+            ? ImageLibrary.None
+            : new ImageLibrary(_contained ?? _scratch.Scope, resourceFolders);
     }
 
     /// <summary>
@@ -94,7 +135,11 @@ internal sealed class FigureWorkspace : IDisposable
     public string PathOf(string path) => _scratch.PathOf(path);
 
     /// <inheritdoc/>
-    public void Dispose() => _scratch.Dispose();
+    public void Dispose()
+    {
+        _contained?.Dispose();
+        _scratch.Dispose();
+    }
 
     /// <summary>
     ///     Parses Markdown text as the source <see cref="Source"/>.

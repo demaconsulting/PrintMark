@@ -179,6 +179,19 @@ public class CanvasNetTests
     private static (string Svg, int Width, int Height) ExportSvg(string fileName, string text)
     {
         using var scratch = ScratchDirectory.Create("ots_svg_");
+        return ExportSvg(scratch, fileName, text);
+    }
+
+    /// <summary>
+    ///     Exports a source that is written into an existing scratch folder (which may already hold files that the source
+    ///     names) as SVG, with all file access confined to that folder.
+    /// </summary>
+    /// <param name="scratch">The scratch folder: the only root of the file access policy.</param>
+    /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
+    /// <param name="text">The text of the source.</param>
+    /// <returns>The SVG text, and the width and height of the picture in pixels.</returns>
+    private static (string Svg, int Width, int Height) ExportSvg(ScratchDirectory scratch, string fileName, string text)
+    {
         var input = scratch.WriteText(fileName, text);
         var policy = FileAccessPolicy.UnderRoots(scratch.Path);
         var request = new RenderRequest(scratch.PathOf("out.svg")) { Source = new SourceOptions { FileAccess = policy } };
@@ -190,19 +203,18 @@ public class CanvasNetTests
     /// <summary>
     ///     Proves that the SVG output that CanvasNet writes through its public viewer operation draws a Mermaid, a PlantUML, and
     ///     a Vega-Lite diagram and an SVG picture as vector graphics with the labels as text (and no embedded picture), at the
-    ///     size of their pixel drawing, with the same bytes on every run, and that a picture that links to a file outside the
-    ///     allowed folder does not read it.
+    ///     size of their pixel drawing, with the same bytes on every run.
     /// </summary>
     [Fact]
     public void CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg()
     {
-        // Arrange: a diagram of each kind and an SVG picture that links to a file outside the scratch folder
+        // Arrange: a diagram of each kind and an SVG picture that links to a file
         const string mermaid = "flowchart LR\n  Commit --> Build --> Test\n";
         const string plantUml = "@start" + "uml\nAlice -> Bob: hello\n@end" + "uml\n";
         const string vegaLite =
             "{\"$schema\":\"https://vega.github.io/schema/vega-lite/v5.json\",\"title\":\"Totals\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":3},{\"a\":\"B\",\"b\":5}]}," +
             "\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
-        var linking = Svg.Replace("</svg>", "<image href=\"C:/Windows/win.ini\" width=\"10\" height=\"10\"/><text x=\"5\" y=\"20\">Label</text></svg>", StringComparison.Ordinal);
+        var linking = Svg.Replace("</svg>", "<image href=\"missing.png\" width=\"10\" height=\"10\"/><text x=\"5\" y=\"20\">Label</text></svg>", StringComparison.Ordinal);
         var sources = new[]
         {
             ("flow.mmd", mermaid, "Commit"),
@@ -227,9 +239,158 @@ public class CanvasNetTests
             Assert.Equal(svg, again);
         }
 
-        // The diagram is drawn with paths, and the link to the outside file is left as a link: its content is not embedded
+        // The diagram is drawn with paths
         Assert.Contains("<path", ExportSvg("flow.mmd", mermaid).Svg, StringComparison.Ordinal);
-        Assert.Contains("win.ini", ExportSvg("picture.svg", linking).Svg, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the SVG output reads the file that a diagram names only inside the folder that the file access policy
+    ///     allows: a Vega-Lite chart whose data file, and a PlantUML diagram whose included file, lies inside the folder is
+    ///     drawn with the content of the file, and the same sources that name a real, readable file outside the folder (as an
+    ///     absolute path, a <c>file:</c> reference, or a path through <c>..</c>) are refused with the error code
+    ///     <c>file-access-denied</c> and show nothing of the file.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_ImageRenderer_SvgOutput_FileAccessPolicy_ReadsInsideAndDeniesOutsideFiles()
+    {
+        // Arrange: a folder that the policy allows with a data file and an included file that have unique content, and a
+        // second folder, outside it, with the same kinds of files and other unique content
+        using var outside = ScratchDirectory.Create("ots_outside_");
+        using var scratch = ScratchDirectory.Create("ots_svg_");
+        outside.WriteText("data.json", "[{\"a\":\"OUTSIDE-SENTINEL-7F3A91\",\"b\":28},{\"a\":\"OUTSIDE-SENTINEL-2\",\"b\":55}]");
+        outside.WriteText("participants.puml", "participant OUTSIDE_SENTINEL_7F3A91\n");
+        scratch.WriteText("data.json", "[{\"a\":\"INSIDE-5B2C\",\"b\":28},{\"a\":\"INSIDE-5B2D\",\"b\":55}]");
+        scratch.WriteText("participants.puml", "participant INSIDE_5B2C\n");
+        var outsideFolder = System.IO.Path.GetFileName(outside.Path);
+        var outsideData = outside.PathOf("data.json").Replace('\\', '/');
+        var outsideInclude = outside.PathOf("participants.puml").Replace('\\', '/');
+
+        // Act and assert, inside: the files that the policy allows are read
+        var chart = ExportSvg(scratch, "inside.vl.json", Chart("data.json")).Svg;
+        var diagram = ExportSvg(scratch, "inside.puml", Diagram("participants.puml")).Svg;
+        Assert.Contains("INSIDE-5B2C", chart, StringComparison.Ordinal);
+        Assert.Contains("INSIDE_5B2C", diagram, StringComparison.Ordinal);
+
+        // Act and assert, outside: every way to name the readable file outside the folder is refused, and nothing of it is in the output
+        var references = new[] { ("absolute", outsideData, outsideInclude), ("file URI", "file:///" + outsideData, "file:///" + outsideInclude), ("parent folder", $"../{outsideFolder}/data.json", $"../{outsideFolder}/participants.puml") };
+        foreach (var (kind, dataReference, includeReference) in references)
+        {
+            var chartError = Assert.Throws<ViewerException>(() => ExportSvg(scratch, "outside.vl.json", Chart(dataReference)));
+            Assert.Equal("file-access-denied", chartError.Code);
+            Assert.DoesNotContain("OUTSIDE-SENTINEL", chartError.Message + chartError.Hint, StringComparison.Ordinal);
+            Assert.False(scratch.Scope.FileExists("out.svg") && scratch.Scope.ReadAllText("out.svg").Contains("OUTSIDE", StringComparison.Ordinal), kind);
+
+            var (includeSvg, includeError) = TryExportSvg(scratch, "outside.puml", Diagram(includeReference));
+            Assert.DoesNotContain("OUTSIDE_SENTINEL", (includeSvg ?? string.Empty) + includeError?.Message + includeError?.Hint, StringComparison.Ordinal);
+            Assert.True(includeError is null || includeError.Code == "file-access-denied", $"{kind}: {includeError?.Code} {includeError?.Message}");
+        }
+    }
+
+    /// <summary>
+    ///     Exports a source like <see cref="ExportSvg(ScratchDirectory, string, string)"/> and returns the viewer exception
+    ///     instead of throwing it.
+    /// </summary>
+    /// <param name="scratch">The scratch folder: the only root of the file access policy.</param>
+    /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
+    /// <param name="text">The text of the source.</param>
+    /// <returns>The SVG text, or the exception when the viewer refused the source.</returns>
+    private static (string? Svg, ViewerException? Error) TryExportSvg(ScratchDirectory scratch, string fileName, string text)
+    {
+        try
+        {
+            return (ExportSvg(scratch, fileName, text).Svg, null);
+        }
+        catch (ViewerException ex)
+        {
+            return (null, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Makes the text of a Vega-Lite bar chart whose data is the file at a URL.
+    /// </summary>
+    /// <param name="url">The URL of the data file.</param>
+    /// <returns>The text of the chart.</returns>
+    private static string Chart(string url) =>
+        "{\"data\":{\"url\":\"" + url + "\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+
+    /// <summary>
+    ///     Makes the text of a PlantUML sequence diagram that includes a file.
+    /// </summary>
+    /// <param name="include">The path of the included file.</param>
+    /// <returns>The text of the diagram.</returns>
+    private static string Diagram(string include) => "@start" + "uml\n!include " + include + "\nAlice -> Bob: hello\n@end" + "uml\n";
+
+    /// <summary>
+    ///     Proves that a render of a stream with a file access policy that denies every file loads no file that the picture
+    ///     names, even when it is given a folder to look in: a picture of an SVG is left out with the note
+    ///     <c>image-access-denied</c>, and the data file of a chart and the file that a diagram includes are refused with the
+    ///     error code <c>file-access-denied</c>, while the same render under the default policy loads the same real files (so
+    ///     that the denial is the policy), and that a render of a stream with no folder loads none at all.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Render_DenyAllFileAccessPolicy_LoadsNoFileThatThePictureNames()
+    {
+        // Arrange: real files of unique content in a folder, and pictures that name them
+        using var folder = ScratchDirectory.Create("ots_render_");
+        folder.Write("sentinel.png", TestPictures.Png(8, 4, TestPictures.PngColor.Rgb));
+        folder.WriteText("data.json", "[{\"a\":\"X\",\"b\":3}]");
+        folder.WriteText("skin.puml", "skinparam ParticipantBackgroundColor #01fe03\n");
+        var denyAll = FileAccessPolicy.FromDelegate("deny-all", static _ => FileAccessDecision.Deny("the test allows no file", null));
+        var picture = Encoding.UTF8.GetBytes(Svg.Replace("</svg>", "<image href=\"sentinel.png\" width=\"200\" height=\"100\"/></svg>", StringComparison.Ordinal));
+        var chart = Encoding.UTF8.GetBytes("{\"data\":{\"url\":\"data.json\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}");
+        var diagram = Encoding.UTF8.GetBytes("@start" + "uml\n!include skin.puml\nAlice -> Bob: hello\n@end" + "uml\n");
+
+        // Act and assert, the picture: drawn with the image when the policy allows it, left out with a note when it does not
+        using var allowedPicture = RenderWithFolder(picture, "picture.svg", folder.Path, FileAccessPolicy.AllowAll);
+        using var deniedPicture = RenderWithFolder(picture, "picture.svg", folder.Path, denyAll);
+        using var noFolderStream = new MemoryStream(picture, false);
+        using var noFolderPicture = CanvasNetViewer.Render(noFolderStream, "picture.svg", new ViewerRenderOptions { FileAccess = denyAll });
+        Assert.DoesNotContain(allowedPicture.Diagnostics, note => note.Code == "image-access-denied");
+        Assert.Contains(deniedPicture.Diagnostics, note => note.Code == "image-access-denied");
+        Assert.NotEqual(PixelsOf(allowedPicture), PixelsOf(deniedPicture));
+        Assert.Equal(PixelsOf(deniedPicture), PixelsOf(noFolderPicture));
+
+        // Act and assert, the chart and the diagram: read when the policy allows it, refused when it does not
+        using var allowedChart = RenderWithFolder(chart, "chart.vl.json", folder.Path, FileAccessPolicy.AllowAll);
+        using var allowedDiagram = RenderWithFolder(diagram, "diagram.puml", folder.Path, FileAccessPolicy.AllowAll);
+        Assert.True(allowedChart.Surface.Width > 0 && allowedDiagram.Surface.Width > 0);
+        var chartError = Assert.Throws<ViewerException>(() => RenderWithFolder(chart, "chart.vl.json", folder.Path, denyAll));
+        var diagramError = Assert.Throws<ViewerException>(() => RenderWithFolder(diagram, "diagram.puml", folder.Path, denyAll));
+        Assert.Equal("file-access-denied", chartError.Code);
+        Assert.Equal("file-access-denied", diagramError.Code);
+    }
+
+    /// <summary>
+    ///     Renders a stream with a folder that the file references of the picture are resolved against and a file access
+    ///     policy.
+    /// </summary>
+    /// <param name="source">The bytes of the picture.</param>
+    /// <param name="fileName">The name of the picture, whose extension names the kind of source.</param>
+    /// <param name="folder">The folder that references are resolved against.</param>
+    /// <param name="policy">The policy that decides which files may be read.</param>
+    /// <returns>The rendered picture; the caller disposes it.</returns>
+    private static ViewerImage RenderWithFolder(byte[] source, string fileName, string folder, FileAccessPolicy policy)
+    {
+        using var stream = new MemoryStream(source, false);
+        return CanvasNetViewer.Render(stream, fileName, new ViewerRenderOptions { Folder = folder, FileAccess = policy });
+    }
+
+    /// <summary>
+    ///     Gets the pixels of a rendered picture.
+    /// </summary>
+    /// <param name="image">The rendered picture.</param>
+    /// <returns>The straight RGBA bytes of every pixel, row by row.</returns>
+    private static byte[] PixelsOf(ViewerImage image)
+    {
+        var surface = image.Surface;
+        var pixels = new byte[surface.Width * surface.Height * 4];
+        for (var y = 0; y < surface.Height; y++)
+        {
+            surface.GetRowSpanBytes(y)[..(surface.Width * 4)].CopyTo(pixels.AsSpan(y * surface.Width * 4));
+        }
+
+        return pixels;
     }
 
     /// <summary>

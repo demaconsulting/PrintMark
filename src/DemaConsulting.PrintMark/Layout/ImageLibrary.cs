@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
@@ -118,6 +119,43 @@ internal sealed class ImageLibrary
     private static readonly HashSet<string> RasterExtensions = new(StringComparer.Ordinal)
     {
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff"
+    };
+
+    /// <summary>
+    ///     The policy that every render of CanvasNet in this library runs under: it denies every file that a picture names.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The bytes of a picture come through the file scope (or from the text of a diagram), and CanvasNet is given them as
+    ///         a stream with a name, never a path and never a folder to look in. CanvasNet resolves no file reference of
+    ///         a stream without a folder (the image of an SVG, the data of a chart, the include of a diagram), and this policy
+    ///         makes that a promise of the library instead of a behavior of one version of the package: its default policy
+    ///         allows every local file, so a later version that looks somewhere by default would read what the scope may not
+    ///         allow. The policy is the same for every scope (none, one that confines file access, or a trusted one), because
+    ///         a file that a picture names is not read by CanvasNet but, if ever wanted, by the library through the scope.
+    ///     </para>
+    ///     <para>
+    ///         The export of a diagram to SVG reads a file of its own scratch folder and has its own policy, confined to that
+    ///         folder (see <see cref="CanvasNetSvgExport"/>).
+    ///     </para>
+    /// </remarks>
+    internal static FileAccessPolicy PictureFileAccess { get; } = FileAccessPolicy.FromDelegate(
+        "no-linked-files",
+        static _ => FileAccessDecision.Deny(
+            "PrintMark gives CanvasNet the picture itself, never a file that the picture names",
+            "draw everything that the picture shows in the picture itself"));
+
+    /// <summary>
+    ///     Makes the options of a render of CanvasNet: the width (or the natural size), the limit on pixels, the policy that
+    ///     denies every file that the picture names, and no folder to look in.
+    /// </summary>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <returns>The options.</returns>
+    internal static ViewerRenderOptions PictureOptions(int width) => new()
+    {
+        Width = width > 0 ? width : null,
+        MaxDecodedPixels = MaxDecodedPixels,
+        FileAccess = PictureFileAccess
     };
 
     /// <summary>
@@ -624,8 +662,7 @@ internal sealed class ImageLibrary
         try
         {
             using var stream = new MemoryStream(bytes, false);
-            var options = new ViewerRenderOptions { Width = width > 0 ? width : null, MaxDecodedPixels = MaxDecodedPixels };
-            using var rendered = CanvasNetViewer.Render(stream, fileName, options);
+            using var rendered = CanvasNetViewer.Render(stream, fileName, PictureOptions(width));
             var surface = rendered.Surface;
             var pixels = new byte[checked(surface.Width * surface.Height * 4)];
             for (var y = 0; y < surface.Height; y++)

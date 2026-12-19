@@ -553,6 +553,37 @@ public class FigureLayoutTests
         Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound && d.Message.Contains("no file scope", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    ///     Proves that a figure whose picture names a real, readable file outside the roots of the scope leaves the file
+    ///     unread: an SVG picture is laid out (and drawn without the file), and a diagram that needs the file is reported
+    ///     (PM0026) with its source shown as code, whether the scope confines file access or is trusted.
+    /// </summary>
+    /// <param name="scope">The kind of scope of the image library: <c>contained</c> or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("contained")]
+    [InlineData("trusted")]
+    public void LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead(string scope)
+    {
+        // Arrange: an SVG picture that links to a readable picture outside the root, and a chart that takes its data from a
+        // readable file outside it
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(Enum.Parse<WorkspaceScope>(scope, true));
+        workspace.WriteText("link.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#ffffff\"/><image href=\"{sentinel.PathOf("sentinel.png")}\" width=\"200\" height=\"100\"/></svg>");
+        var chart = "{\"data\":{\"url\":\"" + sentinel.PathOf("data.json") + "\"},\"mark\":{\"type\":\"bar\",\"color\":\"#01fe03\"},\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+
+        // Act
+        var picture = workspace.Layout("![Linked](link.svg)\n");
+        var diagram = workspace.Layout($"```vega-lite\n{chart}\n```\n");
+        var pdf = workspace.Pdf($"![Linked](link.svg)\n\n```vega-lite\n{chart}\n```\n");
+
+        // Assert: the picture is placed, the diagram is reported and shown as code, and nothing of the file reached the file
+        Assert.Single(FigureWorkspace.Images(picture));
+        Assert.Empty(FigureWorkspace.Images(diagram));
+        Assert.Contains(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
+        Assert.DoesNotContain(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
+    }
+
     // ----- structure of the layout -----
 
     /// <summary>
