@@ -120,9 +120,9 @@ sections:
                   keeps the value that it inherits from its parent, and shall match the keywords without regard to
                   case.
                 justification: |
-                  CSS ignores an invalid declaration, so an element with a mistaken value is drawn like its parent; reading
-                  the mistake as the initial value would fill a shape of an even-odd group with the other rule, and
-                  silently show what a browser does not.
+                  CSS ignores an invalid declaration, so an element with a mistaken value is drawn like its parent;
+                  reading the mistake as the initial value would fill a shape of an even-odd group with the other
+                  rule, and silently show what a browser does not.
                 tests:
                   - SvgTranslator_TryTranslate_FillRule_InvalidValueIsIgnoredAndTheInheritedRuleKept
                   - SvgTranslator_TryTranslate_KeywordProperties_InvalidValueIsIgnoredAndTheInheritedValueKept

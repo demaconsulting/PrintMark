@@ -981,6 +981,7 @@ sections:
               - PrintMark-SvgTranslator-Paint
               - PrintMark-SvgTranslator-Colors
               - PrintMark-SvgTranslator-Importance
+              - PrintMark-SvgTranslator-KeywordProperties
               - PrintMark-SvgTranslator-FontWeight
               - PrintMark-SvgTranslator-HiddenPicture
               - PrintMark-SvgTranslator-Text
