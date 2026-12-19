@@ -4,7 +4,7 @@ package SharedPackages {
     doc /* Shared Packages: software packages produced by other repositories of the same program and consumed by PrintMarkLibrary and PrintMarkTool as dependencies. */
 
     part def PdfKit {
-        doc /* Shared Package: DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing, which write the PDF output (text with kerning, fonts including CFF subsets, PNG and pixel images, tagged structure, outlines, named destinations, page labels, embedded files, PDF/A-3, and empty signature fields). */
+        doc /* Shared Package: DemaConsulting.PdfKit.Core and DemaConsulting.PdfKit.Signing, which write the PDF output (text with kerning, fonts including CFF subsets, PNG and pixel images, vector paths and text content with clips, dashes, and opacity, tagged structure, outlines, named destinations, page labels, embedded files, PDF/A-3, and empty signature fields). */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/pdf-kit.md");
@@ -14,7 +14,7 @@ package SharedPackages {
     }
 
     part def CanvasNetPackage {
-        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels. */
+        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels, and writes diagrams and SVG pictures as SVG text (paths and text elements) through its file-to-file viewer operation. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/canvas-net.md");

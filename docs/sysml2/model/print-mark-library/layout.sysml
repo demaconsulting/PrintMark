@@ -10,10 +10,11 @@ package PrintMarkLibrary_LayoutSubsystem {
     public import PrintMarkLibrary_PageNumbering::*;
     public import PrintMarkLibrary_PageLayerPainter::*;
     public import PrintMarkLibrary_BoxMath::*;
+    public import PrintMarkLibrary_SvgTranslator::*;
     private import SoftwareItemMetadata::*;
 
     part def LayoutSubsystem {
-        doc /* Turns the parts of a document and a theme into pages of positioned content: measures text with the bundled and custom fonts, breaks it into lines, arranges every kind of block (text, lists, quotations, code, tables, pictures and figures, signatory blocks, tables of contents), splits the result over pages by the page templates of the theme with start rules, blank pages, and numbering runs, adds the running header and footer and the decoration layers, and gives the places that bookmarks and links jump to. Its result, the page layout, is the contract with the renderer. */
+        doc /* Turns the parts of a document and a theme into pages of positioned content: measures text with the bundled and custom fonts, breaks it into lines, arranges every kind of block (text, lists, quotations, code, tables, pictures and figures, signatory blocks, tables of contents), draws diagrams and SVG pictures as vector drawings of paths and text where that is exact and as pixels otherwise, splits the result over pages by the page templates of the theme with start rules, blank pages, and numbering runs, adds the running header and footer and the decoration layers, and gives the places that bookmarks and links jump to. Its result, the page layout, is the contract with the renderer. */
 
         metadata info : SoftwareInfo {
             testFiles = (
@@ -22,6 +23,7 @@ package PrintMarkLibrary_LayoutSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs");
             designFiles = ("docs/design/print-mark-library/layout.md");
@@ -34,6 +36,7 @@ package PrintMarkLibrary_LayoutSubsystem {
         part blockLayouter : BlockLayouter;
         part tableLayouter : TableLayouter;
         part imageLibrary : ImageLibrary;
+        part svgTranslator : SvgTranslator;
         part signatoryModel : SignatoryModel;
         part paginator : Paginator;
         part pageLayout : PageLayout;

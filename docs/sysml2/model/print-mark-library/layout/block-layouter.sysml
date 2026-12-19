@@ -52,12 +52,13 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     attribute def RowImage :> RowItem {
-        doc /* A picture placed in its row, with the figure element it belongs to (none for decoration). */
+        doc /* A picture placed in its row, with the figure element it belongs to (none for decoration). Its art is either the pixel image (which belongs to PdfKit and is not modeled) or a vector drawing; the size is the same for both. */
         attribute x : Real;
         attribute top : Real;
         attribute width : Real;
         attribute height : Real;
         attribute node : PrintMarkLibrary_PageLayout::StructureNode [0..1];
+        attribute drawing : PrintMarkLibrary_SvgTranslator::VectorDrawing [0..1];
     }
 
     attribute def RowCellAnchor :> RowItem {
@@ -111,7 +112,7 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures, the signatory blocks of a part or a cover, and the table of contents and lists of figures and tables. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), the signatory blocks of a part or a cover, and the table of contents and lists of figures and tables. The row types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -142,9 +143,9 @@ package PrintMarkLibrary_BlockLayouter {
         dependency BlockLayouter to PrintMarkLibrary_Theme::Theme;
         dependency BlockLayouter to PrintMarkLibrary_DocumentModel::DocumentModel;
 
-        // Tables and signer tables get their column widths from the table layouter, figures their pictures from the
-        // image library, signatory blocks their numbered signers from the signatory model, and code blocks their
-        // tokens from the code highlighter
+        // Tables and signer tables get their column widths from the table layouter, figures their pictures (the faces
+        // of the font library show the text of a vector picture) from the image library, signatory blocks their
+        // numbered signers from the signatory model, and code blocks their tokens from the code highlighter
         dependency BlockLayouter to PrintMarkLibrary_TableLayouter::TableLayouter;
         dependency BlockLayouter to PrintMarkLibrary_ImageLibrary::ImageLibrary;
         dependency BlockLayouter to PrintMarkLibrary_SignatoryModel::SignatoryModel;
