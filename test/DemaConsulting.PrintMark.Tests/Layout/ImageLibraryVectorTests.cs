@@ -49,7 +49,7 @@ public class ImageLibraryVectorTests
         { "puml-sequence", ".puml", "@startuml\nAlice -> Bob: Hello\nBob --> Alice: Hi\n@enduml\n" },
         { "puml-class", ".puml", "@startuml\nclass Foo {\n  +bar : int\n}\nFoo <|-- Baz\n@enduml\n" },
         { "puml-activity", ".puml", "@startuml\nstart\n:Step;\nif (ok?) then (yes)\n  :A;\nelse (no)\n  :B;\nendif\nstop\n@enduml\n" },
-        { "puml-usecase", ".puml", "@startuml\nactor User\nUser --> (Login)\n@enduml\n" },
+        { "puml-use-case", ".puml", "@startuml\nactor User\nUser --> (Login)\n@enduml\n" },
         { "puml-component", ".puml", "@startuml\n[Comp] --> [Other]\nnode N\n@enduml\n" },
         { "puml-state", ".puml", "@startuml\n[*] --> A\nA --> B : go\n@enduml\n" },
         { "vl-bar", ".vl.json", "{\"$schema\":\"https://vega.github.io/schema/vega-lite/v5.json\",\"title\":\"T\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28,\"c\":\"x\"},{\"a\":\"B\",\"b\":55,\"c\":\"y\"}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"},\"color\":{\"field\":\"c\",\"type\":\"nominal\"}}}" },

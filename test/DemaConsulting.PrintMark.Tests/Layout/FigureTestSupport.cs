@@ -46,7 +46,7 @@ internal sealed class FigureWorkspace : IDisposable
         + "<rect x=\"160.00\" y=\"100.00\" width=\"120.00\" height=\"40.00\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\" rx=\"8.00\" ry=\"8.00\"/>"
         + "<text x=\"220.00\" y=\"120.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"14.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\">Right node</text>"
         + "<path d=\"M 80.00 60.00 L 80.00 120.00 L 160.00 120.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-dasharray=\"4 3\" marker-end=\"url(#line-end-filled-arrow)\"/>"
-        + "<text x=\"80.00\" y=\"90.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"12.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\" filter=\"url(#label-bg)\">\u00ABdepend\u00BB</text>"
+        + "<text x=\"80.00\" y=\"90.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"12.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\" filter=\"url(#label-bg)\">\u00AB" + "depend\u00BB</text>"
         + "<path d=\"M 140.00 40.00 L 220.00 40.00 L 220.00 100.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" marker-end=\"url(#line-end-hollow-diamond)\"/>"
         + "</svg>";
 

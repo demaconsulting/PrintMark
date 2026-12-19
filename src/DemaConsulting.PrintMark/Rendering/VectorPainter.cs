@@ -25,7 +25,7 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///     </para>
 ///     <para>
 ///         Output is deterministic: operations are written in the order of the drawing with numbers that PdfKit formats
-///         invariantly. The methods are static and hold no state.
+///         in the invariant culture. The methods are static and hold no state.
 ///     </para>
 /// </remarks>
 internal static class VectorPainter

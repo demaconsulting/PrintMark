@@ -755,7 +755,7 @@ public class SvgTranslatorTests
     [InlineData("<svg width=\"9\" height=\"9\"/>", "svg")]
     [InlineData("<switch/>", "switch")]
     [InlineData("<rect width=\"9\" height=\"9\" fill=\"currentColor\"/>", "color")]
-    [InlineData("<rect width=\"9\" height=\"9\" fill=\"notacolor\"/>", "color")]
+    [InlineData("<rect width=\"9\" height=\"9\" fill=\"not-a-color\"/>", "color")]
     [InlineData("<rect width=\"9\" height=\"9\" fill=\"#12\"/>", "color")]
     [InlineData("<rect width=\"9\" height=\"9\" transform=\"bogus(1)\"/>", "transform")]
     [InlineData("<rect width=\"9\" height=\"9\" transform=\"matrix(1 2 3)\"/>", "transform")]

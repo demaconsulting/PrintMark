@@ -46,15 +46,19 @@ files:
 # Project-specific technical terms and tool names
 words:
   - autolinks
+  - Beziers
   - biblatex
   - citeproc
+  - dejavu
   - DEMA
   - demaconsulting
   - distinguishability
   - docnumber
   - docrev
   - enduml
+  - FEFF
   - FILESCOPE
+  - gantt
   - GPOS
   - IDAT
   - IEND
@@ -64,6 +68,7 @@ words:
   - layouter
   - lintmark
   - Markdig
+  - mindmap
   - natbib
   - ncipollo
   - nestings
