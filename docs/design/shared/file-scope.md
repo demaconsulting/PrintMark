@@ -95,8 +95,11 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   everything that a project loads) go through a `Scope` as well: every file goes through the `Scope` that the caller
   creates, owns, and disposes. The library never creates a scope of its own and
   never uses the working directory, so the base folder, the link mode, and the roots of the caller govern every file,
-  now and for the files that later versions resolve relative to the Markdown files. `Scope` is part of the public API of
-  the library, so FileScope is a package dependency of the library.
+  now and for the files that later versions resolve relative to the Markdown files. The one exception is the private
+  scratch folder that the library makes (with `ScratchDirectory`, a random name, and confinement to itself) to export a
+  diagram to vector graphics, which it makes only when the caller's scope does not confine file access; with no scope or
+  a confining scope the library makes no file of its own and draws the diagram as pixels. `Scope` is part of the public
+  API of the library, so FileScope is a package dependency of the library.
 - **One scope per run in the tool.** `Context` creates one scope from the command line (`--file-access` and
   `--allow-root`, see below), exposes it as `Context.Files`, and disposes it with the context. Every later path is
   resolved by the scope, so the tool never depends on hidden process state. The commands receive the scope through the

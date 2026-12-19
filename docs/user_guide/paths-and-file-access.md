@@ -1,6 +1,8 @@
 # Paths and File Access
 
-Every file that PrintMark reads or writes goes through one file scope. This chapter explains where each kind of path
+Every file that PrintMark reads or writes goes through one file scope, with one exception that this chapter describes
+under *File Access Policy*: the private temporary folder that a vector diagram uses, which exists only when the policy
+allows it. This chapter explains where each kind of path
 starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
 tree that you do not fully trust.
 

@@ -131,8 +131,10 @@ after `Meta`.
 
 ## Choose What the Library May Touch
 
-The library never reads or writes a file except through the `Scope` that you pass in, and never uses the working
-directory of the process. The scope holds three choices, which govern every file the library touches:
+The library never reads or writes a file except through the `Scope` that you pass in, with one exception that is
+described under *Compile Text in Memory* (the private temporary folder of a diagram that is drawn as vector graphics,
+which it makes only for a scope that does not confine file access), and never uses the working directory of the
+process. The scope holds three choices, which govern every file the library touches through it:
 
 - the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
   `Scope.Trusted(folder)` takes a folder that you name);

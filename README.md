@@ -155,7 +155,8 @@ Diagrams are written as vector graphics through a private temporary folder, whic
 links (the default); with `within`, `block`, or `--allow-root` they are drawn as pixels (`PM0038`, information).
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create, so you choose the base folder, the link mode, and the roots for every file it touches:
+create (apart from the private temporary folder of a vector diagram, which it makes only for a scope that does not
+confine file access), so you choose the base folder, the link mode, and the roots for every file it touches:
 
 ```csharp
 using DemaConsulting.FileScope;

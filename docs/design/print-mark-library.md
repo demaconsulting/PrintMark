@@ -126,8 +126,14 @@ and one bundled data set (the Liberation Fonts), seven items in all, each descri
   Integration Design* (`docs/design/shared/pdf-kit.md`).
 - **FileScope** (Shared Package): every file that the library reads or writes goes through a `Scope` that the caller
   creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
-  Integration Design* (`docs/design/shared/file-scope.md`). The library project enables the banned-API list of
-  FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope.
+  Integration Design* (`docs/design/shared/file-scope.md`). The one exception is the private scratch folder of the
+  vector export of a diagram (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*): it
+  is created, with a random name, only when the scope of the compilation does not confine file access (a trusted
+  scope), holds only the text of one diagram and its SVG result, is the only place that CanvasNet may read or write
+  while it exports, is removed again, and never appears in a message; a compilation with no scope, or with a scope that
+  confines file access, never creates it and draws the diagram as pixels. The library project enables the banned-API
+  list of FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope (the
+  scratch folder is made with the `ScratchDirectory` of FileScope).
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
   draws as vector graphics; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).

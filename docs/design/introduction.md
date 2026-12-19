@@ -136,7 +136,10 @@ PDF file, with PDF/A-3 identification and attachments when asked for, and report
 subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
 link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, the
 Liberation Fonts, PdfKit, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
-caller). The SysML2 model remains the authority when the diagram and the model disagree.
+caller, with one exception: when the scope does not confine file access, a diagram is exported to vector graphics
+through a private, short-lived scratch folder that holds nothing but that diagram and is confined to itself, and a
+compilation with no scope or with a scope that confines file access never creates it). The SysML2 model remains the
+authority when the diagram and the model disagree.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
