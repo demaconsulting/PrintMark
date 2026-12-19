@@ -1,9 +1,16 @@
 ---
 # FileAssert document validation tests for PrintMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: package, sonarscanner, build-notes, code-quality, code-review, design, verification, user-guide, requirements.
+# Tags: package, sonarscanner, verapdf-samples, verapdf-documents, build-notes, code-quality, code-review, design,
+# verification, user-guide, requirements.
 #
 # NOTE: the package tests run in the build job after 'dotnet pack' (the library and the tool packages).
+# NOTE: the verapdf-samples tests judge the veraPDF reports (artifacts/verapdf/samples and artifacts/verapdf/controls)
+# of the sample documents that the pdfa-validation job compiles with the packaged tool; they run before ReqStream and
+# are the evidence that the PDF/A-3 and PDF/UA-1 output validates, that veraPDF rejects a file without a PDF/A claim,
+# and the OTS evidence for veraPDF. The verapdf-documents tests judge the reports of the nine documents that PrintMark
+# builds for this project; they run in the validate-documents job after ReqStream, so they are a gate and not
+# requirement evidence (no requirement lists them).
 # NOTE: build-notes through user-guide tests provide the evidence that PrintMark builds the project documents
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
 # final outputs.
@@ -20,6 +27,148 @@ tests:
         count: 1
         text:
           - contains: "ceTaskId="
+
+  # --- VERAPDF VALIDATION OF THE SAMPLE DOCUMENTS ---
+  # The pdfa-validation job compiles the eight samples with the packaged tool (three as PDF/A-3a, two as PDF/A-3b,
+  # and three as PDF/A-3u) and validates each with veraPDF against its PDF/A-3 profile and against PDF/UA-1. The
+  # counts are exact on purpose: a sample or a report that is dropped fails the test. Each check applies to every
+  # file that the pattern matches. These tests provide the OTS evidence for veraPDF
+  # (docs/reqstream/ots/tools/verapdf.yaml) and the system evidence for the PDF/A and tagged PDF requirements.
+
+  - name: VeraPdf_Samples_PdfA3a_Compliant
+    description: "veraPDF validated the PDF/A-3a samples against the PDF/A-3a profile without a failed rule"
+    tags: [verapdf-samples]
+    files:
+      - pattern: "artifacts/verapdf/samples/*-3a.xml"
+        count: 3
+        text:
+          - matches: '(?i)profileName="PDF/A-3a validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  - name: VeraPdf_Samples_PdfA3b_Compliant
+    description: "veraPDF validated the PDF/A-3b samples against the PDF/A-3b profile without a failed rule"
+    tags: [verapdf-samples]
+    files:
+      - pattern: "artifacts/verapdf/samples/*-3b.xml"
+        count: 2
+        text:
+          - matches: '(?i)profileName="PDF/A-3b validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  - name: VeraPdf_Samples_PdfA3u_Compliant
+    description: "veraPDF validated the PDF/A-3u samples against the PDF/A-3u profile without a failed rule"
+    tags: [verapdf-samples]
+    files:
+      - pattern: "artifacts/verapdf/samples/*-3u.xml"
+        count: 3
+        text:
+          - matches: '(?i)profileName="PDF/A-3u validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  - name: VeraPdf_Samples_PdfUa1_Compliant
+    description: "veraPDF validated all eight samples against the PDF/UA-1 profile without a failed rule"
+    tags: [verapdf-samples]
+    files:
+      - pattern: "artifacts/verapdf/samples/*-ua1.xml"
+        count: 8
+        text:
+          - matches: '(?i)profileName="PDF/UA-1 validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  # Negative control: the sample compiled without PDF/A (--pdfa none) carries no PDF/A identification, so veraPDF
+  # must reject it against PDF/A-3b and name rule 6.6.4 (the PDF/A version and conformance level shall be specified).
+  # Without this control the compliant verdicts above would prove nothing.
+  - name: VeraPdf_Samples_NoPdfA_Detected
+    description: "veraPDF rejected the sample compiled without PDF/A against the PDF/A-3b profile with rule 6.6.4"
+    tags: [verapdf-samples]
+    files:
+      - pattern: "artifacts/verapdf/controls/*-3b.xml"
+        count: 1
+        text:
+          - matches: '(?i)profileName="PDF/A-3b validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='false']"
+            count: 1
+          - query: "//validationReport[@isCompliant='true']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0']"
+            count: 0
+          - query: "//validationReport/details/rule[@clause='6.6.4' and @status='failed']"
+            min: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  # --- VERAPDF VALIDATION OF THE PROJECT DOCUMENTS (GATE) ---
+  # The validate-documents job validates the nine PDF documents that the build-docs job produced against PDF/A-3u and
+  # PDF/UA-1. It runs after ReqStream, so these tests are a gate on the documents and not requirement evidence.
+
+  - name: VeraPdf_Documents_PdfA3u_Compliant
+    description: "veraPDF validated the nine project documents against the PDF/A-3u profile without a failed rule"
+    tags: [verapdf-documents]
+    files:
+      - pattern: "artifacts/verapdf/documents/*-3u.xml"
+        count: 9
+        text:
+          - matches: '(?i)profileName="PDF/A-3u validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
+
+  - name: VeraPdf_Documents_PdfUa1_Compliant
+    description: "veraPDF validated the nine project documents against the PDF/UA-1 profile without a failed rule"
+    tags: [verapdf-documents]
+    files:
+      - pattern: "artifacts/verapdf/documents/*-ua1.xml"
+        count: 9
+        text:
+          - matches: '(?i)profileName="PDF/UA-1 validation profile"'
+        xml:
+          - query: "//validationReport[@isCompliant='true']"
+            count: 1
+          - query: "//validationReport[@isCompliant='false']"
+            count: 0
+          - query: "//validationReport/details[@failedRules='0' and @failedChecks='0']"
+            count: 1
+          - query: "//batchSummary[@failedToParse='0']"
+            count: 1
 
   # --- API DOCUMENTATION ---
   # ApiMark generates the API reference during the build and `dotnet pack` ships it in the
