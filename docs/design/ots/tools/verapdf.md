@@ -23,7 +23,8 @@ documents and the documents of the project, not to every possible input.
 veraPDF runs as a Docker image, so the validation runs on Ubuntu runners only, in two jobs of
 `.github/workflows/build.yaml`. The image is the official `verapdf/cli` image that the veraPDF organization publishes
 from <https://github.com/veraPDF/veraPDF-apps>. It is pinned by version and digest in `.github/verapdf/Dockerfile`,
-which contains only `FROM verapdf/cli:v1.30.4@sha256:...`; the digest is the integrity check of the image content.
+which contains only a `FROM verapdf/cli:<version>@sha256:<digest>` line (the Dockerfile holds the current pin); the
+digest is the integrity check of the image content.
 Dependabot (`docker` ecosystem for `/.github/verapdf` in `.github/dependabot.yml`) proposes updates to the version and
 refreshes the digest of the same version, and a pull request runs the validation before it is merged. Do not extend the
 Dockerfile.
@@ -31,10 +32,16 @@ Dockerfile.
 The helper `.github/verapdf/validate.ps1` (PowerShell 7, which runs the same way on the Linux runner and on a
 development machine) does the work. With `-Prepare` it builds the image (`docker build --tag printmark-verapdf
 .github/verapdf`, three attempts because the pull from Docker Hub can fail transiently) and prints the version. Without
-it, the helper runs `docker` or `podman` (whichever is installed) once per file and profile with `--format mrr`, writes
+it, the helper runs the container engine (`docker` or `podman`, whichever is installed, or the one that `-Engine` names;
+CI uses Docker) once per file and profile with `--format mrr`, writes
 the XML report `{file name as a slug}-{profile}.xml` without a byte order mark, and accepts only the exit codes 0 and 1
 of veraPDF (all files compliant, or at least one not compliant). Any other exit code, and a missing, empty, or
-unparsable report, or a file that failed to parse, fails the step. The helper then prints one line per file and, for a
+unparsable report, or a file that failed to parse, fails the step. A report is also rejected when it is malformed or
+contradictory: it must hold exactly one validation report, for the requested profile (the `profileName` of that
+profile), with the verdict `true` or `false` and numeric failed rule and failed check counts, and the verdict must agree
+with the exit code and the counts (compliant only with exit code 0 and no failed rule or check; not compliant only with
+exit code 1 and at least one failed rule). This holds in the negative control too. The helper then prints one line per
+file and, for a
 file that is not compliant, one line per failed rule (clause, number of failed checks, and description) to the log, to
 the GitHub step summary, and to a summary file next to the reports. It validates all files before it fails. With
 `-ExpectNonCompliant` (the negative control) it fails when a file is reported as compliant.
@@ -54,16 +61,21 @@ evidence. The reports (XML and summaries) go to the separate artifact `verapdf-r
 fails.
 
 The job `validate-documents` needs `build-docs`, downloads the `documents` artifact, and validates all nine PDF
-documents (each is compiled as PDF/A-3u) against `3u` and `ua1` with the same image and helper. FileAssert (tag
-`verapdf-documents`) requires exactly nine reports for each profile. This job runs after ReqStream, so its results are a
-gate that fails the build and are not requirement evidence; no requirement lists these tests. The reports go to the
-artifact `verapdf-reports-documents`.
+documents (each is compiled as PDF/A-3u) against `3u` and `ua1` with the same image and helper. A guard step first
+fails, with a diff, when the downloaded set of documents differs from the list of the nine expected file names; the list
+and the counts of the `verapdf-documents` tests in `.fileassert.yaml` are the two places to update when a document is
+added or removed. FileAssert (tag `verapdf-documents`) requires exactly nine reports for each profile; the counts are
+static because the FileAssert configuration cannot take a manifest, and they are the deliberate guard that a dropped or
+an extra report fails the gate. This job runs after ReqStream, so its results are a gate that fails the build and are
+not requirement evidence; no requirement lists these tests. The reports go to the artifact `verapdf-reports-documents`.
 
 veraPDF has no self-validation, so the FileAssert verdicts on its reports are the OTS evidence. The version of veraPDF
 is captured with VersionMark (`verapdf` in `.versionmark.yaml`, from `docker run --rm printmark-verapdf --version`) and
-appears in the build notes.
+appears in the build notes. The capture and CI use Docker; a local run may use Podman with `-Engine podman` on the
+helper (and `podman run --rm printmark-verapdf --version` to show the version of the local image).
 
-To run the validation on a development machine, build the image with `pwsh .github/verapdf/validate.ps1 -Prepare`,
+To run the validation on a development machine, build the image with `pwsh .github/verapdf/validate.ps1 -Prepare`
+(add `-Engine podman` for Podman, here and in each later helper call),
 compile a sample with the tool (for example `printmark --project samples/formal-report/printmark.yaml --pdfa a3u
 --output artifacts/pdfa-local/formal-report.pdf`), and run
 `pwsh .github/verapdf/validate.ps1 -Flavor 3u -Path artifacts/pdfa-local/formal-report.pdf -ReportDir
@@ -72,11 +84,11 @@ the tests in `.fileassert.yaml`.
 
 ### Limits
 
-- The Docker Hub pull is a dependency of the build (retried three times); the pinned digest keeps the result from
-  changing without a pull request.
+- The pinned digest keeps the result from changing without a pull request; the Docker Hub pull is a dependency of the
+  build (retried three times).
 - A Dependabot update of veraPDF may change a rule outcome and then fails its pull request, which is intended. The
   negative control asserts non-compliance and the stable ISO clause 6.6.4 only.
-- Every file that PrintMark writes carries the tagged structure, the title, and the language that PDF/UA-1 needs, so
-  there is no negative control for the PDF/UA-1 profile, and the violation detection is shown for the PDF/A-3 profiles.
+- The negative control covers the PDF/A-3b profile only. The repository has no deliberately non-conforming PDF/UA
+  fixture, so the veraPDF review provides no evidence that PDF/UA-1 violations are detected.
 - The validation applies to the sample documents and the documents of the project and does not certify any other
   document.

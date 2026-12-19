@@ -42,7 +42,7 @@ results containing both passing and failing outcomes.
 
 **Expected**: Writes a TRX results file with correctly classified pass and fail entries.
 
-**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Results`.
 
 #### FileAssert_File
 
@@ -51,7 +51,7 @@ to assert file existence, once for a present and once for a missing file.
 
 **Expected**: Passes when the specified file is present in the expected number and fails when it is missing.
 
-**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Count`, `PrintMark-OTS-FileAssert-FailureExit`.
 
 #### FileAssert_Text
 
@@ -60,7 +60,7 @@ content, once for present and once for absent text.
 
 **Expected**: Passes when the specified content is present and fails when it is absent.
 
-**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Text`, `PrintMark-OTS-FileAssert-FailureExit`.
 
 #### FileAssert_Html
 
@@ -69,7 +69,7 @@ XPath query.
 
 **Expected**: Passes when the element count matches the expected count.
 
-**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Html`.
 
 #### FileAssert_Pdf
 
@@ -78,7 +78,7 @@ page text of a PDF file.
 
 **Expected**: Passes when the metadata, the page count, and the text meet the assertions.
 
-**Requirement coverage**: `PrintMark-OTS-FileAssert`.
+**Requirement coverage**: `PrintMark-OTS-FileAssert-Pdf`.
 
 #### FileAssert_Xml
 
@@ -100,7 +100,11 @@ same assertions as files.
 
 ### Requirements Coverage
 
-- **`PrintMark-OTS-FileAssert`**: FileAssert_Results, FileAssert_File, FileAssert_Text, FileAssert_Html,
-  FileAssert_Pdf
+- **`PrintMark-OTS-FileAssert-Count`**: FileAssert_File
+- **`PrintMark-OTS-FileAssert-Text`**: FileAssert_Text
+- **`PrintMark-OTS-FileAssert-Pdf`**: FileAssert_Pdf
+- **`PrintMark-OTS-FileAssert-Html`**: FileAssert_Html
+- **`PrintMark-OTS-FileAssert-Results`**: FileAssert_Results
+- **`PrintMark-OTS-FileAssert-FailureExit`**: FileAssert_File, FileAssert_Text
 - **`PrintMark-OTS-FileAssert-Xml`**: FileAssert_Xml
 - **`PrintMark-OTS-FileAssert-Zip`**: FileAssert_Zip

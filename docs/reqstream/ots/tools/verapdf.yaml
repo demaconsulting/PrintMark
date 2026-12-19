@@ -8,35 +8,80 @@ sections:
     sections:
       - title: veraPDF Requirements
         requirements:
-          - id: PrintMark-OTS-VeraPdf-Validation
+          - id: PrintMark-OTS-VeraPdf-PdfA3a
             title: >-
-              veraPDF shall validate a PDF file against the PDF/A-3a, PDF/A-3b, PDF/A-3u, and PDF/UA-1 validation
-              profiles and shall report the profile, the compliance, and the number of failed rules in an XML report.
+              veraPDF shall validate a PDF file against the PDF/A-3a validation profile and report the compliance and
+              the failed rules in an XML report.
             justification: |
-              veraPDF is the reference validator of the PDF/A and PDF/UA communities. The checkers inside the PDF
-              library find common defects but are not validators of the standards, so the build runs veraPDF on the
-              sample documents that the packaged printmark tool compiles at each PDF/A-3 level. veraPDF has no
-              self-validation, so FileAssert asserts on its XML reports that the profile of each flavor ran, that the
-              file is compliant with no failed rule, and that no file failed to parse. These verdicts run before
-              ReqStream and are the evidence.
+              veraPDF is the reference validator of the PDF/A community. The checkers inside the PDF library find
+              common defects but are not validators of the standard, so the build runs veraPDF on the sample documents
+              that the packaged printmark tool compiles at the level a3a. veraPDF has no self-validation, so FileAssert
+              asserts on its XML reports that the profile ran and that each file is compliant with no failed rule.
             tags: [ots]
             tests:
               - VeraPdf_Samples_PdfA3a_Compliant
+
+          - id: PrintMark-OTS-VeraPdf-PdfA3b
+            title: >-
+              veraPDF shall validate a PDF file against the PDF/A-3b validation profile and report the compliance and
+              the failed rules in an XML report.
+            justification: |
+              The level b of PDF/A-3 (basic) promises less than the levels a and u, and archives accept it on its own,
+              so the build runs veraPDF on the sample documents that the packaged printmark tool compiles at the level
+              a3b. FileAssert asserts on the XML reports that the profile ran and that each file is compliant with no
+              failed rule.
+            tags: [ots]
+            tests:
               - VeraPdf_Samples_PdfA3b_Compliant
+
+          - id: PrintMark-OTS-VeraPdf-PdfA3u
+            title: >-
+              veraPDF shall validate a PDF file against the PDF/A-3u validation profile and report the compliance and
+              the failed rules in an XML report.
+            justification: |
+              The level u of PDF/A-3 (Unicode) is the level that the project documents use, and it allows the embedded
+              attachments of PDF/A-3. The build runs veraPDF on the sample documents that the packaged printmark tool
+              compiles at the level a3u, one of them with its sources embedded, and FileAssert asserts on the XML
+              reports that the profile ran and that each file is compliant with no failed rule.
+            tags: [ots]
+            tests:
               - VeraPdf_Samples_PdfA3u_Compliant
+
+          - id: PrintMark-OTS-VeraPdf-PdfUa1
+            title: >-
+              veraPDF shall validate a PDF file against the PDF/UA-1 validation profile and report the compliance and
+              the failed rules in an XML report.
+            justification: |
+              A checker inside the PDF library is not a validator of PDF/UA, so the build runs veraPDF on every sample
+              document that the packaged printmark tool compiles. FileAssert asserts on the XML reports that the
+              profile ran and that each file is compliant with no failed rule. This evidence shows that veraPDF
+              validates against the profile and that the samples pass it; it is not evidence that veraPDF detects a
+              violation of PDF/UA-1, because the repository has no deliberately non-conforming PDF/UA fixture.
+            tags: [ots]
+            tests:
               - VeraPdf_Samples_PdfUa1_Compliant
 
-          - id: PrintMark-OTS-VeraPdf-ViolationDetection
+          - id: PrintMark-OTS-VeraPdf-ViolationReport
             title: >-
-              veraPDF shall report a PDF file that violates its PDF/A-3 validation profile as not compliant and shall
-              name the failed rule.
+              veraPDF shall report a PDF file that violates the PDF/A-3b validation profile as not compliant.
             justification: |
               Compliant verdicts are worth nothing unless the validator rejects a file that is not compliant. The
               build compiles a sample without PDF/A, so the file carries no PDF/A identification, and validates it
-              against the PDF/A-3b profile; FileAssert asserts that veraPDF reports it as not compliant and names rule
-              6.6.4 (the PDF/A version and conformance level shall be specified). The control covers the PDF/A-3
-              profiles; PrintMark output always carries the structure that PDF/UA-1 needs, so there is no control for
-              PDF/UA-1.
+              against the PDF/A-3b profile; FileAssert asserts that veraPDF reports it as not compliant. The control
+              covers the PDF/A-3b profile; it shows that the tool rejects non-conforming input but is not evidence
+              that violations of PDF/UA-1 are detected.
+            tags: [ots]
+            tests:
+              - VeraPdf_Samples_NoPdfA_Detected
+
+          - id: PrintMark-OTS-VeraPdf-ViolationRule
+            title: >-
+              veraPDF shall name the failed rule (clause) of a PDF file that violates the PDF/A-3b validation profile in
+              its XML report.
+            justification: |
+              A rejected file is only useful when the report says why, so that the author of a document can find and
+              fix the defect. The control file has no PDF/A identification, and FileAssert asserts that the report
+              names the rule 6.6.4 (the PDF/A version and conformance level shall be specified).
             tags: [ots]
             tests:
               - VeraPdf_Samples_NoPdfA_Detected

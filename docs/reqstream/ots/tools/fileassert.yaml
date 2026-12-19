@@ -8,25 +8,71 @@ sections:
     sections:
       - title: FileAssert Requirements
         requirements:
-          - id: PrintMark-OTS-FileAssert
+          - id: PrintMark-OTS-FileAssert-Count
             title: >-
-              FileAssert shall assert, from a configuration file, that the files matching each glob pattern exist in the
-              expected number and that their text and PDF (metadata, page count, and page text) content contains the
-              expected values, shall exit with code 1 when an assertion fails, and shall write the test outcomes as a
-              results file.
+              FileAssert shall assert, from a configuration file, that the files matching a glob pattern exist in the
+              expected number.
             justification: |
-              DemaConsulting.FileAssert validates the PDF documents produced during the build, asserting that each
-              document exists once, carries the expected metadata, has pages, and contains expected text. The observable
-              outcomes are the pass or fail exit code and the results file that ReqStream consumes. It provides evidence
-              that PrintMark produced the documents and independently confirms file assertion is functioning.
-              Self-validation proves the tool itself is operational before ReqStream consumes the results.
+              A document that was not produced, or that was produced twice, must fail the build before it is
+              published. The self-validation shows that a present file passes and a missing file fails.
+            tags: [ots]
+            tests:
+              - FileAssert_File
+
+          - id: PrintMark-OTS-FileAssert-Text
+            title: >-
+              FileAssert shall assert, from a configuration file, that the text of a file contains the expected values.
+            justification: |
+              Generated reports, such as the veraPDF reports, are asserted on their text, so a report that lacks the
+              expected verdict must fail the build. The self-validation shows that present text passes and absent text
+              fails.
+            tags: [ots]
+            tests:
+              - FileAssert_Text
+
+          - id: PrintMark-OTS-FileAssert-Pdf
+            title: >-
+              FileAssert shall assert, from a configuration file, that the metadata, the page count, and the page text
+              of a PDF file meet the expected values.
+            justification: |
+              The PDF documents produced during the build are asserted to carry the expected metadata, to have pages,
+              and to contain the expected text, so that an empty or broken document is not published.
+            tags: [ots]
+            tests:
+              - FileAssert_Pdf
+
+          - id: PrintMark-OTS-FileAssert-Html
+            title: >-
+              FileAssert shall count the elements of an HTML document that match an XPath query and shall fail the
+              assertion when the count is not the expected one.
+            justification: |
+              Generated HTML output is asserted on its structure, so a page that lacks an expected element must fail
+              the build. The self-validation shows that a matching count passes.
+            tags: [ots]
+            tests:
+              - FileAssert_Html
+
+          - id: PrintMark-OTS-FileAssert-Results
+            title: >-
+              FileAssert shall write the outcomes of its assertions as a results file.
+            justification: |
+              ReqStream consumes the results file of the self-validation and of the assertions that run before it as
+              evidence, so the passing and failing outcomes must be classified correctly in it.
             tags: [ots]
             tests:
               - FileAssert_Results
+
+          - id: PrintMark-OTS-FileAssert-FailureExit
+            title: >-
+              FileAssert shall exit with code 1 when an assertion fails.
+            justification: |
+              The build relies on the exit code to stop on a missing file or on content that is not as expected, so a
+              failed assertion must never end with code 0. The self-validation covers the failing file and text
+              assertions.
+            tags: [ots]
+            tests:
               - FileAssert_File
               - FileAssert_Text
-              - FileAssert_Html
-              - FileAssert_Pdf
 
           - id: PrintMark-OTS-FileAssert-Xml
             title: >-

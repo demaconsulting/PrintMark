@@ -25,11 +25,24 @@ file and with exact counts, so a report that is missing or an extra one fails th
   reported as not compliant, and the failed rule 6.6.4 (the PDF/A version and conformance level shall be specified) is
   named. Without this control the compliant verdicts would prove nothing.
 
-The control covers the PDF/A-3 profiles. Every file that PrintMark writes is tagged and has a title and a language, so
-there is no file that violates PDF/UA-1 to use as a control, and no violation detection is claimed for that profile.
+The control covers the PDF/A-3b profile. The repository has no deliberately non-conforming PDF/UA file, so this review
+provides no evidence that veraPDF detects a PDF/UA-1 violation. The PDF/A control shows that the tool rejects
+non-conforming input; it is not evidence that PDF/UA-1 failures are detected, and no violation detection is claimed for
+that profile.
+
+The job runs the pinned image on Ubuntu with Docker, which is also the engine of the VersionMark capture; a local run
+may use Podman with `-Engine podman` on the helper (`podman run --rm printmark-verapdf --version` shows the version of
+the image). The version of the validator is the pin of the Dockerfile that the VersionMark capture reports in the build
+notes; this document states no version.
+
+The helper also fails on a malformed or contradictory report: it accepts a report only when it holds exactly one
+validation report for the requested profile, with the verdict `true` or `false`, numeric failed rule and failed check
+counts, and a verdict that agrees with the exit code of veraPDF and the counts. This holds in the negative control too,
+where a broken report must not pass as a non-compliant file.
 
 The `validate-documents` job validates the nine PDF documents of the project against PDF/A-3u and PDF/UA-1 after
-ReqStream ran. Its FileAssert tests (`VeraPdf_Documents_PdfA3u_Compliant` and `VeraPdf_Documents_PdfUa1_Compliant`, tag
+ReqStream ran, and a guard step fails first, with a diff, when the downloaded documents differ from the expected nine.
+Its FileAssert tests (`VeraPdf_Documents_PdfA3u_Compliant` and `VeraPdf_Documents_PdfUa1_Compliant`, tag
 `verapdf-documents`) are a gate on the documents and not requirement evidence, so no requirement lists them. The same
 holds for the validation of the requirements document and the trace matrix by FileAssert.
 
@@ -42,7 +55,7 @@ holds for the validation of the requirements document and the trace matrix by Fi
 **Expected**: Three reports exist, each for the profile `PDF/A-3a validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
-**Requirement coverage**: `PrintMark-OTS-VeraPdf-Validation`, `PrintMark-Lib-PdfA`, `PrintMark-Tool-PdfA`.
+**Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfA3a`.
 
 #### VeraPdf_Samples_PdfA3b_Compliant
 
@@ -51,7 +64,7 @@ no failed check, and with no file that failed to parse.
 **Expected**: Two reports exist, each for the profile `PDF/A-3b validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
-**Requirement coverage**: `PrintMark-OTS-VeraPdf-Validation`, `PrintMark-Lib-PdfA`, `PrintMark-Tool-PdfA`.
+**Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfA3b`.
 
 #### VeraPdf_Samples_PdfA3u_Compliant
 
@@ -61,7 +74,7 @@ attachments, against the PDF/A-3u profile.
 **Expected**: Three reports exist, each for the profile `PDF/A-3u validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
-**Requirement coverage**: `PrintMark-OTS-VeraPdf-Validation`, `PrintMark-Lib-PdfA`, `PrintMark-Tool-PdfA`.
+**Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfA3u`.
 
 #### VeraPdf_Samples_PdfUa1_Compliant
 
@@ -70,7 +83,7 @@ no failed check, and with no file that failed to parse.
 **Expected**: Eight reports exist, each for the profile `PDF/UA-1 validation profile`, compliant with no failed rule and
 no failed check, and with no file that failed to parse.
 
-**Requirement coverage**: `PrintMark-OTS-VeraPdf-Validation`, `PrintMark-Lib-TaggedPdf`.
+**Requirement coverage**: `PrintMark-OTS-VeraPdf-PdfUa1`.
 
 #### VeraPdf_Samples_NoPdfA_Detected
 
@@ -79,10 +92,18 @@ no failed check, and with no file that failed to parse.
 **Expected**: One report exists for the profile `PDF/A-3b validation profile`, reports the file as not compliant with at
 least one failed rule, names the failed rule with the clause 6.6.4, and no file failed to parse.
 
-**Requirement coverage**: `PrintMark-OTS-VeraPdf-ViolationDetection`.
+**Requirement coverage**: `PrintMark-OTS-VeraPdf-ViolationReport`, `PrintMark-OTS-VeraPdf-ViolationRule`.
 
 ### Requirements Coverage
 
-- **`PrintMark-OTS-VeraPdf-Validation`**: VeraPdf_Samples_PdfA3a_Compliant, VeraPdf_Samples_PdfA3b_Compliant,
-  VeraPdf_Samples_PdfA3u_Compliant, VeraPdf_Samples_PdfUa1_Compliant
-- **`PrintMark-OTS-VeraPdf-ViolationDetection`**: VeraPdf_Samples_NoPdfA_Detected
+- **`PrintMark-OTS-VeraPdf-PdfA3a`**: VeraPdf_Samples_PdfA3a_Compliant
+- **`PrintMark-OTS-VeraPdf-PdfA3b`**: VeraPdf_Samples_PdfA3b_Compliant
+- **`PrintMark-OTS-VeraPdf-PdfA3u`**: VeraPdf_Samples_PdfA3u_Compliant
+- **`PrintMark-OTS-VeraPdf-PdfUa1`**: VeraPdf_Samples_PdfUa1_Compliant
+- **`PrintMark-OTS-VeraPdf-ViolationReport`**: VeraPdf_Samples_NoPdfA_Detected
+- **`PrintMark-OTS-VeraPdf-ViolationRule`**: VeraPdf_Samples_NoPdfA_Detected
+
+The quality requirements `Quality-PdfA3Validation` (the three PDF/A-3 requirements), `Quality-PdfUaValidation` (the
+PDF/UA-1 requirement), and `Quality-PdfValidationControl` (the two violation requirements) group these requirements, so
+their evidence is the evidence listed above. The job ordering, the sample counts, and the construction of the negative
+control are described in the verification approach above and in the design document, not in the requirements.
