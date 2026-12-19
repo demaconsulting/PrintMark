@@ -35,7 +35,8 @@ tested without blocks.
   `JoinsPrevious` extends it over the space above), `RowRule` (a horizontal rule), `RowBox` (a filled box at a position
   in the row: table lines, admonition border, signature line, the tick of a drawn contents connector), `RowStem` (the
   vertical hairline of a drawn contents connector, from the top of the row, over the space above it when it joins the
-  row before, down to its bottom), `RowImage` (a picture with its figure element),
+  row before, down to its bottom), `RowImage` (a picture with its figure element: the PDF image of a picture drawn as
+  pixels, or the `VectorDrawing` of a vector picture; exactly one of the two),
   `RowCellAnchor` (an empty table cell that must exist in the structure), and `RowSignatureField` (an empty PDF
   signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
@@ -273,16 +274,22 @@ states every default with those of a style that states none.
 ##### Figures
 
 `LayoutFigure` asks `ImageLibrary.TryGetPicture` for the picture twice: first without a width to learn its natural size,
-then with the width in points that it will be placed at, so that a vector picture is drawn sharply. The size is
-`FigureSize`: the size the author asked for (a width and/or height, as a length or percentage of the frame or content
-height), or the natural size at 0.75 points per pixel, scaled to keep the proportions, never wider than the frame and
-never taller than the maximum height of the figure style. Notes of the renderer become informational diagnostics. A
-picture with alternative text (or a caption, which then serves as the text) gets a figure element; a picture with
-neither is decoration without an element. The picture is one row that stays with a caption below it; a caption above is
-laid out first and stays with the picture. The picture is aligned as the style says. A picture that cannot be used is
-replaced by `FallBack`: a warning with the code of the problem (`PM0024`, `PM0025`, or `PM0026`), source, and line is
-reported and the source of a diagram is laid out as a code block, or a line `[Image: name]` as a paragraph; such a
-figure takes no number.
+then with the width in points that it will be placed at, so that a picture that is drawn as pixels is drawn sharply (a
+vector drawing is the same for both asks and is sharp at any size). The size is `FigureSize`: the size the author asked
+for (a width and/or height, as a length or percentage of the frame or content height), or the natural size at 0.75
+points per pixel, scaled to keep the proportions, never wider than the frame and never taller than the maximum height of
+the figure style. The natural size of a vector drawing is the size of the pixel drawing of the same picture, so the row
+has the same size, and the pages the same breaks, whichever way a picture is drawn. Notes of the renderer become
+informational diagnostics. When the library says that a picture could not be a vector drawing
+(`Picture.FallbackReason`), one information with the code `PM0038` is reported once for the figure: the message "The
+image 'name' is drawn as pixels, not as vectors: ..." (or "The diagram (.mmd) is ..." for a diagram) with the reason,
+and the source and line of the figure. It is never a warning, because the picture is complete, so it does not fail a
+strict build. A picture with alternative text (or a caption, which then serves as the text) gets a figure element; a
+picture with neither is decoration without an element. The picture is one row (holding the image or the drawing) that
+stays with a caption below it; a caption above is laid out first and stays with the picture. The picture is aligned as
+the style says. A picture that cannot be used is replaced by `FallBack`: a warning with the code of the problem
+(`PM0024`, `PM0025`, or `PM0026`), source, and line is reported and the source of a diagram is laid out as a code block,
+or a line `[Image: name]` as a paragraph; such a figure takes no number.
 
 ##### Signatory blocks
 
@@ -463,7 +470,8 @@ laid out. The unit never throws for the content of a document: a problem is a di
 - **FontLibrary**: faces, measuring, substitution.
 - **PageLayout**: the structure elements (`StructureNode`, `StructureKind`) that rows refer to.
 - **TableLayouter**: the widths of the columns of tables and signer tables.
-- **ImageLibrary**: the pictures of figures.
+- **ImageLibrary**: the pictures of figures (as a vector drawing or as pixels, with the reason when pixels are used
+  instead of a drawing, which it reports as `PM0038`).
 - **SignatoryModel**: the groups and signers of the signatory blocks and the expansion of anchor and field name
   patterns.
 - **CodeHighlighter**: the tokens of a code block.

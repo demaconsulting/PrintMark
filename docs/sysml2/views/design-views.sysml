@@ -38,9 +38,10 @@ package PrintMarkDesignViews {
     }
 
     view RenderingDependenciesView {
-        doc /* The dependencies between the units of the Rendering subsystem and the layout units and the Shared Package that they use. */
+        doc /* The dependencies between the units of the Rendering subsystem (the PDF renderer, the structure tagger, and the vector painter) and the layout units and the Shared Package that they use. */
         expose PrintMarkLibrary_PdfRenderer::PdfRenderer;
         expose PrintMarkLibrary_StructureTagger::StructureTagger;
+        expose PrintMarkLibrary_VectorPainter::VectorPainter;
         expose PrintMarkLibrary_PageLayout::PageLayout;
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
         expose PrintMarkLibrary_Theme::Theme;
@@ -49,12 +50,13 @@ package PrintMarkDesignViews {
     }
 
     view LayoutTextDependenciesView {
-        doc /* The dependencies of the text units of the Layout subsystem (fonts, line breaking, the block layouter and its table, picture, and signatory helpers) and of the runtime OTS and Shared Packages that the font library uses. The Theme, DocumentModel, and Compiler units, which most units depend on, are left out. */
+        doc /* The dependencies of the text units of the Layout subsystem (fonts, line breaking, the block layouter and its table, picture, and signatory helpers, and the SVG translator that the picture helper uses) and of the runtime OTS and Shared Packages that the font library uses. The Theme, DocumentModel, and Compiler units, which most units depend on, are left out. */
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
         expose PrintMarkLibrary_LineBreaker::LineBreaker;
         expose PrintMarkLibrary_BlockLayouter::BlockLayouter;
         expose PrintMarkLibrary_TableLayouter::TableLayouter;
         expose PrintMarkLibrary_ImageLibrary::ImageLibrary;
+        expose PrintMarkLibrary_SvgTranslator::SvgTranslator;
         expose PrintMarkLibrary_SignatoryModel::SignatoryModel;
         expose OtsDependencies::LiberationFonts;
         expose SharedPackages::PdfKit;

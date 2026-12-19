@@ -48,7 +48,9 @@ namespace DemaConsulting.PrintMark;
 ///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
 ///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
 ///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
-///         written in the Markdown is still drawn. A compilation of a loaded project reads the picture files of the
+///         written in the Markdown is still drawn, as pixels (information <c>PM0038</c>), because drawing its text as
+///         vector graphics needs a private scratch folder, which only a trusted scope allows. A compilation of a loaded
+///         project reads the picture files of the
 ///         Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
@@ -438,7 +440,10 @@ public sealed class PrintMarkCompiler
     private static LayoutOptions CreateLayoutOptions(PrintMarkProject project)
     {
         var side = project.Model?.FirstPageSide == "verso" ? PageSide.Verso : PageSide.Recto;
-        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images };
+
+        // A library caches what it draws and is not safe for concurrent use, but a loaded project may be compiled by several
+        // threads at once, so every compilation lays out with a library of its own (the layer images read at load are shared)
+        return new LayoutOptions(project.Spec.Runs, side, project.Model?.HasPageRuns == true) { Images = project.Images.ForCompilation() };
     }
 
     /// <summary>

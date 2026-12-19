@@ -387,15 +387,15 @@ public class FigureLayoutTests
     // ----- vector pictures -----
 
     /// <summary>
-    ///     Proves that a vector picture is drawn at about 300 dpi of the width it is placed at, and that the dpi and the
-    ///     maximum pixel width of the style apply.
+    ///     Proves that a vector picture that cannot be drawn as vectors (a gradient) is drawn as pixels at about 300 dpi of
+    ///     the width it is placed at, and that the dpi and the maximum pixel width of the style apply.
     /// </summary>
     [Fact]
-    public void LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth()
+    public void LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("logo.svg", FigureWorkspace.Svg);
+        workspace.WriteText("logo.svg", FigureWorkspace.GradientSvg);
 
         // Act
         var normal = OnlyImage(workspace.Layout("![Logo](logo.svg){width=3in}\n"));
@@ -404,9 +404,40 @@ public class FigureLayoutTests
 
         // Assert
         Assert.Equal(216, normal.Bounds.Width, 0.001);
-        Assert.Equal(900, normal.Image.Width);
-        Assert.Equal(450, lowDpi.Image.Width);
-        Assert.Equal(500, capped.Image.Width);
+        Assert.Equal(900, normal.Image!.Width);
+        Assert.Equal(450, lowDpi.Image!.Width);
+        Assert.Equal(500, capped.Image!.Width);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG picture that is a drawing is placed at the same size and place as the pixels of the same size
+    ///     would be, that a picture that falls back to pixels has an Info note (PM0038) and the same place, and that a
+    ///     drawing has no note.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster()
+    {
+        // Arrange: the same 200 by 100 picture, once drawable as vectors and once with a gradient
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("vector.svg", FigureWorkspace.Svg);
+        workspace.WriteText("pixels.svg", FigureWorkspace.GradientSvg);
+
+        // Act
+        var vector = workspace.Layout("![Vector](vector.svg){width=3in}\n");
+        var pixels = workspace.Layout("![Pixels](pixels.svg){width=3in}\n");
+        var drawing = OnlyImage(vector);
+        var raster = OnlyImage(pixels);
+
+        // Assert
+        Assert.NotNull(drawing.Drawing);
+        Assert.Null(drawing.Image);
+        Assert.Null(raster.Drawing);
+        Assert.NotNull(raster.Image);
+        Assert.Equal(raster.Bounds, drawing.Bounds);
+        Assert.Empty(vector.Diagnostics);
+        var note = Assert.Single(pixels.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.VectorFallback), (note.Severity, note.Code));
+        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -520,6 +551,37 @@ public class FigureLayoutTests
         // Assert
         Assert.Single(FigureWorkspace.Images(layout));
         Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound && d.Message.Contains("no file scope", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a figure whose picture names a real, readable file outside the roots of the scope leaves the file
+    ///     unread: an SVG picture is laid out (and drawn without the file), and a diagram that needs the file is reported
+    ///     (PM0026) with its source shown as code, whether the scope confines file access or is trusted.
+    /// </summary>
+    /// <param name="scope">The kind of scope of the image library: <c>contained</c> or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("contained")]
+    [InlineData("trusted")]
+    public void LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead(string scope)
+    {
+        // Arrange: an SVG picture that links to a readable picture outside the root, and a chart that takes its data from a
+        // readable file outside it
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(Enum.Parse<WorkspaceScope>(scope, true));
+        workspace.WriteText("link.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#ffffff\"/><image href=\"{sentinel.PathOf("sentinel.png")}\" width=\"200\" height=\"100\"/></svg>");
+        var chart = "{\"data\":{\"url\":\"" + sentinel.PathOf("data.json") + "\"},\"mark\":{\"type\":\"bar\",\"color\":\"#01fe03\"},\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+
+        // Act
+        var picture = workspace.Layout("![Linked](link.svg)\n");
+        var diagram = workspace.Layout($"```vega-lite\n{chart}\n```\n");
+        var pdf = workspace.Pdf($"![Linked](link.svg)\n\n```vega-lite\n{chart}\n```\n");
+
+        // Assert: the picture is placed, the diagram is reported and shown as code, and nothing of the file reached the file
+        Assert.Single(FigureWorkspace.Images(picture));
+        Assert.Empty(FigureWorkspace.Images(diagram));
+        Assert.Contains(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
+        Assert.DoesNotContain(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
     }
 
     // ----- structure of the layout -----

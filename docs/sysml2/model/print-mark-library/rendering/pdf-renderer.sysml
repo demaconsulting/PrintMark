@@ -28,7 +28,7 @@ package PrintMarkLibrary_PdfRenderer {
     }
 
     part def PdfRenderer {
-        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas, layer decoration, pictures, signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
+        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas, layer decoration, pictures as images or as vector drawings, signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs");
@@ -37,6 +37,7 @@ package PrintMarkLibrary_PdfRenderer {
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs");
             designFiles = ("docs/design/print-mark-library/rendering/pdf-renderer.md");
@@ -45,10 +46,12 @@ package PrintMarkLibrary_PdfRenderer {
         }
 
         // The structure tree comes from the tagger, the boxes and fonts to draw from the page layout and the font
-        // library, the colors from the theme, the numbering styles of the page labels and the files to embed from the
+        // library, the vector drawings of figures are replayed by the vector painter inside the figure's marked
+        // content, the colors from the theme, the numbering styles of the page labels and the files to embed from the
         // project file, the diagnostics from the compiler, and the PDF content (including bookmarks, destinations, page
         // labels, attachments, PDF/A, and signature fields) from PdfKit
         dependency PdfRenderer to PrintMarkLibrary_StructureTagger::StructureTagger;
+        dependency PdfRenderer to PrintMarkLibrary_VectorPainter::VectorPainter;
         dependency PdfRenderer to PrintMarkLibrary_PageLayout::PageLayout;
         dependency PdfRenderer to PrintMarkLibrary_FontLibrary::FontLibrary;
         dependency PdfRenderer to PrintMarkLibrary_Theme::Theme;

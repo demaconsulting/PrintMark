@@ -61,11 +61,16 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0037`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0038`.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
-what makes one compiler safe to use from several threads.
+what makes one compiler safe to use from several threads. A loaded project is shared in the same way: it holds the
+immutable results of loading (sources, theme tree, fonts, the metadata) and one `ImageLibrary` that is written only
+while the project is loaded, and every compilation of the project lays out with its own copy of that library
+(`ImageLibrary.ForCompilation`, see *ImageLibrary Design*), so that the caches of pictures, which are plain
+dictionaries, are never shared between compilations that run at the same time (a loaded project that was compiled by
+several threads at once raced on them before this).
 
 Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info: a row span is ignored so that the cell
 stays in its own row, or block content in a cell is written as plain text), `PM0002` (image replaced by its alternative
@@ -75,14 +80,15 @@ mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link 
 an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014`
 (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a part has
 another content width than the template of the part, Error), `PM0023` (unknown template), `PM0037` (a metadata override
-of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0008` (character
-that no bundled font can show), `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a page layer
-that is missing, cannot be read, or cannot be decoded or embedded; the layer is left out) and `PM0022` (page layers),
-`PM0024` to `PM0027` (pictures, diagrams, and table width), `PM0029` and `PM0030` (table of contents), `PM0031` (code
-too wide), `PM0032` (signatories, revisions, and attachments), `PM0035` (symbol replaced), `PM0036` (a span class that
-the theme does not define, a warning); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address
-that could not be written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document
-date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered.
+of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0008` (character that no
+bundled font can show), `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a page layer that is
+missing, cannot be read, or cannot be decoded or embedded; the layer is left out) and `PM0022` (page layers), `PM0024`
+to `PM0027` (pictures, diagrams, and table width), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as
+vector graphics, with the reason, Info), `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide), `PM0032`
+(signatories, revisions, and attachments), `PM0035` (symbol replaced), `PM0036` (a span class that the theme does not
+define, a warning); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be
+written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or
+attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered.
 
 ### Key Methods
 
@@ -135,7 +141,16 @@ a date and take a fixed one instead of the clock.
 in one call, so a failed compilation never leaves partial output; the stream is not closed, and an exception of the
 stream itself reaches the caller unchanged. Neither the byte nor the stream overload writes a file, but both read
 resources through `ImageScope` when the options give one (the pictures of the Markdown, and the fonts and images of the
-theme sources); with no `ImageScope` they access no file, and a missing resource is a diagnostic.
+theme sources); with no `ImageScope` they access no file, and a missing resource is a diagnostic. The one file access
+that the library makes for itself is the private scratch folder in which CanvasNet writes the SVG of a diagram
+(*SvgTranslator Design*); it is used only when the scope does not confine file access (a trusted scope), so a compile
+with no scope, or with a contained scope, touches no other file and draws the diagram as pixels, with the information
+`PM0038` that says why. An SVG file is read through the scope and is a vector drawing whatever the scope. A picture
+never makes the compiler read a file: the files that an SVG picture names (an image, a nested SVG, a `use`), the data
+file of a chart, and the file that a diagram includes are loaded by no scope (none, one that confines file access, or a
+trusted one), also when they are inside the roots, because the library gives CanvasNet the bytes of the picture only and
+a policy that denies every file (see *File access of the pictures* in *ImageLibrary Design*); a diagram that needs
+such a file is reported as `PM0026`, an SVG is drawn without it.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and

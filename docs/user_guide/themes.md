@@ -557,7 +557,7 @@ a table caption is left aligned. The `figure` style takes:
 | `number` | Whether figure captions are numbered | `true` |
 | `label` | The label before the number | `Figure {n}: ` |
 | `space-before`, `space-after` | The space around the figure | 8 and 12 |
-| `dpi` | The resolution of a diagram or SVG that is drawn into pixels, 36 to 1200 | 300 |
+| `dpi` | The resolution of a picture drawn as pixels (a diagram or SVG that cannot be vector), 36 to 1200 | 300 |
 | `max-pixel-width` | The most pixels across for such a picture, 64 to 8192 | 3600 |
 
 The place of the caption is a key of the style of each kind, so a table and a figure can differ. The figure shows one

@@ -38,8 +38,9 @@ parameters sets the property directly and does not copy again; the producers do 
 - **`PlacedItem`** (abstract, with `Bounds`): `PlacedText` (one line of text), `PlacedRule` (a horizontal rule),
   `PlacedFill` (a panel or bar), `PlacedLink` (the clickable rectangle of a link on one line), `PlacedDestination` (a
   named place that links and bookmarks jump to; it draws nothing), `PlacedCellAnchor` (an empty table cell that belongs
-  to the structure), `PlacedImage` (the picture of a figure, with its figure element or none for a decorative picture),
-  `PlacedSignatureField` (an empty signature field with its name and table cell), and the decoration of page layers.
+  to the structure), `PlacedImage` (the picture of a figure: the PDF image of a picture drawn as pixels or the
+  `VectorDrawing` of a vector picture, with its figure element or none for a decorative picture), `PlacedSignatureField`
+  (an empty signature field with its name and table cell), and the decoration of page layers.
 - **`PlacedDecoration`** (abstract, with whether it is drawn in front of the content, its opacity, and its rotation in
   degrees about the center of its box): `PlacedShape` (a filled and outlined rounded rectangle), `PlacedPicture` (a
   picture drawn into a rectangle that may be larger than the box that clips it), and `PlacedTextBlock` (the lines of a
@@ -93,7 +94,8 @@ that the paginator sets when it creates the layout; they are snapshots like the 
 - **ProjectFile** (Project): the numbering style of a label range.
 - **PageTemplate** (Theming): the side, role, and size of a page.
 - **Compiler**: the `Diagnostic` type with its codes.
-- **PdfKit** (Shared Package): the image of a picture.
+- **PdfKit** (Shared Package): the image of a picture. **SvgTranslator**: the `VectorDrawing` type of a vector picture
+  (defined in `Layout/VectorDrawing.cs`, described in *SvgTranslator Design*; it holds no PDF type).
 
 #### Callers
 

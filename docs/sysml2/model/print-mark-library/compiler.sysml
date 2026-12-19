@@ -125,6 +125,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");

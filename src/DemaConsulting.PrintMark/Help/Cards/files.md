@@ -49,11 +49,11 @@ examples:
       var project = PrintMarkProject.Load(scope, "printmark.yaml");
       var result = new PrintMarkCompiler().Compile(project, scope, "out/document.pdf");
 ---
-The library never touches the file system by itself. Every file that it reads or writes goes through a `Scope` of
-DemaConsulting.FileScope that the host creates and owns, so the host decides the base folder, the way links are
-treated, and the allowed roots. The snippet [[#open]] uses `Scope.Trusted`, which follows links like a
-command-line tool; `Scope.Create` gives a boundary with the link modes `follow`, `within` (a link must stay inside
-an allowed root), and `block` (no links at all).
+The library never touches the file system by itself, with one exception for diagrams (see below). Every file
+that it reads or writes goes through a `Scope` of DemaConsulting.FileScope that the host creates and owns, so
+the host decides the base folder, the way links are treated, and the allowed roots. The snippet [[#open]] uses
+`Scope.Trusted`, which follows links like a command-line tool; `Scope.Create` gives a boundary with the link
+modes `follow`, `within` (a link must stay inside an allowed root), and `block` (no links at all).
 
 ## Where paths start
 
@@ -69,6 +69,21 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
 - Fonts and images of a theme: the folder of the theme file, then `resource-path`.
 - When plain sources are compiled without a project, figure images are read only through the image scope that the host
   sets in the compiler options; without one, no image file is readable.
+
+## The one file the library makes
+
+A diagram (Mermaid, PlantUML, or Vega-Lite) is written into the PDF file as vector graphics with real text. To do that,
+the library creates a private temporary folder, lets the diagram renderer work only inside it, and deletes it at once;
+the diagram renderer can read no other file. The library does this only when the scope does not confine file access
+(`Scope.Trusted`, which follows links). With no scope, or a scope that enforces roots (the `within` and `block` modes),
+no folder is made: the diagram is drawn as pixels, with the information `PM0038` that says why. An SVG file needs no
+folder, because it is read through the scope, so it is a vector drawing with any scope.
+
+A picture never makes the library read another file. An SVG that links to an image or uses another file, the data file
+of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, whatever the scope (none, one that
+confines file access, or `Scope.Trusted`), also when the file is inside an allowed root; a diagram that needs such a
+file is reported as `PM0026`. Put everything that a picture shows into the picture itself. A loaded project can be
+compiled by several threads at once, because every compilation keeps its own pictures.
 
 ## Writing
 

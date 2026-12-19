@@ -1,0 +1,347 @@
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Tests that the image library gives a picture no way to read a file that the file scope does not allow: a picture
+///     (an SVG file or a diagram) that names a real, readable file outside the roots of the scope (by an absolute path, a
+///     <c>file:</c> reference, or a path through <c>..</c>) never gets it read or drawn, whether the library has no scope, a
+///     scope that confines file access, or a trusted scope, and the pictures that are inside the scope are still drawn.
+/// </summary>
+public class ImageLibraryFileAccessTests
+{
+    private const string Chart =
+        "{{\"data\":{{{0}}},\"mark\":{{\"type\":\"bar\",\"color\":\"#01fe03\"}},\"encoding\":{{\"x\":{{\"field\":\"a\",\"type\":\"nominal\"}},\"y\":{{\"field\":\"b\",\"type\":\"quantitative\"}}}}}}";
+
+    private static readonly FigureStyle Style = FigureStyle.Default;
+
+    /// <summary>
+    ///     Gets the ways that an SVG file can name a file outside the roots: the element, the way to write the reference, and
+    ///     the file, for a scope that confines file access and for a trusted scope.
+    /// </summary>
+    public static TheoryData<string, string, string, string> SvgLinks
+    {
+        get
+        {
+            var data = new TheoryData<string, string, string, string>();
+            foreach (var scope in new[] { "contained", "trusted" })
+            {
+                data.Add(scope, "image", "absolute", "sentinel.png");
+                data.Add(scope, "image", "file-uri", "sentinel.png");
+                data.Add(scope, "image", "parent", "sentinel.png");
+                data.Add(scope, "image-xlink", "absolute", "sentinel.png");
+                data.Add(scope, "image", "absolute", "sentinel.svg");
+                data.Add(scope, "use", "absolute", "sentinel.svg");
+            }
+
+            return data;
+        }
+    }
+
+    /// <summary>
+    ///     Gets the diagrams that name a file outside the roots: the scope, the language, and whether the diagram is a file
+    ///     of the scope (else the text of a diagram written in the Markdown).
+    /// </summary>
+    public static TheoryData<string, string, bool> Diagrams
+    {
+        get
+        {
+            var data = new TheoryData<string, string, bool>();
+            foreach (var language in new[] { "vega-lite", "plantuml" })
+            {
+                data.Add("none", language, false);
+                data.Add("contained", language, false);
+                data.Add("contained", language, true);
+                data.Add("trusted", language, false);
+                data.Add("trusted", language, true);
+            }
+
+            return data;
+        }
+    }
+
+    private static WorkspaceScope ScopeOf(string kind) => Enum.Parse<WorkspaceScope>(kind, true);
+
+    private static string SvgWith(string body) =>
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#ffffff\"/>" + body + "</svg>";
+
+    private static string Link(string element, string reference) => element switch
+    {
+        "image" => $"<image href=\"{reference}\" width=\"200\" height=\"100\"/>",
+        "image-xlink" => $"<image xlink:href=\"{reference}\" width=\"200\" height=\"100\"/>",
+        "use" => $"<use href=\"{reference}#shape\"/>",
+        _ => throw new ArgumentOutOfRangeException(nameof(element), element, "Unknown element.")
+    };
+
+    private static PictureRef File(string path) =>
+        new(path, null, path.EndsWith(".vl.json", StringComparison.Ordinal) ? ".vl.json" : System.IO.Path.GetExtension(path).ToLowerInvariant(), null, null, null);
+
+    private static PictureRef Inline(string text, string extension) => new(null, text, extension, null, null, null);
+
+    private static (string Text, string Extension) DiagramNaming(string language, string reference) => language == "vega-lite"
+        ? (string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, $"\"url\":\"{reference}\""), ".vl.json")
+        : ($"@start{"uml"}\n!include {reference}\nAlice -> Bob: Hello\n@end{"uml"}\n", ".puml");
+
+    private static (string Text, string Extension) DiagramWithItsOwnContent(string language) => language == "vega-lite"
+        ? (string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]"), ".vl.json")
+        : ($"@start{"uml"}\n" + "skinparam ParticipantBackgroundColor #01fe03\nAlice -> Bob: Hello\n" + $"@end{"uml"}\n", ".puml");
+
+    private static int Green(ViewerImage rendered)
+    {
+        var count = 0;
+        for (var y = 0; y < rendered.Surface.Height; y++)
+        {
+            var row = rendered.Surface.GetRowSpanBytes(y);
+            for (var x = 0; x + 3 < rendered.Surface.Width * 4; x += 4)
+            {
+                if (row[x] == OutsideSentinel.Red && row[x + 1] == OutsideSentinel.Green && row[x + 2] == OutsideSentinel.Blue && row[x + 3] == 255)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    // ----- the policy that CanvasNet runs under -----
+
+    /// <summary>
+    ///     Proves that the options of every render of CanvasNet carry the policy that denies every file and no folder to look
+    ///     in, whatever the width, so that the library never relies on the default policy of CanvasNet (which allows every
+    ///     local file).
+    /// </summary>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(640)]
+    public void ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder(int width)
+    {
+        // Act
+        var options = ImageLibrary.PictureOptions(width);
+
+        // Assert
+        Assert.Same(ImageLibrary.PictureFileAccess, options.FileAccess);
+        Assert.Equal("no-linked-files", options.FileAccess.Name);
+        Assert.Null(options.Folder);
+        Assert.Equal(width > 0 ? width : (int?)null, options.Width);
+    }
+
+    /// <summary>
+    ///     Proves that the policy denies a real, readable file that a picture names even when CanvasNet is given a folder to
+    ///     look in (which the library never does): the picture of an SVG is not drawn, the data file of a chart and the included
+    ///     file of a diagram are refused. The same render under the default policy of CanvasNet reads the file, which shows that
+    ///     the check can tell the two apart.
+    /// </summary>
+    /// <param name="kind">The kind of picture: <c>svg-image</c>, <c>vega-data</c>, or <c>plantuml-include</c>.</param>
+    [Theory]
+    [InlineData("svg-image")]
+    [InlineData("vega-data")]
+    [InlineData("plantuml-include")]
+    public void ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad(string kind)
+    {
+        // Arrange: a picture that names a file of the folder that CanvasNet is told to look in
+        using var sentinel = new OutsideSentinel();
+        var (text, name) = kind switch
+        {
+            "svg-image" => (SvgWith("<image href=\"sentinel.png\" width=\"200\" height=\"100\"/>"), "picture.svg"),
+            "vega-data" => (string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.json\""), "picture.vl.json"),
+            _ => ($"@start{"uml"}\n!include skin.puml\nAlice -> Bob: Hello\n@end{"uml"}\n", "picture.puml")
+        };
+        var denying = ImageLibrary.PictureOptions(0);
+        var allowing = new ViewerRenderOptions { Folder = sentinel.FolderPath };
+        var denyingWithFolder = new ViewerRenderOptions { Folder = sentinel.FolderPath, FileAccess = denying.FileAccess };
+
+        // Act: the control reads the file; the policy of the library does not
+        using var controlStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text), false);
+        using var control = CanvasNetViewer.Render(controlStream, name, allowing);
+        using var deniedStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text), false);
+        ViewerImage? denied = null;
+        ViewerException? refused = null;
+        try
+        {
+            denied = CanvasNetViewer.Render(deniedStream, name, denyingWithFolder);
+        }
+        catch (ViewerException ex)
+        {
+            refused = ex;
+        }
+
+        using var deniedImage = denied;
+
+        // Assert
+        Assert.True(Green(control) > 100, "the control draws the file under the default policy");
+        if (kind == "svg-image")
+        {
+            Assert.NotNull(deniedImage);
+            Assert.Equal(0, Green(deniedImage));
+            Assert.Contains(deniedImage.Diagnostics, note => note.Code == "image-access-denied");
+        }
+        else
+        {
+            Assert.NotNull(refused);
+            Assert.Equal("file-access-denied", refused.Code);
+        }
+    }
+
+    // ----- SVG files -----
+
+    /// <summary>
+    ///     Proves that an SVG file of the scope that links to a real, readable file outside its roots (an image by absolute
+    ///     path, <c>xlink:href</c>, <c>file:</c> reference, or <c>..</c>, a nested SVG, or a <c>use</c>) is drawn without the
+    ///     file, in a scope that confines file access and in a trusted scope: no pixel of the file reaches the PDF file.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
+    /// <param name="element">The element that names the file.</param>
+    /// <param name="way">The way that the reference is written.</param>
+    /// <param name="file">The file that is named.</param>
+    [Theory]
+    [MemberData(nameof(SvgLinks))]
+    public void ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile(string scope, string element, string way, string file)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        workspace.WriteText("link.svg", SvgWith(Link(element, sentinel.Reference(way, file))));
+
+        // Act
+        var found = workspace.Library.TryGetPicture(File("link.svg"), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
+        var pdf = workspace.Pdf("![Linked](link.svg)\n");
+
+        // Assert: the picture is there (pixels, because it uses an element that is not drawn as vectors) and has none of the file
+        Assert.True(found, problem?.Message);
+        Assert.NotNull(picture.Image);
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
+    }
+
+    /// <summary>
+    ///     Proves that the check of the PDF file can see the file when it is drawn (so that the tests above prove something),
+    ///     that a picture file inside the roots is drawn in every kind of scope that has files, and that a file that an SVG file
+    ///     names is not loaded even when it is inside the roots: CanvasNet is given the bytes of the picture only.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("contained")]
+    [InlineData("trusted")]
+    public void ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot(string scope)
+    {
+        // Arrange: a green picture inside the roots, an SVG that draws green itself (and is drawn as pixels because of an
+        // image that is missing), and an SVG that names the green picture inside the roots
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        workspace.Write("inside.png", TestImages.Png(40, 40, OutsideSentinel.Red, OutsideSentinel.Green, OutsideSentinel.Blue));
+        workspace.WriteText("green.svg", SvgWith("<rect width=\"200\" height=\"100\" fill=\"#01fe03\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>"));
+        workspace.WriteText("links.svg", SvgWith("<image href=\"inside.png\" width=\"200\" height=\"100\"/>"));
+
+        // Act
+        var file = workspace.Pdf("![Inside](inside.png)\n");
+        var drawn = workspace.Pdf("![Green](green.svg)\n");
+        var linked = workspace.Pdf("![Links](links.svg)\n");
+
+        // Assert
+        Assert.True(OutsideSentinel.CountSentinelPixels(file.Bytes) > 100);
+        Assert.True(OutsideSentinel.CountSentinelPixels(drawn.Bytes) > 1000);
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(linked.Bytes));
+    }
+
+    // ----- diagrams -----
+
+    /// <summary>
+    ///     Proves that a diagram that names a real, readable file outside the roots (the data file of a Vega-Lite chart, the
+    ///     included file of a PlantUML diagram, by absolute path, <c>file:</c> reference (Vega-Lite), or <c>..</c>) is a problem that is
+    ///     reported and never draws the file, whether the library has no scope, a scope that confines file access, or a trusted
+    ///     scope (where the diagram is exported by CanvasNet in a private folder that it is confined to), for the text of a
+    ///     diagram in the Markdown and for a file of the scope.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>none</c>, <c>contained</c>, or <c>trusted</c>.</param>
+    /// <param name="language">The language of the diagram: <c>vega-lite</c> or <c>plantuml</c>.</param>
+    /// <param name="asFile">Whether the diagram is a file of the scope.</param>
+    [Theory]
+    [MemberData(nameof(Diagrams))]
+    public void ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead(string scope, string language, bool asFile)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        var file = language == "vega-lite" ? "data.json" : "skin.puml";
+        foreach (var way in language == "vega-lite" ? new[] { "absolute", "file-uri", "parent" } : new[] { "absolute", "parent" })
+        {
+            var reference = sentinel.Reference(way, file);
+            Assert.DoesNotContain("////", reference, StringComparison.Ordinal);
+            var (text, extension) = DiagramNaming(language, reference);
+            if (asFile)
+            {
+                workspace.WriteText("named" + extension, text);
+            }
+
+            var source = asFile ? File("named" + extension) : Inline(text, extension);
+
+            // Act
+            var found = workspace.Library.TryGetPicture(source, FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
+
+            // Assert: the diagram cannot be drawn, so there is no picture, and nothing of the file is in the message
+            Assert.False(found, $"{way}: the diagram was drawn");
+            Assert.NotNull(problem);
+            Assert.Equal(DiagnosticCodes.DiagramRenderFailed, problem.Code);
+            Assert.DoesNotContain(OutsideSentinel.Marker, problem.Message, StringComparison.Ordinal);
+            Assert.Null(picture);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a PlantUML include that is written as a <c>file:</c> reference, which PlantUML does not take as the path
+    ///     of a file, never gets the file read: whether the diagram is drawn or refused, nothing of the file is in it.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>none</c>, <c>contained</c>, or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("contained")]
+    [InlineData("trusted")]
+    public void ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile(string scope)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        var (text, extension) = DiagramNaming("plantuml", sentinel.Reference("file-uri", "skin.puml"));
+
+        // Act
+        var found = workspace.Library.TryGetPicture(Inline(text, extension), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out _);
+        var pdf = workspace.Pdf($"```plantuml\n{text}```\n");
+
+        // Assert: the included file would have made the participants green
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
+        if (found && picture.Drawing is { } drawing)
+        {
+            var green = new Rgb(OutsideSentinel.Red, OutsideSentinel.Green, OutsideSentinel.Blue);
+            Assert.DoesNotContain(drawing.Ops.OfType<VectorPath>(), path => path.Fill == green || path.Stroke == green);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the same diagrams are drawn when they name no file (so that the refusal above is the file access and
+    ///     not the diagram), in every kind of scope.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>none</c>, <c>contained</c>, or <c>trusted</c>.</param>
+    /// <param name="language">The language of the diagram: <c>vega-lite</c> or <c>plantuml</c>.</param>
+    [Theory]
+    [InlineData("none", "vega-lite")]
+    [InlineData("contained", "vega-lite")]
+    [InlineData("trusted", "vega-lite")]
+    [InlineData("none", "plantuml")]
+    [InlineData("contained", "plantuml")]
+    [InlineData("trusted", "plantuml")]
+    public void ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn(string scope, string language)
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        var (text, extension) = DiagramWithItsOwnContent(language);
+
+        // Act
+        var found = workspace.Library.TryGetPicture(Inline(text, extension), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert: a drawing through a trusted scope, pixels otherwise
+        Assert.True(found, problem?.Message);
+        Assert.Equal(scope == "trusted", picture.Drawing is not null);
+    }
+}

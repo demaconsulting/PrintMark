@@ -13,6 +13,11 @@ public class ImageLibraryPictureTests
 {
     private const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
+    /// <summary>
+    ///     An SVG that cannot be drawn as vectors (it paints with a gradient), so that it is drawn as pixels at the resolution of its placed size.
+    /// </summary>
+    private const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
+
     private static readonly FigureStyle Style = FigureStyle.Default;
 
     private static PictureRef File(string path, string? extension = null) =>
@@ -52,7 +57,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("pic.bmp"), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("pic.bmp"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -72,13 +77,13 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("pic.png"), "doc.md", null, Style, out var picture, out _);
+        var found = library.TryGetPicture(File("pic.png"), "doc.md", null, Style, FontLibrary.Default, out var picture, out _);
 
         // Assert
         Assert.True(found);
         Assert.Equal((40, 20), (picture.PixelWidth, picture.PixelHeight));
         Assert.False(picture.IsVector);
-        Assert.False(picture.Image.HasAlpha);
+        Assert.False(picture.Image!.HasAlpha);
     }
 
     /// <summary>
@@ -94,12 +99,12 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("alpha.png"), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("alpha.png"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
         Assert.Equal((16, 8), (picture.PixelWidth, picture.PixelHeight));
-        Assert.True(picture.Image.HasAlpha);
+        Assert.True(picture.Image!.HasAlpha);
     }
 
     /// <summary>
@@ -115,7 +120,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("lace.png"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -139,18 +144,18 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var deep = library.TryGetPicture(File("deep.png"), "doc.md", null, Style, out var deepPicture, out var deepProblem);
-        var keyed = library.TryGetPicture(File("keyed.png"), "doc.md", null, Style, out var keyedPicture, out var keyedProblem);
-        var soft = library.TryGetPicture(File("soft.png"), "doc.md", null, Style, out var softPicture, out var softProblem);
+        var deep = library.TryGetPicture(File("deep.png"), "doc.md", null, Style, FontLibrary.Default, out var deepPicture, out var deepProblem);
+        var keyed = library.TryGetPicture(File("keyed.png"), "doc.md", null, Style, FontLibrary.Default, out var keyedPicture, out var keyedProblem);
+        var soft = library.TryGetPicture(File("soft.png"), "doc.md", null, Style, FontLibrary.Default, out var softPicture, out var softProblem);
 
         // Assert: PdfKit embeds the first two as they are; the partial transparency needs decoding, which gives a soft mask
         Assert.True(deep, deepProblem?.Message);
-        Assert.False(deepPicture.Image.HasAlpha);
+        Assert.False(deepPicture.Image!.HasAlpha);
         Assert.Equal((10, 5), (deepPicture.PixelWidth, deepPicture.PixelHeight));
         Assert.True(keyed, keyedProblem?.Message);
-        Assert.False(keyedPicture.Image.HasAlpha);
+        Assert.False(keyedPicture.Image!.HasAlpha);
         Assert.True(soft, softProblem?.Message);
-        Assert.True(softPicture.Image.HasAlpha);
+        Assert.True(softPicture.Image!.HasAlpha);
     }
 
     /// <summary>
@@ -166,7 +171,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -186,7 +191,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("pal.png"), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("pal.png"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -205,7 +210,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("photo.jpg"), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("photo.jpg"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -213,22 +218,24 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an SVG file is drawn at its natural size first and again at about 300 dpi of the width it is placed at.
+    ///     Proves that an SVG file that cannot be drawn as vectors (a gradient) is drawn as pixels at its natural size first and again at about 300 dpi of the width it is placed at.
     /// </summary>
     [Fact]
     public void ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", Svg);
+        scratch.WriteText("logo.svg", GradientSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act: natural size, then 3 inches wide (900 pixels at 300 dpi)
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", null, Style, out var natural, out _));
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 216, Style, out var placed, out var problem), problem?.Message);
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 216, Style, FontLibrary.Default, out var placed, out var problem), problem?.Message);
 
         // Assert
         Assert.True(natural.IsVector);
+        Assert.Null(natural.Drawing);
+        Assert.Contains("gradient", placed.FallbackReason, StringComparison.Ordinal);
         Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
         Assert.Equal(900, placed.PixelWidth);
         Assert.Equal(450, placed.PixelHeight);
@@ -245,12 +252,12 @@ public class ImageLibraryPictureTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", Svg);
+        scratch.WriteText("logo.svg", GradientSvg);
         var library = new ImageLibrary(scratch.Scope, []);
         var style = Style with { MaxPixelWidth = maxPixelWidth };
 
         // Act
-        var found = library.TryGetPicture(File("logo.svg"), "doc.md", placedInches * 72, style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("logo.svg"), "doc.md", placedInches * 72, style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -266,12 +273,12 @@ public class ImageLibraryPictureTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", Svg);
+        scratch.WriteText("logo.svg", GradientSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act: 150 points at 96 dpi is 200 pixels, which is the natural width; at 192 dpi it is 400
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 96 }, out var close, out _));
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 192 }, out var sharp, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 96 }, FontLibrary.Default, out var close, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 192 }, FontLibrary.Default, out var sharp, out _));
 
         // Assert
         Assert.Equal(200, close.PixelWidth);
@@ -290,8 +297,8 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        Assert.True(library.TryGetPicture(File("pic.png"), "doc.md", null, Style, out var natural, out _));
-        Assert.True(library.TryGetPicture(File("pic.png"), "doc.md", 500, Style, out var placed, out _));
+        Assert.True(library.TryGetPicture(File("pic.png"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
+        Assert.True(library.TryGetPicture(File("pic.png"), "doc.md", 500, Style, FontLibrary.Default, out var placed, out _));
 
         // Assert
         Assert.Same(natural, placed);
@@ -310,7 +317,7 @@ public class ImageLibraryPictureTests
         var library = ImageLibrary.None;
 
         // Act
-        var found = library.TryGetPicture(Text(source, extension), "doc.md", 300, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(Text(source, extension), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -326,7 +333,7 @@ public class ImageLibraryPictureTests
     public void ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed()
     {
         // Act
-        var found = ImageLibrary.None.TryGetPicture(Text("this is not ( a diagram\n", ".mmd"), "doc.md", null, Style, out _, out var problem);
+        var found = ImageLibrary.None.TryGetPicture(Text("this is not ( a diagram\n", ".mmd"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -345,7 +352,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, ["assets"]);
 
         // Act
-        var found = library.TryGetPicture(File("gone.png"), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("gone.png"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -360,7 +367,7 @@ public class ImageLibraryPictureTests
     public void ImageLibrary_TryGetPicture_NoScope_ImageNotFound()
     {
         // Act
-        var found = ImageLibrary.None.TryGetPicture(File("pic.png"), "doc.md", null, Style, out _, out var problem);
+        var found = ImageLibrary.None.TryGetPicture(File("pic.png"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -382,7 +389,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(contained, []);
 
         // Act
-        var found = library.TryGetPicture(File("../outside/secret.png"), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("../outside/secret.png"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -404,7 +411,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File(name), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File(name), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -423,7 +430,7 @@ public class ImageLibraryPictureTests
     public void ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable(string name)
     {
         // Act
-        var found = ImageLibrary.None.TryGetPicture(File(name), "doc.md", null, Style, out _, out var problem);
+        var found = ImageLibrary.None.TryGetPicture(File(name), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -447,10 +454,10 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, ["assets"]);
 
         // Act
-        Assert.True(library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out var nextToMarkdown, out _));
-        Assert.True(library.TryGetPicture(File("pic.png"), "other/a.md", null, Style, out var inResourcePath, out _));
-        Assert.True(library.TryGetPicture(File("only-assets.png"), "docs/a.md", null, Style, out var onlyAssets, out _));
-        Assert.True(library.TryGetPicture(File("only-root.png"), "docs/a.md", null, Style, out var asWritten, out _));
+        Assert.True(library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, FontLibrary.Default, out var nextToMarkdown, out _));
+        Assert.True(library.TryGetPicture(File("pic.png"), "other/a.md", null, Style, FontLibrary.Default, out var inResourcePath, out _));
+        Assert.True(library.TryGetPicture(File("only-assets.png"), "docs/a.md", null, Style, FontLibrary.Default, out var onlyAssets, out _));
+        Assert.True(library.TryGetPicture(File("only-root.png"), "docs/a.md", null, Style, FontLibrary.Default, out var asWritten, out _));
 
         // Assert
         Assert.Equal(10, nextToMarkdown.PixelWidth);
@@ -473,10 +480,10 @@ public class ImageLibraryPictureTests
         var diagram = Text("graph LR\n  A --> B\n", ".mmd");
 
         // Act
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 300, Style, out var first, out _));
-        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 300, Style, out var second, out _));
-        Assert.True(library.TryGetPicture(diagram, "doc.md", 300, Style, out var third, out _));
-        Assert.True(library.TryGetPicture(Text("graph LR\n  A --> B\n", ".mmd"), "other.md", 300, Style, out var fourth, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 300, Style, FontLibrary.Default, out var first, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 300, Style, FontLibrary.Default, out var second, out _));
+        Assert.True(library.TryGetPicture(diagram, "doc.md", 300, Style, FontLibrary.Default, out var third, out _));
+        Assert.True(library.TryGetPicture(Text("graph LR\n  A --> B\n", ".mmd"), "other.md", 300, Style, FontLibrary.Default, out var fourth, out _));
 
         // Assert
         Assert.Same(first, second);
@@ -500,7 +507,7 @@ public class ImageLibraryPictureTests
         Parallel.For(0, widths.Length, i =>
         {
             var library = ImageLibrary.None;
-            if (library.TryGetPicture(diagram, "doc.md", 200 + (i * 10), Style, out var picture, out var problem))
+            if (library.TryGetPicture(diagram, "doc.md", 200 + (i * 10), Style, FontLibrary.Default, out var picture, out var problem))
             {
                 widths[i] = picture.PixelWidth;
             }
@@ -531,7 +538,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File(name), "doc.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File(name), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -599,7 +606,7 @@ public class ImageLibraryPictureTests
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
-        var found = library.TryGetPicture(File("broken.jpg"), "doc.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("broken.jpg"), "doc.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -621,7 +628,7 @@ public class ImageLibraryPictureTests
         var library = LibraryWithUnreadable(scratch, "docs/pic.png", ["assets"]);
 
         // Act
-        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out var picture, out var problem);
+        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
@@ -641,7 +648,7 @@ public class ImageLibraryPictureTests
         var library = LibraryWithUnreadable(scratch, "docs/pic.png", ["assets"]);
 
         // Act
-        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, out _, out var problem);
+        var found = library.TryGetPicture(File("pic.png"), "docs/a.md", null, Style, FontLibrary.Default, out _, out var problem);
 
         // Assert
         Assert.False(found);
@@ -661,7 +668,7 @@ public class ImageLibraryPictureTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("any.svg", Svg);
         var library = new ImageLibrary(scratch.Scope, []);
-        Assert.True(library.TryGetPicture(File("any.svg"), "doc.md", null, Style, out var sample, out _));
+        Assert.True(library.TryGetPicture(File("any.svg"), "doc.md", null, Style, FontLibrary.Default, out var sample, out _));
         var narrow = sample with { PixelWidth = 10, PixelHeight = 2_000_000 };
         var style = Style with { MaxPixelWidth = 640 };
 
@@ -714,7 +721,7 @@ public class ImageLibraryPictureTests
         var plain = library.TryGet("plain.png", out var plainImage, out var plainProblem);
         var photo = library.TryGet("photo.jpg", out var photoImage, out var photoProblem);
         var bad = library.TryGet("bad.png", out _, out var badProblem);
-        var badAsFigure = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, out _, out var figureProblem);
+        var badAsFigure = library.TryGetPicture(File("bad.png"), "doc.md", null, Style, FontLibrary.Default, out _, out var figureProblem);
 
         // Assert
         Assert.True(plain, plainProblem);
@@ -736,12 +743,12 @@ public class ImageLibraryPictureTests
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         var library = new ImageLibrary(scratch.Scope, []);
-        Assert.False(library.TryGetPicture(File("late.png"), "doc.md", null, Style, out _, out _));
+        Assert.False(library.TryGetPicture(File("late.png"), "doc.md", null, Style, FontLibrary.Default, out _, out _));
 
         // Act
         scratch.Write("late.png", TestImages.Png(4, 4));
 
         // Assert: the library is made for one compilation, so the first answer stands
-        Assert.False(library.TryGetPicture(File("late.png"), "doc.md", null, Style, out _, out _));
+        Assert.False(library.TryGetPicture(File("late.png"), "doc.md", null, Style, FontLibrary.Default, out _, out _));
     }
 }

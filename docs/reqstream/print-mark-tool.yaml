@@ -122,9 +122,10 @@ sections:
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
           (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
-          apply the choice to every file that it reads or writes (the Markdown files, the files of a project, the theme
-          files, the PDF file, the log file, and the results file), shall refuse a file that the choice does not allow
-          before it writes anything, and shall report a mistake in the options before it reads any input.
+          apply the choice to every file that the user names or that the tool writes for the user (the Markdown files,
+          the files of a project, the theme files, the PDF file, the log file, and the results file), shall refuse a
+          file that the choice does not allow before it writes anything, and shall report a mistake in the options
+          before it reads any input.
         tags: [system]
         justification: |
           The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
@@ -133,7 +134,8 @@ sections:
           overwrite a file outside it. The options and their values are the shared command-line contract of the tools
           of DEMA Consulting, and are provided by FileScope. The system tests cover every class of file: the inputs, the
           project and theme files, and each of the three outputs, with a path outside the roots and with a path through
-          a link.
+          a link. The one file that is not a file of the user, the private temporary folder of a diagram, is the subject
+          of PrintMark-Tool-DiagramVector.
         children:
           - PrintMark-Cli-FileAccess
         tests:
@@ -146,6 +148,22 @@ sections:
           - PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
+
+      - id: PrintMark-Tool-DiagramVector
+        title: >-
+          The tool shall draw a diagram as a vector graphic with real text by default, and shall draw it as pixels, with
+          the information `PM0038` that says that file access is confined, when `--file-access within`,
+          `--file-access block`, or `--allow-root` confines file access.
+        tags: [system]
+        justification: |
+          A vector diagram needs one file access that is not a file of the user: a private temporary folder that holds
+          only the text of the diagram and its SVG, is the only place that the diagram renderer may read or write, is
+          removed again, and is never named in a message. That is file access that a run which confines file access
+          did not allow, so the folder is made only with the default `--file-access follow`; a confined run makes no
+          such folder and gets the same diagram as pixels, with a note that tells the author why. The system test
+          compiles a diagram with the default and with a confining choice.
+        tests:
+          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
 
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.

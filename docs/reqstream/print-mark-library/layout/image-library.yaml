@@ -2,9 +2,10 @@
 # Software Unit Requirements for ImageLibrary
 #
 # These requirements describe what the ImageLibrary unit must do: find the pictures of figures and page layers through
-# the file scope, turn raster, vector, and diagram sources into images that the PDF file can embed at a resolution that
-# fits the size they are placed at, remember the outcome, and report what cannot be used instead of failing. Each is a
-# child of the Layout subsystem requirement it helps satisfy.
+# the file scope, give raster pictures to the PDF file as images, give SVG pictures and diagrams as vector drawings
+# wherever they can be drawn exactly and as pixels (at a resolution that fits the size they are placed at) everywhere
+# else, remember the outcome, and report what cannot be used instead of failing. Each is a child of the Layout subsystem
+# requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -51,16 +52,80 @@ sections:
                   - ImageLibrary_TryGetPicture_InterlacedPng_DecodedToPixels
                   - ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest
 
-              - id: PrintMark-ImageLibrary-VectorPictures
+              - id: PrintMark-ImageLibrary-VectorSources
                 title: >-
-                  The ImageLibrary shall draw a vector picture (SVG) at a resolution that fits the width it is placed at
-                  and the dots per inch of the figure style, limited to a maximum width in pixels and in total pixels
-                  (a very tall or very wide picture is drawn narrower than the usual minimum rather than larger than the
-                  limit), shall keep a drawing whose resolution is close to the wanted one, and shall never redraw a
-                  raster picture.
+                  The ImageLibrary shall give an SVG picture, and a diagram written as text (Mermaid, PlantUML, or
+                  Vega-Lite), as a vector drawing of the same natural size in pixels that the picture has when it is
+                  drawn as pixels, with the text of the picture as text, whenever the picture can be drawn that way.
                 justification: |
-                  A vector picture must be sharp in print without drawing more pixels than a page can use, and drawing
-                  it again for every use wastes time.
+                  Diagrams and SVG pictures are drawings; as vector drawings they stay sharp at any zoom and print
+                  resolution, are small, and keep their labels as text that can be searched. The natural size must be
+                  the one of the pixels, so that a document is laid out the same whichever way a picture is drawn.
+                children:
+                  - PrintMark-Shared-CanvasNet-SvgOutput
+                  - PrintMark-Shared-CanvasNet-VectorPictures
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels
+                  - ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing
+                  - ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing
+                  - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
+                  - ImageLibrary_TryGetPicture_Mermaid_LabelsAreText
+                  - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
+                  - CanvasNetSvgExport_Export_SameSourceTwice_SameText
+
+              - id: PrintMark-ImageLibrary-DiagramScope
+                title: >-
+                  The ImageLibrary shall draw a diagram as a vector drawing only when the file scope that it was given
+                  does not confine file access, shall touch no file for a diagram when it has no file scope or a scope
+                  that confines file access (it draws the diagram as pixels instead, and says why), and shall report a
+                  diagram with a mistake with the same message whichever way it is drawn, without the name of any
+                  temporary folder.
+                justification: |
+                  A caller that compiles untrusted trees or that promised to touch no file must be able to rely on
+                  that promise: exporting a diagram as vectors is the one file access that the library makes for itself
+                  (a private temporary folder, see the design of the unit), so it is used only where the caller's scope
+                  allows it, and the diagram is drawn as pixels, which needs no file, everywhere else. A random folder
+                  name in a message would make the output differ from run to run.
+                children:
+                  - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
+                tests:
+                  - ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason
+                  - ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath
+                  - CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason
+                  - CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder
+
+              - id: PrintMark-ImageLibrary-VectorFallback
+                title: >-
+                  The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
+                  vector drawing exactly (it uses a feature that a vector drawing cannot show, a character outside the
+                  bundled fonts, or too many drawing operations, the diagram cannot be exported, or the picture is a
+                  MathML equation), and shall never give a partly drawn vector picture and never fail a picture for that
+                  reason alone.
+                justification: |
+                  No picture may be lost because it cannot be a vector drawing: pixels can show every picture that
+                  CanvasNet can draw, so they are the complete way to draw the rest. The reason lets the author change
+                  the picture if the vector drawing matters to them.
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
+                  - ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason
+                  - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
+
+              - id: PrintMark-ImageLibrary-PixelFallback
+                title: >-
+                  The ImageLibrary shall draw a picture that is drawn as pixels (an SVG or a diagram that cannot be a
+                  vector drawing) at a resolution that fits the width it is placed at and the dots per inch of the
+                  figure style, limited to a maximum width in pixels and in total pixels (a very tall or very wide
+                  picture is drawn narrower than the usual minimum rather than larger than the limit), shall keep a
+                  drawing whose resolution is close to the wanted one, and shall never redraw a raster picture.
+                justification: |
+                  A picture that is pixels must be sharp in print without drawing more pixels than a page can use, and
+                  drawing it again for every use wastes time.
                 children:
                   - PrintMark-Shared-CanvasNet-VectorPictures
                 tests:
@@ -73,7 +138,8 @@ sections:
               - id: PrintMark-ImageLibrary-Diagrams
                 title: >-
                   The ImageLibrary shall draw diagrams written as text (Mermaid, PlantUML, and Vega-Lite) from their
-                  source without needing a file or a file scope, and shall report a diagram that cannot be drawn as a
+                  source, as vector drawings where the file scope allows it and as pixels otherwise, so that a diagram
+                  is drawn without needing a file or a file scope, and shall report a diagram that cannot be drawn as a
                   diagram failure with the message of the renderer.
                 justification: |
                   Diagrams kept as text next to the prose are easier to maintain and review than exported pictures, and
@@ -111,6 +177,7 @@ sections:
                   - PrintMark-Shared-CanvasNet-ErrorReporting
                   - PrintMark-Shared-CanvasNet-ErrorLocation
                   - PrintMark-Shared-CanvasNet-Diagnostics
+                  - PrintMark-Shared-CanvasNet-SvgOutputErrors
                 tests:
                   - ImageLibrary_TryGetPicture_MissingFile_ImageNotFound
                   - ImageLibrary_TryGetPicture_NoScope_ImageNotFound
@@ -119,6 +186,9 @@ sections:
                   - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
                   - ImageLibrary_TryGetPicture_CorruptFile_NoCrashAndProblem
                   - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
+                  - ImageLibrary_TryGetPicture_SvgFile_CorruptOrMissing_ProblemsAsBefore
+                  - ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource
+                  - ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt
 
               - id: PrintMark-ImageLibrary-Reuse
                 title: >-
@@ -130,6 +200,7 @@ sections:
                 tests:
                   - ImageLibrary_TryGetPicture_SameSourceTwice_Cached
                   - ImageLibrary_TryGetPicture_FileAddedLater_StillMissing
+                  - ImageLibrary_TryGetPicture_Diagram_SameTextTwice_ExportedOnce
 
               - id: PrintMark-ImageLibrary-Independence
                 title: >-
@@ -141,3 +212,47 @@ sections:
                   process.
                 tests:
                   - ImageLibrary_None_EachCall_IsAnIndependentLibraryThatConcurrentCompilationsMayUse
+
+              - id: PrintMark-ImageLibrary-CompilationIndependence
+                title: >-
+                  The ImageLibrary of a loaded project shall give every compilation of the project a library of its own
+                  that starts with the images of the layers that were read when the project was loaded and shares no
+                  cache with the library of the project or with any other compilation, so that one project can be
+                  compiled by many threads at once with the same pictures for each.
+                justification: |
+                  A loaded project is immutable and documented as safe to compile from several threads, but a library
+                  remembers every picture it draws and is not made for concurrent use; compilations that shared the
+                  library of the project would race on its caches and could fail or differ. Giving each compilation its
+                  own copy needs no locking, so compilations never wait for each other, and a picture file that changed
+                  between two compilations is read again, as it is when plain sources are compiled.
+                tests:
+                  - ImageLibrary_ForCompilation_StartsWithTheLayerImagesAndKeepsFiguresApart
+                  - ImageLibrary_ForCompilation_ManyThreadsEachWithItsOwnLibrary_GetTheSamePictures
+
+              - id: PrintMark-ImageLibrary-PictureFileAccess
+                title: >-
+                  The ImageLibrary shall read no file that a picture names: whatever file scope it was given (none, one
+                  that confines file access, or a trusted one), the files that an SVG picture links to or uses, the data
+                  file of a Vega-Lite chart, and the file that a PlantUML diagram includes shall stay unread, also when
+                  they are inside the roots of the scope; the picture shall be drawn without them, or reported as a
+                  diagram failure when it cannot be drawn without them, and a picture that names no file shall be drawn
+                  as before.
+                justification: |
+                  The text of a picture comes from the author of the document, which may be an untrusted tree, and may
+                  name any file of the machine. The library reads only the files that the document names through the
+                  file scope of the caller, so that the roots and link policy that the caller chose govern every
+                  file; a file that a picture names would be read by the renderer outside that scope. Every picture is
+                  given to the renderer as its bytes with a policy that denies every file, and the private folder of a
+                  diagram export confines the renderer to itself, so that the guarantee does not rest on a default of
+                  the renderer.
+                children:
+                  - PrintMark-Shared-CanvasNet-RenderFileAccess
+                  - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
+                tests:
+                  - ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder
+                  - ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad
+                  - ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile
+                  - ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot
+                  - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
+                  - ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile
+                  - ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn

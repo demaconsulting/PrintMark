@@ -165,11 +165,12 @@ sections:
           - id: PrintMark-Compiler-FileScope
             title: >-
               The Compiler shall read a Markdown file and write a PDF file only through a file scope that the caller
-              supplies and owns (a null scope is rejected), and use no other way to touch a file.
+              supplies and owns (a null scope is rejected), and use no other way to touch a file (the one exception is
+              the private temporary folder of a diagram, see PrintMark-Compiler-VectorScope).
             justification: |
               The caller, not the library, knows whether the Markdown tree is trusted. Taking the scope from the caller
               puts every file under the caller's policy, and a banned-API rule of the build keeps the library from
-              bypassing it.
+              bypassing it; the temporary folder of a diagram exists only where the caller's scope allows it.
             children:
               - PrintMark-Shared-FileScope-ScratchWorkspace
               - PrintMark-Shared-FileScope-ScratchFixtures
@@ -390,14 +391,54 @@ sections:
 
           - id: PrintMark-Compiler-ResourceReads
             title: >-
-              The Compiler shall, for the overloads that return bytes or write a stream, write no file and read the
-              picture files of the Markdown, and the font files and images that theme sources name, only through the
-              file scope in the image scope option, and access no file when that option is not set.
+              The Compiler shall, for the overloads that return bytes or write a stream, write no file of the caller and
+              read the picture files of the Markdown, and the font files and images that theme sources name, only
+              through the file scope in the image scope option, and access no file when that option is not set (the one
+              file access of its own is the private temporary folder of a diagram, see PrintMark-Compiler-VectorScope).
             justification: |
               A caller that assesses file access and isolation must know exactly when a compilation that produces bytes
               can read a file, and that the caller's scope is the only way it can.
             tests:
               - PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope
+
+          - id: PrintMark-Compiler-VectorScope
+            title: >-
+              The Compiler shall draw a diagram as a vector drawing only when the file scope in the image scope option
+              does not confine file access, shall touch no file for a diagram when that option is not set or the scope
+              confines file access (the diagram is then drawn as pixels, with an informational diagnostic that says
+              why), and shall draw an SVG file, which it reads through the scope, as a vector drawing whichever scope
+              it is read through.
+            justification: |
+              Drawing a diagram as vectors needs a private temporary folder, which is file access that a caller who
+              confined file access or gave no scope has not allowed; such a caller gets the same diagram as pixels, and
+              the note tells the author why it is not a vector drawing. An SVG file is read through the scope already,
+              so it needs nothing more.
+            tests:
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
+              - PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay
+              - PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay
+              - PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough
+
+          - id: PrintMark-Compiler-PictureFileAccess
+            title: >-
+              The Compiler shall read no file that a picture of the document names (the images that an SVG picture links
+              to, the data file of a chart, the file that a diagram includes), with no file scope, with a scope that
+              confines file access, and with a trusted scope, through every overload and through a loaded project,
+              including a file that lies inside the roots of the scope; the document shall be produced with the picture
+              drawn without the file, or with a diagram that needs the file reported as a diagram that cannot be drawn,
+              and the pictures that are files of the scope, and the diagrams that name no file, shall be drawn as
+              before.
+            justification: |
+              A caller who confines file access, or who compiles an untrusted tree, relies on the scope as the only way
+              that a compilation reads a file. A picture is text that the author of the document controls, so it must
+              never be a way to read a file that the scope would refuse, or that the caller never named.
+            children:
+              - PrintMark-Layout-PictureFileAccess
+            tests:
+              - PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile
+              - PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot
+              - PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead
+              - PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError
 
           - id: PrintMark-Compiler-ApiExamples
             title: >-
@@ -637,11 +678,13 @@ sections:
 
           - id: PrintMark-Compiler-PictureFilesNoScope
             title: >-
-              The Compiler shall report a picture as not found when the options give no file scope.
+              The Compiler shall report a picture as not found when the options give no file scope, and shall draw a
+              diagram as pixels then, as it touches no file.
             justification: |
               A compilation without a scope touches no file and must say why a picture is missing.
             tests:
               - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
 
           - id: PrintMark-Compiler-PdfA
             title: >-
@@ -860,6 +903,20 @@ sections:
               State shared between compilations would make the same input give different files.
             tests:
               - PrintMarkCompiler_Compile_ConcurrentCalls_GiveIdenticalOutput
+
+          - id: PrintMark-Compiler-ProjectThreads
+            title: >-
+              The Compiler shall give the same bytes and the same diagnostics for every compilation of one loaded
+              project when it is compiled from several threads at once, with figures (pictures, SVG, and diagrams as
+              vector drawings and as pixels) and layer images, as it gives for a compilation that nothing runs beside.
+            justification: |
+              A loaded project is documented as immutable and safe to share, and a host that serves many requests
+              compiles one project from many threads; a cache shared by the compilations would make them fail or give
+              different files.
+            children:
+              - PrintMark-ImageLibrary-CompilationIndependence
+            tests:
+              - PrintMarkCompiler_CompileProject_ConcurrentCompilesOfOneProject_GiveIdenticalBytes
 
           - id: PrintMark-Compiler-DeterministicInputs
             title: >-

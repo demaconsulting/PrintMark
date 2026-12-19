@@ -45,7 +45,8 @@ PrintMark provides:
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
-  SVG diagrams
+  SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
+  one with a gradient, falls back to pixels with a note)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded Liberation fonts, so the output does not depend on
@@ -150,8 +151,12 @@ printmark guide.md -o guide.pdf --file-access within
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
+Diagrams are written as vector graphics through a private temporary folder, which the tool makes only when it follows
+links (the default); with `within`, `block`, or `--allow-root` they are drawn as pixels (`PM0038`, information).
+
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create, so you choose the base folder, the link mode, and the roots for every file it touches:
+create (apart from the private temporary folder of a vector diagram, which it makes only for a scope that does not
+confine file access), so you choose the base folder, the link mode, and the roots for every file it touches:
 
 ```csharp
 using DemaConsulting.FileScope;

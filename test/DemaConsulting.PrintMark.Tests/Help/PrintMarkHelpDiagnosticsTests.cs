@@ -59,10 +59,10 @@ public partial class PrintMarkHelpDiagnosticsTests
         // Act: compare both directions
         var (missing, unknown) = CompareCodes(card.Body, defined);
 
-        // Assert: PM0001 to PM0037 are all defined and all documented, and the card invents none
-        Assert.Equal(37, defined.Count);
+        // Assert: PM0001 to PM0038 are all defined and all documented, and the card invents none
+        Assert.Equal(38, defined.Count);
         Assert.Equal("PM0001", defined[0]);
-        Assert.Equal("PM0037", defined[^1]);
+        Assert.Equal("PM0038", defined[^1]);
         Assert.Empty(missing);
         Assert.Empty(unknown);
     }

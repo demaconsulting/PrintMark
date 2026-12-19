@@ -6,8 +6,8 @@
 # splitting the result into pages by the page templates of the theme, numbering the pages, decorating them with layers,
 # and giving the places that bookmarks and links jump to. Each is a child of the system requirement it helps satisfy and
 # links down to the unit requirements of the FontLibrary, LineBreaker, BlockLayouter, Paginator, PageLayout,
-# PageNumbering, PageLayerPainter, and BoxMath units. The requirements of the table, image, and signatory units
-# (TableLayouter, ImageLibrary, SignatoryModel) are children of the system requirements of tables, pictures, and
+# PageNumbering, PageLayerPainter, BoxMath, and SvgTranslator units. The requirements of the table, image, and signatory
+# units (TableLayouter, ImageLibrary, SignatoryModel) are children of the system requirements of tables, pictures, and
 # signatories directly.
 
 sections:
@@ -683,6 +683,7 @@ sections:
               - PrintMark-Paginator-Deterministic
               - PrintMark-PageLayout-Immutability
               - PrintMark-BlockLayouter-RunState
+              - PrintMark-SvgTranslator-Determinism
 
           - id: PrintMark-Layout-PageTemplates
             title: >-
@@ -914,8 +915,8 @@ sections:
           - id: PrintMark-Layout-Figures
             title: >-
               The Layout subsystem shall place pictures at their natural or requested size within the content area,
-              aligned and captioned and numbered as the theme says, kept with their caption, drawn at a resolution that
-              fits their size, and tagged as figures (or left as decoration).
+              aligned and captioned and numbered as the theme says, kept with their caption, those that are pixels drawn
+              at a resolution that fits their size, and tagged as figures (or left as decoration).
             justification: |
               Figures are part of technical documents and must look right and be accessible whatever their pixel size.
             tests:
@@ -932,7 +933,7 @@ sections:
               - LayoutSubsystem_FigureFlow_PictureAndCaptionOnSamePage
               - LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages
               - LayoutSubsystem_FigureFlow_SameFileTwice_PlacedTwiceWithSameImage
-              - LayoutSubsystem_FigureVector_DrawnAtResolutionOfPlacedWidth
+              - LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth
               - LayoutSubsystem_FigureStructure_AltOnFigureNode_DecorativeHasNone
             children:
               - PrintMark-BlockLayouter-FigureSize
@@ -940,9 +941,82 @@ sections:
               - PrintMark-BlockLayouter-FigureAlternatives
               - PrintMark-ImageLibrary-Rasters
               - PrintMark-ImageLibrary-OtherRasters
-              - PrintMark-ImageLibrary-VectorPictures
+              - PrintMark-ImageLibrary-PixelFallback
               - PrintMark-ImageLibrary-Reuse
               - PrintMark-ImageLibrary-Independence
+              - PrintMark-ImageLibrary-CompilationIndependence
+
+          - id: PrintMark-Layout-PictureFileAccess
+            title: >-
+              The Layout subsystem shall read no file that a picture names (the images that an SVG picture links to, the
+              data file of a chart, the file that a diagram includes), whatever file scope the pictures are read
+              through, and shall lay out the document with the picture drawn without the file, or with the source of a
+              diagram that needs the file shown as code and reported.
+            justification: |
+              A document whose pictures name files must not make the compilation read a file that the caller did not
+              allow, so that a document from an untrusted tree can be laid out safely.
+            tests:
+              - LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead
+            children:
+              - PrintMark-ImageLibrary-PictureFileAccess
+
+          - id: PrintMark-Layout-VectorPictures
+            title: >-
+              The Layout subsystem shall give the diagrams and SVG pictures of a document as vector drawings of paths
+              and text, wherever they can be drawn exactly, placed at the same size and in the same place as the same
+              picture drawn as pixels would be, so that a document has the same pages whichever way its pictures are
+              drawn.
+            justification: |
+              Diagrams and drawings are sharp at any zoom and print resolution, small, and searchable only when they
+              are vector graphics; the pages of a document must not depend on how a picture is drawn, or a change in
+              the picture would move the text that follows it.
+            tests:
+              - LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster
+              - PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing
+            children:
+              - PrintMark-ImageLibrary-VectorSources
+              - PrintMark-SvgTranslator-Shapes
+              - PrintMark-SvgTranslator-Paths
+              - PrintMark-SvgTranslator-Transforms
+              - PrintMark-SvgTranslator-Paint
+              - PrintMark-SvgTranslator-Colors
+              - PrintMark-SvgTranslator-Importance
+              - PrintMark-SvgTranslator-KeywordProperties
+              - PrintMark-SvgTranslator-FontWeight
+              - PrintMark-SvgTranslator-HiddenPicture
+              - PrintMark-SvgTranslator-Text
+              - PrintMark-SvgTranslator-Markers
+              - PrintMark-SvgTranslator-LabelBackground
+
+          - id: PrintMark-Layout-VectorFallback
+            title: >-
+              The Layout subsystem shall draw a diagram or SVG picture that cannot be drawn as a vector drawing exactly
+              as pixels in the same place and at the same size, and report that once for each such picture as an
+              informational diagnostic (PM0038) that names the reason, the source, and the line, and never as a
+              warning or an error.
+            justification: |
+              No picture may be lost or drawn wrongly because it cannot be a vector drawing, and the author who cares
+              about the vector drawing must be told what to change, without a note that fails a strict build for a
+              picture that is drawn completely.
+            tests:
+              - LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth
+              - PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038
+              - PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038
+              - PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector
+              - PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038
+              - PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote
+              - PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced
+            children:
+              - PrintMark-ImageLibrary-VectorFallback
+              - PrintMark-ImageLibrary-DiagramScope
+              - PrintMark-BlockLayouter-FigurePixelFallback
+              - PrintMark-SvgTranslator-Unsupported
+              - PrintMark-SvgTranslator-Limits
+              - PrintMark-SvgTranslator-MalformedInput
+              - PrintMark-SvgTranslator-DocumentType
+              - PrintMark-SvgTranslator-NumberRange
+              - PrintMark-SvgTranslator-NeverThrows
+              - PrintMark-SvgTranslator-Arguments
 
           - id: PrintMark-Layout-PictureProblems
             title: >-
@@ -956,6 +1030,8 @@ sections:
               - LayoutSubsystem_FigureFallback_CorruptImage_TextAndDiagnostic
               - LayoutSubsystem_FigureFallback_FailedFigureTakesNoNumber
               - LayoutSubsystem_FigureFallback_NoLibrary_FilesFallBackDiagramsWork
+              - PdfRenderer_Render_FigureVector_BadDiagram_WarningPM0026WithLineAndNoScratchPath
+              - PdfRenderer_Render_FigureVector_MissingAndCorruptSvg_PM0024AndPM0025
             children:
               - PrintMark-BlockLayouter-FigureFallback
               - PrintMark-ImageLibrary-Lookup

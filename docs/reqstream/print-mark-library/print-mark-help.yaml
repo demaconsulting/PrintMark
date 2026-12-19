@@ -54,9 +54,9 @@ sections:
           - id: PrintMark-PrintMarkHelp-Tokens
             title: >-
               The PrintMarkHelp unit shall state the numbers of the limits that its cards describe (the YAML reader
-              limits, the theme extension depth, the Markdown nesting depth, the image pixel limits, the smallest code
-              size, the contents passes, the Roman number limit, and the signatory rows) by reading them from the
-              constants of the code, not from text.
+              limits, the theme extension depth, the Markdown nesting depth, the image pixel limits, the limit of
+              drawing operations of a vector picture, the smallest code size, the contents passes, the Roman number
+              limit, and the signatory rows) by reading them from the constants of the code, not from text.
             justification: |
               A card that repeats a number can fall behind the code; reading the number from the constant keeps the
               card true by construction.

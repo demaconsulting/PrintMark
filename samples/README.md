@@ -67,16 +67,15 @@ document template, "Template: OI-TPL-2207 Rev D". "Page X of Y", counted over th
 stands on the outer edge, and `valign: bottom` puts it on the second line, level with the template identity. The
 template part number and revision are `constants` of the theme, read as `{theme.template-pn}` and
 `{theme.template-rev}`, while the document number and revision in the header come from the project metadata, so the two
-identities stay apart.
-The cover is a plain title block with a bordered box that lists the metadata (document number, revision, author,
-reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1, 1.1, ... .
-Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with gutter,
-`{page}`/`{pages}`, theme `constants` read as `{theme.*}` fields, cell and row `valign` in the footer,
-`heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`,
-`styles.table` (blue header with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`,
-numbered `Table:` captions, a 26-row table that continues on the next page with its header repeated, a PNG chart at
-`{width=60%}` with an alt-text caption, and a fenced `mermaid` diagram. The "Release automation" chapter shows code
-blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
+identities stay apart. The cover is a plain title block with a bordered box that lists the metadata (document number,
+revision, author, reviewer, approver, date, status, customer) taken from the project metadata. Headings are numbered 1,
+1.1, ... . Features: header and footer rows with `odd`/`even` sets, `rule: {style: double}`, mirrored margins with
+gutter, `{page}`/`{pages}`, theme `constants` read as `{theme.*}` fields, cell and row `valign` in the footer,
+`heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`, `styles.table` (blue header
+with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`, numbered `Table:` captions, a
+26-row table that continues on the next page with its header repeated, a PNG chart at `{width=60%}` with an alt-text
+caption, and a fenced `mermaid` diagram (drawn as vector graphics with real text). The "Release automation" chapter
+shows code blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
 `wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
 theme keys `styles.code` (`tokens`) and `styles.admonitions`.
 
@@ -97,9 +96,10 @@ left-hand pages and on the right for right-hand pages), next to the running titl
 top with the title in white and an accent tab. Features: header cell `box` (`background`, `padding`, `min-width`),
 `odd`/`even` header sets, mirrored margins, a full-width `rect` as a cover band, `text` layer `valign` and `padding`,
 block quotes as warning notes, `styles.table` (navy banner header, grid borders), `styles.caption` and `styles.figure`,
-a table whose header repeats on the next page, PNG figures (the second one at `{width=60%}`) and a Mermaid diagram.
-The cover also carries an approvals block: a `kind: signatories` layer in the cover template (`groups`, `columns`,
-`border`) that prints the authors and approvers from the metadata with signature and date lines.
+a table whose header repeats on the next page, PNG figures (the second one at `{width=60%}`) and a Mermaid diagram,
+drawn as vector graphics with real text. The cover also carries an approvals block: a `kind: signatories` layer in the
+cover template (`groups`, `columns`, `border`) that prints the authors and approvers from the metadata with signature
+and date lines.
 
 ### book-chapters
 
@@ -184,7 +184,9 @@ sections.
 ## Known limits seen in these samples
 
 - Pictures in running text are not placed (a figure must be a paragraph of its own); the pictures in the two
-  document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks.
+  document samples are drawn from files next to the Markdown, and the diagrams are drawn from fenced `mermaid` blocks as
+  vector graphics (when the tool follows links, its default; with `--file-access within` or `--allow-root` they are
+  drawn as pixels).
 - A pipe table with a source line longer than 72 characters takes its column widths from the dashes of the separator row
   (the Pandoc rule); keep the lines short so that the widths follow the content.
 - A header or footer cell merges over the cells of the theme it extends; use `center: none` to remove a cell that the

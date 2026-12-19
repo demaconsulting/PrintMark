@@ -73,9 +73,10 @@ internal sealed record RowStem(double X, double Width, double Bottom, Rgb Color,
 /// <param name="Top">Distance of the top edge from the top of the row.</param>
 /// <param name="Width">Width the picture is drawn at.</param>
 /// <param name="Height">Height the picture is drawn at.</param>
-/// <param name="Image">The image.</param>
+/// <param name="Image">The image, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
 /// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
-internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage Image, StructureNode? Node) : IRowItem;
+/// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
+internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null) : IRowItem;
 
 /// <summary>
 ///     An empty table cell, which draws nothing but belongs to the structure.

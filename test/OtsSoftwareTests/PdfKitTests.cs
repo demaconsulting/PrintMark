@@ -520,6 +520,69 @@ public class PdfKitTests
     }
 
     /// <summary>
+    ///     Proves that the content builder writes vector graphics the way PrintMark draws a diagram: a clip, a flipping
+    ///     transform, filled, stroked, dashed, and translucent paths, and text in an embedded font, all inside the marked
+    ///     content of a Figure element with alternative text, and that the file has no image, no accessibility finding, and
+    ///     no PDF/A-3 finding.
+    /// </summary>
+    [Fact]
+    public void PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Vector figure");
+        document.Info.CreationDate = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        var root = document.StructureBuilder.BeginElement(PdfStandardStructureType.Document);
+        var figure = root.BeginChild(PdfStandardStructureType.Figure);
+        figure.AlternateDescription = "A box with a label";
+        figure.BoundingBox = new PdfRectangle(72, 592, 272, 692);
+        var content = document.AddPage(PdfPageSize.Letter).BeginContent();
+
+        // Act: the drawing of a box, a dashed line, a translucent circle, and a label, in a flipped coordinate system
+        using (content.Tag(figure))
+        {
+            content.SaveState();
+            content.Rectangle(72, 592, 200, 100).Clip().EndPath();
+            content.Transform(new PdfMatrix(1, 0, 0, -1, 72, 692));
+            content.SetFillColor(PdfColor.FromRgb(0.9, 0.9, 1)).SetStrokeColor(PdfColor.FromRgb(0.5, 0.4, 0.8)).SetLineWidth(2)
+                .Rectangle(10, 10, 80, 40).FillAndStroke(PdfFillRule.NonZeroWinding);
+            content.SetDashPattern([4, 2], 0).SetLineCap(PdfLineCap.Round).MoveTo(10, 70).LineTo(150, 70).Stroke();
+            content.SaveState();
+            content.SetGraphicsState(new PdfExtGState { FillAlpha = 0.5 });
+            content.SetFillColor(PdfColor.FromRgb(1, 0, 0)).Circle(150, 40, 20).Fill();
+            content.RestoreState();
+            content.SetFillColor(PdfColor.Black).BeginText().SetFont(Sans, 12).SetTextMatrix(new PdfMatrix(1, 0, 0, -1, 20, 35)).ShowText("Label", false).EndText();
+            content.RestoreState();
+        }
+
+        content.Finish();
+        figure.End();
+        root.End();
+        document.EnablePdfA(PdfAConformance.A3u);
+
+        // Act: save and read back
+        using var reopened = PdfDocument.Open(document.ToArray(new PdfSaveOptions { CompressStreams = false }));
+        var operations = reopened.Pages[0].GetContentOperations().Select(operation => operation.Operator).ToList();
+        var letters = PdfTextExtractor.Extract(reopened.Pages[0], null, TestContext.Current.CancellationToken).Letters;
+
+        // Assert: path, clip, dash, alpha, and text operators, and no image
+        Assert.Contains("W", operations);
+        Assert.Contains("B", operations);
+        Assert.Contains("d", operations);
+        Assert.Contains("c", operations);
+        Assert.Contains("gs", operations);
+        Assert.Contains("BT", operations);
+        Assert.DoesNotContain("Do", operations);
+        Assert.Contains("BDC", operations);
+
+        // Assert: the text is real text, in the structure element, and nothing is found by the checkers
+        Assert.Equal("Label", string.Concat(letters.Select(letter => letter.Text)));
+        Assert.Empty(PdfUaChecker.Check(reopened));
+        Assert.Empty(PdfAChecker.Check(reopened));
+    }
+
+    /// <summary>
     ///     Proves that a link annotation opens its address, carries its description, lies at the rectangle that it was
     ///     given, and is part of the link element of the logical structure, so that the checker has nothing to report.
     /// </summary>

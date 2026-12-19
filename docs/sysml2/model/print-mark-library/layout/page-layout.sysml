@@ -141,8 +141,9 @@ package PrintMarkLibrary_PageLayout {
     }
 
     attribute def PlacedImage :> PlacedItem {
-        doc /* The picture of a figure; decorative when it has no figure element. The image itself belongs to PdfKit and is not modeled. */
+        doc /* The picture of a figure; decorative when it has no figure element. The picture is either a pixel image, which belongs to PdfKit and is not modeled, or a vector drawing. */
         attribute node : StructureNode [0..1];
+        attribute drawing : PrintMarkLibrary_SvgTranslator::VectorDrawing [0..1];
     }
 
     attribute def PlacedSignatureField :> PlacedItem {

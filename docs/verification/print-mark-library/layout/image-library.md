@@ -4,25 +4,40 @@ This document describes the unit-level verification strategy for the `ImageLibra
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/ImageLibraryPictureTests.cs` that create a library over a scratch
-directory (a `ScratchDirectory` of the FileScope shared package, whose scope is the real file scope), write small image
-files and diagram sources into it (the generators of `TestImages.cs` make valid and damaged PNG files of every kind the
-unit distinguishes, a plain JPEG, and an SVG), ask for pictures, and assert on the picture (size in pixels, alpha,
-vector flag, identity for the cache) or on the problem (code and message). CanvasNet and PdfKit are used for real
-because the unit exists to route between them: the tests prove which route a file takes by its outcome (embedded
-unchanged or decoded). A library without a scope (`ImageLibrary.None`) proves the cases without files. Nothing is
-mocked.
+The unit is verified by unit tests in `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the lookup, the
+problems, and the pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings and their
+fallbacks), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names, with real files with unique content
+in a folder outside the roots of the scope), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a
+compilation of a loaded project) that create a library over a scratch directory (a `ScratchDirectory` of the FileScope
+shared package, whose scope is the real file scope), write small image files and diagram sources into it (the generators
+of `TestImages.cs` make valid and damaged PNG files of every kind the unit distinguishes, a plain JPEG, and an SVG), ask
+for pictures, and assert on the picture (size in pixels, alpha, vector flag, drawing or image, fallback reason, identity
+for the cache) or on the problem (code and message). CanvasNet and PdfKit are used for real because the unit exists to
+route between them: the tests prove which route a file takes by its outcome (embedded unchanged, decoded, or drawn as a
+vector drawing). A library without a scope (`ImageLibrary.None`) proves the cases without files. The vector tests use
+the real export of CanvasNet through a real scratch folder for a trusted scope, and a contained scope
+(`Scope.Contained`) and no scope for the guard. The one thing that cannot be had on demand, a scratch folder that fails
+or an export that gives a picture that cannot be drawn, is made with the internal constructor that takes the exporter (a
+function that returns the result of an export); the tests of `CanvasNetSvgExport` call the real route. The folder of the
+export is deleted by the unit and its name is random, so the tests prove that it is nowhere in a message instead of
+looking for it. Nothing else is mocked.
 
 #### Test Environment
 
 The tests need the CanvasNet and PdfKit packages that the test project already references, and write files only into
-scratch directories that they delete.
+scratch directories that they delete. The tests of a diagram with a trusted scope make a private scratch folder of their
+own through the unit under test (about half a second for each distinct diagram).
 
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. An exception for a bad file, a file read outside the scope, a
-picture drawn twice for the same source and width, a vector picture at a resolution that differs from the wanted one by
-more than ten percent, a missing report code or reason, or a raster picture that is redrawn is a failure.
+picture drawn twice for the same source and width, a diagram exported twice for the same text, a vector picture drawn
+as pixels at a resolution that differs from the wanted one by more than ten percent, a missing report code or reason,
+a raster picture that is redrawn, a vector drawing whose natural size differs from the size of the pixel drawing of the
+same picture, a diagram that touches a file when the scope is missing or confines file access, a message that holds the
+name of the scratch folder, a picture that is drawn in part, a picture that is lost because it cannot be a drawing, a
+file that a picture names (outside the roots of the scope, or inside them) that is read or drawn, or a cache that a
+compilation of a loaded project shares with another is a failure.
 
 #### Test Scenarios
 
@@ -44,19 +59,68 @@ more than ten percent, a missing report code or reason, or a raster picture that
   `ImageLibrary_TryGet_PlainPngJpegAndDamagedPng_PassThroughOrReportTheFigureProblem`: the image of a layer goes the
   same way as a picture of a figure: a PNG with alpha is decoded and keeps its alpha, a plain PNG and a JPEG are
   embedded unchanged, and a damaged PNG is reported with the reason that the figure path gives for it.
-- `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG is drawn at its natural size and again at the
-  resolution of the placed width.
-- `ImageLibrary_TryGetPicture_Svg_WidthIsCapped`: the pixel width is limited by the style and by the total pixels.
+- `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG that cannot be a drawing (it has a gradient,
+  which the vector drawing refuses) is drawn as pixels at its natural size and again at the resolution of the placed
+  width.
+- `ImageLibrary_TryGetPicture_Svg_WidthIsCapped`: the pixel width of such a picture is limited by the style and by the
+  total pixels.
 - `ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit`: for a picture of 10 by 2 million pixels the width is
   9 (what the limit of 16 million pixels allows), not the former minimum of 16, and an ordinary picture is limited by
   the style only.
-- `ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle`: a drawing within ten percent is kept and the dots
-  per inch of the style are used.
+- `ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle`: a pixel drawing within ten percent is kept and the
+  dots per inch of the style are used.
 - `ImageLibrary_TryGetPicture_Raster_NotRedrawn`: a raster picture is the same for every placed width.
-- `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn without a
-  file or scope.
+- `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn as pixels
+  without a file or scope.
 - `ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed`: an erroneous diagram is a diagram failure with the
   message of the renderer.
+- `ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels`: an SVG file is a drawing with the natural
+  size of its pixel drawing, the same for the natural size and for the placed size, with real text.
+- `ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing`: an SVG file read through a contained scope is a
+  drawing (its bytes come through the scope, and nothing else is touched).
+- `ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing`: an SVG in the style of the
+  design views (markers, the label background filter, and middle-aligned text) is a drawing with no fallback.
+- `ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels`: the notes of the pixel drawing (text
+  without its dominant baseline) are not reported for a drawing, whose text honors it, and are reported when the same
+  text is drawn as pixels.
+- `ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason`: an SVG that cannot be a drawing is drawn
+  as pixels at the same natural size with the reason.
+- `ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource`: a marker that uses itself, which
+  CanvasNet refuses too, is a problem of the source and not a fallback.
+- `ImageLibrary_TryGetPicture_SvgFile_CorruptOrMissing_ProblemsAsBefore`: a file that is not SVG is not decodable and a
+  missing file is not found, as before, and neither is a fallback.
+- `ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows`: a document type declaration with entities, deep nesting, and
+  huge numbers give a problem, a drawing, or pixels, never an exception.
+- `ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels`: every kind of diagram
+  that CanvasNet draws (the Mermaid, PlantUML, and Vega-Lite types of the corpus) is a drawing through a trusted scope,
+  with text, and with exactly the natural size of its pixel drawing.
+- `ImageLibrary_TryGetPicture_Mermaid_LabelsAreText`: the labels of a Mermaid diagram are the text of the drawing.
+- `ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason`: with no scope a diagram is drawn as pixels with the
+  reason that the export needs a file scope.
+- `ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason`: a contained scope is never asked for a
+  scratch folder, so the diagram is pixels with the reason.
+- `ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason`: a scratch folder that cannot be used (an
+  export that says so) is a fallback with the reason of the export, never an error.
+- `ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt`: a mistake in the diagram that the
+  export reports is a problem and the pixel route is not tried.
+- `ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason`: an export whose SVG cannot be drawn
+  as vectors (a gradient, a character outside the fonts) is pixels with the reason.
+- `ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason`: a drawing with more operations than the
+  limit is pixels with the reason.
+- `ImageLibrary_TryGetPicture_Diagram_SameTextTwice_ExportedOnce`: the same diagram text is exported once however often
+  it is asked for.
+- `ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason`: a MathML equation is always pixels, without an
+  export and without a reason.
+- `ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath`: a mistake in a diagram through
+  the export is the same problem (code and message) as through the pixel route, with no scratch folder in the message.
+- `CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize`: the real export of a trusted scope is
+  SVG text with real text and paths, no image, the natural size of the pixels, and the notes.
+- `CanvasNetSvgExport_Export_SameSourceTwice_SameText`: the export is the same text every time (the random folder name
+  is not in it).
+- `CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason`: no scope and a contained scope are not
+  exported, with the reason and no problem.
+- `CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder`: a diagram with a mistake is a
+  source problem with a location and no scratch folder in the message.
 - `ImageLibrary_TryGetPicture_MissingFile_ImageNotFound`: a missing file is reported as not found with the places that
   were looked in.
 - `ImageLibrary_TryGetPicture_NoScope_ImageNotFound`: a library without a scope says why it cannot read a file.
@@ -76,3 +140,36 @@ more than ten percent, a missing report code or reason, or a raster picture that
   once.
 - `ImageLibrary_None_EachCall_IsAnIndependentLibraryThatConcurrentCompilationsMayUse`: two calls give two instances, and
   eight threads that each use their own no-scope library all draw a diagram without a failure.
+- `ImageLibrary_ForCompilation_StartsWithTheLayerImagesAndKeepsFiguresApart` (in
+  `Layout/ImageLibraryCompilationCopyTests.cs`): the library that a compilation of a loaded project gets from the
+  library of the project has the layer images (and the reason that one is missing) that were read at load without
+  reading the files again; a figure is read once by each library that is asked for it, so what one compilation reads is
+  neither in the library of the project nor in another compilation's (a counting reader of files proves the reads).
+- `ImageLibrary_ForCompilation_ManyThreadsEachWithItsOwnLibrary_GetTheSamePictures`: thirty-two threads that each take
+  their own library from one library of a project draw a picture, a vector SVG, a gradient SVG as pixels, and a diagram
+  as a vector drawing through a trusted scope, and every thread gets the same four pictures with no exception.
+- `ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder`: the options of every render of CanvasNet (at the natural
+  size and at a width) hold the policy of the library that denies every file and no folder to look in.
+- `ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad`: a real PNG named by an SVG, a real data file
+  of a chart, and a real included file of a diagram are loaded by CanvasNet under its default policy when it is given
+  their folder (so the check can see the files), and are left out or refused (`image-access-denied`,
+  `file-access-denied`) under the policy of the library.
+- `ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile` (in
+  `Layout/ImageLibraryFileAccessTests.cs`): an SVG file of the scope that names a real, readable file outside the roots
+  (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is a picture (pixels, because it
+  uses an element that is not drawn as vectors) with a scope that confines file access and with a trusted scope, and the
+  PDF file made from it has no pixel of the unique color of the file. The `OutsideSentinel` helper makes the real files
+  in a folder of their own, next to the folder of the scope, and counts pixels of a color in every stream of a PDF file.
+- `ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot`: the positive control: a picture file
+  inside the roots and an SVG that draws the color itself are drawn (the count is above zero, so the check sees a drawn
+  file), and a file that an SVG names is not loaded even when it is inside the roots.
+- `ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead`: a Vega-Lite chart whose data
+  file, and a PlantUML diagram whose included file, is a real, readable file outside the roots is a problem
+  (`PM0026` code) and no picture, with no scope, with a scope that confines file access, and with a trusted scope (which
+  exports the diagram in a private folder to which CanvasNet is confined), for the text of a diagram and for a file of
+  the scope, and the unique text of the file is not in the message.
+- `ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile`: an include written as a `file:` reference is
+  not taken as a path by PlantUML; whether the diagram is drawn or refused it has nothing of the file (no pixel of the
+  color that the file sets and no path with it).
+- `ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn`: the same diagrams with their data inline are drawn in
+  every kind of scope (a drawing only with a trusted scope), so that the refusals above are the file access.

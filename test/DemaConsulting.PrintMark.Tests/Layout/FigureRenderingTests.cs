@@ -1,4 +1,7 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Rendering;
 using DemaConsulting.PrintMark.Tests.Rendering;
 using DemaConsulting.PrintMark.Theming;
 
@@ -52,10 +55,11 @@ public class FigureRenderingTests
     }
 
     /// <summary>
-    ///     Proves that a JPEG, an SVG, and a diagram each give an image object in the file.
+    ///     Proves that a JPEG is an image object in the file while an SVG and (through a trusted scope) a diagram are
+    ///     vector graphics with no image object of their own.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureImage_JpegSvgAndDiagram_EmbeddedAsImages()
+    public void PdfRenderer_Render_FigureImage_JpegSvgAndDiagram_OnlyTheJpegIsAnImage()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -66,8 +70,39 @@ public class FigureRenderingTests
         using var pdf = workspace.Pdf("![Photo](photo.jpg)\n\n![Logo](logo.svg)\n\n```mermaid\ngraph LR\n  A --> B\n```\n");
 
         // Assert
+        Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Contains("/DCTDecode", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram through a contained scope and an SVG that cannot be drawn as vectors are image objects in the
+    ///     file next to a JPEG, as pixels were always drawn, and that each is reported as drawn as pixels (information).
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureImage_JpegGradientSvgAndContainedDiagram_EmbeddedAsImages()
+    {
+        // Arrange: a contained scope over the folder (the command line with --allow-root)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.Write("photo.jpg", TestImages.Jpeg(30, 18));
+        scratch.WriteText("logo.svg", FigureWorkspace.GradientSvg);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        var library = new ImageLibrary(contained, []);
+        var markdown = "![Photo](photo.jpg)\n\n![Logo](logo.svg)\n\n```mermaid\ngraph LR\n  A --> B\n```\n";
+
+        // Act
+        var layout = Paginator.Paginate(
+            [new PartInput("body", 0, null, false, FigureWorkspace.Parse(markdown).Document)],
+            LayoutTestSupport.DefaultTheme(),
+            FontLibrary.Default,
+            MetaMap.Empty.With("title", new MetaScalar("Test")),
+            false,
+            LayoutOptions.Default with { Images = library });
+        using var pdf = RenderingTestSupport.Render(layout, out _, new RenderSettings("Test", null, null, [], "en-US", null, false));
+
+        // Assert
         Assert.Equal(3, FigureWorkspace.ImageObjectCount(pdf));
         Assert.Contains("/DCTDecode", pdf.Raw, StringComparison.Ordinal);
+        Assert.Equal(2, layout.Diagnostics.Count(d => d.Code == DiagnosticCodes.VectorFallback && d.Severity == DiagnosticSeverity.Info));
     }
 
     // ----- structure -----

@@ -1668,4 +1668,40 @@ public class IntegrationTests
         Assert.Empty(Directory.GetFileSystemEntries(folder.PathOf("real")));
         Assert.False(File.Exists(folder.PathOf("out.pdf")), "The PDF file must not be written when the log file is refused.");
     }
+
+    /// <summary>
+    ///     Test that a Mermaid fence compiled by the tool is a vector drawing by default (no image object, the labels are text
+    ///     in the file, and no note) and, when file access is confined with --allow-root, is drawn as pixels with a note
+    ///     (PM0038) that names the reason, while the exit code stays 0.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("guide.md", "# Guide\n\n```mermaid {caption=\"Flow\"}\nflowchart LR\n  A[Start] --> B[Finish]\n```\n");
+        var vectorOutput = folder.PathOf("vector.pdf");
+        var pixelOutput = folder.PathOf("pixels.pdf");
+
+        // Act
+        var vectorExit = Runner.Run(out var vectorConsole, "dotnet", _dllPath, folder.PathOf("guide.md"), "-o", vectorOutput);
+        var pixelExit = Runner.Run(out var pixelConsole, "dotnet", _dllPath, folder.PathOf("guide.md"), "-o", pixelOutput, "--file-access", "within", "--allow-root", folder.Path);
+
+        // Assert: the default is a drawing with text and no note
+        Assert.Equal(0, vectorExit);
+        Assert.DoesNotContain("PM0038", vectorConsole, StringComparison.Ordinal);
+        var vectorBytes = File.ReadAllBytes(vectorOutput);
+        Assert.DoesNotMatch(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(vectorBytes));
+        using (var vector = DemaConsulting.PdfKit.PdfDocument.Open(vectorBytes))
+        {
+            var text = DemaConsulting.PdfKit.PdfTextExtractor.Extract(vector.Pages[0], null, TestContext.Current.CancellationToken).Text;
+            Assert.Contains("Start", text, StringComparison.Ordinal);
+            Assert.Contains("Finish", text, StringComparison.Ordinal);
+        }
+
+        // Assert: a scope that confines file access draws pixels and says why
+        Assert.Equal(0, pixelExit);
+        Assert.Matches(@"(?m)^Info: .*guide\.md:\d+: PM0038: The diagram \(\.mmd\) is drawn as pixels, not as vectors: .*confines file access", pixelConsole);
+        Assert.Matches(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(pixelOutput)));
+    }
 }

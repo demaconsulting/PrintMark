@@ -1,0 +1,616 @@
+using DemaConsulting.CanvasNet.Viewer;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Tests for the pictures that the image library draws as vectors: SVG files, and diagrams (Mermaid, PlantUML,
+///     Vega-Lite) through the export of CanvasNet, with the size that the pixel drawing has, and for everything that falls
+///     back to pixels with a reason (no scope, a contained scope, a failing export, a gradient, an image, a character
+///     outside the bundled fonts, too many operations), and for the errors that stay errors.
+/// </summary>
+public class ImageLibraryVectorTests
+{
+    private const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/><text x=\"100\" y=\"20\" text-anchor=\"middle\" font-size=\"12\" fill=\"#ffffff\">Logo</text></svg>";
+
+    private const string Flowchart = "flowchart LR\n  A[Start] --> B{Check}\n  B -->|yes| C(Done)\n  B -.->|no| D((Retry))\n";
+
+    private static readonly FigureStyle Style = FigureStyle.Default;
+
+    /// <summary>
+    ///     Gets a diagram with a mistake of each of the three languages.
+    /// </summary>
+    public static TheoryData<string, string> BadDiagrams => new()
+    {
+        { "this is not ( a diagram\n", ".mmd" },
+        { "@startuml\nAlice -> : \nclass\n@enduml\n", ".puml" },
+        { "{ not json", ".vl.json" }
+    };
+
+    /// <summary>
+    ///     Gets one diagram of every kind that CanvasNet draws: the ten kinds of Mermaid, the five kinds of PlantUML that
+    ///     it draws, and the Vega-Lite marks bar, line, area, and arc.
+    /// </summary>
+    public static TheoryData<string, string, string> Corpus => new()
+    {
+        { "flow", ".mmd", "flowchart TD\n  subgraph S[Group]\n    A[Start] --> B{Check}\n  end\n  B -->|yes| C(Done)\n  B -.->|no| D((Retry))\n  D ==> B\n  style A fill:#f9f,stroke:#333,stroke-width:4px\n" },
+        { "sequence", ".mmd", "sequenceDiagram\n  participant A as Alice\n  A->>B: Hi\n  B-->>A: Hello\n  Note over A,B: A note\n  loop Every minute\n    A->>B: Ping\n  end\n" },
+        { "class", ".mmd", "classDiagram\n  Animal <|-- Duck\n  Animal : +int age\n  Animal : +isMammal()\n  class Duck{\n    +String beakColor\n    +swim()\n  }\n" },
+        { "state", ".mmd", "stateDiagram-v2\n  [*] --> Still\n  Still --> Moving\n  Moving --> Crash\n  Crash --> [*]\n" },
+        { "er", ".mmd", "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--|{ LINE-ITEM : contains\n  CUSTOMER { string name }\n" },
+        { "pie", ".mmd", "pie title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n  \"Rats\" : 15\n" },
+        { "gantt", ".mmd", "gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section A\n  Task1 :a1, 2026-01-01, 10d\n  Task2 :after a1, 5d\n" },
+        { "mindmap", ".mmd", "mindmap\n  root((Root))\n    A\n      B\n    C\n" },
+        { "git", ".mmd", "gitGraph\n  commit\n  branch dev\n  commit\n  checkout main\n  merge dev\n" },
+        { "packet", ".mmd", "packet-beta\n  0-15: \"Source Port\"\n  16-31: \"Destination Port\"\n" },
+        { "themed", ".mmd", "%%{init: {'theme':'dark'}}%%\nflowchart LR\n  A-->B\n" },
+        { "puml-sequence", ".puml", "@startuml\nAlice -> Bob: Hello\nBob --> Alice: Hi\n@enduml\n" },
+        { "puml-class", ".puml", "@startuml\nclass Foo {\n  +bar : int\n}\nFoo <|-- Baz\n@enduml\n" },
+        { "puml-activity", ".puml", "@startuml\nstart\n:Step;\nif (ok?) then (yes)\n  :A;\nelse (no)\n  :B;\nendif\nstop\n@enduml\n" },
+        { "puml-use-case", ".puml", "@startuml\nactor User\nUser --> (Login)\n@enduml\n" },
+        { "puml-component", ".puml", "@startuml\n[Comp] --> [Other]\nnode N\n@enduml\n" },
+        { "puml-state", ".puml", "@startuml\n[*] --> A\nA --> B : go\n@enduml\n" },
+        { "vl-bar", ".vl.json", "{\"$schema\":\"https://vega.github.io/schema/vega-lite/v5.json\",\"title\":\"T\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28,\"c\":\"x\"},{\"a\":\"B\",\"b\":55,\"c\":\"y\"}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"},\"color\":{\"field\":\"c\",\"type\":\"nominal\"}}}" },
+        { "vl-line", ".vl.json", "{\"data\":{\"values\":[{\"a\":1,\"b\":28},{\"a\":2,\"b\":55},{\"a\":3,\"b\":43}]},\"mark\":{\"type\":\"line\",\"point\":true},\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"quantitative\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}" },
+        { "vl-area", ".vl.json", "{\"data\":{\"values\":[{\"a\":1,\"b\":28},{\"a\":2,\"b\":55},{\"a\":3,\"b\":43}]},\"mark\":\"area\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"quantitative\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}" },
+        { "vl-arc", ".vl.json", "{\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"arc\",\"encoding\":{\"theta\":{\"field\":\"b\",\"type\":\"quantitative\"},\"color\":{\"field\":\"a\",\"type\":\"nominal\"}}}" }
+    };
+
+    private static PictureRef File(string path) =>
+        new(path, null, System.IO.Path.GetExtension(path).ToLowerInvariant(), null, null, null);
+
+    private static PictureRef Text(string text, string extension) => new(null, text, extension, null, null, null);
+
+    private static (int Width, int Height) PixelSize(byte[] source, string extension)
+    {
+        using var stream = new MemoryStream(source, false);
+        using var rendered = CanvasNetViewer.Render(stream, "picture" + extension, new ViewerRenderOptions());
+        return (rendered.Surface.Width, rendered.Surface.Height);
+    }
+
+    private static string DrawnText(Picture picture) => string.Join('|', picture.Drawing!.Ops.OfType<VectorText>().Select(run => run.Text));
+
+    // ----- SVG files -----
+
+    /// <summary>
+    ///     Proves that an SVG file is a drawing with the natural size that its pixel drawing has, the same for the natural
+    ///     size and for the placed size, and that it has real text.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("logo.svg", Svg);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
+        Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 216, Style, FontLibrary.Default, out var placed, out var problem), problem?.Message);
+
+        // Assert
+        Assert.NotNull(natural.Drawing);
+        Assert.Null(natural.Image);
+        Assert.Null(natural.FallbackReason);
+        Assert.True(natural.IsVector);
+        Assert.Equal(PixelSize(System.Text.Encoding.UTF8.GetBytes(Svg), ".svg"), (natural.PixelWidth, natural.PixelHeight));
+        Assert.Same(natural.Drawing, placed.Drawing);
+        Assert.Equal("Logo", DrawnText(placed));
+    }
+
+    /// <summary>
+    ///     Proves that an SVG file is a drawing even with no trusted scope: it is read through the scope, and nothing else is
+    ///     touched.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("logo.svg", Svg);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        var library = new ImageLibrary(contained, []);
+
+        // Act
+        var found = library.TryGetPicture(File("logo.svg"), "doc.md", 200, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.NotNull(picture.Drawing);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG picture in the style of the design views that sysml2tools renders (arrowhead and diamond markers,
+    ///     a label with the white background filter, and middle-aligned text) is a drawing with no fallback, with the
+    ///     markers as clipped shapes and the label as text.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("view.svg", FigureWorkspace.DesignViewSvg);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("view.svg"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert: a drawing of the natural size, the two heads inside clips, and the label text after its white box
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Image);
+        Assert.Empty(picture.FallbackReason ?? string.Empty);
+        var drawing = Assert.IsType<VectorDrawing>(picture.Drawing);
+        Assert.Equal(2, drawing.Ops.OfType<VectorClipStart>().Count());
+        Assert.Equal(2, drawing.Ops.OfType<VectorClipEnd>().Count());
+        var ops = drawing.Ops.ToList();
+        var label = ops.OfType<VectorText>().Single(text => text.Text.Contains("depend", StringComparison.Ordinal));
+        var box = Assert.IsType<VectorPath>(ops[ops.IndexOf(label) - 1]);
+        Assert.Equal(new Rgb(255, 255, 255), box.Fill);
+    }
+
+    /// <summary>
+    ///     Proves that the notes of the pixel drawing (text without its dominant baseline) are not reported for an SVG file that
+    ///     is drawn as vectors, because the drawing does not leave that out, and that they are reported when the same text is
+    ///     drawn as pixels.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels()
+    {
+        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a gradient)
+        const string Text = "<text x=\"100\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-size=\"12\">Middle</text>";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("vector.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">{Text}</svg>");
+        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        Assert.True(library.TryGetPicture(File("vector.svg"), "doc.md", 200, Style, FontLibrary.Default, out var vector, out _));
+        Assert.True(library.TryGetPicture(File("pixels.svg"), "doc.md", 200, Style, FontLibrary.Default, out var pixels, out _));
+
+        // Assert
+        Assert.NotNull(vector.Drawing);
+        Assert.Empty(vector.Notes);
+        Assert.Null(pixels.Drawing);
+        Assert.Contains(pixels.Notes, note => note.Contains("dominant-baseline", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a marker that uses itself is refused by the translator and is an error of the source as CanvasNet says
+    ///     (it refuses the SVG too), so that the picture is not drawn and the error is reported, never an endless drawing.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("loop.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><marker id=\"m\" markerWidth=\"5\" markerHeight=\"5\"><path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#m)\"/></marker></defs><path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#m)\"/></svg>");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(File("loop.svg"), "doc.md", 300, Style, FontLibrary.Default, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.NotNull(problem);
+        Assert.Contains("marker", problem.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG that cannot be drawn as vectors is drawn as pixels, with the reason, and that its size is the
+    ///     same as the drawing would have had.
+    /// </summary>
+    [Theory]
+    [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
+    [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
+    [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\" filter=\"url(#f)\"/>", "filter")]
+    [InlineData("<path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#nope)\"/>", "marker 'nope'")]
+    public void ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason(string body, string expected)
+    {
+        // Arrange
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">{body}</svg>";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("pic.svg", svg);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        Assert.True(library.TryGetPicture(File("pic.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
+        var found = library.TryGetPicture(File("pic.svg"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert: pixels (drawn again at the placed width), with the natural size that a drawing would have had
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.Image);
+        Assert.Contains(expected, picture.FallbackReason, StringComparison.Ordinal);
+        Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
+        Assert.Equal(1250, picture.PixelWidth);
+    }
+
+    /// <summary>
+    ///     Proves that a drawing with more operations than the limit is drawn as pixels with a reason (the SVG comes from an
+    ///     export that is not limited by CanvasNet, which itself refuses an SVG file with more than 100000 elements).
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason()
+    {
+        // Arrange: one rectangle more than the limit allows
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">" + string.Concat(Enumerable.Repeat("<rect x=\"1\" y=\"1\" width=\"1\" height=\"1\"/>", ImageLibrary.MaxVectorOperations + 1)) + "</svg>";
+        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Exported(svg, 200, 100, []));
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.Contains("too many operations", picture.FallbackReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG file that is not SVG is a problem with the same code as before (not decodable), a missing file is
+    ///     not found, and neither is a fallback.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_CorruptOrMissing_ProblemsAsBefore()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("corrupt.svg", "this is not svg at all");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var corrupt = library.TryGetPicture(File("corrupt.svg"), "doc.md", null, Style, FontLibrary.Default, out _, out var corruptProblem);
+        var missing = library.TryGetPicture(File("gone.svg"), "doc.md", null, Style, FontLibrary.Default, out _, out var missingProblem);
+
+        // Assert
+        Assert.False(corrupt);
+        Assert.Equal(DiagnosticCodes.ImageNotDecodable, corruptProblem.Code);
+        Assert.False(missing);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, missingProblem.Code);
+    }
+
+    /// <summary>
+    ///     Proves that a hostile SVG file (a document type declaration with entities, deep nesting, huge numbers) never throws:
+    ///     it is a problem, a drawing, or pixels.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows()
+    {
+        // Arrange
+        var bomb = "<?xml version=\"1.0\"?><!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;\">]><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><text x=\"0\" y=\"10\">&b;</text></svg>";
+        var nested = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">" + string.Concat(Enumerable.Repeat("<g>", 5000)) + string.Concat(Enumerable.Repeat("</g>", 5000)) + "</svg>";
+        var huge = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"1e308\" height=\"1e308\"/><path d=\"M0 0 L1e400 1e400\"/></svg>";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        scratch.WriteText("bomb.svg", bomb);
+        scratch.WriteText("nested.svg", nested);
+        scratch.WriteText("huge.svg", huge);
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act / Assert: each is answered (true or false), and when it is true it has a drawing or a pixel image
+        foreach (var name in new[] { "bomb.svg", "nested.svg", "huge.svg" })
+        {
+            var found = library.TryGetPicture(File(name), "doc.md", 200, Style, FontLibrary.Default, out var picture, out var problem);
+            Assert.True(found ? picture.Drawing is not null || picture.Image is not null : !string.IsNullOrEmpty(problem.Message), name);
+        }
+    }
+
+    // ----- diagrams through the export -----
+
+    /// <summary>
+    ///     Proves that every kind of diagram that CanvasNet draws is a drawing (no fallback) through a trusted scope, with
+    ///     text, and with exactly the natural size that its pixel drawing has.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Corpus))]
+    public void ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels(string name, string extension, string source)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(Text(source, extension), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, $"{name}: {problem?.Message}");
+        Assert.True(picture.Drawing is not null, $"{name}: {picture.FallbackReason}");
+        Assert.Null(picture.FallbackReason);
+        Assert.NotEmpty(picture.Drawing.Ops.OfType<VectorText>());
+        Assert.NotEmpty(picture.Drawing.Ops.OfType<VectorPath>());
+        Assert.Equal(PixelSize(System.Text.Encoding.UTF8.GetBytes(source), extension), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal((double)picture.PixelWidth, picture.Drawing.Width);
+    }
+
+    /// <summary>
+    ///     Proves that the labels of a Mermaid diagram are the text of the drawing.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Mermaid_LabelsAreText()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", null, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        var labels = picture.Drawing!.Ops.OfType<VectorText>().Select(run => run.Text).ToList();
+        Assert.All(["Start", "Check", "Done", "Retry", "yes", "no"], label => Assert.Contains(label, labels));
+    }
+
+    /// <summary>
+    ///     Proves that a diagram of a library with no scope is drawn as pixels, as it always was, with the reason that the
+    ///     export needs a file scope.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason()
+    {
+        // Act
+        var found = ImageLibrary.None.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.Image);
+        Assert.True(picture.IsVector);
+        Assert.Contains("no file scope", picture.FallbackReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a contained scope draws a diagram as pixels with the reason, so that a scope that confines the library
+    ///     is never asked for a scratch folder.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        var library = new ImageLibrary(contained, []);
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.Contains("confines file access", picture.FallbackReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a scratch folder that cannot be used (the export reports it cannot export) is a fallback to pixels with
+    ///     the reason of the export, never an error.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason()
+    {
+        // Arrange
+        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Unavailable("the scratch export of the diagram failed (IOException)"));
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.Image);
+        Assert.Equal("the scratch export of the diagram failed (IOException)", picture.FallbackReason);
+    }
+
+    /// <summary>
+    ///     Proves that a mistake in the diagram that the export reports is a problem (not a fallback) and that the pixel route
+    ///     is not tried, because it would fail the same way.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt()
+    {
+        // Arrange
+        var calls = 0;
+        var expected = new PictureProblem(DiagnosticCodes.DiagramRenderFailed, "The diagram cannot be drawn: broken (picture.mmd:1:1)");
+        var library = new ImageLibrary(null, [], null, (_, _, _) =>
+        {
+            calls++;
+            return SvgExportResult.SourceError(expected);
+        });
+
+        // Act: this text is a valid diagram, so a pixel attempt would succeed
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Same(expected, problem);
+        Assert.Equal(1, calls);
+    }
+
+    /// <summary>
+    ///     Proves that an export whose SVG cannot be drawn as vectors (a gradient, a character outside the fonts) falls back
+    ///     to pixels of the diagram with the reason.
+    /// </summary>
+    [Theory]
+    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<text x=\"1\" y=\"10\">\u65E5</text>", "U+65E5")]
+    public void ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason(string body, string expected)
+    {
+        // Arrange
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\">{body}</svg>";
+        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Exported(svg, 100, 50, []));
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Null(picture.Drawing);
+        Assert.Contains(expected, picture.FallbackReason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the same diagram text is exported once however many times and from however many Markdown files it is
+    ///     asked for.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_SameTextTwice_ExportedOnce()
+    {
+        // Arrange
+        var calls = 0;
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><rect width=\"10\" height=\"10\"/></svg>";
+        var library = new ImageLibrary(null, [], null, (_, _, _) =>
+        {
+            calls++;
+            return SvgExportResult.Exported(svg, 100, 50, []);
+        });
+
+        // Act
+        Assert.True(library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
+        Assert.True(library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var placed, out _));
+        Assert.True(library.TryGetPicture(Text(Flowchart, ".mmd"), "other.md", 300, Style, FontLibrary.Default, out var other, out _));
+
+        // Assert
+        Assert.Equal(1, calls);
+        Assert.Same(natural.Drawing, placed.Drawing);
+        Assert.Same(natural.Drawing, other.Drawing);
+    }
+
+    /// <summary>
+    ///     Proves that a MathML equation is always drawn as pixels (its font is not bundled), without asking for an export and
+    ///     without a reason, because it is not a picture that could have been a drawing.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason()
+    {
+        // Arrange
+        var calls = 0;
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, [], null, (_, _, _) =>
+        {
+            calls++;
+            return SvgExportResult.Unavailable("not used");
+        });
+
+        // Act
+        var found = library.TryGetPicture(Text("<math display=\"block\"><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", ".mml"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal(0, calls);
+        Assert.Null(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
+    }
+
+    /// <summary>
+    ///     Proves that a mistake in a diagram through the export is the same problem (code and message) as through the pixel
+    ///     route, and that the message names no scratch folder.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(BadDiagrams))]
+    public void ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath(string source, string extension)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var trusted = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var viaExport = trusted.TryGetPicture(Text(source, extension), "doc.md", null, Style, FontLibrary.Default, out _, out var exportProblem);
+        var viaPixels = ImageLibrary.None.TryGetPicture(Text(source, extension), "doc.md", null, Style, FontLibrary.Default, out _, out var pixelProblem);
+
+        // Assert
+        Assert.False(viaExport);
+        Assert.False(viaPixels);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, exportProblem.Code);
+        Assert.Equal(pixelProblem.Code, exportProblem.Code);
+        Assert.Equal(pixelProblem.Message, exportProblem.Message);
+        Assert.DoesNotContain("pm_vec_", exportProblem.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(scratch.Path, exportProblem.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ----- the export itself -----
+
+    /// <summary>
+    ///     Proves that the export gives SVG text with real text and paths and no image, the natural size of the pixels, and
+    ///     notes, for a trusted scope.
+    /// </summary>
+    [Fact]
+    public void CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+
+        // Act
+        var result = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+
+        // Assert
+        Assert.NotNull(result.Svg);
+        Assert.Contains("<text", result.Svg, StringComparison.Ordinal);
+        Assert.Contains("<path", result.Svg, StringComparison.Ordinal);
+        Assert.DoesNotContain("<image", result.Svg, StringComparison.Ordinal);
+        Assert.Equal(PixelSize(source, ".mmd"), (result.Width, result.Height));
+        Assert.Null(result.Problem);
+    }
+
+    /// <summary>
+    ///     Proves that the export is the same text every time (the scratch folder is not in it).
+    /// </summary>
+    [Fact]
+    public void CanvasNetSvgExport_Export_SameSourceTwice_SameText()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+
+        // Act
+        var first = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+        var second = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+
+        // Assert
+        Assert.Equal(first.Svg, second.Svg);
+    }
+
+    /// <summary>
+    ///     Proves that no scope and a contained scope are not exported, with a reason that says why and no problem.
+    /// </summary>
+    [Fact]
+    public void CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+
+        // Act
+        var none = CanvasNetSvgExport.Export(null, source, ".mmd");
+        var confined = CanvasNetSvgExport.Export(contained, source, ".mmd");
+
+        // Assert
+        Assert.Null(none.Svg);
+        Assert.Null(none.Problem);
+        Assert.Contains("no file scope", none.Reason, StringComparison.Ordinal);
+        Assert.Null(confined.Svg);
+        Assert.Null(confined.Problem);
+        Assert.Contains("confines file access", confined.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram with a mistake is a source problem with a location and no scratch folder in the message.
+    /// </summary>
+    [Fact]
+    public void CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+
+        // Act
+        var result = CanvasNetSvgExport.Export(scratch.Scope, System.Text.Encoding.UTF8.GetBytes("this is not ( a diagram\n"), ".mmd");
+
+        // Assert
+        Assert.Null(result.Svg);
+        Assert.NotNull(result.Problem);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, result.Problem.Code);
+        Assert.Contains("picture.mmd", result.Problem.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("pm_vec_", result.Problem.Message, StringComparison.Ordinal);
+    }
+}

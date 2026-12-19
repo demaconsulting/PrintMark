@@ -1,6 +1,8 @@
 # Paths and File Access
 
-Every file that PrintMark reads or writes goes through one file scope. This chapter explains where each kind of path
+Every file that PrintMark reads or writes goes through one file scope, with one exception that this chapter describes
+under *File Access Policy*: the private temporary folder that a vector diagram uses, which exists only when the policy
+allows it. This chapter explains where each kind of path
 starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
 tree that you do not fully trust.
 
@@ -112,6 +114,18 @@ Whatever the mode, the tool never overwrites an input. The output file, the log 
 the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
 file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
+
+The one file that the tool makes for itself is a private temporary folder for each diagram (Mermaid, PlantUML, or
+Vega-Lite): PrintMark writes diagrams into the PDF file as vector graphics, and CanvasNet needs the folder to write the
+SVG of a diagram. The folder is made and deleted inside the compile, and CanvasNet is allowed to read nothing outside
+it. Because this is file access that a confined run did not ask for, it happens only with `--file-access follow` (the
+default). With `within`, `block`, or `--allow-root` no folder is made, and diagrams are drawn as pixels, with the note
+`PM0038` that says so. SVG files are read through the rules above, so they are vector graphics in every mode.
+
+A picture can never make PrintMark read a file that you did not name: an SVG that links to an image or uses another
+file, the data file of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded in any mode (also
+not when the file is inside an allowed root), and a diagram that needs such a file is reported as `PM0026`. Put
+everything that a picture shows into the picture itself.
 
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
 are made with the `Scope` that you pass in, see *Library Usage*.

@@ -61,6 +61,15 @@ package.
   with a `PdfFormatException`; `PdfImage.FromPixels` makes an image from decoded RGBA pixels. PrintMark sends a
   refused file to the renderer of the CanvasNet package for the reasons that pixels can cure, and reports a damaged or
   unexpectedly refused file without decoding it.
+- **Vector content** (`PrintMark-Shared-PdfKit-VectorContent`): `PdfContentBuilder` writes the content of a vector
+  drawing: saving and restoring the graphics state, transformations of the coordinate system, paths of lines, curves,
+  rectangles, and circles, filled with either fill rule and/or stroked with a line width, caps, joins, a miter limit,
+  and a dash pattern, clip paths, graphics states with a constant fill and stroke opacity (`PdfExtGState`, shared
+  between equal states), and text objects with an embedded font at a text matrix, all inside the marked content of a
+  structure element or an artifact. The saved document holds the operators that were written, the text extracts again,
+  and the PDF/A-3 checker finds nothing. PrintMark draws diagrams and SVG pictures with it (the `VectorPainter` unit).
+  PdfKit cannot write shadings (gradients), tiling patterns, or soft masks, which is why pictures that use them are
+  drawn as pixels.
 - **Named destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`): `NamedDestinationBuilder.Set` registers a name
   for a position on a page (`PdfDestinationTarget.Position`) in the name tree of the catalog; link annotations and
   outline items lead to a name (`PdfDestinationTarget.Named`), and a reader resolves the name to its page.
@@ -94,7 +103,9 @@ the assembly by `FontLibrary`, or, for the fonts of a theme, from the files that
 file scope. A loaded font is immutable and safe for concurrent use, so one instance serves any number
 of documents. The `PdfRenderer` unit creates one `PdfDocument` per rendering and disposes it when the bytes have been
 produced; the `StructureTagger` unit drives the structure builder of that document; the `Compiler` unit opens the
-finished bytes to run the accessibility checker and the PDF/A checker; the `ImageLibrary` unit loads the pictures. All
+finished bytes to run the accessibility checker and the PDF/A checker; the `ImageLibrary` unit loads the pictures; the
+`VectorPainter` unit writes the vector drawings of figures (the content operators) through the content builder of the
+page, inside the marked content that `PdfRenderer` opens for the figure element. All
 features are verified by direct tests of the package in `test/OtsSoftwareTests` (`LiberationFontsTests.cs` and
 `PdfKitTests.cs`), and in addition by tests of the Rendering units and
 of the system, which read the produced files back with PdfKit (text extraction, logical structure, annotations, page

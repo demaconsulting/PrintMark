@@ -308,6 +308,13 @@ that would be inside the root is not written when the log file is refused. No li
 every machine. This scenario is tested by
 `PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite`.
 
+**PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot**: A document with a Mermaid diagram is compiled with
+no file access option and with `--file-access within --allow-root <folder>`. The default run exits with code 0 with no
+`PM0038` note, and its PDF file has no image object and holds the labels of the diagram as text. The confined run exits
+with code 0, reports one `Info:` line with `PM0038` that names the source, the line, and that the scope confines file
+access, and its PDF file holds the diagram as an image. This scenario is tested by
+`PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot`.
+
 **PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode**: The tool runs with the test
 assembly as a managed startup hook, which makes the standard output fail with an exception that is not an expected
 failure of the tool; standard error has the line `Unexpected error: Injected fault of the system test.` and no `Error:`

@@ -120,6 +120,7 @@ public static class PrintMarkHelp
         ["codeMinSize"] = Format(BlockLayouter.SmallestShrunkSize),
         ["maxRasterPixels"] = Format(ImageLibrary.MaxDecodedPixels),
         ["maxVectorPixels"] = Format(ImageLibrary.MaxVectorPixels),
+        ["maxVectorOperations"] = Format(ImageLibrary.MaxVectorOperations),
         ["maxRoman"] = Format(PageNumbering.MaximumRoman),
         ["maxSignatoryRows"] = Format(ThemeBinder.MaxSignatoryRows),
         ["maxTocPasses"] = Format(LayoutOptions.Default.MaxTocPasses)

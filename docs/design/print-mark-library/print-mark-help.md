@@ -177,9 +177,11 @@ It throws `HelpCatalogException` only when an embedded card is defective, which 
 
 `Tokens` maps each token name to the text of a constant: `yamlMaxChars`, `yamlMaxDepth`, `yamlMaxNodes` (the YAML
 reader), `maxExtendsDepth` (the theme), `nestingDepth` (the Markdown parser), `codeMinSize` (the block layouter),
-`maxRasterPixels` and `maxVectorPixels` (the image library), `maxRoman` (page numbering), `maxSignatoryRows` (the theme
-binder), and `maxTocPasses` (the default of the layout options). Numbers use the invariant culture and no thousands
-separators. The constants that were private are internal now (visibility only); no behavior changed.
+`maxRasterPixels` and `maxVectorPixels` (the image library: the limits of a picture drawn as pixels),
+`maxVectorOperations` (the image library: the most drawing operations of a vector picture, beyond which it is drawn as
+pixels), `maxRoman` (page numbering), `maxSignatoryRows` (the theme binder), and `maxTocPasses` (the default of the
+layout options). Numbers use the invariant culture and no thousands separators. The constants that were private are
+internal now (visibility only); no behavior changed.
 
 ### Error Handling
 

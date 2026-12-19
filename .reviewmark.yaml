@@ -89,6 +89,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatureFieldTests.cs"     # integration tests (signature fields)
       - "src/DemaConsulting.PrintMark/NamespaceDoc.cs"                          # namespace documentation (ApiMark)
@@ -154,6 +155,9 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerThemeTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs"                      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
+      - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 
   # PrintMarkLibrary-MarkdownParser Review (one per unit)
@@ -494,6 +498,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
 
   # PrintMarkLibrary-Layout-FontLibrary Review (one per unit)
   - id: PrintMarkLibrary-Layout-FontLibrary
@@ -552,6 +557,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
+      - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableTestSupport.cs"              # test support
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -584,8 +590,37 @@ reviews:
       - "docs/design/print-mark-library/layout/image-library.md"                      # unit design
       - "docs/verification/print-mark-library/layout/image-library.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Layout/ImageLibrary.cs"                         # unit source
+      - "src/DemaConsulting.PrintMark/Layout/CanvasNetSvgExport.cs"                   # unit source (SVG export)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs"  # unit tests (copies)
+      - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                           # unit tests
+
+  # PrintMarkLibrary-Layout-SvgTranslator Review (one per unit)
+  - id: PrintMarkLibrary-Layout-SvgTranslator
+    title: Review that PrintMarkLibrary Layout SvgTranslator Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/svg-translator.yaml"                # unit requirements
+      - "docs/design/print-mark-library/layout/svg-translator.md"                     # unit design
+      - "docs/verification/print-mark-library/layout/svg-translator.md"               # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.cs"                        # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Values.cs"                 # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Paths.cs"                  # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs"                   # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs"                        # unit source (the drawing)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)
 
   # PrintMarkLibrary-Layout-SignatoryModel Review (one per unit)
   - id: PrintMarkLibrary-Layout-SignatoryModel
@@ -693,7 +728,10 @@ reviews:
       - "docs/design/print-mark-library/rendering.md"                                 # subsystem design
       - "docs/verification/print-mark-library/rendering.md"                           # subsystem verification
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"    # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"       # test support
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
 
   # PrintMarkLibrary-Rendering-PdfRenderer Review (one per unit)
   - id: PrintMarkLibrary-Rendering-PdfRenderer
@@ -712,8 +750,27 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # unit tests (vector figures)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableRenderingTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationRenderingTests.cs"  # unit tests
+
+  # PrintMarkLibrary-Rendering-VectorPainter Review (one per unit)
+  - id: PrintMarkLibrary-Rendering-VectorPainter
+    title: Review that PrintMarkLibrary Rendering VectorPainter Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/rendering.md"
+      - "docs/reqstream/print-mark-library/rendering.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/rendering/vector-painter.yaml"             # unit requirements
+      - "docs/design/print-mark-library/rendering/vector-painter.md"                  # unit design
+      - "docs/verification/print-mark-library/rendering/vector-painter.md"            # unit verification
+      - "src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs"                     # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)
   - id: PrintMarkLibrary-Rendering-StructureTagger

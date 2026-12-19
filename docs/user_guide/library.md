@@ -131,8 +131,10 @@ after `Meta`.
 
 ## Choose What the Library May Touch
 
-The library never reads or writes a file except through the `Scope` that you pass in, and never uses the working
-directory of the process. The scope holds three choices, which govern every file the library touches:
+The library never reads or writes a file except through the `Scope` that you pass in, with one exception that is
+described under *Compile Text in Memory* (the private temporary folder of a diagram that is drawn as vector graphics,
+which it makes only for a scope that does not confine file access), and never uses the working directory of the
+process. The scope holds three choices, which govern every file the library touches through it:
 
 - the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
   `Scope.Trusted(folder)` takes a folder that you name);
@@ -186,8 +188,17 @@ The sources are compiled as one document in the order of the list, and each sour
 that take a stream or return bytes write no file. They read a file only through the scope in `CompileOptions.ImageScope`
 (the pictures that the Markdown names, and the fonts and images that the `Themes` name), so they need no scope for text
 and diagrams: with `ImageScope` left at its default of none they access no file at all, and a figure whose picture is a
-file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are drawn. To read the
-pictures beside your Markdown files, set the option to your scope:
+file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are still drawn, as
+pixels, with the note `PM0038`. A diagram is written as vector graphics (paths and real text) only through a scope that
+does not confine file access, such as `Scope.Trusted`, because CanvasNet needs a private temporary folder to write its
+SVG: the library creates the folder inside the call, lets CanvasNet work only there, and deletes it. With no scope, or
+with a scope that confines file access (the `within` and `block` link modes), the library creates no folder and draws
+the diagram as pixels. An SVG file is a vector graphic through any scope, because it is read through the scope. A
+picture can never make the library read another file: an SVG that links to an image or uses another file, the data file
+of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, with no scope, with a scope that
+confines file access, and with a trusted scope alike (the file is not drawn, and a diagram that needs it is reported as
+`PM0026`). The library gives CanvasNet the bytes of the picture only, so a picture has to draw everything that it shows
+itself. To read the pictures beside your Markdown files, set the option to your scope:
 
 ```csharp
 using System.IO;
@@ -394,7 +405,9 @@ keys, and the diagnostic codes, so look a topic up there instead of guessing: `c
 ## Thread Safety
 
 A `PrintMarkCompiler` and its options are immutable. One instance is safe to use from several threads at once, and every
-compilation works on its own data. A loaded `PrintMarkProject` is immutable as well.
+compilation works on its own data. A loaded `PrintMarkProject` is immutable as well, and one project can be compiled by
+several threads at once: every compilation reads and caches its pictures in its own set, so concurrent compilations give
+the same bytes as one that runs alone, and a picture file that changed between two compilations is read again.
 
 ## API Reference
 

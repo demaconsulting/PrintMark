@@ -821,9 +821,10 @@ reads the PDF file back.
   `PrintMark-Lib-FigureCaptions`): A picture next to the Markdown file is a numbered figure with its caption; a picture
   that is missing is reported with its file and line and replaced by text.
 - `PrintMarkLibrary_Images_RasterAndVectorFigures_AreEmbeddedWithCaptionsAndAlternativeText` (`PrintMark-Lib-Images`,
-  `PrintMark-Lib-FigureCaptions`): A PNG, a JPEG, and an SVG picture, each in a paragraph of its own, are four images
-  of the file with the one that has neither alternative text nor title, three figures with their alternative text and
-  the numbered captions "Figure 1" to "Figure 3", and the fourth picture is decoration without a caption.
+  `PrintMark-Lib-FigureCaptions`): A PNG, a JPEG, an SVG picture, and a picture with neither alternative text nor title,
+  each in a paragraph of its own, give three images in the file (the PNG, the JPEG, and the decorative picture; the SVG
+  is a vector drawing with no image object), three figures with their alternative text and the numbered captions "Figure
+  1" to "Figure 3", and the fourth picture is decoration without a caption.
 - `PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported`
   (`PrintMark-Lib-InlineImages`): A picture inside a sentence is replaced by its alternative text, no image is
   embedded, and one warning names the file and the line.
@@ -835,10 +836,32 @@ reads the PDF file back.
   picture at an `https` address gives one warning with the file and the line, its alternative text is printed, and no
   image is in the file.
 - `PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption` (`PrintMark-Lib-Diagrams`): A Mermaid fence is a
-  figure with its caption and its source is not printed.
+  figure with its caption and its source is not printed (the compile has no file scope, so the diagram is drawn as
+  pixels; see the next scenarios).
 - `PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports` (`PrintMark-Lib-Diagrams`): A Mermaid fence
   whose text is not a diagram gives one warning with the file and the line, its source is printed, and there is no
   figure.
+- `PrintMarkLibrary_VectorPictures_DiagramsAndSvgFile_ArePathsAndTextWithAlternativeText`
+  (`PrintMark-Lib-VectorPictures`): An SVG file and a Mermaid, a PlantUML, and a Vega-Lite diagram, compiled with a
+  trusted file scope, have no image object and no image drawn, paths painted (lines, curves, a dash) and text shown, the
+  labels of every picture in the extracted text, four figure elements with the alternative text (the caption for a
+  diagram), no accessibility finding, and no `PM0038`.
+- `PrintMarkLibrary_VectorPictures_PdfA3StrictProject_ReportsNoFinding` (`PrintMark-Lib-VectorPictures`): The same
+  pictures in a project that asks for PDF/A-3u and is strict compile with no `PM0034` and no `PM0011`, no image object,
+  the PDF/A claim with conformance U, and no accessibility finding.
+- `PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-VectorPictures`): The same
+  document compiled twice, each time through a file scope of its own (so that the private temporary folder of every
+  diagram has another name), gives the same bytes.
+- `PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038` (`PrintMark-Lib-VectorFallback`): A
+  Mermaid fence compiled with no file scope, which must touch no file, is one image, with one `PM0038` of severity
+  information that names the missing scope, a figure with its alternative text, and no accessibility finding.
+- `PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector`
+  (`PrintMark-Lib-VectorFallback`): Through a scope that confines file access, the three diagrams are three images each
+  with one `PM0038` that says that the scope confines file access, and the SVG file is still a vector drawing.
+- `PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail`
+  (`PrintMark-Lib-VectorFallback`): An SVG with a gradient in a strict project is one image, with one `PM0038` of
+  severity information that names the gradient and the line, a figure with its alternative text, and the compile
+  succeeds.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
 - `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`): For

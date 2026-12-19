@@ -14,9 +14,9 @@ PrintMark has three Shared Packages so far:
 
 | Shared Package | Used By | Purpose |
 | --- | --- | --- |
-| PdfKit | PrintMarkLibrary | Writes the tagged PDF output, fonts, navigation, PDF/A-3, and signatures (*pdf-kit.md*) |
+| PdfKit | PrintMarkLibrary | Writes the tagged PDF: fonts, vectors, navigation, PDF/A-3, signatures (*pdf-kit.md*) |
 | FileScope | PrintMarkLibrary, PrintMarkTool | Safe file access with a caller-chosen link policy (*file-scope.md*) |
-| CanvasNet | PrintMarkLibrary | Draws SVG pictures and diagrams, decodes rasters (*canvas-net.md*) |
+| CanvasNet | PrintMarkLibrary | Draws pictures to pixels, writes diagrams as SVG, decodes rasters (*canvas-net.md*) |
 
 ## Consumption Strategy
 

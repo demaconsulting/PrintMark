@@ -42,17 +42,28 @@ internal sealed partial class BlockLayouter
         var style = _theme.Figure;
 
         // The natural size first: the size it is placed at decides how sharp a vector picture is drawn
-        if (!_images.TryGetPicture(figure.Picture, figure.SourceName, null, style, out var natural, out var problem))
+        if (!_images.TryGetPicture(figure.Picture, figure.SourceName, null, style, _fonts, out var natural, out var problem))
         {
             FallBack(figure, frame, parent, problem);
             return;
         }
 
         var (width, height) = FigureSize(figure.Picture, natural, frame, style);
-        if (!_images.TryGetPicture(figure.Picture, figure.SourceName, width, style, out var picture, out problem))
+        if (!_images.TryGetPicture(figure.Picture, figure.SourceName, width, style, _fonts, out var picture, out problem))
         {
             FallBack(figure, frame, parent, problem);
             return;
+        }
+
+        if (picture.FallbackReason is { } fallbackReason)
+        {
+            // A picture that could not be a drawing is complete as pixels: say why, as information only
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Info,
+                DiagnosticCodes.VectorFallback,
+                $"{Describe(figure)} is drawn as pixels, not as vectors: {fallbackReason}.",
+                figure.SourceName,
+                figure.Line));
         }
 
         foreach (var note in picture.Notes)
@@ -87,7 +98,7 @@ internal sealed partial class BlockLayouter
         var gap = captionItems is not null && captionAbove ? _pending : Math.Max(_pending, style.SpaceBefore);
         var x = frame.X + AlignmentOffset(style.Align, frame.Width, width);
         var captionBelow = captionItems is not null && !captionAbove;
-        IRowItem[] items = [new RowImage(x, 0, width, height, picture.Image, figureNode)];
+        IRowItem[] items = [new RowImage(x, 0, width, height, picture.Image, figureNode, picture.Drawing)];
 
         // A caption below the picture: the destination is the picture itself
         _rows.Add(new FlowRow(gap, height, items, captionBelow, 0, 1) { Nav = captionBelow ? captionNav : null });

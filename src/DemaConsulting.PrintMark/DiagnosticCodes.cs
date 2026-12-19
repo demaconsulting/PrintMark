@@ -223,4 +223,13 @@ internal static class DiagnosticCodes
     ///     yet. The message names the path and the reason; the metadata is left unchanged.
     /// </summary>
     public const string MetaOverrideIgnored = "PM0037";
+
+    /// <summary>
+    ///     A diagram or an SVG picture is drawn as pixels, not as vector graphics (Info): the vector drawing cannot show it
+    ///     exactly (a gradient, a pattern, a mask, a filter, an embedded image, a character that the bundled fonts do not
+    ///     have, or more operations than the limit), or the file scope does not allow the export of diagram text (no scope,
+    ///     or a scope that confines file access). The message names the reason; the picture is complete and has the same
+    ///     size and place as a drawing would have.
+    /// </summary>
+    public const string VectorFallback = "PM0038";
 }

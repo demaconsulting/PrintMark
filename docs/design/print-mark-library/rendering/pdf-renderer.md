@@ -4,7 +4,7 @@
 
 The PdfRenderer unit draws a laid-out document into a tagged PDF file. Its source file is `Rendering/PdfRenderer.cs`,
 which also holds the two small types of its interface, `RenderSettings` and `RenderedPdf`. It is the entry point of the
-Rendering subsystem.
+Rendering subsystem; the vector drawings of figures are written by the VectorPainter unit that it calls.
 
 #### Purpose
 
@@ -101,7 +101,11 @@ of its own geometry when it has one and the size of the layout otherwise.
   and the watermark subtype), except lines that carry content, which are drawn like content lines.
 - **Pictures of figures** (`PlacedImage`) are drawn inside the figure element they belong to, with the bounding box of
   the figure set, or as a layout artifact when they have no element (decoration). The alternative text is set by the
-  tagger.
+  tagger. `DrawPicture` draws the picture inside that marked content or artifact: a picture drawn as pixels with
+  `DrawImage` as before, and a vector drawing by `VectorPainter` (see *VectorPainter Design*) as paths and real text,
+  with no image written for it. The tagging, alternative text, and bounding box code is the same for both, so a vector
+  figure has the same structure and the same place in the reading order as a figure of pixels, all its text is in
+  embedded fonts, and the accessibility and PDF/A checks that the compiler runs on the finished file find nothing in it.
 - **Empty table cells** (`PlacedCellAnchor`) draw nothing but enter their element, so that every row of a table has all
   its cells.
 - **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty
@@ -187,6 +191,7 @@ that has an element is accepted and draws nothing. PdfKit exceptions are not cau
 #### Dependencies
 
 - **StructureTagger**: the open structure elements and the link areas.
+- **VectorPainter**: the paths and text of a vector drawing of a figure.
 - **PageLayout** (Layout): the items, structure nodes, label ranges, outline, and page setup that are drawn;
   **FontLibrary** (Layout) for `FontFace`, its kerning, and its pieces.
 - **Theme** (Theming): the `Rgb` color type.

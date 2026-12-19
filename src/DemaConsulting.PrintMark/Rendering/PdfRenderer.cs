@@ -585,7 +585,7 @@ internal sealed class PdfRenderer
         {
             using (content.Artifact(PdfArtifactType.Layout))
             {
-                content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+                DrawPicture(content, picture);
             }
 
             return;
@@ -595,8 +595,26 @@ internal sealed class PdfRenderer
         element.BoundingBox = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
         using (content.Tag(element))
         {
-            content.DrawImage(picture.Image, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
+            DrawPicture(content, picture);
         }
+    }
+
+    /// <summary>
+    ///     Draws the art of a figure inside the marked content or artifact that the caller has opened: the image, or the
+    ///     drawing as paths and text.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="picture">The picture.</param>
+    private void DrawPicture(PdfContentBuilder content, PlacedImage picture)
+    {
+        var bounds = picture.Bounds;
+        if (picture.Drawing is { } drawing)
+        {
+            VectorPainter.Draw(content, drawing, bounds.X, bounds.Y, bounds.Width, bounds.Height, _pageHeight);
+            return;
+        }
+
+        content.DrawImage(picture.Image!, bounds.X, _pageHeight - bounds.Bottom, bounds.Width, bounds.Height);
     }
 
     /// <summary>

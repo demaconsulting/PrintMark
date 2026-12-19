@@ -193,6 +193,36 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
 - `LayoutSubsystem_FigureFlow_MultiLineCaptionBelow_NeverSplitFromPictureAcrossPages` (in
   `Layout/FigureLayoutTests.cs`): for thirty amounts of text before it, a picture and its caption of several lines are
   always on one page.
+- `LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster` (`PrintMark-Layout-VectorPictures`, in
+  `Layout/FigureLayoutTests.cs`): the same 200 by 100 picture, once as an SVG that can be drawn as vectors and once with
+  a gradient (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
+  with exactly the same bounds, no diagnostic for the drawing, and one information `PM0038` that names the gradient for
+  the pixels.
+- `LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth` (`PrintMark-Layout-VectorFallback`, in the same
+  file): an SVG that a vector drawing cannot show (a gradient), placed 3 inches wide, is drawn as pixels at about 300
+  dots per inch of the placed width (900 pixels), at 450 pixels when the figure style says 150 dots per inch, and at 500
+  when its maximum pixel width is 500: the pixel settings apply to the picture that falls back.
+- `PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing` (`PrintMark-Layout-VectorPictures`, in
+  `Layout/FigureVectorRenderingTests.cs`): a document with an SVG file and every kind of diagram is laid out once with
+  vector drawings and once with the diagrams as pixels: the pictures have the same positions and sizes, are on the same
+  pages, and the documents have the same number of pages.
+- `PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038`,
+  `PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038`,
+  `PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector`,
+  `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038`,
+  `PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote`, and
+  `PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced` (`PrintMark-Layout-VectorFallback`, in
+  `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a gradient, an image, a
+  character outside the bundled fonts, or a missing marker, a diagram with no scope or a contained scope, and a diagram
+  whose export is unavailable are each drawn as pixels with exactly one information `PM0038` that names the reason, the
+  source, and the line (and never a warning), that an SVG file stays a vector drawing through a contained scope, that
+  pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still
+  gives a document.
+- `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead` (`PrintMark-Layout-PictureFileAccess`,
+  in `Layout/FigureLayoutTests.cs`): with the image library of a scope that confines file access and of a trusted scope,
+  an SVG picture that links to a real, readable PNG outside the folder of the scope is placed (one image), a Vega-Lite
+  chart whose data file is a real, readable file outside the folder is not placed and is reported as `PM0026`, and the
+  PDF file made from both has no pixel of the color of the PNG and none of the unique text of the data file.
 - `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
   lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
 - `LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine`: a themed footer whose left cell has two

@@ -6,17 +6,21 @@ This document describes the subsystem-level verification strategy for the Render
 
 The subsystem is verified by integration tests in `Rendering/RenderingSubsystemTests.cs` that send documents, built
 directly from the document model, through `Paginator.Paginate` with the built-in theme and then through
-`PdfRenderer.Render`, so that layout and both units of the subsystem work together the way the compiler uses them. Each
-test reads the resulting PDF file back with PdfKit, independently of the code under test: the text and its glyphs (font,
-size, color, and starting point), the logical structure (types, nesting, text, and pages of the elements), the link
-annotations, the rectangles of the page content with the marked content around them, the embedded font programs, the
-metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The helper
-`PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers that only
-the rendering tests need. The subsystem tests that use the page templates of a theme make the theme from a small YAML
-text. Tables, figures, tables of contents, signature fields, links, PDF/A, and attachments have scenarios of their own
-that go through the subsystem (hand-built layouts for the placed items, the compiler for Markdown tables and for a
-project), and the feature tests of those features add further evidence. Nothing is mocked; the subsystem has no
-dependencies beyond the layout types, the theme, the project types, and PdfKit, all of which are used for real.
+`PdfRenderer.Render`, so that layout and the three units of the subsystem work together the way the compiler uses them.
+Each test reads the resulting PDF file back with PdfKit, independently of the code under test: the text and its glyphs
+(font, size, color, and starting point), the logical structure (types, nesting, text, and pages of the elements), the
+link annotations, the rectangles of the page content with the marked content around them, the embedded font programs,
+the metadata, and the findings of the accessibility checker, and compares them with the layout that was rendered. The
+helper `PdfReadback.cs` does the reading for all tests of the library, and `RenderingTestSupport.cs` adds the readers
+that only the rendering tests need. The vector figures are read back one step further in
+`Layout/FigureVectorRenderingTests.cs`: `Rendering/PageContentReadback.cs` interprets the content stream (the
+transforms, the graphics states, and the opacity values in the resources of the page), and `EmbeddedFontReadback` in
+`Layout/FigureTestSupport.cs` reads the glyphs that an embedded font program holds. The subsystem tests that use the
+page templates of a theme make the theme from a small YAML text. Tables, figures, tables of contents, signature fields,
+links, PDF/A, and attachments have scenarios of their own that go through the subsystem (hand-built layouts for the
+placed items, the compiler for Markdown tables and for a project), and the feature tests of those features add further
+evidence. Nothing is mocked; the subsystem has no dependencies beyond the layout types, the theme, the project types,
+and PdfKit, all of which are used for real.
 
 ### Test Environment
 
@@ -147,6 +151,55 @@ decoration text that is in the structure is a failure.
 - `RenderingSubsystem_Render_Figures_HaveAlternativeTextOrAreArtifacts`: a figure element has its alternative text, a
   caption element follows it at the same depth, a picture without an element is drawn as an artifact, and the file has
   no finding.
+- `PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage`,
+  `PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage`,
+  `PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage`, and
+  `PdfRenderer_Render_FigureVector_SvgFile_ShapesDashOpacityAndText` (`PrintMark-Rendering-VectorFigures`, in
+  `Layout/FigureVectorRenderingTests.cs`, which compile Markdown with the public compiler and a trusted scope and read
+  the file back): a Mermaid flowchart, a PlantUML sequence, a Vega-Lite chart, and an SVG file with a rounded dashed
+  rectangle, a translucent circle, curves, an arc, and bold text have paths painted (`m`, `c`, `f`, `S`) and text shown
+  (`BT`, `Tf`, `Tj`), a dash and a graphics state where the picture has them, no image object and no `Do`, and the
+  labels of the picture are in the extracted text.
+- `PdfRenderer_Render_FigureVector_DesignView_MarkersAndLabelBackground_NoFallbackNote` (same file): a picture in the
+  style of the design views of the SysML2 tool (arrowhead and diamond markers, a label with the white background) is a
+  vector drawing with the markers as clipped shapes, the label with its white box before its text, extractable text, an
+  accessible file, and no `PM0038`.
+- `PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts` (same file): the text of a drawing is shown in Liberation
+  faces whose font programs are embedded, and no standard font is named.
+- `PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings` and
+  `PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure` (same file): a described drawing is a figure element
+  with its alternative text, a caption beside it, a bounding box, no untagged letter, and no finding of the
+  accessibility checker; a drawing with neither alternative text nor caption is an artifact with no figure and no
+  caption.
+- `PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement` (same file): the glyphs of
+  the file are read back with their marked-content tag. Every glyph is in an `H1`, `Figure`, `Caption`, `P`, or artifact
+  sequence and none is untagged; the labels of an SVG file and of a Mermaid flowchart (`Hello SVG`, `Start`, `Check`,
+  `Done`, `Retry`, `yes`, `no`) are in `Figure` sequences and in no other, the two `Figure` elements own exactly those
+  glyphs as their text and have no child element, and the alternative text of each is the description of its picture
+  (`Rich picture` and `Flow`), which is not the drawn text: the labels stay extractable text and the alternative text is
+  not a replacement for them.
+- `PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure` (same file): every
+  glyph of a drawing without alternative text and caption is an artifact of the type layout (and these glyphs spell the
+  label, so the text is drawn), no element of the structure holds the label, and no glyph is untagged.
+- `PdfRenderer_Render_FigureVector_SvgFile_OpacityValuesAreThoseOfTheSvgAndDoNotLeak` (same file): the graphics states
+  are resolved from the resources of the page with the interpreter of `Rendering/PageContentReadback.cs`. Of the five
+  paints of an SVG file (the white backing first) only the circle with `fill-opacity` 0.4 has a fill opacity below 1
+  (0.4), only the arc with the color `#e8e8e880` has a stroke opacity below 1 (128 of 255), and all text is opaque.
+- `PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing` (same file): the embedded TrueType
+  program of each font is read back (`EmbeddedFontReadback` in `Layout/FigureTestSupport.cs` reads the glyph location
+  table) and its glyphs with an outline are compared with the glyphs that the pages draw with that font: for a document
+  whose only text is a two-letter label and for one with a label of the whole alphabet, the subset holds every glyph
+  that is drawn (the label, the header, and the footer) and no other, and the subset of the large label has the glyphs
+  of the small one and more.
+- `PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs` (same file): a paragraph
+  and the label of a drawing in one face (with no letter in common) give one embedded font program for the face (one
+  `FontFile2` for each font of the file), and its glyphs are exactly the union of those of the paragraph, the label, the
+  header, and the footer.
+- `PdfRenderer_Render_FigureVector_PdfA_NoFindings` (same file, for PDF/A-3a, PDF/A-3u, and PDF/A-3b): a document with
+  every kind of vector figure and translucent fills and strokes (the test reads them back, so the checker did see
+  transparency) has no `PM0034` and no `PM0011`, no image object, no finding of the PDF/A checker and none of the
+  accessibility checker, and is identified as part 3 with the conformance letter that was asked for next to PDF/UA
+  part 1.
 - `RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks`: a project with a table of contents and a list
   of tables gives two `TOC` elements whose entries are `TOCI` items that each hold a link, and no finding.
 

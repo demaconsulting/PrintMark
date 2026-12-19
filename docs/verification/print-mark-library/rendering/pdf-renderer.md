@@ -10,8 +10,10 @@ the resulting file back with PdfKit through `PdfReadback.cs`. Building the layou
 kind of placed item at a known position. The test of an unknown destination in `Navigation/NavigationRenderingTests.cs`
 and the tests of kerning in `Rendering/PdfRendererKerningTests.cs` call the renderer the same way and are named in the
 scenarios; the tests of figures and tables in `Layout/` compile small documents and read the structure back. The test
-PNG of the figure test comes from `TestImages.cs`. `StructureTagger`, `FontLibrary` (for real font faces), the layout
-types, and PdfKit are documented dependencies and are used for real. Nothing is mocked.
+PNG of the figure test comes from `TestImages.cs`, and the vector drawings of the figure tests are written by hand (a
+path and a text run in a bundled face) or compiled from Markdown (`Layout/FigureVectorRenderingTests.cs`).
+`VectorPainter`, `StructureTagger`, `FontLibrary` (for real font faces), the layout types, and PdfKit are documented
+dependencies and are used for real. Nothing is mocked.
 
 #### Test Environment
 
@@ -27,7 +29,8 @@ well-formed or that loses a valid character, a file that differs between two run
 size or label, a missing or wrong bookmark or destination, a missing or wrong PDF/A claim, a PDF/A claim together with
 empty signature fields, an attachment that is missing or altered or without its description, date, or checksum, an
 opacity, rotation, clip, or order of a layer that is wrong, a signature field at the wrong place or outside the
-structure, decoration or watermark text in the structure, a picture without its element or alternative text, a drawn
+structure, decoration or watermark text in the structure, a picture without its element or alternative text, a vector
+drawing that is written as an image or that is outside its figure element, a drawn
 word that is not as wide as it was measured, a glyph of a spaced run that is not the spacing times the number of glyphs
 before it from where it stands without spacing, a plain run, line, or file that is moved by the spacing of another run,
 extracted text of a spaced run that differs from the text written, or a finding of the accessibility checker is a
@@ -112,6 +115,26 @@ failure.
   is drawn before the first text operator, and the text of a layer in front after the text of the body.
 - `PdfRenderer_Render_FigureImages_AreTaggedWithAlternativeTextOrDrawnAsArtifacts`: a picture with a figure element has
   the alternative text, one without is drawn as well, both are drawn, and the file has no finding.
+- `PdfRenderer_Render_FigureDrawings_AreTaggedWithAlternativeTextOrDrawnAsArtifacts`
+  (`PrintMark-PdfRenderer-FigureDrawings`, in `Layout/FigureVectorRenderingTests.cs`): a placed vector drawing of a path
+  and a text run, built by hand, with a figure element is inside that figure with its alternative text and the bounding
+  box of its area, a drawing without an element is drawn as an artifact, neither writes an image object or a `Do`
+  operator, and the file has no finding.
+- `PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings`,
+  `PdfRenderer_Render_FigureVector_Tagged_EveryDiagramGlyphIsMarkedContentOfItsFigureElement`,
+  `PdfRenderer_Render_FigureVector_Decorative_ArtifactNoFigure`,
+  `PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure`, and
+  `PdfRenderer_Render_FigureVector_Text_UsesOnlyEmbeddedFonts` (same file, compiled from Markdown): the figure with its
+  alternative text and caption, every glyph of the drawing in the marked content of its figure element (or an artifact
+  of the layout type for a decoration) and none untagged, the decoration as an artifact with no figure, and the text of
+  a drawing in embedded fonts only.
+- `PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing` and
+  `PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs` (same file): the glyphs
+  of the embedded font program, read back from its glyph location table, are exactly the glyphs that the pages draw with
+  that font, for the text of a drawing alone and for a drawing mixed with ordinary text (one program for the face).
+- `PdfRenderer_Render_FigureVector_PdfA_NoFindings` (same file, for PDF/A-3a, 3u, and 3b): a document with vector
+  figures and translucent fills and strokes is free of findings of the PDF/A and the accessibility checkers and carries
+  the identification of the level.
 - `PdfRenderer_Render_EmptyTableCell_IsPartOfTheStructure`: an empty cell is a `TD` element beside the cell with text.
 - `PdfRenderer_Render_FigureStructure_FigureWithAltAndCaptionSibling`,
   `PdfRenderer_Render_FigureStructure_DecorativeImage_ArtifactNoFigure`, and

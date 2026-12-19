@@ -8,6 +8,92 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Tests.Layout;
 
 /// <summary>
+///     The kind of file scope that the image library of a <see cref="FigureWorkspace"/> has.
+/// </summary>
+internal enum WorkspaceScope
+{
+    /// <summary>
+    ///     A trusted scope over the scratch folder: nothing is confined, and diagrams are exported as vectors.
+    /// </summary>
+    Trusted,
+
+    /// <summary>
+    ///     A scope that confines file access to the scratch folder (link mode within).
+    /// </summary>
+    Contained,
+
+    /// <summary>
+    ///     No scope: the library reads no file.
+    /// </summary>
+    None
+}
+
+/// <summary>
+///     Reads the glyphs that an embedded TrueType font subset really holds, so that a test can compare them with the glyphs
+///     that the pages draw.
+/// </summary>
+internal static class EmbeddedFontReadback
+{
+    /// <summary>
+    ///     Gets the glyph numbers that an embedded font program has an outline for (the glyph <c>.notdef</c> and the glyphs
+    ///     without outline, such as the space, are not in the set).
+    /// </summary>
+    /// <param name="program">The font program, as the bytes of a TrueType file.</param>
+    /// <returns>The numbers of the glyphs that have an outline.</returns>
+    public static IReadOnlySet<int> GlyphsWithOutline(byte[] program)
+    {
+        ArgumentNullException.ThrowIfNull(program);
+        var tables = new Dictionary<string, (int Offset, int Length)>(StringComparer.Ordinal);
+        var tableCount = U16(program, 4);
+        for (var i = 0; i < tableCount; i++)
+        {
+            var entry = 12 + (16 * i);
+            tables[System.Text.Encoding.ASCII.GetString(program, entry, 4)] = ((int)U32(program, entry + 8), (int)U32(program, entry + 12));
+        }
+
+        var glyphCount = U16(program, tables["maxp"].Offset + 4);
+        var longOffsets = U16(program, tables["head"].Offset + 50) == 1;
+        var loca = tables["loca"].Offset;
+        long Location(int glyph) => longOffsets ? U32(program, loca + (4 * glyph)) : 2L * U16(program, loca + (2 * glyph));
+
+        var glyphs = new HashSet<int>();
+        for (var glyph = 1; glyph < glyphCount; glyph++)
+        {
+            // A glyph that the subset dropped has an empty range in the location table
+            if (Location(glyph + 1) > Location(glyph))
+            {
+                glyphs.Add(glyph);
+            }
+        }
+
+        return glyphs;
+    }
+
+    /// <summary>
+    ///     Reads the glyphs that the pages of a file draw and the glyphs that each embedded font holds, by font.
+    /// </summary>
+    /// <param name="pdf">The file.</param>
+    /// <returns>For each font (by its name with the subset tag) the glyph numbers drawn with a visible character and the glyph numbers with an outline in the embedded program.</returns>
+    public static IReadOnlyDictionary<string, (IReadOnlySet<int> Drawn, IReadOnlySet<int> Embedded)> ByFont(PdfReadback pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        var result = new Dictionary<string, (IReadOnlySet<int>, IReadOnlySet<int>)>(StringComparer.Ordinal);
+        foreach (var group in Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Letters).GroupBy(letter => letter.FontName, StringComparer.Ordinal))
+        {
+            var drawn = group.Where(letter => !string.IsNullOrWhiteSpace(letter.Text)).Select(letter => letter.GlyphId ?? -1).ToHashSet();
+            var program = group.First().Font.Program!.GetData(pdf.Document);
+            result[group.Key] = (drawn, GlyphsWithOutline(program));
+        }
+
+        return result;
+    }
+
+    private static int U16(byte[] data, int offset) => (data[offset] << 8) | data[offset + 1];
+
+    private static long U32(byte[] data, int offset) => ((long)U16(data, offset) << 16) | (uint)U16(data, offset + 2);
+}
+
+/// <summary>
 ///     A scratch folder with image files, and the ways to lay out and render Markdown that refers to them: shared by the
 ///     figure tests so that each test shows only the Markdown and what it expects.
 /// </summary>
@@ -23,15 +109,62 @@ internal sealed class FigureWorkspace : IDisposable
     /// </summary>
     public const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
-    private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
+    /// <summary>
+    ///     An SVG picture that cannot be drawn as vectors (a gradient), so that it is drawn as pixels.
+    /// </summary>
+    public const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class.
+    ///     A small picture in the style of the design views that sysml2tools renders: two nodes (a plain and a rounded
+    ///     rectangle with centered, middle-aligned text), a dependency line between them with a filled arrowhead marker and a
+    ///     label with a flat white background filter on top of the line, and a line with a hollow diamond marker. It is drawn
+    ///     as vectors with markers and the label filter.
+    /// </summary>
+    public const string DesignViewSvg =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300.00\" height=\"160.00\" viewBox=\"0 0 300.00 160.00\">"
+        + "<defs>"
+        + "<marker id=\"line-end-filled-arrow\" markerWidth=\"10.165175\" markerHeight=\"7\" refX=\"10.165175\" refY=\"3.5\" orient=\"auto\"><polygon points=\"0 0, 10 3.5, 0 7\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-linejoin=\"bevel\"/></marker>"
+        + "<marker id=\"line-end-hollow-diamond\" markerWidth=\"14\" markerHeight=\"8\" refX=\"13.27735\" refY=\"4\" orient=\"auto\"><polygon points=\"1 4, 7 0, 13 4, 7 8\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-linejoin=\"bevel\"/></marker>"
+        + "<filter id=\"label-bg\" x=\"-0.05\" y=\"-0.05\" width=\"1.1\" height=\"1.1\"><feFlood flood-color=\"#FFFFFF\"/><feComposite in=\"SourceGraphic\" operator=\"over\"/></filter>"
+        + "</defs>"
+        + "<rect x=\"20.00\" y=\"20.00\" width=\"120.00\" height=\"40.00\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\"/>"
+        + "<text x=\"80.00\" y=\"40.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"14.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\">Left node</text>"
+        + "<rect x=\"160.00\" y=\"100.00\" width=\"120.00\" height=\"40.00\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"1.00\" rx=\"8.00\" ry=\"8.00\"/>"
+        + "<text x=\"220.00\" y=\"120.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"14.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\">Right node</text>"
+        + "<path d=\"M 80.00 60.00 L 80.00 120.00 L 160.00 120.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" stroke-dasharray=\"4 3\" marker-end=\"url(#line-end-filled-arrow)\"/>"
+        + "<text x=\"80.00\" y=\"90.00\" font-family=\"Noto Sans, sans-serif\" font-size=\"12.00\" fill=\"#000000\" text-anchor=\"middle\" dominant-baseline=\"middle\" filter=\"url(#label-bg)\">\u00AB" + "depend\u00BB</text>"
+        + "<path d=\"M 140.00 40.00 L 220.00 40.00 L 220.00 100.00\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1.00\" marker-end=\"url(#line-end-hollow-diamond)\"/>"
+        + "</svg>";
+
+    private readonly ScratchDirectory _scratch = ScratchDirectory.Create("printmark_test_");
+
+    private readonly Scope? _contained;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class with a trusted scope over the scratch folder.
     /// </summary>
     /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
     public FigureWorkspace(params string[] resourceFolders)
+        : this(WorkspaceScope.Trusted, resourceFolders)
     {
-        Library = new ImageLibrary(_scratch.Scope, resourceFolders);
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FigureWorkspace"/> class with the kind of file scope that the image
+    ///     library has.
+    /// </summary>
+    /// <param name="kind">The kind of scope of the image library.</param>
+    /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
+    public FigureWorkspace(WorkspaceScope kind, params string[] resourceFolders)
+    {
+        if (kind == WorkspaceScope.Contained)
+        {
+            _contained = Scope.Contained(_scratch.Path, [_scratch.Path], LinkMode.Within);
+        }
+
+        Library = kind == WorkspaceScope.None
+            ? ImageLibrary.None
+            : new ImageLibrary(_contained ?? _scratch.Scope, resourceFolders);
     }
 
     /// <summary>
@@ -40,7 +173,8 @@ internal sealed class FigureWorkspace : IDisposable
     public ImageLibrary Library { get; }
 
     /// <summary>
-    ///     Gets the scope over the scratch folder.
+    ///     Gets the scope over the scratch folder: a trusted scope (<c>IsContained</c> is false), the kind the command-line tool
+    ///     uses by default, so diagrams are drawn as vectors through it.
     /// </summary>
     public Scope Scope => _scratch.Scope;
 
@@ -66,7 +200,11 @@ internal sealed class FigureWorkspace : IDisposable
     public string PathOf(string path) => _scratch.PathOf(path);
 
     /// <inheritdoc/>
-    public void Dispose() => _scratch.Dispose();
+    public void Dispose()
+    {
+        _contained?.Dispose();
+        _scratch.Dispose();
+    }
 
     /// <summary>
     ///     Parses Markdown text as the source <see cref="Source"/>.

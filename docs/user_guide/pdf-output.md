@@ -16,7 +16,9 @@ title in the title bar of a PDF reader.
 Heading levels in the tags never skip a level and always start at level 1, whatever the Markdown does: a document that
 starts with `##`, or goes from `#` to `###`, still gets a valid heading structure, while the visual size of each
 heading follows the level written in the source. A picture that has alternative text or a caption is a figure with that
-text; a picture that has neither is decoration. The text colors of the built-in theme keep a contrast of at least 4.5 to
+text; a picture that has neither is decoration. A diagram or an SVG picture that is written as vector graphics is inside
+its figure, and its text is real text in the embedded fonts, so a reader can select and search the labels (see *Writing
+Markdown*). The text colors of the built-in theme keep a contrast of at least 4.5 to
 1 against the white paper, and a theme of your own should do the same.
 
 After writing a file, the compiler runs the PDF/UA checker of DemaConsulting.PdfKit over it and reports each finding as
@@ -74,6 +76,10 @@ question mark (`PM0008`), see *Writing Markdown*.
 The Liberation Fonts are licensed under the SIL Open Font License, Version 1.1. Their license text, the author list, and
 a note on their provenance are in the `licenses/thirdparty` folder of both NuGet packages. PrintMark itself is licensed
 under the MIT License.
+
+The text of a diagram or an SVG picture that is written as vector graphics uses the same bundled fonts and is embedded
+in the same way. A picture with a character that these fonts do not have is drawn as pixels instead, with the note
+`PM0038`, so that no empty glyph is ever written.
 
 ## Reproducible Output
 
