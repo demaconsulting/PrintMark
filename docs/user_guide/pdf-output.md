@@ -23,8 +23,10 @@ Markdown*). The text colors of the built-in theme keep a contrast of at least 4.
 
 After writing a file, the compiler runs the PDF/UA checker of DemaConsulting.PdfKit over it and reports each finding as
 a warning with the code `PM0011`. The checker is not a full PDF/UA validator, so a clean result means that the checks it
-makes pass, and not that the file is certified as conforming to PDF/UA. The language that screen readers use is the
-`language` of the metadata, `en-US` by default.
+makes pass, and not that the file is certified as conforming to PDF/UA. The build of PrintMark itself validates its
+sample documents and its own documents against PDF/UA-1 with the independent validator veraPDF, which covers those
+documents and does not certify yours. The language that screen readers use is the `language` of the metadata, `en-US`
+by default.
 
 ## PDF/A-3
 
@@ -47,7 +49,9 @@ structure, and records the creation and modification date. Part 3 of the standar
 `attachments` embeds, so a PDF/A-3 file can carry its Markdown sources. After writing the file, the compiler asks the
 PDF/A checker of DemaConsulting.PdfKit about it and reports each finding as a warning (`PM0034`), or as an error with
 `--strict` or in a strict project, in which case no file is written. The checker finds common problems but is not a full
-validator.
+validator. The build of PrintMark itself compiles its sample documents at each level, and its own documents as
+PDF/A-3u, and validates them against the PDF/A-3 profile with the independent validator veraPDF; that covers those
+documents and does not certify yours.
 
 PDF/A needs a date that is part of the file. PrintMark takes it from the `SOURCE_DATE_EPOCH` environment variable of the
 tool, or from the `date` metadata, for example `date: 2026-11-30`. When neither is given, 1970-01-01 is recorded so that

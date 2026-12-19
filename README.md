@@ -50,9 +50,10 @@ PrintMark provides:
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded Liberation fonts, so the output does not depend on
-  installed fonts
+  installed fonts; the sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
-  sources, and `attachments: {project-files: true}` in the project embeds the project and theme files
+  sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
+  documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use

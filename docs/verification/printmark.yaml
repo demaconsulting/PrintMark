@@ -76,6 +76,7 @@ parts:
       - ots/tools/sonarscanner.md
       - ots/tools/sysml2tools.md
       - ots/tools/textlint.md
+      - ots/tools/verapdf.md
       - ots/tools/versionmark.md
       - ots/tools/xunit.md
       - ots/tools/yamllint.md

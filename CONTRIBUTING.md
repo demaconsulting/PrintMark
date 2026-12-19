@@ -178,6 +178,35 @@ dotnet test --configuration Release
 pwsh ./build.ps1 -Changed
 ```
 
+### Validating PDF/A and PDF/UA Output
+
+The build validates the PDF/A-3 and PDF/UA-1 output of the sample documents and of the documents of the project with
+the independent validator [veraPDF][verapdf], which runs as a Docker image that is pinned by version and digest in
+`.github/verapdf/Dockerfile`. To run the same validation on your machine, install Docker or Podman and PowerShell 7,
+then build the image and validate a compiled sample (the CI jobs and the VersionMark capture of the veraPDF version use
+Docker; add `-Engine podman` to the helper commands to use Podman locally, and run
+`podman run --rm printmark-verapdf --version` to show the version of a local image):
+
+```bash
+# Build the pinned veraPDF image (tagged printmark-verapdf)
+pwsh .github/verapdf/validate.ps1 -Prepare
+
+# Compile a sample as PDF/A-3u, then validate it against PDF/A-3u and PDF/UA-1
+dotnet run --project src/DemaConsulting.PrintMark.Tool --configuration Release -- \
+  --project samples/formal-report/printmark.yaml --pdfa a3u --output artifacts/pdfa-local/formal-report.pdf
+pwsh .github/verapdf/validate.ps1 -Flavor 3u -Path artifacts/pdfa-local/formal-report.pdf \
+  -ReportDir artifacts/verapdf/local
+pwsh .github/verapdf/validate.ps1 -Flavor ua1 -Path artifacts/pdfa-local/formal-report.pdf \
+  -ReportDir artifacts/verapdf/local
+```
+
+The helper writes an XML report for each file and profile, and a readable summary that lists the failed rules, to the
+report folder. It fails when a file is not compliant, and when a report is malformed or contradictory. The
+`pdfa-validation` and `validate-documents` jobs of
+`.github/workflows/build.yaml` run it; a new sample needs an entry in the level table of the workflow and a new count in
+the `verapdf` tests of `.fileassert.yaml`, and a new or removed project document needs an update of the list of
+document names in the `validate-documents` job and of the counts in `.fileassert.yaml`.
+
 ## Documentation
 
 ### Markdown Guidelines
@@ -370,3 +399,4 @@ Thank you for contributing to PrintMark!
 [discussions]: https://github.com/demaconsulting/PrintMark/discussions
 [issues]: https://github.com/demaconsulting/PrintMark/issues
 [security]: https://github.com/demaconsulting/PrintMark/blob/main/SECURITY.md
+[verapdf]: https://verapdf.org

@@ -18,6 +18,7 @@ package OtsTools {
         part sonarScanner : SonarScanner;
         part sysml2Tools : SysML2Tools;
         part textLint : TextLint;
+        part veraPdf : VeraPdf;
         part versionMark : VersionMark;
         part xunit : xUnit;
         part yamlLint : YamlLint;
@@ -140,6 +141,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/textlint.md");
             verificationFiles = ("docs/verification/ots/tools/textlint.md");
             requirementFiles = ("docs/reqstream/ots/tools/textlint.yaml");
+        }
+    }
+
+    part def VeraPdf {
+        doc /* OTS tool: veraPDF, the PDF/A and PDF/UA validator, run as a pinned Docker image in CI. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/verapdf.md");
+            verificationFiles = ("docs/verification/ots/tools/verapdf.md");
+            requirementFiles = ("docs/reqstream/ots/tools/verapdf.yaml");
         }
     }
 
