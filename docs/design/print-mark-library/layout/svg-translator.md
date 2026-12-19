@@ -1,0 +1,247 @@
+### SvgTranslator
+
+The SvgTranslator unit turns the text of an SVG picture into a drawing of paths and real text that the PDF file can hold
+as vector graphics, or says why it cannot. Its source files are `Layout/SvgTranslator.cs` and its parts
+`SvgTranslator.Values.cs`, `SvgTranslator.Paths.cs`, `SvgTranslator.Text.cs`, `SvgTranslator.Markers.cs`, and
+`SvgTranslator.Filters.cs`; the drawing it builds is described in `Layout/VectorDrawing.cs`. The unit was added with the
+vector figures; the investigation and the decisions that led to it are recorded in this document, in *Investigation and
+Decisions*.
+
+#### Purpose
+
+A diagram or an SVG picture is a drawing: lines, curves, filled shapes, and labels. Written into the PDF file as pixels
+it is blurred when it is enlarged, prints at the resolution of its pixels, makes the file large, and loses its labels as
+text. The unit translates an SVG into the display list `VectorDrawing` (paths, text runs, and clips, with every
+transform applied), which `VectorPainter` of the Rendering subsystem writes as the paths and text of the page. It is the
+only code that reads SVG, and it knows nothing about PDF, CanvasNet, or files: it reads a string and returns a drawing
+or a reason.
+
+The rule that governs the unit is *translate or fall back*: what the unit cannot draw exactly it does not draw at all.
+It returns no drawing and a reason, and the caller (`ImageLibrary`) draws the whole picture as pixels instead and
+reports the reason. A picture is never drawn in part, with a feature replaced by a guess, or wrongly.
+
+#### Investigation and Decisions
+
+This part records what was found before the unit was designed, the options that were considered, and why this one was
+chosen. The facts about CanvasNet and PdfKit are those of the versions that the repository pins when the change was
+made; the integration documents of the two packages (see *CanvasNet Integration Design* and *PdfKit Integration Design*)
+say what PrintMark relies on.
+
+##### How pictures were drawn before
+
+Every picture that was not a PNG or a JPEG that PdfKit embeds as it is went through CanvasNet into pixels: the library
+asked `CanvasNetViewer.Render` for a surface at the width that fits the placed size and the dots per inch of the figure
+style, copied the rows to RGBA, and embedded them with `PdfImage.FromPixels`. This included every SVG file and every
+Mermaid, PlantUML, and Vega-Lite diagram: PrintMark never drew an SVG as vector graphics. Layout used the pixel size of
+the picture (0.75 points per pixel) as the natural size, drew the picture again at the placed width when that differed
+from the natural drawing, and the renderer wrote one image object inside the figure element.
+
+##### What CanvasNet and PdfKit offer
+
+- **No vector bridge.** CanvasNet has no operation that gives a diagram as a vector scene or display list, and no writer
+  of PDF content: its PDF package only reads and rasterizes PDF files. PdfKit writes content operators and has no
+  knowledge of SVG. Something in PrintMark therefore has to turn SVG text into PdfKit operations.
+- **SVG output exists but is mostly not public.** CanvasNet writes SVG for the three diagram kinds, for MathML, and for
+  an SVG source, but the methods that return the SVG text and the typed SVG model are internal to the package. The only
+  public way to get the SVG text is the file-based operation of its viewer (`ImageRenderer.Execute`, with an output file
+  of the `.svg` kind): it reads the source from a path and writes the SVG to a path. There is no overload that takes a
+  stream or bytes and none that returns the text. An upstream request for a public in-memory operation (CanvasNet issue
+  184) is open; when it is delivered, `CanvasNetSvgExport` is the one place that changes.
+- **The SVG that CanvasNet writes is a small, regular subset.** A census of diagrams of all Mermaid, PlantUML, and
+  Vega-Lite kinds shows the elements `svg`, `g`, `path`, `rect`, `line`, `circle`, `text`, and `title`; colors, strokes,
+  dashes, caps, font attributes, text anchors, and `translate` and `matrix` transforms; and the fonts of the Liberation
+  families. There are no gradients, patterns, clip paths, filters, masks, images, or style sheets. That makes an exact
+  translation small. Hand-written SVG is wider (the design views of the SysML2 tool use markers and one filter), so the
+  unit also reads the common shapes, all path commands, text with `tspan`, markers, and the one filter of those views.
+- **PdfKit can write what the translation needs**: save and restore of the graphics state, transforms, line width, caps,
+  joins, miter limit and dashes, fill and stroke colors, graphics states with opacity, paths of lines and curves,
+  filling with both rules, stroking, clipping, text objects with an embedded font and a text matrix, marked content for
+  tagging, and artifacts. It cannot write shadings, tiling patterns, or soft masks, so gradients, patterns, and masks
+  stay pixels (this is one of the upstream requests).
+
+##### Problem A: how SVG text becomes PDF content
+
+- **A1**: PrintMark translates the SVG into an internal display list that the renderer replays as PDF operators. Chosen:
+  Fits the architecture (layout knows no PDF, the renderer owns PDF and tagging), is deterministic, needs no new
+  dependency, and is testable from SVG strings without CanvasNet.
+- **A2**: Make CanvasNet render a PDF page and import it as a form. Rejected: CanvasNet cannot write PDF; a second PDF
+  writer would be needed.
+- **A3**: Attach the SVG to the PDF file. Rejected: An attachment is not page content, so it is not seen, tagged, or
+  part of PDF/UA and PDF/A content.
+- **A4**: Draw the text as outlines instead of text. Rejected: Outlines are not selectable or searchable, can only come
+  from fonts that PrintMark does not bundle (CanvasNet reads installed fonts, which would make the output depend on the
+  machine), and every run would need an alternative text. Real text in the embedded subsets of the bundled fonts is
+  better for accessibility, size, and reproducibility.
+
+##### Problem B: how to get the SVG text of a diagram
+
+- **B1**: Use the public file-based operation of CanvasNet in a private scratch folder (FileScope's `ScratchDirectory`),
+  confined to that folder, behind one internal seam (`CanvasNetSvgExport`). Chosen, as the interim route: Uses only
+  advertised, public features; the seam is replaced in one place when an in-memory operation exists. Costs about half a
+  second per distinct diagram (the result is kept for the compile).
+- **B2**: Call the internal methods of CanvasNet by reflection. Rejected: Fast and file free, but it breaks the rule
+  that shared packages are used by their advertised features and not their internals, breaks with the next prerelease,
+  fails under trimming, and is a review and security risk.
+- **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case; the interim
+  route plus an upstream request is cheaper than a second change later.
+- **B4**: Use the scratch folder in every compile, whatever the scope. Rejected: Silently breaks the documented promises
+  that a compile with no file scope touches no file and that a scope that confines file access confines the library.
+
+The consequence of B1 is the *trusted-scope guard*: the scratch folder is a file access that the library makes for
+itself, so it is used only when the file scope of the compile does not confine file access (`Scope.IsContained` is
+false, the default of the command-line tool). With no scope, or with a contained scope, a diagram is drawn as pixels
+exactly as before and reported by the information `PM0038`; an SVG *file* does not need the scratch folder at all,
+because its bytes are read through the scope and translated in memory, so it is a vector drawing with any scope. If the
+scratch folder cannot be created or written, the diagram falls back to pixels with the same information and is never an
+error.
+
+##### Text strategy
+
+Each `text` or `tspan` run becomes one `VectorText`: real text, never outlines. The face is chosen from the first
+recognized family of the `font-family` chain (sans-serif names, including the names of the sans families that CanvasNet
+writes, give Liberation Sans; serif names give Liberation Serif; monospace names give Liberation Mono; an unknown chain
+gives Liberation Sans, as CanvasNet itself falls back), bold from a weight of 600 or more, and italic from the style
+`italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
+PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A run is positioned by
+its start point and its text anchor, using the width that the face measures without kerning (the same metrics as the
+Liberation fonts that CanvasNet measures with), and is never kerned or spaced. The `dominant-baseline` of a run is
+honored with the ascent and descent of the face, which CanvasNet's own pixel drawing leaves out (so the text of a vector
+picture can sit a little lower than in the pixels of the same picture, at the place the author intended). If any run has
+a character that the face cannot show, the whole picture falls back to pixels and the reason names the first character
+(`U+XXXX`); this is what happens to a MathML equation and to Chinese, Japanese, or Korean labels, so no alternative text
+for a run is ever needed.
+
+##### Fallbacks
+
+The translator returns a reason and no drawing for: gradients, patterns, masks, clip paths, any filter other than the
+label background, images, `use`, nested `svg`, style sheets (the `style` element or a reference to a style sheet; the
+`style` attribute is read), `foreignObject`, `textPath`, letter and word spacing, text length adjustment, the writing
+mode, text decoration, group opacity over several children, opacity that cannot equal the SVG result, an alignment of
+the `viewBox` other than the default, a marker used in a way that cannot be drawn exactly, a character outside the
+bundled faces, and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and is
+reported by `PM0038`.
+
+##### No option to force pixels
+
+There is no theme key or option that turns the vector drawing off. Every case where a vector drawing would be wrong or
+impossible is detected and falls back by itself, so no quality case needs an override. An author who wants pixels has
+them: a PNG or a JPEG is embedded as it is. `dpi` and `max-pixel-width` stay meaningful for the pictures that fall back.
+A policy of the environment (no scope, a contained scope) belongs to the host, which already expresses it by the scope
+it passes, and a second switch would only duplicate it and let the same input give different output. If a defect of real
+viewers or printers with vector figures is reported, the natural place for an option is the figure style.
+
+##### Determinism, PDF/UA, and PDF/A
+
+- **Determinism.** The translation reads no clock, no random value, and no machine font; operations keep the order of
+  the picture; coordinates are computed with `double` in a fixed order; the numbers are written by PdfKit with invariant
+  formatting; and the name of the scratch folder never enters the output (error messages have it replaced by the logical
+  name `picture.mmd`). The same SVG gives equal drawings, and the same document gives the same bytes.
+- **PDF/UA.** The drawing is written inside the marked content of the figure element, with the alternative text and the
+  bounding box, or as a layout artifact for a decorative picture; the structure logic of the renderer is unchanged, and
+  all text is in embedded fonts. The accessibility check of PdfKit runs on every compile and is empty for vector
+  figures.
+- **PDF/A-3.** All fonts are embedded, no external reference is written, and no image object is written for a vector
+  picture; transparency uses graphics states with the constant opacity that PDF/A-2 and later allow. The PDF/A check
+  runs on every compile and finds nothing for vector figures.
+
+#### Data Model
+
+- **`VectorDrawing`** (`Width`, `Height`, `Ops`): the drawing, in the units of the natural size of the picture in pixels
+  (y grows downward), white where nothing is drawn. It holds no PDF, CanvasNet, or file type.
+- **Operations** (`IVectorOp`): `VectorPath` (segments `MoveTo`, `LineTo`, `CurveTo`, and `Close` with their coordinates
+  after every transform, an optional fill with the fill rule and opacity, and an optional stroke with width, cap, join,
+  miter limit, dash pattern, phase, and opacity), `VectorText` (the text, the `FontFace`, the size, the six elements of
+  the matrix that places the run, the color, and the opacity), and `VectorClipStart` with `VectorClipEnd` (a clip path
+  that limits what is drawn until its end, nested like brackets; used for the box of a marker).
+- **`SvgTranslator`** is a sealed class whose instance lives for one call. Its state is the fonts, the operations so
+  far, the markers and filters that the SVG defines (found before anything is drawn, because a reference may come before
+  its definition), the templates that were read from them (a marker is read once and placed as often as it is used), the
+  marker depth, and the budget of operations that is left. `Style` is an immutable record of the inherited properties
+  (fill, stroke, line settings, font, anchor, baseline, white-space mode, visibility, and the three marker properties).
+- **Constants**: the operation limit (`DefaultMaxOperations`, 200,000, which the image library uses and the help card
+  names as `maxVectorOperations`), the longest SVG text (32 million characters), the deepest nesting (64), the most
+  attributes of an element (128), the most markers and filters (256), and the largest coordinate (10 million units).
+- **Supported subset.** Elements: `svg`, `g`, `defs`, `title`, `desc`, `rect` (with `rx` and `ry`), `circle`, `ellipse`,
+  `line`, `polyline`, `polygon`, `path` (all commands in absolute and relative form, arcs converted to curves), `text`,
+  `tspan`, `marker`, and the one filter. Properties: `transform` (translate, scale, rotate also about a point, skew, and
+  matrix), `viewBox` with the default alignment, fill and stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and `rgba()`,
+  named colors, `none`), `fill-opacity`, `stroke-opacity`, `opacity` where it equals the SVG result, `fill-rule`, stroke
+  width, caps, joins, miter limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`,
+  `xml:space`, the `style` attribute, and the marker properties. Elements of other namespaces are skipped.
+- **Label background.** A text element with a filter of exactly one flat flood combined over the source (a box of a
+  color, with its own opacity, behind the text) is drawn as a filled box before the text. The box is the character cell
+  of the text (the advance of its runs by the ascent and descent of the face), which is what the SVG definition and
+  browsers use; CanvasNet's pixel drawing uses the ink of the letters instead, so the box can be taller than in the
+  pixels.
+- **Markers.** `marker-start`, `marker-mid`, and `marker-end` of a line, path, polyline, or polygon, with `orient`
+  (auto, auto-start-reverse, or an angle), `markerUnits`, `markerWidth` and `markerHeight`, a `viewBox` with the default
+  alignment, `refX` and `refY`, and `overflow`; the marker is placed by one matrix and cut off at its box with a clip
+  unless it overflows.
+
+#### Key Methods
+
+##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason)
+
+Precondition: the arguments are not null (`ArgumentNullException`); the natural size comes from the pixel drawing of the
+same picture. Steps: (1) refuse a missing size and a text longer than the limit; (2) when the text mentions a marker or
+a filter, collect their definitions first; (3) read the XML with a streaming `XmlReader` with DTD processing prohibited,
+no resolver, and a character limit, refusing a style sheet reference before the root; (4) check that the root is an SVG
+element, and compute the root matrix from its size and `viewBox` into the natural size (the default alignment: centered,
+the whole picture visible); (5) walk the elements, computing the inherited style, the transform, and the operations, and
+counting every shape, path segment, arc (by the curves it becomes), and text run against the budget; (6) return the
+drawing. Postcondition: `true` with a drawing whose size is the natural size, or `false` with a reason and no drawing.
+The method never throws for the content of the SVG.
+
+##### Paths, shapes, and transforms (`SvgTranslator.Paths.cs`, `SvgTranslator.Values.cs`)
+
+Shapes become closed paths (a rectangle with rounded corners and a circle or ellipse with four curves, using the
+standard constant for a quarter circle), and a shape with no extent draws nothing. Path data are read with every
+command; quadratic curves become the equal cubic curves, smooth curves reflect the previous control point, and an arc is
+converted to curves by the arc converter of CanvasNet's geometry namespace (a public helper, used only for its
+arithmetic). Malformed data is a reason, not a guess. Transforms are 2 by 3 matrices multiplied in a fixed order; a
+stroke width is scaled with the transform, and a stroke under a transform that does not scale evenly is refused.
+
+##### Text (`SvgTranslator.Text.cs`)
+
+A text element is read as runs (the element and its `tspan` children) with the position, `dx` and `dy`, anchor, and
+baseline that apply; white space is collapsed unless it is preserved; each run is measured with its face; the start of
+a run follows the anchor by the measured width; and the baseline shifts by the ascent and descent of the face for the
+`dominant-baseline` values (`middle`, `central`, `hanging`, and the edge values). The matrix of a run is the product of
+the transforms of its element and the position, and a rotated group rotates the run. The boxes of the runs are kept for
+the label background.
+
+##### Markers and the label background (`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`)
+
+A pre-pass finds every marker and filter (copies of the elements with the properties of their ancestors, limited in
+depth and in number), so a reference can come first. The direction at a vertex is the direction of the segment before it
+and of the one after it, halfway between them for a corner; a closed shape uses its closing segment on both sides of its
+first vertex; a move is a vertex and the curves of an arc are one. A marker that uses a marker, a missing or foreign
+reference, an unknown `orient`, `markerUnits`, or `overflow`, a transform or a paint server on a marker, and opacity on
+a shape that has markers are reasons. A filter other than the flat background, a subregion, other units, a filter on
+anything but `text`, and text that is rotated or skewed under a filter are reasons.
+
+#### Error Handling
+
+Nothing is thrown for content. An internal signal (`SvgUnsupportedException`) is raised at the point where a feature is
+found that cannot be drawn exactly and is caught at the entry point; it becomes the reason. An `XmlException` (not
+well-formed XML, a document type declaration, which also covers any entity expansion attempt) becomes the reason that
+the SVG cannot be read as XML, with the first line of its message; a `FormatException`, `OverflowException`,
+`ArgumentException`, or `InvalidOperationException` from a value that no check anticipated becomes the reason that a
+value cannot be read. Numbers that are huge or not finite are a reason (the largest coordinate is 10 million units). The
+work is limited by the operation budget, the nesting depth, the attribute count, the marker and filter count, and the
+text length, and each of the passes over markers and vertices is a single pass, so the time grows with the size of the
+picture and not faster. A caller that gets a reason draws the picture as pixels; only the caller reports it.
+
+#### Dependencies
+
+- **FontLibrary** (`FontFace`: the faces, their measuring without kerning, `CanShow`, ascent and descent, and the
+  embedded font that the renderer shows the text with) and **Theme** (the `Rgb` color type).
+- **CanvasNet** (Shared Package): only the public arithmetic helper that converts an SVG arc into curves; the unit does
+  not call the renderers of CanvasNet, and the SVG text comes from the caller.
+- No other unit and no PDF type: the Rendering subsystem depends on the drawing, not on the translator.
+
+#### Callers
+
+`ImageLibrary` calls `TryTranslate` for an SVG file (its bytes read through the file scope) and for the SVG that
+`CanvasNetSvgExport` wrote for a diagram, and keeps the resulting `VectorDrawing` in the `Picture`. The block layouter,
+the paginator, and the page layout carry the drawing to the renderer, and `VectorPainter` draws it.

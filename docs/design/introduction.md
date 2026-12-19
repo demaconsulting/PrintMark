@@ -37,10 +37,10 @@ software items, specifically:
 - **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
   **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SignatoryModel**, **Paginator**,
-  **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
-- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer** and
-  **StructureTagger** units
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SvgTranslator**, **SignatoryModel**,
+  **Paginator**, **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
+- **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer**,
+  **VectorPainter**, and **StructureTagger** units
 - **PrintMarkTool (System)** — The `printmark` command-line tool that compiles Markdown files or a project into one
   PDF file
 - **Program (Unit)** — The entry point of the tool: help command, dispatch, and exit code
@@ -65,8 +65,8 @@ and that PrintMark does not redistribute:
   fields (the `PdfKit.Core` and `PdfKit.Signing` packages, consumed by the library)
 - **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
   dependency consumed by the library and the tool)
-- **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources (the `CanvasNet.Viewer` package, consumed by
-  the library)
+- **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources, and writes the SVG of diagrams (the
+  `CanvasNet.Viewer` package, consumed by the library)
 
 The following OTS items are also covered. All of them are OTS tools that build, test, and
 document the library and the tool but never ship with them:
@@ -116,9 +116,10 @@ consists of five units directly under it (`Compiler`, `MarkdownParser`, `Documen
 `Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
 `DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
 subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
-`FieldTemplate`), the `Layout` subsystem with its eleven units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
-`TableLayouter`, `ImageLibrary`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`, `BoxMath`, and
-`PageLayout`), and the `Rendering` subsystem with its two units (`PdfRenderer` and `StructureTagger`). Its runtime OTS
+`FieldTemplate`), the `Layout` subsystem with its twelve units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
+`TableLayouter`, `ImageLibrary`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`,
+`BoxMath`, and `PageLayout`), and the `Rendering` subsystem with its three units (`PdfRenderer`, `VectorPainter`, and
+`StructureTagger`). Its runtime OTS
 items (Markdig, YamlDotNet, HelpCards, and the Liberation Fonts) and its Shared Packages (PdfKit, FileScope, and
 CanvasNet) are
 parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the `Cli` subsystem
@@ -219,7 +220,11 @@ src/DemaConsulting.PrintMark/
 │   ├── BlockLayouter.Toc.cs    — Table of contents and lists of figures and tables (BlockLayouter unit)
 │   ├── FlowRow.cs              — Row types produced by the block layouter (BlockLayouter unit)
 │   ├── TableLayouter.cs        — Column widths of tables (TableLayouter unit)
-│   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams (ImageLibrary unit)
+│   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams as vector drawings or pixels (ImageLibrary unit)
+│   ├── CanvasNetSvgExport.cs   — SVG text of a diagram through a private scratch folder (ImageLibrary unit)
+│   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
+│   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
+│   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)
 │   ├── SignatoryModel.cs       — Signers, groups, and signature fields (SignatoryModel unit)
 │   ├── Paginator.cs            — Rows to pages, header and footer, positions (Paginator unit)
 │   ├── PageNumbering.cs        — Page runs and labels (PageNumbering unit)
@@ -230,6 +235,7 @@ src/DemaConsulting.PrintMark/
 │   └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
 └── Rendering/
     ├── PdfRenderer.cs          — Pages to a tagged PDF file: drawing, links, metadata, attachments (PdfRenderer unit)
+    ├── VectorPainter.cs        — Vector drawings of figures as PDF paths and real text (VectorPainter unit)
     └── StructureTagger.cs      — Structure elements of the tagged file in reading order (StructureTagger unit)
 ```
 

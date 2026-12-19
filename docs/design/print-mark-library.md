@@ -128,8 +128,9 @@ and one bundled data set (the Liberation Fonts), seven items in all, each descri
   creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
   Integration Design* (`docs/design/shared/file-scope.md`). The library project enables the banned-API list of
   FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope.
-- **CanvasNet** (Shared Package): draws SVG pictures and diagram sources (for example Mermaid) and decodes raster
-  pictures into pixels; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
+- **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
+  example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
+  draws as vector graphics; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
 The package references for analyzers, SourceLink, SBOM generation, and ApiMark are private build-time assets that do
 not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the package from
@@ -264,10 +265,19 @@ destination inside the document.
 - **Quality**: zero compiler warnings, documentation on every member, and every behavior linked to a requirement.
 - **Portability**: only the .NET base class library and the runtime dependencies listed above are used; there is no
   native interop and no operating-system-specific API.
+- **Vector pictures**: diagrams (Mermaid, PlantUML, and Vega-Lite) and SVG pictures are written into the PDF file as
+  vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
+  and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
+  done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character
+  outside the bundled fonts, or too many drawing operations) is drawn as pixels, so no picture is lost, and the
+  information `PM0038` says why. A diagram needs a private temporary folder to be a vector drawing (the one file access
+  that the library makes for itself), so it is a vector drawing only when the caller's file scope does not confine file
+  access; with no scope or a contained scope it is drawn as pixels, which keeps the promises of those scopes. An SVG
+  file is a vector drawing with any scope. See *SvgTranslator Design* for the investigation, the options, and the
+  decisions.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
-  written once, in its own row, and reported with an information), pictures inside running text (replaced by their
-  alternative text and reported), and vector diagrams in the PDF file (diagrams are drawn as raster pictures) are not
-  provided.
+  written once, in its own row, and reported with an information), and pictures inside running text (replaced by their
+  alternative text and reported) are not provided.
 
 ### Platform Support
 

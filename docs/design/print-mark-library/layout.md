@@ -10,7 +10,7 @@ the places that bookmarks and links jump to. Its source folder is `Layout/`; the
 
 ### Overview
 
-The subsystem has eleven units. In the order in which data flows through them:
+The subsystem has twelve units. In the order in which data flows through them:
 
 - **FontLibrary**: loads the bundled fonts and the custom fonts of the theme, gives the face for a family, weight, and
   slant (`FontFace`), measures text (with kerning when the theme asks for it), tells which characters a face can show,
@@ -25,7 +25,10 @@ The subsystem has eleven units. In the order in which data flows through them:
   described in *BlockLayouter Design*.
 - **TableLayouter**: sizes the columns and rows of a table and its borders, spans, and repeated header (see
   *TableLayouter Design*).
-- **ImageLibrary**: loads the pictures that figures and layers draw (see *ImageLibrary Design*).
+- **ImageLibrary**: loads the pictures that figures and layers draw, and gives a diagram or an SVG picture as a vector
+  drawing when it can be drawn exactly and as pixels otherwise (see *ImageLibrary Design*).
+- **SvgTranslator**: translates the SVG of a picture into a `VectorDrawing` of paths and real text, or says why it
+  cannot (see *SvgTranslator Design*, which also records the investigation behind the vector figures).
 - **SignatoryModel**: resolves the signers and groups of the signatory blocks (see *SignatoryModel Design*).
 - **Paginator**: the entry point of the subsystem. It asks the block layouter for the rows of each part, chooses the
   page template of each part, splits the rows over pages, starts parts on the pages their rules ask for, numbers the
@@ -50,15 +53,20 @@ changing the renderer's view of a page.
 Exposed (internal to the assembly): `Paginator.Paginate(...)` returning a `PageLayout` (from a single document or from
 the parts of a project with their page runs); the `PageLayout` data types; `FontLibrary` and `FontFace` (the renderer
 draws with `FontFace.Font`, the same font object that layout measured with, and the same kerning setting).
-`LineBreaker`, `BlockLayouter`, `TableLayouter`, `PageLayerPainter`, `BoxMath`, and `PageNumbering` are used inside the
-subsystem and by their tests only.
+`LineBreaker`, `BlockLayouter`, `TableLayouter`, `PageLayerPainter`, `BoxMath`, `PageNumbering`, and `SvgTranslator` are
+used inside the subsystem and by their tests only.
 
 Consumed: the document model (`Document` and its blocks and inlines), the theme (`Theme` and its parts, including the
 page templates, the bundled family names, and the custom font specifications), the project file (the parts of a
 document, their start rules, and their numbering runs), the document metadata (the values of fields), `Diagnostic` and
 its codes (Compiler), the bundled Liberation Fonts (runtime OTS), PdfKit (Shared Package) for loading and measuring
 fonts and for the images of pictures, and the file scope (Shared Package) through which custom fonts and pictures are
-read.
+read (and, for a trusted scope only, the private scratch folder in which CanvasNet writes the SVG of a diagram).
+
+The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the bundled faces, with no PDF
+type) whenever they can be drawn exactly, at the same size and in the same place as the pixels that they replace would
+be, so that the pages of a document do not depend on how a picture is drawn; the renderer writes the drawing. A picture
+that cannot be a drawing is drawn as pixels and reported by the information `PM0038`.
 
 All coordinates are in points (1/72 inch) from the top-left corner of the page with the vertical axis pointing down.
 
@@ -139,8 +147,10 @@ The units depend on each other in one direction only, except for one pair: `Pagi
 `FontLibrary`, `PageLayout`, `PageNumbering`, and `PageLayerPainter`; `PageLayerPainter` uses `BoxMath`, `LineBreaker`,
 `FontLibrary`, `BlockLayouter`, and `PageLayout`, and the row placement of `Paginator` (a static function that places
 the signatory rows of a layer); `BlockLayouter` uses `LineBreaker`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`,
-`FontLibrary`, and `PageLayout`; `LineBreaker` uses `FontLibrary` and `PageLayout`; `PageLayout` uses `FontLibrary`;
-`FontLibrary` uses nothing in the subsystem.
+`FontLibrary`, and `PageLayout`; `ImageLibrary` uses `SvgTranslator` and `FontLibrary`; `SvgTranslator` uses
+`FontLibrary` (and the `VectorDrawing` types it defines); `LineBreaker` uses `FontLibrary` and `PageLayout`;
+`PageLayout` uses `FontLibrary` and holds the `VectorDrawing` of a placed picture; `FontLibrary` uses nothing in the
+subsystem.
 
 The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the bundled faces for the
 life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation adds the custom
