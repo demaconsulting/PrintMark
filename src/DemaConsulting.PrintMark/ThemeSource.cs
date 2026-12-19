@@ -165,11 +165,12 @@ public sealed record ThemeSource
     ///     <see cref="ProjectOverrides.ThemeFiles"/> instead.
     /// </remarks>
     /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
-    /// <param name="path">Path of the file to read. Must not be null or empty.</param>
+    /// <param name="path">Path of the file to read. Must not be null, empty, or white space.</param>
     /// <returns>A source whose name is <paramref name="path"/> and whose text is the content of the file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="path"/> is empty or malformed (<see cref="PathException"/>).
+    ///     Thrown, before anything is read, when <paramref name="path"/> is empty or white space, or when it is malformed
+    ///     (<see cref="PathException"/>).
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the operating system denies access.
@@ -198,7 +199,7 @@ public sealed record ThemeSource
     {
         // Validate first so that a null argument is reported against the right parameter name
         ArgumentNullException.ThrowIfNull(scope);
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return new ThemeSource(path, scope.ReadAllText(path)) { BaseFolder = ProjectPaths.FolderOf(path) };
     }

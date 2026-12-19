@@ -79,6 +79,8 @@ others, or a diagnostic out of the order of the stages is a failure.
   of the scope (not the working folder) and the name of the source stays the path as supplied.
 - `MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead`: a file outside the roots of the scope is refused with
   an `UnauthorizedAccessException` and a file inside is read.
+- `MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is rejected with an
+  `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions`: a missing file is a
   `FileNotFoundException`, a malformed path an `ArgumentException`, and a null scope an `ArgumentNullException`.
 - `PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase`: a path outside the roots
@@ -109,6 +111,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen`: a byte order mark is honored and not part of
   the text, the stream stays open and is at its end; a null stream, a write-only stream (naming `stream`), and a null or
   empty name are rejected, and the `IOException` of a failing stream reaches the caller unchanged.
+- `PrintMarkCompiler_ThemeSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is
+  rejected with an `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder`: the name is the path as given, the text
   is the file, the base folder is the folder of the file (empty for a file in the base folder of the scope); a path
   outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is

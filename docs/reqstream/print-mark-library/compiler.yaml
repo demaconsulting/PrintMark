@@ -141,6 +141,7 @@ sections:
             tests:
               - PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue
               - PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected
+              - MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading
 
           - id: PrintMark-Compiler-SourceValue
             title: >-
@@ -267,6 +268,7 @@ sections:
             tests:
               - PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue
               - PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected
+              - PrintMarkCompiler_ThemeSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading
 
           - id: PrintMark-Compiler-ThemeSourceStream
             title: >-

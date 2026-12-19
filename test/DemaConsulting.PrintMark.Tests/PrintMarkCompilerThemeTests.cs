@@ -240,6 +240,26 @@ public class PrintMarkCompilerThemeTests
     }
 
     /// <summary>
+    ///     Proves that a theme file path that is empty or white space is rejected before the scope is asked to read
+    ///     anything, with an <see cref="ArgumentException"/> that names the path (not a path error of the scope), as the
+    ///     constructor does for a name.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+
+        // Act
+        var blank = Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scratch.Scope, "  "));
+        var tab = Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scratch.Scope, "\t\n"));
+
+        // Assert: the exact type, so a PathException from the scope does not count, and the parameter is named
+        Assert.Equal("path", blank.ParamName);
+        Assert.Equal("path", tab.ParamName);
+    }
+
+    /// <summary>
     ///     Proves that an in-memory theme changes the output of a compilation through every overload, with no file scope
     ///     needed for the byte and stream overloads.
     /// </summary>
