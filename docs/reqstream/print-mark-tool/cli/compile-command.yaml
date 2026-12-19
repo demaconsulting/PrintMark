@@ -451,6 +451,7 @@ sections:
                   The message is for a user of the command line, not for a programmer.
                 tests:
                   - CompileCommand_Run_InvalidLanguage_ReportsErrorWithoutParameterName
+                  - CompileCommand_Run_PlainFilesInvalidLanguage_ReportsErrorWithoutSource
                   - CompileCommand_Run_CompileFails_ExistingOutputUntouched
 
               - id: PrintMark-CompileCommand-FileAccess

@@ -122,14 +122,14 @@ internal static class ProjectLoader
                 continue;
             }
 
-            var files = ExpandFiles(scope, part, model.Path, diagnostics);
+            var files = ExpandFiles(scope, part, SourceOf(model.Path), diagnostics);
             var accepted = new List<string>();
             foreach (var file in files)
             {
                 // The same file under another spelling (case on a case-insensitive platform, a link, a hard link) counts as listed twice
                 if (!seen.Add(IdentityKey(scope, file)))
                 {
-                    diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", model.Path));
+                    diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", SourceOf(model.Path)));
                 }
                 else if (ReadText(scope, file, diagnostics, "Input file") is { } text)
                 {
@@ -156,14 +156,14 @@ internal static class ProjectLoader
 
         if (sources.Count == 0 && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
-            diagnostics.Add(Problem("The project has no input files.", model.Path));
+            diagnostics.Add(Problem("The project has no input files.", SourceOf(model.Path)));
         }
 
         var metadata = LayerMetadata(scope, model, sources, overrides, diagnostics, out var fallbackTitle);
         var info = DocumentMetadata.ToPdfInfo(metadata);
         if (info.Language is not null && !PrintMarkCompiler.IsLanguageTag(info.Language))
         {
-            diagnostics.Add(Problem($"'{info.Language}' is not a language tag such as 'en-US'.", model.Path));
+            diagnostics.Add(Problem($"'{info.Language}' is not a language tag such as 'en-US'.", SourceOf(model.Path)));
         }
 
         var theme = BuildTheme(scope, model, overrides, diagnostics, out var themeTree);
@@ -225,7 +225,7 @@ internal static class ProjectLoader
             var attachmentName = name is null ? AttachmentName(scope, model.Folder, path) : AttachmentFile.NameOf(name);
             if (!names.Add(attachmentName))
             {
-                diagnostics.Add(Problem($"The attachment name '{attachmentName}' is used more than once.", model.Path));
+                diagnostics.Add(Problem($"The attachment name '{attachmentName}' is used more than once.", SourceOf(model.Path)));
                 return;
             }
 
@@ -485,10 +485,10 @@ internal static class ProjectLoader
     /// </summary>
     /// <param name="scope">The file scope.</param>
     /// <param name="part">The part.</param>
-    /// <param name="projectPath">The project file, for diagnostics.</param>
+    /// <param name="projectPath">The project file, for diagnostics; <see langword="null"/> for a list of Markdown files.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <returns>The files in document order.</returns>
-    private static List<string> ExpandFiles(Scope scope, PartSpec part, string projectPath, List<Diagnostic> diagnostics)
+    private static List<string> ExpandFiles(Scope scope, PartSpec part, string? projectPath, List<Diagnostic> diagnostics)
     {
         var files = new List<string>();
         foreach (var entry in part.Sources)
@@ -593,7 +593,7 @@ internal static class ProjectLoader
         // an index that cannot be applied is a PM0037 warning and the override is ignored
         foreach (var (key, value) in overrides.Meta)
         {
-            metadata = SetFromCommandLine(metadata, key, value, diagnostics, model.Path);
+            metadata = SetFromCommandLine(metadata, key, value, diagnostics, SourceOf(model.Path));
         }
 
         if (overrides.Title is not null)
@@ -617,12 +617,10 @@ internal static class ProjectLoader
     /// <param name="key">The dotted path.</param>
     /// <param name="value">The value.</param>
     /// <param name="diagnostics">Receives an error when the path is malformed and a PM0037 warning when an index cannot be applied.</param>
-    /// <param name="source">The project file, for diagnostics; empty for a list of Markdown files, which has no project file.</param>
+    /// <param name="source">The project file, for diagnostics; <see langword="null"/> for a list of Markdown files, which has no project file.</param>
     /// <returns>The changed metadata, or the metadata unchanged when the override is refused.</returns>
-    private static MetaMap SetFromCommandLine(MetaMap metadata, string key, string value, List<Diagnostic> diagnostics, string source)
+    private static MetaMap SetFromCommandLine(MetaMap metadata, string key, string value, List<Diagnostic> diagnostics, string? source)
     {
-        // A list of Markdown files has no project file: the diagnostic then has no source (a source is never empty)
-        var diagnosticSource = source.Length == 0 ? null : source;
         try
         {
             if (metadata.TryWith(key, new MetaScalar(value), out var changed, out var reason))
@@ -634,13 +632,13 @@ internal static class ProjectLoader
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.MetaOverrideIgnored,
                 $"The metadata override '{key}' was ignored: {reason}. The metadata is unchanged.",
-                diagnosticSource,
+                source,
                 null));
             return metadata;
         }
         catch (ArgumentException ex)
         {
-            diagnostics.Add(Problem($"The metadata key '{key}' is not valid: {ex.Message}", diagnosticSource));
+            diagnostics.Add(Problem($"The metadata key '{key}' is not valid: {ex.Message}", source));
             return metadata;
         }
     }
@@ -705,7 +703,7 @@ internal static class ProjectLoader
         {
             diagnostics.Add(Problem(
                 $"The output '{model.Output}' must be a relative path without '..'; it is written relative to the project folder.",
-                model.Path));
+                SourceOf(model.Path)));
             return null;
         }
 
@@ -715,7 +713,7 @@ internal static class ProjectLoader
             : metadata;
         var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
         var expanded = FieldTemplate.Expand(
-            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants), diagnostics, model.Path, null, SanitizeFileNamePart);
+            model.Output, new FieldContext(fieldValues, null, strict, theme.Constants), diagnostics, SourceOf(model.Path), null, SanitizeFileNamePart);
         if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
         {
             return null;
@@ -728,14 +726,14 @@ internal static class ProjectLoader
         }
         catch (PathException ex)
         {
-            diagnostics.Add(Problem($"The output '{model.Output}' expands to an invalid path: {ex.Message}", model.Path));
+            diagnostics.Add(Problem($"The output '{model.Output}' expands to an invalid path: {ex.Message}", SourceOf(model.Path)));
             return null;
         }
 
         var resolved = IdentityKey(scope, path);
         if (sources.Any(source => PathIdentity.Comparer.Equals(IdentityKey(scope, source.Name), resolved)))
         {
-            diagnostics.Add(Problem($"The output file '{path}' is also an input file.", model.Path));
+            diagnostics.Add(Problem($"The output file '{path}' is also an input file.", SourceOf(model.Path)));
             return null;
         }
 
@@ -777,6 +775,15 @@ internal static class ProjectLoader
     /// <returns>The diagnostic.</returns>
     private static Diagnostic Problem(string message, string? source, int? line = null) =>
         new(DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem, message, source, line);
+
+    /// <summary>
+    ///     Gives the source for the diagnostics about the project as a whole: the project file, or
+    ///     <see langword="null"/> for a list of Markdown files, whose model has an empty path (a diagnostic never has an
+    ///     empty source).
+    /// </summary>
+    /// <param name="projectPath">The path of the project file, empty for a list of Markdown files.</param>
+    /// <returns>The path, or <see langword="null"/> when it is empty.</returns>
+    private static string? SourceOf(string projectPath) => projectPath.Length == 0 ? null : projectPath;
 
     /// <summary>
     ///     Writes a path with forward slashes, for names in diagnostics.

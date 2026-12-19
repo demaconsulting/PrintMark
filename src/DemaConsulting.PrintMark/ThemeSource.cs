@@ -62,18 +62,19 @@ public sealed record ThemeSource
     ///     Initializes a new instance of the <see cref="ThemeSource"/> record.
     /// </summary>
     /// <param name="name">
-    ///     Name used in diagnostics, usually the path the text came from. Must not be null or empty.
+    ///     Name used in diagnostics, usually the path the text came from. Must not be null, empty, or white space.
     /// </param>
     /// <param name="text">
     ///     The YAML text of the theme, starting with <c>printmark-theme: 1</c>. Must not be null. Text that is empty or
     ///     holds only white space or comments is accepted here and reported as PM0012 when the theme is applied.
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="text"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty or white space.</exception>
     public ThemeSource(string name, string text)
     {
-        // Reject values that would make every later diagnostic ambiguous
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        // Reject values that would make every later diagnostic ambiguous; the name is the source of a diagnostic,
+        // which is never empty or white space
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(text);
 
         Name = name;
@@ -115,12 +116,12 @@ public sealed record ThemeSource
     ///     text is held in memory; the size limit of the YAML reader applies when the theme is compiled and is reported as
     ///     PM0012 when exceeded.
     /// </remarks>
-    /// <param name="name">Name used in diagnostics. Must not be null or empty.</param>
+    /// <param name="name">Name used in diagnostics. Must not be null, empty, or white space.</param>
     /// <param name="stream">The stream to read, from its current position; must be readable. The caller owns it.</param>
     /// <returns>A source with the given name, the text of the stream, and the default <see cref="BaseFolder"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="stream"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="name"/> is empty or <paramref name="stream"/> cannot be read.
+    ///     Thrown when <paramref name="name"/> is empty or white space or <paramref name="stream"/> cannot be read.
     /// </exception>
     /// <exception cref="IOException">Thrown when reading the stream fails; the exception of the stream is not changed.</exception>
     /// <example>
@@ -141,7 +142,7 @@ public sealed record ThemeSource
     public static ThemeSource FromStream(string name, Stream stream)
     {
         // Validate first so that a null argument is reported against the right parameter name
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanRead)
         {
@@ -164,11 +165,12 @@ public sealed record ThemeSource
     ///     <see cref="ProjectOverrides.ThemeFiles"/> instead.
     /// </remarks>
     /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
-    /// <param name="path">Path of the file to read. Must not be null or empty.</param>
+    /// <param name="path">Path of the file to read. Must not be null, empty, or white space.</param>
     /// <returns>A source whose name is <paramref name="path"/> and whose text is the content of the file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="path"/> is empty or malformed (<see cref="PathException"/>).
+    ///     Thrown, before anything is read, when <paramref name="path"/> is empty or white space, or when it is malformed
+    ///     (<see cref="PathException"/>).
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     ///     Thrown when the scope refuses the path (<see cref="PathAccessException"/>) or the operating system denies access.
@@ -197,7 +199,7 @@ public sealed record ThemeSource
     {
         // Validate first so that a null argument is reported against the right parameter name
         ArgumentNullException.ThrowIfNull(scope);
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return new ThemeSource(path, scope.ReadAllText(path)) { BaseFolder = ProjectPaths.FolderOf(path) };
     }

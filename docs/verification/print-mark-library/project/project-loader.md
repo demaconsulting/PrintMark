@@ -78,6 +78,10 @@ diagnostic is a failure.
 - `ProjectLoader_LoadFiles_MetaIndexOverrides_WarnsWithoutSource`: for a list of Markdown files the refused index gives
   a PM0037 warning whose source is null (and not an exception), the appended keyword and the created list are applied,
   strict mode makes the warning an error, and a malformed key `a..b` is a PM0012 error with a null source.
+- `ProjectLoader_LoadFiles_ProblemsOfTheList_AreReportedWithoutSource`: for a list of Markdown files a file listed twice
+  (also as `./a.md`) is a PM0012 error, a pattern that matches nothing is one PM0012 warning that names the pattern
+  (an error in strict mode), and a language that is not a language tag is a PM0012 error; each has a null source and
+  none is an exception.
 - `ProjectLoader_Load_OutputTemplate_ExpandsAndSanitizesFieldValues`,
   `ProjectLoader_SanitizeFileNamePart_Value_IsHarmless`, `ProjectLoader_Load_BadOutput_IsError`,
   `ProjectLoader_Load_OutputWithoutTitle_FallsBackToFirstHeadingAndReportsMissingField`, and

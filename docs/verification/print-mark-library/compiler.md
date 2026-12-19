@@ -70,6 +70,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 
 - `PrintMarkCompiler_Compile_InvalidSources_ThrowArgumentExceptions`: null, empty, a null entry, and repeated names (the
   message names the repeated name), and a null stream.
+- `PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected`: a name that is white space is rejected by the
+  constructor, as it would be the empty source of a diagnostic.
 - `PrintMarkCompiler_MarkdownSource_Construction_ValidatesAndComparesByValue`: argument validation, value equality, and
   a byte order mark that is honored when reading a file through a scope; a null scope, a null path, and an empty path
   are rejected.
@@ -77,6 +79,8 @@ others, or a diagnostic out of the order of the stages is a failure.
   of the scope (not the working folder) and the name of the source stays the path as supplied.
 - `MarkdownSource_FromFile_RootsOfScope_GovernWhichFilesAreRead`: a file outside the roots of the scope is refused with
   an `UnauthorizedAccessException` and a file inside is read.
+- `MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is rejected with an
+  `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `MarkdownSource_FromFile_MissingMalformedOrNullArguments_ThrowStandardExceptions`: a missing file is a
   `FileNotFoundException`, a malformed path an `ArgumentException`, and a null scope an `ArgumentNullException`.
 - `PrintMarkCompiler_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndWritesBelowBase`: a path outside the roots
@@ -99,12 +103,16 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_CompressStreamsOff_GivesLargerFileWithSameContent`: a larger file with the same text.
 - `PrintMarkCompiler_Compile_Title_IsChosenInDocumentedOrder`: option, first level-1 heading (white space folded,
   formatting dropped), name of the first source without folder and extension, then `Untitled`.
+- `PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected`: a name that is white space is rejected by the
+  constructor and by `FromStream`, as it would be the empty source of a diagnostic.
 - `PrintMarkCompiler_ThemeSource_Construction_ValidatesAndComparesByValue`: null and empty names, a null text, and a
   null base folder are rejected; empty text is accepted; value equality includes the base folder, also through a `with`
   expression.
 - `PrintMarkCompiler_ThemeSource_FromStream_ReadsUtf8AndLeavesStreamOpen`: a byte order mark is honored and not part of
   the text, the stream stays open and is at its end; a null stream, a write-only stream (naming `stream`), and a null or
   empty name are rejected, and the `IOException` of a failing stream reaches the caller unchanged.
+- `PrintMarkCompiler_ThemeSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading`: a path that is white space is
+  rejected with an `ArgumentException` that names `path` (not an error of the scope), before the scope reads anything.
 - `PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder`: the name is the path as given, the text
   is the file, the base folder is the folder of the file (empty for a file in the base folder of the scope); a path
   outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is

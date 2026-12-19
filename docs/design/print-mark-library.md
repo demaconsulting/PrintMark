@@ -60,14 +60,15 @@ and rendering only reads the layout, which is why those are plain immutable valu
   temporary file; the missing folders are created, and a link or hard link at the path is replaced and never written
   through). The stream must not be null and must be writable, the scope must not be null, and the path must not be
   null, empty, or white space.
-- **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null.
+- **`MarkdownSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space (it is the
+  source of every diagnostic about the text, which is never empty); `text` non-null.
 - **`MarkdownSource.FromFile(scope, path)`** (inbound, method call reading a UTF-8 file through the scope): `scope`
-  non-null; `path` non-null and non-empty; a relative path is resolved against the base folder of the scope, and the
-  link mode and roots of the scope decide whether the file may be read; I/O and access errors surface as the standard
-  .NET exceptions.
-- **`ThemeSource(name, text)`** (inbound, constructor call): `name` non-null and non-empty; `text` non-null (empty text
-  is reported when the theme is applied); the `BaseFolder` property (default the base folder of the scope) is non-null.
-  **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
+  non-null; `path` non-null and not empty or white space (checked before anything is read); a relative path is resolved
+  against the base folder of the scope, and the link mode and roots of the scope decide whether the file may be read;
+  I/O and access errors surface as the standard .NET exceptions.
+- **`ThemeSource(name, text)`** (inbound, constructor call): `name` non-null and not empty or white space; `text`
+  non-null (empty text is reported when the theme is applied); the `BaseFolder` property (default the base folder of the
+  scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
   **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
   the base folder to the folder of the file. A theme source is a theme file in memory: the fonts and images it names are
   found in its base folder through the scope of the compilation.

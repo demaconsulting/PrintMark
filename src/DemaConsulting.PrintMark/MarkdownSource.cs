@@ -22,15 +22,16 @@ public sealed record MarkdownSource
     ///     Initializes a new instance of the <see cref="MarkdownSource"/> record.
     /// </summary>
     /// <param name="name">
-    ///     Name used in diagnostics, usually the path the text came from. Must not be null or empty.
+    ///     Name used in diagnostics, usually the path the text came from. Must not be null, empty, or white space.
     /// </param>
     /// <param name="text">The Markdown text. Must not be null; may be empty.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="text"/> is null.</exception>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is empty or white space.</exception>
     public MarkdownSource(string name, string text)
     {
-        // Reject values that would make every later diagnostic or title ambiguous
-        ArgumentException.ThrowIfNullOrEmpty(name);
+        // Reject values that would make every later diagnostic or title ambiguous; the name is the source of a
+        // diagnostic, which is never empty or white space
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(text);
 
         Name = name;
@@ -58,11 +59,12 @@ public sealed record MarkdownSource
     ///     diagnostics show the path the caller knows.
     /// </remarks>
     /// <param name="scope">The file scope through which the file is read. Must not be null; the caller owns it.</param>
-    /// <param name="path">Path of the file to read. Must not be null or empty.</param>
+    /// <param name="path">Path of the file to read. Must not be null, empty, or white space.</param>
     /// <returns>A source whose name is <paramref name="path"/> and whose text is the content of the file.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="scope"/> or <paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when <paramref name="path"/> is empty or malformed (<see cref="PathException"/>).
+    ///     Thrown, before anything is read, when <paramref name="path"/> is empty or white space, or when it is malformed
+    ///     (<see cref="PathException"/>).
     /// </exception>
     /// <exception cref="UnauthorizedAccessException">
     ///     Thrown when the scope refuses the path, for example a link that the link mode does not allow or a path
@@ -89,7 +91,7 @@ public sealed record MarkdownSource
     {
         // Validate first so that a null argument is reported against the right parameter name
         ArgumentNullException.ThrowIfNull(scope);
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return new MarkdownSource(path, scope.ReadAllText(path));
     }

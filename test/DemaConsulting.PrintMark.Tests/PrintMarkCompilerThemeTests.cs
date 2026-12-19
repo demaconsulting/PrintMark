@@ -130,6 +130,21 @@ public class PrintMarkCompilerThemeTests
     private static double WidthOf(PdfReadback pdf) => pdf.Document.Pages[0].MediaBox.Width;
 
     /// <summary>
+    ///     Proves that a theme source whose name is white space is rejected, because the name is the source of every
+    ///     diagnostic about the theme and a diagnostic never has a source that is empty or white space.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_WhiteSpaceName_IsRejected()
+    {
+        // Arrange
+        using var stream = new MemoryStream("printmark-theme: 1\n"u8.ToArray());
+
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => new ThemeSource(" ", A4Theme));
+        Assert.Throws<ArgumentException>(() => ThemeSource.FromStream("\t", stream));
+    }
+
+    /// <summary>
     ///     Proves that a theme source validates its arguments and compares by value, including the base folder.
     /// </summary>
     [Fact]
@@ -222,6 +237,26 @@ public class PrintMarkCompilerThemeTests
         Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(null!, "top.yaml"));
         Assert.Throws<ArgumentNullException>(() => ThemeSource.FromFile(scope, null!));
         Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scope, string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that a theme file path that is empty or white space is rejected before the scope is asked to read
+    ///     anything, with an <see cref="ArgumentException"/> that names the path (not a path error of the scope), as the
+    ///     constructor does for a name.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+
+        // Act
+        var blank = Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scratch.Scope, "  "));
+        var tab = Assert.Throws<ArgumentException>(() => ThemeSource.FromFile(scratch.Scope, "\t\n"));
+
+        // Assert: the exact type, so a PathException from the scope does not count, and the parameter is named
+        Assert.Equal("path", blank.ParamName);
+        Assert.Equal("path", tab.ParamName);
     }
 
     /// <summary>

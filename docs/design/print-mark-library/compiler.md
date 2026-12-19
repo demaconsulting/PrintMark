@@ -38,13 +38,14 @@ All public types are immutable and safe to share between threads.
   place of the project's value, while an option that is not set leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
-- `MarkdownSource` (record): `Name` (not null or empty, unique within one compilation) and `Text` (not null, may be
-  empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark.
-- `ThemeSource` (record): `Name` (not null or empty; the `Source` of every diagnostic of the theme), `Text` (not null;
-  the YAML of a theme file, may be empty, which is reported when the theme is applied), and `BaseFolder` (an `init`
-  property, not null, empty by default; the folder of the file scope that the fonts and images of the theme are looked
-  for in). `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the stream open;
-  `FromFile(scope, path)` reads UTF-8 through the scope and sets `BaseFolder` to the folder of the path.
+- `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
+  null, may be empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte
+  order mark.
+- `ThemeSource` (record): `Name` (not null, empty, or white space; the `Source` of every diagnostic of the theme),
+  `Text` (not null; the YAML of a theme file, may be empty, which is reported when the theme is applied), and
+  `BaseFolder` (an `init` property, not null, empty by default; the folder of the file scope that the fonts and images
+  of the theme are looked for in). `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the
+  stream open; `FromFile(scope, path)` reads UTF-8 through the scope and sets `BaseFolder` to the folder of the path.
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,

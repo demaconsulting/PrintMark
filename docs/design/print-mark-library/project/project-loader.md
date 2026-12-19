@@ -49,13 +49,15 @@ before:
    at warning severity and the line offset of the block); level 2, the metadata files in order (error severity); level
    3, the language and the inline metadata of the project; level 4, the command line (each `Meta` entry set by dotted
    path in the order of the dictionary, then `Title` and `Author`). `SetFromCommandLine` sets an entry with
-   `MetaMap.TryWith`: an index within a list sets the item, the index equal to the length appends, and index 0 where
-   the key has no list creates one, and a number that names a key a map already has is just that map key; any other
-   index leaves the metadata unchanged and adds a PM0037 warning, "The
-   metadata override '{key}' was ignored: {reason}. The metadata is unchanged.", and a malformed key (an empty
-   segment) adds the PM0012 error. The source of both is the project file, or null for a list of Markdown files, whose
-   model has an empty path (a diagnostic never has an empty source). `DocumentMetadata.Layer` merges the levels. The
-   PDF information is derived and the language must be a language tag.
+   `MetaMap.TryWith`: an index within a list sets the item, the index equal to the length appends, and index 0 where the
+   key has no list creates one, and a number that names a key a map already has is just that map key; any other index
+   leaves the metadata unchanged and adds a PM0037 warning, "The metadata override '{key}' was ignored: {reason}. The
+   metadata is unchanged.", and a malformed key (an empty segment) adds the PM0012 error. The source of both is the
+   project file, or null for a list of Markdown files, whose model has an empty path (a diagnostic never has an empty
+   source); every other problem about the project as a whole (a file listed twice, a pattern that matches nothing, no
+   input file, a language that is not a language tag, an output problem, a name used twice for an attachment) takes its
+   source the same way, through `SourceOf`. `DocumentMetadata.Layer` merges the levels. The PDF information is derived
+   and the language must be a language tag.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
    of the project), heading numbering of the project, and the overrides are merged by `ThemeLayers.Layer` and typed by

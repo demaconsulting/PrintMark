@@ -483,6 +483,35 @@ public class CompileCommandTests
     }
 
     /// <summary>
+    ///     Test that a language that is not a language tag is reported as an error without a file name when Markdown
+    ///     files that have no project file are loaded as a project (because of <c>--strict</c> or <c>--meta</c>), and that
+    ///     the run neither fails with an exception nor writes a file.
+    /// </summary>
+    /// <param name="option">The option that makes the plain files load as a project.</param>
+    /// <param name="value">The value of the option, or <see langword="null"/> for a switch.</param>
+    [Theory]
+    [InlineData("--strict", null)]
+    [InlineData("--meta", "title=Doc")]
+    public void CompileCommand_Run_PlainFilesInvalidLanguage_ReportsErrorWithoutSource(string option, string? value)
+    {
+        // Arrange: an input file and a language that is not a language tag
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var output = folder.PathOf("guide.pdf");
+        string[] extra = value is null ? [option] : [option, value];
+
+        // Act: compile it
+        var result = Run([input, "-o", output, "--language", "not a tag", .. extra]);
+
+        // Assert: one clear error that has no file name (a list of files has no project file), and no file
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Error: PM0012: 'not a tag' is not a language tag such as 'en-US'.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Parameter", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("never empty", result.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that SOURCE_DATE_EPOCH sets the creation date, and that there is no date without it.
     /// </summary>
     [Fact]

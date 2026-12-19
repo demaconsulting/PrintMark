@@ -275,6 +275,19 @@ public class PrintMarkCompilerTests
     }
 
     /// <summary>
+    ///     Proves that a markdown source whose name is white space is rejected, because the name is the source of every
+    ///     diagnostic about the text and a diagnostic never has a source that is empty or white space (the compile would
+    ///     otherwise fail with an exception instead of reporting the problem).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_MarkdownSource_WhiteSpaceName_IsRejected()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentException>(() => new MarkdownSource(" ", "<div>x</div>\n"));
+        Assert.Throws<ArgumentException>(() => new MarkdownSource("\t\n", "x"));
+    }
+
+    /// <summary>
     ///     Proves that a markdown source validates its arguments, compares by value, and reads files as UTF-8.
     /// </summary>
     [Fact]
@@ -867,6 +880,26 @@ public class PrintMarkCompilerTests
         Assert.ThrowsAny<ArgumentException>(() => MarkdownSource.FromFile(scratch.Scope, "bad\0name.md"));
         Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(null!, "a.md"));
         Assert.Throws<ArgumentNullException>(() => MarkdownSource.FromFile(scratch.Scope, null!));
+    }
+
+    /// <summary>
+    ///     Proves that a Markdown file path that is empty or white space is rejected before the scope is asked to read
+    ///     anything, with an <see cref="ArgumentException"/> that names the path (not a path error of the scope), as the
+    ///     constructor does for a name.
+    /// </summary>
+    [Fact]
+    public void MarkdownSource_FromFile_WhiteSpacePath_IsRejectedBeforeReading()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+
+        // Act
+        var blank = Assert.Throws<ArgumentException>(() => MarkdownSource.FromFile(scratch.Scope, "  "));
+        var tab = Assert.Throws<ArgumentException>(() => MarkdownSource.FromFile(scratch.Scope, "\t\n"));
+
+        // Assert: the exact type, so a PathException from the scope does not count, and the parameter is named
+        Assert.Equal("path", blank.ParamName);
+        Assert.Equal("path", tab.ParamName);
     }
 
     /// <summary>
