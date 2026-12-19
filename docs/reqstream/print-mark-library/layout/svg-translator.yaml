@@ -35,16 +35,21 @@ sections:
                 title: >-
                   The SvgTranslator shall draw the paths of an SVG picture with every command that the SVG defines for
                   them (lines, curves of both kinds, smooth curves, and arcs, in absolute and relative form and in the
-                  compact number notation), and shall refuse a path whose data are malformed.
+                  compact number notation), with arcs worked out at the full precision of the numbers of the path, and
+                  shall refuse a path whose data are malformed.
                 justification: |
                   Mermaid, PlantUML, and Vega-Lite write almost all their lines and symbols as paths; a path that is
-                  drawn with a wrong curve or end point would be a different diagram, and malformed data must not be
-                  guessed at.
+                  drawn with a wrong curve or end point would be a different diagram, an arc that moved because its
+                  numbers were narrowed on the way would no longer meet the line that continues it, and malformed data
+                  must not be guessed at.
                 tests:
                   - SvgTranslator_TryTranslate_Path_LinesRelativeAndAbsolute
                   - SvgTranslator_TryTranslate_Path_SmoothCurve_ReflectsTheControlPoint
                   - SvgTranslator_TryTranslate_Path_QuadraticCurves_BecomeEquivalentCubicCurves
                   - SvgTranslator_TryTranslate_Path_Arc_BecomesCurvesEndingAtTheEndPoint
+                  - SvgTranslator_TryTranslate_Path_Arc_FarFromTheOrigin_KeepsDoublePrecision
+                  - SvgTranslator_TryTranslate_Path_Arc_SameCurvesAsTheCanvasNetConverter
+                  - SvgTranslator_TryTranslate_Path_Arc_ZeroRadiusOrNoDistance_LineOrNothing
                   - SvgTranslator_TryTranslate_Path_CompactNumbers_Read
                   - SvgTranslator_TryTranslate_Path_MalformedData_ReasonNoDrawing
 
@@ -82,6 +87,54 @@ sections:
                   - SvgTranslator_TryTranslate_Opacity_Element_AppliedOnlyWhereExact
                   - SvgTranslator_TryTranslate_Stroke_CapJoinMiterAndDash
 
+              - id: PrintMark-SvgTranslator-Colors
+                title: >-
+                  The SvgTranslator shall read every color name that CSS defines, and the value currentColor as the
+                  color property of the element that is painted (a child that sets its own color is painted with
+                  that), for fills, strokes, and text.
+                justification: |
+                  A picture that names a valid color, or that takes its color from the surrounding page, must stay a
+                  vector picture; and a color that were read as another one, or from the wrong element, would paint a
+                  different diagram.
+                tests:
+                  - SvgTranslator_TryTranslate_Fill_EveryCssColorName_ReadExactly
+                  - SvgTranslator_TryTranslate_Paint_CurrentColor_FollowsTheColorOfTheElement
+
+              - id: PrintMark-SvgTranslator-Importance
+                title: >-
+                  The SvgTranslator shall give a declaration of a style attribute that is marked as important priority
+                  over the other declarations of the attribute, whatever their order, and shall refuse a declaration
+                  whose exclamation mark is anything else.
+                justification: |
+                  Diagrams write colors as important declarations so that they win over their style rules; dropping the
+                  marker would paint the last declaration instead of the one that CSS selects, silently and in a wrong
+                  color.
+                tests:
+                  - SvgTranslator_TryTranslate_Style_Important_WinsOverLaterDeclarations
+                  - SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing
+
+              - id: PrintMark-SvgTranslator-FontWeight
+                title: >-
+                  The SvgTranslator shall work out a relative font weight (bolder or lighter) from the weight of the
+                  parent element as CSS defines, and shall refuse a weight outside 1 through 1000.
+                justification: |
+                  Reading bolder as bold regardless of the parent would draw the text of a light parent in the bold
+                  face, which is not what the SVG says.
+                tests:
+                  - SvgTranslator_TryTranslate_Text_RelativeFontWeight_FollowsTheParentWeight
+                  - SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing
+
+              - id: PrintMark-SvgTranslator-HiddenPicture
+                title: >-
+                  The SvgTranslator shall draw nothing for a picture whose root element is not displayed or is hidden
+                  (while a child of a hidden root that says it is visible is drawn), and shall refuse such a picture
+                  when it holds a style sheet.
+                justification: |
+                  A picture that the SVG does not display must not appear in the document, and a style sheet could
+                  display it again, which the translator cannot follow.
+                tests:
+                  - SvgTranslator_TryTranslate_Root_DisplayNoneOrHidden_DrawsNothing
+                  - SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg
               - id: PrintMark-SvgTranslator-Text
                 title: >-
                   The SvgTranslator shall draw the text of an SVG picture as text, not as outlines, in the bundled font
@@ -108,8 +161,10 @@ sections:
                 title: >-
                   The SvgTranslator shall draw the markers that a line, path, polyline, or polygon names at its start,
                   its vertices, and its end (arrowheads and symbols) at the places and in the directions that the SVG
-                  defines, with the size, reference point, view box, units, and clipping of the marker, and shall refuse
-                  a picture whose marker it cannot draw exactly.
+                  defines (one start marker at the first vertex of the whole path, one end marker at its last vertex,
+                  and a middle marker at every vertex between, also where a subpath begins or ends), with the size,
+                  reference point, view box, units, and clipping of the marker, and shall refuse a picture whose marker
+                  it cannot draw exactly.
                 justification: |
                   Arrowheads and end symbols give the direction and the kind of every relation in a diagram; they must
                   sit on the end of their line and point the way it goes, and a marker that cannot be drawn exactly must
@@ -122,6 +177,7 @@ sections:
                   - SvgTranslator_TryTranslate_Marker_ViewBoxOfAnotherShape_CenteredAndWholeContentVisible
                   - SvgTranslator_TryTranslate_Marker_Overflow_ClipOnlyWhenNotVisible
                   - SvgTranslator_TryTranslate_Polyline_StartMidEnd_FirstMiddleLastVertices
+                  - SvgTranslator_TryTranslate_Marker_TwoSubpaths_StartOnceEndOnceMidAtEveryOtherVertex
                   - SvgTranslator_TryTranslate_MarkerMid_AtACorner_HalfwayBetweenTheDirections
                   - SvgTranslator_TryTranslate_Polygon_StartAndEnd_SameVertexBothSidesOfTheClosingSegment
                   - SvgTranslator_TryTranslate_Marker_Orient_StartAndEndDirections
@@ -166,8 +222,8 @@ sections:
                 title: >-
                   The SvgTranslator shall give no drawing at all, and a reason that names the feature, for an SVG
                   picture that uses a feature that it cannot draw exactly (for example gradients, patterns, masks, clip
-                  paths, images, style sheets, or a root that cannot be placed), and shall skip elements of other XML
-                  namespaces, which have no meaning in the picture.
+                  paths, images, style sheets, the line joins that the drawing does not have, or a root that cannot be
+                  placed), and shall skip elements of other XML namespaces, which have no meaning in the picture.
                 justification: |
                   A picture drawn in part, or with a feature replaced by a guess, would be wrong without any sign.
                   Giving nothing, and saying why, lets the caller draw the whole picture another way, and the reason
@@ -181,14 +237,19 @@ sections:
               - id: PrintMark-SvgTranslator-Limits
                 title: >-
                   The SvgTranslator shall give no drawing, and a reason, for an SVG picture that has more drawing
-                  operations than the limit that the caller sets (counting an arc by the curves that it becomes), that
-                  nests deeper than a fixed depth, or that defines more markers and filters than a fixed number.
+                  operations than the limit that the caller sets (counting every segment of a path, polyline, or
+                  polygon, and an arc by the curves that it becomes), that nests deeper than a fixed depth, that
+                  defines more markers and filters than a fixed number, or whose dash list has more entries than a
+                  fixed number.
                 justification: |
                   A picture of enormous complexity, whether by mistake or on purpose, would take unbounded time and
                   memory and make an enormous page; the caller draws such a picture as pixels, whose cost does not grow
                   with the complexity.
                 tests:
                   - SvgTranslator_TryTranslate_TooManyOperations_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_PolylineAndPolygon_EverySegmentCountsAgainstTheLimit
+                  - SvgTranslator_TryTranslate_HugePolyline_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_DashListTooLong_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_ManyArcs_CountedByTheirCurves
                   - SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing
@@ -198,8 +259,9 @@ sections:
                 title: >-
                   The SvgTranslator shall give no drawing, and a reason, for text that is not well-formed XML, is empty,
                   or is too large, for a document type declaration (without expanding or fetching anything), and for
-                  numbers that are huge or not finite, and shall never throw for the content of a picture, however
-                  hostile, nor take time that grows faster than the size of the picture.
+                  numbers that are huge or not finite, or that become so by the transforms of the picture (a length of a
+                  dash, a miter limit, a factor that places text), and shall never throw for the content of a picture,
+                  however hostile, nor take time that grows faster than the size of the picture.
                 justification: |
                   SVG comes from authors and tools that the person who runs the compilation may not trust; a hostile
                   file must end in a picture that is drawn another way, and must not crash the compilation, read a file
@@ -208,6 +270,8 @@ sections:
                   - SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded
                   - SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_DerivedNumbersOutOfRange_ReasonNoDrawing
+                  - SvgTranslator_TryTranslate_Marker_ContentScaledOutOfRange_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_GarbageValues_NeverThrow
                   - SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown
                   - SvgTranslator_TryTranslate_NullArguments_Throw

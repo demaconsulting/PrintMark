@@ -33,14 +33,16 @@ internal sealed class SvgUnsupportedException : Exception
 ///         at every zoom and print resolution, with selectable text) instead of pixels. It understands the SVG that CanvasNet
 ///         writes for Mermaid, PlantUML, and Vega-Lite and the common shapes of hand-written SVG: <c>g</c>, <c>rect</c>,
 ///         <c>circle</c>, <c>ellipse</c>, <c>line</c>, <c>polyline</c>, <c>polygon</c>, <c>path</c> (all commands), and
-///         <c>text</c> with <c>tspan</c>; the <c>transform</c> functions, <c>viewBox</c>, colors with opacity, stroke width,
-///         caps, joins, miter limit and dashes, and the fonts by their family chain (Liberation Sans, Serif, and Mono). It also
+///         <c>text</c> with <c>tspan</c>; the <c>transform</c> functions, <c>viewBox</c>, colors (all the color names of CSS and
+///         <c>currentColor</c>) with opacity, stroke width, caps, the joins miter, round, and bevel, miter limit and dashes, and
+///         the fonts by their family chain (Liberation Sans, Serif, and Mono). It also
 ///         draws the markers of shapes (arrowheads and other end shapes, see the markers part of this class) and the one filter
 ///         that diagrams use for the background of a label (a flat color box behind text, see the filters part).
 ///     </para>
 ///     <para>
 ///         The rule is translate or fall back: whatever the translator cannot draw exactly (a gradient, a pattern, a clip path, a
 ///         mask, any other filter, a marker used in a way that cannot be drawn exactly, an image, a style sheet, <c>use</c>, a
+///         line join of SVG 2, a number that is out of range after the transforms, a
 ///         character that the bundled fonts do not have, or a picture with more operations than the limit) returns a reason and
 ///         no drawing at all, so that the caller draws the whole picture as pixels. A picture is never drawn in part. The input
 ///         is never trusted: the XML is read with no DTD and no resolver, nesting, size, and operation counts are limited, and

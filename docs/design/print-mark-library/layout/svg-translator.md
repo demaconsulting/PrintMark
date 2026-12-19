@@ -100,16 +100,17 @@ error.
 Each `text` or `tspan` run becomes one `VectorText`: real text, never outlines. The face is chosen from the first
 recognized family of the `font-family` chain (sans-serif names, including the names of the sans families that CanvasNet
 writes, give Liberation Sans; serif names give Liberation Serif; monospace names give Liberation Mono; an unknown chain
-gives Liberation Sans, as CanvasNet itself falls back), bold from a weight of 600 or more, and italic from the style
-`italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
-PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A run is positioned by
-its start point and its text anchor, using the width that the face measures without kerning (the same metrics as the
-Liberation fonts that CanvasNet measures with), and is never kerned or spaced. The `dominant-baseline` of a run is
-honored with the ascent and descent of the face, which CanvasNet's own pixel drawing leaves out (so the text of a vector
-picture can sit a little lower than in the pixels of the same picture, at the place the author intended). If any run has
-a character that the face cannot show, the whole picture falls back to pixels and the reason names the first character
-(`U+XXXX`); this is what happens to a MathML equation and to Chinese, Japanese, or Korean labels, so no alternative text
-for a run is ever needed.
+gives Liberation Sans, as CanvasNet itself falls back), bold from a weight of 600 or more (a relative weight, `bolder`
+or `lighter`, is worked out from the weight of the parent by the table of CSS, so the unit keeps the weight and not only
+whether it is bold), and italic from the style `italic` or `oblique`. The faces are the ones of the `FontLibrary` of the
+compile, which are embedded as subsets, so PDF/UA and PDF/A are satisfied and the text is extractable through the
+ToUnicode map of PdfKit. A run is positioned by its start point and its text anchor, using the width that the face
+measures without kerning (the same metrics as the Liberation fonts that CanvasNet measures with), and is never kerned or
+spaced. The `dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own pixel
+drawing leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture, at
+the place the author intended). If any run has a character that the face cannot show, the whole picture falls back to
+pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and to Chinese,
+Japanese, or Korean labels, so no alternative text for a run is ever needed.
 
 ##### Fallbacks
 
@@ -117,9 +118,33 @@ The translator returns a reason and no drawing for: gradients, patterns, masks, 
 label background, images, `use`, nested `svg`, style sheets (the `style` element or a reference to a style sheet; the
 `style` attribute is read), `foreignObject`, `textPath`, letter and word spacing, text length adjustment, the writing
 mode, text decoration, group opacity over several children, opacity that cannot equal the SVG result, an alignment of
-the `viewBox` other than the default, a marker used in a way that cannot be drawn exactly, a character outside the
-bundled faces, and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and is
+the `viewBox` other than the default, the line joins `miter-clip` and `arcs` of SVG 2 (the drawing has the miter, round,
+and bevel joins, and these two differ from the miter), a declaration of a `style` attribute with an exclamation mark
+other than a trailing `!important`, a font weight outside 1 through 1000, a marker used in a way that cannot be drawn
+exactly, a character outside the bundled faces, a dash list of more than 128 entries, numbers that are out of range (see
+*Error Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and is
 reported by `PM0038`.
+
+##### The cascade that is read
+
+The translator applies what a browser does with the attributes it supports, and nothing in between. A declaration of
+the `style` attribute wins over the presentation attribute of the same name; within the `style` attribute the last
+declaration wins unless an earlier one is marked `!important` (an important declaration wins over every other one of the
+attribute, and the last of the important ones wins among them). `currentColor` as a fill or a stroke is inherited as the
+keyword and resolved with the `color` property of the element that is painted (the rule of CSS Color 4, which CanvasNet
+and browsers follow), so a child that sets its own `color` is painted with that. All 148 color names of CSS are known
+(the table was checked against the colors that CanvasNet draws for every name). A root that is not displayed
+(`display="none"`) draws nothing at all, as the SVG definition says; it is still read for a style sheet, which could
+display it, and a hidden root with `visibility` follows the inheritance of that property (a child can be visible).
+
+##### Operation budget
+
+Every move, line, curve, and close of a path, every segment of a polyline and polygon (taken from the budget as the
+points are read, before the path is built, so a list of millions of points is refused after the budget's worth), every
+extra curve of an arc, every shape element and every text run, and every operation that a marker places is one
+operation. A rectangle, circle, or ellipse is one operation although its path has up to ten segments: its size is
+constant. The budget is the only thing that bounds the work that one attribute can cause, so no attribute is read into a
+list longer than the budget or than its own limit (a dash list has at most 128 entries).
 
 ##### No option to force pixels
 
@@ -157,17 +182,21 @@ viewers or printers with vector figures is reported, the natural place for an op
   far, the markers and filters that the SVG defines (found before anything is drawn, because a reference may come before
   its definition), the templates that were read from them (a marker is read once and placed as often as it is used), the
   marker depth, and the budget of operations that is left. `Style` is an immutable record of the inherited properties
-  (fill, stroke, line settings, font, anchor, baseline, white-space mode, visibility, and the three marker properties).
+  (fill, stroke, line settings, font with its numeric weight, anchor, baseline, white-space mode, visibility, the
+  `color` property with the `currentColor` state of fill and stroke, and the three marker properties).
 - **Constants**: the operation limit (`DefaultMaxOperations`, 200,000, which the image library uses and the help card
   names as `maxVectorOperations`), the longest SVG text (32 million characters), the deepest nesting (64), the most
-  attributes of an element (128), the most markers and filters (256), and the largest coordinate (10 million units).
+  attributes of an element (128), the most markers and filters (256), the most entries of a dash list (128), and the
+  largest number of the drawing (10 million units: coordinates, lengths, and the factors of matrices alike).
 - **Supported subset.** Elements: `svg`, `g`, `defs`, `title`, `desc`, `rect` (with `rx` and `ry`), `circle`, `ellipse`,
   `line`, `polyline`, `polygon`, `path` (all commands in absolute and relative form, arcs converted to curves), `text`,
   `tspan`, `marker`, and the one filter. Properties: `transform` (translate, scale, rotate also about a point, skew, and
   matrix), `viewBox` with the default alignment, fill and stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and `rgba()`,
-  named colors, `none`), `fill-opacity`, `stroke-opacity`, `opacity` where it equals the SVG result, `fill-rule`, stroke
-  width, caps, joins, miter limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`,
-  `xml:space`, the `style` attribute, and the marker properties. Elements of other namespaces are skipped.
+  the 148 color names of CSS, `currentColor` with the `color` property, `none`), `fill-opacity`, `stroke-opacity`,
+  `opacity` where it equals the SVG result, `fill-rule`, stroke width, caps, the joins miter, round, and bevel, miter
+  limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`, `xml:space`, `display` and
+  `visibility`, the `style` attribute (with `!important`), and the marker properties. Elements of other namespaces are
+  skipped.
 - **Label background.** A text element with a filter of exactly one flat flood combined over the source (a box of a
   color, with its own opacity, behind the text) is drawn as a filled box before the text. The box is the character cell
   of the text (the advance of its runs by the ascent and descent of the face), which is what the SVG definition and
@@ -176,7 +205,10 @@ viewers or printers with vector figures is reported, the natural place for an op
 - **Markers.** `marker-start`, `marker-mid`, and `marker-end` of a line, path, polyline, or polygon, with `orient`
   (auto, auto-start-reverse, or an angle), `markerUnits`, `markerWidth` and `markerHeight`, a `viewBox` with the default
   alignment, `refX` and `refY`, and `overflow`; the marker is placed by one matrix and cut off at its box with a clip
-  unless it overflows.
+  unless it overflows. The three markers are those of the whole shape, as the SVG definition and CanvasNet's pixel
+  drawing have them: the start marker is at the first vertex of the path (the start of its first subpath), the end
+  marker at its last vertex (the end of its last subpath), and the middle marker at every other vertex, which includes
+  the end of a subpath and the start of the next one. A subpath has no markers of its own.
 
 #### Key Methods
 
@@ -188,8 +220,9 @@ a filter, collect their definitions first; (3) read the XML with a streaming `Xm
 no resolver, and a character limit, refusing a style sheet reference before the root; (4) check that the root is an SVG
 element, and compute the root matrix from its size and `viewBox` into the natural size (the default alignment: centered,
 the whole picture visible); (5) walk the elements, computing the inherited style, the transform, and the operations, and
-counting every shape, path segment, arc (by the curves it becomes), and text run against the budget; (6) return the
-drawing. Postcondition: `true` with a drawing whose size is the natural size, or `false` with a reason and no drawing.
+counting every shape, path segment, polyline and polygon segment, arc (by the curves it becomes), and text run against
+the budget; (6) return the drawing. Postcondition: `true` with a drawing whose size is the natural size (with no
+operation for a root that is not displayed), or `false` with a reason and no drawing.
 The method never throws for the content of the SVG.
 
 ##### Paths, shapes, and transforms (`SvgTranslator.Paths.cs`, `SvgTranslator.Values.cs`)
@@ -197,9 +230,15 @@ The method never throws for the content of the SVG.
 Shapes become closed paths (a rectangle with rounded corners and a circle or ellipse with four curves, using the
 standard constant for a quarter circle), and a shape with no extent draws nothing. Path data are read with every
 command; quadratic curves become the equal cubic curves, smooth curves reflect the previous control point, and an arc is
-converted to curves by the arc converter of CanvasNet's geometry namespace (a public helper, used only for its
-arithmetic). Malformed data is a reason, not a guess. Transforms are 2 by 3 matrices multiplied in a fixed order; a
-stroke width is scaled with the transform, and a stroke under a transform that does not scale evenly is refused.
+converted to curves in double precision by the end point to center conversion of the SVG definition, with at most a
+quarter turn for each curve (a radius of zero is a straight line, an arc that ends where it starts draws nothing, radii
+that are too small are enlarged, and negative radii are made positive). The numbers are never narrowed to single
+precision on the way, so an arc far from the origin keeps its end point; the test of the unit compares the curves with
+those of the arc converter of CanvasNet's geometry namespace, which the pixel drawing uses, so the vector arc is the
+pixel arc. Malformed data is a reason, not a guess. Transforms are 2 by 3 matrices multiplied in a fixed order; a stroke
+width is scaled with the transform, and a stroke under a transform that does not scale evenly is refused. A list of
+numbers (the points of a polyline, a dash list) is read one number at a time, so that a limit is met before a long list
+is held in memory.
 
 ##### Text (`SvgTranslator.Text.cs`)
 
@@ -227,7 +266,12 @@ found that cannot be drawn exactly and is caught at the entry point; it becomes 
 well-formed XML, a document type declaration, which also covers any entity expansion attempt) becomes the reason that
 the SVG cannot be read as XML, with the first line of its message; a `FormatException`, `OverflowException`,
 `ArgumentException`, or `InvalidOperationException` from a value that no check anticipated becomes the reason that a
-value cannot be read. Numbers that are huge or not finite are a reason (the largest coordinate is 10 million units). The
+value cannot be read. Numbers that are huge or not finite are a reason (the largest number is 10 million units), and the
+check is made on every number that is put into the drawing after all transforms are applied, not on the numbers as they
+are read: the coordinates, the line width, the dashes and their offset, the miter limit, and the four factors of the
+matrix of a text run (also for the content of a marker). A value such as a dash that is finite as written but infinite
+or astronomical after a scale therefore never reaches the drawing, and the renderer never sees a number that it must
+not write into a PDF file. The
 work is limited by the operation budget, the nesting depth, the attribute count, the marker and filter count, and the
 text length, and each of the passes over markers and vertices is a single pass, so the time grows with the size of the
 picture and not faster. A caller that gets a reason draws the picture as pixels; only the caller reports it.
@@ -236,8 +280,8 @@ picture and not faster. A caller that gets a reason draws the picture as pixels;
 
 - **FontLibrary** (`FontFace`: the faces, their measuring without kerning, `CanShow`, ascent and descent, and the
   embedded font that the renderer shows the text with) and **Theme** (the `Rgb` color type).
-- **CanvasNet** (Shared Package): only the public arithmetic helper that converts an SVG arc into curves; the unit does
-  not call the renderers of CanvasNet, and the SVG text comes from the caller.
+- **CanvasNet** (Shared Package): none. The unit does not call CanvasNet (the arcs are converted by its own arithmetic;
+  the tests compare them with the geometry helper of CanvasNet); the SVG text comes from the caller.
 - No other unit and no PDF type: the Rendering subsystem depends on the drawing, not on the translator.
 
 #### Callers

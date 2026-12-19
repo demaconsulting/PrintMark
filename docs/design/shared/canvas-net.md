@@ -52,8 +52,9 @@ that output; it verifies no requirement.
 ### Integration Pattern
 
 CanvasNet is a runtime dependency referenced by the package reference of the library project and shipped as a dependency
-of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses it (and the `SvgTranslator` unit,
-for one public arithmetic helper that converts an SVG arc into curves). The unit never gives CanvasNet a path of the
+of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses it (the `SvgTranslator` unit
+converts SVG arcs with arithmetic of its own, and the tests of the unit compare the result with the arc converter of the
+package, which draws the same arcs as pixels). The unit never gives CanvasNet a path of the
 caller: it reads the bytes of the file through the file scope of the caller, so the link policy and the roots of the
 scope govern the picture too, and passes them as a `MemoryStream` with a file name whose extension names the kind of
 source. The default policy of `CanvasNetViewer.Render` allows every local file (the earlier versions of the package

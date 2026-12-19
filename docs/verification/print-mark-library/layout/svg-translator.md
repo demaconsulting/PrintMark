@@ -12,8 +12,10 @@ tests assert on the `VectorDrawing` that comes out: the verbs and coordinates of
 applied (to a small tolerance), the colors, opacities, and line settings, the text runs with their face, size, matrix,
 and color, the clips of markers, the size of the drawing, and, for every unsupported or hostile input, that there is no
 drawing and that the reason names the feature. The real `FontLibrary` (the bundled Liberation faces) is used because the
-text strategy is part of the unit; nothing else is mocked, and CanvasNet and PdfKit are not involved: the unit knows
-neither, so the tests need no files and no scratch folder. The SVG that CanvasNet writes for diagrams is covered by
+text strategy is part of the unit; nothing else is mocked, and PdfKit is not involved: the unit knows neither PdfKit nor
+CanvasNet, so the tests need no files and no scratch folder (one scenario calls the public arc converter of CanvasNet
+as the reference for the arcs that the pixel drawing uses, and the table of color names is checked against the table of
+the platform, which the test enumerates itself). The SVG that CanvasNet writes for diagrams is covered by
 tests that feed the unit the text of that shape
 (`SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`), and the real export of every diagram kind is
 translated in the tests of the `ImageLibrary` unit, which prove that the diagrams the package writes are drawable (see
@@ -54,6 +56,14 @@ or memory for a hostile picture, or two different drawings for equal text is a f
   `SvgTranslator_TryTranslate_Path_QuadraticCurves_BecomeEquivalentCubicCurves`, and
   `SvgTranslator_TryTranslate_Path_Arc_BecomesCurvesEndingAtTheEndPoint`: every command in both forms gives the points
   that the SVG defines, quadratic curves become the equal cubic curves, and an arc ends at its end point.
+- `SvgTranslator_TryTranslate_Path_Arc_FarFromTheOrigin_KeepsDoublePrecision`: a half circle whose start is nine million
+  units from the origin, with fractional coordinates and radius, has its end point and its control points to
+  `1e-6` (a single precision number at that distance cannot hold them).
+- `SvgTranslator_TryTranslate_Path_Arc_SameCurvesAsTheCanvasNetConverter`: for large and small arcs, both sweeps, a
+  turned ellipse, radii that are too small, and negative radii, the number of curves and every control point equal those
+  of the converter that draws the pixels (within `1e-3`, the single precision of the converter).
+- `SvgTranslator_TryTranslate_Path_Arc_ZeroRadiusOrNoDistance_LineOrNothing`: a radius of zero is a line to the end
+  point, and an arc that ends where it starts draws nothing.
 - `SvgTranslator_TryTranslate_Path_CompactNumbers_Read`: numbers written without separators (`1-2`, `.5.5`) are read.
 - `SvgTranslator_TryTranslate_Path_MalformedData_ReasonNoDrawing`: malformed data gives a reason and no drawing.
 
@@ -78,6 +88,33 @@ or memory for a hostile picture, or two different drawings for equal text is a f
   equal the SVG result (several overlapping children) gives a reason.
 - `SvgTranslator_TryTranslate_Stroke_CapJoinMiterAndDash`: caps, joins, the miter limit, and dashes are read.
 
+**Colors** (`PrintMark-SvgTranslator-Colors`):
+
+- `SvgTranslator_TryTranslate_Fill_EveryCssColorName_ReadExactly`: one case for each of the 148 color names (the grey
+  spellings included), compared with the color that the platform's own table gives the name; the test enumerates that
+  table itself, so a name or a value that the translator lacks or has wrong is a failure.
+- `SvgTranslator_TryTranslate_Paint_CurrentColor_FollowsTheColorOfTheElement`: `currentColor` for fill, stroke, and text
+  takes the `color` of the element that is painted whatever the order of the attributes, a child that sets its own
+  `color` is painted with that (the keyword is inherited, not the color), `color="currentColor"` keeps the inherited
+  color, the opacity of the color is carried, and no `color` at all gives black.
+
+**Importance** (`PrintMark-SvgTranslator-Importance`):
+`SvgTranslator_TryTranslate_Style_Important_WinsOverLaterDeclarations` (an important declaration wins before and after a
+later one, with white space and any letter case in the marker, over the presentation attribute, the last of two
+important ones wins, and without the marker the last one wins) and, in the parameterized unsupported scenario, a stray
+exclamation mark (`!imp`, a doubled `!important`) gives a reason that names the style.
+
+**Font weight** (`PrintMark-SvgTranslator-FontWeight`):
+`SvgTranslator_TryTranslate_Text_RelativeFontWeight_FollowsTheParentWeight` (eleven cases from the table of CSS: a light
+parent made `bolder` stays regular, a heavy parent made `lighter` stays bold) and, in the unsupported scenario, a weight
+of 0 and of 1001 give a reason.
+
+**Hidden picture** (`PrintMark-SvgTranslator-HiddenPicture`):
+`SvgTranslator_TryTranslate_Root_DisplayNoneOrHidden_DrawsNothing` (a root with `display` as an attribute or in the
+style, and with `visibility` hidden, has no operation but keeps its size, and a root with `display="inline"` is drawn)
+and `SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg` (a visible child of a
+hidden root is drawn, and a style sheet in a root that is not displayed is a reason).
+
 **Text** (`PrintMark-SvgTranslator-Text`):
 
 - `SvgTranslator_TryTranslate_Text_SimpleRun_FaceSizeColorAndPosition` and
@@ -100,6 +137,9 @@ or memory for a hostile picture, or two different drawings for equal text is a f
 lines (`SvgTranslator_TryTranslate_MarkerEnd_Horizontal_ReferencePointOnTheEndInAClip`,
 `SvgTranslator_TryTranslate_MarkerEnd_AutoOnALineGoingDown_TurnedByNinetyDegrees`,
 `SvgTranslator_TryTranslate_Polyline_StartMidEnd_FirstMiddleLastVertices`,
+`SvgTranslator_TryTranslate_Marker_TwoSubpaths_StartOnceEndOnceMidAtEveryOtherVertex` (a path of two subpaths has one
+start marker, one end marker, and middle markers at the end of the first subpath and at the start of the second, as the
+SVG definition says and as CanvasNet draws it; the scenario was checked against the pixel drawing),
 `SvgTranslator_TryTranslate_MarkerMid_AtACorner_HalfwayBetweenTheDirections`,
 `SvgTranslator_TryTranslate_Polygon_StartAndEnd_SameVertexBothSidesOfTheClosingSegment`,
 `SvgTranslator_TryTranslate_Marker_Orient_StartAndEndDirections`,
@@ -139,7 +179,8 @@ its text in the color and opacity of the flood
 **Unsupported features** (`PrintMark-SvgTranslator-Unsupported`):
 `SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing` and its companion over text features (a
 parameterized scenario each: gradients, patterns, masks, clip paths, filters, a missing marker, images, `use`, style
-sheets, `foreignObject`, nested `svg`, `switch`, colors and values that are not understood, and text with an outline, a
+sheets, `foreignObject`, nested `svg`, `switch`, colors and values that are not understood, the joins `miter-clip` and
+`arcs`, a font weight outside 1 through 1000, a stray exclamation mark in a style, and text with an outline, a
 position for each character, letter spacing, decoration, or a baseline that is not understood: no drawing and a reason
 that names the feature), `SvgTranslator_TryTranslate_RootThatCannotBePlaced_ReasonNoDrawing`,
 `SvgTranslator_TryTranslate_StyleSheetReference_ReasonNoDrawing`, and
@@ -147,7 +188,11 @@ that names the feature), `SvgTranslator_TryTranslate_RootThatCannotBePlaced_Reas
 
 **Limits** (`PrintMark-SvgTranslator-Limits`): `SvgTranslator_TryTranslate_TooManyOperations_ReasonNoDrawing` and
 `SvgTranslator_TryTranslate_ManyArcs_CountedByTheirCurves` (the operation limit, with an arc counted by its curves),
-`SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the depth), and
+`SvgTranslator_TryTranslate_PolylineAndPolygon_EverySegmentCountsAgainstTheLimit` (a polyline of ten points costs eleven
+operations and a polygon twelve, tested at the limit and one under it),
+`SvgTranslator_TryTranslate_HugePolyline_ReasonNoDrawing` (a quarter of a million points, which used to cost one
+operation, is refused with the default limit), `SvgTranslator_TryTranslate_DashListTooLong_ReasonNoDrawing` (a dash list
+of 300 entries), `SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the depth), and
 `SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing` and
 `SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing` (the number of markers and filters).
 
@@ -155,6 +200,11 @@ that names the feature), `SvgTranslator_TryTranslate_RootThatCannotBePlaced_Reas
 `SvgTranslator_TryTranslate_DocumentTypeDeclaration_RefusedNothingExpanded` (a document type declaration with an entity
 is refused and nothing is expanded), `SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing`,
 `SvgTranslator_TryTranslate_HugeOrNonFiniteNumbers_ReasonNoDrawing`,
+`SvgTranslator_TryTranslate_DerivedNumbersOutOfRange_ReasonNoDrawing` (seven cases of numbers that are finite as written
+and become infinite or too large after the transforms: a dash that a scale makes infinite or too large, a dash offset, a
+miter limit, the factors of a text matrix from one scale, from two nested scales, and from an extreme view box, with the
+origin of the text at zero) and `SvgTranslator_TryTranslate_Marker_ContentScaledOutOfRange_ReasonNoDrawing` (the same
+for the text and the dashes of a marker that a huge stroke width scales),
 `SvgTranslator_TryTranslate_GarbageValues_NeverThrow` (a parameterized scenario over values that no check anticipates:
 no exception), `SvgTranslator_TryTranslate_Marker_ManyVerticesWithoutLength_AllPlacedWithoutSlowdown` (a polyline of
 tens of thousands of vertices on one point is placed in a single pass), and
@@ -162,4 +212,4 @@ tens of thousands of vertices on one point is placed in a single pass), and
 
 **Determinism** (`PrintMark-SvgTranslator-Determinism`): `SvgTranslator_TryTranslate_SameInput_SameDrawing` and
 `SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings`: translating the same text twice gives equal drawings
-(the operations compare by value).
+(every field of every operation, clips and text included, is compared in a dump of the drawing).

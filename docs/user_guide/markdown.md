@@ -155,7 +155,8 @@ see `dpi` and `max-pixel-width` of the figure style, which apply to these pictur
 pixels:
 
 - an SVG that uses a gradient, a pattern, a mask, a clip path, or a filter other than a plain background behind a label;
-- an SVG with an embedded image, a style sheet (a `style` element), or `use`;
+- an SVG with an embedded image, a style sheet (a `style` element), `use`, or a line join of SVG 2 (`miter-clip` or
+  `arcs`);
 - a picture with text in a character that the bundled fonts do not have, for example Japanese;
 - a picture with more than 200,000 drawing operations;
 - a diagram that is compiled without a file scope, or with a scope that confines file access (see below).

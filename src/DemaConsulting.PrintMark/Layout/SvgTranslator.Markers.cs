@@ -410,6 +410,11 @@ internal sealed partial class SvgTranslator
     /// <summary>
     ///     Draws the markers of a shape: the start marker, the middle markers, and the end marker.
     /// </summary>
+    /// <remarks>
+    ///     The markers belong to the whole shape, as the SVG definition and the pixel drawing of CanvasNet have it: the start
+    ///     marker is at the first vertex of the path, the end marker at its last vertex, and the middle marker at every other
+    ///     vertex, including the end of a subpath and the start of the next one. A subpath has no markers of its own.
+    /// </remarks>
     /// <param name="path">The path of the shape in its own coordinates.</param>
     /// <param name="style">The style of the shape, which names the markers and gives the stroke width.</param>
     /// <param name="matrix">The transform of the shape.</param>

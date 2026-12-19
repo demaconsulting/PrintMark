@@ -232,8 +232,8 @@ internal sealed partial class SvgTranslator
     /// </summary>
     /// <remarks>
     ///     Quadratic curves become cubic curves with the exact equivalent control points, and arcs become cubic curves by the
-    ///     arc conversion of CanvasNet that draws the same arc as pixels. Data that is not well formed is not drawn in part:
-    ///     the whole picture falls back.
+    ///     conversion of the SVG definition in double precision (see <see cref="ArcTo"/>), which draws the same arc as the pixels
+    ///     of CanvasNet. Data that is not well formed is not drawn in part: the whole picture falls back.
     /// </remarks>
     /// <param name="data">The value of the <c>d</c> attribute.</param>
     /// <param name="budget">The number of segments that may still be added; reduced by the segments read.</param>

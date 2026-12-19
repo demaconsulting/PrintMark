@@ -57,9 +57,9 @@ Diagrams and SVG pictures are written into the PDF file as vector graphics: path
 any zoom and print resolution and their labels can be selected and searched. They sit inside the figure with its alt
 text, at the same size and place as pixels would take. A picture is a vector drawing only when all of it can be drawn
 exactly, else the whole picture is drawn as pixels and `PM0038` (information) says why. What falls back: gradients,
-patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets,
-`use`, text with a character that the bundled fonts lack (for example Japanese), and a picture of more than
-{{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
+patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets, `use`,
+the SVG 2 line joins `miter-clip` and `arcs`, text with a character that the bundled fonts lack (for example Japanese),
+and a picture of more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
 
 A diagram needs a private temporary folder to be written as vectors, which the library makes only when the
 file scope of the host does not confine file access; with no scope, or a scope that confines files, a diagram

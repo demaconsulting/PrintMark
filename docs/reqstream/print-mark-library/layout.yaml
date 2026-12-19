@@ -979,6 +979,10 @@ sections:
               - PrintMark-SvgTranslator-Paths
               - PrintMark-SvgTranslator-Transforms
               - PrintMark-SvgTranslator-Paint
+              - PrintMark-SvgTranslator-Colors
+              - PrintMark-SvgTranslator-Importance
+              - PrintMark-SvgTranslator-FontWeight
+              - PrintMark-SvgTranslator-HiddenPicture
               - PrintMark-SvgTranslator-Text
               - PrintMark-SvgTranslator-Markers
               - PrintMark-SvgTranslator-LabelBackground
