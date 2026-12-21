@@ -514,8 +514,9 @@ sections:
 
       - id: PrintMark-Lib-Deterministic
         title: >-
-          The library shall produce byte-identical output for identical sources and options on the same .NET runtime,
-          without reading the clock, the machine, the user, or random values (a creation date is recorded only when the
+          The library shall produce byte-identical output for identical sources and options on the same .NET runtime
+          and the same library version (the version is written to the file as the producer), without reading the
+          clock, the machine, the user, or random values (a creation date is recorded only when the
           options supply one, with the single exception that PDF/A and attachments need a date: then the date of the
           metadata, else the fixed date 1970-01-01 with an information, PM0033, is recorded), and shall produce
           equivalent output, with the same decoded content, but not necessarily the same bytes, on different .NET
@@ -525,7 +526,8 @@ sections:
           Reproducible output lets documents be rebuilt and compared, which compliance workflows depend on. The output
           records a creation date only when the caller supplies one, so no clock reading can make two runs differ; a
           PDF/A file and embedded files cannot do without a date, so a fixed date stands in, reported to the author,
-          instead of the clock.
+          instead of the clock. The producer names the library version, which is fixed for one build, so it never
+          makes two runs of the same build differ; a new version of the library changes it on purpose.
           Two .NET runtimes can compress the streams of a file differently while both results are valid and decode to
           the same content, so the library promises identical bytes per runtime and identical content across runtimes.
         children:
@@ -544,12 +546,14 @@ sections:
         title: >-
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
           creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
-          deterministic output), in the PDF file, and shall derive a title when none is given.
+          deterministic output), in the PDF file, shall name itself and its version as the producer, and shall derive
+          a title when none is given.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
           accessible document; a caller who gives no title must still get a document that has one. The date is recorded
-          only when supplied, except for PDF/A and attachments, which need one (see the deterministic output).
+          only when supplied, except for PDF/A and attachments, which need one (see the deterministic output). The
+          producer tells an archive which release of the library made the file.
         children:
           - PrintMark-Rendering-Metadata
           - PrintMark-Rendering-MetadataCreationDate
@@ -557,6 +561,7 @@ sections:
           - PrintMark-Compiler-Title
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+          - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
       - id: PrintMark-Lib-EmptyInput

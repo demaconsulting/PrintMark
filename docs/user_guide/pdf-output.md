@@ -88,9 +88,10 @@ in the same way. A picture with a character that these fonts do not have is draw
 ## Reproducible Output
 
 PrintMark never reads the clock, the machine name, the user name, or a random value, so the same sources and options
-give the same bytes on the same .NET runtime. The PDF file records a creation date only when you set one. The tool sets
-it from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so that
-a rebuild of a documentation set gives the same files:
+give the same bytes on the same .NET runtime and the same PrintMark version, which the file records as its producer (for
+example `DemaConsulting.PrintMark 0.1.0`). The PDF file records a creation date only when you set one. The tool sets it
+from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so that a
+rebuild of a documentation set gives the same files:
 
 ```bash
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf
@@ -101,7 +102,8 @@ so the same content gives the same file wherever the project is stored. The name
 the folder of the project file (or to the common folder of the Markdown files), not to the folder in which the build
 runs, and every attachment carries the fixed date of the file, so a build that embeds files gives the same bytes from
 any folder. Two .NET runtimes can compress the streams of a file differently, so the output of .NET 10 and .NET 11 is
-equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one runtime, the
+equivalent (the same text, structure, and pages once decoded) but not necessarily byte-identical. On one runtime and
+one PrintMark version, the
 same input and options always give the same bytes. The self-validation test `PrintMark_DeterministicOutput` checks this
 on the machine where it runs. In the library, `CompileOptions.CompressStreams = false` gives a larger file that is
 identical on every runtime.

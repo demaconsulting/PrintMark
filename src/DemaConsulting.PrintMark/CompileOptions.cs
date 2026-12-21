@@ -273,6 +273,16 @@ public sealed class CompileOptions
     public bool? AttachSources { get; init; }
 
     /// <summary>
+    ///     Gets the text that replaces the producer and the creator tool of the PDF file, a seam for tests.
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> (the default) writes the name and version of the library, which changes with every
+    ///     release and CI run. A test that compares the bytes of a file with a stored hash sets a fixed text so that the
+    ///     hash does not depend on the build. Not part of the public API.
+    /// </remarks>
+    internal string? ProducerOverride { get; init; }
+
+    /// <summary>
     ///     The copied theme sources.
     /// </summary>
     private IReadOnlyList<ThemeSource> _themes = [];

@@ -164,14 +164,16 @@ sections:
           - id: PrintMark-Rendering-Metadata
             title: >-
               The Rendering subsystem shall record the title, author, subject, keywords, and language that were given
-              in the PDF file, in the information dictionary and in the XMP metadata.
+              in the PDF file, and the library name and version as the producer, in the information dictionary and in
+              the XMP metadata.
             justification: |
               Metadata identifies the document in file managers and archives, and the title and language are required
-              for accessibility.
+              for accessibility; the producer names the release that made the file.
             tests:
               - RenderingSubsystem_Render_Metadata_ReachesInfoAndXmp
             children:
               - PrintMark-PdfRenderer-Metadata
+              - PrintMark-PdfRenderer-ProducerVersion
 
           - id: PrintMark-Rendering-MetadataCreationDate
             title: >-
@@ -198,13 +200,13 @@ sections:
 
           - id: PrintMark-Rendering-Determinism
             title: >-
-              The Rendering subsystem shall give the same bytes for the same layout and settings on the same runtime,
-              and, on different runtimes, files with the same content, which may differ in the bytes of their
-              compressed streams.
+              The Rendering subsystem shall give the same bytes for the same layout and settings on the same runtime and
+              the same library version, and, on different runtimes, files with the same content, which may differ in the
+              bytes of their compressed streams.
             justification: |
               Reproducible output is a requirement of the library, and it ends with a renderer that depends on nothing
-              but its inputs; the compression of streams is done by the runtime and may differ between runtimes
-              without changing what the file says.
+              but its inputs and its own version; the compression of streams is done by the runtime and may differ
+              between runtimes without changing what the file says.
             tests:
               - RenderingSubsystem_Render_SameDocumentTwice_GivesIdenticalBytes
               - PdfRenderer_Render_FigureVector_SameInput_SameBytesAcrossScratchFolders

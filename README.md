@@ -57,7 +57,8 @@ PrintMark provides:
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
-- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime, and
+- ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
+  PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
@@ -129,7 +130,8 @@ printmark printmark.yaml --theme brand.theme.yaml --pdfa a3u --attach-sources --
 printmark printmark.yaml --meta docnumber=GW-0042 --meta status=Released
 ```
 
-PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime. The PDF
+PrintMark never reads the clock, so the same sources and options give the same bytes on the same .NET runtime and the
+same PrintMark version (which the file records as its producer). The PDF
 file gets a creation date only from the `SOURCE_DATE_EPOCH` environment variable or a `date` in the metadata (PDF/A and
 attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent files that are not necessarily
 byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input

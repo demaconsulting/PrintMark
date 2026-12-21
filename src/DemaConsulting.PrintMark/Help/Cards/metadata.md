@@ -63,7 +63,7 @@ The title is the metadata `title`, else the first level-1 heading, else the firs
 information takes the author from `author` (text, a list of text, or a list of maps with `name`), the subject from
 `subject` else `description`, the keywords from `keywords` (a list or comma-separated text), and the language from
 `language` else `lang` (default `en-US`). A language must look like `en-US`, or the compiler reports `PM0012`.
-The producer is always `DemaConsulting.PrintMark`, and the PDF always carries the PDF/UA marker.
+The producer is `DemaConsulting.PrintMark <version>`; the PDF always carries the PDF/UA marker.
 
 ## Dates
 

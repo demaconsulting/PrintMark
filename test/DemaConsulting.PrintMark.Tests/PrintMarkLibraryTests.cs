@@ -1248,7 +1248,7 @@ public class PrintMarkLibraryTests
         Assert.Equal("Jane \"JD\" Doe", info.Author);
         Assert.Equal("Subject & scope", info.Subject);
         Assert.Equal("alpha, beta", info.Keywords);
-        Assert.Equal("DemaConsulting.PrintMark", info.Producer);
+        Assert.StartsWith("DemaConsulting.PrintMark", info.Producer, StringComparison.Ordinal);
         Assert.Equal(new DateTimeOffset(2026, 5, 6, 7, 8, 9, TimeSpan.Zero), info.CreationDate);
         Assert.Equal("fr-FR", pdf.Document.Language);
         var xmp = pdf.Document.GetXmpInfo();
@@ -1264,6 +1264,33 @@ public class PrintMarkLibraryTests
         // Assert: without a title option the title is the first level-1 heading, or else the name of the source
         Assert.Equal("First Heading", untitled.Document.Info.Title);
         Assert.Equal("doc", byName.Document.Info.Title);
+    }
+
+    /// <summary>
+    ///     Proves that a file made with the default options names the library and the release that made it, in the
+    ///     information dictionary and in the XMP metadata alike, without the build metadata of the version.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata()
+    {
+        // Arrange: the release version that the library assembly was built with, without its commit suffix
+        var informational = typeof(PrintMarkCompiler).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .Cast<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .Single()
+            .InformationalVersion;
+        var release = informational.Split('+')[0];
+
+        // Act: default options, so that nothing pins the producer
+        using var pdf = Compile("# Heading\n\nText");
+
+        // Assert: the name, a space, and the release, with no commit suffix, the same in both places
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.Equal($"DemaConsulting.PrintMark {release}", pdf.Document.Info.Producer);
+        Assert.DoesNotContain("+", pdf.Document.Info.Producer, StringComparison.Ordinal);
+        Assert.Equal(pdf.Document.Info.Producer, xmp.Producer);
+        Assert.Equal(pdf.Document.Info.Producer, xmp.CreatorTool);
     }
 
     /// <summary>

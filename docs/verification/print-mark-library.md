@@ -242,7 +242,8 @@ with an independent reader.
   `PM0011` warning. The checker is a finder of common structural defects, so the scenario proves tagged structure that
   passes it, not conformance to the whole of PDF/UA.
 - `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-Deterministic`): Two compilations
-  of the same input by separate compilers on the same runtime give identical bytes, with and without a date, with and
+  of the same input by separate compilers on the same runtime (and so the same library version, which is the producer
+  text) give identical bytes, with and without a date, with and
   without stream compression; no date is in the file unless one is given; a given date changes the bytes; and the
   uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in
   one test run: the suite runs on every target framework and each run proves identical bytes on its own runtime
@@ -255,6 +256,10 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
+- `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
+  made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
+  version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
+  the information dictionary.
 - `PrintMarkLibrary_EmptyInput_BlankSource_GivesOneBlankPageAndNote` (`PrintMark-Lib-EmptyInput`): An empty source gives
   one valid blank page and a note.
 - `PrintMarkLibrary_InvalidArguments_NullEmptyDuplicateAndBadOptions_ThrowArgumentExceptions`

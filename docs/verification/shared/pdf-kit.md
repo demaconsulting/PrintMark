@@ -131,9 +131,10 @@ turns each issue into one warning (`PrintMarkCompiler_CheckAccessibility_Finding
 a document has no creation or modification date unless one is set, and a date that is set is read back and does not make
 the output vary. The two independent builds are the evidence that nothing random or dependent on the clock is written;
 that no value depends on the machine is not tested separately, because nothing machine-specific is part of the documents
-that PrintMark writes (the producer is a fixed name, and the creation date is supplied by the caller). Bytes are not
-compared across runtimes, because the compression of different .NET runtimes may differ; both files decode to the same
-content (the stream-compression scenario above). Tested by `PdfKit_Save_SameDocumentTwice_GivesIdenticalBytes`,
+that PrintMark writes (the producer is the name and the version of the library build, which is fixed for one build, and
+the creation date is supplied by the caller). Bytes are not compared across runtimes, because the compression of
+different .NET runtimes may differ; both files decode to the same content (the stream-compression scenario above).
+Tested by `PdfKit_Save_SameDocumentTwice_GivesIdenticalBytes`,
 `PdfKit_Save_IndependentBuildsOfSameContent_GiveIdenticalBytes`, `PdfKit_Save_DatesOnlyWhenSet_AndStillReproducible`,
 `PdfRenderer_Render_SameLayout_GivesIdenticalBytes`, and
 `PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes`.
