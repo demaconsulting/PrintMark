@@ -20,7 +20,7 @@ hand-written parser, would have to reproduce the CommonMark rules, which are lon
   does not render it, reported) instead of being misread as text.
 - **Source positions**: the zero-based line of each block, nested blocks and the blocks of the extensions included.
 - **Depth limit**: block quotes nested up to 127 levels are parsed, and input nested to 128 levels or deeper is refused
-  with an `ArgumentException` (the boundary of the pinned Markdig 1.6.0).
+  with an `ArgumentException` (the boundary of the pinned Markdig 1.8.0).
 
 Features that PrintMark does not use are not enabled: Markdig is used only to parse, never to render HTML.
 

@@ -133,5 +133,5 @@ PDF content, is in *SvgTranslator Design*.
   pixels instead of being drawn wrongly.
 - A source that the renderer cannot draw raises a `ViewerException`; PrintMark also handles the few other exception
   types that a renderer may raise on hostile input, so that the run never ends because of the content of a picture.
-- The package is a prerelease while its own release notes say so; upgrades are deliberate and re-verified (see *Shared
+- The package follows its own release notes for breaking changes; upgrades are deliberate and re-verified (see *Shared
   Package Integration Design*).

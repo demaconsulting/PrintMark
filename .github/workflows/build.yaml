@@ -227,9 +227,8 @@ jobs:
           sonarscanner
 
       # `dotnet pack` at the repository root packs both projects: the library (DemaConsulting.PrintMark) and the
-      # tool (DemaConsulting.PrintMark.Tool). Both depend on the prerelease DemaConsulting.PdfKit.Core, so the
-      # package version must be a prerelease version (NU5104 otherwise fails the pack): CI versions such as
-      # 0.0.0-run.N qualify, and a release must use a prerelease version while PdfKit is a prerelease.
+      # tool (DemaConsulting.PrintMark.Tool). Every dependency of both is a stable release, so the package version
+      # can be a stable version such as 0.1.0 (a release) or a prerelease version such as 0.0.0-run.N (CI builds).
       - name: Create Packages
         env:
           VERSION: ${{ inputs.version }}

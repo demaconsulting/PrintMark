@@ -72,4 +72,4 @@ node, a property with a wrong value, or an exception that is not thrown for the 
   quotation levels raise an `ArgumentException`.
 - `Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit` (`PrintMark-OTS-Markdig-NestingLimit`): 127
   nested quotation levels (just below the limit) are parsed with every level kept, and 128 levels raise an
-  `ArgumentException`. The boundary is the behavior of Markdig 1.6.0, the version that the library pins.
+  `ArgumentException`. The boundary is the behavior of Markdig 1.8.0, the version that the library pins.

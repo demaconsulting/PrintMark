@@ -120,5 +120,5 @@ boxes, the outline, page labels, embedded files, and the checkers).
   writes no date or random value unless one is set (a property that the reproducible output of PrintMark relies on and
   that the tests of the package and of the Rendering subsystem and the system verify). Across runtimes only the content
   is the same, not the bytes.
-- The package follows its own release notes for breaking changes while it is a prerelease; upgrades are deliberate and
+- The package follows its own release notes for breaking changes; upgrades are deliberate and
   re-verified (see *Shared Package Integration Design*).

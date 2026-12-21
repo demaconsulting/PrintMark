@@ -92,7 +92,7 @@ body:
     attributes:
       label: PrintMark Version
       description: What version of PrintMark are you using?
-      placeholder: e.g., 0.1.0-beta.1
+      placeholder: e.g., 0.1.0
     validations:
       required: true
 

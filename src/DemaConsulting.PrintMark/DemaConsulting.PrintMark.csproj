@@ -115,9 +115,10 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <HelpCardsDirectory>Help\Cards</HelpCardsDirectory>
   </PropertyGroup>
 
-  <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core (a prerelease, so
-       this package can only be released as a prerelease while PdfKit is) writes the tagged PDF output;
-       DemaConsulting.FileScope (a stable release) gives every file the library touches the scope and link policy of
+  <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core writes the tagged
+       PDF output (every dependency here is a stable release, so a stable version of this package can be packed: keep
+       it that way, because a prerelease dependency fails the pack with NU5104);
+       DemaConsulting.FileScope gives every file the library touches the scope and link policy of
        the caller (its Scope type is part of the public API); DemaConsulting.HelpCards serves the help cards of the
        library (the public PrintMarkHelp exposes its HelpSource and HelpCatalog types, so it is a normal dependency and
        never PrivateAssets; the reference must be direct, because only a direct reference embeds the cards). -->

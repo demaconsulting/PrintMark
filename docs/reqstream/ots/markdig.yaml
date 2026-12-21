@@ -189,7 +189,7 @@ sections:
             justification: |
               PrintMark must complete a document for any text; relying on a catchable exception (rather than a
               process crash) lets it cut off pathological input and report it. The boundary of 127 accepted levels is
-              the behavior of the Markdig version that the library pins (1.6.0); a Markdig update that moves the limit
+              the behavior of the Markdig version that the library pins (1.8.0); a Markdig update that moves the limit
               must be noticed, so the tests exercise the boundary itself and not only a far larger depth.
             tags: [ots]
             tests:
