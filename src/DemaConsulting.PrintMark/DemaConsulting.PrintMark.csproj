@@ -122,13 +122,13 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
        library (the public PrintMarkHelp exposes its HelpSource and HelpCatalog types, so it is a normal dependency and
        never PrivateAssets; the reference must be direct, because only a direct reference embeds the cards). -->
   <ItemGroup>
-    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
-    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.11" />
-    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0-beta.11" />
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.3.0-beta.5" />
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.3.0" />
   </ItemGroup>
 
   <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
@@ -144,7 +144,7 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.6.2" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.7.0" PrivateAssets="All" />
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
