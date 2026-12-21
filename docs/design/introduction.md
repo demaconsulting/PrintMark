@@ -249,7 +249,9 @@ the `PrintMarkHelp` unit, whose code is in `Help/` and whose cards are in `Help/
 because the folder also holds C#, and the project property `HelpCardsDirectory` names it). The
 `Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit. The documents of the
 repository itself are described by project files (`docs/*/printmark.yaml`) that the `printmark` tool compiles, with the
-theme `docs/theme/dema.theme.yaml`.
+theme `docs/theme/dema.theme.yaml`. That theme is the DEMA Consulting house theme: a single self-contained file that is
+meant to be copied as it is into the other DEMA repositories, with no repository-specific text, so it is not a part of
+PrintMark and no requirement covers it; its header comment lists the metadata fields it reads and how to override it.
 
 ```text
 src/DemaConsulting.PrintMark.Tool/
