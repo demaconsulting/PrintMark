@@ -2,7 +2,7 @@
 # PrintMark Code Quality report, built by PrintMark itself
 printmark: 1
 language: en-US
-theme: [../theme/printmark-docs.theme.yaml]
+theme: [../theme/dema.theme.yaml]
 heading-numbers: {enabled: true, depth: 3}
 pdfa: a3u
 parts:

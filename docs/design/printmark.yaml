@@ -2,7 +2,7 @@
 # PrintMark Software Design document, built by PrintMark itself
 printmark: 1
 language: en-US
-theme: [../theme/printmark-docs.theme.yaml]
+theme: [../theme/dema.theme.yaml]
 resource-path: [generated, ../images]
 heading-numbers: {enabled: true, depth: 3}
 pdfa: a3u

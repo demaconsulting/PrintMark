@@ -12,7 +12,7 @@ Pandoc defaults. Because Pandoc paths are relative to the working folder, run th
 file expects, which is the repository root for the files of this repository:
 
 ```bash
-printmark docs/user_guide/definition.yaml --output guide.pdf --theme docs/theme/printmark-docs.theme.yaml
+printmark docs/user_guide/definition.yaml --output guide.pdf --theme docs/theme/dema.theme.yaml
 ```
 
 A defaults file has no `output`, no `theme`, and no `pdfa`, so give the output with `--output`, and the look with
@@ -114,7 +114,7 @@ native project that lists the same files, and add the keys that you need. The co
 ---
 printmark: 1
 output: guide.pdf
-theme: [../theme/printmark-docs.theme.yaml]
+theme: [../theme/dema.theme.yaml]
 resource-path: [../images]
 heading-numbers: {enabled: true, depth: 3}
 parts:
