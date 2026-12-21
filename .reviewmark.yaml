@@ -22,6 +22,8 @@ needs-review:
   - "!**/bin/**"                  # Exclude build output
   - "!node_modules/**"           # Exclude npm dependencies
   - "!**/.venv/**"                # Exclude Python virtual environment
+  - "!src/**/api/**"              # Exclude ApiMark-generated API reference (git-ignored build output)
+  - "!TestResults/**"             # Exclude local test results and scratch output (git-ignored)
 
 # Evidence source: review data and index.json are located in the 'reviews' branch
 # of this repository, accessed through the GitHub public HTTPS raw content access.
