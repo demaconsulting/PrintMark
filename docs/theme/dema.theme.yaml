@@ -1,50 +1,12 @@
 ---
-# DEMA Consulting house theme
+# DEMA Consulting house theme: a minimal technical style on top of PrintMark's default theme.
+# It sets only the brand (palette, organization, accent headings and table headers, header and footer, and a cover)
+# and leaves everything else to the defaults. Self-contained: no images, no extra fonts, no repository-specific text.
 #
-# The document style of DEMA Consulting for regulated technical documents: requirements, design and verification
-# documents, build notes, review plans and reports, user guides, and plans. It is one self-contained file: it uses
-# only the bundled Liberation fonts, needs no image and no other theme, and holds no repository-specific text, so it
-# can be copied as it is into any repository (for example as docs/theme/dema.theme.yaml). It is not a part of
-# PrintMark; PrintMark reads it like any other theme.
+#   theme: [docs/theme/dema.theme.yaml]     # in printmark.yaml, relative to that file
 #
-# Use it in printmark.yaml (the path is relative to that file), or with `printmark --theme <file>`:
-#
-#   theme: [docs/theme/dema.theme.yaml]
-#
-# The usual parts are a cover (`template: cover`), a revisions part, a toc part followed by the list-of-figures and
-# list-of-tables parts, the body files with numbered headings, and a signatories part; every part is optional.
-#
-# Metadata the theme reads (every field is optional; the fallback is in parentheses):
-#
-#   title            The title, on the cover and in the header (Untitled; Document).
-#   subtitle         The line below the title and the right cell of the header (empty).
-#   version          The document version, on the cover (Unreleased).
-#   date             The date, on the cover (-).
-#   author           The author on the cover, as text or a list of names; without it the Author column of the cover
-#                    is left out. The Authors group of the signatories part reads the same key, and a signer given
-#                    with a role (a map) shows on the cover with the role.
-#   doctype          The kind of document, such as "Software Design Document", in the band of the cover (empty).
-#   classification   A marking such as "Company Confidential", in the footer of every page and on the cover (empty).
-#   logo             A PNG or JPEG file, as a path relative to this theme file, at the top left of the cover below
-#                    the band. Without it nothing is drawn and no space is kept.
-#   revisions        The list of the revisions part (version, date, description, author of each change).
-#   reviewer         The signers of the Reviewers group (the Authors group reads author, the Approvers group
-#   approver         approver).
-#
-# Constants and overrides, without a change to this file:
-#
-#   * The organization name is the constant `organization` below, read as {theme.organization} on the cover and in the
-#     footer. A project changes it with `overrides: {constants: {organization: Other Name}}` in printmark.yaml, and a
-#     theme that is applied later can do the same. Metadata cannot change a constant.
-#   * The page size is US Letter. `printmark --page-size a4` makes the whole document A4; the cover is laid out in
-#     lengths that follow the page.
-#   * The colors are the palette below, used as $name by the styles; a later theme that redefines a palette entry
-#     recolors the whole document.
-#   * `landscape` is a page template for wide tables (`template: landscape` on a part).
-#
-# PDF/A-3 and PDF/UA-1: all text is real text in the embedded Liberation fonts, every text color has a contrast of at
-# least 4.5:1 on its background, the decorative rectangles and rules are artifacts, and nothing needs a raster
-# fallback.
+# Metadata (all optional): title, subtitle, version, date, author, doctype (cover band), and classification
+# (footer marking, e.g. "Company Confidential"; nothing is shown when it is not set).
 printmark-theme: 1
 name: DEMA Consulting
 extends: default
@@ -54,126 +16,24 @@ palette:
   ink: "#1F2933"
   muted: "#52606D"
   rule: "#9AA5B1"
-  hairline: "#C5CED8"
   accent: "#1B4F72"
   band: "#EAF1F7"
   paper: "#FFFFFF"
-  panel: "#F4F6F8"
-  link: "#0B5394"
-  green: "#1E6B3A"
-  green-tint: "#EAF5EE"
-  violet: "#5B3A8C"
-  violet-tint: "#F1ECF8"
-  amber: "#8A5200"
-  amber-tint: "#FFF4DE"
-  red: "#9B1C1C"
-  red-tint: "#FBEAEA"
-typography: {kerning: true, justify: false, widows: 2, orphans: 2}
-heading-numbers: {enabled: true, depth: 4, format: "{1}.{2}.{3}.{4}.{5}.{6}", gap: [30, 38, 46, 54]}
-navigation:
-  toc:
-    depth: 3
-    title: Contents
-    leader: {glyph: ".", spacing: 3}
-    indent: 16
-    page-gap: 10
-    number-gap: 8
-    connector: none
-  bookmarks: {enabled: true, depth: 4, open-depth: 2}
+heading-numbers: {format: "{1}.{2}.{3}", depth: 3}
 styles:
-  body: {size: 10, color: $ink, line-height: 1.45, space-after: 7}
-  h1: {size: 20, color: $accent, line-height: 1.2, space-before: 26, space-after: 9, keep-with-next: true}
-  h2: {size: 15, color: $accent, line-height: 1.2, space-before: 19, space-after: 7, keep-with-next: true}
-  h3: {size: 12, color: $ink, line-height: 1.25, space-before: 15, space-after: 5, keep-with-next: true}
-  h4: {size: 10.5, color: $accent, line-height: 1.3, space-before: 12, space-after: 4, keep-with-next: true}
-  h5: {size: 10, color: $ink, line-height: 1.3, space-before: 10, space-after: 3, keep-with-next: true}
-  h6: {size: 10, color: $muted, italic: true, line-height: 1.3, space-before: 10, space-after: 3, keep-with-next: true}
-  furn: {size: 8.5, color: $muted, line-height: 1.25}
-  link: {color: $link, underline: true}
-  inline-code: {scale: 0.92, background: $panel}
-  quote: {color: $muted, bar-color: $rule, bar-width: 3, indent: 18, space-after: 8}
-  list: {indent: 18, item-spacing: 2, loose-item-spacing: 6, space-after: 8}
-  rule: {color: $hairline, thickness: 0.75, space-before: 10, space-after: 12}
-  table:
-    size: 8.5
-    line-height: 1.25
-    header-fill: $accent
-    header-color: $paper
-    header-bold: true
-    header-rule-width: 0
-    stripe-fill: $band
-    borders: horizontal
-    border-color: $hairline
-    padding: [3.5, 5]
-    repeat-header: true
-    caption: above
-    space-before: 4
-    space-after: 12
-  caption: {size: 9, color: $muted, space-before: 6, space-after: 4, label-bold: true}
-  figure: {align: center, caption: below, space-before: 6, space-after: 12}
-  code:
-    size: 8.5
-    line-height: 1.3
-    background: $panel
-    padding: 7
-    space-after: 9
-    line-number-color: $muted
-    tokens:
-      keyword: $accent
-      type: $violet
-      string: $green
-      comment: $muted
-      number: $amber
-      preprocessor: $violet
-      property: $amber
-      tag: $green
-      variable: $ink
-      punctuation: $ink
-  admonitions:
-    note: {fill: $band, border: $hairline, bar: $accent, title-color: $accent}
-    tip: {fill: $green-tint, border: $hairline, bar: $green, title-color: $green}
-    important: {fill: $violet-tint, border: $hairline, bar: $violet, title-color: $violet}
-    warning: {fill: $amber-tint, border: $hairline, bar: $amber, title-color: $amber}
-    caution: {fill: $red-tint, border: $hairline, bar: $red, title-color: $red}
-  toc-title: {size: 20, color: $accent, line-height: 1.2, space-before: 18, space-after: 10}
-  toc-1: {size: 10.5, bold: true, color: $accent, space-before: 7, space-after: 2}
-  toc-2: {size: 10, color: $ink, space-before: 0, space-after: 1.5}
-  toc-3: {size: 9.5, color: $muted, space-before: 0, space-after: 1}
-  sig-head: {size: 11, bold: true, color: $accent, space-before: 14, space-after: 4}
-  sig-empty: {italic: true, color: $muted}
+  body: {color: $ink}
+  h1: {color: $accent}
+  h2: {color: $accent}
+  furn: {size: 8.5, color: $muted}
+  table: {header-fill: $accent, header-color: $paper, header-bold: true, stripe-fill: $band, borders: horizontal}
   cover-kicker: {size: 11, bold: true, color: $paper, letter-spacing: 0.14em, text-transform: uppercase}
   cover-title: {size: 34, bold: true, color: $accent, line-height: 1.1, space-after: 10}
-  cover-sub: {size: 16, color: $ink, line-height: 1.25}
+  cover-sub: {size: 16, color: $ink}
   cover-label: {size: 8, bold: true, color: $muted, letter-spacing: 0.12em, text-transform: uppercase, space-after: 3}
-  cover-value: {size: 11, color: $ink, line-height: 1.3}
-revisions:
-  title: Revision History
-  empty: No revisions are recorded.
-  columns:
-    - {field: version, header: Rev, width: 9, align: center}
-    - {field: date, header: Date, width: 15}
-    - {field: description, header: Description, width: 56}
-    - {field: author, header: Author, width: 20}
-signatories:
-  title: Signatures
-  layout: table
-  columns:
-    - {field: name, header: Name, width: 3.2}
-    - {field: role, header: Role, width: 2.6}
-    - {field: signature, header: Signature, width: 4}
-    - {field: date, header: Date, width: 2}
-  row-height: 38
-  group-heading-style: sig-head
-  empty-style: sig-empty
-  line: {color: $ink, width: 0.75}
-defaults:
-  parts: {content: default, cover: cover, toc: default}
+  cover-value: {size: 11, color: $ink}
 page-templates:
   default:
     size: letter
-    margins: {top: 1in, bottom: 1in, left: 1in, right: 1in}
-    header-distance: 0.45in
-    footer-distance: 0.45in
     header:
       rule: {style: single, color: $rule, thickness: 0.75pt}
       all:
@@ -185,16 +45,12 @@ page-templates:
         left: {text: "{theme.organization}", style: furn}
         center: {text: "{classification|}", style: furn}
         right: {text: "Page {page} of {pages}", style: furn}
-  landscape:
-    inherits: default
-    orientation: landscape
   cover:
     inherits: default
     header: none
     footer: none
     layers:
       - {id: band, kind: rect, fill: $accent, box: {left: 0, right: 0, top: 0, height: 1.1in}}
-      - {id: stripe, kind: rect, fill: $rule, box: {left: 0, right: 0, top: 1.1in, height: 0.06in}}
       - id: kicker
         kind: text
         box: {left: 1in, width: 3.5in, top: 0.42in, height: 0.4in}
@@ -202,23 +58,14 @@ page-templates:
       - id: doctype
         kind: text
         when: "{doctype|}"
-        box: {right: 1in, width: 3.5in, top: 0.42in, height: 0.4in}
         align: right
+        box: {right: 1in, width: 3.5in, top: 0.42in, height: 0.4in}
         text: [{style: cover-kicker, text: "{doctype|}"}]
-      - id: logo
-        kind: image
-        when: "{logo|}"
-        src: "{logo|}"
-        fit: contain
-        box: {left: 1in, width: 2.2in, top: 1.6in, height: 0.9in}
       - id: title
         kind: text
-        box: {left: 1in, right: 1in, top: 2.6in, height: 2.4in}
         valign: bottom
-        gap: 8
-        text:
-          - {style: cover-title, text: "{title|Untitled}"}
-          - {style: cover-sub, text: "{subtitle|}"}
+        box: {left: 1in, right: 1in, top: 2.6in, height: 2.4in}
+        text: [{style: cover-title, text: "{title|Untitled}"}, {style: cover-sub, text: "{subtitle|}"}]
       - {id: rule, kind: rect, fill: $accent, box: {left: 1in, width: 1.2in, top: 5.25in, height: 0.05in}}
       - id: version
         kind: text
@@ -233,16 +80,3 @@ page-templates:
         when: "{author|}"
         box: {left: 4.7in, right: 1in, top: 5.65in, height: 0.9in}
         text: [{style: cover-label, text: Author}, {style: cover-value, text: "{author|}"}]
-      - {id: foot-rule, kind: rect, fill: $hairline, box: {left: 1in, right: 1in, bottom: 0.95in, height: 0.75pt}}
-      - id: foot
-        kind: text
-        style: furn
-        box: {left: 1in, width: 3in, bottom: 0.6in, height: 0.25in}
-        text: "{theme.organization}"
-      - id: marking
-        kind: text
-        when: "{classification|}"
-        style: furn
-        align: right
-        box: {right: 1in, width: 3in, bottom: 0.6in, height: 0.25in}
-        text: "{classification|}"
