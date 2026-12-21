@@ -163,6 +163,24 @@ sections:
                 children:
                   - PrintMark-Shared-PdfKit-DocumentMetadata
 
+              - id: PrintMark-PdfRenderer-ProducerVersion
+                title: >-
+                  The PdfRenderer shall write the producer and the creator tool as the product name followed by the
+                  informational version of the library without any build metadata suffix, the same text in the
+                  information dictionary and in the XMP metadata, and the product name alone when no version is
+                  available.
+                justification: |
+                  An archived document should name the release of the tool that made it, which lets a reader tie the
+                  file to the behavior of that release. The commit after the plus sign of the informational version is
+                  build noise, so it is left out. PDF/A requires the information dictionary and the XMP metadata to
+                  agree, so one text feeds both. The version is read from the assembly, never from the clock or the
+                  machine, so the output of one build stays identical.
+                tests:
+                  - PdfRenderer_Render_Producer_CarriesTheLibraryVersionInInfoAndXmp
+                  - PdfRenderer_Render_ProducerSetting_ReplacesTheDefaultEverywhere
+                  - PdfRenderer_FormatProducer_Version_StripsBuildMetadataAndFallsBackToTheName
+                  - PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers
+
               - id: PrintMark-PdfRenderer-CreationDate
                 title: >-
                   The PdfRenderer shall write the creation date, to the whole second with its offset from UTC, to the
@@ -197,11 +215,13 @@ sections:
 
               - id: PrintMark-PdfRenderer-Deterministic
                 title: >-
-                  The PdfRenderer shall give the same bytes for the same layout and settings on the same runtime, shall
+                  The PdfRenderer shall give the same bytes for the same layout and settings on the same runtime and the
+                  same library version, shall
                   give files with the same content on different runtimes, and shall offer to leave the streams of the
                   file uncompressed.
                 justification: |
-                  The renderer takes no input but its arguments, so the file can be rebuilt and compared. The compressor
+                  The renderer takes no input but its arguments and the version of the library, which is fixed for a
+                  build, so the file can be rebuilt and compared. The compressor
                   belongs to the runtime and may produce other bytes on another runtime for the same content; leaving
                   the streams uncompressed takes it out of the file.
                 tests:

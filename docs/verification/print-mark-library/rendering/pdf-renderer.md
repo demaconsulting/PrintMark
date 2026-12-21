@@ -44,6 +44,16 @@ failure.
   paragraph has a space between them, and the lines of code are joined as written.
 - `PdfRenderer_Render_Metadata_IsWrittenToInfoAndXmp`: title, author, subject, keywords, producer, language, and dates
   are in the information dictionary and the XMP packet with the values given, and the PDF/UA identification is present.
+- `PdfRenderer_Render_Producer_CarriesTheLibraryVersionInInfoAndXmp`: with settings that name no producer, the
+  information dictionary, the XMP producer, and the XMP creator tool hold the same text, which starts with
+  `DemaConsulting.PrintMark `, has no plus sign, and has no surrounding white space.
+- `PdfRenderer_Render_ProducerSetting_ReplacesTheDefaultEverywhere`: a producer text in the settings replaces the
+  default in the information dictionary and in both XMP fields.
+- `PdfRenderer_FormatProducer_Version_StripsBuildMetadataAndFallsBackToTheName`: a release, a release with a commit
+  suffix, a pre-release with a commit suffix, and a version with white space give the name and the release without the
+  suffix; an empty, blank, plus-only, or missing version gives the name alone.
+- `PdfRenderer_Render_PdfALevel_IdentifiesTheFileAndPassesTheCheckers`: with each PDF/A level the XMP producer equals
+  the information dictionary producer (PDF/A requires the two to agree), next to the identification and the checkers.
 - `PdfRenderer_Render_CreationDate_IsWrittenToTheSecondWithOffset`: the date is in both places to the whole second with
   its offset, and the modification date is the same.
 - `PdfRenderer_Render_Metadata_EscapesUserTextAndKeepsValidCharacters`: markup characters stay as text in a well-formed

@@ -184,7 +184,8 @@ destination inside the document.
 ## Design Constraints
 
 - **Determinism**: every stage is a pure function of its inputs: no clock, random values, machine names, user names, or
-  locale influence the result. Identical sources and options on the same .NET runtime give byte-identical output. A
+  locale influence the result. Identical sources and options on the same .NET runtime and the same library version
+  give byte-identical output (the version is written to the file as the producer). A
   creation date is recorded only when the caller supplies one (the command-line tool takes it from
   `SOURCE_DATE_EPOCH`); the one exception is PDF/A and attachments, which need a date and then record the date of the
   metadata, else the fixed date 1970-01-01 with an information (PM0033), so that the clock is still never used. Across

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Rendering;
 
 namespace DemaConsulting.PrintMark.Tests.Rendering;
 
@@ -60,7 +61,8 @@ public class PdfAAttachmentTests
         Assert.Empty(PdfAChecker.Check(pdf.Document));
         Assert.Empty(pdf.AccessibilityIssues);
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
-        Assert.Equal("DemaConsulting.PrintMark", pdf.Document.Info.Producer);
+        Assert.Equal(PdfRenderer.Producer, pdf.Document.Info.Producer);
+        Assert.Equal(PdfRenderer.Producer, pdf.Document.GetXmpInfo()?.Producer);
         Assert.Equal(Date, pdf.Document.Info.CreationDate);
         Assert.Equal(Date, pdf.Document.Info.ModificationDate);
     }

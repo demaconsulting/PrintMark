@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
@@ -26,6 +27,10 @@ namespace DemaConsulting.PrintMark.Rendering;
 /// <param name="PdfA">The PDF/A-3 conformance level to identify the file with, or <see langword="null"/> for none.</param>
 /// <param name="Attachments">The files to embed, or <see langword="null"/> for none.</param>
 /// <param name="AttachmentDate">The creation and modification date recorded for the embedded files; they carry none when <see langword="null"/>.</param>
+/// <param name="Producer">
+///     The text written as the producer and the creator tool, or <see langword="null"/> for the name and version of this
+///     library (<see cref="PdfRenderer.Producer"/>). A fixed text lets a test pin the output across builds.
+/// </param>
 internal sealed record RenderSettings(
     string Title,
     string? Author,
@@ -36,7 +41,8 @@ internal sealed record RenderSettings(
     bool CompressStreams = true,
     PdfAConformance? PdfA = null,
     IReadOnlyList<AttachmentFile>? Attachments = null,
-    DateTimeOffset? AttachmentDate = null);
+    DateTimeOffset? AttachmentDate = null,
+    string? Producer = null);
 
 /// <summary>
 ///     The product of rendering: the bytes of the PDF file and what went wrong while writing it.
@@ -72,9 +78,20 @@ internal sealed record RenderedPdf(byte[] Bytes, IReadOnlyList<Diagnostic> Diagn
 internal sealed class PdfRenderer
 {
     /// <summary>
-    ///     The application name written to the producer field of the PDF file; fixed so that output does not vary.
+    ///     The name of this library, which starts the producer text.
     /// </summary>
-    public const string Producer = "DemaConsulting.PrintMark";
+    private const string ProductName = "DemaConsulting.PrintMark";
+
+    /// <summary>
+    ///     Gets the text written to the producer field and the creator tool of the PDF file: the name of this library
+    ///     followed by its version, for example <c>DemaConsulting.PrintMark 0.1.0</c>.
+    /// </summary>
+    /// <remarks>
+    ///     The version is read once from the assembly and is the same for every call of one build, so the output stays
+    ///     identical for identical input. The build metadata after a plus sign (the commit) is left out, because it adds
+    ///     noise without telling a reader which release made the file.
+    /// </remarks>
+    internal static string Producer { get; } = FormatProducer(ReadVersion());
 
     /// <summary>
     ///     The tolerance in points when matching a link area of the layout to a stretch of linked text.
@@ -142,6 +159,42 @@ internal sealed class PdfRenderer
             .SelectMany(page => page.Items.OfType<PlacedDestination>())
             .Select(destination => destination.Name)
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    ///     Builds the producer text from a version string.
+    /// </summary>
+    /// <param name="version">
+    ///     The informational version of the library, possibly with build metadata after a plus sign, or
+    ///     <see langword="null"/> when none is known.
+    /// </param>
+    /// <returns>
+    ///     The name of the library followed by a space and the version without its build metadata, or the name alone when
+    ///     no version is left.
+    /// </returns>
+    internal static string FormatProducer(string? version)
+    {
+        // Build metadata (the commit) starts at the first plus sign; everything before it is the release version
+        var plus = version?.IndexOf('+') ?? -1;
+        var release = (plus >= 0 ? version![..plus] : version)?.Trim();
+
+        // Without any version the name alone is still a true statement about the producer
+        return string.IsNullOrEmpty(release) ? ProductName : $"{ProductName} {release}";
+    }
+
+    /// <summary>
+    ///     Reads the version of this library from its assembly.
+    /// </summary>
+    /// <returns>
+    ///     The informational version, or the assembly version when the assembly has no informational version, or
+    ///     <see langword="null"/> when neither is available.
+    /// </returns>
+    private static string? ReadVersion()
+    {
+        // The informational version carries the release as the build was given it; the assembly version is the fallback
+        var assembly = typeof(PdfRenderer).Assembly;
+        return assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString();
     }
 
     /// <summary>
@@ -217,14 +270,16 @@ internal sealed class PdfRenderer
     private static void ApplyMetadata(PdfDocument document, RenderSettings settings, bool identifyPdfA)
     {
         // The XMP packet must exist before the PDF/UA identification is added, which extends it instead of replacing it
-        document.SetXmpMetadata(BuildXmp(settings));
+        // The one producer text feeds both places: PDF/A requires the information dictionary and the XMP packet to agree
+        var producer = settings.Producer ?? Producer;
+        document.SetXmpMetadata(BuildXmp(settings, producer));
 
         var structure = document.StructureBuilder;
         document.Language = settings.Language.Trim();
         structure.EnablePdfUa(settings.Title);
 
         var info = document.Info;
-        info.Producer = Producer;
+        info.Producer = producer;
         info.Author = settings.Author;
         info.Subject = settings.Subject;
         info.Keywords = settings.Keywords.Count > 0 ? string.Join(", ", settings.Keywords) : null;
@@ -269,8 +324,9 @@ internal sealed class PdfRenderer
     ///     dates; the title is added by the PDF library when the PDF/UA identification is written.
     /// </summary>
     /// <param name="settings">The metadata.</param>
+    /// <param name="producer">The text for the producer and the creator tool, the same as in the information dictionary.</param>
     /// <returns>The packet as an XML document; user text is escaped by the XML writer.</returns>
-    private static XDocument BuildXmp(RenderSettings settings)
+    private static XDocument BuildXmp(RenderSettings settings, string producer)
     {
         XNamespace x = "adobe:ns:meta/";
         XNamespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -286,8 +342,8 @@ internal sealed class PdfRenderer
             new XAttribute(XNamespace.Xmlns + "pdf", pdf.NamespaceName),
             new XAttribute(XNamespace.Xmlns + "xmp", xmp.NamespaceName),
             new XElement(dc + "language", new XElement(rdf + "Bag", new XElement(rdf + "li", XmlSafe(settings.Language.Trim())))),
-            new XElement(pdf + "Producer", Producer),
-            new XElement(xmp + "CreatorTool", Producer));
+            new XElement(pdf + "Producer", XmlSafe(producer)),
+            new XElement(xmp + "CreatorTool", XmlSafe(producer)));
 
         // Optional fields are only written when they have a value, in a fixed order, so that the packet is reproducible
         if (!string.IsNullOrWhiteSpace(settings.Author))

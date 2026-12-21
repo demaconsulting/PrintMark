@@ -533,7 +533,10 @@ public class PrintMarkCompilerThemeTests
     ///     compiled <see cref="BaselineMarkdown"/> there as the single source <c>doc.md</c> with the options
     ///     <c>CreationDate = 2024-03-04T05:06:07Z</c> and <c>CompressStreams = false</c> (so that no runtime-dependent
     ///     compressor output is involved), and the SHA-256 of the bytes was recorded (48,707 bytes, one page, no
-    ///     diagnostics). The same program on the feature code gave the same hash. The value may only be changed
+    ///     diagnostics). The same program on the feature code gave the same hash. The producer text is pinned to the
+    ///     historical name <c>DemaConsulting.PrintMark</c> through <c>CompileOptions.ProducerOverride</c> in the test
+    ///     below, because the real producer carries the version of the build (which differs per release and CI run), so
+    ///     the pinned bytes and hash stay those of the base commit. The value may only be changed
     ///     deliberately, in the same change that intentionally changes the output of existing documents, and with a
     ///     justification.
     /// </remarks>
@@ -546,9 +549,15 @@ public class PrintMarkCompilerThemeTests
     [Fact]
     public void PrintMarkCompiler_Compile_NoThemes_OutputIsByteIdenticalToBaseline()
     {
-        // Arrange: the representative document, a fixed creation date, and no compression (runtime independent bytes)
+        // Arrange: the representative document, a fixed creation date, no compression (runtime independent bytes), and the
+        // historical producer text, because the real one carries the version of the build and would change the hash
         var date = new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
-        var compiler = new PrintMarkCompiler(new CompileOptions { CreationDate = date, CompressStreams = false });
+        var compiler = new PrintMarkCompiler(new CompileOptions
+        {
+            CreationDate = date,
+            CompressStreams = false,
+            ProducerOverride = "DemaConsulting.PrintMark"
+        });
 
         // Act
         var bytes = compiler.Compile([new MarkdownSource("doc.md", BaselineMarkdown)], out var result);

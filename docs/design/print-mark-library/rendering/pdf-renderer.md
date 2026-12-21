@@ -17,13 +17,18 @@ without knowing anything about how the layout came to be.
 - **`RenderSettings`** (record): `Title` and `Language` (not empty), `Author`, `Subject`, `Keywords`, `CreationDate`
   (null for no date), `CompressStreams` (default on), `PdfA` (the PDF/A-3 conformance level, null for none),
   `Attachments` (the files to embed), and `AttachmentDate` (the creation and modification date recorded for the embedded
-  files; they carry none when null).
+  files; they carry none when null), and `Producer` (the text written as the producer and creator tool; null for the
+  default, which names the library and its version, and which a test sets to a fixed text so that its output does not
+  change with the build).
 - **`RenderedPdf`** (record): the bytes of the file and the diagnostics found while rendering.
 - **`PdfRenderer`** (sealed class with a private constructor and a static entry point): one instance serves one
   rendering and holds the layout, the PDF document, the `StructureTagger`, the diagnostics list, the names of the
   destinations that the pages define (known before the first page is drawn, so that a link can point forward), the
-  destinations drawn so far with their page, and the page being drawn. The class also publishes the producer name
-  written to the file, `DemaConsulting.PrintMark`.
+  destinations drawn so far with their page, and the page being drawn. The class also publishes the producer text
+  written to the file, `Producer`: the product name `DemaConsulting.PrintMark`, a space, and the version of the
+  library, for example `DemaConsulting.PrintMark 0.1.0`. It is built once, by the pure function `FormatProducer`, from
+  the informational version of the assembly (the assembly version when there is none): everything from the first plus
+  sign on (the commit that SourceLink appends) is cut off, and the product name alone is used when no version is left.
 
 #### Key Methods
 
@@ -39,20 +44,23 @@ structure element or an artifact; the result depends on the arguments only.
 
 The XMP packet is built first (as an XML document, so that user text is escaped) and set before the PDF/UA
 identification is written, which extends it instead of replacing it. The packet holds the language, the producer, and
-the creator tool always, and the author (creator), subject (description), keywords, and creation and modification dates
-only when they are given, in a fixed order. User text is escaped by the XML writer, and the characters that XML cannot
-hold are dropped before that: control characters and unpaired surrogates. The text is inspected as UTF-16 (a valid
-surrogate pair is kept as one character, a lone surrogate is dropped) so that a genuine U+FFFD replacement character,
-which XML allows, is kept like every other valid character. The document language is set, `EnablePdfUa(title)` records
-the title (information dictionary and XMP), the PDF/UA identification, and the preference to show the title. The
-information dictionary gets the producer, the author, the subject, the keywords joined with a comma and a space, and,
-when given, the creation and modification dates (both the same whole second, with the offset of the given date). No date
-is written otherwise, which is what keeps the output reproducible. When the settings name a PDF/A-3 level the document
-is identified as PDF/A at that level after the information dictionary and the XMP packet are complete, because PDF/A
-synchronizes the two; the PDF/UA identification stays. The identification is decided before the metadata is written,
-because it cannot be taken back: when the settings name a level and the layout has empty signature fields (see Signature
-fields), the renderer adds one error diagnostic, writes no PDF/A identification, and still draws the fields, so that the
-file makes no claim that it cannot keep, and the error stops the compiler from writing it.
+the creator tool always (the producer text of the settings, or `PdfRenderer.Producer`; the same text goes into the
+information dictionary, because PDF/A requires the two to agree), and the author (creator), subject (description),
+keywords, and creation and modification dates only when they are given, in a fixed order. User text is escaped by the
+XML writer, and the characters that XML cannot hold are dropped before that: control characters and unpaired surrogates.
+The text is inspected as UTF-16 (a valid surrogate pair is kept as one character, a lone surrogate is dropped) so that a
+genuine U+FFFD replacement character, which XML allows, is kept like every other valid character. The document language
+is set, `EnablePdfUa(title)` records the title (information dictionary and XMP), the PDF/UA identification, and the
+preference to show the title. The information dictionary gets the producer, the author, the subject, the keywords joined
+with a comma and a space, and, when given, the creation and modification dates (both the same whole second, with the
+offset of the given date). No date is written otherwise, which is what keeps the output reproducible. When the settings
+name a PDF/A-3 level the document is identified as PDF/A at that level after the information dictionary and the XMP
+packet are complete, because PDF/A synchronizes the two (PdfKit then rebuilds the packet from the information
+dictionary, so a PDF/A file keeps the producer in both places and no separate creator tool); the PDF/UA identification
+stays. The identification is decided before the metadata is written, because it cannot be taken back: when the settings
+name a level and the layout has empty signature fields (see Signature fields), the renderer adds one error diagnostic,
+writes no PDF/A identification, and still draws the fields, so that the file makes no claim that it cannot keep, and the
+error stops the compiler from writing it.
 
 ##### Attachments
 
@@ -64,11 +72,12 @@ embedded after the pages are drawn.
 
 ##### Determinism
 
-The renderer reads nothing but its arguments: no clock, no random identifiers, no environment. On one runtime the same
-layout and settings therefore give the same bytes. The bytes of a compressed stream come from the compressor of the
-runtime (Deflate), which may differ between .NET versions without changing what is decoded; the output of two runtimes
-is thus equivalent (the same decoded content) but not necessarily byte-identical. Setting `CompressStreams` to false
-takes the compressor out of the file.
+The renderer reads nothing but its arguments and the version of its own assembly: no clock, no random identifiers, no
+environment. On one runtime the same layout and settings therefore give the same bytes for one build of the library; a
+different version of the library writes a different producer text, which is intended. The bytes of a compressed stream
+come from the compressor of the runtime (Deflate), which may differ between .NET versions without changing what is
+decoded; the output of two runtimes is thus equivalent (the same decoded content) but not necessarily byte-identical.
+Setting `CompressStreams` to false takes the compressor out of the file.
 
 ##### Drawing a page
 

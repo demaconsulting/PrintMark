@@ -415,7 +415,8 @@ public sealed class PrintMarkCompiler
             options.CompressStreams,
             ToConformance(pdfa),
             attachments,
-            attachments.Count > 0 ? documentDate : null);
+            attachments.Count > 0 ? documentDate : null,
+            options.ProducerOverride);
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
@@ -709,7 +710,8 @@ public sealed class PrintMarkCompiler
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
             Themes = _options.Themes,
-            LinkBaseUrl = _options.LinkBaseUrl
+            LinkBaseUrl = _options.LinkBaseUrl,
+            ProducerOverride = _options.ProducerOverride
         };
 
     /// <summary>

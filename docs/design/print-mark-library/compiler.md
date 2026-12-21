@@ -130,10 +130,12 @@ The private core that every `Compile` overload calls, for sources with or withou
 
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
-clock, machine, user, or random value is read), so one runtime gives identical bytes for identical input; two runtimes
-can compress the streams differently and give equivalent but not byte-identical files. A creation date is recorded only
-when the options give one, with the single exception of PDF/A and attachments (see *PDF/A and attachments*), which need
-a date and take a fixed one instead of the clock.
+clock, machine, user, or random value is read), so one runtime and one library version give identical bytes for
+identical input (the version is written to the file as the producer); two runtimes can compress the streams differently
+and give equivalent but not byte-identical files. A creation date is recorded only when the options give one, with the
+single exception of PDF/A and attachments (see *PDF/A and attachments*), which need a date and take a fixed one instead
+of the clock. The internal `CompileOptions.ProducerOverride` (not public API; the project merge carries it) replaces the
+producer text, so that a test which stores the hash of a file does not depend on the version of the build.
 
 #### Compile overloads
 

@@ -144,7 +144,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   a fixed creation date and no compression has the SHA-256 that the same document had at the base commit `8e314d2`, the
   last commit before theme sources existed (the constant was produced from a worktree of that commit, not by the code
   under test, and is changed only when the output of existing documents changes on purpose), the same length, one page,
-  no diagnostics, and a readable PDF file.
+  no diagnostics, and a readable PDF file. The producer text is pinned to `DemaConsulting.PrintMark` through the
+  internal `CompileOptions.ProducerOverride`, because the real producer carries the version of the build, which differs
+  per release and per CI run and would change the hash; so the hash and the length stay those of the base commit, and
+  the other tests prove that the default output does carry the version.
 - `PrintMarkCompiler_Compile_EmptyThemes_GiveTheSameOutputAsOmittedThemes`: an empty list of themes and the default
   options give the same bytes (fixed creation date, no compression), diagnostics, and page count.
 

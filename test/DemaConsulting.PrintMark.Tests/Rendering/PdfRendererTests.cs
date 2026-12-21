@@ -131,7 +131,7 @@ public class PdfRendererTests
         Assert.Equal("An Author", info.Author);
         Assert.Equal("The subject", info.Subject);
         Assert.Equal("one, two", info.Keywords);
-        Assert.Equal("DemaConsulting.PrintMark", info.Producer);
+        Assert.Equal(PdfRenderer.Producer, info.Producer);
         Assert.Equal(date, info.CreationDate);
         Assert.Equal(date, info.ModificationDate);
 
@@ -144,14 +144,87 @@ public class PdfRendererTests
         Assert.Equal("The subject", xmp.Description);
         Assert.Equal("one, two", xmp.Keywords);
         Assert.Equal(["en-GB"], xmp.Languages);
-        Assert.Equal("DemaConsulting.PrintMark", xmp.Producer);
-        Assert.Equal("DemaConsulting.PrintMark", xmp.CreatorTool);
+        Assert.Equal(PdfRenderer.Producer, xmp.Producer);
+        Assert.Equal(PdfRenderer.Producer, xmp.CreatorTool);
         Assert.Equal(date, xmp.CreationDate);
         Assert.Equal(date, xmp.ModificationDate);
         Assert.Equal(1, xmp.PdfUaPart);
 
         // Assert: the document language of the structure
         Assert.Equal("en-GB", pdf.Document.Language);
+    }
+
+    /// <summary>
+    ///     Proves that the producer text is the name of the library followed by its version without build metadata, and
+    ///     that the information dictionary and the XMP packet carry exactly the same text (PDF/A requires them to agree).
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Producer_CarriesTheLibraryVersionInInfoAndXmp()
+    {
+        // Arrange: settings that leave the producer unset, so that the default of the library applies
+        var settings = Settings();
+
+        // Act
+        using var pdf = Render(Layout([[]]), out _, settings);
+
+        // Assert: the name, a space, and a version that has no build metadata
+        var producer = PdfRenderer.Producer;
+        Assert.StartsWith("DemaConsulting.PrintMark ", producer, StringComparison.Ordinal);
+        Assert.DoesNotContain('+', producer);
+        Assert.Equal(producer.Trim(), producer);
+
+        // Assert: the information dictionary and both XMP fields hold the same text
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.Equal(producer, pdf.Document.Info.Producer);
+        Assert.Equal(producer, xmp.Producer);
+        Assert.Equal(producer, xmp.CreatorTool);
+    }
+
+    /// <summary>
+    ///     Proves that a producer text in the settings replaces the default in the information dictionary and in the
+    ///     XMP packet alike.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_ProducerSetting_ReplacesTheDefaultEverywhere()
+    {
+        // Arrange: a fixed producer text
+        var settings = Settings() with { Producer = "Fixed Producer 9.9" };
+
+        // Act
+        using var pdf = Render(Layout([[]]), out _, settings);
+
+        // Assert
+        var xmp = pdf.Document.GetXmpInfo();
+        Assert.NotNull(xmp);
+        Assert.Equal("Fixed Producer 9.9", pdf.Document.Info.Producer);
+        Assert.Equal("Fixed Producer 9.9", xmp.Producer);
+        Assert.Equal("Fixed Producer 9.9", xmp.CreatorTool);
+    }
+
+    /// <summary>
+    ///     Proves that the producer text is built from a version by dropping the build metadata after the plus sign, and
+    ///     that the name alone is used when there is no version.
+    /// </summary>
+    /// <param name="version">The informational version.</param>
+    /// <param name="expected">The expected producer text.</param>
+    [Theory]
+    [InlineData("0.1.0", "DemaConsulting.PrintMark 0.1.0")]
+    [InlineData("0.1.0+abc123", "DemaConsulting.PrintMark 0.1.0")]
+    [InlineData("0.1.0-rc.1+abc123", "DemaConsulting.PrintMark 0.1.0-rc.1")]
+    [InlineData("0.0.0-run.42+0123456789abcdef0123456789abcdef01234567", "DemaConsulting.PrintMark 0.0.0-run.42")]
+    [InlineData(" 1.2.3 ", "DemaConsulting.PrintMark 1.2.3")]
+    [InlineData("+abc123", "DemaConsulting.PrintMark")]
+    [InlineData("", "DemaConsulting.PrintMark")]
+    [InlineData("   ", "DemaConsulting.PrintMark")]
+    [InlineData(null, "DemaConsulting.PrintMark")]
+    public void PdfRenderer_FormatProducer_Version_StripsBuildMetadataAndFallsBackToTheName(string? version, string expected)
+    {
+        // Arrange / Act: format the producer text of the version
+        var producer = PdfRenderer.FormatProducer(version);
+
+        // Assert
+        Assert.Equal(expected, producer);
     }
 
     /// <summary>
