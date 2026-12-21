@@ -27,11 +27,10 @@ PrintMark has three Shared Packages so far:
 - **Verify through the consumer.** A Shared Package has no test project here. Its requirements are verified by tests of
   this repository that exercise the features end to end (see *Shared Package Verification Evidence*); the direct tests
   of a package are in `test/OtsSoftwareTests`.
-- **Prerelease dependencies.** A package that is a prerelease makes the dependent package a prerelease: a stable
-  `DemaConsulting.PrintMark` cannot be packed while PdfKit or CanvasNet is a prerelease (the pack step fails
-  with warning NU5104; FileScope is already stable). Releases of PrintMark are prerelease versions until both are
-  released as stable; see the
-  release process in `CONTRIBUTING.md`.
+- **Stable dependencies only.** Every Shared Package is a stable release, so a stable `DemaConsulting.PrintMark` can be
+  packed and released. A prerelease dependency would make the pack step fail with warning NU5104 for a stable version
+  (an error in this repository), so a Shared Package is adopted only as a stable release; see the release process in
+  `CONTRIBUTING.md`.
 - **Upgrades.** The package version is pinned in the project files of the library, the tool, and the test projects (the
   versions of one package must match). Upgrading it requires updating both, re-running the tests, and a review of the
   integration design of the package.

@@ -30,7 +30,7 @@ public class MarkdigTests
         .Build();
 
     /// <summary>
-    ///     The deepest nesting of block quotes that Markdig 1.6.0 accepts; one level more is refused. The boundary is
+    ///     The deepest nesting of block quotes that Markdig 1.8.0 accepts; one level more is refused. The boundary is
     ///     version-specific vendor behavior, so a Markdig update that moves it fails the boundary test.
     /// </summary>
     private const int MaxAcceptedQuoteDepth = 127;
@@ -480,7 +480,7 @@ public class MarkdigTests
     }
 
     /// <summary>
-    ///     Proves that the nesting boundary of Markdig 1.6.0 is 127 levels of block quotes: input nested to the last
+    ///     Proves that the nesting boundary of Markdig 1.8.0 is 127 levels of block quotes: input nested to the last
     ///     accepted depth is parsed in full, and the next level is refused with an argument exception.
     /// </summary>
     [Fact]

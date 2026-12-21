@@ -54,7 +54,7 @@
        embeds the cards of a project, and the tool has cards of its own (overlays and tool-only topics) next to the cards
        that the library embeds. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
   </ItemGroup>
