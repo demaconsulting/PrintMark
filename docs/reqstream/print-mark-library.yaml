@@ -563,7 +563,6 @@ sections:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
-          - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
       - id: PrintMark-Lib-EmptyInput
         title: >-
