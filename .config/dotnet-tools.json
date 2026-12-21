@@ -45,7 +45,7 @@
       ]
     },
     "demaconsulting.fileassert": {
-      "version": "0.6.1",
+      "version": "0.7.0",
       "commands": [
         "fileassert"
       ]
@@ -78,7 +78,7 @@
       "rollForward": false
     },
     "demaconsulting.canvasnet.tool": {
-      "version": "0.3.0-beta.5",
+      "version": "0.3.0-beta.7",
       "commands": [
         "canvasnet"
       ],
