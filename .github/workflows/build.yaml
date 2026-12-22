@@ -792,6 +792,7 @@ jobs:
         run: >
           printmark
           --project docs/build_notes/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Build Notes.pdf"
@@ -874,6 +875,7 @@ jobs:
         run: >
           printmark
           --project docs/code_quality/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Code Quality.pdf"
@@ -931,6 +933,7 @@ jobs:
         run: >
           printmark
           --project docs/code_review_plan/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Review Plan.pdf"
@@ -942,6 +945,7 @@ jobs:
         run: >
           printmark
           --project docs/code_review_report/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Review Report.pdf"
@@ -983,6 +987,7 @@ jobs:
         run: >
           printmark
           --project docs/design/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Software Design.pdf"
@@ -1009,6 +1014,7 @@ jobs:
         run: >
           printmark
           --project docs/verification/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Verification Design.pdf"
@@ -1024,10 +1030,10 @@ jobs:
       # tutorial, the settings galleries, and the page anatomy) are made first: build-figures.ps1 compiles the small
       # example projects of docs/user_guide/figures/ with the printmark tool installed above (so the pictures show
       # this build), rasterizes the pages with the pinned CanvasNet, and writes them to
-      # docs/user_guide/generated/figures/. The guide is compiled with --strict, which covers the project, theme and
-      # link diagnostics only: a missing or unreadable picture (PM0024, PM0025) stays a warning. FileAssert is the
-      # guard for the figures: it validates that the PDF output has the expected page count, the figure captions, and
-      # no placeholder for a missing image.
+      # docs/user_guide/generated/figures/. The guide is compiled with --strict like every other document, which
+      # covers the project, theme, link, and picture diagnostics: a missing or unreadable picture (PM0024, PM0025)
+      # fails the build. FileAssert stays as the second guard for the figures: it validates that the PDF output has
+      # the expected page count, the figure captions, and no placeholder for a missing image.
       # Downstream projects: Add any additional user guide steps here.
 
       - name: Create user guide output directory
@@ -1103,6 +1109,7 @@ jobs:
         run: >
           printmark
           --project docs/requirements_doc/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Requirements.pdf"
@@ -1114,6 +1121,7 @@ jobs:
         run: >
           printmark
           --project docs/requirements_report/printmark.yaml
+          --strict
           --meta version="$VERSION"
           --meta date="$(date +'%Y-%m-%d')"
           --output "docs/generated/PrintMark Trace Matrix.pdf"
