@@ -192,9 +192,13 @@ with an independent reader.
   output.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, inline HTML tags (`PM0004` twice), and a
-  footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text,
+  footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
+  with its tags as typed (`Inline <span>spanned</span> text and comment.`),
   the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
   absent without a warning.
+- `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
+  (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
+  reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.
 - `PrintMarkLibrary_HtmlComments_BlockAndInline_AreDroppedSilently` (`PrintMark-Lib-HtmlComments`): A comment in a block
   of its own and one inside a paragraph are absent from the output, the text around them reads on, and no diagnostic
   of any severity is reported.
@@ -901,6 +905,11 @@ reads the PDF file back.
   (`PrintMark-Lib-CrossFileLinks`): A link to a heading of another file is an internal link, a link to a file outside
   the document is an external link on the base address, and a link to a missing heading is a warning that strict mode
   makes an error.
+- `PrintMarkLibrary_StrictImages_MissingFigureImage_WarnsAndWritesTheDocumentOrFailsWhenStrict`
+  (`PrintMark-Lib-StrictImages`): A file with a figure whose image does not exist is compiled as a default project and
+  as a strict project; the finding `PM0024` is a warning with a successful result by default and an error with an
+  unsuccessful result when strict, at the source and the line of the figure, and the line `[Image: Architecture]` is in
+  the document in both.
 - `PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines`,
   `PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings`, and
   `PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged` (`PrintMark-Lib-Signatories`): The first

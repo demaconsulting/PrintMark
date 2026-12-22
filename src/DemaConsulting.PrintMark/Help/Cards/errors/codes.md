@@ -19,7 +19,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0001 | Info | A table row span or block content in a cell is written as plain text. Restructure the table. |
 | PM0002 | Warning | An image in running text, or with an empty or remote address: the alt text is written. |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
-| PM0004 | Warning | Inline HTML: the tag is dropped. Use Markdown. |
+| PM0004 | Warning | Inline HTML: the tag is written as text, as typed. Use Markdown. |
 | PM0005 | Warning | A footnote: written as a bracketed label or a paragraph. Move the note into the text. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
 | PM0007 | Warning | An unknown construct, or nesting that is too deep: its text is kept. Simplify. |
@@ -48,10 +48,10 @@ change with strict mode are described in [[errors/strict]].
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0008 | Warning | A character is not in the bundled fonts and is replaced by `?`. Replace the character. |
-| PM0019 | Warning | The image of a page layer is unusable, so the layer is left out. Fix the image. |
+| PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
 | PM0022 | Warning | The text of a layer does not fit its box and is clipped. Enlarge the box or shorten the text. |
-| PM0024 | Warning | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
-| PM0025 | Warning | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
+| PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
+| PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Info | A diagram has an error and its source is shown as code (Info: a note of the renderer). |
 | PM0027 | Warning | The columns of a table are too narrow, so words are broken. Shorten the text. |
 | PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |

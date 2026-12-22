@@ -80,9 +80,10 @@ aggregated so that one run reports every option that is missing. This scenario i
 `HelpCommand_TryRun_CommandLineTopic_ListsEveryOption`.
 
 **HelpCommand_TryRun_CommandLineTopic_StatesStrictScope**: `TryRun` is called with `help command-line`; the answer
-states that a link or anchor without a target, the warnings found while the project, its metadata, and its themes are
-loaded, a field without a value in the `output` file name, and a PDF/A finding are errors that exit 1 and write no PDF
-file, and that the warnings found while the pages are laid out stay warnings. This scenario is tested by
+states that a link or anchor without a target, a missing or unreadable image (a figure or a page layer), the warnings
+found while the project, its metadata, and its themes are loaded, a field without a value in the `output` file name,
+and a PDF/A finding are errors that exit 1 and write no PDF file, and that other layout warnings stay warnings. This
+scenario is tested by
 `HelpCommand_TryRun_CommandLineTopic_StatesStrictScope`.
 
 **HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias**: `TryRun` is called with `help self-validation`; the

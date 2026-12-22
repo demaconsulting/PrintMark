@@ -18,12 +18,13 @@ The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagno
 released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
-error, in plain Markdown files as well as in a project, the warnings that are found while a project or theme is loaded
-become errors (an unknown key, a file pattern that matches no file, a metadata override with a list index that cannot be
-applied, and the like), a finding of the PDF/A checker
-(`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
-without a value in a page header or footer is a warning instead of a note. Warnings that are found later, while the
-pages are laid out, stay warnings. See *Command-Line Reference*.
+error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
+`PM0025`) and the image of a page layer that cannot be used (`PM0019`) are errors, the warnings that are found while a
+project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
+a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error, and a field
+without a value (`PM0015`) in the output file name of a project is an error. A field without a value in a page header or
+footer is a warning instead of a note. The other warnings that are found later, while the pages are laid out, stay
+warnings. See *Command-Line Reference*.
 
 ## The Codes
 
@@ -32,7 +33,7 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
 | `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
-| `PM0004` | Warning | An inline HTML tag was found; the tag was dropped |
+| `PM0004` | Warning | An inline HTML tag was found; the tag was written as text |
 | `PM0005` | Warning | A footnote was found; its label is in square brackets |
 | `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
@@ -47,13 +48,13 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
-| `PM0019` | Warning | The image of a layer cannot be used; the layer is left out |
+| `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
 | `PM0020` | Error | A theme or a page template extends itself, or too many themes deep |
 | `PM0021` | Error | The first-page template of a part has another content width than its template |
 | `PM0022` | Warning | The text of a layer does not fit its box and was cut |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
-| `PM0024` | Warning | The image of a figure was not found |
-| `PM0025` | Warning | The image of a figure is damaged, too large, or of an unsupported kind |
+| `PM0024` | Warning (Error, strict) | The image of a figure was not found |
+| `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
 | `PM0026` | Warning (Info for notes) | A diagram cannot be drawn; its source is shown as code |
 | `PM0027` | Warning | The columns of a table were squeezed; long words are broken |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
@@ -76,8 +77,10 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
   list or a code block in a table cell is written as plain text.
 - `PM0002` is reported for an image that is in running text and for an image with a web address. Put the image on a line
   of its own to get a figure, and use a local file, because PrintMark never fetches anything.
-- `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. An HTML comment is dropped
-  without a report.
+- `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
+  written without its tags. An inline tag, such as `<file>` in a sentence, is written as typed, so it stays visible in
+  the PDF file, and the warning names it. They are warnings that a strict build does not turn into errors. An HTML
+  comment is dropped without a report.
 - `PM0005` means that footnotes are not rendered. Move the note into the text, or a table.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
   document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
@@ -166,9 +169,10 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
 ### Figures and Layers
 
 - `PM0024` means that the picture of a figure was not found next to the Markdown file, in the `resource-path`, or as
-  written. A line such as `[Image: alt text]` takes its place.
+  written. A line such as `[Image: alt text]` takes its place. It is a warning, so a draft still builds, and an error in
+  a strict build, so a document with a missing figure is not published.
 - `PM0025` means that the picture is damaged, is too large, or is a kind that cannot be read. The supported kinds are
-  PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite.
+  PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite. Like `PM0024` it is an error in a strict build.
 - `PM0026` means that the source of a diagram has an error. The source is shown as a code block. As a note it carries a
   message of the renderer that did not stop the drawing.
 - `PM0038` is a note, not a warning, and never fails a strict build. It means that a diagram or an SVG picture is drawn
@@ -180,7 +184,8 @@ pages are laid out, stay warnings. See *Command-Line Reference*.
   let the tool follow links (the default) or give the library a scope that does not confine file access. See *Vector
   Graphics or Pixels* in *Writing Markdown*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
-  be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out.
+  be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
+  strict build.
 - `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
   or the text shorter. In a signatories layer with a fixed height the signer blocks that do not fit completely are left
   out, never shown in part.

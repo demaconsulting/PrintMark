@@ -357,11 +357,12 @@ mixed inside one.
 
 An `image` layer draws a picture of the kind PNG or JPEG. A PNG may have an alpha channel (transparency) or be
 interlaced: the layer reads it the way a figure does. A picture that is missing, cannot be read or decoded, or cannot be
-embedded leaves the layer out with a warning (`PM0019`). The file is looked for relative to the theme file when it is
-written in a theme (relative to the project file when it is written in the `overrides` of a project), then in the
-`resource-path`, see *Paths and File Access*, and `src` may contain a field such as `{part.hero}`. With `fit: cover` the
-picture fills the box and is cropped around the `focus`, which is `{x: 50%, y: 50%}` by default; `contain` shows the
-whole picture; `stretch` changes its proportions. `rotate` turns the layer by up to 360 degrees in either direction.
+embedded leaves the layer out with a warning (`PM0019`), which is an error in a strict build. The file is looked for
+relative to the theme file when it is written in a theme (relative to the project file when it is written in the
+`overrides` of a project), then in the `resource-path`, see *Paths and File Access*, and `src` may contain a field such
+as `{part.hero}`. With `fit: cover` the picture fills the box and is cropped around the `focus`, which is
+`{x: 50%, y: 50%}` by default; `contain` shows the whole picture; `stretch` changes its proportions. `rotate` turns the
+layer by up to 360 degrees in either direction.
 
 A `rect` layer draws a filled or outlined rectangle, which is how a band, a stripe, or a scrim is made:
 

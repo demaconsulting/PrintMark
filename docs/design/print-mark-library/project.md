@@ -122,14 +122,14 @@ a Pandoc key that is ignored, and `PM0015` for a field with no value. A problem 
 line of the YAML; a problem of a value found by a binder has the file and line of the node; front matter has the line
 offset of the block so that the line is the line of the Markdown file.
 
-The last step of loading applies strict mode, which is asked for by `strict: true` in the project file or by the
-command line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a Pandoc key that is
-ignored (`PM0014`), a pattern that matches nothing, and a missing field (`PM0015`, which is a warning first). Info stays
-Info, and the warnings of the layout stage are not seen by the loader and stay warnings; in strict mode the Markdown
-parser makes an unresolved link (`PM0006`) and a missing link target (`PM0028`) errors, which is described in
-*MarkdownParser Design*. A project file that cannot be used at all still gets the strict rule for its diagnostics: the
-loader reads `strict` from the root of the file (or the command line) before it gives up, and returns the failed project
-with its warnings made into errors.
+The last step of loading applies strict mode, which is asked for by `strict: true` in the project file or by the command
+line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a Pandoc key that is ignored
+(`PM0014`), a pattern that matches nothing, and a missing field (`PM0015`, which is a warning first). Info stays Info,
+and the warnings of the layout stage are not seen by the loader and stay warnings (the compiler makes the image problems
+of that stage errors in a strict project, see *Compiler Design*); in strict mode the Markdown parser makes an unresolved
+link (`PM0006`) and a missing link target (`PM0028`) errors, which is described in *MarkdownParser Design*. A project
+file that cannot be used at all still gets the strict rule for its diagnostics: the loader reads `strict` from the root
+of the file (or the command line) before it gives up, and returns the failed project with its warnings made into errors.
 
 The units depend only downward: `ProjectLoader` uses `ProjectFile`, `PandocImport`, `YamlReader`, and
 `DocumentMetadata`; `ProjectFile` and `PandocImport` use `YamlReader` and `DocumentMetadata`; `YamlReader` uses only the

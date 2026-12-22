@@ -93,10 +93,10 @@ folder. Metadata, lowest level first: front matter, metadata files, the project 
 | `--depth <n>` | With `--validate`, the heading level (1 to 6) of the report; default 1. |
 
 **Strict mode.** `--strict` (or `strict: true` in a project) makes these findings errors: a link or anchor without a
-target, every warning found while the project, its metadata, and its themes are loaded (such as an unknown key or a
-`--meta` index that cannot be applied), a field without a value in the `output` file name, and a PDF/A finding. An
-error exits 1 and writes no PDF file.
-Warnings found while the pages are laid out (such as a missing picture) stay warnings.
+target, a missing or unreadable image (a figure or a page layer), every warning found while the project, its metadata,
+and its themes are loaded (such as an unknown key), a field without a value in the `output` file name, and a PDF/A
+finding. An error exits 1 and writes no PDF file. Other layout warnings (such as a character the fonts lack) stay
+warnings.
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that may
 be used, as [[files]] explains. A refused path is an `Error:` and nothing is written. The output, the log, and the

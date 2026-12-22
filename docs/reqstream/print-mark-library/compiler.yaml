@@ -643,6 +643,23 @@ sections:
             tests:
               - PrintMarkCompiler_CompileProject_Strict_UnresolvedLinkIsAnErrorOtherwiseAWarning
 
+          - id: PrintMark-Compiler-StrictModeImages
+            title: >-
+              The Compiler shall report a picture of a figure that is not found, cannot be read, or is damaged (PM0024,
+              PM0025), and an image of a page layer, such as a logo on a cover, that cannot be used (PM0019), as an
+              error when the project is strict, so that the result is not successful, and as a warning otherwise, and
+              shall write the line that names the missing image in both cases. Without a project it shall report a
+              warning. The other warnings of the layout stage shall stay warnings in strict mode.
+            justification: |
+              A build that publishes controlled documents must not publish a document with a missing figure or logo
+              just because the placeholder text looks like content. An author who is still writing wants the document
+              with a warning, and strict mode is a property of a project, as it is for links.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_MissingOrDamagedFigureImageIsAnErrorOtherwiseAWarning
+              - PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning
+              - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
+              - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+
           - id: PrintMark-Compiler-StrictModeLinkText
             title: >-
               The Compiler shall write the text of a link that cannot be found without a link, in strict mode and

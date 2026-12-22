@@ -361,37 +361,39 @@ sections:
       - id: PrintMark-Tool-Strict
         title: >-
           The tool shall, with `--strict` (or `strict: true` in a project), treat an unresolved link or anchor of the
-          Markdown files, and the warnings found while a project or theme is loaded (such as an unknown or ignored key
-          or a file pattern that matches no file), as errors, exit with code 1, and write no PDF file, for Markdown
-          files with no project as well as for a project, and shall keep exit code 0 for the same warnings without the
-          flag.
+          Markdown files, a picture or page-layer image that was not found or cannot be read, and the warnings found
+          while a project or theme is loaded (such as an unknown or ignored key or a file pattern that matches no
+          file), as errors, exit with code 1, and write no PDF file, for Markdown files with no project as well as for
+          a project, and shall keep exit code 0 for the same warnings without the flag.
         tags: [system]
         justification: |
           A build that must be clean must be able to fail on a link that points nowhere, which would otherwise be
-          printed as plain text and found by a reader. The check must not depend on whether the document is described by
-          a project file, because the same Markdown files are compiled either way.
+          printed as plain text and found by a reader, and on a picture that is missing, which would otherwise be
+          printed as a line of text where the figure belongs and published. The check must not depend on whether the
+          document is described by a project file, because the same Markdown files are compiled either way.
         children:
           - PrintMark-Cli-Strict
         tests:
           - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
           - PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
+          - PrintMarkTool_Strict_MissingImage_WarnsOrFails
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
       - id: PrintMark-Tool-StrictLayout
         title: >-
-          The tool shall leave a warning that is found while the pages are laid out, such as a picture that was not
-          found, a warning with `--strict`, with exit code 0 and the PDF file written.
+          The tool shall leave the other warnings that are found while the pages are laid out, such as an unknown span
+          class, and the warning for raw HTML, warnings with `--strict`, with exit code 0 and the PDF file written.
         tags: [system]
         justification: |
-          Strict mode makes the problems of the input errors: the links, the keys, and the files that the author can fix
-          before the pages exist. The layout of the pages is decided by the content and may warn about a picture or a
-          table that the author chose knowingly, so those warnings stay warnings and the scope of `--strict` is exactly
-          stated.
+          Strict mode makes the problems of the input errors: the links, the keys, and the files (the pictures) that
+          the author can fix. The layout of the pages is decided by the content and may warn about a table or a style
+          that the author chose knowingly, and raw HTML is reported as readable text, so those warnings stay warnings
+          and the scope of `--strict` is exactly stated.
         children:
           - PrintMark-Cli-Strict
         tests:
-          - PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning
+          - PrintMarkTool_Strict_OtherLayoutWarningAndRawHtml_StayWarnings
 
       - id: PrintMark-Tool-Layout
         title: The tool shall justify the body text when `--justify` is given.

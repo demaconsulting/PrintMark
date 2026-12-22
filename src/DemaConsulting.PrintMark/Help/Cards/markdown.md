@@ -75,7 +75,7 @@ Markdown that PrintMark cannot render is replaced by readable text, never by a f
 | Code | Construct and result |
 | --- | --- |
 | `PM0003` | An HTML block: its text is kept (comments are dropped without a diagnostic). |
-| `PM0004` | Inline HTML: the tag is dropped and the text stays. |
+| `PM0004` | Inline HTML: the tag is written as text, as typed, and the text around it stays. |
 | `PM0005` | A footnote: the label is written in brackets and the definition becomes a paragraph. |
 | `PM0007` | Another unknown construct, or nesting deeper than {{nestingDepth}} levels. |
 

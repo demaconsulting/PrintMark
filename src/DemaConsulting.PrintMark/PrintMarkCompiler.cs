@@ -394,7 +394,7 @@ public sealed class PrintMarkCompiler
             ? LayoutOptions.Default with { Images = images }
             : CreateLayoutOptions(project);
         var layout = Paginator.Paginate(CreateParts(parsed, project, theme, metadata), theme, fonts, metadata, project?.Spec.Strict ?? false, layoutOptions);
-        diagnostics.AddRange(layout.Diagnostics);
+        diagnostics.AddRange(ApplyStrictToImages(layout.Diagnostics, project?.Spec.Strict ?? false));
 
         // Stage 3: pages to the PDF file
         var pdfa = options.PdfA ?? project?.Model?.PdfA ?? PdfALevel.None;
@@ -910,6 +910,29 @@ public sealed class PrintMarkCompiler
             null));
         return DateTimeOffset.UnixEpoch;
     }
+
+    /// <summary>
+    ///     Makes the image problems of the layout stage errors in strict mode, so that a document with a missing picture
+    ///     cannot pass a strict build. The placeholder text is still laid out, and without strict mode nothing changes.
+    /// </summary>
+    /// <remarks>
+    ///     The codes are <see cref="DiagnosticCodes.ImageProblem"/> (an image of a page layer, which covers a cover or a
+    ///     background), <see cref="DiagnosticCodes.ImageNotFound"/>, and <see cref="DiagnosticCodes.ImageNotDecodable"/>
+    ///     (the picture of a figure). The other warnings of the layout stage stay warnings. Only warnings are changed, so a
+    ///     note of the same code is not touched.
+    /// </remarks>
+    /// <param name="diagnostics">The diagnostics of the layout stage.</param>
+    /// <param name="strict">Whether the project is strict.</param>
+    /// <returns>The diagnostics, with the image warnings as errors when <paramref name="strict"/> is set.</returns>
+    internal static IReadOnlyList<Diagnostic> ApplyStrictToImages(IReadOnlyList<Diagnostic> diagnostics, bool strict) =>
+        strict
+            ? diagnostics
+                .Select(d => d.Severity == DiagnosticSeverity.Warning
+                    && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable
+                        ? d with { Severity = DiagnosticSeverity.Error }
+                        : d)
+                .ToList()
+            : diagnostics;
 
     /// <summary>
     ///     Reads a finished file with the PDF/A checker of the PDF library.

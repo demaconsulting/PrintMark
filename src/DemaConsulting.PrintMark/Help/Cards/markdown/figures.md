@@ -76,8 +76,9 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 
 - `PM0002` (warning): the address is empty or remote, or the image is inside running text; the alt text is
   written instead.
-- `PM0024` (warning): the file is not found or cannot be read. Fix the path or `resource-path`.
-- `PM0025` (warning): an unsupported kind, a damaged file, or a file over the size limit.
+- `PM0024` (warning; error in strict mode): the file is not found or cannot be read, and a line such as
+  `[Image: alt text]` takes its place. Fix the path or `resource-path`.
+- `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.
 - `PM0026` (warning): a diagram has an error, and its source is shown as code. Notes of a diagram renderer are
   information.
 - `PM0038` (information): a diagram or SVG picture is drawn as pixels, not as vectors; the message names the reason and

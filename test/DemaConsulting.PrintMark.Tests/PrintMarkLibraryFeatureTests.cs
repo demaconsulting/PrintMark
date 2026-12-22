@@ -731,6 +731,38 @@ public class PrintMarkLibraryFeatureTests
         Assert.False(strictResult.Success);
     }
 
+    /// <summary>
+    ///     Proves that a figure whose image is missing is a warning that still writes the document with the placeholder
+    ///     line by default, and an error that makes the result unsuccessful in a strict project (issue 28).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_StrictImages_MissingFigureImage_WarnsAndWritesTheDocumentOrFailsWhenStrict()
+    {
+        // Arrange: one file with a figure whose image does not exist
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\n![Architecture](missing/arch.png)\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler();
+
+        // Act: the same file as a default project and as a strict project
+        var lenientBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"]), out var lenient);
+        var strictBytes = compiler.Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var strict);
+
+        // Assert: PM0024 is a warning with a successful result by default and an error with an unsuccessful result when strict,
+        // and the document carries the placeholder line in both
+        var warning = Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound);
+        Assert.Equal((DiagnosticSeverity.Warning, "a.md", 3), (warning.Severity, warning.Source, warning.Line ?? 0));
+        Assert.True(lenient.Success);
+        var error = Assert.Single(strict.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound);
+        Assert.Equal((DiagnosticSeverity.Error, "a.md", 3), (error.Severity, error.Source, error.Line ?? 0));
+        Assert.False(strict.Success);
+        foreach (var bytes in new[] { lenientBytes, strictBytes })
+        {
+            using var pdf = PdfReadback.Open(bytes);
+            Assert.Contains("[Image: Architecture]", pdf.FoldedAllText, StringComparison.Ordinal);
+        }
+    }
+
     // ----- Themes, page templates, header fields, page numbering, and part starts -----
 
     /// <summary>

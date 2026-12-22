@@ -185,8 +185,13 @@ strict mode, or a missing or extra diagnostic is a failure.
 
 - `MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning`, `MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning`,
   `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`, and
-  `MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings`: HTML text kept, block and inline comments silent,
-  `PM0003` and `PM0004` (two for a tag pair, none for a comment next to a tag).
+  `MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings`: the text of an HTML block kept without its tags, block
+  and inline comments silent, inline tags kept as text, `PM0003` and `PM0004` as warnings (two for a tag pair, none for
+  a comment next to a tag).
+- `MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReportedOnce`: an unknown tag such as `<file>`, a tag with
+  attributes, and a self-closing `<br/>` stay in the text as typed, and each gives one `PM0004` warning at its line.
+- `MarkdownParser_Parse_UnknownInlineTag_InHeadingAndTableCell_StaysVisible`: the tag stays visible in a heading and in
+  a table cell, and each is reported.
 - `MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText`: a `>` inside a quoted attribute value
   (double or single quotes, also in a nested tag) does not end the tag, so only the visible text is kept, and a `>` in
   the text between tags is kept.

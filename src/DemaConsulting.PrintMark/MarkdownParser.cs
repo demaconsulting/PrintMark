@@ -1647,7 +1647,10 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.HtmlInline html:
-                    Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{html.Tag}' is not rendered; the tag was dropped.", _line);
+                    // The tag is kept as literal text: an unknown tag such as <file> is usually something the author meant to
+                    // show, and dropping it silently changes the sentence; the warning names it, so it can be fixed
+                    Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{html.Tag}' is not rendered; the tag was written as text.", _line);
+                    AddText(output, html.Tag);
                     break;
 
                 case FootnoteLink { IsBackLink: true }:

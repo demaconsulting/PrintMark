@@ -275,12 +275,14 @@ sections:
         children:
           - PrintMark-MarkdownParser-UnsupportedHtmlText
           - PrintMark-MarkdownParser-UnsupportedHtmlReport
+          - PrintMark-MarkdownParser-UnsupportedInlineTagVisible
           - PrintMark-MarkdownParser-UnsupportedFootnotes
           - PrintMark-MarkdownParser-NeverFails
           - PrintMark-MarkdownParser-NeverFailsReport
           - PrintMark-Layout-NeverFails
         tests:
           - PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf
+          - PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf
 
       - id: PrintMark-Lib-HtmlComments
         title: >-
@@ -1413,6 +1415,20 @@ sections:
           - PrintMark-Rendering-UnresolvedLinks
         tests:
           - PrintMarkLibrary_CrossFileLinks_FileAnchor_IsInternalLinkAndStrictModeReportsMissingTargets
+
+      - id: PrintMark-Lib-StrictImages
+        title: >-
+          The library shall, in a strict project, report a picture of a figure or an image of a page layer that is
+          missing or cannot be read as an error, so that the result is not successful, and shall otherwise report it as
+          a warning and still write the document with the line that names the missing image.
+        tags: [system]
+        justification: |
+          A build that must be clean must not publish a document whose figure or cover logo is missing because the
+          placeholder text looks like content, while an author who is still writing wants the document with a warning.
+        children:
+          - PrintMark-Compiler-StrictModeImages
+        tests:
+          - PrintMarkLibrary_StrictImages_MissingFigureImage_WarnsAndWritesTheDocumentOrFailsWhenStrict
 
       - id: PrintMark-Lib-Signatories
         title: >-

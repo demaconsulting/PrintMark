@@ -803,16 +803,55 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that inline HTML tags are dropped, their text is kept, and each tag is reported.
+    ///     Proves that inline HTML tags are kept as visible text, the text between them is kept, and each tag is reported.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings()
+    public void MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings()
     {
         // Act: text with a bold tag pair
         var result = Parse("x <b>y</b> z");
 
-        // Assert: the words remain and the opening and closing tags are each reported (PM0004)
-        Assert.Equal("x y z", InlineText.ToPlainText(ParagraphContent(result)));
+        // Assert: the tags stay in the text and the opening and closing tags are each reported (PM0004)
+        Assert.Equal("x <b>y</b> z", InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that an unknown inline tag such as <c>&lt;file&gt;</c>, written as a placeholder in running text, is not
+    ///     lost: it stays in the text as typed, with its attributes and a self-closing slash, and is reported once.
+    /// </summary>
+    [Theory]
+    [InlineData("Save it to <file> and close.", "Save it to <file> and close.")]
+    [InlineData("Run `a` then <file name=\"x\"> now.", "Run a then <file name=\"x\"> now.")]
+    [InlineData("A<br/>B", "A<br/>B")]
+    public void MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReportedOnce(string markdown, string expected)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert: the tag is part of the text, and exactly one PM0004 names it
+        Assert.Equal(expected, InlineText.ToPlainText(ParagraphContent(result)));
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, report.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Equal(1, report.Line);
+    }
+
+    /// <summary>
+    ///     Proves that a tag in a table cell and in a heading is kept as text too, so no place of the Markdown drops it.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_UnknownInlineTag_InHeadingAndTableCell_StaysVisible()
+    {
+        // Act
+        var result = Parse("# Path <file>\n\n| Name | Value |\n| --- | --- |\n| a | <file> |\n");
+
+        // Assert: the heading text and the cell text have the tag, and each is reported
+        var heading = Assert.IsType<Heading>(result.Document.Blocks[0]);
+        Assert.Equal("Path <file>", InlineText.ToPlainText(heading.Content));
+        var table = Assert.IsType<TableBlock>(result.Document.Blocks[1]);
+        Assert.Equal("<file>", InlineText.ToPlainText(table.Body[0].Cells[1].Content));
         Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
     }
 

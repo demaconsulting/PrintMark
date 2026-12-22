@@ -66,18 +66,18 @@ options and project overrides and library diagnostics into messages.
   unexpected defect, a failure that the input did not cause, which is re-thrown and ends the process with the crash
   code of the runtime, so that it stays visible as a defect.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. A run without input files or a
-  project is an error, and so is a run that mixes Markdown files and a project; a run without an output file is an
-  error unless the project names one; a `--log` file that is an input file or the output file is an error too (it is
-  checked when the log file is opened, so nothing is replaced; with a project the log file is opened after the project
-  is loaded and is also compared with the project file and every file that the project names). `--strict` (or `strict:
-  true` in a project) makes an unresolved link or anchor of the Markdown files and the warnings found while a project or
-  theme is loaded errors, for plain Markdown files as well as for a project; a warning found while the pages are laid
-  out stays a warning. A theme file that cannot be read or is not valid is an error, and an unknown key in a theme is a
-  warning (an error with `--strict`). A mistake in `--file-access` or `--allow-root` (an
-  unknown mode, `--allow-root` with `follow`, or a root that does not exist) is an argument error, found before any
-  input is read. *Error reporting and `--silent`/`--log`*: argument errors, and
-  a log file that cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take
-  effect, so they are always printed to stderr and never logged. Every error found after that is reported through
+  project is an error, and so is a run that mixes Markdown files and a project; a run without an output file is an error
+  unless the project names one; a `--log` file that is an input file or the output file is an error too (it is checked
+  when the log file is opened, so nothing is replaced; with a project the log file is opened after the project is loaded
+  and is also compared with the project file and every file that the project names). `--strict` (or `strict: true` in a
+  project) makes an unresolved link or anchor of the Markdown files, a picture or page-layer image that is missing or
+  cannot be read, and the warnings found while a project or theme is loaded errors, for plain Markdown files as well as
+  for a project; any other warning found while the pages are laid out stays a warning. A theme file that cannot be read
+  or is not valid is an error, and an unknown key in a theme is a warning (an error with `--strict`). A mistake in
+  `--file-access` or `--allow-root` (an unknown mode, `--allow-root` with `follow`, or a root that does not exist) is an
+  argument error, found before any input is read. *Error reporting and `--silent`/`--log`*: argument errors, and a log
+  file that cannot be opened, are found while the `Context` is being created, before `--silent` and `--log` take effect,
+  so they are always printed to stderr and never logged. Every error found after that is reported through
   `Context.WriteError`: `--silent` hides it from the console, `--log` records it, and the exit code is 1 either way. An
   exception that escapes to `Program.Main` is printed to stderr like an argument error.
 

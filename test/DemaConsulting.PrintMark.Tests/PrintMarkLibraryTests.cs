@@ -734,8 +734,9 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
-    ///     Proves that a document with an image, an HTML block, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept, and that a table next to them compiles without a warning.
+    ///     Proves that a document with an image, an HTML block, inline HTML, and a footnote still compiles to a PDF file, with
+    ///     a warning for each construct and its text kept (an inline tag stays visible as typed), and that a table next to
+    ///     them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
@@ -756,13 +757,35 @@ public class PrintMarkLibraryTests
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
         Assert.Contains("PM0005", codes);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline <span>spanned</span> text and comment.", "Note[1].", "[1] Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
 
         Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that an unknown inline tag such as <c>&lt;file&gt;</c> is written into the PDF file as typed, is reported
+    ///     once as a warning that does not fail a strict project, and that the compilation still succeeds.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf()
+    {
+        // Arrange: a sentence with a placeholder tag
+        const string markdown = "Copy the result to <file> and then close it.\n";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: the tag is in the text, and exactly one warning (PM0004) names it
+        Assert.True(result.Success);
+        Assert.Contains("Copy the result to <file> and then close it.", pdf.FoldedAllText, StringComparison.Ordinal);
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal("PM0004", report.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("<file>", report.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

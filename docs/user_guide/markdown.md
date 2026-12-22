@@ -41,7 +41,7 @@ HTML, footnotes, and some uncommon constructs fall back to text, with a diagnost
 | Markdown | Fallback | Code |
 | ----------------------------------- | ------------------------------------------------------------- | -------- |
 | HTML blocks | Only the text content is written | `PM0003` |
-| Inline HTML | The tag is dropped, and the text around it is kept | `PM0004` |
+| Inline HTML | The tag is written as text, as typed, and the text around it is kept | `PM0004` |
 | Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
@@ -123,7 +123,8 @@ These kinds of image are read: PNG, JPEG, GIF, BMP, TIFF, SVG, and the diagram s
 unchanged. The other raster pictures (PNG files with an alpha channel or interlacing, GIF, BMP, and TIFF) are decoded to
 pixels by CanvasNet. SVG pictures and diagrams are written as vector graphics where they can be, see *Vector Graphics
 or Pixels* below. A picture that is not found (`PM0024`) or cannot be read
-(`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning.
+(`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning. In a strict build the
+warning is an error, so the document is not published with a missing figure.
 
 ## Diagrams
 

@@ -56,7 +56,7 @@ Constructs and their treatment:
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
-| Inline HTML tag | tag dropped, text kept | `PM0004` |
+| Inline HTML tag | the tag as literal text (a Warning; strict mode does not escalate it) | `PM0004` |
 | Footnote reference and definition | label in brackets, paragraph | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
@@ -88,6 +88,17 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
   at the right line. A table row uses the line of the row.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
+- Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
+  as an HTML inline that holds the tag as typed. The tag is written as literal text and merged with its neighbors, and
+  `PM0004` names it, once for each tag (the line is that of the tag). An unknown tag such as `<file>` is usually a
+  placeholder that the author meant to show, so dropping it silently changed the sentence while the PDF file looked
+  complete; a tag of real markup such as `<b>` is shown too, which tells the reader and the reviewer that the HTML was
+  not interpreted. The severity stays Warning, as released: strict mode escalates only the findings of loading, the
+  unresolved links, and the image problems, so a Warning here does not fail a strict build, and an Info would hide the
+  report from the tools that list warnings, while the text of the author is no longer lost either way. A comment
+  (`<!-- ... -->`) is invisible by definition and is dropped without a report. An HTML block is different: its text
+  content is kept without its tags and reported with `PM0003`, because block HTML (`<div>`, `<details>`) is markup
+  around text, and the tags of a block are never part of the sentence.
 - Heading identifiers: the base identifier is the GitHub slug of `AnchorSlug.Slug` applied to the plain text of the
   heading, the same algorithm that makes the anchors that links use, so that the identifier and the anchor cannot
   disagree: the text is trimmed and made lower case, letters, digits, marks, underscores, and hyphens are kept, spaces

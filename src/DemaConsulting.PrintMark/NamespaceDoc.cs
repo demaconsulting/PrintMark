@@ -183,7 +183,8 @@ namespace DemaConsulting.PrintMark;
 ///         <c>Source</c> and <c>Line</c> when they are known. <c>CompileResult.Success</c> is true when there is no
 ///         <c>Error</c>; a compilation of sources still returns the file when it reports an error, so a host that must
 ///         not publish such a file checks <c>Success</c> first. Match on the <c>Code</c>, not on the message, which can
-///         change between releases. Strict mode turns the warnings of loading a project, unresolved links, and PDF/A
+///         change between releases. Strict mode turns the warnings of loading a project, unresolved links, pictures and
+///         page-layer images that are missing or cannot be read (<c>PM0024</c>, <c>PM0025</c>, <c>PM0019</c>), and PDF/A
 ///         findings into errors: set <c>ProjectOverrides.Strict</c> to <c>true</c> (a project that says
 ///         <c>strict: true</c> stays strict; <c>false</c> does not switch it off). Strict mode is a property of a
 ///         project, so a compilation of plain sources has none; a host that must fail on warnings checks the result.

@@ -582,15 +582,28 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlText
             title: >-
-              The MarkdownParser shall keep only the visible text of other HTML blocks and of text surrounded by inline
-              HTML tags, so that a greater-than sign inside a quoted attribute value does not end a tag.
+              The MarkdownParser shall keep only the visible text of other HTML blocks, so that a greater-than sign
+              inside a quoted attribute value does not end a tag, and shall keep the text between inline HTML tags.
             justification: |
-              HTML is not interpreted, but its words must not be lost, and the markup of a tag must not leak into the
-              text.
+              HTML is not interpreted, but its words must not be lost, and the markup of a tag of a block must not leak
+              into the text.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
-              - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
+              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
               - MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText
+
+          - id: PrintMark-MarkdownParser-UnsupportedInlineTagVisible
+            title: >-
+              The MarkdownParser shall write each inline HTML tag other than a comment as literal text, as the author
+              typed it, in a paragraph, a heading, and a table cell, instead of dropping it.
+            justification: |
+              An unknown tag such as `<file>` is usually a placeholder that the author meant to show, and dropping it
+              silently changes the sentence while the PDF file looks complete. The tag stays visible, so a reader and a
+              reviewer see what was written, and the warning names it so that it can be written in Markdown instead.
+            tests:
+              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
+              - MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReportedOnce
+              - MarkdownParser_Parse_UnknownInlineTag_InHeadingAndTableCell_StaysVisible
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
             title: >-
@@ -599,7 +612,7 @@ sections:
               The author may have expected the HTML to be rendered and must be told that it is not.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
-              - MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings
+              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
 
           - id: PrintMark-MarkdownParser-UnsupportedFootnotes
             title: >-
