@@ -1291,7 +1291,7 @@ internal static class MarkdownParser
             // the plain path below, so that a document without spans is converted exactly as before
             if (MayHoldSpan(container) && TryConvertSpans(container, result))
             {
-                return result;
+                return ResolveHtmlTags(result);
             }
 
             // Pandoc attributes after an image in running text ({width=50%}) belong to the image, which is not placed, so
@@ -1311,7 +1311,7 @@ internal static class MarkdownParser
                 ConvertInline(inline, result);
             }
 
-            return result;
+            return ResolveHtmlTags(result);
         }
 
         /// <summary>
@@ -1579,7 +1579,7 @@ internal static class MarkdownParser
                     Flush();
                     var content = new List<IInline>();
                     BuildSpans(atoms, i + 1, match.Close, matches, content);
-                    output.Add(new Span(match.ClassName, content));
+                    output.Add(new Span(match.ClassName, ResolveHtmlTags(content)));
                     i = match.End;
                 }
                 else
@@ -1647,7 +1647,7 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.HtmlInline html:
-                    Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{html.Tag}' is not rendered; the tag was dropped.", _line);
+                    ConvertHtmlTag(html.Tag, output);
                     break;
 
                 case FootnoteLink { IsBackLink: true }:
@@ -1868,6 +1868,233 @@ internal static class MarkdownParser
         /// <param name="label">The label as stored by Markdig (for example <c>^1</c>), or null when it has none.</param>
         /// <returns>The label without a leading caret (for example <c>1</c>); empty when there is no label.</returns>
         private static string LabelOf(string? label) => label?.TrimStart('^') ?? string.Empty;
+
+        /// <summary>
+        ///     The HTML elements that authors write as markup inside prose, in lower case. A tag of one of them is dropped and
+        ///     its content kept (with a few mapped to PrintMark styles, see <see cref="ResolveHtmlTags"/>); a tag of any other
+        ///     name is written as literal text.
+        /// </summary>
+        /// <remarks>
+        ///     The list is the formatting, grouping, list, table, heading, and sectioning elements of HTML, including the
+        ///     obsolete formatting elements that old Markdown still uses. It leaves out the elements whose names are
+        ///     everyday words that authors use as placeholders in running text, such as <c>input</c>, <c>output</c>,
+        ///     <c>source</c>, <c>title</c>, <c>data</c>, <c>label</c>, <c>link</c>, <c>form</c>, and <c>option</c>, and names
+        ///     that are not HTML at all, such as <c>file</c>, <c>name</c>, or <c>path</c>.
+        /// </remarks>
+        private static readonly HashSet<string> KnownHtmlElements = new(StringComparer.Ordinal)
+        {
+            "a", "abbr", "acronym", "address", "article", "aside", "b", "bdi", "bdo", "big", "blockquote", "br", "caption",
+            "center", "cite", "code", "dd", "del", "details", "dfn", "div", "dl", "dt", "em", "figcaption", "figure", "font",
+            "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "i", "img", "ins", "kbd", "li", "main", "mark", "nav",
+            "ol", "p", "pre", "q", "rp", "rt", "ruby", "s", "samp", "section", "small", "span", "strike", "strong", "sub",
+            "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "tt", "u", "ul", "var", "wbr"
+        };
+
+        /// <summary>
+        ///     An opening or closing tag of a known HTML element between the conversion of the inlines of a container and the
+        ///     pairing of the tags in <see cref="ResolveHtmlTags"/>; it never leaves the parser.
+        /// </summary>
+        /// <param name="Name">The lower case element name.</param>
+        /// <param name="Closing">Whether it is a closing tag.</param>
+        private sealed record HtmlTagMarker(string Name, bool Closing) : IInline
+        {
+            /// <inheritdoc/>
+            public string PlainText => string.Empty;
+        }
+
+        /// <summary>
+        ///     Converts an inline HTML tag: the tag of a known element is dropped (a line break becomes a hard break, and the
+        ///     tags of bold, italic, strikethrough, and code are paired later), and any other tag is written as literal text.
+        ///     Both are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>.
+        /// </summary>
+        /// <param name="tag">The tag as written, such as <c>&lt;b&gt;</c> or <c>&lt;br/&gt;</c>.</param>
+        /// <param name="output">Receives the converted inline.</param>
+        private void ConvertHtmlTag(string tag, List<IInline> output)
+        {
+            if (!TryReadHtmlTag(tag, out var name, out var closing) || !KnownHtmlElements.Contains(name))
+            {
+                // An unknown name such as <file> is almost always a placeholder that the author meant to show, and dropping it
+                // silently changes the sentence: keep it as typed, and say so
+                Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not a known HTML element and is not rendered; it was written as text.", _line);
+                AddText(output, tag);
+                return;
+            }
+
+            Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not interpreted; its meaning was applied where PrintMark has an equivalent (line break, bold, italic, strikethrough, code), otherwise the tag was dropped and its text kept.", _line);
+            if (name == "br")
+            {
+                if (!closing)
+                {
+                    output.Add(new HardBreak());
+                }
+
+                return;
+            }
+
+            output.Add(new HtmlTagMarker(name, closing));
+        }
+
+        /// <summary>
+        ///     Reads the element name of an inline HTML tag.
+        /// </summary>
+        /// <param name="tag">The tag as written.</param>
+        /// <param name="name">Receives the lower case name.</param>
+        /// <param name="closing">Receives whether it is a closing tag.</param>
+        /// <returns><see langword="true"/> when the tag starts with <c>&lt;</c>, an optional slash, and an element name.</returns>
+        private static bool TryReadHtmlTag(string tag, out string name, out bool closing)
+        {
+            name = string.Empty;
+            closing = false;
+            var i = 1;
+            if (tag.Length < 3 || tag[0] != '<')
+            {
+                return false;
+            }
+
+            if (tag[i] == '/')
+            {
+                closing = true;
+                i++;
+            }
+
+            var start = i;
+            while (i < tag.Length && (char.IsAsciiLetterOrDigit(tag[i]) || tag[i] == '-'))
+            {
+                i++;
+            }
+
+            if (i == start || !char.IsAsciiLetter(tag[start]))
+            {
+                return false;
+            }
+
+            name = tag[start..i].ToLowerInvariant();
+            return true;
+        }
+
+        /// <summary>
+        ///     Pairs the tags of known HTML elements in a converted inline list: <c>b</c> and <c>strong</c> become bold,
+        ///     <c>i</c>, <c>em</c>, <c>cite</c>, <c>dfn</c>, and <c>var</c> italic, <c>s</c>, <c>strike</c>, and <c>del</c>
+        ///     strikethrough, and <c>code</c>, <c>kbd</c>, <c>samp</c>, and <c>tt</c> code; every other tag, and a tag without
+        ///     its partner, is dropped and the content kept.
+        /// </summary>
+        /// <param name="items">The converted inlines of one container.</param>
+        /// <returns>The list without tag markers; the same list when it had none.</returns>
+        private static List<IInline> ResolveHtmlTags(List<IInline> items)
+        {
+            if (!items.Exists(item => item is HtmlTagMarker))
+            {
+                return items;
+            }
+
+            var result = new List<IInline>();
+            ResolveHtmlRange(items, 0, items.Count, result);
+            return result;
+        }
+
+        /// <summary>
+        ///     Resolves the tag markers of a range of a list, appending the result.
+        /// </summary>
+        /// <param name="items">The list.</param>
+        /// <param name="from">The index of the first item.</param>
+        /// <param name="to">The index after the last item.</param>
+        /// <param name="output">Receives the inlines without markers.</param>
+        private static void ResolveHtmlRange(List<IInline> items, int from, int to, List<IInline> output)
+        {
+            var i = from;
+            while (i < to)
+            {
+                var item = items[i];
+                if (item is not HtmlTagMarker marker)
+                {
+                    if (item is TextRun run)
+                    {
+                        AddText(output, run.Text);
+                    }
+                    else
+                    {
+                        output.Add(item);
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                var close = marker.Closing || !IsStyleElement(marker.Name) ? -1 : FindClosingTag(items, i, to, marker.Name);
+                if (close < 0)
+                {
+                    // Dropped: a tag without formatting, a closing tag, or an opening tag that nothing closes
+                    i++;
+                    continue;
+                }
+
+                var content = new List<IInline>();
+                ResolveHtmlRange(items, i + 1, close, content);
+                if (content.Count > 0)
+                {
+                    output.Add(Style(marker.Name, content));
+                }
+
+                i = close + 1;
+            }
+        }
+
+        /// <summary>
+        ///     Tells whether PrintMark has a style for the tags of an element.
+        /// </summary>
+        /// <param name="name">The lower case element name.</param>
+        /// <returns><see langword="true"/> for bold, italic, strikethrough, and code elements.</returns>
+        private static bool IsStyleElement(string name) =>
+            name is "b" or "strong" or "i" or "em" or "cite" or "dfn" or "var" or "s" or "strike" or "del" or "code" or "kbd" or "samp" or "tt";
+
+        /// <summary>
+        ///     Finds the closing tag that belongs to an opening tag, skipping the pairs of the same element inside it.
+        /// </summary>
+        /// <param name="items">The list.</param>
+        /// <param name="open">The index of the opening tag.</param>
+        /// <param name="to">The index after the last item to look at.</param>
+        /// <param name="name">The element name.</param>
+        /// <returns>The index of the closing tag, or -1 when there is none.</returns>
+        private static int FindClosingTag(List<IInline> items, int open, int to, string name)
+        {
+            var depth = 0;
+            for (var j = open + 1; j < to; j++)
+            {
+                if (items[j] is not HtmlTagMarker other || other.Name != name)
+                {
+                    continue;
+                }
+
+                if (!other.Closing)
+                {
+                    depth++;
+                }
+                else if (depth == 0)
+                {
+                    return j;
+                }
+                else
+                {
+                    depth--;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        ///     Makes the inline that an element with a style stands for.
+        /// </summary>
+        /// <param name="name">The lower case element name; one for which <see cref="IsStyleElement"/> is true.</param>
+        /// <param name="content">The content between the tags.</param>
+        /// <returns>The bold, italic, strikethrough, or code inline.</returns>
+        private static IInline Style(string name, List<IInline> content) => name switch
+        {
+            "b" or "strong" => new Strong(content),
+            "i" or "em" or "cite" or "dfn" or "var" => new Emphasis(content),
+            "s" or "strike" or "del" => new Strikethrough(content),
+            _ => new CodeSpan(InlineText.ToPlainText(content))
+        };
 
         /// <summary>
         ///     Appends text to an inline list, merging it into a preceding text run so layout sees whole runs.

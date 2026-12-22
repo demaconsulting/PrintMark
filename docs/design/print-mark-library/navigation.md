@@ -128,8 +128,9 @@ address when it is used.
 
 A link whose anchor or file heading cannot be found is reported with the code PM0028 as a warning, and its text is kept.
 Strict mode (`--strict`) makes the findings about unresolved links errors: PM0028 for an anchor or file heading that is
-not found, and PM0006 for a link to a file outside the document that cannot get an address, also in plain Markdown
-files compiled without a project. It does not change what the layout stage reports (for example PM0029, a table of
+not found, and PM0006 for a link to a file outside the document that cannot get an address, also in plain Markdown files
+compiled without a project. It does not change what the layout stage reports, except that a picture or a page-layer
+image that is missing or cannot be read (PM0024, PM0025, PM0019) is an error too (for example PM0029, a table of
 contents that does not settle, stays a warning); the usage text of the tool says exactly this.
 
 The table of contents and the lists are generated parts: their entries are links to destinations, and their page

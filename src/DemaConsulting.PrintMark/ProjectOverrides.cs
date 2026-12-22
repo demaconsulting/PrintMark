@@ -120,7 +120,8 @@ public sealed class ProjectOverrides
     ///     <see langword="null"/> by default: the project decides (<c>strict</c> in the project file, off when it says
     ///     nothing). <see langword="true"/> makes the project strict, whatever the file says. <see langword="false"/> does
     ///     not switch a strict project off: a project is strict when its file or the overrides ask for it. Strict mode
-    ///     turns the warnings of loading, the unresolved links, and the findings of the PDF/A check into errors; the card
+    ///     turns the warnings of loading, the unresolved links, the pictures and layer images that are missing or cannot be
+    ///     read, and the findings of the PDF/A check into errors; the card
     ///     <c>errors/strict</c> lists what it changes.
     /// </remarks>
     public bool? Strict { get; init; }

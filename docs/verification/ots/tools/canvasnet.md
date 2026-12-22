@@ -21,15 +21,15 @@ README banner is current. The CanvasNet runtime library that PrintMark uses is v
 described in *CanvasNet Package Verification*.
 
 The figure build of the user guide (`docs/user_guide/figures/build-figures.ps1`) runs in the build-docs job right before
-the user guide is compiled. It is a functional check of the rendering of a PDF page, the crop and the frame, and the
-SVG composites on every document build: it renders every page with `--strict`, fails on any non-zero exit code, fails
-when a crop of the manifest is not within the page, and fails when an expected PNG image is missing or empty. The
-compilation of the user guide with `--strict` does not prove that the figures were embedded, because a missing or
-unreadable picture (`PM0024`, `PM0025`) stays a warning in strict mode; the FileAssert test `PrintMark_UserGuidePdf` is
-the check that the figures reached the guide (page minimum, figure captions, and no placeholder for a missing image).
-The self-validation scenarios `CanvasNetTool_PdfMinimal` (a minimal PDF page), `CanvasNetTool_CropResize` (a crop and a
-resize of an image), and `CanvasNetTool_RotateFlipPad` (a rotation, a flip, and a pad of an image) exercise the same
-operations on the tool itself, and they are the evidence for `PrintMark-OTS-CanvasNet-RenderPdf`.
+the user guide is compiled. It is a functional check of the rendering of a PDF page, the crop and the frame, and the SVG
+composites on every document build: it renders every page with `--strict`, fails on any non-zero exit code, fails when a
+crop of the manifest is not within the page, and fails when an expected PNG image is missing or empty. The compilation
+of the user guide with `--strict` also fails on a missing or unreadable picture (`PM0024`, `PM0025`); the FileAssert
+test `PrintMark_UserGuidePdf` is the second check that the figures reached the guide (page minimum, figure captions, and
+no placeholder for a missing image). The self-validation scenarios `CanvasNetTool_PdfMinimal` (a minimal PDF page),
+`CanvasNetTool_CropResize` (a crop and a resize of an image), and `CanvasNetTool_RotateFlipPad` (a rotation, a flip, and
+a pad of an image) exercise the same operations on the tool itself, and they are the evidence for
+`PrintMark-OTS-CanvasNet-RenderPdf`.
 
 The self-validation scenarios do not record the failure exit codes of the tool or its `--threshold` limits; those
 behaviors are vendor-documented (`canvasnet help errors`, `canvasnet help compare`) and the repository relies on them

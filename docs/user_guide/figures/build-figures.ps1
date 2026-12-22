@@ -20,8 +20,8 @@
     when a page or a crop of the manifest is not within the page (CanvasNet would clip a crop silently), when a snippet
     that the user guide shows differs from the theme file that drew the figure, or when a theme file that is copied from
     a built-in help card differs from the card. Its --strict covers the compilation of the example projects and the
-    rendering of the pages; whether the guide embeds the pictures is checked by FileAssert, because a missing picture is
-    only a warning (PM0024) of the guide, also with --strict.
+    rendering of the pages; whether the guide embeds the pictures is also checked by FileAssert, as a second guard, in
+    addition to the --strict compilation of the guide (a missing picture, PM0024, is an error there).
 
     CanvasNet is the version pinned in .config/dotnet-tools.json: the script runs in the repository, so that
     "dotnet canvasnet" resolves the tool of the manifest rather than another version installed globally.

@@ -82,10 +82,10 @@ The script cannot let a missing or broken figure into the guide unnoticed:
   output folder that is, holds, or lies inside a source folder (the repository, the guide, the figure sources, the
   images), so the cleanup cannot reach a source. After building, it fails when a chapter embeds a PNG picture that
   neither the figures of the manifest nor the source folders provide.
-- The build compiles the user guide with `--strict`, but that covers only project, theme, and link diagnostics: a figure
-  that is missing (`PM0024`) or cannot be read (`PM0025`) stays a warning. The guard for the pictures in the guide is
-  the FileAssert test `PrintMark_UserGuidePdf`, which requires a minimum page count, the captions of at least twenty
-  figures, and that the text of the PDF file has no placeholder for a missing image.
+- The build compiles the user guide with `--strict`, which covers project, theme, link, and picture diagnostics: a
+  figure that is missing (`PM0024`) or cannot be read (`PM0025`) is an error. The second guard for the pictures in the
+  guide is the FileAssert test `PrintMark_UserGuidePdf`, which requires a minimum page count, the captions of at least
+  twenty figures, and that the text of the PDF file has no placeholder for a missing image.
 
 #### Failure Handling
 

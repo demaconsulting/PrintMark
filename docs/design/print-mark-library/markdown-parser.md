@@ -56,7 +56,7 @@ Constructs and their treatment:
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
-| Inline HTML tag | tag dropped, text kept | `PM0004` |
+| Inline HTML tag | known element: tag dropped (see below); other name: literal text | `PM0004` |
 | Footnote reference and definition | label in brackets, paragraph | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
@@ -88,6 +88,32 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
   at the right line. A table row uses the line of the row.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
+- Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
+  as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
+  names each tag (the line is that of the tag).
+  - A **known element** (`KnownHtmlElements`: the formatting, grouping, list, table, heading, and sectioning elements of
+    HTML, with the obsolete formatting ones such as `font`, `center`, and `tt`) keeps the behavior of 0.1.0: the tag is
+    dropped and the content kept. `br` becomes a `HardBreak`, the model's own hard break, so it also works in a table
+    cell. The tags of bold (`b`, `strong`), italic (`i`, `em`, `cite`, `dfn`, `var`), strikethrough (`s`,
+    `strike`, `del`), and code (`code`, `kbd`, `samp`, `tt`) are kept as markers while the inlines of a container are
+    converted, and `ResolveHtmlTags` pairs each opening tag with its closing tag among the siblings (nested pairs of the
+    same element are counted) and wraps the content in `Strong`, `Emphasis`, `Strikethrough`, or `CodeSpan` (the plain
+    text of the content). A tag without its partner is dropped. The pairing is per container, so a pair cannot reach
+    across a Markdown emphasis or a link boundary; such a pair loses only its tags.
+  - **Any other name** (`<file>`, `<name>`, `<path>`, `<my-element/>`, a declaration or CDATA) is written as literal
+    text, as typed, merged with its neighbors. It is almost always a placeholder that the author meant to show, and
+    dropping it silently changed the sentence while the PDF file looked complete (the defect of 0.1.0). The list of
+    known elements deliberately leaves out HTML elements that are everyday placeholder words (`input`, `output`,
+    `source`, `title`, `data`, `label`, `link`, `form`, `option`, `select`): they show as typed, like `<file>`, and a
+    document that really means the HTML element writes it in Markdown instead.
+  - The severity stays Warning for both, as released: strict mode escalates only the findings of loading, the unresolved
+    links, and the image problems, so a Warning here does not fail a strict build, and an Info would hide the report
+    from the tools that list warnings. Dropping the tag of a known element loses no text of the author (its markup is
+    not part of the sentence), so the common `<br>` in table cells and generated reports renders as before or better,
+    never as visible tag text.
+  - A comment (`<!-- ... -->`) is invisible by definition and is dropped without a report. An HTML block is different:
+    its text content is kept without its tags and reported with `PM0003`, because block HTML (`<div>`, `<details>`) is
+    markup around text, and the tags of a block are never part of the sentence.
 - Heading identifiers: the base identifier is the GitHub slug of `AnchorSlug.Slug` applied to the plain text of the
   heading, the same algorithm that makes the anchors that links use, so that the identifier and the anchor cannot
   disagree: the text is trimmed and made lower case, letters, digits, marks, underscores, and hyphens are kept, spaces

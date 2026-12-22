@@ -202,6 +202,18 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_CompileProject_Strict_UnresolvedFileLinkIsAnErrorOtherwiseAWarning`: a link to a file outside the
   document without a base address (`PM0006`) is an error with its source and line (and a result that is not
   successful) in a strict project and a warning otherwise, with the text kept in both.
+- `PrintMarkCompiler_CompileProject_Strict_MissingOrDamagedFigureImageIsAnErrorOtherwiseAWarning`: a file with a figure
+  whose image is missing (`PM0024`) and a figure whose file is not an image (`PM0025`) gives two errors with their lines
+  (and a result that is not successful) in a strict project and two warnings (and a successful result) otherwise; the
+  lines `[Image: Missing picture]` and `[Image: Damaged picture]` are in the PDF file in both.
+- `PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning`: a logo of the template
+  of a cover whose file does not exist is `PM0019` as an error in a strict project (and a result that is not
+  successful) and as a warning otherwise.
+- `PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings`: an unknown span class (`PM0036`) in a
+  strict project stays a warning and the result is successful, so only the image problems of the layout stage are made
+  errors.
+- `PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds`: without a project (no strict mode) a
+  missing figure image is a `PM0024` warning and the result is successful.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is

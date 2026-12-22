@@ -44,6 +44,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   metadata override with a list index that cannot be applied), and `PM0015` for a field without a value in the `output`
   file name of the project.
 - `PM0006` and `PM0028`: a link that cannot be resolved.
+- `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
+  `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
+  laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.
 - `PM0034`: a finding of the PDF/A check.
 
 ## What changes level without becoming an error
@@ -54,8 +57,9 @@ build. Only the `output` file name of a project, which is expanded while the pro
 
 ## What stays as it is
 
-Warnings found while laying out the pages stay warnings: `PM0002`, `PM0008`, `PM0022`, `PM0024` to `PM0027`, `PM0029`,
-`PM0031`, `PM0035`, and `PM0036`. Information stays information: `PM0038` (a diagram or SVG picture drawn as pixels, not
+Other warnings found while laying out the pages stay warnings: `PM0002`, `PM0008`, `PM0022`, `PM0026`, `PM0027`,
+`PM0029`, `PM0031`, `PM0035`, and `PM0036`. Raw HTML (`PM0003` and `PM0004`) stays a warning too, because its text is
+kept and shown. Information stays information: `PM0038` (a diagram or SVG picture drawn as pixels, not
 as vectors) never fails a strict build, because the picture is complete. A host that must fail on these checks the
 result for warnings itself.
 

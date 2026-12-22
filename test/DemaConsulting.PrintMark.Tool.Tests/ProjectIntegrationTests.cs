@@ -283,22 +283,53 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test that --strict leaves a warning that is found while the pages are laid out (a missing picture) a warning,
-    ///     and still writes the PDF file.
+    ///     Test that a missing picture (PM0024) is a warning that leaves a PDF file without --strict, and an error that
+    ///     leaves none with it, for plain Markdown files and for a project (issue 28).
     /// </summary>
     [Fact]
-    public void PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning()
+    public void PrintMarkTool_Strict_MissingImage_WarnsOrFails()
     {
-        // Arrange: a file with a picture that does not exist
+        // Arrange: a file with a picture that does not exist, and a project over it
         using var folder = ScratchDirectory.Create("printmark_test_");
         Write(folder, "a.md", "# One\n\n![A picture](missing.png)\n");
+        Write(folder, "printmark.yaml", "printmark: 1\noutput: project.pdf\nfiles: [a.md]\n");
+
+        // Act: plain files without and with --strict, and the project with --strict
+        var lax = Runner.RunSeparately(out _, out var laxError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "lax.pdf");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "a.md", "-o", "strict.pdf", "--strict");
+        var project = Runner.RunSeparately(out _, out var projectError, folder.Path, "dotnet", _dllPath, "--project", "printmark.yaml", "--strict");
+
+        // Assert: a warning and a file, or an error and none
+        Assert.Equal(0, lax);
+        Assert.Contains("Warning: a.md:3: PM0024", laxError, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "lax.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Contains("Error: a.md:3: PM0024", strictError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning: a.md:3: PM0024", strictError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+        Assert.Equal(1, project);
+        Assert.Contains("Error: a.md:3: PM0024", projectError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "project.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that --strict leaves the other warnings that are found while the pages are laid out, here an unknown span
+    ///     class (PM0036), and the report of raw HTML (PM0004) warnings, and still writes the PDF file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_OtherLayoutWarningAndRawHtml_StayWarnings()
+    {
+        // Arrange: a file with an unknown span class and an unknown inline tag
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# One\n\nSome [styled]{.missing} words and a <file> tag.\n");
 
         // Act
         var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--strict");
 
-        // Assert: the missing picture (PM0024) is a warning, the exit code is 0, and the file is written
+        // Assert: both are warnings, the exit code is 0, and the file is written
         Assert.Equal(0, exit);
-        Assert.Contains("Warning: a.md:3: PM0024", error, StringComparison.Ordinal);
+        Assert.Contains("Warning: a.md:3: PM0036", error, StringComparison.Ordinal);
+        Assert.Contains("Warning: a.md:3: PM0004", error, StringComparison.Ordinal);
         Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
     }
 

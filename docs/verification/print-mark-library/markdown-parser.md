@@ -184,9 +184,23 @@ strict mode, or a missing or extra diagnostic is a failure.
 #### Unsupported Constructs and Robustness
 
 - `MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning`, `MarkdownParser_Parse_HtmlComment_IsDroppedWithoutWarning`,
-  `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`, and
-  `MarkdownParser_Parse_InlineHtml_DropsTagsKeepsTextWithWarnings`: HTML text kept, block and inline comments silent,
-  `PM0003` and `PM0004` (two for a tag pair, none for a comment next to a tag).
+  and `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`: the text of an HTML block kept without its
+  tags, block and inline comments silent, `PM0003` and `PM0004` as warnings (none for a comment next to a tag).
+- `MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings`: the tags of `span`, `u`,
+  `sup`, `small` (also in capitals), `mark`, `a`, and `img` are dropped, the words stay as one run, and each tag gives
+  a `PM0004` warning.
+- `MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles`: `b`/`strong`, `i`/`em`, `del`, and `code` pairs become
+  bold, italic, strikethrough, and code (the entity inside code is resolved), a nested pair is nested, and every tag is
+  reported.
+- `MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped`: an opening tag with no closing tag and a closing tag
+  with no opening tag lose only the tag.
+- `MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell`: `<br>`, `<BR/>`, and `<br />` are hard
+  breaks in a paragraph, and `first<br>second` in a table cell is text, a hard break, and text; each tag is reported.
+- `MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReported`: `<file>`, a tag with attributes, `<name>`,
+  `<path>`, the HTML names `<input>` and `</output>`, and a custom element stay in the text as typed, and each tag gives
+  one `PM0004` warning at its line.
+- `MarkdownParser_Parse_UnknownInlineTag_InHeadingAndTableCell_StaysVisible`: the tag stays visible in a heading and in
+  a table cell, and each is reported.
 - `MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText`: a `>` inside a quoted attribute value
   (double or single quotes, also in a nested tag) does not end the tag, so only the visible text is kept, and a `>` in
   the text between tags is kept.

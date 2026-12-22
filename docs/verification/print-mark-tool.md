@@ -462,10 +462,15 @@ unresolved anchor differ only in `strict: true`; the first exits with code 0 wit
 file, the second exits with code 1 with the `PM0028` error, with no option on the command line, and writes no file. This
 scenario is tested by `PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption`.
 
-**PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning**: A file with a picture that does not exist is compiled with
-`--strict`; the `PM0024` finding is a `Warning:` line, the tool exits with code 0, and the PDF file is written, because
-a warning that is found while the pages are laid out is not made an error. This scenario is tested by
-`PrintMarkTool_Strict_LayoutTimeWarning_StaysAWarning`.
+**PrintMarkTool_Strict_MissingImage_WarnsOrFails**: A file with a picture that does not exist is compiled as a plain
+file without `--strict` (the `PM0024` finding is a `Warning:` line, the tool exits with code 0, and the PDF file is
+written) and with `--strict`, both as a plain file and as a project (the finding is an `Error:` line, the tool exits
+with code 1, and no PDF file is written). This scenario is tested by `PrintMarkTool_Strict_MissingImage_WarnsOrFails`.
+
+**PrintMarkTool_Strict_OtherLayoutWarningAndRawHtml_StayWarnings**: A file with an unknown span class (`PM0036`) and an
+unknown inline tag `<file>` (`PM0004`) is compiled with `--strict`; both findings are `Warning:` lines, the tool exits
+with code 0, and the PDF file is written, because only the image problems of the layout stage and the findings of
+loading are made errors. This scenario is tested by `PrintMarkTool_Strict_OtherLayoutWarningAndRawHtml_StayWarnings`.
 
 **PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce**: A project lists a file and a pattern that matches
 nothing; standard error has exactly one `PM0012` warning for the pattern, the tool exits with code 0 and writes the

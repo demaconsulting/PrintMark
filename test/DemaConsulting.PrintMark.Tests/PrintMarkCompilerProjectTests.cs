@@ -358,6 +358,113 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that in a strict project a figure whose image is missing (PM0024) or damaged (PM0025) is an error and the
+    ///     result is not successful, that the line naming the image is still written, and that without strict mode the same
+    ///     findings are warnings and the result is successful (issue 28).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_MissingOrDamagedFigureImageIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange: a figure whose file is not there, and a figure whose file is not an image
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\n![Missing picture](missing.png)\n\n![Damaged picture](damaged.png)\n");
+        Write(scratch, "damaged.png", "this is not a PNG file");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\n");
+        Write(scratch, "lenient.yaml", "printmark: 1\nfiles: [a.md]\n");
+
+        // Act: the scope stays open while the project is compiled, because the pictures are read then
+        using var scope = Scope.Trusted(scratch.Path);
+        var strictBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
+        var lenientBytes = new PrintMarkCompiler().Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+
+        // Assert: errors with the line and no success in strict mode, warnings and success otherwise, and the same text
+        var strictFindings = strictResult.Diagnostics.Where(d => d.Code is DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable).ToList();
+        Assert.Equal([(DiagnosticCodes.ImageNotFound, 3), (DiagnosticCodes.ImageNotDecodable, 5)], strictFindings.Select(d => (d.Code, d.Line!.Value)));
+        Assert.All(strictFindings, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.False(strictResult.Success);
+        var lenientFindings = lenientResult.Diagnostics.Where(d => d.Code is DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable).ToList();
+        Assert.Equal(2, lenientFindings.Count);
+        Assert.All(lenientFindings, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.True(lenientResult.Success);
+        foreach (var bytes in new[] { strictBytes, lenientBytes })
+        {
+            using var pdf = PdfReadback.Open(bytes);
+            Assert.Contains("[Image: Missing picture]", pdf.FoldedAllText, StringComparison.Ordinal);
+            Assert.Contains("[Image: Damaged picture]", pdf.FoldedAllText, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that in a strict project the missing image of a page layer, here on the template of a cover, is an error
+    ///     (PM0019) and the result is not successful, while without strict mode it is a warning that leaves the layer out
+    ///     (issue 28).
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange: a theme with a logo on the cover template, a logo file that does not exist, and a cover part
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\nText.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\npage-templates:\n  cover:\n    inherits: default\n    layers:\n      - {id: logo, kind: image, src: brand/missing-logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        const string Parts = "theme: [t.yaml]\nmetadata: {title: Guide}\nparts:\n  - {id: cover, kind: cover, template: cover}\n  - {id: body, files: [a.md], start: next}\n";
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\n" + Parts);
+        Write(scratch, "lenient.yaml", "printmark: 1\n" + Parts);
+
+        // Act
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler();
+        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
+        var lenientBytes = compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+
+        // Assert
+        var strictFinding = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        Assert.Equal(DiagnosticSeverity.Error, strictFinding.Severity);
+        Assert.False(strictResult.Success);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem).Severity);
+        Assert.True(lenientResult.Success);
+        Assert.NotEmpty(strictBytes);
+        Assert.NotEmpty(lenientBytes);
+    }
+
+    /// <summary>
+    ///     Proves that the other warnings of the layout stage stay warnings in a strict project: an unknown span class
+    ///     (PM0036) does not fail it, so strict mode makes only the image problems of that stage errors.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings()
+    {
+        // Arrange: a span class that the theme does not define
+        const string Markdown = "# Intro\n\nSome [styled]{.missing} words.\n";
+
+        // Act
+        using var pdf = Build("printmark: 1\nstrict: true\nfiles: [a.md]\n", Markdown, out var result);
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SpanClassUnknown).Severity);
+        Assert.True(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that the missing image of a figure is a warning without a project, as before, because strict mode is a
+    ///     property of a project.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        using var scope = Scope.Trusted(scratch.Path);
+        MarkdownSource[] sources = [new("a.md", "# Intro\n\n![Missing picture](missing.png)\n")];
+
+        // Act
+        new PrintMarkCompiler(new CompileOptions { ImageScope = scope }).Compile(sources, out var result);
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound).Severity);
+        Assert.True(result.Success);
+    }
+
+    /// <summary>
     ///     Proves that the link base address of the options turns a link to a file outside the document into an
     ///     absolute link, while without it the link is reported and written as text.
     /// </summary>

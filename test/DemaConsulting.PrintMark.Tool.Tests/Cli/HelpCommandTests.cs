@@ -190,11 +190,12 @@ public class HelpCommandTests
         // Assert: the findings that become errors, and the warnings of the page layout that stay warnings
         Assert.Multiple(
             () => Assert.Contains("a link or anchor without a target", text, StringComparison.Ordinal),
+            () => Assert.Contains("a missing or unreadable image (a figure or a page layer)", text, StringComparison.Ordinal),
             () => Assert.Contains("while the project, its metadata, and its themes are loaded", text, StringComparison.Ordinal),
             () => Assert.Contains("a field without a value in the `output` file name", text, StringComparison.Ordinal),
             () => Assert.Contains("PDF/A finding", text, StringComparison.Ordinal),
             () => Assert.Contains("exits 1 and writes no PDF file", text, StringComparison.Ordinal),
-            () => Assert.Contains("while the pages are laid out (such as a missing picture) stay warnings", text, StringComparison.Ordinal));
+            () => Assert.Contains("Other layout warnings (such as a character the fonts lack) stay warnings", text, StringComparison.Ordinal));
     }
 
     /// <summary>

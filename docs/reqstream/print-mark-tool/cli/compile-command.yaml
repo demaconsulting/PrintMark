@@ -214,10 +214,11 @@ sections:
               - id: PrintMark-CompileCommand-Strict
                 title: >-
                   The CompileCommand class shall, when the strict flag of the context is set, make errors of the
-                  findings that strict mode covers (a link or anchor that has no target, the warnings about the project,
+                  findings that strict mode covers (a link or anchor that has no target, a picture or page-layer image
+                  that is missing or cannot be read, the warnings about the project,
                   metadata, and theme files, a missing field of the output file name template, and a PDF/A finding),
                   report each with its code, exit with 1, and write no file, and shall leave those findings warnings
-                  otherwise; the warnings that arise while the pages are laid out stay warnings.
+                  otherwise; the other warnings that arise while the pages are laid out stay warnings.
                 justification: |
                   A release build must not ship a document with a broken link or an ignored key. Strict mode turns the
                   findings that a draft tolerates into failures of the build, and a build without the flag must keep
