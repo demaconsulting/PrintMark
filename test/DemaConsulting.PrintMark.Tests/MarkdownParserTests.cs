@@ -803,39 +803,111 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that inline HTML tags are kept as visible text, the text between them is kept, and each tag is reported.
-    /// </summary>
-    [Fact]
-    public void MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings()
-    {
-        // Act: text with a bold tag pair
-        var result = Parse("x <b>y</b> z");
-
-        // Assert: the tags stay in the text and the opening and closing tags are each reported (PM0004)
-        Assert.Equal("x <b>y</b> z", InlineText.ToPlainText(ParagraphContent(result)));
-        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
-        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
-    }
-
-    /// <summary>
-    ///     Proves that an unknown inline tag such as <c>&lt;file&gt;</c>, written as a placeholder in running text, is not
-    ///     lost: it stays in the text as typed, with its attributes and a self-closing slash, and is reported once.
+    ///     Proves that the tags of known HTML elements without a PrintMark style are dropped, the text between them is
+    ///     kept, and each tag is reported (PM0004).
     /// </summary>
     [Theory]
-    [InlineData("Save it to <file> and close.", "Save it to <file> and close.")]
-    [InlineData("Run `a` then <file name=\"x\"> now.", "Run a then <file name=\"x\"> now.")]
-    [InlineData("A<br/>B", "A<br/>B")]
-    public void MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReportedOnce(string markdown, string expected)
+    [InlineData("x <span>y</span> z", "x y z", 2)]
+    [InlineData("a <u>b</u> <sup>c</sup> <SMALL>d</SMALL>", "a b c d", 6)]
+    [InlineData("a <mark>b</mark> <a href=\"x\">c</a> <img src=\"p.png\">", "a b c ", 5)]
+    public void MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings(string markdown, string expected, int tags)
     {
         // Act
         var result = Parse(markdown);
 
-        // Assert: the tag is part of the text, and exactly one PM0004 names it
+        // Assert: only the words remain as one run, and every tag is reported as a warning
         Assert.Equal(expected, InlineText.ToPlainText(ParagraphContent(result)));
-        var report = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, report.Code);
-        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
-        Assert.Equal(1, report.Line);
+        Assert.IsType<TextRun>(Assert.Single(ParagraphContent(result)));
+        Assert.Equal(tags, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that the tag pairs of bold, italic, strikethrough, and code elements become the styles of PrintMark, also
+    ///     nested, in any letter case, and that each tag is still reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles()
+    {
+        // Act
+        var result = Parse("<b>bold</b> <EM>it</EM> <del>gone</del> <code>a &lt; b</code> <strong>x <i>y</i></strong>");
+
+        // Assert: the styles of the pairs, with their content
+        var content = ParagraphContent(result);
+        Assert.Equal("bold", InlineText.ToPlainText(Assert.IsType<Strong>(content[0]).Content));
+        Assert.Equal("it", InlineText.ToPlainText(Assert.IsType<Emphasis>(content[2]).Content));
+        Assert.Equal("gone", InlineText.ToPlainText(Assert.IsType<Strikethrough>(content[4]).Content));
+        Assert.Equal("a < b", Assert.IsType<CodeSpan>(content[6]).Text);
+        var nested = Assert.IsType<Strong>(content[8]);
+        Assert.Equal("x y", InlineText.ToPlainText(nested.Content));
+        Assert.IsType<Emphasis>(nested.Content[1]);
+        Assert.Equal(12, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+    }
+
+    /// <summary>
+    ///     Proves that an opening tag without its closing tag, and a closing tag without its opening tag, only lose the
+    ///     tag and keep the text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped()
+    {
+        // Act
+        var result = Parse("one <b>two and </i>three");
+
+        // Assert
+        Assert.Equal("one two and three", InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.IsType<TextRun>(Assert.Single(ParagraphContent(result)));
+        Assert.Equal(2, result.Diagnostics.Count);
+    }
+
+    /// <summary>
+    ///     Proves that <c>&lt;br&gt;</c> in any spelling is a hard line break, in a paragraph and in a table cell, and that
+    ///     it is reported but not written as text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell()
+    {
+        // Act
+        var result = Parse("A<br>B<BR/>C<br />D\n\n| Name | Value |\n| --- | --- |\n| a | first<br>second |\n");
+
+        // Assert: three hard breaks in the paragraph and one in the cell, and one warning for each tag
+        var paragraph = Assert.IsType<Paragraph>(result.Document.Blocks[0]);
+        Assert.Equal(3, paragraph.Content.Count(inline => inline is HardBreak));
+        Assert.DoesNotContain("<", InlineText.ToPlainText(paragraph.Content), StringComparison.Ordinal);
+        var table = Assert.IsType<TableBlock>(result.Document.Blocks[1]);
+        var cell = table.Body[0].Cells[1].Content;
+        Assert.Equal(3, cell.Count);
+        Assert.Equal("first", Assert.IsType<TextRun>(cell[0]).Text);
+        Assert.IsType<HardBreak>(cell[1]);
+        Assert.Equal("second", Assert.IsType<TextRun>(cell[2]).Text);
+        Assert.Equal(4, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+    }
+
+    /// <summary>
+    ///     Proves that an unknown inline tag such as <c>&lt;file&gt;</c>, written as a placeholder in running text, is not
+    ///     lost: it stays in the text as typed, with its attributes, and is reported once. The names include the elements of
+    ///     HTML that are everyday placeholder words (<c>input</c>, <c>output</c>), which the list of known elements leaves out.
+    /// </summary>
+    [Theory]
+    [InlineData("Save it to <file> and close.", "Save it to <file> and close.")]
+    [InlineData("Run `a` then <file name=\"x\"> now.", "Run a then <file name=\"x\"> now.")]
+    [InlineData("Use <name> or <path> here", "Use <name> or <path> here")]
+    [InlineData("Copy <input> to </output>", "Copy <input> to </output>")]
+    [InlineData("A <my-element/> B", "A <my-element/> B")]
+    public void MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReported(string markdown, string expected)
+    {
+        // Act
+        var result = Parse(markdown);
+
+        // Assert: the tag is part of the text, and each tag has one PM0004 warning at the line of the paragraph
+        Assert.Equal(expected, InlineText.ToPlainText(ParagraphContent(result)));
+        Assert.All(result.Diagnostics, d =>
+        {
+            Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, d.Code);
+            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
+            Assert.Equal(1, d.Line);
+        });
+        Assert.Equal(expected.Count(c => c == '<'), result.Diagnostics.Count);
     }
 
     /// <summary>

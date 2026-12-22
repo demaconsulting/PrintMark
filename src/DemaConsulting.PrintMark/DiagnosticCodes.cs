@@ -29,8 +29,9 @@ internal static class DiagnosticCodes
     public const string UnsupportedHtmlBlock = "PM0003";
 
     /// <summary>
-    ///     An inline HTML tag was found; the tag is written as literal text, as typed, and the text around it is kept
-    ///     (Warning, also in strict mode: nothing of the text is lost).
+    ///     An inline HTML tag was found (Warning, also in strict mode: nothing of the text is lost). The tag of a known HTML
+    ///     element is dropped and the text around it is kept, with a line break, bold, italic, strikethrough, and code applied;
+    ///     any other tag, such as <c>&lt;file&gt;</c>, is written as literal text, as typed.
     /// </summary>
     public const string UnsupportedInlineHtml = "PM0004";
 

@@ -735,8 +735,8 @@ public class PrintMarkLibraryTests
 
     /// <summary>
     ///     Proves that a document with an image, an HTML block, inline HTML, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept (an inline tag stays visible as typed), and that a table next to
-    ///     them compiles without a warning.
+    ///     a warning for each construct and its text kept (the tag of a known HTML element is dropped), and that a table next
+    ///     to them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
@@ -757,13 +757,39 @@ public class PrintMarkLibraryTests
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
         Assert.Contains("PM0005", codes);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline <span>spanned</span> text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
 
         Assert.DoesNotContain("hidden", text, StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the tags of known HTML elements do not show in the PDF file: a <c>&lt;br&gt;</c> in a table cell
+    ///     breaks the line, bold and code tags keep their text, and each tag is a warning (PM0004) that does not fail a
+    ///     compilation.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell()
+    {
+        // Arrange: a table cell with a line break, and a sentence with bold, code, and span tags
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | first<br>second |\n\nIt is <b>bold</b>, <code>code</code>, and <span>plain</span>.\n";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: no tag text, the words of the cell on two lines, and only PM0004 warnings
+        Assert.True(result.Success);
+        var text = pdf.FoldedAllText;
+        Assert.DoesNotContain("<", text, StringComparison.Ordinal);
+        Assert.Contains("It is bold, code, and plain.", text, StringComparison.Ordinal);
+        var lines = pdf.Lines(0);
+        Assert.Contains(lines, l => l.Text.Contains("first", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.Text.Contains("first", StringComparison.Ordinal) && l.Text.Contains("second", StringComparison.Ordinal));
+        Assert.Equal(7, result.Diagnostics.Count(d => d.Code == "PM0004" && d.Severity == DiagnosticSeverity.Warning));
+        Assert.All(result.Diagnostics, d => Assert.Equal("PM0004", d.Code));
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ warnings. See *Command-Line Reference*.
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
 | `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
-| `PM0004` | Warning | An inline HTML tag was found; the tag was written as text |
+| `PM0004` | Warning | An inline HTML tag was found; known tags were dropped, other tags were written as text |
 | `PM0005` | Warning | A footnote was found; its label is in square brackets |
 | `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
@@ -78,8 +78,10 @@ warnings. See *Command-Line Reference*.
 - `PM0002` is reported for an image that is in running text and for an image with a web address. Put the image on a line
   of its own to get a figure, and use a local file, because PrintMark never fetches anything.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
-  written without its tags. An inline tag, such as `<file>` in a sentence, is written as typed, so it stays visible in
-  the PDF file, and the warning names it. They are warnings that a strict build does not turn into errors. An HTML
+  written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
+  dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
+  style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
+  the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
   comment is dropped without a report.
 - `PM0005` means that footnotes are not rendered. Move the note into the text, or a table.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the

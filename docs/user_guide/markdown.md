@@ -41,14 +41,18 @@ HTML, footnotes, and some uncommon constructs fall back to text, with a diagnost
 | Markdown | Fallback | Code |
 | ----------------------------------- | ------------------------------------------------------------- | -------- |
 | HTML blocks | Only the text content is written | `PM0003` |
-| Inline HTML | The tag is written as text, as typed, and the text around it is kept | `PM0004` |
+| Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
 | Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |
 | A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
 
-A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition.
+A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition. In running text the tag
+of a known HTML element (`<span>`, `<sup>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break,
+also in a table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), strikethrough (`<s>`, `<del>`),
+and code (`<code>`, `<kbd>`) apply that style. A tag of any other name, such as `<file>` or `<path>` written as a
+placeholder, is written as typed, so it stays visible.
 
 ## Headings
 

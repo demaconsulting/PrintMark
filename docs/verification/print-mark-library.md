@@ -193,9 +193,13 @@ with an independent reader.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, inline HTML tags (`PM0004` twice), and a
   footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
-  with its tags as typed (`Inline <span>spanned</span> text and comment.`),
+  without its tags (`Inline spanned text and comment.`),
   the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
   absent without a warning.
+- `PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell`
+  (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
+  compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
+  different lines, and has seven `PM0004` warnings and nothing else.
 - `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
   reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.

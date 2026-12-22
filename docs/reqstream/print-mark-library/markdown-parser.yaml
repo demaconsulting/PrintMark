@@ -583,26 +583,41 @@ sections:
           - id: PrintMark-MarkdownParser-UnsupportedHtmlText
             title: >-
               The MarkdownParser shall keep only the visible text of other HTML blocks, so that a greater-than sign
-              inside a quoted attribute value does not end a tag, and shall keep the text between inline HTML tags.
+              inside a quoted attribute value does not end a tag, and shall drop the tag of a known inline HTML element
+              and keep the text between its tags.
             justification: |
-              HTML is not interpreted, but its words must not be lost, and the markup of a tag of a block must not leak
-              into the text.
+              HTML is not interpreted, but its words must not be lost, and the markup of a tag must not show in the
+              text: `<br>` in a table cell and `<span>` in generated reports are common and must render cleanly.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
-              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
+              - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings
               - MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText
+
+          - id: PrintMark-MarkdownParser-HtmlStyleTags
+            title: >-
+              The MarkdownParser shall apply the meaning of the inline HTML tags that PrintMark has an equivalent for: a
+              line break (`br`) as a hard break, also in a table cell, and the paired tags of bold, italic,
+              strikethrough, and code as those styles, also nested, and shall drop a tag without its partner.
+            justification: |
+              Documents and generated reports use `<br>` in table cells and `<b>` or `<code>` in running text. Dropping
+              them joins words or loses the emphasis, and printing them is noise, so the tags are mapped where the
+              model already has the style.
+            tests:
+              - MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles
+              - MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped
+              - MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell
 
           - id: PrintMark-MarkdownParser-UnsupportedInlineTagVisible
             title: >-
-              The MarkdownParser shall write each inline HTML tag other than a comment as literal text, as the author
-              typed it, in a paragraph, a heading, and a table cell, instead of dropping it.
+              The MarkdownParser shall write each inline HTML tag whose name is not a known HTML element, such as
+              `<file>`, `<name>`, or `<path>`, as literal text, as the author typed it, in a paragraph, a heading, and a
+              table cell, instead of dropping it.
             justification: |
               An unknown tag such as `<file>` is usually a placeholder that the author meant to show, and dropping it
               silently changes the sentence while the PDF file looks complete. The tag stays visible, so a reader and a
               reviewer see what was written, and the warning names it so that it can be written in Markdown instead.
             tests:
-              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
-              - MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReportedOnce
+              - MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReported
               - MarkdownParser_Parse_UnknownInlineTag_InHeadingAndTableCell_StaysVisible
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
@@ -612,7 +627,8 @@ sections:
               The author may have expected the HTML to be rendered and must be told that it is not.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
-              - MarkdownParser_Parse_InlineHtml_KeepsTagsAsTextWithWarnings
+              - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings
+              - MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReported
 
           - id: PrintMark-MarkdownParser-UnsupportedFootnotes
             title: >-
