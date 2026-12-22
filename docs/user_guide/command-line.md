@@ -125,8 +125,8 @@ file and exits with code 1:
   scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
   a project.
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
-  logo, that cannot be used (`PM0019`), so that a figure that is replaced by `[Image: ...]` cannot be published by a
-  strict build.
+  logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
+  be published by a strict build.
 - The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), the Pandoc `template` key
   (`PM0014`), a file pattern that matches no file (`PM0012`), a `--meta` list index that cannot be applied (`PM0037`),
   and the other loader warnings.
