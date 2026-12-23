@@ -343,6 +343,35 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
+    ///     Proves that the font family of a diagram is the same font for CanvasNet, which measures the labels to size the
+    ///     nodes, and for PrintMark, which draws them: a diagram in Noto Sans is laid out wider than the same diagram in
+    ///     Liberation Sans (the two fonts have different widths), and its labels are drawn with the real Noto Sans, so a
+    ///     label fits the node that CanvasNet sized for it.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans()
+    {
+        // Arrange: the same flowchart in two font families
+        const string body = "flowchart LR\n  A[Hello wide world label] --> B[Another label here]\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var library = new ImageLibrary(scratch.Scope, []);
+
+        // Act
+        var noto = library.TryGetPicture(Text("%%{init: {'themeVariables': {'fontFamily': 'Noto Sans'}}}%%\n" + body, ".mmd"), "noto.md", null, Style, FontLibrary.Default, out var notoPicture, out var notoProblem);
+        var liberation = library.TryGetPicture(Text("%%{init: {'themeVariables': {'fontFamily': 'Liberation Sans'}}}%%\n" + body, ".mmd"), "lib.md", null, Style, FontLibrary.Default, out var liberationPicture, out var liberationProblem);
+
+        // Assert: both are vector drawings, the Noto Sans one is wider, and each draws its labels with its own family
+        Assert.True(noto, notoProblem?.Message);
+        Assert.True(liberation, liberationProblem?.Message);
+        var notoLabels = notoPicture.Drawing!.Ops.OfType<VectorText>().Where(run => run.Text.Contains("label", StringComparison.Ordinal)).ToList();
+        var liberationLabels = liberationPicture.Drawing!.Ops.OfType<VectorText>().Where(run => run.Text.Contains("label", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, notoLabels.Count);
+        Assert.All(notoLabels, run => Assert.Equal("Noto Sans", run.Face.Source!.Family));
+        Assert.All(liberationLabels, run => Assert.Equal("Liberation Sans", run.Face.Source!.Family));
+        Assert.True(notoPicture.Drawing.Width > liberationPicture.Drawing.Width);
+    }
+
+    /// <summary>
     ///     Proves that a diagram of a library with no scope is drawn as pixels, as it always was, with the reason that the
     ///     export needs a file scope.
     /// </summary>

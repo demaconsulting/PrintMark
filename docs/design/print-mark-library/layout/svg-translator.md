@@ -69,10 +69,9 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 - **A3**: Attach the SVG to the PDF file. Rejected: An attachment is not page content, so it is not seen, tagged, or
   part of PDF/UA and PDF/A content.
 - **A4**: Draw the text as outlines instead of text. Rejected: Outlines are not selectable or searchable, can only come
-  from fonts that PrintMark does not bundle (CanvasNet reads installed fonts, which would make the output depend on the
-  machine), and every run would need an alternative text. Real text in the embedded subsets of the fonts of the font
-  packages is
-  better for accessibility, size, and reproducibility.
+  from fonts that PrintMark does not embed (the outlines would have to come from fonts of the machine, which would make
+  the output depend on the machine), and every run would need an alternative text. Real text in the embedded subsets of
+  the fonts of the font packages is better for accessibility, size, and reproducibility.
 
 ##### Problem B: how to get the SVG text of a diagram
 
@@ -112,12 +111,12 @@ face lacks (a check mark, an arrow, or a mathematical symbol in a label) is draw
 that has it: `VectorText` holds the text and the primary face, the measuring (`FontFace.MeasureUnkerned`) and the
 `VectorPainter` both use the stretches of `FontFace.Runs`, so a symbol in a diagram is text like the rest. A run is
 positioned by its start point and its text anchor, using the width that the face measures without kerning (the same
-metrics as the Liberation fonts that CanvasNet measures with), and is never kerned or spaced. The `dominant-baseline` of
-a run is honored with the ascent and descent of the face, which CanvasNet's own pixel drawing leaves out (so the text of
-a vector picture can sit a little lower than in the pixels of the same picture, at the place the author intended). If
-any run has a character that no face of the chain can show, the whole picture falls back to pixels and the reason names
-the first character (`U+XXXX`); this is what happens to a MathML equation and to Chinese, Japanese, or Korean labels, so
-no alternative text for a run is ever needed.
+metrics as CanvasNet measures with, since both resolve the font family through the Fonts packages), and is never kerned
+or spaced. The `dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own
+pixel drawing leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture,
+at the place the author intended). If any run has a character that no face of the chain can show, the whole picture
+falls back to pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and
+to Chinese, Japanese, or Korean labels, so no alternative text for a run is ever needed.
 
 ##### Fallbacks
 

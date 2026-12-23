@@ -66,8 +66,8 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
 
 The Fonts package also offers the scanning of font directories and of the fonts installed on the machine; PrintMark does
 not use these features and does not claim them (it switches the system fonts off). The font API of CanvasNet is not used
-either: CanvasNet bundles its own copy of the Liberation fonts for drawing pictures to pixels, and a later release
-is planned to depend on Fonts instead.
+either: CanvasNet depends on the same Fonts packages and resolves the font family of a diagram with them, so the text
+that it measures and the text that PrintMark draws use the same fonts, and CanvasNet no longer bundles fonts of its own.
 
 ### Integration Pattern
 

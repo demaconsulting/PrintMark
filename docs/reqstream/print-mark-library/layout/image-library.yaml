@@ -70,6 +70,7 @@ sections:
                   - ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing
                   - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
                   - ImageLibrary_TryGetPicture_Mermaid_LabelsAreText
+                  - ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans
                   - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
                   - CanvasNetSvgExport_Export_SameSourceTwice_SameText
 

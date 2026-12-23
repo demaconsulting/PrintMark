@@ -95,6 +95,9 @@ compilation of a loaded project shares with another is a failure.
   that CanvasNet draws (the Mermaid, PlantUML, and Vega-Lite types of the corpus) is a drawing through a trusted scope,
   with text, and with exactly the natural size of its pixel drawing.
 - `ImageLibrary_TryGetPicture_Mermaid_LabelsAreText`: the labels of a Mermaid diagram are the text of the drawing.
+- `ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans`: a diagram in Noto Sans is laid out wider
+  than the same diagram in Liberation Sans, and its labels are drawn with the real Noto Sans, so CanvasNet (which
+  measures) and PrintMark (which draws) use the same font for a family.
 - `ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason`: with no scope a diagram is drawn as pixels with the
   reason that the export needs a file scope.
 - `ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason`: a contained scope is never asked for a

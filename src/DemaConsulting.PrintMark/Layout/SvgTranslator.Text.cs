@@ -10,7 +10,7 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <remarks>
 ///     The text of a picture stays text (selectable, searchable, extractable) and is drawn with the fonts that the document
 ///     embeds anyway. A run is positioned by its start point and its anchor, with the widths that the face measures (the same
-///     metrics as the Liberation fonts that CanvasNet measures with), and is never kerned or spaced, so a run is as wide as
+///     metrics as CanvasNet measures with, since both resolve the family through the Fonts packages), and is never kerned or spaced, so a run is as wide as
 ///     the pixels it replaces. A character that the face lacks is drawn with the face of the fallback chain that has it, so a
 ///     symbol in a diagram is text like the rest. A character that no bundled face can show, text that is positioned
 ///     character by character, text on a path, outlined text, spacing, and decorations make the whole picture fall back to
