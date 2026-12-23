@@ -96,7 +96,11 @@ of its own geometry when it has one and the size of the layout otherwise.
   stretch tagged with the element of the link, the other runs are tagged with the element of the line. Each run sets its
   color, begins a text object, sets the font that layout measured with, sets the character spacing of the run when it
   has one, moves to the run position at the baseline, shows the text, sets the character spacing back to zero when it
-  was set, and ends the text object. Then underline and strike-through lines of the runs, as artifacts.
+  was set, and ends the text object. A run whose text has a character that another face draws (a check mark, an arrow, a
+  mathematical symbol, or an emoji) is shown as the stretches that layout measured (`FontFace.Runs`): the font is set to
+  the face of each stretch in turn, inside the same text object, and the stretch is shown with it; one `PdfEmbeddedFont`
+  exists for each distinct face, so each face is embedded once and as a subset. Then underline and strike-through lines
+  of the runs, as artifacts.
 - **Header and footer lines** are drawn as pagination artifacts with the subtype header or footer, outside the
   structure. The panels of the runs that have one (a span with a background) are drawn first, as layout artifacts the
   size of the run and the height of the line, in the same way as for a content line (`DrawPanels`); a run without a
@@ -127,10 +131,11 @@ of its own geometry when it has one and the size of the layout otherwise.
 
 ##### Kerning
 
-A run is shown as one text, except that a face that kerns and a text with spaces is shown piece by piece (the words and
-the spaces of `FontFace.Pieces`), each word by PdfKit with the kerning that `FontFace.Measure` measured with, so the
-distance a drawn word advances equals its measured width and no adjustment reaches across a space. A justified line
-widens each space by a position adjustment.
+A run is shown as one text per stretch of one face (a text of one face is one stretch), except that a face that kerns
+and a text with spaces is shown piece by piece (the words and the spaces of `FontFace.Pieces`), each word by PdfKit with
+the kerning that `FontFace.Measure` measured with, so the distance a drawn word advances equals its measured width and
+no adjustment reaches across a space. A justified line widens each space by a position adjustment; white space stays in
+the stretch of the primary face, so the adjustment of a space never depends on a fallback face.
 
 ##### Letter spacing
 

@@ -424,7 +424,7 @@ segment whose letter spacing is the letter spacing of the entry plus `pitch - ad
 space as the leader draws none, and without a `LeaderSpacing` the leader is as it was. In both forms the leader glyph is
 made showable with the face of the entry (`Showable`, like the connector glyph and every other text) before it is
 measured or drawn, once for each entry (the diagnostic is reported once for each glyph by the memory of `MakeShowable`):
-a glyph that the fonts cannot show is replaced as any other text is (by a look-alike or a question mark) and reported as
+a glyph that no face can show is replaced as any other text is (by a question mark) and reported as
 a warning, so the pitch and the end of the leader are those of the glyph that is drawn.
 
 ##### Text transform
@@ -449,11 +449,12 @@ A row of the rule thickness, with a rule across the frame width, and the spacing
 
 ##### BlockLayouter.MakeShowable(face, text, source, line)
 
-Substitutes unshowable characters through `FontLibrary.Substitute` (a look-alike symbol where the bundled fonts have
-one, else a question mark) and reports each distinct character once, at the source and line of the first place, as a
-warning: `PM0008` for a question mark and `PM0035` for a look-alike (the author wrote another character, so both are
-reported). Characters that only control where a line may break (the zero-width space) are dropped without a report;
-they are not unsupported characters. The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and
+Makes the text showable through `FontFace.MakeShowable` (a character that neither the face nor any face of the fallback
+chain has becomes a question mark; a symbol that another face has, such as a check mark, an arrow, or an emoji, stays as
+written and is drawn with that face) and reports each distinct replaced character once, at the source and line of the
+first place, as a warning, `PM0035`. Characters that only control where a line may break (the zero-width space) are
+dropped without a report; they are not unsupported characters. The paginator uses it, through
+`FurnitureContext.MakeShowable`, for the header and
 footer and the text of layers, so that a character is reported once for the whole document.
 
 #### Error Handling
@@ -467,7 +468,7 @@ laid out. The unit never throws for the content of a document: a problem is a di
 #### Dependencies
 
 - **LineBreaker**: breaking text and code lines, and measuring the natural widths of table cells.
-- **FontLibrary**: faces, measuring, substitution.
+- **FontLibrary**: faces, measuring, making text showable.
 - **PageLayout**: the structure elements (`StructureNode`, `StructureKind`) that rows refer to.
 - **TableLayouter**: the widths of the columns of tables and signer tables.
 - **ImageLibrary**: the pictures of figures (as a vector drawing or as pixels, with the reason when pixels are used

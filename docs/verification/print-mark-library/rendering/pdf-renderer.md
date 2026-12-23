@@ -92,6 +92,10 @@ failure.
   of a run is embedded as a subset.
 - `PdfRenderer_Render_EmbeddedFonts_AreSubsetsWithGlyphsForEveryDrawnCharacter`: two faces give two embedded TrueType
   subsets, every drawn character has a glyph, and the font program is small and grows with the glyphs that are used.
+- `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces` (system test, cited from
+  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-PdfRenderer-Fonts`): a paragraph whose text has symbols that other faces
+  draw is shown as stretches, one embedded font for each distinct face that a stretch uses, each a subset, with the text
+  extractable as written.
 - `PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout`: a page with its own landscape size has that size
   and the others the size of the layout, and two label ranges (roman, then arabic with the prefix `A-` starting at 5)
   read back as i, ii, and A-5.

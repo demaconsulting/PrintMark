@@ -197,7 +197,7 @@ assembly.
   only its public API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `PrintMarkProject`,
   `ProjectOverrides`, `Diagnostic`, `DiagnosticSeverity`, `PageSize`, and `PdfALevel`); see *System Design* of
   PrintMarkLibrary. The package of the tool carries the library with everything that the library ships with: Markdig,
-  YamlDotNet, the Liberation Fonts, PdfKit, and CanvasNet. The tool does not reference them directly, so their design
+  YamlDotNet, PdfKit, the Fonts packages, and CanvasNet. The tool does not reference them directly, so their design
   and verification are recorded once, for the library.
 - **DemaConsulting.FileScope** (Shared Package): gives every file the tool reads or writes the base folder, link mode,
   and roots that the user chose, and provides the atomic output writes, the crash-safe log stream, the real-path and

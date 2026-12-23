@@ -210,8 +210,12 @@ others, or a diagnostic out of the order of the stages is a failure.
   of a cover whose file does not exist is `PM0019` as an error in a strict project (and a result that is not
   successful) and as a warning otherwise.
 - `PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings`: an unknown span class (`PM0036`) in a
-  strict project stays a warning and the result is successful, so only the image problems of the layout stage are made
-  errors.
+  strict project stays a warning and the result is successful, so only the image problems and the missing glyph
+  (`PM0035`) of the layout stage are made errors.
+- `PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict` (system test in
+  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeCharacters`): `ApplyStrictToLayout` makes the
+  `PM0035` of a character that no face covers an error in a strict project (and the result unsuccessful) and leaves it a
+  warning otherwise, with the question mark in the text in both.
 - `PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds`: without a project (no strict mode) a
   missing figure image is a `PM0024` warning and the result is successful.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is

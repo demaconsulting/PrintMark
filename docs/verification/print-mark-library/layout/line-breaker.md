@@ -4,10 +4,10 @@ This document describes the unit-level verification strategy for the `LineBreake
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/LineBreakerTests.cs`. The bundled fonts are a documented dependency of the
-unit (it measures with them) and are used for real; the tests compute expected widths with the same face, so the
-assertions state facts about widths ("no line is wider than the width", "the next word would not have fitted") instead
-of magic numbers. Nothing is mocked.
+The unit is verified by unit tests in `Layout/LineBreakerTests.cs`. The fonts of the font packages are a documented
+dependency of the unit (it measures with them) and are used for real; the tests compute expected widths with the same
+face, so the assertions state facts about widths ("no line is wider than the width", "the next word would not have
+fitted") instead of magic numbers. Nothing is mocked.
 
 #### Test Environment
 

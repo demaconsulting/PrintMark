@@ -62,7 +62,6 @@ parts:
       - ots.md
       - ots/markdig.md
       - ots/yaml-dot-net.md
-      - ots/liberation-fonts.md
       - ots/help-cards.md
       - ots/test-results.md
       - ots/tools/apimark.md
@@ -83,5 +82,6 @@ parts:
       - ots/tools/yamllint.md
       - shared.md
       - shared/pdf-kit.md
+      - shared/fonts.md
       - shared/file-scope.md
       - shared/canvas-net.md

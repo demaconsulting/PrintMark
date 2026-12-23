@@ -69,7 +69,9 @@ is a break opportunity. A space after a word of small capitals is measured and d
 full size), so that the spaces between words do not shrink with the capitals. Text without small capitals takes the
 unchanged path: one piece for a word, in the style of the run.
 
-Preconditions: `items` is not null and all text is showable by its face (callers substitute first). Postcondition: all
+Preconditions: `items` is not null and all text is showable (callers make it showable first, with the face and the
+fallback chain; a word with a symbol that another face draws is one word whose width is the sum of its stretches, which
+`FontFace.Measure` gives, so the unit needs no knowledge of fallback). Postcondition: all
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than
 `width` (plus a tolerance of 0.001 points) unless a single character alone is wider.
 

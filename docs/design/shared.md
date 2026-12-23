@@ -10,11 +10,12 @@ source; traceability to program-level requirements runs through the top-level pr
 PrintMarkTool systems), not directly between repositories. A Shared Package is part of the system that uses it in the
 SysML2 model (`docs/sysml2/model/shared.sysml`).
 
-PrintMark has three Shared Packages so far:
+PrintMark has four Shared Packages so far:
 
 | Shared Package | Used By | Purpose |
 | --- | --- | --- |
 | PdfKit | PrintMarkLibrary | Writes the tagged PDF: fonts, vectors, navigation, PDF/A-3, signatures (*pdf-kit.md*) |
+| Fonts | PrintMarkLibrary | Liberation and Noto fonts, licenses, family resolution, glyph fallback (*fonts.md*) |
 | FileScope | PrintMarkLibrary, PrintMarkTool | Safe file access with a caller-chosen link policy (*file-scope.md*) |
 | CanvasNet | PrintMarkLibrary | Draws pictures to pixels, writes diagrams as SVG, decodes rasters (*canvas-net.md*) |
 

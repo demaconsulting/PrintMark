@@ -31,7 +31,7 @@ These values are the canonical source for the project-wide placeholders used thr
   `net11.0`, in `test/DemaConsulting.PrintMark.Tests/` (the library; main files `PrintMarkLibraryTests.cs` and
   `PrintMarkLibraryFeatureTests.cs` for the system tests), `test/DemaConsulting.PrintMark.Tool.Tests/` (the tool; main
   files `IntegrationTests.cs` and `ProjectIntegrationTests.cs` for the system tests), and `test/OtsSoftwareTests/` (the
-  runtime OTS items Markdig, YamlDotNet, the Liberation Fonts, TestResults, and HelpCards, and the PdfKit, FileScope,
+  runtime OTS items Markdig, YamlDotNet, TestResults, and HelpCards, and the PdfKit, Fonts, FileScope,
   and CanvasNet shared packages)
 - **naming**: requirement IDs `PrintMark-{Item}-{Feature}` (e.g., `PrintMark-Lib-TaggedPdf`,
   `PrintMark-LineBreaker-GreedyWrap`, `PrintMark-OTS-Markdig-CommonMark`, `PrintMark-Shared-PdfKit-TaggedStructure`);

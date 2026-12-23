@@ -202,20 +202,18 @@ sections:
 
               - id: PrintMark-BlockLayouter-UnencodableCharacters
                 title: >-
-                  The BlockLayouter shall replace characters that the font of the text cannot show (in text, code, and
-                  list markers) by a look-alike symbol where the bundled fonts have one and by a question mark
-                  otherwise, and shall report each distinct character once, at the source and line of the first place
-                  where it was found, as a warning (for a replacement by a question mark and for a look-alike alike),
-                  without reporting a character that only controls where a line may break.
+                  The BlockLayouter shall replace characters that neither the font of the text nor any face of the
+                  fallback chain can show (in text, code, and list markers) by a question mark, and shall report each
+                  distinct character once, at the source and line of the first place where it was found, as a warning
+                  (PM0035), without reporting a character that only controls where a line may break.
                 justification: |
                   Text must be showable before it is measured; the first place helps the author find and fix the
-                  character, and one report per character avoids flooding the author with repeats. A look-alike keeps
-                  the text readable but is still not the character the author wrote, so it is reported too.
+                  character, and one report per character avoids flooding the author with repeats.
                 tests:
                   - BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter
-                  - BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol
                   - BlockLayouter_Layout_UnshowableCharactersInCodeAndBullets_AreReplaced
                   - BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter
+                  - FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported
 
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
@@ -746,7 +744,7 @@ sections:
                 title: >-
                   The BlockLayouter shall make the leader glyph of the table of contents showable with the face of each
                   entry before it measures and draws it, in the dotted form and in the form with a stated spacing, so
-                  that a glyph that the fonts cannot show is replaced (by a look-alike or a question mark) in every
+                  that a glyph that no face can show is replaced by a question mark in every
                   leader and reported once as a warning, as for any other text.
                 justification: |
                   A leader is text like any other: a glyph that the fonts lack must neither be measured at the width of

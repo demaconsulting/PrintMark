@@ -24,8 +24,8 @@ The unit is two static classes without state, `PageLayerPainter` and `LayerPaint
 - **`FurnitureContext`**: what the painters need besides the page: the theme, the fonts, the block layouter (which makes
   text showable and lays out signatory rows), the list that receives diagnostics (the caller removes duplicates), and
   the images that layers draw. Its `MakeShowable(face, text)` is the one way furniture and layer text is made showable:
-  it calls the layouter and forwards what the layouter reported about the text (characters replaced by a look-alike or
-  a question mark) to the diagnostics of the page, so that no character is replaced without a warning.
+  it calls the layouter and forwards what the layouter reported about the text (characters replaced by a question
+  mark, `PM0035`) to the diagnostics of the page, so that no character is replaced without a warning.
 - **`CellSegment`** and **`CellLine`**: one line of a header or footer cell as its stretches in their styles, with the
   width of each and of the line (private to `LayerPainters`); with small capitals a stretch of text is several segments
   (the pieces of `SmallCaps.Split`).

@@ -3,18 +3,21 @@
 ![Layout Structure](LayoutView.svg)
 
 The Layout subsystem turns the parts of a document and a theme into pages of positioned content: it measures text with
-the bundled and custom fonts, breaks it into lines, arranges every kind of block, splits the result over pages by the
+the fonts of the font packages and the custom fonts of the theme (with the face that has the glyph for each character),
+breaks it into lines, arranges every kind of block, splits the result over pages by the
 page templates of the theme, numbers the pages, adds the running header and footer and the decoration layers, and gives
-the places that bookmarks and links jump to. Its source folder is `Layout/`; the bundled font files live below it in
-`Layout/Fonts/thirdparty/`.
+the places that bookmarks and links jump to. Its source folder is `Layout/`; it holds no font file (the fonts come from
+the Fonts Shared Package).
 
 ### Overview
 
 The subsystem has twelve units. In the order in which data flows through them:
 
-- **FontLibrary**: loads the bundled fonts and the custom fonts of the theme, gives the face for a family, weight, and
-  slant (`FontFace`), measures text (with kerning when the theme asks for it), tells which characters a face can show,
-  and replaces the characters it cannot show.
+- **FontLibrary**: finds the faces of the font packages and the custom fonts of the theme, gives the face for a family,
+  weight, and slant (`FontFace`), measures text (with kerning when the theme asks for it) as the sum of the stretches
+  that each use the face that has the glyphs (`FontFace.Runs`, with the fallback chain of the font packages for check
+  marks, arrows, mathematical symbols, and emoji), tells which characters a face can show, and replaces the characters
+  that no face can show.
 - **LineBreaker**: breaks styled inline text into lines that fit a width, with optional justification, measures the
   natural widths of text, wraps preformatted and highlighted text (code), and cuts text of small capitals into the
   pieces that are drawn (`SmallCaps.Split`).
@@ -59,11 +62,13 @@ used inside the subsystem and by their tests only.
 Consumed: the document model (`Document` and its blocks and inlines), the theme (`Theme` and its parts, including the
 page templates, the bundled family names, and the custom font specifications), the project file (the parts of a
 document, their start rules, and their numbering runs), the document metadata (the values of fields), `Diagnostic` and
-its codes (Compiler), the bundled Liberation Fonts (runtime OTS), PdfKit (Shared Package) for loading and measuring
+its codes (Compiler), the Fonts Shared Package (the faces, the family resolution, and the glyph fallback), PdfKit
+(Shared Package) for loading and measuring
 fonts and for the images of pictures, and the file scope (Shared Package) through which custom fonts and pictures are
 read (and, for a trusted scope only, the private scratch folder in which CanvasNet writes the SVG of a diagram).
 
-The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the bundled faces, with no PDF
+The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the faces of the font library, with
+no PDF
 type) whenever they can be drawn exactly, at the same size and in the same place as the pixels that they replace would
 be, so that the pages of a document do not depend on how a picture is drawn; the renderer writes the drawing. A picture
 that cannot be a drawing is drawn as pixels and reported by the information `PM0038`.
@@ -135,10 +140,12 @@ and over page breaks.
 
 `BlockLayouter` flattens inline content into text items (applying emphasis, strong, strikethrough, code, and link
 styles, and the `text-transform` of the style, which changes the letters before they are measured), asks `LineBreaker`
-for lines, and measures through `FontFace`. Characters that a face cannot show are replaced
-through `FontLibrary.Substitute` before measuring (also in the running header and footer and the text of layers, whose
+for lines, and measures through `FontFace`. Characters that neither a face nor the fallback chain can show are replaced
+through `FontFace.MakeShowable` before measuring (also in the running header and footer and the text of layers, whose
 reports `FurnitureContext.MakeShowable` forwards to the diagnostics of the page), and each distinct character is
-reported once as a warning, so that measured and drawn text agree and the PDF file never contains an empty glyph. With
+reported once as a warning (`PM0035`), so that measured and drawn text agree and the PDF file never contains an empty
+glyph; a symbol that another face of the chain has (a check mark, an arrow, an emoji) stays in the text, and measuring
+and drawing use the stretch of each face. With
 kerning on, `FontFace.Measure` measures words with
 the pairs of the font and never across a space, so that the width of a line is the sum of its words and spaces and the
 renderer can draw what was measured.
@@ -152,11 +159,11 @@ the signatory rows of a layer); `BlockLayouter` uses `LineBreaker`, `TableLayout
 `PageLayout` uses `FontLibrary` and holds the `VectorDrawing` of a placed picture; `FontLibrary` uses nothing in the
 subsystem.
 
-The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the bundled faces for the
-life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation adds the custom
-fonts of its theme, which were read through the file scope when the project was loaded). The `ImageLibrary` of one
-compilation, which keeps the file scope that pictures are read through and the pictures it decoded; it is not shared
-between compilations. And the state of one `BlockLayouter` run (numbers, reported characters and styles, the outline),
-which `Reset` clears completely. Because pictures are read through the file scope when the pages are laid out, a layout
-depends on the files that figures and layers name as well as on its arguments, and on nothing else. The subsystem needs
-no initialization and no disposal.
+The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the faces of the font
+packages for the life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation
+adds the custom fonts of its theme, which were read through the file scope when the project was loaded). The
+`ImageLibrary` of one compilation, which keeps the file scope that pictures are read through and the pictures it
+decoded; it is not shared between compilations. And the state of one `BlockLayouter` run (numbers, reported characters
+and styles, the outline), which `Reset` clears completely. Because pictures are read through the file scope when the
+pages are laid out, a layout depends on the files that figures and layers name as well as on its arguments, and on
+nothing else. The subsystem needs no initialization and no disposal.

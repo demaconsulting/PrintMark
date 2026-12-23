@@ -4,36 +4,41 @@ This document describes the unit-level verification strategy for the `FontLibrar
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/FontLibraryTests.cs`. The bundled Liberation Fonts and PdfKit are
-documented dependencies and are used for real, because the behavior under test (which face, which width, which glyphs)
-is the behavior of the real fonts; each test creates its own `FontLibrary` so that no state is shared. The custom font
-tests use a small CFF OpenType font fixture (`Fixtures/Fonts/PrintMarkTestCff-Regular.otf`, a derived work of a bundled
-font that is described in `Fixtures/Fonts/README.md`) and files made in a scratch folder, read through a trusted file
-scope that is a real dependency. Nothing is mocked.
+The unit is verified by unit tests in `Layout/FontLibraryTests.cs`. The Fonts Shared Package (the faces, the family
+resolution, and the glyph fallback) and PdfKit are documented dependencies and are used for real, because the behavior
+under test (which face, which width, which glyphs, which fallback) is the behavior of the real fonts; each test creates
+its own `FontLibrary` so that no state is shared. The custom font tests use a small CFF OpenType font fixture
+(`Fixtures/Fonts/PrintMarkTestCff-Regular.otf`, a derived work of a Liberation font that is described in
+`Fixtures/Fonts/README.md`) and files made in a scratch folder, read through a trusted file scope that is a real
+dependency. Nothing is mocked. The use of the unit by the system (a paragraph with symbols, a character that no face
+has, and the same input twice) is verified by the system tests `PrintMarkLibrary_Fonts_*`.
 
 #### Test Environment
 
-No setup beyond the standard test runner; the bundled fonts are embedded in the library assembly, and the font fixture
-is copied to the output folder of the test project.
+No setup beyond the standard test runner; the fonts come from the NuGet packages of the Fonts Shared Package that the
+library references, and the font fixture is copied to the output folder of the test project.
 
 #### Acceptance Criteria
 
-All scenarios below pass on every target framework. A wrong family or style, a width that is not proportional to the
-size or not additive, a covered character reported as missing or an uncovered one reported as covered, a character
-replaced that can be shown, a character left in the text that cannot be shown, a kerning adjustment across a space, a
-custom family that does not replace a bundled family of the same name, or a font problem that is not reported or that
-stops the other faces from loading is a failure.
+All scenarios below pass on every target framework. A wrong family or style, a common name that does not resolve to a
+bundled family, a width that is not proportional to the size or not additive or that differs from the sum of the widths
+of the stretches of a text with symbols, a covered character reported as missing or an uncovered one reported as
+covered, a symbol that a face of the chain has and that is replaced, a character that no face has and that is left in
+the text, a kerning adjustment across a space, a space that leaves the face that was asked for, a custom family that
+does not replace a bundled family of the same name or that is used as a fallback face, or a font problem that is not
+reported or that stops the other faces from loading is a failure.
 
 #### Test Scenarios
 
-- `FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace`: all twelve faces resolve to a face reporting the
-  requested family, weight, and slant; only the fixed-pitch family is fixed-pitch.
+- `FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace`: all twelve Liberation faces resolve to a face
+  reporting the requested family, weight, and slant; only the fixed-pitch family is fixed-pitch.
 - `FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance`: repeated requests give one instance, also through the default
   library.
 - `FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace`: a family name in other case resolves to the
   canonical face.
 - `FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException`: an unknown family and a null family are rejected.
-- `FontLibrary_BundledFamilies_ListsTheThreeFamilies`: the three family names are listed.
+- `FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain`: the families of the bundled chain are listed, with
+  the three Liberation families first.
 - `FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList`: the list is a read-only view, not the backing array: an
   attempt to assign an element fails and the names and the resolution of families are unchanged.
 - `FontLibrary_Measure_Text_ScalesWithSizeAndIsAdditiveAndRepeatable`: width doubles with the size, equals the sum of
@@ -42,33 +47,17 @@ stops the other faces from loading is a failure.
   widths.
 - `FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter`: ascent and descent are positive and scale with the
   size, and the baseline offset centers the glyphs in a line box.
-- `FontLibrary_CanShow_Characters_ReportsCoverage`: Latin, punctuation, bullets, and euro are covered; an emoji, a
-  snowman, and the replacement character are not.
-- `FontLibrary_Substitute_ShowableText_ReturnsSameString`: showable text comes back as the same string with nothing
-  reported.
-- `FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported`: unshowable characters, including
-  one outside the basic plane, become one question mark each and are reported in order.
-- `FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes`: check marks, crosses, and the warning sign become the
-  substitutes in every bundled family, are reported as substituted, and the emoji selector that follows a replaced
-  symbol is dropped without a report of its own.
-- `FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark`: a symbol without a table entry becomes a
-  question mark while a neighboring symbol with an entry is substituted.
-- `FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported`: with a face that has
-  neither the square root sign nor the multiplication sign (the ASCII-only CFF test font) a check mark and a cross
-  become question marks and are reported as replaced with their own code points, none as substituted, while the warning
-  sign still becomes `!`.
-- `FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol`: the word joiner and
-  the zero-width no-break space vanish without a report, a selector after a replaced symbol goes with it, and the same
-  selector standing alone is replaced by a question mark and reported.
-- `FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph`: with a custom family whose
-  font has glyphs for the zero-width joiner and non-joiner (the bundled sans font loaded as a custom font), the ones
-  behind a replaced symbol are dropped without a report (`?? x`), the ones behind a shown character and a joiner
-  standing alone are kept because the face can show them, and only the two symbols are reported. (The bundled fonts have
-  a glyph for U+200C and U+200D but none for U+FE0E and U+FE0F, so this case is the one where a selector or joiner of a
-  replaced symbol had survived.)
-- `FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone`: tabs, line feeds, and wide spaces
-  survive and replacement works without a collection.
-- `FontLibrary_Substitute_NullArguments_ThrowArgumentNullException`: null face and null text are rejected.
+- `FontLibrary_CanShow_Characters_ReportsCoverage`: Latin, punctuation, bullets, and euro are covered by the face; an
+  emoji, a check mark, and the replacement character are not covered by the face itself.
+- `FontLibrary_Runs_MixedFaces_MeasureAndLineBreakAgree`: a paragraph with Latin text and symbols (a check mark, a
+  cross, a warning sign, an arrow, and an emoji) splits into stretches of the faces that have the glyphs, white space
+  stays on the face that was asked for, the measured width is the sum of the widths of the stretches, a word with a
+  symbol is one word of the line breaker whose width is that sum, the lines fit the width, and justification widens
+  only the spaces.
+- `FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported`: a character that no face of the chain covers (the
+  private-use code point U+E000) becomes one question mark and is reported, while a check mark, an arrow, and an emoji
+  stay in the text and are not reported; showable text comes back as the same string, and white space that layout
+  folds into spaces is left alone.
 - `FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking`: spaces, tabs, and wide spaces are
   breaking white space; the non-breaking space and letters are not.
 - `FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces`: with kerning a word with real pairs is
@@ -79,6 +68,10 @@ stops the other faces from loading is a failure.
 - `FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace`: a custom family loaded from the CFF test
   font replaces a bundled family of the same name (found ignoring case), a family with only a regular face gives it for
   bold and italic requests (each wrapped as asked), and an unrelated bundled family is unaffected.
+- `FontLibrary_Resolve_ThemeFontViaAdditionalFaces_WinsAndChainFillsItsGaps`: a theme font (the CFF test font, whose
+  glyphs are ASCII only) wins over the bundled family of the same name, is the face of the primary run, and is never a
+  fallback face; the characters that it lacks (a check mark, an accented letter, an arrow) are drawn with faces of the
+  standard chain, and a request for another bundled family is unaffected.
 - `FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder` (eleven cases): families with a regular face
   and some of bold, italic, and bold italic (each face is a separate font, so the identity of the font tells them
   apart) give, for a face that is missing, the upright face of the same weight when an italic face was asked for (bold
@@ -89,8 +82,8 @@ stops the other faces from loading is a failure.
   not exist, and a family whose regular face is unusable are each an error that names the file, the family with a good
   regular face keeps it and the families without one are not defined.
 - `FontLibrary_CustomFonts_Load_CollectionLicenseAndFormatProblems_AreReportedWithTheirSeverity`: a font collection
-  (a file made from the bundled font by wrapping it in a collection header with two faces), a font whose license
-  forbids embedding (the license bits of the bundled font set to restricted), and a web font (WOFF, which PdfKit does
+  (a file made from a Liberation font by wrapping it in a collection header with two faces), a font whose license
+  forbids embedding (the license bits of the font set to restricted), and a web font (WOFF, which PdfKit does
   not support) are each an error that names the file and the reason; a font whose license forbids subsetting is
   defined and reported as information that it is embedded whole; the good CFF family still loads.
 - `FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace`: a family of the theme whose only
@@ -99,3 +92,9 @@ stops the other faces from loading is a failure.
 - `FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont`: loading two families with no file scope
   reports one `PM0018` error per named face (three), each saying that there is no file scope and naming the file,
   defines no family, and resolves both families to the bundled sans-serif face, with no exception.
+- `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces` (system test,
+  `PrintMark-FontLibrary-GlyphFallback`): a paragraph with Latin text, a check mark, a cross, a warning sign, an arrow,
+  and an emoji compiles without a `PM0035`, the saved file embeds the fallback faces as subsets, and the text extracts
+  again.
+- `PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical` (system test, `PrintMark-FontLibrary-GlyphFallback`): a
+  document with symbols compiled twice gives identical bytes.

@@ -48,21 +48,23 @@ software items, specifically:
 - **SelfTest (Subsystem)** — The self-validation behind `--validate`, with the **Validation** unit
 
 The following runtime OTS items and Shared Packages are also covered. They are consumed by the library or the tool at
-run time, but PrintMark delivers only some of them itself: the Liberation Fonts are shipped inside the library assembly
-(with their license) and the help cards inside the library and tool assemblies, while Markdig, YamlDotNet, HelpCards,
-TestResults, PdfKit, FileScope, and CanvasNet are packages that NuGet restores as dependencies of the PrintMark packages
-and that PrintMark does not redistribute:
+run time, but PrintMark delivers only some of them itself: the help cards are shipped inside the library and tool
+assemblies, while Markdig, YamlDotNet, HelpCards, TestResults, PdfKit, Fonts, FileScope, and CanvasNet are packages that
+NuGet restores as dependencies of the PrintMark packages and that PrintMark does not redistribute (the tool package
+bundles the library and its dependencies and ships the license files of the font packages):
 
 - **Markdig** — Markdown parser (a package dependency of the library)
 - **YamlDotNet** — YAML parser whose events the project reader turns into a small tree (a package dependency of the
   library)
-- **Liberation Fonts** — bundled typefaces, shipped in the library assembly and embedded in the output
 - **HelpCards** — built-in help of the library and of the tool, served from help cards embedded in their assemblies (the
   HelpCards package loads, validates, and renders them)
 - **TestResults** — writes the self-validation results of the tool as TRX or JUnit XML (a package dependency of the
   tool)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, navigation, attachments, PDF/A-3, and empty signature
   fields (the `PdfKit.Core` and `PdfKit.Signing` packages, consumed by the library)
+- **Fonts** (Shared Package) — the Liberation and Noto font files with their license texts, the resolution of font
+  families, and the fallback from one face to another for each character (the `DemaConsulting.Fonts` package and its
+  five data packages, consumed by the library)
 - **FileScope** (Shared Package) — safe, consistent file and path access with a caller-chosen link mode (a package
   dependency consumed by the library and the tool)
 - **CanvasNet** (Shared Package) — draws SVG pictures and diagram sources, and writes the SVG of diagrams (the
@@ -121,7 +123,7 @@ subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBind
 `TableLayouter`, `ImageLibrary`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`,
 `BoxMath`, and `PageLayout`), and the `Rendering` subsystem with its three units (`PdfRenderer`, `VectorPainter`, and
 `StructureTagger`). Its runtime OTS
-items (Markdig, YamlDotNet, HelpCards, and the Liberation Fonts) and its Shared Packages (PdfKit, FileScope, and
+items (Markdig, YamlDotNet, and HelpCards) and its Shared Packages (PdfKit, Fonts, FileScope, and
 CanvasNet) are
 parts of the system in the model. PrintMarkTool consists of one unit directly under it (`Program`), the `Cli` subsystem
 with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `SelfTest` subsystem with its unit
@@ -135,8 +137,8 @@ defaults, theme files, and options. The `Compiler` runs four stages in order: th
 the `DocumentModel`, the `Layout` subsystem turns the model into pages, and the `Rendering` subsystem writes the tagged
 PDF file, with PDF/A-3 identification and attachments when asked for, and reports the diagnostics. The `Theming`
 subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
-link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, the
-Liberation Fonts, PdfKit, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
+link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, PdfKit, the
+Fonts packages, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
 caller, with one exception: when the scope does not confine file access, a diagram is exported to vector graphics
 through a private, short-lived scratch folder that holds nothing but that diagram and is confined to itself, and a
 compilation with no scope or with a scope that confines file access never creates it). The SysML2 model remains the
@@ -145,7 +147,7 @@ authority when the diagram and the model disagree.
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
 stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
-attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, PdfKit, the Fonts packages, FileScope, and
 CanvasNet are the runtime dependencies](architecture.svg)
 
 ## Folder Layout
@@ -213,7 +215,7 @@ src/DemaConsulting.PrintMark/
 │   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)
 │   └── FieldTemplate.cs        — Field substitution in header and footer text (FieldTemplate unit)
 ├── Layout/
-│   ├── FontLibrary.cs          — Bundled font faces, measuring, and character substitution (FontLibrary unit)
+│   ├── FontLibrary.cs          — Font faces, fallback faces, measuring, and character replacement (FontLibrary unit)
 │   ├── CustomFonts.cs          — Fonts that a theme names (FontLibrary unit)
 │   ├── LineBreaker.cs          — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
 │   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
@@ -235,8 +237,7 @@ src/DemaConsulting.PrintMark/
 │   ├── PageLayerPainter.cs     — Layers of a page template (PageLayerPainter unit)
 │   ├── LayerPainters.cs        — Values and painters of the layers of one page (PageLayerPainter unit)
 │   ├── BoxMath.cs              — Box placement and image fitting arithmetic of layers (BoxMath unit)
-│   ├── PageLayout.cs           — Positioned-box types and structure elements (PageLayout unit)
-│   └── Fonts/thirdparty/       — Bundled Liberation Fonts, license texts, and provenance note (Liberation Fonts OTS item)
+│   └── PageLayout.cs           — Positioned-box types and structure elements (PageLayout unit)
 └── Rendering/
     ├── PdfRenderer.cs          — Pages to a tagged PDF file: drawing, links, metadata, attachments (PdfRenderer unit)
     ├── VectorPainter.cs        — Vector drawings of figures as PDF paths and real text (VectorPainter unit)
@@ -246,8 +247,8 @@ src/DemaConsulting.PrintMark/
 Folders mirror subsystems (`Project/`, `Navigation/`, `Theming/`, `Layout/`, `Rendering/`); units directly under the
 system sit at the top of the project folder, except the `CodeHighlighter` unit, whose files are in `Highlighting/`, and
 the `PrintMarkHelp` unit, whose code is in `Help/` and whose cards are in `Help/Cards/` (the cards sit one level deeper
-because the folder also holds C#, and the project property `HelpCardsDirectory` names it). The
-`Layout/Fonts/thirdparty/` folder is data of the Liberation Fonts OTS item, not a software unit. The documents of the
+because the folder also holds C#, and the project property `HelpCardsDirectory` names it). The library holds no font
+file: the fonts come from the Fonts Shared Package. The documents of the
 repository itself are described by project files (`docs/*/printmark.yaml`) that the `printmark` tool compiles, with the
 theme `docs/theme/dema.theme.yaml`. That theme is the DEMA Consulting house theme: a single self-contained file that is
 meant to be copied as it is into the other DEMA repositories, with no repository-specific text, so it is not a part of
@@ -318,8 +319,9 @@ Runtime OTS items and Shared Packages have parallel artifacts that sit beside th
 - Design (integration and usage): `docs/design/ots/{ots-name}.md` and `docs/design/shared/{package-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md`
 - Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (never prefixed with a system name) for
-  Markdig, YamlDotNet, the Liberation Fonts, TestResults, and HelpCards. Shared Packages are verified by direct tests of
-  the package in `test/OtsSoftwareTests/PdfKitTests.cs`, `test/OtsSoftwareTests/FileScopeTests.cs`, and
+  Markdig, YamlDotNet, TestResults, and HelpCards. Shared Packages are verified by direct tests of
+  the package in `test/OtsSoftwareTests/PdfKitTests.cs`, `test/OtsSoftwareTests/FontsTests.cs`,
+  `test/OtsSoftwareTests/FileScopeTests.cs`, and
   `test/OtsSoftwareTests/CanvasNetTests.cs` and by tests of the system that uses them
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 

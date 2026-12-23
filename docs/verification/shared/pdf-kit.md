@@ -8,8 +8,9 @@ defined in the PdfKit Shared Package Requirements document (`docs/reqstream/shar
 PdfKit is verified by its own repository. Here, each advertised feature that PrintMark relies on is proven through tests
 of this repository that use the real package, never a mock or test double. The tests are of two kinds:
 
-- **Direct tests of the package** in `test/OtsSoftwareTests/`: `LiberationFontsTests.cs` loads the bundled fonts, checks
-  their coverage, measures text, and saves a PDF document and reads it back with the text extractor of PdfKit;
+- **Direct tests of the package** in `test/OtsSoftwareTests/`: `FontsTests.cs` loads the faces of the Fonts Shared
+  Package in PdfKit, checks their coverage, measures text, and saves a PDF document and reads it back with the text
+  extractor of PdfKit;
   `PdfKitTests.cs` builds small documents with PdfKit directly, introduces one defect at a time, and reads the saved
   files back with PdfKit's own readers (the accessibility checker, the logical structure, the text extractor, the
   outline, the page labels, the embedded files, the PDF/A checker, the annotations, and the document information). It
@@ -36,24 +37,27 @@ is not larger or whose content differs, or two files that should be identical an
 
 ### Test Scenarios
 
-**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the bundled TrueType fonts load as fonts that can be
-embedded and subset (and PdfKit would refuse a font whose license forbids embedding). Tested by
-`LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont`.
+**Embedded Fonts** (`PrintMark-Shared-PdfKit-EmbeddedFonts`): the TrueType fonts of the Fonts packages (Liberation and
+Noto) load from the stream and face index of their faces as fonts that can be embedded and subset (and PdfKit would
+refuse a font whose license forbids embedding). Tested by
+`Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping`.
 
-**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character, and the characters that
-a font lacks are reported as unmapped. Tested by `LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets`
-and `LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped`.
+**Font Coverage** (`PrintMark-Shared-PdfKit-FontCoverage`): coverage is reported per character and agrees with the
+coverage that the face reports, and the characters that a font lacks (a check mark, an emoji, and a private-use
+character in every Liberation face) are reported as unmapped, while text of covered characters can be encoded. Tested by
+`Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping` and
+`Fonts_Liberation_UncoveredCharacters_AreReportedUnmappedByPdfKit`.
 
-**Text Width** (`PrintMark-Shared-PdfKit-TextWidth`): text widths are measured and scale with the size. Tested by
-`LiberationFonts_Metrics_Widths_ScaleWithSize`.
+**Text Width** (`PrintMark-Shared-PdfKit-TextWidth`): text widths are measured, scale with the size, differ by style,
+and are repeatable. Tested by `Fonts_Liberation_Metrics_WidthsScaleDifferByStyleAndAreRepeatable`.
 
 **Font Subsets** (`PrintMark-Shared-PdfKit-FontSubsets`): a saved document holds an embedded subset of each font that it
-uses (one tagged font program per face, much smaller than the font file). Tested by
-`LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace` and
-`LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace`.
+uses (one tagged font program per face, much smaller than the font file; a document that uses all twelve Liberation
+faces holds twelve subsets). Tested by `Fonts_Liberation_Embed_EachFaceIsSavedAsSubsetOfTheFace`.
 
-**Text Extraction** (`PrintMark-Shared-PdfKit-TextExtraction`): the text that was drawn with the embedded fonts is
-extracted again from the saved document. Tested by `LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
+**Text Extraction** (`PrintMark-Shared-PdfKit-TextExtraction`): the text that was drawn with the embedded fonts (every
+Liberation face, and the Noto faces for a Vietnamese letter, a summation sign, a check mark, and an emoji) is extracted
+again from the saved document. Tested by `Fonts_Embed_AllFaces_TextIsExtractableFromSavedDocument`.
 
 **Page Content** (`PrintMark-Shared-PdfKit-PageContent`): pages have the requested media box, text appears at the
 positions drawn (the letters read back have the expected positions), position adjustments move the following words by

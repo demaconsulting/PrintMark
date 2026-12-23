@@ -6,7 +6,8 @@
 # the advertised features that
 # PrintMark relies on, never the internal design of the package. Each one is a child of the PrintMarkLibrary requirement
 # that uses the feature, and is verified by tests of this repository that exercise the feature end to end: directly by
-# the tests in test/OtsSoftwareTests (the font features, the accessibility checker, the structure, compression, and
+# the tests in test/OtsSoftwareTests (the font features through the faces of the Fonts Shared Package, the accessibility
+# checker, the structure, compression, and
 # reproducibility features, kerning, CFF subsets, PNG files, navigation, page labels, embedded files, PDF/A-3, and
 # signature fields), and additionally by the tests of the Rendering units and of the system.
 
@@ -23,7 +24,7 @@ sections:
               PrintMark does not reimplement.
             tags: [shared]
             tests:
-              - LiberationFonts_Load_EachFace_LoadsAsEmbeddableSubsettableFont
+              - Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping
 
           - id: PrintMark-Shared-PdfKit-FontCoverage
             title: >-
@@ -34,8 +35,8 @@ sections:
               and not a missing glyph. This is PdfKit functionality that PrintMark does not reimplement.
             tags: [shared]
             tests:
-              - LiberationFonts_Coverage_EachFace_CoversLatinPunctuationAndBullets
-              - LiberationFonts_Coverage_UncoveredCharacters_AreReportedUnmapped
+              - Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping
+              - Fonts_Liberation_UncoveredCharacters_AreReportedUnmappedByPdfKit
 
           - id: PrintMark-Shared-PdfKit-TextWidth
             title: >-
@@ -45,7 +46,7 @@ sections:
               does not reimplement.
             tags: [shared]
             tests:
-              - LiberationFonts_Metrics_Widths_ScaleWithSize
+              - Fonts_Liberation_Metrics_WidthsScaleDifferByStyleAndAreRepeatable
 
           - id: PrintMark-Shared-PdfKit-FontSubsets
             title: >-
@@ -55,8 +56,7 @@ sections:
               functionality that PrintMark does not reimplement.
             tags: [shared]
             tests:
-              - LiberationFonts_Embed_EachFace_IsSavedAsSubsetOfTheFace
-              - LiberationFonts_Embed_AllFaces_SavedDocumentHoldsOneSubsetPerFace
+              - Fonts_Liberation_Embed_EachFaceIsSavedAsSubsetOfTheFace
 
           - id: PrintMark-Shared-PdfKit-TextExtraction
             title: >-
@@ -67,7 +67,7 @@ sections:
               that PrintMark does not reimplement.
             tags: [shared]
             tests:
-              - LiberationFonts_Embed_AllFaces_TextIsExtractableFromSavedDocument
+              - Fonts_Embed_AllFaces_TextIsExtractableFromSavedDocument
 
           - id: PrintMark-Shared-PdfKit-PageContent
             title: >-

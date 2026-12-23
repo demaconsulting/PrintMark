@@ -2,7 +2,7 @@ package PrintMarkLibrary_BuiltInTheme {
     private import SoftwareItemMetadata::*;
 
     part def BuiltInTheme {
-        doc /* Creates the default theme (page geometry, typography, colors, and running header and footer) for each supported paper size, using the bundled fonts, and holds the same default as the theme file named default that every theme is layered over. */
+        doc /* Creates the default theme (page geometry, typography, colors, and running header and footer) for each supported paper size, using the fonts of the font packages, and holds the same default as the theme file named default that every theme is layered over. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -14,9 +14,9 @@ package PrintMarkLibrary_BuiltInTheme {
             requirementFiles = ("docs/reqstream/print-mark-library/theming/built-in-theme.yaml");
         }
 
-        // The default theme is built from the Theme values and names the bundled Liberation families
+        // The default theme is built from the Theme values and names the Liberation families of the Fonts Shared Package
         dependency BuiltInTheme to PrintMarkLibrary_Theme::Theme;
-        dependency BuiltInTheme to OtsDependencies::LiberationFonts;
+        dependency BuiltInTheme to SharedPackages::Fonts;
         // The paper size that selects the page of the default theme is an option of the compiler
         dependency BuiltInTheme to PrintMarkLibrary_Compiler::Compiler;
     }

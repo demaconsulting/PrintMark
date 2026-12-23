@@ -98,22 +98,22 @@ used, see *Signature fields* above, only to add empty signature fields), and Pri
 
 PdfKit is a runtime dependency referenced by the package reference of the library project and shipped as a dependency of
 the NuGet package; the Core package and the Signing package are used (the Signing package only for the empty signature
-fields). Fonts are loaded from byte arrays read from the embedded resources of
-the assembly by `FontLibrary`, or, for the fonts of a theme, from the files that the theme names, read through the
-file scope. A loaded font is immutable and safe for concurrent use, so one instance serves any number
+fields). Fonts are loaded from the faces of the Fonts Shared Package (the stream and face index of a face, see *Fonts
+Integration Design*) by `FontLibrary`, or, for the fonts of a theme, from the bytes of the files that the theme names,
+read through the file scope. A loaded font is immutable and safe for concurrent use, so one instance serves any number
 of documents. The `PdfRenderer` unit creates one `PdfDocument` per rendering and disposes it when the bytes have been
 produced; the `StructureTagger` unit drives the structure builder of that document; the `Compiler` unit opens the
 finished bytes to run the accessibility checker and the PDF/A checker; the `ImageLibrary` unit loads the pictures; the
 `VectorPainter` unit writes the vector drawings of figures (the content operators) through the content builder of the
-page, inside the marked content that `PdfRenderer` opens for the figure element. All
-features are verified by direct tests of the package in `test/OtsSoftwareTests` (`LiberationFontsTests.cs` and
-`PdfKitTests.cs`), and in addition by tests of the Rendering units and
-of the system, which read the produced files back with PdfKit (text extraction, logical structure, annotations, page
-boxes, the outline, page labels, embedded files, and the checkers).
+page, inside the marked content that `PdfRenderer` opens for the figure element. All features are verified by direct
+tests of the package in `test/OtsSoftwareTests` (`FontsTests.cs` and `PdfKitTests.cs`), and in addition by tests of the
+Rendering units and of the system, which read the produced files back with PdfKit (text extraction, logical structure,
+annotations, page boxes, the outline, page labels, embedded files, and the checkers).
 
 ### Assumptions
 
-- A font that PdfKit loads without a license exception may be embedded; the bundled fonts do load without one.
+- A font that PdfKit loads without a license exception may be embedded; the faces of the Fonts packages do load without
+  one.
 - Text widths measured with a kerning setting match the widths of text drawn with the same setting, so layout and
   drawing agree.
 - On one runtime, saving the same document twice, or building the same content twice, gives the same bytes, and PdfKit

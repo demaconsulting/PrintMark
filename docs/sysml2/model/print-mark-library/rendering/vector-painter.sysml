@@ -2,7 +2,7 @@ package PrintMarkLibrary_VectorPainter {
     private import SoftwareItemMetadata::*;
 
     part def VectorPainter {
-        doc /* Replays a vector drawing that layout placed in a box of a page onto the content of the PDF page as paths and real text, never as an image: clips to the box, backs it with opaque white, scales and turns the drawing upright with one transform, writes each path with its fill, stroke, and dash, writes each run of text with the embedded font of its face, brackets opacity in a graphics state of its own, and confines clipped parts, with the same operations for the same drawing. It decides no tagging; the caller wraps it in the marked content of the figure or in an artifact. */
+        doc /* Replays a vector drawing that layout placed in a box of a page onto the content of the PDF page as paths and real text, never as an image: clips to the box, backs it with opaque white, scales and turns the drawing upright with one transform, writes each path with its fill, stroke, and dash, writes each run of text with the embedded font of its face (one font for each distinct face, in stretches where a symbol is drawn by a fallback face), brackets opacity in a graphics state of its own, and confines clipped parts, with the same operations for the same drawing. It decides no tagging; the caller wraps it in the marked content of the figure or in an artifact. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs");

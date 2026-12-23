@@ -58,7 +58,7 @@ package PrintMarkDesignViews {
         expose PrintMarkLibrary_ImageLibrary::ImageLibrary;
         expose PrintMarkLibrary_SvgTranslator::SvgTranslator;
         expose PrintMarkLibrary_SignatoryModel::SignatoryModel;
-        expose OtsDependencies::LiberationFonts;
+        expose SharedPackages::Fonts;
         expose SharedPackages::PdfKit;
         expose SharedPackages::FileScope;
     }

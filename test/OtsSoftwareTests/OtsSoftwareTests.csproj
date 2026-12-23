@@ -47,13 +47,22 @@
 
   <!-- Runtime OTS Items Under Test: referenced directly, not through the library, so that the evidence stays
        separate from the tests of PrintMarkLibrary. The versions must match src/DemaConsulting.PrintMark.
-       DemaConsulting.PdfKit.Core is a Shared Package, used here to prove that the bundled fonts can be loaded,
-       measured, and embedded. -->
+       DemaConsulting.PdfKit.Core is a Shared Package, used here to prove that fonts can be loaded, measured, and
+       embedded. -->
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
     <!-- DemaConsulting.PdfKit.Signing is part of the PdfKit Shared Package: it writes the empty signature fields. -->
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
+    <!-- DemaConsulting.Fonts and its five data packages are the Fonts Shared Package: they resolve font families, fall
+         back from one face to another for each character, and carry the Liberation and Noto font files with their
+         license texts and provenance. -->
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.1.0" />
     <!-- YamlDotNet is a runtime OTS item, used here to prove the event parser that the project reader builds on. -->
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are
@@ -68,10 +77,7 @@
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
   </ItemGroup>
 
-  <!-- The bundled Liberation Fonts files, embedded unmodified from the library sources so the tests read exactly the
-       files that ship and never depend on the working directory or installed fonts. -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\src\DemaConsulting.PrintMark\Layout\Fonts\thirdparty\liberation-fonts-2.1.5\*.ttf" LogicalName="Fonts.%(Filename)%(Extension)" />
     <!-- The OpenType font with CFF outlines and GPOS kerning that the library tests use, shared read-only to prove the
          CFF subsetting of PdfKit. -->
     <EmbeddedResource Include="..\DemaConsulting.PrintMark.Tests\Fixtures\Fonts\PrintMarkTestCff-Regular.otf" LogicalName="Fonts.PrintMarkTestCff-Regular.otf" />

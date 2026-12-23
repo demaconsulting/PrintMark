@@ -108,12 +108,9 @@ first of its block or on a style that did not ask for it, and a restated default
   reported once for two uses in one run, the diagnostics are empty after a reset, and the class is reported once again
   in the next run.
 - `BlockLayouter_Constructor_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
-- `BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol`: a symbol replaced by a look-alike is
-  reported once as a warning, like a character replaced by a question mark, and the emoji selector after it is not
-  reported.
-- `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: a look-alike, a character
-  without look-alike, a symbol with a selector, and a zero-width space give three warnings (none for the break
-  character), each once, at the first place, over two calls.
+- `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: two characters that no face
+  has, a symbol that another face of the chain has (not reported and not replaced), and a zero-width space give two
+  warnings (none for the symbol and none for the break character), each once, at the first place, over two calls.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.
@@ -294,10 +291,10 @@ first of its block or on a style that did not ask for it, and a restated default
   level 3 without a number start 28 plus 70 points from the edge on every line, and without the key such a level has no
   column (its titles start at its indent).
 - `BlockLayouter_Toc_Leader_GlyphTheFontsCannotShow_IsReplacedAndReportedOnce`
-  (`PrintMark-BlockLayouter-TocLeaderGlyph`): a leader glyph that the bundled fonts lack (U+4E2D), in the dotted form
+  (`PrintMark-BlockLayouter-TocLeaderGlyph`): a leader glyph that no font face has (U+4E2D), in the dotted form
   and with a spacing of 6 points, is replaced by a question mark in every segment of the leader (no segment holds the
   glyph), gives the text and the width of the same contents with a question mark as the leader, ends every line at the
-  right edge, and is reported once as a warning (`PM0008`) however many entries have a leader.
+  right edge, and is reported once as a warning (`PM0035`) however many entries have a leader.
 - `BlockLayouter_Toc_LeaderPitch_SetsTheDistanceAndEndsAtTheSameXOnEveryEntry`
   (`PrintMark-BlockLayouter-TocLeaderPitch`): with a leader spacing of 0 and of 1 point (below the advance of the dot)
   the dots of every entry are one advance apart with no letter spacing, end 6 points before the page label at the same x

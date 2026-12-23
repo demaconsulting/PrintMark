@@ -53,8 +53,8 @@ package PrintMarkLibrary {
         part markdig : Markdig;
         part yamlDotNet : YamlDotNet;
         part helpCards : HelpCards;
-        part liberationFonts : LiberationFonts;
         part pdfKit : PdfKit;
+        part fonts : Fonts;
         part fileScope : FileScope;
         part canvasNet : CanvasNetPackage;
     }
