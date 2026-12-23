@@ -1066,6 +1066,36 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a conditional group <c>{? ...}</c> is written with its literal text when a field in it has a value and
+    ///     is left out as a whole when every field in it is empty (issue 38), that a nested or an unclosed group is an error,
+    ///     and that <c>{{?</c> is a literal.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_ConditionalGroups_AreWrittenOrLeftOutAsAWhole()
+    {
+        // Arrange
+        var withRevision = new FieldContext(MetaMap.Empty.With("docnumber", new MetaScalar("TBD00000")).With("docrev", new MetaScalar("B")));
+        var withoutRevision = new FieldContext(MetaMap.Empty.With("docnumber", new MetaScalar("TBD00000")));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var shown = FieldTemplate.Expand("{docnumber}{? Rev {docrev}}", withRevision, diagnostics);
+        var hidden = FieldTemplate.Expand("{docnumber}{? Rev {docrev}}", withoutRevision, diagnostics);
+        var literal = FieldTemplate.Expand("{{? Rev}}", withRevision, diagnostics);
+        var clean = diagnostics.Count;
+        var nested = FieldTemplate.Expand("a{? {docrev}{? b}  }", withRevision, diagnostics);
+        var unclosed = FieldTemplate.Expand("a{? {docrev}", withRevision, diagnostics);
+
+        // Assert
+        Assert.Equal("TBD00000 Rev B", shown);
+        Assert.Equal("TBD00000", hidden);
+        Assert.Equal("{? Rev}", literal);
+        Assert.Equal(0, clean);
+        Assert.Equal(("a", "a"), (nested, unclosed));
+        Assert.Equal(2, diagnostics.Count(d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error }));
+    }
+
+    /// <summary>
     ///     Proves that the page masters that parts use when they name none are the built-in body, cover, table of
     ///     contents, and back cover masters, with no master of its own for blank pages, and that a theme can name others.
     /// </summary>

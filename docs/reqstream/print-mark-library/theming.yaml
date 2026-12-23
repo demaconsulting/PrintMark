@@ -473,6 +473,22 @@ sections:
               - PrintMark-FieldTemplate-LiteralBraces
               - PrintMark-FieldTemplate-Syntax
 
+          - id: PrintMark-Theming-ConditionalGroups
+            title: >-
+              The Theming subsystem shall let a field template mark a group of text and fields as conditional, so that
+              the whole group, with its literal text, is left out when every field in it is empty and is written
+              otherwise, and shall report a group that is nested or never closed.
+            justification: |
+              Themes are reused for documents that do and do not have a value such as a revision; the text that goes
+              with the value must be able to disappear with it.
+            tests:
+              - ThemingSubsystem_Fields_ConditionalGroups_AreWrittenOrLeftOutAsAWhole
+            children:
+              - PrintMark-FieldTemplate-ConditionalGroups
+              - PrintMark-FieldTemplate-ConditionalGroups-Edge
+              - PrintMark-FieldTemplate-ConditionalGroups-Diagnostics
+              - PrintMark-FieldTemplate-SplitSpans-Groups
+
           - id: PrintMark-Theming-ThemeConstants
             title: >-
               The Theming subsystem shall let a theme define constants (fixed texts, by name, with nested names

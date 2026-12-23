@@ -71,6 +71,9 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
+- `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
+  (`PrintMark-Project-OutputNameConditionalGroups`): a group in the output name is part of the name only when a field in
+  it has a value.
 - `ProjectSubsystem_Load_Attachments_ReadTheProjectFilesAndExtraFiles`: the project file, the theme file, and two extra
   files are read with their names and media types; a missing extra file is an error.
 - `ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine`: an unknown key with the suggestion and its line, a

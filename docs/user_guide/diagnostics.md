@@ -151,7 +151,8 @@ warnings. See *Command-Line Reference*.
   `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default.
-- `PM0016` is an error in the syntax of a field, such as an unpaired brace, or a page field such as `{page}` in the
+- `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
+  another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
   metadata key is ignored there. Rename or remove one of them.

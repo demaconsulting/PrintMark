@@ -954,3 +954,15 @@ sections:
                 tests:
                   - BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
                   - BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
+
+              - id: PrintMark-BlockLayouter-SignatoryConditionalGroups
+                title: >-
+                  The BlockLayouter shall decide the conditional groups of a row template of the stacked signatory
+                  layout before it splits the row into spans and reads its fields, so that a group is left out with its
+                  literal text when every field in it is empty for the signer, a row that has only a group that is left
+                  out is left out, and a line token in a group stays a line and not a field.
+                justification: |
+                  A row such as the name followed by a comma and the role must not end in a dangling comma for a signer
+                  without a role.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows

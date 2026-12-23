@@ -238,6 +238,13 @@ internal sealed partial class BlockLayouter
         TextAlignment? align = null)
     {
         var run = CreateRunStyle(style.Text, null);
+
+        // Conditional groups are decided before the template is split into character styles, so no span can start inside a group
+        if (fields is not null)
+        {
+            text = FieldTemplate.ResolveGroups(text, fields, _diagnostics, "signatories");
+        }
+
         var pieces = FieldTemplate.SplitSpans(text);
         List<IInlineItem> textItems;
         if (pieces is [{ Class: null }])
@@ -515,6 +522,14 @@ internal sealed partial class BlockLayouter
         fieldCount = 0;
         filled = 0;
         var literal = new StringBuilder();
+
+        // Conditional groups are decided first (the line tokens are not fields), so that only the groups that stay are read
+        template = FieldTemplate.ResolveGroups(
+            template,
+            context,
+            _diagnostics,
+            "signatories",
+            isNotAField: expression => SignatoryLineToken.TryParse(expression, out var lineToken, out _) && lineToken is not null);
         foreach (var piece in FieldTemplate.SplitSpans(template))
         {
             var style = run;

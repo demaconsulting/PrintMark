@@ -251,3 +251,63 @@ sections:
                   A caller that passes nothing has a defect that must be found at once.
                 tests:
                   - FieldTemplate_SplitSpans_NullTemplate_ThrowsArgumentNullException
+
+              - id: PrintMark-FieldTemplate-ConditionalGroups
+                title: >-
+                  The FieldTemplate shall leave out a conditional group, written as an opening brace and a question
+                  mark, the text of the group, and a closing brace, together with all its literal text when every field
+                  in the group is missing, empty, or has an empty default, and shall write the group, with its
+                  whitespace as written, when any field in it has a value, treating a field with a default that is not
+                  empty as having a value.
+                justification: |
+                  A header such as "document number, then Rev and the revision" must not print a dangling "Rev" when the
+                  document has no revision yet; the text that belongs to a field must go with it.
+                tests:
+                  - FieldTemplate_Expand_GroupAllFieldsEmpty_OmitsWholeGroup
+                  - FieldTemplate_Expand_GroupAnyFieldSet_RendersWithLiteralsAndWhitespaceAsWritten
+                  - FieldTemplate_Expand_GroupWithDefaults_DefaultDecidesEmptiness
+                  - FieldTemplate_Expand_GroupSeveralFields_AnyNonEmptyRenders
+                  - FieldTemplate_Expand_GroupWithLateField_PageContextAndStaticContext
+                  - FieldTemplate_Expand_GroupWithFilter_FiltersValuesNotLiterals
+
+              - id: PrintMark-FieldTemplate-ConditionalGroups-Edge
+                title: >-
+                  The FieldTemplate shall always write a conditional group that has no field, shall read a doubled
+                  opening brace followed by a question mark as literal text, shall read a doubled brace inside a group
+                  as a literal brace, and shall read a template strictly from left to right, so that a closing brace
+                  that follows a field closes the field and a following closing brace pair stays literal text.
+                justification: |
+                  A group with nothing that can be empty has no condition; the escapes and the left-to-right rule make
+                  the meaning of every brace in a group predictable for the author of a theme.
+                tests:
+                  - FieldTemplate_Expand_GroupWithoutFields_AlwaysRendersAndReportsNothing
+                  - FieldTemplate_Expand_EscapesAndLeftToRightRule_AreFollowed
+                  - FieldTemplate_ResolveGroups_IsIdempotentAndTokenPredicateSkipsLineTokens
+
+              - id: PrintMark-FieldTemplate-ConditionalGroups-Diagnostics
+                title: >-
+                  The FieldTemplate shall report a conditional group inside another group and a group that is never
+                  closed as an error (PM0016) and leave the group out, shall report a field of a group that is written
+                  as a missing field as before, shall not report a missing value for the fields of a group that is left
+                  out, and shall still report a malformed field of such a group.
+                justification: |
+                  Nesting would make the meaning of an empty field depend on which group is asked, so it is refused;
+                  a group that is left out because it is empty is not a mistake, but a malformed field in it is.
+                tests:
+                  - FieldTemplate_Expand_NestedGroup_IsPm0016Error
+                  - FieldTemplate_Expand_UnclosedGroup_IsPm0016Error
+                  - FieldTemplate_Expand_StrayBraceNextToGroup_StillPm0016
+                  - FieldTemplate_Expand_RenderedGroupWithMissingField_ReportsMissingFieldAsBefore
+                  - FieldTemplate_Expand_OmittedGroupWithBadField_ReportsTheBadFieldOnce
+
+              - id: PrintMark-FieldTemplate-SplitSpans-Groups
+                title: >-
+                  The FieldTemplate shall let a caller decide the conditional groups of a template before it is split
+                  into spans, and shall find the spans that are written inside a group, so that a group and a span can
+                  be combined in one template.
+                justification: |
+                  A header such as "Rev, in the label style, then the revision" needs the label and the revision to be
+                  one group; the split must not start inside a group.
+                tests:
+                  - FieldTemplate_SplitSpans_SpanInsideGroup_IsFound
+                  - FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup

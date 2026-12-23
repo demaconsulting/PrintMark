@@ -84,7 +84,9 @@ they set their own.
 A cell is text, a list of lines, or a map with `text` and the keys `style`, `box`, `rule`, `valign` (`top`,
 `middle`, `bottom`), and `align` (`left`, `center`, `right`; `justify` is an error). `center: none` removes a
 cell. The text may use fields, see [[metadata/fields]], and spans such as `[Doc: ]{.label}`, whose class is
-defined under `styles.spans`; an unknown class is a `PM0012` error. A cell that is too wide is cut with an
+defined under `styles.spans`; an unknown class is a `PM0012` error. A conditional group drops the text that goes
+with an unset field: `"{docnumber}{? Rev {docrev}}"` is `TBD00000 Rev B` with a revision and `TBD00000` without
+one. A cell that is too wide is cut with an
 ellipsis.
 
 ## Box, rule, and inset
@@ -98,5 +100,6 @@ ellipsis.
 ## Diagnostics
 
 - `PM0015`: a field has no value; write `{name|default}` or `{name|}`.
-- `PM0016`: a bad field, or a late field such as `{page}` in a static place.
+- `PM0016`: a bad field, a conditional group that is nested or never closed, or a late field such as `{page}` in a
+  static place.
 - `PM0012`: a style that is not defined under `styles`, a cell with no `text`, or a bad value.

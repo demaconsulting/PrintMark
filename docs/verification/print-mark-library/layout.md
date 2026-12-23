@@ -138,6 +138,13 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   inside the margins, the header above the content and the footer below it.
 - `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
   a positive width.
+- `Render_ConditionalGroupInHeaderAndFooter_FollowsTheField`,
+  `Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere`,
+  `Render_NestedConditionalGroupInHeader_IsReportedAsBadField`, and
+  `BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows` (`PrintMark-Layout-ConditionalGroups`):
+  a conditional group is left out with its literal text when its fields are empty, in the cells of the header and the
+  footer, in the text and the condition of a layer on a cover, and in the rows of a signatory block, and a group with
+  bad syntax is reported.
 - `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: characters that no face can show, in text,
   code, and a paragraph, are replaced by a question mark and reported once per distinct character as `PM0035`
   warnings, and a zero-width space is not reported.

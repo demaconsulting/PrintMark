@@ -35,7 +35,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. Keys that start with `x-` are free. |
 | PM0014 | Info, Warning | A Pandoc defaults key has no equivalent (`template` is a warning). Remove it. |
 | PM0015 | Info, Warning in strict | A field has no value and expands to nothing. Add the value or a default. |
-| PM0016 | Error, some Warning | A malformed field, or a page field where none exists; a Warning for a hidden key. |
+| PM0016 | Error, some Warning | A malformed field or conditional group (nested, or never closed), or a page field where none exists; a Warning for a hidden key. |
 | PM0017 | Warning | A theme key of a later release is ignored. Remove it. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole because it cannot be subset (Info). |
 | PM0020 | Error | A theme or a page template extends itself, or is nested too deep. Break the cycle. |

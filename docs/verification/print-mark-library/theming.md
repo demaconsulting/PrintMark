@@ -131,6 +131,9 @@ is named and not defined without one error for each text, or a field that does n
   information.
 - `ThemingSubsystem_Fields_DefaultsBracesAndSyntax_FollowTheRules`: a default for a missing field, literal braces, and a
   malformed field that is reported as an error.
+- `ThemingSubsystem_Fields_ConditionalGroups_AreWrittenOrLeftOutAsAWhole` (`PrintMark-Theming-ConditionalGroups`):
+  `{docnumber}{? Rev {docrev}}` reads "TBD00000 Rev B" with a revision and "TBD00000" without one, a doubled brace
+  before a question mark is literal text, and a nested group and a group that is never closed are two errors.
 
 #### Theme Constants and Cell Alignment
 

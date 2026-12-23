@@ -214,3 +214,12 @@ of the last segment kept, and a layer line that is wider than its box are failur
   words in capitals, each no wider than 150 points and as wide as its runs, with runs of 10 and 6 points whose widths
   are those of their text, and takes no more lines than the same text without the variant, which has runs of 10 points
   only.
+- `Render_ConditionalGroupInHeaderAndFooter_FollowsTheField` (`PrintMark-PageLayerPainter-ConditionalGroups`): a
+  header cell and a footer cell `{title}{? Rev {subtitle}}` read "Guide Rev Sub" when the field is set, and a cell with
+  a field that is not set reads "Guide" with no "Rev", with no missing-field report in either case.
+- `Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere` (`PrintMark-PageLayerPainter-ConditionalGroups`):
+  on a cover, a text layer with a group that holds a styled span and a field that is not set leaves the group and its
+  span out, a group with a field that is set is written, a layer whose `when` is a group of an unset field is not drawn,
+  and a `when` group with a set field draws it.
+- `Render_NestedConditionalGroupInHeader_IsReportedAsBadField` (`PrintMark-PageLayerPainter-ConditionalGroups`): a
+  header cell with a group inside a group is reported as a bad-field error.

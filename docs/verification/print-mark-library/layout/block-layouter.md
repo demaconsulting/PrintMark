@@ -435,3 +435,9 @@ first of its block or on a style that did not ask for it, and a restated default
   (`PrintMark-BlockLayouter-FidelityPolishDefaults`): a theme that writes the variant normal at 80% (and no kept space
   where it is accepted) for the body, headings, table, caption, and a class gives the same rows as a theme that writes
   none for headings, paragraphs, lists, a table with its caption, and code, and a heading that keeps its space does not.
+- `BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows`
+  (`PrintMark-BlockLayouter-SignatoryConditionalGroups`): with the rows `{name}{?, {role}}`, `{?Company: {company}}`,
+  a group with a styled span and a field no signer has, and `x{? {signature-line:10ch}}`, a signer with a role and a
+  company shows the name, a comma, and the role and a row with the company, a signer with neither shows only the name,
+  the row with only a group that is left out is not there, the line token in a group is a line for each signer, and
+  nothing is reported.

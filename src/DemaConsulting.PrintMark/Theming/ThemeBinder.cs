@@ -907,8 +907,9 @@ internal sealed class ThemeBinder
         var index = 0;
         while (index < text.Length)
         {
-            if (text[index] == '{' && index + 1 < text.Length && text[index + 1] == '{')
+            if (text[index] == '{' && index + 1 < text.Length && (text[index + 1] == '{' || text[index + 1] == '?'))
             {
+                // A doubled brace is literal, and the opener of a conditional group holds text and fields like any other part
                 index += 2;
             }
             else if (text[index] == '{')

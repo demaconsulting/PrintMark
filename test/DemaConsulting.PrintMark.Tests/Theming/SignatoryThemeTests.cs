@@ -378,6 +378,25 @@ public class SignatoryThemeTests
     }
 
     /// <summary>
+    ///     Proves that a line token with a wrong length inside a conditional group of a row template is reported like one
+    ///     outside a group, and that a valid token in a group is accepted.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryRowsWithConditionalGroup_ChecksTheLineTokensInsideTheGroup()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  rows: {VALUE}\n",
+            theme => theme.Signatories.Rows,
+            new[] { "{signature-line} {date-line}", "{name}", "{role}", "{company}" },
+            [
+                ("[\"{name}{?, {role}}\", \"{? {signature-line:30ch}}\"]", new[] { "{name}{?, {role}}", "{? {signature-line:30ch}}" }),
+                ("[\"{?{date-line:2cm} {name}}\"]", new[] { "{?{date-line:2cm} {name}}" })
+            ],
+            ["[\"{? {signature-line:0ch}}\"]", "[\"{name}{?, {date-line:wide}}\"]"]);
+    }
+
+    /// <summary>
     ///     Proves the <c>row-style</c> option of the signatories: <c>body</c> is the default, the name of a style is read
     ///     (the binder does not look for the style), a higher layer wins, and a value that is not a name is one error
     ///     (PM0012) with its file and line after which the body style applies.

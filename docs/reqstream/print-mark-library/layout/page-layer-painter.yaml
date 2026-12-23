@@ -415,3 +415,18 @@ sections:
                   - PageLayerPainter_Paint_FooterCellWithSmallCaps_SplitsAndPlainFooterStaysOneRun
                   - PageLayerPainter_Paint_HeaderCellWithSmallCapsTooLong_IsCutAcrossItsSegmentsWithAnEllipsis
                   - PageLayerPainter_Paint_TextLayerWithSmallCaps_WrapsByTheWidthOfThePieces
+
+              - id: PrintMark-PageLayerPainter-ConditionalGroups
+                title: >-
+                  The PageLayerPainter shall decide the conditional groups of a cell of a header or footer, of an entry
+                  of a text layer, and of the condition and the path of a layer before it splits the text into spans
+                  and expands its fields, so that a group is left out with its literal text when every field in it is
+                  empty, a span inside a group is styled only when the group is written, and a group with bad syntax is
+                  reported.
+                justification: |
+                  A header such as the document number followed by "Rev" and the revision must show the label only
+                  when there is a revision, on the page furniture and on the layers alike.
+                tests:
+                  - Render_ConditionalGroupInHeaderAndFooter_FollowsTheField
+                  - Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere
+                  - Render_NestedConditionalGroupInHeader_IsReportedAsBadField

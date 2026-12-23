@@ -146,3 +146,7 @@ diagnostic is a failure.
   takes the constant from the theme file, a constant of the overrides of the project wins over the file, a constant that
   holds a slash or another character that a file name cannot hold is cleaned like any field value, and a metadata map
   named `theme` changes nothing (it is reported as a warning).
+- `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
+  (`PrintMark-ProjectLoader-OutputNameConditionalGroups`): the output name `{title}{?-r{docrev}}.pdf` becomes
+  `T-rB-1.pdf` for a revision `B/1` (the slash cleaned, the hyphen kept) and `T.pdf` without a revision, with no
+  diagnostic in either case.

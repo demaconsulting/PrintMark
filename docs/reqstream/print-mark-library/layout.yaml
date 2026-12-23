@@ -257,6 +257,24 @@ sections:
               - PrintMark-PageLayerPainter-HeaderFooterWidths
               - PrintMark-PageLayerPainter-HeaderFooterFirstPage
 
+          - id: PrintMark-Layout-ConditionalGroups
+            title: >-
+              The Layout subsystem shall decide the conditional groups of every text that it expands with fields, in
+              the cells of the header and the footer, the text layers and the conditions and paths of the layers of a
+              page, and the row and heading templates of the signatory blocks, before the text is split into spans, so
+              that a group is left out with its literal text when every field in it is empty.
+            justification: |
+              A theme writes the revision once in the header, the cover, and the signatory rows, and none of them must
+              show a label for a value that the document does not have.
+            tests:
+              - Render_ConditionalGroupInHeaderAndFooter_FollowsTheField
+              - Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere
+              - Render_NestedConditionalGroupInHeader_IsReportedAsBadField
+              - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows
+            children:
+              - PrintMark-PageLayerPainter-ConditionalGroups
+              - PrintMark-BlockLayouter-SignatoryConditionalGroups
+
           - id: PrintMark-Layout-CellValign
             title: >-
               The Layout subsystem shall place each cell of a header or footer row at the top, in the middle, or at the

@@ -21,7 +21,7 @@ examples:
         default:
           header:
             all:
-              left: "{title|Untitled}"
+              left: "{title|Untitled}{? Rev {docrev}}"
               right: "{author.0.name|}"
           footer:
             all:
@@ -59,8 +59,33 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
   item (`{author.0.name}`). A star matches any key or item (`{author.*.name}`), and a list or map expands to its
   text values joined with a comma and a space.
 - `{name|default}` uses the default when the value is missing or empty; `{name|}` says that empty is fine.
+- `{? text {name}}` is a conditional group: the whole group, its literal text included, is left out when every field in
+  it is empty or missing, and written otherwise. See *Conditional groups* below.
 - Write `\{{` for a literal `{` and `}}` for a literal `}`.
 - There is no prefix for metadata and no date format: `{date}` is just the metadata key `date`.
+
+## Conditional groups
+
+`{? ...}` makes a piece of text depend on its fields. `"{docnumber}{? Rev {docrev}}"` reads `TBD00000 Rev B` when
+`docrev` is `B`, and `TBD00000` when it is not set, so no dangling `Rev` is printed. The rules:
+
+- The group is left out, literal text included, when every field in it is missing, empty, or has an empty default
+  (`{docrev|}`); it is written when any field has a value. A default that is not empty (`{docrev|n/a}`) is a value.
+- White space is kept as written: the space after `{?` is part of the group, so write `{? Rev {docrev}}` for a space
+  before `Rev`.
+- A group with no field has no condition and is always written. The line tokens `{signature-line}` and `{date-line}` of
+  a signatory row are not fields.
+- Filters, defaults, `part.` and `theme.` fields, and the late fields (`{page}`) work inside a group. A span written
+  inside the group, as in `{? [Rev ]{.label}{docrev}}`, goes with it.
+- A group cannot contain another group, and every group must be closed; both are `PM0016` errors and the group is left
+  out. Write `\{{?` for a literal `{?`, and `}}` for a literal `}` inside a group. The text is read from left to right,
+  so in `{? a {x}}}` the `}` after the field closes the field, and the `}}` after it is a literal brace and does not
+  close the group.
+- A field in a group that is left out is never reported as missing; a field in a group that is written is reported as
+  before, so write `{name|}` when empty is fine.
+
+The groups work in every place that reads fields: header and footer cells, layer text, `when`, and `src`, the title and
+rows of signatories, and the `output` of a project.
 
 ## Prefixes and late fields
 
@@ -82,4 +107,5 @@ A field without a value expands to nothing: `PM0015` information, a warning in s
 a default. A line whose fields are all empty is dropped, and a cell wider than its box is cut with an ellipsis. A
 malformed field (a bad name, a `{` never closed, a `}` without `{`) or a late field in a static place, such as the
 output template, is the `PM0016` error. A theme constant that hides a metadata key of the same path is a `PM0016`
-warning, and the constant wins.
+warning, and the constant wins. A conditional group inside another group, or one that is never closed, is a `PM0016`
+error.

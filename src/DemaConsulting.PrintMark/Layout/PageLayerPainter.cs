@@ -473,10 +473,13 @@ internal static class PageLayerPainter
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
             var run = new RunStyle(face, style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing, style.SmallCaps, style.SmallCapsSize);
             var items = new List<IInlineItem>();
-            var pieces = FieldTemplate.SplitSpans(entry.Text);
+
+            // Conditional groups are decided before the entry is split into spans, so that no span can start inside a group
+            var entryText = FieldTemplate.ResolveGroups(entry.Text, fields, context.Diagnostics, "page layer");
+            var pieces = FieldTemplate.SplitSpans(entryText);
             if (pieces is [{ Class: null }])
             {
-                var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
+                var expanded = FieldTemplate.Expand(entryText, fields, context.Diagnostics, "page layer");
                 var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
                 if (text.Trim().Length == 0)
                 {

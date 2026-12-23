@@ -361,6 +361,9 @@ reads the PDF file back.
   numbers show the values of the document.
 - `PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings` (`PrintMark-Lib-HeaderFields`): The field
   `{section}` names the level-one heading of each of three pages.
+- `PrintMarkLibrary_ConditionalFields_RevisionGroup_AppearsOnlyWhenTheFieldIsSet` (`PrintMark-Lib-ConditionalFields`): A
+  header `H {docnumber}{? Rev {docrev}}` reads "H TBD00000 Rev B" for a document with a revision and "H TBD00000" for
+  one without, and nothing is reported.
 - `PrintMarkLibrary_ThemeConstants_OverridesMayChangeAndMetadataCannot` (`PrintMark-Lib-ThemeConstants`): A theme file
   that defines constants and a footer that shows them gives the constants in the file; the overrides of the project
   change one of them and the footer shows the new value; metadata (front matter and the metadata of the project) that

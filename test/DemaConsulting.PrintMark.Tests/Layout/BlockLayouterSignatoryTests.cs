@@ -607,6 +607,31 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
+    ///     Proves that a conditional group in a row template is left out with its literal text when its fields are empty
+    ///     (issue 38), that a row of only an omitted group is left out, and that a line token in a group is a line and not
+    ///     a field.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows()
+    {
+        // Arrange
+        var theme = StackedTheme(
+            "  rows:\n    - \"{name}{?, {role}}\"\n    - \"{?Company: {company}}\"\n    - \"{?[Doc]{.label} {docnumber}}\"\n    - \"x{? {signature-line:10ch}}\"\n"
+            + "styles:\n  spans:\n    label: {bold: true}\n");
+        var metadata = Signers(["name=Ann Author", "role=Writer", "company=Signer Co"], ["name=Bob Boss"]);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata), 0);
+
+        // Assert: Bob has no role and no company, so his second row is only the name and the company row is not there
+        var text = TextOf(rows);
+        Assert.Equal(["Signers", "Ann Author, Writer", "Company: Signer Co", "x", "Bob Boss", "x"], text);
+        Assert.Equal(2, rows.SelectMany(row => row.Items).OfType<RowBox>().Count(box => box.Height < 1));
+        Assert.Empty(layouter.Diagnostics);
+    }
+
+    /// <summary>
     ///     Proves that a row with lines that is wider than the block has its lines shortened in proportion so that it fits,
     ///     that a line cannot be shortened below nothing so that a row of text that is too wide by itself is reported
     ///     (PM0032), that a row without a line wraps like a paragraph, that a malformed field is reported, and that the
