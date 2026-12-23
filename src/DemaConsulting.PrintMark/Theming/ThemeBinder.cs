@@ -300,7 +300,8 @@ internal sealed partial class ThemeBinder
             map.Find("orphans") is { } orphans ? _binder.AsInt(orphans.Value, "'orphans'", 1, 10) ?? result.Orphans : result.Orphans,
             map.Find("script-scale") is { } scale ? Number(scale.Value, "'script-scale'", 0.3, 1) ?? result.ScriptScale : result.ScriptScale,
             map.Find("superscript-rise") is { } rise ? Number(rise.Value, "'superscript-rise'", 0, 1) ?? result.SuperscriptRise : result.SuperscriptRise,
-            map.Find("subscript-drop") is { } drop ? Number(drop.Value, "'subscript-drop'", 0, 1) ?? result.SubscriptDrop : result.SubscriptDrop);
+            map.Find("subscript-drop") is { } drop ? Number(drop.Value, "'subscript-drop'", 0, 1) ?? result.SubscriptDrop : result.SubscriptDrop,
+            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? result.BreakTokens : result.BreakTokens);
     }
 
     /// <summary>
@@ -1535,7 +1536,8 @@ internal sealed partial class ThemeBinder
             RepeatHeader = map.Find("repeat-header") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-header'") ?? baseline.RepeatHeader : baseline.RepeatHeader,
             CaptionPosition = position,
             Number = map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
-            Label = label
+            Label = label,
+            BreakTokens = map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? baseline.BreakTokens : baseline.BreakTokens
         };
     }
 
@@ -2116,7 +2118,13 @@ internal sealed partial class ThemeBinder
             background = backgroundEntry.Value is YamlScalar { IsNone: true } ? null : Color(backgroundEntry.Value, "'background'") ?? baseline.Background;
         }
 
-        return new InlineCodeStyle(family, scale, background, size, color);
+        return new InlineCodeStyle(
+            family,
+            scale,
+            background,
+            size,
+            color,
+            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens' of 'inline-code'") ?? baseline.BreakTokens : baseline.BreakTokens);
     }
 
     /// <summary>

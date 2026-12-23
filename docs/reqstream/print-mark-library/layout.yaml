@@ -1584,3 +1584,22 @@ sections:
               - PrintMark-BlockLayouter-Footnotes
               - PrintMark-Paginator-Footnotes
               - PrintMark-Paginator-FootnoteContinuation
+
+          - id: PrintMark-Layout-BreakTokens
+            title: >-
+              The Layout subsystem shall let a long unbroken token (an identifier, test name, path, or id) in a table
+              cell or in inline code break at its natural points, after an underscore, dot, slash, backslash, hyphen, or
+              colon and at camelCase boundaries, and anywhere when a piece is still wider than a line, without a hyphen
+              and keeping the whole token for extraction; size the columns of a table so that it is reported as too
+              narrow only when the pieces of its tokens cannot fit; leave the layout of text that does not overflow as
+              it was; and give the same layout for the same input.
+            justification: |
+              Generated reports and trace matrices print long names without spaces. A layout that runs them past the
+              margin, or squeezes a table that would fit with broken names, cannot replace the pipeline that wrapped
+              them.
+            tests:
+              - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
+            children:
+              - PrintMark-LineBreaker-BreakTokens
+              - PrintMark-TableLayouter-BreakTokens
+              - PrintMark-BlockLayouter-BreakTokens

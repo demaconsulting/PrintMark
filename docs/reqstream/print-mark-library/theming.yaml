@@ -1204,3 +1204,16 @@ sections:
             children:
               - PrintMark-Theme-FootnoteStyle
               - PrintMark-ThemeBinder-FootnoteStyle
+
+          - id: PrintMark-Theming-BreakTokens
+            title: >-
+              The Theming subsystem shall bind the `break-tokens` switches of a theme file (`typography` for ordinary
+              text, off by default, and the `table` and `inline-code` styles, on by default), apply them to the layout
+              of the document, and report a value that is not a switch as an error (PM0012).
+            justification: |
+              Breaking long tokens is a matter of taste for ordinary text and a necessity for tables and code; a theme
+              must be able to choose, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument
+            children:
+              - PrintMark-ThemeBinder-BreakTokens

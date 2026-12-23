@@ -53,7 +53,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Error in strict, Info | A diagram or chart cannot be drawn, so its source is shown (Info: a note). |
-| PM0027 | Warning | The columns of a table are too narrow, so words are broken. Shorten the text. |
+| PM0027 | Warning | Table columns are too narrow even with long words broken, so words are cut. Shorten the text. |
 | PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |

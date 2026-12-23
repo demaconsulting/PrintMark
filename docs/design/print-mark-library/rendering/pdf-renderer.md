@@ -171,7 +171,21 @@ numbering style (decimal, Roman, or letters), prefix, and first number; a layout
 A line of running text ends with a blank space glyph (code lines do not), drawn after the measured text and not counted
 in any width. Text extraction sees only glyphs in drawing order, so without it the last word of a line and the first
 word of the next would read as one word, and a list marker would be joined to its text. The space is drawn inside the
-element of the last stretch, so it is part of the element's text.
+element of the last stretch, so it is part of the element's text. No space is drawn after a run that does not end its
+word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a zero-width space inside a
+word (`WordContinues`), so that the word reads unbroken.
+
+##### Replacement text of broken tokens
+
+A run that is a piece of a long token that a line broke inside (`PlacedRun.Fragment`) is drawn inside a marked-content
+sequence `/Span <</ActualText (...)>> BDC ... EMC` (ISO 32000-2, 14.9.4), within the marked content of the element of
+the line. The piece that starts the token carries the whole token as its replacement text and every later piece an empty
+one, so text extraction and copy-paste give the token back whole, in reading order, even over several lines or cells.
+The sequence encloses the text object of the run only; the line-end space of the last piece is drawn after it as a run
+of its own, so that it still separates words. The sequence is not written for runs without a fragment, so the file of
+text without broken tokens is exactly the file as before. Spike result: the text extractor of the PDF library applies
+the replacement text once for the whole span and the empty one of the later pieces adds nothing; the structure of the
+page and the PDF/A and PDF/UA checks are unchanged.
 
 ##### Justified lines
 

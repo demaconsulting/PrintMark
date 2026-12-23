@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Objects;
 using DemaConsulting.PdfKit.Signing;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
@@ -832,7 +833,9 @@ internal sealed class PdfRenderer
                 {
                     // Text extraction does not see line ends, so a line of running text ends with a (blank) space glyph to
                     // keep the words of consecutive lines apart; code keeps its text exactly as written
-                    var endsLine = i == line.Runs.Count - 1 && line.Node.Kind != StructureKind.CodeBlock;
+                    var endsLine = i == line.Runs.Count - 1 && line.Node.Kind != StructureKind.CodeBlock
+                        && (line.Runs[i].Fragment is null || line.Runs[i].Fragment!.IsLast)
+                        && !line.Runs[i].WordContinues;
                     DrawRun(content, line.Runs[i], baseline, line.ExtraSpace, endsLine);
                 }
             }
@@ -872,6 +875,16 @@ internal sealed class PdfRenderer
     }
 
     /// <summary>
+    ///     The marked-content tag of the replacement-text span around a piece of a long word (ISO 32000-2, 14.9.4).
+    /// </summary>
+    private static readonly PdfName SpanTag = PdfName.Of("Span");
+
+    /// <summary>
+    ///     The property-list key of the replacement text of a span.
+    /// </summary>
+    private static readonly PdfName ActualTextKey = PdfName.Of("ActualText");
+
+    /// <summary>
     ///     Draws one run of text with its font, size, and color.
     /// </summary>
     /// <param name="content">The content builder.</param>
@@ -883,6 +896,15 @@ internal sealed class PdfRenderer
     /// </param>
     private static void DrawRun(PdfContentBuilder content, PlacedRun run, double baseline, double extraSpace, bool endsLine = false)
     {
+        // The space that ends a line is not part of a replaced word: it is drawn after the span, as a run of its own, so
+        // that it still separates the words of extracted text
+        if (run.Fragment is not null && endsLine)
+        {
+            DrawRun(content, run, baseline, extraSpace);
+            DrawRun(content, run with { Text = " ", X = run.X + run.Width, Width = 0, Fragment = null, Underline = false, Strikethrough = false, Background = null }, baseline, 0);
+            return;
+        }
+
         var text = endsLine ? run.Text + " " : run.Text;
 
         // A text with a character that another face draws (a check mark, an arrow, an emoji) is several stretches of one
@@ -894,6 +916,17 @@ internal sealed class PdfRenderer
         }
 
         content.SetFillColor(ToPdfColor(run.Color));
+
+        // A piece of a long word that a line broke inside carries the whole word as its replacement text (the first piece)
+        // or an empty one (the later pieces), so that text extraction and copy-paste give the word back unbroken
+        var replaced = run.Fragment is not null;
+        if (replaced)
+        {
+            var properties = new PdfDictionary();
+            properties.Add(ActualTextKey, PdfString.FromText(run.Fragment!.IsFirst ? run.Fragment.Whole : string.Empty));
+            content.BeginMarkedContent(SpanTag, properties);
+        }
+
         content.BeginText().SetFont(stretches[0].Face.Font, run.Size);
 
         // Letter spacing is graphics state that outlives the text object, so it is set for this run only and put back
@@ -933,6 +966,10 @@ internal sealed class PdfRenderer
         }
 
         content.EndText();
+        if (replaced)
+        {
+            content.EndMarkedContent();
+        }
     }
 
     /// <summary>

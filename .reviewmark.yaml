@@ -89,6 +89,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs"  # integration tests (text fidelity)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs"  # integration tests (polish)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMarkdownParityTests.cs"  # integration tests (Markdown)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLongTokenTests.cs"      # integration tests (long tokens)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
@@ -383,6 +384,7 @@ reviews:
       - "docs/verification/print-mark-library/theming.md"                             # subsystem verification
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs"        # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Markdown.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Tokens.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
@@ -458,6 +460,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs"               # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs"       # unit tests (original vocabulary)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs"            # unit test data (from 9650de7)
@@ -508,6 +511,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs"          # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Text.cs"     # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Markdown.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Tokens.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
@@ -546,6 +550,7 @@ reviews:
       - "docs/verification/print-mark-library/layout/line-breaker.md"                 # unit verification
       - "src/DemaConsulting.PrintMark/Layout/LineBreaker.cs"                          # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTokenTests.cs"          # unit tests
 
   # PrintMarkLibrary-Layout-BlockLayouter Review (one per unit)
   - id: PrintMarkLibrary-Layout-BlockLayouter
@@ -575,6 +580,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableTestSupport.cs"              # test support
@@ -594,6 +600,7 @@ reviews:
       - "docs/verification/print-mark-library/layout/table-layouter.md"               # unit verification
       - "src/DemaConsulting.PrintMark/Layout/TableLayouter.cs"                        # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ThemeTableStyleTests.cs"          # unit tests
 
   # PrintMarkLibrary-Layout-ImageLibrary Review (one per unit)
@@ -750,6 +757,7 @@ reviews:
       - "docs/verification/print-mark-library/rendering.md"                           # subsystem verification
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.cs"    # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Markdown.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingSubsystemTests.Tokens.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/RenderingTestSupport.cs"       # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
@@ -769,6 +777,7 @@ reviews:
       - "docs/verification/print-mark-library/rendering/pdf-renderer.md"              # unit verification
       - "src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs"          # unit tests

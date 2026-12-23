@@ -205,7 +205,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Typography = new(
         "typography",
-        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop"]);
+        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop", "break-tokens"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
@@ -323,7 +323,7 @@ internal static class ThemeKeys
             .. TextKeys,
             "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
             "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size"
+            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens"
         ]);
 
     /// <summary>
@@ -427,7 +427,7 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the inline code style.
     /// </summary>
-    public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background"]);
+    public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background", "break-tokens"]);
 
     /// <summary>
     ///     The keys of one character style (a span class).

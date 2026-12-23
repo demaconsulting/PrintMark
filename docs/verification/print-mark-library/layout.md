@@ -583,3 +583,10 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   paragraphs, lists, tables, and admonitions with notes of four lengths: every word and label once and in order, no
   overlap with the text or the footer, the note on the page of its reference unless the reference is the first line of
   its page, and the same layout when repeated) is cited too.
+
+#### Break tokens
+
+- `LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged` (`PrintMark-Layout-BreakTokens`,
+  in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
+  `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
+  table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.

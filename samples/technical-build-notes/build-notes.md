@@ -334,6 +334,20 @@ A checksum is a SHA-256 value, which can take 2^256^ different values.
 
 [^kib]: One KiB is 1024 bytes. The sizes in the build matrix use the same unit.
 
+## Test traceability
+
+The requirement ids and the names of the tests are long and have no spaces, so a narrow column breaks them after an
+underscore, a dot or a hyphen and before a capital letter, without a hyphen of its own; copying the text still gives the
+name whole, such as `Firmware_PowerSupply_DipShorterThanOneSecond_UnitRecoversWithoutRestart`.
+
+Table: Requirements and the tests that verify them
+
+| Requirement | Verified by | Result |
+| ----------- | ----------- | ------ |
+| OCU-Firmware-PowerDipRecovery | Firmware_PowerSupply_DipShorterThanOneSecond_UnitRecoversWithoutRestart | Passed |
+| OCU-Firmware-ClockSetAfterOutage | Firmware_RealTimeClock_LostTime_IsSetAgainFromTheNetworkTimeSource | Passed |
+| OCU-Update-SignatureCheck | Update_ImageSignature_InvalidImage_IsRejectedAndTheOldImageStaysActive | Passed |
+
 # Review history
 
 Revision A was the first issue for review. Revision B incorporates the comments of the change control board and adds

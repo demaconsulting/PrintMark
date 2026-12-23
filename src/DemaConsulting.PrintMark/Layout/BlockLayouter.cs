@@ -738,7 +738,8 @@ internal sealed partial class BlockLayouter
                             Face = _fonts.Resolve(_theme.InlineCode.Family, style.Face.Bold, style.Face.Italic),
                             Size = _theme.InlineCode.Size ?? style.Size * _theme.InlineCode.SizeScale,
                             Color = _theme.InlineCode.Color ?? style.Color,
-                            Background = _theme.InlineCode.Background ?? style.Background
+                            Background = _theme.InlineCode.Background ?? style.Background,
+                            BreakTokens = _theme.InlineCode.BreakTokens
                         },
                         block,
                         items);
@@ -898,7 +899,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize);
+        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize, BreakTokens: _theme.Typography.BreakTokens);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.

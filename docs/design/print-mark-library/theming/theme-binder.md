@@ -35,7 +35,9 @@ The keys that are honored are listed per section of the theme file:
   with a letter or digit and hold only letters, digits, `-`, and `_`.
 - **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`, and the three numbers of
   superscripts and subscripts, `script-scale` (0.3 to 1), `superscript-rise`, and `subscript-drop` (0 to 1 each, as a
-  multiple of the size of the text around); `enabled`, `format`, `depth`,
+  multiple of the size of the text around), and `break-tokens` (a switch, default off, for the breaking of long unbroken
+  words of ordinary text; the `table` and `inline-code` styles have their own `break-tokens`, default on); `enabled`,
+  `format`, `depth`,
   and `gap`.
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
   map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,

@@ -57,7 +57,7 @@ warnings. See *Command-Line Reference*.
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
 | `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
 | `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; its source is shown as code |
-| `PM0027` | Warning | The columns of a table were squeezed; long words are broken |
+| `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
@@ -204,7 +204,8 @@ warnings. See *Command-Line Reference*.
 ### Layout and Navigation
 
 - `PM0009` is a note that the sources have no content.
-- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word.
+- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word,
+  even where long words of a table break at their natural points (after `_ . / \ - :` and at camelCase boundaries).
   Shorten the words, use fewer columns, or a smaller table font.
 - `PM0029` means that the page numbers of a table of contents changed on each pass. The last numbers are printed and
   some may be off by a page; shorten the contents or add `start: next` to the part after it.

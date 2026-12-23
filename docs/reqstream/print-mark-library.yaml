@@ -2637,3 +2637,29 @@ sections:
           - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
           - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
           - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf
+
+      - id: PrintMark-Lib-LongTokens
+        title: >-
+          The library shall break a long unbroken token (an identifier, a test name, a requirement id, a namespace, a
+          path) in a table cell or in inline code at its natural points, after an underscore, dot, slash, backslash,
+          hyphen, or colon and at camelCase boundaries, and anywhere when nothing else fits, without a hyphen, so that
+          the text stays inside the margins, extracted and copied text keeps the original token, a table is reported as
+          too narrow (PM0027) only when its content truly cannot fit, a theme switch controls it (on by default for
+          tables and inline code), and the same input gives the same file, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Generated trace matrices and reports print long names without spaces, and the Pandoc and WeasyPrint pipeline
+          wrapped them. A document that ran them past the margin or reported its tables as too narrow could not replace
+          that pipeline, and a reader who copies a name must get the name that was written.
+        children:
+          - PrintMark-Layout-BreakTokens
+          - PrintMark-Rendering-BreakTokens
+          - PrintMark-Theming-BreakTokens
+        tests:
+          - PrintMarkLibrary_LongTokens_TraceMatrix_FitsWithoutWarningAndExtractsUnbroken
+          - PrintMarkLibrary_LongTokens_TableCell_BreaksAfterUnderscoresAndAtCamelCase
+          - PrintMarkLibrary_LongTokens_InlineCode_BreaksInsideTheMarginsAndExtractsUnbroken
+          - PrintMarkLibrary_LongTokens_WiderThanALine_BreaksAnywhereAsLastResort
+          - PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit
+          - PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText
+          - PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant

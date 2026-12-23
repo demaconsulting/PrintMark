@@ -65,6 +65,8 @@ PrintMark provides:
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
+- ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
+  boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)

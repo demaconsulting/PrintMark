@@ -222,3 +222,10 @@ part of the file that the runtime decides.
   a note and an inline note has, after its paragraph, two references that each hold a link, then two notes that each
   hold a label with a link and a paragraph; four internal links that resolve, two to the notes and two back; the text of
   the note on the page; and no accessibility finding.
+
+#### Broken tokens
+
+- `RenderingSubsystem_BrokenTokens_NamesReadWholeAndTheStructureIsUnchanged` (`PrintMark-Rendering-BreakTokens`): a
+  table of a requirement id and two 75-character test names that break over several lines reads "id name name" with each
+  name whole and each cell separated from the next, has three cells with the three texts and three header cells, and no
+  accessibility finding, as a table that needs no break does.

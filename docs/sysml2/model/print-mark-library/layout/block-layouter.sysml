@@ -132,6 +132,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/block-layouter.md");

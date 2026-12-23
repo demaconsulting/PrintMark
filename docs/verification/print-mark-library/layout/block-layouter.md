@@ -484,3 +484,9 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
   `FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow` (`PrintMark-BlockLayouter-Footnotes`): an inline
   note, a list, and code are laid out as notes; a note in a note is left out and an empty note has a row for its label;
   the note is not in the rows of the part; and the height of a stretch of rows leaves out the space above its first row.
+- `BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff` and
+  `BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches` (`PrintMark-BlockLayouter-BreakTokens`): a table of
+  three columns of a 75-character test name is laid out without `PM0027` and with three broken names (each first
+  fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
+  fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
+  default, and the other way round with the three switches set the other way.

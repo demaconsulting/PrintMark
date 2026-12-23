@@ -28,9 +28,14 @@ for code.
   `SmallCaps.Split`) and the pieces it measures and returns never carry the flag. The `Rise` of the style (points above
   the baseline, negative below it, 0 by default: a superscript or subscript) is part of the equality too, so a raised
   run is never merged with plain text; it moves the drawing only, so `Measure` and every width the breaker computes
-  ignore it.
+  ignore it. The `BreakTokens` flag of the style (the `break-tokens` of the table style for cells, of `inline-code` for
+  code spans, and of `typography` for other text) is part of the equality too: a word of such a style that is wider
+  than a line may break at its natural points (see `FindSoftBreaks` below) instead of only between characters.
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style) and `ForcedBreak`.
-- **`LineSegment`**: text of one style on a line with its natural width.
+- **`LineSegment`**: text of one style on a line with its natural width. `Fragment` (a `TokenFragment`: the whole word,
+  whether the segment starts it, whether it ends it) is set when a line broke a long word inside, and `WordContinues`
+  when the line broke at a hyphen or zero-width space inside a word of a style that breaks tokens; the renderer uses
+  both (see *Replacement text of broken tokens* in the PdfRenderer design).
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every
   space character). `Text`, `SpaceCount`, and `JustifiedWidth` are derived.
 - **`SmallCaps`** (an internal static class in the same file): the one place that decides which character of a text is
@@ -55,7 +60,8 @@ opportunity (so "a--b" breaks only after the first dash). A non-breaking space i
 word; (2) fill lines greedily: pieces up to a break opportunity form an unbreakable chunk; a chunk is appended to the
 line (with the space before it) when the line stays within the width, otherwise it starts a new line; (3) a chunk wider
 than a whole line is moved to a line of its own and split between text elements, at least one per line, so that layout
-always ends; the width limit therefore also applies to a group of words joined by non-breaking spaces; (4) lines are
+always ends; the width limit therefore also applies to a group of words joined by non-breaking spaces; for a chunk of a
+style that breaks tokens the split is made in two steps (see *Breaking long tokens* below); (4) lines are
 emitted only when a forced break ends them or text follows, so a forced break at the end of the text starts no line
 after it, but each further consecutive forced break leaves one blank line (n consecutive breaks after text give n - 1
 blank lines); input in which every line is blank gives no lines at all; (5) when justifying, each line except the last
@@ -78,6 +84,27 @@ fallback chain; a word with a symbol that another face draws is one word whose w
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than
 `width` (plus a tolerance of 0.001 points) unless a single character alone is wider.
 
+##### Breaking long tokens
+
+For a word of a style with `BreakTokens`, tokenizing records the soft break points of the word
+(`LineBreaker.FindSoftBreaks`): after an underscore, dot, slash, backslash, colon, hyphen or dash that is followed by a
+character that is not itself one of them (so `://` breaks only after the last character), and at camelCase boundaries
+(a lower case letter followed by an upper case letter breaks between them; in a run of capitals followed by a lower case
+letter the break is before the last capital, so `HTTPServer` breaks before `Server`). A break point is never inside a
+text element (a surrogate pair, a letter with its combining marks). The points do not change the greedy filling: a
+chunk that fits on a line is placed exactly as before (CSS `overflow-wrap` semantics), so the output of text that did
+not overflow is unchanged. Only a chunk wider than a whole line is split, in two steps: the chunk is cut at its soft
+points into segments, a segment that fits a line is one unit, and a segment that is still wider than a line is cut
+between text elements; the units are then placed one after another, each on the current line when it fits and on a new
+line when it does not. No hyphen is added. Every piece of a split chunk carries a `TokenFragment` (the whole text of the
+chunk, whether the piece starts the chunk, whether it ends it); neighbors on one line merge only when the second
+continues the word of the first. A piece that ends at a hyphen or a zero-width space inside a word of a style that
+breaks tokens carries `WordContinues` (the mark is taken back when a space or a forced break follows), so the renderer
+adds no line-end space after it.
+
+The two fall-backs are the same as before for text without the flag: a chunk that is wider than a line is split between
+text elements.
+
 ##### LineBreaker.NaturalWidths(items)
 
 Tokenizes the input like `Break` (small capitals included, so the pieces are the pieces that `Break` measures) and
@@ -87,6 +114,13 @@ ending a chunk), and the widest, the width of the longest line that only the for
 a word follows on the line). Table layout uses the pair to size columns: below the narrowest width a word would have to
 be cut and above the widest width extra room is wasted. Input without text gives (0, 0). Preconditions: `items` is not
 null.
+
+##### LineBreaker.NaturalWidthsWithBreaks(items)
+
+The same measurement with a third result, the hard minimum: the width of the widest stretch of text that no soft break
+point splits (a chunk of a style without the flag is one stretch). It is never more than the narrowest width, and equal
+to it for text without soft break points. Table layout passes it on so that a column is only called too narrow when even
+the pieces of its long tokens do not fit. `NaturalWidths` is this method without the third result.
 
 ##### LineBreaker.WrapPreformatted(text, style, width)
 

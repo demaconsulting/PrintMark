@@ -205,3 +205,9 @@ failure.
   set the text rise to their value once and back to zero, their glyphs are higher and lower by that rise, the text of
   the line is read in order, the file has no accessibility finding, and a run with a rise of zero gives exactly the file
   of a run that never had one and writes no rise operator.
+- `PdfRenderer_Render_BrokenToken_PiecesCarryTheWholeTokenAsReplacementText` and
+  `PdfRenderer_Render_WordContinues_AddsNoLineEndSpace` (`PrintMark-PdfRenderer-TokenReplacementText`): a token of two
+  pieces on two lines, followed by a word, adds two spans (two more `BDC` and `EMC` than the same lines without
+  fragments), and its text is "Foo_BarBaz next" (the same lines without fragments read "Foo_Ba rBaz next"); a line that
+  ends at a hyphen with the mark that the word goes on reads "alpha-beta", and without the mark "alpha- beta"; the file
+  has no accessibility finding.

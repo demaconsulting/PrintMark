@@ -286,6 +286,13 @@ internal abstract record PlacedItem(Area Bounds);
 ///     <paramref name="Width"/>); 0 for none.
 /// </param>
 /// <param name="Rise">How far in points the run is raised above the baseline (negative: lowered); 0 for none.</param>
+/// <param name="Fragment">
+///     The long word that the run is a piece of when a line broke it inside, or <see langword="null"/>; the renderer keeps
+///     the word whole for text extraction through it.
+/// </param>
+/// <param name="WordContinues">
+///     Whether the word that the run ends goes on in the next line, so that the renderer adds no line-end space.
+/// </param>
 internal sealed record PlacedRun(
     string Text,
     FontFace Face,
@@ -298,7 +305,9 @@ internal sealed record PlacedRun(
     Rgb? Background,
     StructureNode? Link,
     double LetterSpacing = 0,
-    double Rise = 0);
+    double Rise = 0,
+    TokenFragment? Fragment = null,
+    bool WordContinues = false);
 
 /// <summary>
 ///     One line of text placed on a page.

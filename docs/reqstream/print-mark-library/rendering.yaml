@@ -533,3 +533,16 @@ sections:
               - RenderingSubsystem_Footnotes_NotesAndReferencesAreTaggedAndLinked
             children:
               - PrintMark-StructureTagger-NoteElements
+
+          - id: PrintMark-Rendering-BreakTokens
+            title: >-
+              The Rendering subsystem shall write the pieces of a long token that a line broke inside so that the text a
+              reader, a search, or copy-paste extracts has the whole token and no space inside it, keep the space that
+              ends a line after the last piece, change nothing for text without broken tokens, and leave the structure
+              and the PDF/A and accessibility checks without findings.
+            justification: |
+              A broken token is a visual effect; the identifier must still be found and copied as written.
+            tests:
+              - RenderingSubsystem_BrokenTokens_NamesReadWholeAndTheStructureIsUnchanged
+            children:
+              - PrintMark-PdfRenderer-TokenReplacementText

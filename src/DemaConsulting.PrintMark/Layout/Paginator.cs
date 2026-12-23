@@ -1165,7 +1165,9 @@ internal static partial class Paginator
                 style.Background,
                 style.Link,
                 style.LetterSpacing,
-                style.Rise));
+                style.Rise,
+                segment.Fragment,
+                segment.WordContinues));
             x += width;
         }
 

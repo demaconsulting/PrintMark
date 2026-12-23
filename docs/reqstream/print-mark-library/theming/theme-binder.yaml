@@ -1069,3 +1069,15 @@ sections:
                   - FootnoteStyle_Binder_EveryKey_IsRead
                   - FootnoteStyle_Binder_PartialSection_KeepsDefaultsAndTextFollowsBody
                   - FootnoteStyle_Binder_WrongValue_IsReportedAndKeepsTheDefault
+
+              - id: PrintMark-ThemeBinder-BreakTokens
+                title: >-
+                  The ThemeBinder shall read the `break-tokens` key of `typography` (default off), of the `table` style
+                  and of the `inline-code` style (default on), leave the others as they are, report a value that is not
+                  a switch as an error (PM0012) and keep the default, and accept the key without an unknown-key warning.
+                justification: |
+                  A misspelled or wrong switch must never silently do nothing.
+                tests:
+                  - ThemeBinder_BreakTokens_Defaults_AreOffForTextAndOnForCellsAndCode
+                  - ThemeBinder_BreakTokens_EachKey_BindsAndKeepsTheOthers
+                  - ThemeBinder_BreakTokens_WrongValue_IsReportedAndKeepsTheDefault

@@ -379,7 +379,11 @@ internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Tit
 ///     the surrounding text by <paramref name="SizeScale"/>.
 /// </param>
 /// <param name="Color">Color of inline code, or <see langword="null"/> for the color of the surrounding text.</param>
-internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background, double? Size = null, Rgb? Color = null);
+/// <param name="BreakTokens">
+///     Whether a long unbroken word of inline code (an identifier, a path) may break at its natural points when it is wider
+///     than a line (a long word breaks after <c>_ . / \ - :</c> and at camelCase boundaries); on by default.
+/// </param>
+internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background, double? Size = null, Rgb? Color = null, bool BreakTokens = true);
 
 /// <summary>
 ///     A length that is either absolute or relative to a reference that layout knows only when the text is laid out: the

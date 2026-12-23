@@ -60,5 +60,14 @@ Revision histories and signatory blocks are generated from metadata and not writ
 - `PM0001` (information): a row span is not supported, so the cell is written in one row; a cell with block
   content, such as a list or a code block, is written as plain text. A cell that spans columns works in a grid
   table.
-- `PM0027` (warning): the columns are too narrow for their longest words, so words are broken between characters.
-  Shorten the text, use fewer columns, or use a smaller font.
+- `PM0027` (warning): the columns are too narrow for their longest words, even though long words (test names,
+  identifiers, paths) already break at their natural points, so words are broken between characters. Shorten the
+  text, use fewer columns, or use a smaller font.
+
+## Long words
+
+A word that is wider than its column breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary
+(`aB`, or `ABc` before the `Bc`); when a piece between two such points is still too wide, it breaks anywhere. No
+hyphen is drawn, and copying or extracting the text gives the word back whole. Column widths take this into
+account, so a table of long test names or requirement ids that fits when its words break is not reported.
+`break-tokens: false` in the `table` style switches it off, see [[theme/tables]].

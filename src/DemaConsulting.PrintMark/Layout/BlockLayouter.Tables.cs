@@ -60,8 +60,8 @@ internal sealed partial class BlockLayouter
             Color = style.HeaderColor,
             Size = style.HeaderSize ?? style.Text.Size
         };
-        var bodyRun = CreateRunStyle(style.Text, frame.TextColor);
-        var headerRun = CreateRunStyle(headerText, null);
+        var bodyRun = CreateRunStyle(style.Text, frame.TextColor) with { BreakTokens = style.BreakTokens };
+        var headerRun = CreateRunStyle(headerText, null) with { BreakTokens = style.BreakTokens };
 
         // Plan every row: cell nodes, flat content, and padding cells for columns a short row does not reach
         var columnCount = Math.Max(
@@ -85,22 +85,22 @@ internal sealed partial class BlockLayouter
         var measures = new List<TableLayouter.CellMeasure>();
         foreach (var cell in plans.SelectMany(plan => plan.Cells))
         {
-            var (min, max) = LineBreaker.NaturalWidths(cell.Items);
-            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides));
+            var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks(cell.Items);
+            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides, hard + padSides));
         }
 
-        var (minWidths, maxWidths) = TableLayouter.MeasureColumns(columnCount, measures, padSides + 1);
+        var (minWidths, maxWidths, hardWidths) = TableLayouter.MeasureColumnsWithBreaks(columnCount, measures, padSides + 1);
         var relative = table.Columns.Count == columnCount && table.Columns.All(column => column.RelativeWidth is > 0)
             ? table.Columns.Select(column => column.RelativeWidth).ToArray()
             : null;
         var available = style.WidthFraction is { } fraction ? frame.Width * fraction : frame.Width;
-        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed);
+        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed, hardWidths);
         if (squeezed)
         {
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.TableTooNarrow,
-                "The columns of the table are too narrow for their longest words, so some words are broken between characters; shorten the text, use fewer columns, or a smaller table font.",
+                "The columns of the table are too narrow for their longest words, even where long words break at their natural points, so some words are broken between characters; shorten the text, use fewer columns, or a smaller table font.",
                 table.SourceName,
                 table.Line));
         }

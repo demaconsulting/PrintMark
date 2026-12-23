@@ -1024,3 +1024,17 @@ sections:
                   - BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled
                   - BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart
                   - FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow
+
+              - id: PrintMark-BlockLayouter-BreakTokens
+                title: >-
+                  The BlockLayouter shall give the text of table cells the `break-tokens` switch of the table style, the
+                  text of inline code that of the `inline-code` style, and other text that of the typography, measure
+                  the cells with the hard minimum of their tokens, and report a table as too narrow (PM0027) only when
+                  the columns do not fit even at those minimums.
+                justification: |
+                  The line breaker and the table layouter only act on what the layouter asks of them; the switches of
+                  the
+                  theme must reach the text, and the report must mean that content truly cannot fit.
+                tests:
+                  - BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff
+                  - BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches

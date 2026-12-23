@@ -15,6 +15,9 @@ package PrintMarkLibrary_LineBreaker {
         // of the text (0.8 by default, from 0.5 to 1 when a theme states it)
         attribute smallCaps : Boolean;
         attribute smallCapsSize : Real;
+        // Whether a word wider than a line may break at its natural points (after _ . / \ - : and at camelCase
+        // boundaries) and anywhere when nothing else fits; on for table cells and inline code by default
+        attribute breakTokens : Boolean;
     }
 
     attribute def InlineItem {
@@ -38,6 +41,13 @@ package PrintMarkLibrary_LineBreaker {
         attribute width : Real;
     }
 
+    attribute def TokenFragment {
+        doc /* Says that a segment is a piece of a long word that a line broke inside: the whole word, and whether the segment starts and ends it, so that the renderer keeps the word whole for text extraction. */
+        attribute whole : String;
+        attribute isFirst : Boolean;
+        attribute isLast : Boolean;
+    }
+
     attribute def TextLine {
         doc /* One line of text produced by the line breaker; a blank line has no segments. */
         attribute segments : LineSegment [0..*];
@@ -51,7 +61,9 @@ package PrintMarkLibrary_LineBreaker {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/LineBreaker.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTokenTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/line-breaker.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/line-breaker.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/line-breaker.yaml");

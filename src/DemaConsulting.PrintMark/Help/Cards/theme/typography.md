@@ -21,7 +21,7 @@ examples:
     content: |
       printmark-theme: 1
       palette: {accent: "#2F6B3A"}
-      typography: {kerning: true, justify: true, widows: 3, orphans: 3, script-scale: 0.7, superscript-rise: 0.35, subscript-drop: 0.15}
+      typography: {kerning: true, justify: true, widows: 3, orphans: 3, script-scale: 0.7, superscript-rise: 0.35, subscript-drop: 0.15, break-tokens: false}
       styles:
         body: {size: 10.5, line-height: 1.5, space-after: 6}
         h1: {size: 24, color: $accent, text-transform: uppercase, letter-spacing: 0.04em}
@@ -86,6 +86,9 @@ stay at the bottom of a page. There is no hyphenation.
 `script-scale` (0.3 to 1, default 0.7), `superscript-rise` (0 to 1, default 0.35), and `subscript-drop` (0 to 1,
 default 0.15) set the size and shift of superscripts and subscripts, see [[markdown/lists]].
 
+`break-tokens` (`false`) lets long words of text break after `_ . / \ - :` and at camelCase boundaries; tables
+and inline code have their own switch, on by default.
+
 ## Keys
 
 - Text keys, for `body`, `h1` to `h6`, `toc-title`, `toc-1` to `toc-6`, and a custom style (`code`, `table`, and
@@ -111,8 +114,8 @@ default 0.15) set the size and shift of superscripts and subscripts, see [[markd
 | `toc-title`, `toc-1` to `toc-6` | The title and the entries of a contents page. |
 | `table`, `code`, `quote`, `list` | The blocks; `code`, `quote`, and `list` have keys of their own. |
 | `definitions` | Definition lists. |
-| `rule`, `link`, `caption`, `figure` | Rules, links (`color`, `underline`), the table caption, and figures. |
-| `admonitions`, `inline-code` | Boxes per kind, and the text in backticks (`scale` 0.3 to 3, or `size`). |
+| `rule`, `link`, `caption`, `figure` | Rules, links, the table caption, and figures. |
+| `admonitions`, `inline-code` | Boxes per kind, and the text in backticks. |
 | `spans` | Classes for `[text]{.class}`: `font`, `size`, `bold`, `italic`, `color`, `background`, and more. |
 | any other name | A custom block style, based on `furn`, that a cell or a layer names in its `style`. |
 
@@ -132,14 +135,13 @@ The font files must exist when the project is compiled, so [[#fonts]] is checked
 
 Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation
 (Sans, Serif, or Mono, as the font asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and
-Noto Emoji (monochrome). So check marks, crosses, warning signs, arrows, mathematical symbols, and emoji render,
-also when a theme font lacks them. Each face that is used is embedded once as a subset, and fonts that are
-installed on the machine are never used.
+Noto Emoji (monochrome), so check marks, arrows, mathematical symbols, and emoji render even when a theme font lacks
+them. Each face is embedded once as a subset; installed fonts are never used.
 
 ## Diagnostics
 
 - `PM0012`: a style that is not a map (a key such as `x-note` under `styles` is a style name), or a bad value.
 - `PM0036` (warning): a Markdown span class that `styles.spans` does not define; see [[markdown/spans]].
-- `PM0035` (warning, error in strict): no font has a character, such as a private-use code point; it is replaced
-  by `?` and reported once for each distinct code point.
+- `PM0035` (warning, error in strict): no font has a character (such as a private-use code point); it becomes `?`,
+  reported once for each distinct code point.
 - `PM0018`: an unknown font family or a font file that cannot be used.

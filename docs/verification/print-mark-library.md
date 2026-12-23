@@ -1079,3 +1079,32 @@ use the public API only and read the file back.
   (`PrintMark-Lib-Footnotes`): the three notes of the build notes sample (one of two paragraphs under the fault codes
   table, one in the units, and an inline note) stand on the page of their references, the structure has three notes and
   no finding, and each note has its two links.
+
+### Long tokens
+
+The tests are in `PrintMarkLibraryLongTokenTests.cs`.
+
+- `PrintMarkLibrary_LongTokens_TraceMatrix_FitsWithoutWarningAndExtractsUnbroken` (`PrintMark-Lib-LongTokens`): a trace
+  matrix of two long requirement ids and test names that gave `PM0027` before compiles with no warning, no line goes
+  past the right margin, no name stands whole on a line and the names begin with `PrintMarkLibrary_` on their first
+  line, no piece has a hyphen, the extracted text has every name whole in reading order, and the accessibility checker
+  has no finding.
+- `PrintMarkLibrary_LongTokens_TableCell_BreaksAfterUnderscoresAndAtCamelCase` (`PrintMark-Lib-LongTokens`): in every
+  column, a piece of a broken name ends at an underscore or hyphen or the next piece starts with a capital (at least six
+  breaks are checked), and a name that fits its column stays on one line.
+- `PrintMarkLibrary_LongTokens_InlineCode_BreaksInsideTheMarginsAndExtractsUnbroken` (`PrintMark-Lib-LongTokens`): a
+  paragraph with two long file paths in inline code has no line past the margin and extracts as written.
+- `PrintMarkLibrary_LongTokens_WiderThanALine_BreaksAnywhereAsLastResort` (`PrintMark-Lib-LongTokens`): a token of 140
+  capitals without a natural point breaks over more than two lines inside the margins and extracts whole.
+- `PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit` (`PrintMark-Lib-LongTokens`): ten
+  columns of a word of 30 capitals are reported as `PM0027`, and the message names the natural points.
+- `PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText` (`PrintMark-Lib-LongTokens`): with
+  `break-tokens: false` on the table style the matrix is reported again; the default is not reported; ordinary text
+  breaks at a camelCase boundary with the typography switch on and extracts whole.
+- `PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-LongTokens`): the matrix compiled
+  at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no accessibility finding, and
+  passes the PDF/A and accessibility checkers.
+
+The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
+which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text
+with the switch off) is extracted as before, with a space after the hyphen.

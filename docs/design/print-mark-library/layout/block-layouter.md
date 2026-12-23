@@ -306,34 +306,36 @@ or figure or splits the caption.
 `LayoutTable` lays out a table in these steps. First it plans every row: a structure element for the row and for each
 cell (Table, THead, TBody, TR, TH, TD), the flat inline content of the cells, and empty cells for the columns that a
 short row does not reach, so that the structure is regular. Second it measures every cell with
-`LineBreaker.NaturalWidths` (plus the padding) and asks `TableLayouter` for the narrowest and widest width of every
-column and for the widths that fit the frame (the relative widths of the source when they cover every column; a
-full-width style fills the frame); when the columns are squeezed below their narrowest width a warning (`PM0027`) is
-reported. Third it places the caption above or below as the style says. A style that gives a percentage width makes the
-frame passed to the column allocation that share of the frame width (the table stays at the left edge and its columns
-fill that width); every other style passes the whole frame. Then it builds the rows of every table row: each cell is
-wrapped to its width less the padding on its left and right, the table row gets one row per line of its tallest cell,
-and every line carries the fills (header fill, stripe on every second body row, starting with the second row or, for
-`stripe-start: odd`, with the first), the lines of the border mode (along the rows, frame, grid, or vertical; no
-vertical line across a spanning cell; header rule and outer border of their own widths; the top, bottom, and side lines
-of the frame in the frame color of the style, which is the color of the lines unless the style gives one), and the text
-of every cell on that line aligned in its column inside the padding. The vertical mode draws the lines of the frame and
-a line between every two columns on every row and the lines along the top, under the header, and along the bottom, but
-none between body rows. The padding of a cell is read by side (`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the
-style, which are the vertical and horizontal padding unless the style has four sides of its own): the first line of a
-row adds the top padding and the last line the bottom padding to its height. A cell with fewer lines than its row is
-moved down for the middle and bottom alignment by half or all of the missing lines, counted in half lines (an integer,
-so that no rounding error builds up): the line that starts in a line of the row is found from the shift, and a half line
-is a distance inside that line (`RowText.Top`), because nothing clips the text of a row. The alignment is the same for
-header and body cells, and the text never leaves the table row, which is kept whole. An empty cell gets a
-`RowCellAnchor` on the first line so that it exists in the structure. A table row is kept whole (all lines but the last
-keep with the next, so a page break falls between table rows), the header stays with the first body row, a last row
-stays with a caption below, and the last line of a body row carries the body index and the body row count as its group
-position. When the style repeats the header, an artifact copy of the header rows (no gap, no structure) is stored in the
-`TableFlow` that all rows of the table share, for the paginator to draw at the top of a page that continues the table.
-Every option of the table style that is not written has the value of the old behavior (the same arithmetic, so that the
-output of an unchanged theme is byte for byte the same), which the tests state by comparing the rows of a style that
-states every default with those of a style that states none.
+`LineBreaker.NaturalWidthsWithBreaks` (plus the padding) and asks `TableLayouter` for the narrowest, widest, and hard
+minimum width of every column and for the widths that fit the frame (the relative widths of the source when they cover
+every column; a full-width style fills the frame); when the columns are squeezed below their hard minimum (the narrowest
+width when long tokens break at their natural points; the cell text has the `table.break-tokens` flag) a warning
+(`PM0027`) is reported. The code spans of a cell take the `inline-code.break-tokens` flag, other text of a paragraph,
+heading, or caption the `typography.break-tokens` flag (`CreateRunStyle`). Third it places the caption above or below as
+the style says. A style that gives a percentage width makes the frame passed to the column allocation that share of the
+frame width (the table stays at the left edge and its columns fill that width); every other style passes the whole
+frame. Then it builds the rows of every table row: each cell is wrapped to its width less the padding on its left and
+right, the table row gets one row per line of its tallest cell, and every line carries the fills (header fill, stripe on
+every second body row, starting with the second row or, for `stripe-start: odd`, with the first), the lines of the
+border mode (along the rows, frame, grid, or vertical; no vertical line across a spanning cell; header rule and outer
+border of their own widths; the top, bottom, and side lines of the frame in the frame color of the style, which is the
+color of the lines unless the style gives one), and the text of every cell on that line aligned in its column inside the
+padding. The vertical mode draws the lines of the frame and a line between every two columns on every row and the lines
+along the top, under the header, and along the bottom, but none between body rows. The padding of a cell is read by side
+(`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the
+style has four sides of its own): the first line of a row adds the top padding and the last line the bottom padding to
+its height. A cell with fewer lines than its row is moved down for the middle and bottom alignment by half or all of the
+missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that starts in a line
+of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`), because nothing
+clips the text of a row. The alignment is the same for header and body cells, and the text never leaves the table row,
+which is kept whole. An empty cell gets a `RowCellAnchor` on the first line so that it exists in the structure. A table
+row is kept whole (all lines but the last keep with the next, so a page break falls between table rows), the header
+stays with the first body row, a last row stays with a caption below, and the last line of a body row carries the body
+index and the body row count as its group position. When the style repeats the header, an artifact copy of the header
+rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share, for the paginator to draw at
+the top of a page that continues the table. Every option of the table style that is not written has the value of the old
+behavior (the same arithmetic, so that the output of an unchanged theme is byte for byte the same), which the tests
+state by comparing the rows of a style that states every default with those of a style that states none.
 
 ##### Figures
 

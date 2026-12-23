@@ -523,3 +523,10 @@ The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTe
   values (a numbering that is neither `document` nor `part`, a cap, gap, scale, or width out of range, a label without
   `{n}`, a color that is not one, a negative length or a percentage over 100, an indent out of range, an unknown key,
   and a section that is not a map) is reported with its key, and the defaults stay.
+- `ThemeBinder_BreakTokens_Defaults_AreOffForTextAndOnForCellsAndCode`,
+  `ThemeBinder_BreakTokens_EachKey_BindsAndKeepsTheOthers`, and
+  `ThemeBinder_BreakTokens_WrongValue_IsReportedAndKeepsTheDefault` (`PrintMark-ThemeBinder-BreakTokens`): the built-in
+  theme and a theme file that says nothing have the switch off for `typography` and on for the `table` and `inline-code`
+  styles; each switch binds alone and leaves the others (and the scale of `inline-code`) as they are; and three wrong
+  values (a word, a number) are reported as errors with the key, no unknown-key warning is given, the defaults stay, and
+  themes that differ in one switch are not equal and hash differently.

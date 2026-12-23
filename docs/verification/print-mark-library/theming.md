@@ -400,3 +400,10 @@ valid value, because the layers are merged before the values are read).
   report, the paginated document shows the number at that size and color, the note and its label at that size, and the
   rule with that color, width, and thickness; and a file with a cap out of range and a label without `{n}` gives two
   errors and the default style.
+
+#### Break tokens
+
+- `ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument` (`PrintMark-Theming-BreakTokens`):
+  a theme that switches the table and the inline code off lays a trace matrix out with whole names and the report of
+  narrow columns, the built-in theme breaks the names at their natural points without the report (at least four
+  fragments), a paragraph with a token of 150 characters has none by default and breaks with the typography switch on.

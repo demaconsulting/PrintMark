@@ -655,6 +655,10 @@ internal sealed record PageTemplate(
 /// <param name="ScriptScale">The size of superscript and subscript text as a multiple of the size of the text around it.</param>
 /// <param name="SuperscriptRise">How far superscript text is raised above the baseline, as a multiple of the size of the text around it.</param>
 /// <param name="SubscriptDrop">How far subscript text is lowered below the baseline, as a multiple of the size of the text around it.</param>
+/// <param name="BreakTokens">
+///     Whether a long unbroken word of ordinary text (an identifier, a path, a URL) that is wider than a line may break at
+///     its natural points; off by default (tables and inline code have their own switches that are on by default).
+/// </param>
 internal sealed record Typography(
     bool Kerning,
     bool Justify,
@@ -662,7 +666,8 @@ internal sealed record Typography(
     int Orphans,
     double ScriptScale = Typography.DefaultScriptScale,
     double SuperscriptRise = Typography.DefaultSuperscriptRise,
-    double SubscriptDrop = Typography.DefaultSubscriptDrop)
+    double SubscriptDrop = Typography.DefaultSubscriptDrop,
+    bool BreakTokens = false)
 {
     /// <summary>
     ///     The default size of superscripts and subscripts: seven tenths of the text around them.

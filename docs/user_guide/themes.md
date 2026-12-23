@@ -226,6 +226,7 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `script-scale` | The size of superscripts and subscripts, as a multiple of the text around; 0.3 to 1, default 0.7 |
 | `superscript-rise` | How far a superscript is raised, as a multiple of the size around it; 0 to 1, default 0.35 |
 | `subscript-drop` | How far a subscript is lowered, as a multiple of the size around it; 0 to 1, default 0.15 |
+| `break-tokens` | `true` lets long words of text break at natural points; default `false` (see *Tables*) |
 
 With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
 figure sets one paragraph both ways:
@@ -449,7 +450,7 @@ styles:
 | `definitions` | `term` (text keys), `indent`, `term-gap`, `item-spacing`, `space-before`, `space-after` |
 | `rule` | `color`, `thickness`, `space-before`, `space-after` |
 | `link` | `color`, `underline` |
-| `inline-code` | `font`, `size`, `scale`, `color`, `background` |
+| `inline-code` | `font`, `size`, `scale`, `color`, `background`, `break-tokens` |
 
 The `tokens` of `code` give the colors of the kinds of token that the highlighter finds: `keyword`, `type`, `string`,
 `comment`, `number`, `preprocessor`, `property`, `tag`, `variable`, and `punctuation`. A kind with no color uses the
@@ -470,15 +471,17 @@ bold; `indent` (0 to 200, default 24) is how far the definitions are indented, `
 between a term and its definition, `item-spacing` (default 8) is the space between entries, and `space-before` and
 `space-after` (default 0 and 8) surround an outermost list.
 
-`inline-code` styles the code that is written inside a line of text, with backticks. Without it a code span is in the
-font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel. `font` is a family
-(the family of `code` when not written), `color` is the color of the code, and `background` is the color of the panel
-behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and `none` leaves the
-text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the size of the text
-around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple
-of the size of the text around it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The
-line height of the line is still that of the paragraph or heading, so a code span that is larger than the text around it
-needs a paragraph with room.
+`inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
+lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries, and
+anywhere when a piece is still too wide; `false` breaks such a word only between characters. Without the style a code
+span is in the font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel.
+`font` is a family (the family of `code` when not written), `color` is the color of the code, and `background` is the
+color of the panel behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and
+`none` leaves the text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the
+size of the text around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the
+code a multiple of the size of the text around it, as the default does. A style can state `size` or `scale`, not both
+(`PM0012`). The line height of the line is still that of the paragraph or heading, so a code span that is larger than
+the text around it needs a paragraph with room.
 
 ### Tables
 
@@ -521,6 +524,7 @@ styles:
 | `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
+| `break-tokens` | Lets long words in cells break at natural points | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
