@@ -824,3 +824,39 @@ sections:
               - MarkdownParser_CrossReference_Name_TakesInnerPunctuationButNotTheEnd
               - MarkdownParser_CrossReference_InBlocks_IsFoundEverywhere
               - MarkdownParser_CrossReference_Labels_AreCapturedFromCaptionsAttributesAndFences
+
+          - id: PrintMark-MarkdownParser-BraceDiagrams
+            title: >-
+              The MarkdownParser shall read a fence whose braces carry a diagram class (`{.mermaid}`, `{.plantuml}`,
+              `{.puml}`, `{.vega-lite}`, in any case and after other classes) as the same figure as the plain form, with
+              the caption, the size, and the label of the braces, leave a brace fence of another class as code, report
+              the attributes that only a Pandoc filter reads once as information (PM0014), and report a diagram in a
+              footnote, which cannot hold a figure, as PM0026.
+            justification: |
+              The brace form is what the diagram filters of the Pandoc pipeline read, and a fence that is shown as code
+              without a report is silent wrong output.
+            tests:
+              - MarkdownParser_Parse_BraceDiagramFence_IsAFigure
+              - MarkdownParser_Parse_BraceDiagramFence_EqualsThePlainForm
+              - MarkdownParser_Parse_BraceDiagramFence_ReadsTheLabel
+              - MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly
+              - MarkdownParser_Parse_BraceFenceOfCode_StaysCode
+              - MarkdownParser_Parse_DiagramInFootnote_IsPM0026
+
+          - id: PrintMark-MarkdownParser-DocumentWideLinks
+            title: >-
+              The MarkdownParser shall resolve a link `#anchor` that is not a heading of its own file to the one heading
+              of another file of the document that has the anchor (by exact anchor, custom identifier, or the automatic
+              anchor of a heading with one), prefer a heading of its own file, report an anchor that several other files
+              have as PM0043 naming the files, besides PM0028 and with no link, never look in other files for a link
+              that names a file, and leave the behavior as it was when the setting is off.
+            justification: |
+              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed.
+            tests:
+              - MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading
+              - MarkdownParser_Parse_CustomIdOfOtherFile_Resolves
+              - MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates
+              - MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028
+              - MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028
+              - MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide

@@ -303,3 +303,31 @@ The numbered cross-references are in `MarkdownParserCrossReferenceTests.cs`:
   (`PrintMark-MarkdownParser-CrossReferences`): the label of a table is read from a caption before and after it, of a
   figure from an image and a diagram, of a listing from its fence, a fence without one has none, and the heading's
   identifier is its anchor.
+
+The brace form of diagram fences and the links to headings of other files are in `MarkdownParserBraceDiagramTests.cs`
+and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
+
+- `MarkdownParser_Parse_BraceDiagramFence_IsAFigure`, `MarkdownParser_Parse_BraceDiagramFence_EqualsThePlainForm`, and
+  `MarkdownParser_Parse_BraceDiagramFence_ReadsTheLabel` (`PrintMark-MarkdownParser-BraceDiagrams`): every diagram
+  language in the brace form (also in capitals, with no attribute, with a space or a class before, and `{ .mermaid }`)
+  is a figure with the extension of its renderer, the source, the caption, and the size, equal to the plain form, and
+  the label of the braces is the label of the figure, before or after the class.
+- `MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly` (`PrintMark-MarkdownParser-BraceDiagrams`): `imageClass`,
+  `format`, and `background` are one Info of the code PM0014 with the line and the three names, in both forms, and
+  `caption` and `width` are not named.
+- `MarkdownParser_Parse_BraceFenceOfCode_StaysCode` and `MarkdownParser_Parse_DiagramInFootnote_IsPM0026`
+  (`PrintMark-MarkdownParser-BraceDiagrams`): `{.cs}` is code with its language and no report; a diagram in a footnote
+  is PM0026, a warning, and an error with the strict targets.
+- `MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading` and
+  `MarkdownParser_Parse_CustomIdOfOtherFile_Resolves` (`PrintMark-MarkdownParser-DocumentWideLinks`): the heading of
+  another file that comes before or after, by anchor, custom identifier, or automatic anchor, is the destination, with
+  no report.
+- `MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles` and
+  `MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide` (`PrintMark-MarkdownParser-DocumentWideLinks`): a
+  heading of the file itself wins, and a link that names a file does not look in the others.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates`,
+  `MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028`, and
+  `MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028` (`PrintMark-MarkdownParser-DocumentWideLinks`): two
+  other files with the anchor give no link, PM0028 and PM0043 (a warning, an error when strict) with the file and line
+  and the names of the files; no file with the anchor gives only PM0028; with the setting off an anchor of another file
+  is PM0028 only.

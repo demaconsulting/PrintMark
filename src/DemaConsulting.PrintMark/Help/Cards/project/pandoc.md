@@ -76,6 +76,13 @@ Paths in a defaults file are relative to the working folder of the host (the bas
 folder of the defaults file. `${.}` is the folder of the defaults file. A host that needs another base folder creates
 its file scope with that folder.
 
+## Links between files and diagrams
+
+As in Pandoc, a link `[text](#id)` may name a heading in another input file when exactly one other file has the anchor;
+several files with it is `PM0043`, see [[markdown/links]]. A diagram fence in the Pandoc brace form
+(`{.mermaid caption="x" imageClass=mermaid}`) is drawn like the plain form, and its filter-only attributes are `PM0014`
+information, see [[markdown/figures]].
+
 ## Diagnostics
 
 A defaults file without `input-files` is a `PM0012` error. A file whose root is not a map is a `PM0012` error. In strict

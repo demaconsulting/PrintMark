@@ -65,6 +65,7 @@ words:
   - IDAT
   - IEND
   - IHDR
+  - imageclass
   - inlines
   - LASTEXITCODE
   - layouter

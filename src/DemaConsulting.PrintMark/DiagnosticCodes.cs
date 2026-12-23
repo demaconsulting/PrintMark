@@ -94,7 +94,8 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored (Info, also for <c>template</c>, which the
-    ///     theme replaces; it never fails a strict build).
+    ///     theme replaces; it never fails a strict build). A Pandoc-only attribute of a diagram fence
+    ///     (<c>imageClass</c>, <c>format</c>, <c>background</c> of <c>{.mermaid ...}</c>) is reported the same way.
     /// </summary>
     public const string PandocKeyIgnored = "PM0014";
 
@@ -136,6 +137,7 @@ internal static class DiagnosticCodes
     ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) cannot be drawn and its source is shown as code instead: it has an
     ///     error in its source, or names a file (the data file of a chart) that the file scope does not allow to be read or
     ///     that is missing (Warning; an Error in strict mode). Notes of the renderer that do not stop the drawing are Info.
+    ///     A diagram fence in a footnote, which cannot hold a figure, is reported with this code too.
     /// </summary>
     public const string DiagramRenderFailed = "PM0026";
 
@@ -274,4 +276,13 @@ internal static class DiagnosticCodes
     ///     caption. The reference is written as the title of the target (or <c>??</c> when it has none).
     /// </summary>
     public const string LabelWithoutNumber = "PM0041";
+
+    /// <summary>
+    ///     A link <c>#anchor</c> names no heading of its own file, and the headings of two or more other files of the document
+    ///     have the anchor (Warning; an error in a strict project), so the link is not resolved to any of them (it is also
+    ///     reported as <see cref="LinkTargetNotFound"/>, and its text is kept without a link). The message names the files;
+    ///     write the link as <c>file.md#anchor</c> to choose one. A link that exactly one other file can answer resolves to
+    ///     that heading without a message, unless the project key <c>document-wide-links</c> is <c>false</c>.
+    /// </summary>
+    public const string AmbiguousLinkTarget = "PM0043";
 }

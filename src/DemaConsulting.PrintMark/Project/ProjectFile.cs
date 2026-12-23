@@ -170,6 +170,13 @@ internal sealed record ProjectFile(
     public string? LinkBaseUrl { get; init; }
 
     /// <summary>
+    ///     Gets a value indicating whether a link <c>#anchor</c> that names no heading of its own file resolves to the one
+    ///     heading of another file of the document that has the anchor, from <c>document-wide-links</c>; <see langword="true"/>
+    ///     when the project does not set it, and for Pandoc defaults (Pandoc identifiers are document-wide).
+    /// </summary>
+    public bool DocumentWideLinks { get; init; } = true;
+
+    /// <summary>
     ///     Gets the PDF/A level from <c>pdfa</c>, or <see langword="null"/> when the project does not set one.
     /// </summary>
     public PdfALevel? PdfA { get; init; }
@@ -199,7 +206,7 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments"
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments", "document-wide-links"
     ];
 
     private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc", "appendix"];
@@ -235,6 +242,7 @@ internal sealed record ProjectFile(
         var output = Optional(root, "output", binder, node => binder.AsText(node, "'output'"));
         var language = Optional(root, "language", binder, node => binder.AsText(node, "'language'"));
         var strict = Optional(root, "strict", binder, node => binder.AsBool(node, "'strict'")) ?? false;
+        var documentWideLinks = Optional(root, "document-wide-links", binder, node => binder.AsBool(node, "'document-wide-links'")) ?? true;
         var linkBaseUrl = root.Find("link-base-url") is { } baseEntry ? binder.AsText(baseEntry.Value, "'link-base-url'") : null;
         if (linkBaseUrl is not null && !Navigation.LinkTargets.IsValidBaseUrl(linkBaseUrl))
         {
@@ -284,6 +292,7 @@ internal sealed record ProjectFile(
             TocDepth = tocDepth,
             TocTitle = tocTitle,
             LinkBaseUrl = linkBaseUrl,
+            DocumentWideLinks = documentWideLinks,
             LinkRootFolder = folder,
             HasPageRuns = root.Find("page-runs") is not null,
             PdfA = pdfa,

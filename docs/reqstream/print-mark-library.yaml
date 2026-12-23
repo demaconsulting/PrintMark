@@ -2728,3 +2728,47 @@ sections:
           - PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant
           - PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers
           - PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict
+
+      - id: PrintMark-Lib-BraceDiagrams
+        title: >-
+          The library shall draw a diagram fence that is written in the Pandoc brace form (`{.mermaid ...}`,
+          `{.plantuml}`, `{.puml}`, `{.vega-lite}`, with the caption, the size, and a `{#fig:id}` label in the braces)
+          as the same numbered figure that the plain form gives, report the attributes that only a Pandoc filter reads
+          (`imageClass`, `format`, `background`) as information that never fails a strict build, report a diagram that
+          is not drawn as PM0026 (an error in a strict project), and give the same file for the same input, which stays
+          PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Documents written for the Pandoc pipeline with a diagram filter use the brace form; printing every diagram as
+          source text without a report is silent wrong output.
+        children:
+          - PrintMark-MarkdownParser-BraceDiagrams
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreFiguresNotListings
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_IsTheSameFileAsThePlainForm
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_StructureAndLinks
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-DocumentWideLinks
+        title: >-
+          The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another
+          input file that has the anchor (the Pandoc rule that the identifiers of all the files are one set), also for a
+          Pandoc defaults file, as a link in the PDF file to the page of that heading, report an anchor that several
+          other files have as PM0043 (an error in a strict project) with the files named and keep the link text without
+          a link, turn the rule off with the project key `document-wide-links: false`, and give the same file for the
+          same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          In Pandoc, all input files form one document, so chapters of a multi-file document link to each other by the
+          anchor of a heading; without the rule every such link loses its target and fails a strict build.
+        children:
+          - PrintMark-MarkdownParser-DocumentWideLinks
+          - PrintMark-ProjectFile-DocumentWideLinks
+          - PrintMark-LinkTargets-DocumentWide
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading
+          - PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028
+          - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
+          - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
+          - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant

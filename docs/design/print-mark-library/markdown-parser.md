@@ -281,15 +281,36 @@ Markdig and stay text. The labels are read where the construct has them: the tra
 (`ParseAttributes` keeps it under the key `#`), and the identifier of a code fence (`CodeOptions.Label`); a heading's
 identifier is its anchor. The parser does not check that a label exists: that is the work of the layout.
 
+#### Diagram fences in the Pandoc brace form (`TryConvertDiagram`)
+
+A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
+arguments, whose braces are removed): its classes are the keys that start with a dot, and the first class that names a
+diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, in any case) makes the
+block the same `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the
+label (`#`) from the braces and the code block as the fallback. A brace fence with no such class stays code (its
+language is the first class, as before). The keys other than the classes, the label, and `caption`, `alt`, `width`,
+and `height` are the attributes that only a Pandoc filter reads: they are reported once for the block as `Info` with
+`PM0014` (they never fail a strict build). A diagram in a footnote is replaced there by its text (`KeepNoteBlocks`), and
+that is also reported as `PM0026`, a warning, and an error when the targets are strict.
+
+#### Anchors of other files (`ResolveRelative`)
+
+Every source is registered before any is converted, so the anchors of all files are known when a link is
+converted. A link that has no path (`#anchor`) and is not found in the table of its own file is looked up in the tables
+of the other files (in the order of the document) when `LinkTargets.DocumentWide` is set: one table that has the anchor
+(`AnchorTable.TryFind`, so by exact anchor, the automatic anchor of a heading with a custom identifier, then ignoring
+case) gives its destination (the destination names carry the position of the file, so they are unique in the document),
+two or more tables give no destination, `PM0043` with the names of the files, and the `PM0028` that was always reported.
+A link that names a file is never looked up in other files.
+
 ### Error Handling
 
 Markdown has no syntax errors, so the parser reports only argument misuse by exceptions. Markdig itself refuses text
 that nests beyond its own limit with an `ArgumentException`; the parser catches exactly that, keeps the whole source as
 one code block, and reports it (`PM0007`), so one pathological file never stops a document. Every other problem is a
 diagnostic with the severity given in the table above (`Warning` unless stated; `Info` for table content; `Error` for a
-link target that cannot be resolved in strict mode, `PM0006` and `PM0028`) that carries the source name and the
-one-based line; nothing is logged or
-printed by the unit.
+link target that cannot be resolved in strict mode, `PM0006`, `PM0028`, and `PM0043`) that carries the source name and
+the one-based line; nothing is logged or printed by the unit.
 
 ### Dependencies
 

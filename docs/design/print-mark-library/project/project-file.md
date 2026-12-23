@@ -19,7 +19,8 @@ with values and never with text.
   forward slashes, and tells whether a text is a glob pattern (`*`, `?`, or `[`).
 - **`ProjectFile`** (record): `Path`, `Folder`, `Output` (template), `Language`, `MetadataFiles`, `Metadata`,
   `ThemeFiles`, `Overrides` (node tree), `ResourcePath`, `NumberHeadings`, `Runs`, `FirstPageSide`, `Strict`, and
-  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `LinkRootFolder`, `PdfA`, and
+  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `DocumentWideLinks` (from
+  `document-wide-links`, on by default), `LinkRootFolder`, `PdfA`, and
   `Attachments`. The page runs and the layout are used by the compiler (the page labels and the side of the first
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,

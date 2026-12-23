@@ -92,6 +92,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLongTokenTests.cs"      # integration tests (long tokens)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAppendixTests.cs"       # integration tests (appendices)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCrossReferenceTests.cs"  # integration (cross-references)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFenceAndLinkParityTests.cs"  # integration
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
@@ -186,6 +187,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugAttributeTests.cs"  # unit tests (heading classes)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs"      # unit tests (brace diagrams)
+      - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
   # PrintMarkLibrary-DocumentModel Review (one per unit)

@@ -49,7 +49,8 @@ PrintMark provides:
   SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
   one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
-- 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline; lettered
+- 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
+  file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on

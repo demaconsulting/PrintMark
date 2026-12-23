@@ -366,10 +366,10 @@ cannot be read, and links that cannot be written are diagnostics. Mistakes in pr
 diagnostics of the project. Problems with a file or a stream (no permission, a path that the scope refuses, a failing
 stream) are the .NET exceptions of the operation and are not converted. Nothing is caught silently. The compiler itself
 produces diagnostics of severity error only for strict-mode link problems (a link target that cannot be linked,
-`PM0006`, and a link target that is not found, `PM0028`; both are errors in strict mode), strict-mode problems of the
-layout stage (`PM0019`, `PM0024`, `PM0025`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, and `PM0041`, made errors by
-`ApplyStrictToLayout`) and PDF/A findings of a strict project; the severity exists so that callers (the command-line
-tool) can report their own errors in the same form.
+`PM0006`, and a link target that is not found, `PM0028` (and an anchor that several files have, `PM0043`); all are
+errors in strict mode), strict-mode problems of the layout stage (`PM0019`, `PM0024`, `PM0025`, `PM0035`, `PM0038`,
+`PM0039`, `PM0040`, and `PM0041`, made errors by `ApplyStrictToLayout`) and PDF/A findings of a strict project; the
+severity exists so that callers (the command-line tool) can report their own errors in the same form.
 
 The image problems and the missing glyph are the only warnings of the layout stage that strict mode escalates. They are
 escalated in the compiler, not in the layout, because they are findings that the author can fix and that a controlled

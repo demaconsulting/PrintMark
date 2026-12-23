@@ -9,7 +9,7 @@ see-also:
   - limits
 ---
 Every diagnostic has a code of the form `PM` and four digits, a severity (Info, Warning, or Error), a message, and, when
-a file is involved, the file and line. The message says what to do; this table lists every code. Severities that
+a file is involved, the file and line. This table lists every code. Severities that
 change with strict mode are described in [[errors/strict]].
 
 ## Markdown and links
@@ -64,6 +64,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0040 | Warning, Error in strict | Two targets have the same label such as `{#fig:a}`; references go to the first. |
 | PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
 | PM0042 | Warning | An appendix marker has no effect: on a heading below level 1, or heading numbers are off. |
+| PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 
 ## Output, accessibility, and signatures
 

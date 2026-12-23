@@ -239,6 +239,16 @@ sections:
                 tests:
                   - ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated
 
+              - id: PrintMark-ProjectFile-DocumentWideLinks
+                title: >-
+                  The ProjectFile shall read the key `document-wide-links` as a switch that is on when the key is
+                  absent, and report a value that is not true or false as an error.
+                justification: |
+                  The Pandoc rule that a link may name a heading of another file is the default, and a project must be
+                  able to turn it off; a value that was not understood must not decide which way a link goes.
+                tests:
+                  - ProjectFile_Parse_DocumentWideLinks_IsReadAndDefaultsOn
+
               - id: PrintMark-ProjectFile-PdfALevel
                 title: >-
                   The ProjectFile shall read the PDF/A level as none, a3a, a3b, or a3u, report any other value as an

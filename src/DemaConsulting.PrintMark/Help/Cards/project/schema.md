@@ -75,6 +75,7 @@ most of the keys below, with the file [[#guide]]. A document that needs only fil
 | `layout` | `first-page-side`: `recto` (default) or `verso`. |
 | `strict` | `true` or `false` (default). See [[errors/strict]]. |
 | `link-base-url` | An absolute `http` or `https` address with no `?` and no `#`, see [[markdown/links]]. |
+| `document-wide-links` | `true` (default) or `false`, see [[markdown/links]]. |
 | `toc` | `depth` 1 to 6 and `title` for every contents part that sets none. |
 | `pdfa`, `attachments` | PDF/A level (`none`, `a3a`, `a3b`, `a3u`) and files to embed. |
 | `parts` or `files` | The content, see [[project/parts]]; use one of them, never both. |

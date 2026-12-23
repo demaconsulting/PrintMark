@@ -61,6 +61,20 @@ A link to a heading that does not exist, to a file that has no headings, or to a
 reported (`PM0028`) and its text is written without a link. It is a warning, and an error with `--strict` or `strict:
 true`, in plain Markdown files as well as in a project, so a build can refuse a document with a broken link.
 
+### Anchors in Other Files
+
+In Pandoc, all the input files become one document and the identifiers of their headings are one set, so
+`[the setup chapter](#setup-steps)` may name a heading that is written in another file. PrintMark follows that rule:
+when the link names no heading of its own file and exactly one heading of the other files of the document has the anchor
+(the automatic anchor, a custom identifier, or the automatic anchor of a heading with a custom identifier), the link
+jumps to that heading, with no message. A heading of the file itself always wins. When two or more other files have the
+anchor, the link is not resolved: its text is written without a link (`PM0028`, as before), and a second report
+(`PM0043`, a warning, and an error with `--strict`) names the files, so write `b.md#setup-steps` to choose one. A link
+that names a file (`b.md#anchor`) never looks in other files.
+
+The rule is on by default, also for Pandoc defaults files and for plain files. Set `document-wide-links: false` in a
+native project to turn it off, so that `#anchor` names only the headings of its own file, as in a repository viewer.
+
 ### Destinations in the PDF File
 
 Every heading, and every figure or table that has a caption, is a named destination of the PDF file. The name is built

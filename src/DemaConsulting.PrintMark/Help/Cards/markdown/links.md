@@ -55,7 +55,10 @@ kind with the files [[#alpha]] and [[#beta]].
 ## Targets
 
 - An `http`, `https`, or `mailto` address is an external link.
-- A heading of the same file: `#setup-steps`.
+- A heading of the same file: `#setup-steps`. When the file has no such heading and exactly one heading of another file
+  of the document has the anchor, the link goes to that heading (Pandoc ids are document-wide); the project key
+  `document-wide-links: false` turns this off. If several other files have the anchor, the link text stays without a
+  link and `PM0043` names the files; write `file.md#anchor` to choose one.
 - A file of the document, optionally with a heading: `beta.markdown#storage`. A file without a heading name links
   to its first heading. The path is relative to the file that holds the link, and a `?query` is dropped.
 - A file outside the document: the project key `link-base-url` plus the relative path and the heading, which makes a web
@@ -74,6 +77,8 @@ same braces (`{#id .appendix}`, see [[navigation]]) is not part of the heading t
 
 - `PM0006` (warning): the target cannot be linked; the text is written without a link.
 - `PM0028` (warning): the heading does not exist, or the file has no heading to link to.
+- `PM0043` (warning): the anchor is in no heading of the file and in headings of several other files; `PM0028` is
+  reported for it too.
 - Both are errors when the project is strict, so a build that must have working links sets `strict: true`.
 - `PM0010` (warning): a link could not be written into the PDF because its destination or address is not valid.
 

@@ -486,6 +486,7 @@ sections:
               - PrintMark-ProjectFile-NoContent
               - PrintMark-ProjectFile-NoModelOnError
               - PrintMark-ProjectFile-LinkBaseUrl
+              - PrintMark-ProjectFile-DocumentWideLinks
               - PrintMark-ProjectLoader-UnusableFiles
               - PrintMark-ProjectLoader-FileExpansionMissing
               - PrintMark-ProjectLoader-FileExpansionEmptyPattern

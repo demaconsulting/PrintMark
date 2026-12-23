@@ -97,7 +97,16 @@ other key is an unknown key (`PM0013`), a warning, with a suggestion when a know
 `input-files` is an error (`PM0012`).
 
 Diagrams that a Pandoc filter draws, such as a `canvasnet.lua` filter, are drawn by PrintMark itself from the fenced
-blocks of the Markdown, see *Writing Markdown*, so the filter is not needed.
+blocks of the Markdown, see *Writing Markdown*, so the filter is not needed. This includes the brace form that the
+`mermaid-filter` convention uses (a fence opened with `{.mermaid caption="..." imageClass=mermaid format=svg}`, and
+`{.plantuml}`, `{.puml}`, `{.vega-lite}`): it is the same figure as the plain form, and the attributes that only a
+filter reads (`imageClass`, `format`, `background`) are ignored and reported as a note (`PM0014`) that never fails a
+strict build.
+
+Pandoc makes one document of all the input files, so the identifier of a heading in one file may be the target of a link
+`[text](#id)` in another. PrintMark follows that rule for a defaults file (and for every other document, unless a native
+project sets `document-wide-links: false`): there is no key to import, because Pandoc has no way to turn it off. An
+anchor that several files have is reported (`PM0043`), see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
 
 ## Metadata Precedence Differs from Pandoc
 

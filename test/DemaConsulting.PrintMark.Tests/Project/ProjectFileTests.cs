@@ -36,6 +36,29 @@ public class ProjectFileTests
     }
 
     /// <summary>
+    ///     Proves that <c>document-wide-links</c> is read as a switch that is on when the key is absent, and that a value that
+    ///     is not true or false is an error.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_DocumentWideLinks_IsReadAndDefaultsOn()
+    {
+        // Act
+        var (absent, _) = Parse("printmark: 1\nfiles: [a.md]\n");
+        var (off, offDiagnostics) = Parse("printmark: 1\ndocument-wide-links: false\nfiles: [a.md]\n");
+        var (on, onDiagnostics) = Parse("printmark: 1\ndocument-wide-links: true\nfiles: [a.md]\n");
+        var (bad, badDiagnostics) = Parse("printmark: 1\ndocument-wide-links: maybe\nfiles: [a.md]\n");
+
+        // Assert
+        Assert.True(absent!.DocumentWideLinks);
+        Assert.False(off!.DocumentWideLinks);
+        Assert.Empty(offDiagnostics);
+        Assert.True(on!.DocumentWideLinks);
+        Assert.Empty(onDiagnostics);
+        Assert.Null(bad);
+        Assert.Contains(badDiagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("document-wide-links", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that a complete project file is bound with paths resolved against the project folder.
     /// </summary>
     [Fact]

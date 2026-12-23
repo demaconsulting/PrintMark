@@ -30,13 +30,15 @@ internal sealed class LinkTargets
     /// <param name="baseUrl">The base address for links to files outside the document, or null.</param>
     /// <param name="rootFolder">The folder that the paths appended to the base address are relative to.</param>
     /// <param name="strict">Whether a link whose target is missing is an error.</param>
-    private LinkTargets(Dictionary<string, string> sourcesByKey, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict)
+    /// <param name="documentWide">Whether a link to a heading that is not in its own file may resolve to the one heading of another file that has the anchor.</param>
+    private LinkTargets(Dictionary<string, string> sourcesByKey, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
     {
         _sourcesByKey = sourcesByKey;
         _keyOf = keyOf;
         BaseUrl = baseUrl;
         RootFolder = rootFolder;
         Strict = strict;
+        DocumentWide = documentWide;
     }
 
     /// <summary>
@@ -61,6 +63,13 @@ internal sealed class LinkTargets
     public bool Strict { get; }
 
     /// <summary>
+    ///     Gets a value indicating whether a link <c>#anchor</c> that names no heading of its own file resolves to the one
+    ///     heading of another file of the document that has the anchor (the Pandoc rule, where the identifiers of all the
+    ///     input files form one set).
+    /// </summary>
+    public bool DocumentWide { get; }
+
+    /// <summary>
     ///     Tests whether a text is a usable base address: an absolute <c>http</c> or <c>https</c> address without a
     ///     query or a fragment, because a path is appended to it.
     /// </summary>
@@ -80,8 +89,9 @@ internal sealed class LinkTargets
     /// <param name="baseUrl">The base address for files outside the document, or null.</param>
     /// <param name="rootFolder">The folder of the project, or empty.</param>
     /// <param name="strict">Whether a missing target is an error.</param>
+    /// <param name="documentWide">Whether a link to an anchor that is not in its own file may resolve to the one file that has it.</param>
     /// <returns>The targets.</returns>
-    public static LinkTargets ForScope(IReadOnlyList<MarkdownSource> sources, Scope scope, string? baseUrl, string rootFolder, bool strict)
+    public static LinkTargets ForScope(IReadOnlyList<MarkdownSource> sources, Scope scope, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(scope);
@@ -104,7 +114,7 @@ internal sealed class LinkTargets
             }
         }
 
-        return Create(sources, KeyOf, baseUrl, rootFolder, strict);
+        return Create(sources, KeyOf, baseUrl, rootFolder, strict, documentWide);
     }
 
     /// <summary>
@@ -114,11 +124,12 @@ internal sealed class LinkTargets
     /// <param name="baseUrl">The base address for files outside the document, or null.</param>
     /// <param name="rootFolder">The folder of the project, or empty.</param>
     /// <param name="strict">Whether a missing target is an error.</param>
+    /// <param name="documentWide">Whether a link to an anchor that is not in its own file may resolve to the one file that has it.</param>
     /// <returns>The targets.</returns>
-    public static LinkTargets ForNames(IReadOnlyList<MarkdownSource> sources, string? baseUrl, string rootFolder, bool strict)
+    public static LinkTargets ForNames(IReadOnlyList<MarkdownSource> sources, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        return Create(sources, NormalizedName, baseUrl, rootFolder, strict);
+        return Create(sources, NormalizedName, baseUrl, rootFolder, strict, documentWide);
     }
 
     /// <summary>
@@ -200,7 +211,7 @@ internal sealed class LinkTargets
     /// <summary>
     ///     Creates the targets from the sources and a key function.
     /// </summary>
-    private static LinkTargets Create(IReadOnlyList<MarkdownSource> sources, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict)
+    private static LinkTargets Create(IReadOnlyList<MarkdownSource> sources, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide)
     {
         var byKey = new Dictionary<string, string>(PathIdentity.Comparer);
         foreach (var name in sources.Select(source => source.Name))
@@ -211,6 +222,6 @@ internal sealed class LinkTargets
             }
         }
 
-        return new LinkTargets(byKey, keyOf, baseUrl, rootFolder, strict);
+        return new LinkTargets(byKey, keyOf, baseUrl, rootFolder, strict, documentWide);
     }
 }

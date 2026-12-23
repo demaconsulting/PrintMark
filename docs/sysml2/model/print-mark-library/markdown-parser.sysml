@@ -13,6 +13,8 @@ package PrintMarkLibrary_MarkdownParser {
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserSyntaxTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserCrossReferenceTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugAttributeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");

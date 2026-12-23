@@ -1167,3 +1167,28 @@ appendix, a contents page, and the lists of figures and tables) and `CrossRefere
   `PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-CrossReferences`): the
   tool compiles a document with references with `--strict` (exit code 0) and writes the numbers; an unknown label is a
   warning with exit code 0 and a file without `--strict`, and an error with exit code 1 and no file with it.
+
+The brace form of diagram fences and the links to headings of other files are in
+`PrintMarkLibraryFenceAndLinkParityTests.cs` (`PrintMark-Lib-BraceDiagrams` and `PrintMark-Lib-DocumentWideLinks`):
+
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreFiguresNotListings` and
+  `PrintMarkLibraryFenceAndLinkParity_BraceDiagram_IsTheSameFileAsThePlainForm`: five diagrams (Mermaid in both forms,
+  PlantUML, `{.puml}`, Vega-Lite) are numbered figures with their captions, no listing and none of the diagram sources
+  are printed, a `{#fig:id}` label is the target of a reference, the Pandoc-only attributes are one note of severity
+  Info with the code PM0014 and the line, and the brace and the plain form give the same bytes.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_StructureAndLinks`: five Figure and five Caption elements, the
+  reference as a Reference element, link destinations that are resolved, and no accessibility finding.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026`: a wrong diagram in the brace form is PM0026, an
+  error in a strict project.
+- `PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading`: two links of a strict project to
+  headings of another file are link annotations whose destinations are resolved, named by the heading, and on the page
+  of that heading, with the link text printed and the links in the structure.
+- `PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028`,
+  `PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles`, and
+  `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile`: with the key off the same links are
+  PM0028 errors; an anchor of two other files is PM0043 and PM0028, with the files named; a Pandoc defaults file gets
+  the links.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant` and
+  `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
+  bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
+  accessibility finding.

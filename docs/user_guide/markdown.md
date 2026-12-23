@@ -269,6 +269,21 @@ graph LR
 ```
 ````
 
+The Pandoc form, as used by the `mermaid-filter` convention, is the same diagram: the language is a class in braces, and
+the label of the figure, the caption, and the size are in the braces too. `{.mermaid}`, `{.plantuml}`, `{.puml}`, and
+`{.vega-lite}` all work, with or without attributes:
+
+````markdown
+```{.mermaid #fig:flow caption="Build flow" width=70% imageClass="mermaid" format=svg}
+graph LR
+  Commit --> Build --> Test --> Release
+```
+````
+
+The attributes that only a Pandoc filter reads, such as `imageClass`, `format`, and `background`, have no effect and
+are reported as information (`PM0014`) that never fails a strict build. A diagram in a footnote cannot be drawn, because
+a footnote holds no figure: that is `PM0026` too.
+
 A diagram with an error in its source, or a chart whose data file is missing or refused by the file access mode, cannot
 be drawn: the source is shown as a code block instead, with a warning (`PM0026`, an error in a strict build). Notes of
 the renderer that do not stop the drawing are reported as `Info` with the same code. A Vega-Lite chart may name a data

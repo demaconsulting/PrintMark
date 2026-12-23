@@ -17,11 +17,10 @@ The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagno
 `file:line:` part. Warnings go to standard error and notes to standard output. Codes are never reused or renumbered once
 released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
 
-In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
-error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
+In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
+is an error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
 `PM0025`), the image of a page layer that cannot be used (`PM0019`), a character that no font has (`PM0035`), and a
-cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`) are
-errors, the warnings that are found while a
+cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`) are errors, the warnings that are found while a
 project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
 a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error, and a field
 without a value (`PM0015`) in the output file name of a project is an error. A field without a value in a page header or
@@ -45,7 +44,7 @@ warnings. See *Command-Line Reference*.
 | `PM0011` | Warning | The accessibility check of the finished file found a problem |
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
-| `PM0014` | Warning or Info | A key of a Pandoc defaults file has no equivalent and is ignored |
+| `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing |
 | `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
@@ -74,6 +73,7 @@ warnings. See *Command-Line Reference*.
 | `PM0040` | Warning (Error, strict) | Two targets have the same label; references go to the first |
 | `PM0041` | Warning (Error, strict) | A cross-reference names a target without a number; its title is printed |
 | `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
+| `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
 
 ## What to Do
 
@@ -203,6 +203,13 @@ warnings. See *Command-Line Reference*.
   `{.appendix}` is on a heading below level 1 (it starts appendices only on a level-1 heading), or the headings are not
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
   numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
+- `PM0043` means that a link `#anchor` names no heading of its own file and that the headings of two or more other files
+  have the anchor, so PrintMark cannot tell which one is meant; the message names the files. The link text is written
+  without a link (with `PM0028` too). It is an error in a strict build. Write the link with the file
+  (`b.md#anchor`) to choose, or rename a heading. A link that exactly one other file can answer needs no report, see
+  *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+- `PM0014` is also reported, as information, for an attribute of a diagram fence that only a Pandoc filter reads
+  (`imageClass`, `format`, `background` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
 - `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:
   `@fig:boot` with no `{#fig:boot}`. The reference prints "Figure ??". Check the spelling, or add the label. It is an
   error in a strict build, so a document with a broken reference is not published. `PM0040` means that two targets have

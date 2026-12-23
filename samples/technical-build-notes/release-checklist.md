@@ -26,3 +26,12 @@ The build owner ticks each task when it is done:
 
 The change control board approves the release after it has seen the completed checklist. Return to the
 [purpose of these notes](build-notes.md) or to the [list of tools](build-notes.md#tools) if a step is unclear.
+
+The approval follows the path below, written as a Pandoc fence with the language as a class.
+
+```{.mermaid caption="Approval path" width=80% imageClass="mermaid" format=svg}
+flowchart LR
+  A[Checklist complete] --> B{Board agrees?}
+  B -- yes --> C[Release approved]
+  B -- no --> D[Back to the build owner]
+```

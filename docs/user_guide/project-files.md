@@ -54,6 +54,7 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | `layout` | `first-page-side`: `recto` (default) or `verso` |
 | `strict` | `true` is the same as `--strict`, see *Command-Line Reference* |
 | `link-base-url` | An absolute `http` or `https` address, no query or fragment, for links outside the document |
+| `document-wide-links` | `true` (default) or `false`, see *Links, Contents, and Bookmarks* |
 | `pdfa` | `none`, `a3a`, `a3b`, or `a3u`; see *PDF Output* |
 | `attachments` | Files to embed in the PDF file, see *Signatories, Revisions, and Attachments* |
 | `parts` | The parts of the document in order |

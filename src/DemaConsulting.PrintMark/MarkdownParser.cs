@@ -867,8 +867,9 @@ internal static class MarkdownParser
         /// </summary>
         /// <remarks>
         ///     The first word of the info string names the language; the rest is read as attributes, with or without
-        ///     braces (<c>mermaid {caption="Flow" width=60%}</c>). The code block is kept as the fallback that is shown
-        ///     when the diagram cannot be drawn.
+        ///     braces (<c>mermaid {caption="Flow" width=60%}</c>). The Pandoc form names the language as a class in the
+        ///     braces (<c>{.mermaid caption="Flow" imageClass=mermaid}</c>) and is the same diagram. The code block is kept
+        ///     as the fallback that is shown when the diagram cannot be drawn.
         /// </remarks>
         /// <param name="code">The Markdig code block.</param>
         /// <param name="line">One-based line where the block starts.</param>
@@ -880,22 +881,45 @@ internal static class MarkdownParser
                 return null;
             }
 
-            var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
-            var (extension, name) = words[0].ToLowerInvariant() switch
+            // Markdig keeps the first word as the info and everything after it as the arguments
+            info = info.Trim();
+            var arguments = fenced.Arguments ?? string.Empty;
+            Dictionary<string, string> attributes;
+            (string Extension, string Name) kind;
+            if (info.StartsWith('{'))
             {
-                "mermaid" => (".mmd", "Mermaid"),
-                "plantuml" or "puml" => (".puml", "PlantUML"),
-                "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
-                _ => (string.Empty, string.Empty)
-            };
-            if (extension.Length == 0)
+                // The Pandoc form: the language is the first class that names a diagram
+                attributes = ParseAttributes(info + " " + arguments);
+                kind = attributes.Keys
+                    .Where(key => key.Length > 1 && key[0] == '.')
+                    .Select(key => DiagramKind(key[1..]))
+                    .FirstOrDefault(found => found.Extension.Length > 0);
+            }
+            else
+            {
+                var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+                kind = DiagramKind(words[0]);
+                attributes = ParseAttributes(string.Join(" ", words.Length > 1 ? words[1] : string.Empty, arguments));
+            }
+
+            if (string.IsNullOrEmpty(kind.Extension))
             {
                 return null;
             }
 
-            // Markdig keeps the first word as the info and everything after it as the arguments
-            var rest = string.Join(" ", words.Length > 1 ? words[1] : string.Empty, fenced.Arguments ?? string.Empty);
-            var attributes = ParseAttributes(rest);
+            var (extension, name) = kind;
+
+            // The attributes that only a Pandoc filter reads (imageClass, format, background) are not used
+            var ignored = attributes.Keys.Where(key => key.Length > 0 && key[0] != '.' && key[0] != '#' && key is not ("caption" or "alt" or "width" or "height")).ToList();
+            if (ignored.Count > 0)
+            {
+                Report(
+                    DiagnosticCodes.PandocKeyIgnored,
+                    $"The attribute{(ignored.Count > 1 ? "s" : string.Empty)} {string.Join(", ", ignored.Select(key => $"'{key}'"))} of a {name} diagram {(ignored.Count > 1 ? "have" : "has")} no effect in PrintMark and {(ignored.Count > 1 ? "are" : "is")} ignored.",
+                    line,
+                    DiagnosticSeverity.Info);
+            }
+
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
@@ -913,6 +937,19 @@ internal static class MarkdownParser
             var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
             return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
+
+        /// <summary>
+        ///     Names the diagram language that a fence word or a class stands for.
+        /// </summary>
+        /// <param name="word">The language word or class, without a leading dot, in any case.</param>
+        /// <returns>The file extension that selects the renderer and the display name; empty strings when the word is not a diagram language.</returns>
+        private static (string Extension, string Name) DiagramKind(string word) => word.ToLowerInvariant() switch
+        {
+            "mermaid" => (".mmd", "Mermaid"),
+            "plantuml" or "puml" => (".puml", "PlantUML"),
+            "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
+            _ => (string.Empty, string.Empty)
+        };
 
         /// <summary>
         ///     Reads <c>key=value</c> pairs (a value may be quoted) from attribute text, with or without surrounding braces;
@@ -1514,6 +1551,16 @@ internal static class MarkdownParser
                     $"A footnote cannot hold a {BlockName(block)}; the {BlockName(block)} in the footnote [{label}] was written as a paragraph of its text.",
                     block.Line);
                 blocks[i] = new Paragraph([new TextRun(ReadableText(block))], block.SourceName, block.Line);
+
+                // A diagram (a figure with source text) that a note cannot draw is a diagram that is not drawn
+                if (block is FigureBlock { Fallback: not null })
+                {
+                    Report(
+                        DiagnosticCodes.DiagramRenderFailed,
+                        $"The diagram in the footnote [{label}] cannot be drawn there and is not shown; put the diagram in the text, and refer to it from the footnote.",
+                        block.Line,
+                        _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
+                }
             }
 
             return blocks;
@@ -2242,6 +2289,35 @@ internal static class MarkdownParser
             {
                 destination = found;
                 return null;
+            }
+
+            // Pandoc makes one document of all the input files, so the identifiers of their headings are one set: a link
+            // that names no heading of its own file may name the one heading of another file that has the anchor
+            if (path.Length == 0 && _links.DocumentWide)
+            {
+                var candidates = new List<(string Source, string Destination)>();
+                foreach (var (name, other) in _anchors)
+                {
+                    if (!string.Equals(name, _source, StringComparison.Ordinal) && other.TryFind(fragment, out var elsewhere))
+                    {
+                        candidates.Add((name, elsewhere));
+                    }
+                }
+
+                if (candidates.Count == 1)
+                {
+                    destination = candidates[0].Destination;
+                    return null;
+                }
+
+                if (candidates.Count > 1)
+                {
+                    Report(
+                        DiagnosticCodes.AmbiguousLinkTarget,
+                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; write the link as '<file>{address}' to choose one.",
+                        _line,
+                        severity);
+                }
             }
 
             return (DiagnosticCodes.LinkTargetNotFound, $"The link target '{address}' does not name a heading of {targetSource}; the link text was written without a link.", severity);

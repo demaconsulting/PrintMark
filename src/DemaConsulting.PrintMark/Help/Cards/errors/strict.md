@@ -43,7 +43,8 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   `PM0012` warnings (a pattern that matches no file, a broken front matter block), `PM0037` (a
   metadata override with a list index that cannot be applied), and `PM0015` for a field without a value in the `output`
   file name of the project.
-- `PM0006` and `PM0028`: a link that cannot be resolved.
+- `PM0006` and `PM0028`: a link that cannot be resolved. `PM0043` (an anchor that several other files have) is the same
+  kind of finding and is an error too.
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
   `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
   laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.

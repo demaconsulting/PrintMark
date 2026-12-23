@@ -85,7 +85,8 @@ their underscores and capital letters. An `appendix` part (`appendix: true`) at 
 ("Appendix A Pinned toolchain", "Appendix B Calibration limits") with sections A.1, A.1.1 and B.1, listed in the
 contents and the bookmarks with the same labels. Numbered cross-references (`@tbl:matrix`, `@fig:times`, `@sec:faults`,
 and `@sec:limits` with `[@sec:limits, page]`, which is an appendix) print "Table 1", "Figure 2", "Section 6.3", and
-"Appendix B on page 16" as links, and the labels are written on the captions and headings.
+"Appendix B on page 16" as links, and the labels are written on the captions and headings. The release checklist draws a
+Mermaid diagram that is written as a Pandoc fence (`{.mermaid caption=...}`), the same figure as the plain form.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
 A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per
