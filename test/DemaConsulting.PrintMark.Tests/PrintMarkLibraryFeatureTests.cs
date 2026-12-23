@@ -1486,12 +1486,8 @@ public class PrintMarkLibraryFeatureTests
     {
         // Arrange: a copy of a bundled TrueType font under another name stands for a custom font
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
-        {
-            Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
-            using var file = File.Create(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"));
-            resource.CopyTo(file);
-        }
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
 
         Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.ttf}}\nstyles: {body: {font: body}}\n");
         Write(scratch, "a.md", "Custom font text.\n");

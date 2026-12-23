@@ -93,11 +93,9 @@ public class PrintMarkCompilerThemeTests
     /// <param name="relative">The path below it.</param>
     private static void WriteSerifFont(ScratchDirectory scratch, string relative)
     {
-        using var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!;
         var path = Path.Join(scratch.Path, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var file = File.Create(path);
-        resource.CopyTo(file);
+        File.WriteAllBytes(path, DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
     }
 
     /// <summary>

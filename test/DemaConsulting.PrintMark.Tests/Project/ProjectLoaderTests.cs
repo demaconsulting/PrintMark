@@ -1196,11 +1196,7 @@ public class ProjectLoaderTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "a.md", "x\n");
         Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
-        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
-        {
-            using var file = File.Create(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"));
-            resource.CopyTo(file);
-        }
+        File.WriteAllBytes(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
 
         var theme = new ThemeSource("brand", "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\n") { BaseFolder = "assets" };
         using var scope = Scope.Trusted(scratch.Path);

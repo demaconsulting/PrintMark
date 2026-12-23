@@ -332,6 +332,33 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that a character that no bundled font has is a PM0035 warning and the result stays successful, and an
+    ///     error in a strict project (so the result is not successful), while the question mark is drawn in both.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict()
+    {
+        // Arrange: a private-use code point that no font of the chain has
+        const string Markdown = "# Intro\n\nA private-use character \uE000 here.\n";
+
+        // Act
+        using var strict = Build("printmark: 1\nstrict: true\nfiles: [a.md]\n", Markdown, out var strictResult);
+        using var lenient = Build("printmark: 1\nfiles: [a.md]\n", Markdown, out var lenientResult);
+
+        // Assert: the same message and the same question mark; only the severity and the success differ
+        var error = Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph);
+        var warning = Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph);
+        Assert.Equal(("PM0035", DiagnosticSeverity.Error, "a.md", 3), (error.Code, error.Severity, error.Source, error.Line ?? 0));
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("U+E000", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(warning.Message, error.Message);
+        Assert.False(strictResult.Success);
+        Assert.True(lenientResult.Success);
+        Assert.Contains("A private-use character ? here.", strict.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("A private-use character ? here.", lenient.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves decision D4 at the compiler level: in a strict project a link to a file outside the document without a base
     ///     address (PM0006) is an error and the result is not successful, while the same link is a warning otherwise and the
     ///     text is written without a link in both.

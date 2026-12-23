@@ -738,12 +738,12 @@ public class PaginatorTests
     public void Paginator_Paginate_UnshowableCharacterInTitleAndText_IsReplacedAndReportedOnce()
     {
         // Act
-        var layout = Paginator.Paginate(Doc(Para("text \u2603")), DefaultTheme(), FontLibrary.Default, "Report \u2603");
+        var layout = Paginator.Paginate(Doc(Para("text \uE000")), DefaultTheme(), FontLibrary.Default, "Report \uE000");
 
         // Assert
         Assert.Equal("Report ?", layout.Pages[0].Items.OfType<PlacedText>().Single(text => text.Role == ItemRole.Header).Text);
         var diagnostic = Assert.Single(layout.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnencodableCharacter, diagnostic.Code);
+        Assert.Equal(DiagnosticCodes.MissingGlyph, diagnostic.Code);
     }
 
     /// <summary>

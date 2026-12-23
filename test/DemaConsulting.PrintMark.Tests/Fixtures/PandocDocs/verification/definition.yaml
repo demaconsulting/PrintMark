@@ -31,7 +31,6 @@ input-files:
   - docs/verification/print-mark-tool/self-test/validation.md
   - docs/verification/ots.md
   - docs/verification/ots/markdig.md
-  - docs/verification/ots/liberation-fonts.md
   - docs/verification/ots/help-cards.md
   - docs/verification/ots/test-results.md
   - docs/verification/ots/tools/apimark.md
@@ -53,6 +52,7 @@ input-files:
   - docs/verification/ots/tools/yamllint.md
   - docs/verification/shared.md
   - docs/verification/shared/pdf-kit.md
+  - docs/verification/shared/fonts.md
   - docs/verification/shared/file-scope.md
 template: template.html
 table-of-contents: true

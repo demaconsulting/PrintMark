@@ -627,7 +627,11 @@ public class SvgTranslatorTests
     [InlineData("Times New Roman, serif", "bold", "oblique", BuiltInTheme.SerifFamily, true, true)]
     [InlineData("Papyrus", "599", "normal", BuiltInTheme.SansFamily, false, false)]
     [InlineData("Papyrus, monospace", "600", "normal", BuiltInTheme.MonoFamily, true, false)]
-    [InlineData("'Noto Sans Math', serif", "400", "normal", BuiltInTheme.SerifFamily, false, false)]
+    [InlineData("'Noto Sans Math', serif", "400", "normal", "Noto Sans Math", false, false)]
+    [InlineData("'Noto Sans', Arial", "400", "normal", "Noto Sans", false, false)]
+    [InlineData("'Segoe UI', Verdana, sans-serif", "400", "normal", BuiltInTheme.SansFamily, false, false)]
+    [InlineData("Georgia, 'Times New Roman'", "400", "italic", BuiltInTheme.SerifFamily, false, true)]
+    [InlineData("Consolas, 'Courier New', monospace", "700", "normal", BuiltInTheme.MonoFamily, true, false)]
     public void SvgTranslator_TryTranslate_Text_FontChainWeightAndSlant_ChooseTheBundledFace(string family, string weight, string style, string expectedFamily, bool bold, bool italic)
     {
         // Arrange
@@ -638,6 +642,31 @@ public class SvgTranslatorTests
 
         // Assert
         Assert.Equal((expectedFamily, bold, italic), (text.Face.Family, text.Face.Bold, text.Face.Italic));
+    }
+
+    /// <summary>
+    ///     Proves that a symbol in the text of a diagram (a check mark between words) stays text: the run is one drawing
+    ///     operation, its symbol is drawn with a face of the fallback chain, the words around it with the face of the font
+    ///     family, and the measured width is the sum of the widths of the stretches, so the anchor moves the run by it.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_Text_SymbolInDiagramText_RendersWithFallbackFace()
+    {
+        // Arrange
+        var svg = Svg("<text x=\"100\" y=\"20\" font-family=\"Arial, sans-serif\" font-size=\"10\" text-anchor=\"end\">Pass \u2713 ok</text>");
+
+        // Act
+        var drawing = Translate(svg);
+
+        // Assert: one text operation with its symbol (no fall back to pixels), in three stretches of two faces
+        var text = OnlyText(drawing);
+        Assert.Equal("Pass \u2713 ok", text.Text);
+        var stretches = text.Face.Runs(text.Text);
+        Assert.Equal(["Pass ", "\u2713", " ok"], stretches.Select(stretch => stretch.Text));
+        Assert.Same(text.Face, stretches[0].Face);
+        Assert.NotSame(text.Face, stretches[1].Face);
+        Assert.Same(text.Face, stretches[2].Face);
+        Assert.Equal(100 - stretches.Sum(stretch => stretch.Face.MeasureUnkerned(stretch.Text, 10)), text.E, 6);
     }
 
     /// <summary>

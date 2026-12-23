@@ -540,15 +540,15 @@ public class BlockLayouterTests
     }
 
     /// <summary>
-    ///     Proves that characters the fonts cannot show are replaced by a question mark and reported as a warning once
-    ///     per distinct character, with the source and line of the first place they appear.
+    ///     Proves that characters that no font has are replaced by a question mark and reported as a warning once per
+    ///     distinct character, with the source and line of the first place they appear.
     /// </summary>
     [Fact]
     public void BlockLayouter_Layout_UnshowableCharacters_AreReplacedAndReportedOncePerCharacter()
     {
-        // Arrange
+        // Arrange: U+E000 and U+F0000 are private-use characters that no bundled font has
         var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
-        var document = Doc(Para("ok \u2603 and \u2603 and \U0001F600", 4), Para("again \u2603 and \U0001F600", 9));
+        var document = Doc(Para("ok \uE000 and \uE000 and \U000F0000", 4), Para("again \uE000 and \U000F0000", 9));
 
         // Act
         var texts = TextsOf(layouter.Layout(document));
@@ -557,37 +557,31 @@ public class BlockLayouterTests
         Assert.Equal(["ok ? and ? and ?", "again ? and ?"], texts.Select(text => text.Line.Text).ToArray());
         Assert.Equal(2, layouter.Diagnostics.Count);
         Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
-        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnencodableCharacter, d.Code));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.MissingGlyph, d.Code));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(Source, d.Source));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(4, d.Line));
-        Assert.Contains("U+2603", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
-        Assert.Contains("U+1F600", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
+        Assert.Contains("U+E000", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Contains("U+F0000", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a symbol replaced by a look-alike is reported as a warning (PM0035) once per distinct symbol, like a
-    ///     character replaced by a question mark, with the source and line of the first place, and that the text shows
-    ///     the look-alike and the selector of the symbol is dropped without a report of its own.
+    ///     Proves that symbols that another face of the fallback chain has (check marks, crosses, warning signs, an
+    ///     emoji) stay in the text as written and are not reported, and that the invisible selector after a symbol that
+    ///     no face maps does not appear.
     /// </summary>
     [Fact]
-    public void BlockLayouter_Layout_SubstitutedSymbols_AreReportedAsWarningOncePerSymbol()
+    public void BlockLayouter_Layout_SymbolsOfTheFallbackChain_StayInTheTextAndAreNotReported()
     {
         // Arrange
         var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
-        var document = Doc(Para("ok \u2713 and \u2713 and \u274C", 4), Para("again \u2713 \u26A0\uFE0F", 9));
+        var document = Doc(Para("ok \u2713 and \u2713 and \u274C", 4), Para("again \u2713 \u26A0 \U0001F600", 9));
 
         // Act
         var texts = TextsOf(layouter.Layout(document));
 
-        // Assert: substitutes are drawn, the selector is dropped, and each distinct symbol is reported once at its first place
-        Assert.Equal(["ok \u221A and \u221A and \u00D7", "again \u221A !"], texts.Select(text => text.Line.Text).ToArray());
-        Assert.Equal(3, layouter.Diagnostics.Count);
-        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
-        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.SymbolSubstituted, d.Code));
-        Assert.Equal([4, 4, 9], layouter.Diagnostics.Select(d => d.Line));
-        Assert.Contains("U+2713", layouter.Diagnostics[0].Message, StringComparison.Ordinal);
-        Assert.Contains("U+274C", layouter.Diagnostics[1].Message, StringComparison.Ordinal);
-        Assert.Contains("U+26A0", layouter.Diagnostics[2].Message, StringComparison.Ordinal);
+        // Assert: the symbols are drawn as written, and nothing is reported
+        Assert.Equal(["ok \u2713 and \u2713 and \u274C", "again \u2713 \u26A0 \U0001F600"], texts.Select(text => text.Line.Text).ToArray());
+        Assert.Empty(layouter.Diagnostics);
     }
 
     /// <summary>
@@ -669,9 +663,8 @@ public class BlockLayouterTests
     }
 
     /// <summary>
-    ///     Proves that the characters that a face cannot show are replaced and reported once per distinct character
-    ///     counted over the unshowable and the substituted ones together: a question mark and a look-alike each produce
-    ///     one warning, the invisible selector of a replaced symbol none.
+    ///     Proves that the characters that no face can show are replaced and reported once per distinct character over
+    ///     several texts, while the symbols of the fallback chain and the zero-width space are kept and not reported.
     /// </summary>
     [Fact]
     public void BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter()
@@ -681,14 +674,15 @@ public class BlockLayouterTests
         var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
 
         // Act
-        var first = layouter.MakeShowable(face, "\u2713 \u2603 \u26A0\uFE0F zero" + "\u200B" + "width", "a.md", 3);
-        var second = layouter.MakeShowable(face, "\u2713 \u2603 again", "a.md", 8);
+        var first = layouter.MakeShowable(face, "\u2713 \uE000 \u26A0 zero" + "\u200B" + "width \U000F0000", "a.md", 3);
+        var second = layouter.MakeShowable(face, "\u2713 \uE000 again", "a.md", 8);
 
         // Assert
-        Assert.Equal("\u221A ? ! zero" + "\u200B" + "width", first);
-        Assert.Equal("\u221A ? again", second);
-        Assert.Equal(3, layouter.Diagnostics.Count);
+        Assert.Equal("\u2713 ? \u26A0 zero" + "\u200B" + "width ?", first);
+        Assert.Equal("\u2713 ? again", second);
+        Assert.Equal(2, layouter.Diagnostics.Count);
         Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.All(layouter.Diagnostics, d => Assert.Equal(DiagnosticCodes.MissingGlyph, d.Code));
         Assert.All(layouter.Diagnostics, d => Assert.Equal(3, d.Line));
     }
 
@@ -700,11 +694,11 @@ public class BlockLayouterTests
     {
         // Arrange: a theme whose bullet cannot be shown
         var theme = DefaultTheme();
-        theme = theme with { List = theme.List with { Bullets = ["\u2603"] } };
+        theme = theme with { List = theme.List with { Bullets = ["\uE000"] } };
 
         // Act
         var layouter = new BlockLayouter(theme, FontLibrary.Default);
-        var texts = TextsOf(layouter.Layout(Doc(Code("ok \u2603"), ListOf(false, true, "item"))));
+        var texts = TextsOf(layouter.Layout(Doc(Code("ok \uE000"), ListOf(false, true, "item"))));
 
         // Assert
         Assert.Equal("ok ?", texts[0].Line.Text);
@@ -742,7 +736,7 @@ public class BlockLayouterTests
     {
         // Arrange
         var layouter = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
-        var document = Doc(Head(1, "Title"), Para("text \u2713"));
+        var document = Doc(Head(1, "Title"), Para("text \uE000"));
 
         // Act
         var empty = layouter.Layout(Doc());
@@ -2035,7 +2029,7 @@ public class BlockLayouterTests
         foreach (var layouter in new[] { dottedLayouter, pitchedLayouter })
         {
             var warning = Assert.Single(layouter.Diagnostics);
-            Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnencodableCharacter), (warning.Severity, warning.Code));
+            Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingGlyph), (warning.Severity, warning.Code));
             Assert.Contains("U+4E2D", warning.Message, StringComparison.Ordinal);
         }
     }

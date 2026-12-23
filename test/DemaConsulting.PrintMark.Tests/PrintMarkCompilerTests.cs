@@ -514,13 +514,13 @@ public class PrintMarkCompilerTests
     public void PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder()
     {
         // Arrange: an image inside a sentence (parser, line 1) and an unencodable character (layout)
-        const string markdown = "see ![alt](x.png) here\n\nbad \u2603";
+        const string markdown = "see ![alt](x.png) here\n\nbad \uE000";
 
         // Act
         Compile(markdown, null, out var result);
 
         // Assert
-        Assert.Equal(["PM0002", "PM0008"], result.Diagnostics.Select(d => d.Code));
+        Assert.Equal(["PM0002", "PM0035"], result.Diagnostics.Select(d => d.Code));
         Assert.Equal(1, result.Diagnostics[0].Line);
         Assert.Equal("doc.md", result.Diagnostics[0].Source);
     }
@@ -611,7 +611,7 @@ public class PrintMarkCompilerTests
             ("text[^1]\n\n[^1]: note\n", "PM0005"),
             ("[text](relative.md)", "PM0006"),
             (new string('>', 100) + " deep", "PM0007"),
-            ("check \u2603", "PM0008"),
+            ("check \uE000", "PM0035"),
             (string.Empty, "PM0009")
         ];
 

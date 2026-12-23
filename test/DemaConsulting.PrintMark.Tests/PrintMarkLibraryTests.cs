@@ -1141,49 +1141,74 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
-    ///     Proves that characters the bundled fonts cannot show are printed as question marks and reported once per
-    ///     distinct character.
+    ///     Proves that characters that no bundled font has are printed as question marks and reported once per
+    ///     distinct character as PM0035 warnings.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported()
     {
-        // Arrange: a character without a glyph used twice, and a second one used once
-        const string markdown = "Done \u2603 and again \u2603 plus \u2604 end.";
+        // Arrange: a private-use character without a glyph used twice, and a second one used once
+        const string markdown = "Done \uE000 and again \uE000 plus \uE001 end.";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
 
         // Assert: question marks in the text, one warning per distinct character, and no empty glyph for the checker
         Assert.Contains("Done ? and again ? plus ? end.", pdf.FoldedAllText, StringComparison.Ordinal);
-        var warnings = result.Diagnostics.Where(d => d.Code == "PM0008").ToList();
+        var warnings = result.Diagnostics.Where(d => d.Code == "PM0035").ToList();
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
-        Assert.Contains(warnings, w => w.Message.Contains("2603", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(warnings, w => w.Message.Contains("2604", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("E000", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warnings, w => w.Message.Contains("E001", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that status symbols from generated reports (check mark, cross, warning sign) are printed as substitutes
-    ///     from the bundled fonts and that every distinct substituted character is reported once as a warning (PM0035),
-    ///     never as the error of an unsupported character.
+    ///     Proves that a paragraph that mixes Latin text with the symbols of generated reports (check mark, cross, warning
+    ///     sign, arrow, and an emoji) is rendered with the faces that have the symbols, without PM0035 (or any diagnostic
+    ///     about the characters), with the symbols in the text of the PDF file, and embeds the expected faces once each.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning()
+    public void PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces()
     {
-        // Arrange
-        const string markdown = "Passed \u2705, failed \u274C, careful \u26A0\uFE0F, done \u2713.";
+        // Arrange: the symbols of issue 27, an arrow, and a monochrome emoji, twice, so that each face is used repeatedly
+        const string markdown = "Passed \u2713, failed \u274C, careful \u26A0, next \u2192, party \U0001F389. Again \u2713 \u274C \u26A0 \u2192 \U0001F389.";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
 
-        // Assert: substitutes in the text, no question marks, and a warning for every substituted character
-        Assert.Contains("Passed \u221A, failed \u00D7, careful !, done \u221A.", pdf.FoldedAllText, StringComparison.Ordinal);
-        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "PM0008");
-        var notes = result.Diagnostics.Where(d => d.Code == "PM0035").ToList();
-        Assert.Equal(4, notes.Count);
-        Assert.All(notes, note => Assert.Equal(DiagnosticSeverity.Warning, note.Severity));
+        // Assert: nothing is replaced or reported, and the symbols are in the text of the PDF file
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "PM0035" or "PM0008");
+        Assert.True(result.Success);
+        Assert.Contains("Passed \u2713, failed \u274C, careful \u26A0, next \u2192, party \U0001F389.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("?", pdf.FoldedAllText, StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: the text face and each fallback face that the symbols need are embedded once (one subset per face)
+        var names = pdf.Letters(0).Where(l => !string.IsNullOrWhiteSpace(l.Text)).Select(l => l.FontName[7..]).Distinct().Order().ToList();
+        Assert.Contains("LiberationSans", names);
+        Assert.Contains(names, name => name.StartsWith("NotoEmoji", StringComparison.Ordinal));
+        Assert.Contains(names, name => name.StartsWith("NotoSansSymbols2", StringComparison.Ordinal));
+        Assert.Contains(names, name => name.StartsWith("NotoSansMath", StringComparison.Ordinal));
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    /// <summary>
+    ///     Proves that the same input gives byte-identical output twice, also for text that needs the fallback faces.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical()
+    {
+        // Arrange: Latin text, bold and code, and symbols from four fallback faces
+        const string markdown = "# Status \u2713\n\nPassed \u2713, **failed \u274C**, `code \u2192`, careful \u26A0, party \U0001F389, and \u221E.\n";
+        var options = new CompileOptions { Title = "Status", CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) };
+
+        // Act
+        var first = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", markdown)], out _);
+        var second = new PrintMarkCompiler(options).Compile([new MarkdownSource("a.md", markdown)], out _);
+
+        // Assert
+        Assert.Equal(first, second);
     }
 
     /// <summary>
