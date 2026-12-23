@@ -69,6 +69,7 @@ warnings. See *Command-Line Reference*.
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 | `PM0038` | Warning (Error, strict) | A diagram or SVG picture is drawn as pixels, not vectors; the message says why |
+| `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 
 ## What to Do
@@ -91,6 +92,10 @@ warnings. See *Command-Line Reference*.
   Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
+- `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
+  with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
+  The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with
+  the dashes, or write a pipe table, see *Simple, Headerless, and Multiline Tables* in *Writing Markdown*.
 - `PM0051` is information: a heading or a bracketed span carries an attribute that PrintMark does not use, such as a
   class other than `unnumbered` and `unlisted` on a heading, a `key=value` pair, or `style="..."` on a span. It is
   reported once for each name, the text is printed, and a strict build does not fail. Remove the attribute, or move the

@@ -177,6 +177,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/MarkdownParser.Pandoc.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTableTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
@@ -230,7 +231,9 @@ reviews:
       - "docs/design/print-mark-library/pandoc-preprocessor.md"                       # unit design
       - "docs/verification/print-mark-library/pandoc-preprocessor.md"                 # unit verification
       - "src/DemaConsulting.PrintMark/PandocPreprocessor.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/PandocPreprocessor.Tables.cs"                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/PandocPreprocessorTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/PandocPreprocessorTableTests.cs"         # unit tests
 
   # PrintMarkLibrary-PrintMarkHelp Review (one per unit)
   - id: PrintMarkLibrary-PrintMarkHelp

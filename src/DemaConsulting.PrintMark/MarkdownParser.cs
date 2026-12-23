@@ -381,8 +381,10 @@ internal static partial class MarkdownParser
             _source = source.Name;
             _text = pandoc.Text;
             _listStyles = pandoc.Lists;
+            _tables = pandoc.Tables;
             _pendingCaption = null;
             _line = 1;
+            ReportUnrecognizedTables(pandoc.Problems);
 
             if (syntax is null)
             {
@@ -414,8 +416,8 @@ internal static partial class MarkdownParser
                 var child = container[i];
 
                 // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
-                var attachBack = i > 0 && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
-                var attachForward = i + 1 < container.Count && container[i + 1] is Table;
+                var attachBack = i > 0 && IsTable(container[i - 1]) && output.Count > 0 && output[^1] is TableBlock { Caption: null };
+                var attachForward = i + 1 < container.Count && IsTable(container[i + 1]);
                 if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption))
                 {
                     if (attachBack)
@@ -1615,7 +1617,7 @@ internal static partial class MarkdownParser
             // more precise than the line where the block starts
             if (inline.Line >= 0)
             {
-                _line = inline.Line + 1;
+                _line = inline.Line + 1 + _lineBase;
             }
 
             switch (inline)

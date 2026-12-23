@@ -12,7 +12,19 @@ namespace DemaConsulting.PrintMark;
 ///     column of the text is where it was in the source.
 /// </param>
 /// <param name="Lists">The style of every rewritten list by the one-based line of its first item.</param>
-internal sealed record PandocPreprocessed(string Text, IReadOnlyDictionary<int, PandocListStyle> Lists);
+internal sealed record PandocPreprocessed(string Text, IReadOnlyDictionary<int, PandocListStyle> Lists)
+{
+    /// <summary>
+    ///     Gets the tables that were written the Pandoc way (simple, headerless, multiline), by the number in their placeholder
+    ///     line.
+    /// </summary>
+    public IReadOnlyDictionary<int, PandocTable> Tables { get; init; } = FrozenDictionary<int, PandocTable>.Empty;
+
+    /// <summary>
+    ///     Gets the table-like text that fits no Pandoc table form and was left as it is, in source order.
+    /// </summary>
+    public IReadOnlyList<PandocTableProblem> Problems { get; init; } = [];
+}
 
 /// <summary>
 ///     How the markers of a list that was written the Pandoc way are counted and formatted.
@@ -44,7 +56,7 @@ internal sealed record PandocListStyle(ListNumbering Numbering, ListDelimiter De
 ///         The class is stateless and a pure function of its input, and therefore thread-safe and deterministic.
 ///     </para>
 /// </remarks>
-internal static class PandocPreprocessor
+internal static partial class PandocPreprocessor
 {
     /// <summary>
     ///     The width of a tab stop in columns, which is how Markdown counts the indent of a line.
@@ -86,8 +98,9 @@ internal static class PandocPreprocessor
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        // A marker has a closing parenthesis or a period after its number or letters, so a text without either holds none
-        if (text.AsSpan().IndexOfAny(").") < 0)
+        // A marker has a closing parenthesis or a period after its number or letters, and a table has a line of dashes with a
+        // group of two or more, so a text without any of them holds neither
+        if (text.AsSpan().IndexOfAny(").") < 0 && !text.Contains("--", StringComparison.Ordinal))
         {
             return new PandocPreprocessed(text, FrozenDictionary<int, PandocListStyle>.Empty);
         }
@@ -190,7 +203,7 @@ internal static class PandocPreprocessor
     /// <summary>
     ///     Reads the lines of one text and rewrites its markers; one instance per call.
     /// </summary>
-    private sealed class Scanner
+    private sealed partial class Scanner
     {
         /// <summary>The text that is read.</summary>
         private readonly string _text;
@@ -240,7 +253,11 @@ internal static class PandocPreprocessor
         /// </summary>
         /// <returns>The rewritten text and the list styles.</returns>
         public PandocPreprocessed Result() =>
-            new(_changed ? new string(_chars) : _text, _lists.Count == 0 ? FrozenDictionary<int, PandocListStyle>.Empty : _lists.ToFrozenDictionary());
+            new(ApplyTableEdits(_changed ? new string(_chars) : _text), _lists.Count == 0 ? FrozenDictionary<int, PandocListStyle>.Empty : _lists.ToFrozenDictionary())
+            {
+                Tables = TableResult(),
+                Problems = [.. _problems]
+            };
 
         /// <summary>
         ///     Reads every line of the text.
@@ -273,6 +290,14 @@ internal static class PandocPreprocessor
                 }
 
                 ReadLine(start, end, lineNumber);
+
+                // A table that was found took the lines up to its end with it
+                if (_resumeLine > 0)
+                {
+                    index = _resumeIndex;
+                    lineNumber = _resumeLine;
+                    _resumeLine = 0;
+                }
             }
         }
 
@@ -398,6 +423,11 @@ internal static class PandocPreprocessor
             if (rest.StartsWith("<!--", StringComparison.Ordinal))
             {
                 _inComment = !rest.Contains("-->", StringComparison.Ordinal);
+            }
+            else if (_previousBlank && TryReadTable(lineNumber - 1, position))
+            {
+                Remember(blank: false, heading: false);
+                return;
             }
 
             Remember(blank: false, heading: IsHeading(rest));

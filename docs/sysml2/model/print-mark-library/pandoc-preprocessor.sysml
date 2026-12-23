@@ -10,14 +10,18 @@ package PrintMarkLibrary_PandocPreprocessor {
     }
 
     part def PandocPreprocessor {
-        doc /* Rewrites the ordered list markers that Pandoc writes with letters, roman numerals, and parentheses ((a), a), iv., #.) into ordinary numbered markers of the same width before Markdig parses the text, so that no line or column moves, and records the style of each list under the line of its first item. Front matter, code, comments, and block quotations are left alone, and a text without Pandoc markers comes back unchanged. */
+        doc /* Rewrites the ordered list markers that Pandoc writes with letters, roman numerals, and parentheses ((a), a), iv., #.) into ordinary numbered markers of the same width before Markdig parses the text, so that no line or column moves, and records the style of each list under the line of its first item. It also finds the Pandoc simple, headerless, and multiline tables, cuts them into cells with their alignment and widths, stands in one placeholder line for each (the lines after it stay empty so that no line moves), and returns the text that looks like a table and fits no form as a problem. Front matter, code, comments, and block quotations are left alone, and a text without Pandoc markers and tables comes back unchanged. */
 
         // The style of every rewritten list, by the line of its first item
         attribute lists : PandocListStyle [0..*];
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/PandocPreprocessor.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/PandocPreprocessorTests.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/PandocPreprocessor.cs",
+                "src/DemaConsulting.PrintMark/PandocPreprocessor.Tables.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/PandocPreprocessorTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PandocPreprocessorTableTests.cs");
             designFiles = ("docs/design/print-mark-library/pandoc-preprocessor.md");
             verificationFiles = ("docs/verification/print-mark-library/pandoc-preprocessor.md");
             requirementFiles = ("docs/reqstream/print-mark-library/pandoc-preprocessor.yaml");

@@ -1,12 +1,13 @@
 ---
 title: Pandoc syntax
-summary: Fancy lists, heading attributes, page breaks, line blocks, and span attributes as in Pandoc.
+summary: Fancy lists, heading attributes, page breaks, line blocks, spans, and tables as in Pandoc.
 tags:
   - authoring
   - markdown
 see-also:
   - markdown
   - markdown/spans
+  - markdown/tables
   - project/pandoc
   - errors/codes
 examples:
@@ -14,7 +15,7 @@ examples:
     kind: source
     language: markdown
     save-as: pandoc.markdown
-    description: A document that uses fancy lists, heading attributes, a page break, and a line block; it is compiled strict.
+    description: A document that uses fancy lists, heading attributes, a page break, a line block, and a simple table; it is compiled strict.
     content: |
       # Preface {-}
 
@@ -39,6 +40,11 @@ examples:
       | Example Corporation
       |   Building 7, Room 12
       | 100 Main Street
+
+        Name   Qty
+      -------- ----
+      Apples    12
+      Pears      3
 
       <pagebreak/>
 
@@ -87,6 +93,13 @@ paragraph stays text.
 
 Lines that start with `| ` keep their line breaks, and spaces after the bar keep the indent. A line that does not start
 with a bar continues the line before it, and a lone `|` is an empty line. Inline formatting works inside a line.
+
+## Tables
+
+Simple tables (a header line over a line of dash groups), headerless tables, and multiline tables (cells that span
+lines) are real tables: the header cells are header cells, the alignment follows the header text, and the cells are
+Markdown. The rules, the forms, and the report `PM0050` for text that looks like a table and is not one are in
+[[markdown/tables]].
 
 ## Spans with attributes
 

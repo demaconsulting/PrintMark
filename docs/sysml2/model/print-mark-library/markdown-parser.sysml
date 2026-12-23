@@ -2,7 +2,7 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). It reads the Pandoc constructs that Markdown lacks: the styles of fancy lists (from the PandocPreprocessor), heading attributes, page breaks, line blocks, and bracketed spans with attributes. */
+        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). It reads the Pandoc constructs that Markdown lacks: the styles of fancy lists (from the PandocPreprocessor), heading attributes, page breaks, line blocks, bracketed spans with attributes, and simple, headerless, and multiline tables. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -11,6 +11,7 @@ package PrintMarkLibrary_MarkdownParser {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",

@@ -54,6 +54,8 @@ Constructs and their treatment:
 | Fence of a diagram language | `FigureBlock` plus fallback code | none |
 | Fenced div | `Admonition` | none |
 | Pipe table, grid table | `TableBlock` | `PM0001` (Info), row span or block in a cell |
+| Pandoc simple, headerless, or multiline table | `TableBlock` with Markdown cells | none |
+| Table-like text that is no Pandoc table | the text as Markdown | `PM0050` (Error if strict) |
 | `Table:` or `:` paragraph by a table | the caption of the table | none |
 | Image alone in a paragraph | `FigureBlock` of a file | `PM0002` if remote (text) |
 | Image inside text | its alternative text, or `[image]` | `PM0002` |
@@ -71,7 +73,8 @@ The severity of a diagnostic is a warning unless stated: `PM0001` and `PM0051` a
 of the `LinkTargets` that the caller passes) makes every unresolved link an error, without exception: `PM0006` (a target
 that cannot be linked: an unsafe scheme, an absolute or invalid path, or a file outside the document without a base
 address) as well as `PM0028` (a heading or file of the document that is not found), also for plain Markdown files that
-have no project. The links that resolve report nothing in either mode. The parser changes only these link diagnostics;
+have no project; it makes `PM0050` (text that looks like a Pandoc table and is none) an error as well. The links that
+resolve report nothing in either mode. The parser changes only these diagnostics;
 the other strict rules (unknown and ignored project keys) belong to the project loader, and warnings found later, at
 layout time, stay warnings.
 
@@ -218,6 +221,21 @@ main file only calls it where a construct can occur, so a document without them 
   a `key=value` pair, and further classes are dropped and reported as `PM0051` (Info) once for each name in a source; a
   list without a class makes the brackets and the list markup only, and the content is written as plain inlines. Braces
   that hold no attribute (`{field}`) are not a marker.
+- Simple, headerless, and multiline tables: `PandocPreprocessor.Run` replaces the lines of such a table by one
+  placeholder line and returns the cells, alignment, and widths by the number in the placeholder. A paragraph whose only
+  inline is a literal that reads as a placeholder of this source (`FindTable`) is converted by `TryConvertTable`, which
+  is called from `TryConvertPandocParagraph`, to a `TableBlock`: the columns take the alignment, and the relative widths
+  of the dashes only for a multiline table and for a table whose longest line is more than 72 characters (the rule of
+  pipe tables); the header row is empty for a headerless table. Every cell goes through `ConvertFragment`, which parses
+  the text of the cell with the shared pipeline and converts the inlines of its paragraph with the usual inline code, so
+  emphasis, links, code, spans, and `<br>` work in a cell; a cell that Markdig reads as another block (a number sign, a
+  bullet, a quotation mark at its start) is kept as text, and a reference-style link in a cell finds no definition,
+  because the cell is parsed on its own. The fragment is converted with a line base (`_lineBase`), so that a diagnostic
+  names the line of the row in the source. A caption paragraph beside the placeholder is attached by the existing
+  caption code, which treats the placeholder paragraph like a Markdig table (`IsTable`).
+- Text that looks like a table and is none: each `PandocTableProblem` that the preprocessor returned is reported by
+  `ReportUnrecognizedTables` as `PM0050` at its line, as a warning, and as an error when the `Strict` flag of the link
+  targets is set (like an unresolved link). The text stays in the blocks as the Markdown parser read it.
 
 ### Error Handling
 
@@ -233,7 +251,7 @@ printed by the unit.
 
 - **Markdig** (runtime OTS): syntax tree for the source text; see *Markdig Integration Design*.
 - **DocumentModel**: the model types the parser produces.
-- **PandocPreprocessor**: the rewritten text and the styles of the fancy lists.
+- **PandocPreprocessor**: the rewritten text, the styles of the fancy lists, the Pandoc tables, and the table problems.
 - **Compiler**: the `MarkdownSource` input type and the `Diagnostic` type with its codes.
 - **AnchorSlug** and **LinkTargets** (Navigation subsystem): the anchors of headings and the lookup of link targets.
 - **Theme** (`Theming.Length`): the type of a requested picture size.

@@ -199,6 +199,42 @@ sections:
               - MarkdownParser_Parse_SpanFieldBraces_StayText
               - MarkdownParser_Parse_SpanInHeading_AnchorUsesText
 
+          - id: PrintMark-MarkdownParser-PandocTables
+            title: >-
+              The MarkdownParser shall convert the placeholder of a Pandoc table into a table block with the alignment
+              of the preprocessor, the header row (none for a headerless table), the body rows, and the cells read as
+              Markdown (emphasis, links, code, spans, and line breaks), keep a cell that Markdown would read as another
+              block (a number sign, a bullet, a quotation mark at its start) as text, take the relative widths of the
+              dashes only for a multiline table and for a table with a line of more than 72 characters, and attach a
+              caption beside the table.
+            justification: |
+              The cells of a Pandoc table are Markdown, and a column keeps the alignment and width the author gave it.
+              A cell such as "- two" must not become a list that the table cannot hold, and widths that are not asked
+              for would change tables that fit on a line.
+            tests:
+              - MarkdownParser_Parse_SimpleTable_IsTableBlockNotHeading
+              - MarkdownParser_Parse_CellInlines_EmphasisLinkSpan
+              - MarkdownParser_Parse_HeaderlessTable_EmptyHeader
+              - MarkdownParser_Parse_CellThatLooksLikeABlock_IsKeptAsText
+              - MarkdownParser_Parse_TableCaption_BeforeAndAfter_AreAttached
+              - MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines
+              - MarkdownParser_Parse_Alignment_ReachesTheColumns
+              - MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow
+
+          - id: PrintMark-MarkdownParser-PandocTablesReported
+            title: >-
+              The MarkdownParser shall report each text that the preprocessor found to look like a Pandoc table and to
+              fit no form as the diagnostic PM0050 at its first line, with the severity Warning and the severity Error
+              when the project is strict, shall keep the text as ordinary blocks that are never a table of the text, and
+              shall not report a single group of dashes under a line (a heading) or a rule.
+            justification: |
+              A table that is silently printed as a paragraph or a heading changes the document without notice. The
+              message must say what is wrong and what to do, and a strict build must fail.
+            tests:
+              - MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict
+              - MarkdownParser_Parse_UnrecognizedTable_NeverMakesAHeading
+              - MarkdownParser_Parse_SetextHeadingAndRule_AreNotTables
+
           - id: PrintMark-MarkdownParser-PandocDeterministic
             title: >-
               The MarkdownParser shall give the same blocks and diagnostics for the same Pandoc constructs every time.

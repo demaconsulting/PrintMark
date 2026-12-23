@@ -8,7 +8,7 @@ The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdow
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
 `MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
-spans with attributes),
+spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables),
 and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
 between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
 (fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
@@ -218,6 +218,31 @@ strict mode, or a missing or extra diagnostic is a failure.
   `[y]{-}`, and `[z]{}` stay text with no diagnostic; the anchor of a heading with such a span is made from the words.
 - `MarkdownParser_Parse_PandocConstructs_AreDeterministic`: parsing the same text twice gives the same blocks and
   diagnostics.
+
+#### Pandoc Tables
+
+- `MarkdownParser_Parse_SimpleTable_IsTableBlockNotHeading` (`PrintMark-MarkdownParser-PandocTables`): a simple table
+  between two paragraphs is one table block of three columns with the header and two rows, on its first line, with no
+  heading, no rule, and no diagnostic.
+- `MarkdownParser_Parse_CellInlines_EmphasisLinkSpan`: the cells of a row hold emphasis, a link, code, and a span.
+- `MarkdownParser_Parse_HeaderlessTable_EmptyHeader`: a headerless table has no header row and its rows are the body.
+- `MarkdownParser_Parse_CellThatLooksLikeABlock_IsKeptAsText`: cells that start with a number sign, a bullet, and a
+  quotation mark are plain text.
+- `MarkdownParser_Parse_TableCaption_BeforeAndAfter_AreAttached`: a caption paragraph after the table (with a trailing
+  `{#tbl:id}`) and one before it are the caption of the one table, and no paragraph is left over.
+- `MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines`: a short simple table has no widths, a multiline table has
+  the widths of its dashes, and a simple table with a line of more than 72 characters has widths.
+- `MarkdownParser_Parse_Alignment_ReachesTheColumns`: right, left, default, and center reach the columns.
+- `MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow`: a remote image in a cell is reported as `PM0002` on the
+  line of its row.
+- `MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict` (a theory,
+  `PrintMark-MarkdownParser-PandocTablesReported`): a header and dashes without a row stay text and give one `PM0050` on
+  the first line, a warning normally and an error in strict mode, with a message that names the help card
+  `markdown/tables`.
+- `MarkdownParser_Parse_UnrecognizedTable_NeverMakesAHeading`: text that is not aligned with the dashes makes no heading
+  and no table, and is reported.
+- `MarkdownParser_Parse_SetextHeadingAndRule_AreNotTables`: a heading underlined with dashes and a rule of single dashes
+  are a heading and a rule, with no diagnostic.
 
 #### Unsupported Constructs and Robustness
 

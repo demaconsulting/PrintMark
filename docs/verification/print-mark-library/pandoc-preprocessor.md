@@ -4,12 +4,14 @@ This document describes the unit-level verification strategy for the `PandocPrep
 
 ### Verification Approach
 
-The unit is verified by unit tests in `PandocPreprocessorTests.cs` that call `PandocPreprocessor.Run` with short
-Markdown texts and assert on the rewritten text and the table of list styles that it returns, and
-`PandocPreprocessor.TryReadRoman` with letters. The unit is a pure function of its input with no dependencies other than
-the two enumerations of the list style (of the DocumentModel unit, which the tests use directly), so nothing is mocked.
-The conversion of the rewritten text into lists is verified in the MarkdownParser unit, and the printed markers in the
-BlockLayouter unit and the system scenarios.
+The unit is verified by unit tests in `PandocPreprocessorTests.cs` and `PandocPreprocessorTableTests.cs` that call
+`PandocPreprocessor.Run` with short Markdown texts and assert on the rewritten text, the table of list styles, the
+tables, and the problems that it returns, and `PandocPreprocessor.TryReadRoman` and `TryReadTablePlaceholder` with
+letters and text. The unit is a pure function of its input with no dependencies other than
+the two enumerations of the list style and the column alignment (of the DocumentModel unit, which the tests use
+directly), so nothing is mocked.
+The conversion of the rewritten text into lists and tables is verified in the MarkdownParser unit, and the printed
+markers and tables in the BlockLayouter unit and the system scenarios.
 
 ### Test Environment
 
@@ -20,7 +22,9 @@ No setup beyond the standard test runner: the tests use only in-memory strings.
 All scenarios below pass on every target framework. A marker that is not rewritten, a line of text that is rewritten, a
 style, start, or delimiter that differs from the first item of the list, a rewritten text whose length, lines, or
 columns differ from the input, a list inside code, front matter, or a comment that is rewritten, an ordinary list that
-is touched, or a different result for the same input is a failure.
+is touched, a table that is cut at another column than the middle of the gap, with another alignment or width than the
+rules give, or that moves a later line, a rule or a heading underline that is taken for a table or reported, a
+table-like text that is replaced or not reported, or a different result for the same input is a failure.
 
 ### Test Scenarios
 
@@ -63,3 +67,36 @@ is touched, or a different result for the same input is a failure.
   and the positions of every line break and tab, and the lists are recorded on the right lines.
 - `PandocPreprocessor_Run_NullAndEmpty_ThrowAndPassThrough`: a null text is rejected and an empty text comes back empty.
 - `PandocPreprocessor_Run_SameInput_SameOutput`: two runs over the same text give the same text and styles.
+
+#### Tables
+
+- `PandocPreprocessor_Run_SimpleTableWithHeader_ColumnsAlignmentsAndRows`: a simple table after a paragraph gives its
+  header and two rows, the line of the first row, no multiline flag, and a text in which the lines of the table are the
+  placeholder (at the indent of the header) and empty lines.
+- `PandocPreprocessor_Run_AlignmentFromHeaderPosition_AllFour`: header text flush right, flush left, flush with both
+  ends, and centered over the dashes gives right, left, default, and center.
+- `PandocPreprocessor_Run_HeaderlessTable_UsesFirstRowForAlignment`: a table that starts with dash groups and ends with
+  a closing line has no header, and its first row (flush left, centered, flush right) decides the alignment.
+- `PandocPreprocessor_Run_MultilineTable_JoinsLinesAndKeepsRelativeWidths`: a multiline table with a header joins the
+  lines of a cell with a space, separates rows at blank lines, and gives the widths 4/22 and 18/22 from its dashes.
+- `PandocPreprocessor_Run_MultilineTableWithoutHeader`: a multiline table without a header has rows that span lines.
+- `PandocPreprocessor_Run_EmptyCell_IsEmpty_AndLastColumnLongerThanDashes_IsKept`: a missing cell is empty and the text
+  of the last column past its dashes is kept.
+- `PandocPreprocessor_Run_SingleDashGroupAndRules_AreNotATable` (a theory over six texts): the underline of a heading, a
+  line of single dashes, and lines of dashes between paragraphs are not tables and are not reported.
+- `PandocPreprocessor_Run_TableInsideFenceOrIndentedCode_IsUntouched`: a table in front matter, in fences, in a comment,
+  and in indented code leaves the text unchanged.
+- `PandocPreprocessor_Run_TableInsideListItem_IsRecognized`: a table indented by the text of a list item is found and
+  keeps its indent.
+- `PandocPreprocessor_Run_LineNumbersAfterTable_Unchanged` (a theory over three line breaks): the text has as many lines
+  as before and the paragraph after the table is on its old line.
+- `PandocPreprocessor_Run_TableLikeTextWithoutForm_IsReportedAndLeftAlone` (a theory over five texts): a header without
+  a row, a top line that is not closed, a multiline table without its closing line, a word across a column boundary, and
+  dashes without rows are left unchanged and reported with their first line.
+- `PandocPreprocessor_Run_TwoTables_GetTheirOwnPlaceholders`: two tables are numbered in source order.
+- `PandocPreprocessor_Run_TableWithoutBlankLineBefore_IsNotRecognized`: a table straight after a line of text is not
+  one.
+- `PandocPreprocessor_Run_TabInRow_IsExpandedToTabStops`: a tab in a row counts as the tab stop it moves to.
+- `PandocPreprocessor_Run_Tables_SameInput_SameOutput`: two runs over the same text give the same text and tables.
+- `PandocPreprocessor_TryReadTablePlaceholder_OnlyThePlaceholderForm` (a theory): only the marks, the name, and a number
+  are a placeholder.

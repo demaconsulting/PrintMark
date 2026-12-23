@@ -238,6 +238,41 @@ sections:
         tests:
           - PrintMarkLibrary_SpanAttributes_PrintTheTextAndReportInformation
 
+      - id: PrintMark-Lib-PandocTables
+        title: >-
+          The library shall print the simple, headerless, and multiline tables of Pandoc as tables, with the header
+          cells as header cells, the alignment that the header text states, the widths that the dashes of a multiline
+          table give, the cells read as Markdown, and the caption written beside the table, and shall never turn a row
+          of such a table into a heading.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc use dashes-and-spaces tables. Printed as text they lose their structure, and the
+          line of dashes under a row would make the row a heading, which changes what the document says. A real table
+          keeps its reading order and its header cells for assistive technology.
+        children:
+          - PrintMark-PandocPreprocessor-Tables
+          - PrintMark-PandocPreprocessor-TablePlaceholders
+          - PrintMark-MarkdownParser-PandocTables
+        tests:
+          - PrintMarkLibrary_PandocTables_RenderAsRealTables
+          - PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible
+          - PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-PandocTablesReported
+        title: >-
+          The library shall report text that looks like a Pandoc table but fits none of its forms as the diagnostic
+          PM0050, a warning that is an error in a strict build, and shall print the text as it is written, never as a
+          heading and never dropped.
+        tags: [system]
+        justification: |
+          A table that is not recognized would otherwise pass unnoticed and print as a paragraph of dashes. The author
+          must be told, and a strict build must not publish it.
+        children:
+          - PrintMark-PandocPreprocessor-TableProblems
+          - PrintMark-MarkdownParser-PandocTablesReported
+        tests:
+          - PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict
+
       - id: PrintMark-Lib-BlockQuotes
         title: The library shall render block quotations, including quotations that contain other blocks.
         tags: [system]

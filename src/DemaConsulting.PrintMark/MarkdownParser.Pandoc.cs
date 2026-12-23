@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text;
 using DemaConsulting.PrintMark.Navigation;
+using Markdig.Extensions.Tables;
 using Md = Markdig.Syntax;
 using MdInlines = Markdig.Syntax.Inlines;
 
@@ -41,6 +42,17 @@ internal static partial class MarkdownParser
         ///     item.
         /// </summary>
         private IReadOnlyDictionary<int, PandocListStyle> _listStyles = FrozenDictionary<int, PandocListStyle>.Empty;
+
+        /// <summary>
+        ///     The tables of the source being converted that were written the Pandoc way, by the number in their placeholder.
+        /// </summary>
+        private IReadOnlyDictionary<int, PandocTable> _tables = FrozenDictionary<int, PandocTable>.Empty;
+
+        /// <summary>
+        ///     The number of lines to add to the line of an inline of a fragment to get its line in the source; 0 outside a
+        ///     fragment.
+        /// </summary>
+        private int _lineBase;
 
         /// <summary>
         ///     The attributes that were reported as unsupported, so that each is reported once in a source.
@@ -163,6 +175,12 @@ internal static partial class MarkdownParser
             if (paragraph.Inline is not { FirstChild: { } first } container)
             {
                 return false;
+            }
+
+            // The placeholder line of a table stands in the source for the lines of a simple, headerless, or multiline table
+            if (first is MdInlines.LiteralInline { Content.CurrentChar: '\uE000' } && TryConvertTable(paragraph, output, line))
+            {
+                return true;
             }
 
             // Only a paragraph that starts with a backslash or a tag can be a page break, which keeps the check off other text
@@ -339,6 +357,123 @@ internal static partial class MarkdownParser
             }
 
             return new string(NoBreakSpace, indent) + text[indent..];
+        }
+
+        /// <summary>
+        ///     Tells whether a Markdig block is a table: a Markdig table, or the placeholder line of a Pandoc table, so that a
+        ///     caption paragraph beside either of them belongs to it.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns><see langword="true"/> when the block is a table.</returns>
+        private bool IsTable(Md.Block block) =>
+            block is Table || (block is Md.ParagraphBlock paragraph && FindTable(paragraph) is not null);
+
+        /// <summary>
+        ///     Finds the Pandoc table that a paragraph stands for.
+        /// </summary>
+        /// <param name="paragraph">The paragraph.</param>
+        /// <returns>The table, or <see langword="null"/> when the paragraph is not a placeholder of this source.</returns>
+        private PandocTable? FindTable(Md.ParagraphBlock paragraph) =>
+            _tables.Count > 0
+            && paragraph.Inline is { FirstChild: MdInlines.LiteralInline { NextSibling: null } literal }
+            && PandocPreprocessor.TryReadTablePlaceholder(literal.Content.ToString(), out var number)
+            && _tables.TryGetValue(number, out var table)
+                ? table
+                : null;
+
+        /// <summary>
+        ///     Converts the placeholder line of a Pandoc table to the table: the cells are converted as Markdown text, so that
+        ///     emphasis, links, spans, and <c>&lt;br&gt;</c> work in them, and the caption that was read beside the table is
+        ///     attached.
+        /// </summary>
+        /// <param name="paragraph">The paragraph.</param>
+        /// <param name="output">Receives the table.</param>
+        /// <param name="line">The one-based line where the paragraph starts.</param>
+        /// <returns><see langword="true"/> when the paragraph was a placeholder.</returns>
+        private bool TryConvertTable(Md.ParagraphBlock paragraph, List<Block> output, int line)
+        {
+            if (FindTable(paragraph) is not { } table)
+            {
+                return false;
+            }
+
+            var caption = _pendingCaption;
+            _pendingCaption = null;
+
+            // The widths of the dashes only matter to a multiline table and to a table that is wider than a pipe table may be
+            var useWidths = table.Multiline || table.LongestLine > MaxPlainTableLine;
+            var columns = table.Alignments
+                .Select((align, index) => new TableColumnInfo(align, useWidths ? table.Widths[index] : null))
+                .ToList();
+            var header = table.Header is null ? [] : new List<TableRowData> { ConvertTableRow(table.Header) };
+            var body = table.Rows.Select(ConvertTableRow).ToList();
+            output.Add(new TableBlock(columns, header, body, caption, _source, line));
+            return true;
+        }
+
+        /// <summary>
+        ///     Converts the cells of a Pandoc table row.
+        /// </summary>
+        /// <param name="row">The row.</param>
+        /// <returns>The row with its cells converted.</returns>
+        private TableRowData ConvertTableRow(PandocTableRow row) =>
+            new([.. row.Cells.Select(cell => new TableCellData(ConvertFragment(cell, row.Line), 1))]);
+
+        /// <summary>
+        ///     Converts a piece of Markdown text that is part of a line of the source, such as the text of a table cell, to
+        ///     inlines.
+        /// </summary>
+        /// <remarks>
+        ///     The text is parsed on its own, so a reference-style link in it finds no definition. Text that Markdig reads as
+        ///     something else than a paragraph (a number sign, a bullet, a quotation mark at its start) is kept as plain text.
+        /// </remarks>
+        /// <param name="markdown">The text, on one line.</param>
+        /// <param name="line">The one-based line of the source the text is on.</param>
+        /// <returns>The inlines; empty for an empty text.</returns>
+        private List<IInline> ConvertFragment(string markdown, int line)
+        {
+            var result = new List<IInline>();
+            if (markdown.Length == 0)
+            {
+                return result;
+            }
+
+            var savedLine = _line;
+            var savedBase = _lineBase;
+            _lineBase = line - 1;
+            _line = line;
+            try
+            {
+                if (TryParse(markdown) is { Count: 1 } syntax && syntax[0] is Md.ParagraphBlock { Inline: { } inline })
+                {
+                    return ConvertInlines(inline);
+                }
+
+                AddText(result, markdown);
+                return result;
+            }
+            finally
+            {
+                _line = savedLine;
+                _lineBase = savedBase;
+            }
+        }
+
+        /// <summary>
+        ///     Reports the text that looks like a Pandoc table and is none.
+        /// </summary>
+        /// <param name="problems">What the preprocessor found.</param>
+        private void ReportUnrecognizedTables(IReadOnlyList<PandocTableProblem> problems)
+        {
+            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+            foreach (var problem in problems)
+            {
+                Report(
+                    DiagnosticCodes.PandocTableNotRecognized,
+                    $"The text looks like a Pandoc table but is not one ({problem.Reason}), so it was written as ordinary text. Use a pipe table or a grid table, or complete the table as described in the help card 'markdown/tables'.",
+                    problem.Line,
+                    severity);
+            }
         }
 
         /// <summary>

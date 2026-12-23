@@ -44,6 +44,8 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   metadata override with a list index that cannot be applied), and `PM0015` for a field without a value in the `output`
   file name of the project.
 - `PM0006` and `PM0028`: a link that cannot be resolved.
+- `PM0050`: text that looks like a Pandoc simple, headerless, or multiline table but fits none of the forms. It is
+  written as text, so a strict build must not publish it where a table was meant.
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
   `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
   laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.

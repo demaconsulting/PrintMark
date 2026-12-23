@@ -69,6 +69,7 @@ words:
   - frozenset
   - gantt
   - GPOS
+  - headerless
   - IDAT
   - IEND
   - IHDR
@@ -101,6 +102,7 @@ words:
   - pdfuaid
   - pgsql
   - PLTE
+  - PMTABLE
   - printmark
   - readback
   - rmse

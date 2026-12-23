@@ -105,6 +105,14 @@ internal static class DiagnosticCodes
     public const string PandocAttributeIgnored = "PM0051";
 
     /// <summary>
+    ///     Text looks like a Pandoc simple, headerless, or multiline table but fits none of the forms: no row, a table that is
+    ///     not closed, or text that is not aligned with the columns (Warning; Error in strict mode). The text is written as
+    ///     ordinary Markdown, which is not a table; the message says what is wrong and points to the pipe table and the grid
+    ///     table.
+    /// </summary>
+    public const string PandocTableNotRecognized = "PM0050";
+
+    /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
     /// </summary>
     public const string MissingField = "PM0015";

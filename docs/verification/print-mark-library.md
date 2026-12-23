@@ -173,6 +173,18 @@ with an independent reader.
   `PM0051` is information.
 - `PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic` (`PrintMark-Lib-FancyLists`): A document with every
   construct has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTables_RenderAsRealTables` (`PrintMark-Lib-PandocTables`): A document with a simple table with
+  a caption, a multiline table, and a headerless table has three `Table` elements, eight rows, five header cells (`TH`,
+  the header of the first two tables) and fourteen `TD` cells, one heading only, the caption in a `Caption` element, the
+  text of a multiline cell on one line, no line of dashes in the text, and no diagnostic.
+- `PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible` (`PrintMark-Lib-PandocTables`): The numbers of a column
+  whose header is flush right end at the same place, and the second column of a multiline table starts far to the right
+  of the first because the dashes give it its width.
+- `PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic` (`PrintMark-Lib-PandocTables`): The document with every
+  table form has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict` (`PrintMark-Lib-PandocTablesReported`): A header
+  with a line of dash groups and no row gives the diagnostic `PM0050` as a warning and a successful compilation, and as
+  an error and a failed compilation in a strict project; in both the text is printed and is no table and no heading.
 - `PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput` (`PrintMark-Lib-BlockQuotes`): Quoted text is present and
   set apart.
 - `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`,

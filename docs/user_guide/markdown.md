@@ -24,6 +24,7 @@ of the content of a Markdown file.
 | `\newpage`, `<pagebreak/>` | A page break, see *Pandoc Syntax* |
 | Lines that start with `\| ` | A line block: the lines keep their breaks, see *Pandoc Syntax* |
 | Pipe tables and grid tables | A real table, with a themed header, stripes, borders, and a caption |
+| Simple, headerless, and multiline tables | A real table as well, see *Pandoc Syntax* |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
 | A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
 | A fenced div, `::: warning` | An admonition box, see *Admonitions* |
@@ -79,8 +80,8 @@ Section numbers are off unless the project or the command line turns them on, se
 
 ## Tables
 
-A pipe table or a grid table becomes a table. The first row is the header, and the colons in the separator row align the
-columns:
+A pipe table or a grid table becomes a table (the simple, headerless, and multiline tables of Pandoc do as well, see
+*Pandoc Syntax*). The first row is the header, and the colons in the separator row align the columns:
 
 ```markdown
 | Step      | Time  | Note              |
@@ -340,6 +341,54 @@ Lines that start with a bar and a space keep their line breaks, and the spaces a
 
 A line without a bar continues the line before it, a lone bar is an empty line, and emphasis, code, and links work
 inside the lines.
+
+### Simple, Headerless, and Multiline Tables
+
+The tables that Pandoc calls simple, headerless, and multiline are real tables, not text. A simple table is a header
+line over a line of dash groups, with one line for each row:
+
+```markdown
+  Name   Qty   Note
+-------- ---- ------
+Apples    12   red
+Pears      3   green
+```
+
+Each group of dashes is a column, and the text is cut at the middle of the gaps between the groups; the last column runs
+to the end of the line. The header text decides the alignment, as in Pandoc: text that is flush with both ends of the
+dashes keeps the table's default, text flush left or flush right aligns that way, and text with room on both sides is
+centered. The same table, as PrintMark prints it:
+
+  Name   Qty   Note
+-------- ---- ------
+Apples    12   red
+Pears      3   green
+
+A headerless table has no header line. It starts with the line of dash groups and ends with a closing line of dashes,
+and the first row decides the alignment. A multiline table lets a row span lines: the rows are separated by blank
+lines, the lines of a cell are joined with a space, and the lengths of the dashes always give the relative widths of
+the columns:
+
+```markdown
+-------------------------------
+ Id   Description
+---- --------------------------
+ 1    The first line of a
+      description that goes on
+
+ 2    A short one
+-------------------------------
+```
+
+The cells are Markdown, so emphasis, links, code, and `<br>` work in them, and a caption is written as for a pipe
+table. A simple table takes the widths of its dashes only when one of its lines is longer than 72 characters. A table
+needs a blank line before it, as in Pandoc, and a table in a list item is indented by the text of the item. A single
+group of dashes under a line is a heading, and `- - -` is a horizontal rule, so neither is a table.
+
+Text that looks like a table but fits none of the forms is never turned into a heading and never lost: it is written
+as ordinary text and reported as `PM0050`, a warning that is an error in a strict build. The usual reasons are a header
+with no row below it, a multiline table without its closing line of dashes, and a word that crosses the boundary of two
+columns because the text is not aligned with the dashes. Align the text, complete the table, or write a pipe table.
 
 ### Spans with Attributes
 

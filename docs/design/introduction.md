@@ -28,7 +28,7 @@ software items, specifically:
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **PandocPreprocessor (Unit)** — Rewrites Pandoc list markers (`(a)`, `iv.`, `#.`) into ordinary ones of the same width
-  and records the list styles, before the parser reads a source
+  and records the list styles, and stands in a placeholder for Pandoc tables, before the parser reads a source
 - **DocumentModel (Unit)** — The format-independent document description
 - **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
   Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
@@ -179,6 +179,7 @@ src/DemaConsulting.PrintMark/
 ├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page
 │                                 breaks, line blocks (MarkdownParser unit)
 ├── PandocPreprocessor.cs       — Rewriting of Pandoc list markers before parsing (PandocPreprocessor unit)
+├── PandocPreprocessor.Tables.cs — Pandoc simple, headerless, and multiline tables (PandocPreprocessor unit)
 ├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
 ├── Help/
