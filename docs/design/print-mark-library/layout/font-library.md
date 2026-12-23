@@ -93,6 +93,10 @@ included and none reaches across a space. This keeps the width of a text equal t
 spaces, which line breaking and justification rely on, and the renderer draws every piece with PdfKit's kerning too (see
 *PdfRenderer Design*), so a measured width is the width that is drawn.
 
+Known limitation: the height and the baseline of a line come from the primary face only (`Ascent`, `Descent`, and
+`BaselineOffset`), never from a fallback face, so a tall symbol such as a large emoji can reach above or below the
+line box of a style with a small line height.
+
 ##### CustomFonts.Load(specs, scope, diagnostics)
 
 For each family specification reads every face file through the file scope (so the link mode and roots of the scope

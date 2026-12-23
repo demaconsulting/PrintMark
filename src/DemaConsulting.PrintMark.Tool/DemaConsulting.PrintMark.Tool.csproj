@@ -104,19 +104,24 @@
 
   <!-- The tool package bundles the assemblies of the font packages, which embed the Liberation and Noto fonts, so the
        license texts and the provenance documents of the fonts travel in the tool package too (SIL Open Font License 1.1
-       requires it). The font packages carry them under licenses/thirdparty/ and the tool copies them from the restored
-       packages (the library project references the packages), one folder per package. FontsVersion must be the version
-       that the library project references; FileAssert checks the packed tool for the license files. -->
+       requires it). The font packages carry them under licenses/thirdparty/. This target finds each restored
+       DemaConsulting.Fonts.* package from the references of the build (package id and version come from the restored
+       package, so no version is written here and Dependabot's updates of the library project are followed) and packs its
+       license folder under licenses/thirdparty/{package id}/. It runs for one target framework only, so each file is
+       packed once; FileAssert checks the packed tool for the license files. -->
   <PropertyGroup>
-    <FontsVersion>0.1.0</FontsVersion>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);IncludeFontLicenses</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Include="$(NuGetPackageRoot)demaconsulting.fonts.liberation\$(FontsVersion)\licenses\thirdparty\**" Pack="true" PackagePath="licenses\thirdparty\DemaConsulting.Fonts.Liberation\%(RecursiveDir)" Visible="false" />
-    <None Include="$(NuGetPackageRoot)demaconsulting.fonts.notosans\$(FontsVersion)\licenses\thirdparty\**" Pack="true" PackagePath="licenses\thirdparty\DemaConsulting.Fonts.NotoSans\%(RecursiveDir)" Visible="false" />
-    <None Include="$(NuGetPackageRoot)demaconsulting.fonts.notomath\$(FontsVersion)\licenses\thirdparty\**" Pack="true" PackagePath="licenses\thirdparty\DemaConsulting.Fonts.NotoMath\%(RecursiveDir)" Visible="false" />
-    <None Include="$(NuGetPackageRoot)demaconsulting.fonts.notosymbols\$(FontsVersion)\licenses\thirdparty\**" Pack="true" PackagePath="licenses\thirdparty\DemaConsulting.Fonts.NotoSymbols\%(RecursiveDir)" Visible="false" />
-    <None Include="$(NuGetPackageRoot)demaconsulting.fonts.notoemoji\$(FontsVersion)\licenses\thirdparty\**" Pack="true" PackagePath="licenses\thirdparty\DemaConsulting.Fonts.NotoEmoji\%(RecursiveDir)" Visible="false" />
-  </ItemGroup>
+  <Target Name="IncludeFontLicenses" DependsOnTargets="ResolveReferences" Condition="'$(TargetFramework)' == 'net10.0'">
+    <ItemGroup>
+      <_FontReference Include="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::new('%(ReferenceCopyLocalPaths.NuGetPackageId)').StartsWith('DemaConsulting.Fonts.'))" />
+      <_FontReference Update="@(_FontReference)" LicenseDir="$(NuGetPackageRoot)$([System.String]::new('%(NuGetPackageId)').ToLowerInvariant())/%(NuGetPackageVersion)/licenses/thirdparty/" />
+      <_FontLicense Include="%(_FontReference.LicenseDir)**">
+        <FontPackage>%(_FontReference.NuGetPackageId)</FontPackage>
+      </_FontLicense>
+      <TfmSpecificPackageFile Include="@(_FontLicense)" PackagePath="licenses/thirdparty/%(_FontLicense.FontPackage)/" />
+    </ItemGroup>
+  </Target>
 
 </Project>
