@@ -146,7 +146,10 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - **Pandoc projects.** Keys of a `definition.yaml` that PrintMark cannot use are reported
   (`PM0014`, `PM0017`), never silently dropped. The keys that only steer Pandoc or its templates
   (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
-  is a warning, an error in strict mode (`help project/pandoc`).
+  is a warning, an error in strict mode (`help project/pandoc`). Its relative paths start at the working
+  folder; a definition with bare names beside itself needs `--pandoc-base defaults-file` or
+  `x-printmark: {base: defaults-file}` (the missing-file error says so), and `x-printmark` can carry a theme, a cover,
+  signatories, and revisions, with `${input-files}` marking where the input goes.
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).

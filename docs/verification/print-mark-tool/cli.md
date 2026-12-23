@@ -38,6 +38,8 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 - `--strict` turns the warnings of a project into errors (exit code 1, no PDF file), and the same project without the
   flag succeeds with a warning.
 - `--pdfa` makes the file identify itself with the level, and `--attach-sources` embeds the Markdown sources.
+- `--pandoc-base defaults-file` resolves the bare input names of a Pandoc defaults file beside it, and `working` leaves
+  them relative to the working folder.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
 - A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
@@ -170,6 +172,12 @@ and with `--pdfa a3u --attach-sources`; the plain file has no PDF/A identificati
 file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown source, confirming that both options
 reach the compilation. This scenario is tested by
 `CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.
+
+**CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder**: A Pandoc defaults file with a
+bare input name is compiled with `--pandoc-base defaults-file`, which writes the PDF file, and with `--pandoc-base
+working`, which reports the missing file, exits with 1, and writes nothing, confirming that the option reaches the
+loader across `Context` and `CompileCommand`. This scenario is tested by
+`CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder`.
 
 **CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
 run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not

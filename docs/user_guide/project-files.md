@@ -59,9 +59,11 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | `parts` | The parts of the document in order |
 | `files` | A shorthand for one content part with the id `body`; not allowed with `parts` |
 
-An unknown key is a warning (`PM0013`) that suggests the closest known key. A key that starts with `x-` is free-form
-and is never reported, in the project and in every other map of a project or theme file. The `printmark` key decides how
-a YAML file is read: a file that has it is a native project, and any other file is read as Pandoc defaults.
+An unknown key is a warning (`PM0013`) that suggests the closest known key. A key that starts with `x-` is free-form and
+is never reported, in the project and in every other map of a project or theme file. The `printmark` key decides how a
+YAML file is read: a file that has it is a native project, and any other file is read as Pandoc defaults. A Pandoc
+defaults file can carry the keys of a native project in its `x-printmark` key (a frame), so that one defaults file
+drives a document with a cover, signatories, revisions, and a theme; see *Importing Pandoc Defaults Files*.
 
 Every path is relative to the folder of the project file. A `theme` or `files` entry may be one text instead of a list.
 

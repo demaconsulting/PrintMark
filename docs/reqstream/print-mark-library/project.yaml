@@ -112,6 +112,38 @@ sections:
             children:
               - PrintMark-PandocImport-Paths
 
+          - id: PrintMark-Project-PandocPathBase
+            title: >-
+              The Project subsystem shall let the host or the defaults file choose the folder of the defaults file as
+              the base of the relative paths of a Pandoc defaults file, keep the working folder as the default, and name
+              the file that was found beside the defaults file when an input file is missing.
+            justification: |
+              Documentation sets that were written for the folder of the defaults file move to PrintMark without a
+              prefix in every path, and a definition that exists keeps building exactly as before until its owner asks
+              for the other base.
+            tests:
+              - ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint
+            children:
+              - PrintMark-PandocImport-PathBase
+              - PrintMark-ProjectLoader-PandocBase
+
+          - id: PrintMark-Project-PandocFrame
+            title: >-
+              The Project subsystem shall let a Pandoc defaults file carry the settings of a native project in its
+              x-printmark key, as keys written in place or as a project file that it names, with the input files at the
+              token ${input-files} and fixed rules for merging the two, so that one defaults file drives a document
+              with a cover, signatories, revisions, and a theme.
+            justification: |
+              A defaults file cannot say what a corporate document needs beyond its text. One file that does keeps the
+              move from Pandoc to a change of the file instead of a second project to maintain.
+            tests:
+              - ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject
+            children:
+              - PrintMark-PandocImport-Frame
+              - PrintMark-PandocImport-FrameInput
+              - PrintMark-PandocImport-FrameMerge
+              - PrintMark-ProjectFile-InputFilesToken
+
           - id: PrintMark-Project-PandocReporting
             title: >-
               The Project subsystem shall report what a Pandoc defaults file asks for and PrintMark ignores, as a

@@ -25,7 +25,13 @@ layers, the attachments, and the diagnostics. A set of reserved Windows device n
 
 `Load` reads the project file (a missing, refused, or empty file, or a root that is not a map, gives an error and a
 project with no content), calls `ProjectFile.Parse` when the root has the key `printmark` and `PandocImport.Parse`
-otherwise, and continues with `Build`. `LoadFiles` builds a model of one content part without a project file.
+otherwise (with the `DefaultsFileBase` of the overrides and a reader for the native project file that the `x-printmark`
+frame of the defaults may name, which goes through the scope like every other file and is reported as an error when it
+is missing or has no `printmark` key), and continues with `Build`. `LoadFiles` builds a model of one content part
+without a project file. When an input file of a Pandoc defaults file is not found against the working folder but exists
+beside the defaults file, the error adds that path and the two ways to resolve paths against the defaults file (the
+key `x-printmark: {base: defaults-file}` and the option `--pandoc-base defaults-file`); a file that is nowhere gets no
+hint, and nothing is guessed.
 
 ##### Build (private)
 

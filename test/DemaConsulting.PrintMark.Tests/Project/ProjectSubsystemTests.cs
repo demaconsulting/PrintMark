@@ -111,6 +111,83 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves the base folder of a Pandoc defaults file through the subsystem: the key and the host choice resolve paths
+    ///     against the defaults file, the working folder stays the default, and a missing file beside the defaults file is
+    ///     reported with a hint.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint()
+    {
+        // Arrange: bare names beside the defaults file, loaded from the folder above
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, a.md]\n");
+        Write(scratch, "docs/x/keyed.yaml", "input-files: [title.txt, a.md]\nx-printmark: {base: defaults-file}\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n");
+        Write(scratch, "docs/x/a.md", "# Chapter\n\nText\n");
+
+        // Act
+        var plain = Load(scratch, "docs/x/definition.yaml");
+        var byHost = Load(scratch, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true });
+        var byKey = Load(scratch, "docs/x/keyed.yaml");
+
+        // Assert
+        Assert.True(plain.HasErrors);
+        Assert.Contains(plain.Diagnostics, d => d.Message.Contains("found beside the defaults file as 'docs/x/title.txt'", StringComparison.Ordinal));
+        Assert.Equal(["docs/x/title.txt", "docs/x/a.md"], byHost.InputFiles);
+        Assert.Equal(byHost.InputFiles, byKey.InputFiles);
+        Assert.Equal("Beside", Scalar(byKey, "title"));
+    }
+
+    /// <summary>
+    ///     Proves the frame of a Pandoc defaults file through the subsystem: inline native keys give the theme, the parts and
+    ///     the output of a project, the input goes where the token is, the metadata levels merge, and a project file named
+    ///     by the frame is loaded through the scope.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject()
+    {
+        // Arrange: one defaults file with a frame, one that points to a project file
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", """
+            input-files: [title.txt, a.md]
+            metadata: {title: From Pandoc, subtitle: Pandoc Subtitle}
+            table-of-contents: true
+            x-printmark:
+              base: defaults-file
+              theme: [t.yaml]
+              output: "out/{title}.pdf"
+              metadata: {title: From Frame}
+              parts:
+                - {id: cover, kind: cover}
+                - {id: body, files: ["${input-files}"]}
+                - {id: sign, kind: signatories}
+            """);
+        Write(scratch, "docs/x/pointer.yaml", "input-files: [a.md]\nx-printmark: {project: ../../shared/printmark.yaml, base: defaults-file}\n");
+        Write(scratch, "shared/printmark.yaml", "printmark: 1\nmetadata: {title: Shared}\nparts:\n  - {id: body, files: [\"${input-files}\"]}\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: From Title File\n---\n");
+        Write(scratch, "docs/x/a.md", "# Chapter\n\nText\n");
+        Write(scratch, "docs/x/t.yaml", "printmark-theme: 1\ntypography: {widows: 3}\n");
+
+        // Act
+        var framed = Load(scratch, "docs/x/definition.yaml");
+        var pointed = Load(scratch, "docs/x/pointer.yaml");
+
+        // Assert: the frame gives the structure and the theme; the frame metadata beats the metadata of the defaults
+        Assert.False(framed.HasErrors, string.Join("; ", framed.Diagnostics.Select(d => d.Message)));
+        Assert.Equal([PartKind.Cover, PartKind.Toc, PartKind.Content, PartKind.Signatories], framed.Spec.Parts.Select(part => part.Kind));
+        Assert.Equal(["docs/x/title.txt", "docs/x/a.md"], framed.InputFiles);
+        Assert.Equal(3, framed.Spec.Theme.Typography.Widows);
+        Assert.Equal("From Frame", Scalar(framed, "title"));
+        Assert.Equal("Pandoc Subtitle", Scalar(framed, "subtitle"));
+        Assert.Equal("docs/x/out/From Frame.pdf", framed.ResolvedOutputPath);
+
+        // Assert: the project of the pointer supplies the structure; the input is the Pandoc input
+        Assert.False(pointed.HasErrors, string.Join("; ", pointed.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["docs/x/a.md"], pointed.InputFiles);
+        Assert.Equal("Shared", Scalar(pointed, "title"));
+    }
+
+    /// <summary>
     ///     Proves the order of the metadata levels, lowest to highest (front matter, metadata files, project, command
     ///     line), key by key, and that the metadata becomes the PDF information.
     /// </summary>

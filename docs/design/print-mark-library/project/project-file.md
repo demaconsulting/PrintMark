@@ -44,14 +44,17 @@ implicit run `main` always does); every attachment name that was written is a re
 
 #### Key Methods
 
-##### ProjectFile.Parse(root, path, diagnostics)
+##### ProjectFile.Parse(root, path, diagnostics, frame)
 
 Reads the map with a `YamlBinder`: warns about unknown keys, checks `printmark` is `1`, reads each top-level key
 (output, language, strict, link base address, metadata files, theme files, resource path, inline metadata, heading
 numbers and their depth, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and applies the
 top-level `toc` defaults to the table of contents parts. It reports an error for a part that joins an undefined run. A
 project without usable content is an error (see *ReadParts*). When any error was added by this call it returns null;
-otherwise the model.
+otherwise the model. The parameter `frame` (default `false`) is true when `PandocImport` reads the `x-printmark` frame
+of a Pandoc defaults file, or the project file that the frame names: the text `${input-files}` is then a valid entry of
+`files` (kept as written, for the merge) and a map with neither `files` nor `parts` gets one `body` part with it. In
+every other read the token is a `PM0012` error that says it belongs to the frame of a defaults file.
 
 ##### ReadParts
 
@@ -105,5 +108,6 @@ written. Numbers are read only from plain scalars: a quoted number is text and i
 
 #### Callers
 
-`ProjectLoader` calls `Parse` and uses the model; `PandocImport` creates the same model; `MarkdownParser` uses
-`ProjectPaths` to resolve link paths; the Compiler unit reads parts, runs, and attachment settings from the model.
+`ProjectLoader` calls `Parse` and uses the model; `PandocImport` creates the same model (and calls `Parse` for the keys
+of its frame); `MarkdownParser` uses `ProjectPaths` to resolve link paths; the Compiler unit reads parts, runs, and
+attachment settings from the model.

@@ -160,6 +160,57 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a definition written with bare names (the DocTemplates convention) fails from the folder above with a
+    ///     hint, builds with <c>--pandoc-base defaults-file</c> and with the key <c>x-printmark: {base: defaults-file}</c>,
+    ///     and that one defaults file with an <c>x-printmark</c> frame builds a document with cover and signatories.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder()
+    {
+        // Arrange: the layout of a documentation set, run from the repository root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/guide/definition.yaml", "input-files: [title.txt, intro.md]\n");
+        Write(folder, "docs/guide/keyed.yaml", "input-files: [title.txt, intro.md]\nx-printmark:\n  base: defaults-file\n  metadata: {approver: [{name: Pat Lead, role: Lead}]}\n  parts:\n    - {id: cover, kind: cover}\n    - {id: body, files: [\"${input-files}\"], start: next}\n    - {id: sign, kind: signatories, start: next}\n");
+        Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\n---\n");
+        Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
+
+        // Act
+        var plain = Runner.RunInDirectory(out var plainOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/plain.pdf");
+        var flagged = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--pandoc-base", "defaults-file", "-o", "out/flag.pdf", "--strict");
+        var keyed = Runner.RunInDirectory(out var keyedOutput, folder.Path, "dotnet", _dllPath, "docs/guide/keyed.yaml", "-o", "out/key.pdf", "--strict");
+        var keyedBack = Runner.RunInDirectory(out var backOutput, folder.Path, "dotnet", _dllPath, "docs/guide/keyed.yaml", "--pandoc-base", "working", "-o", "out/back.pdf");
+        var bad = Runner.RunSeparately(out _, out var badError, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--pandoc-base", "project");
+
+        // Assert: Pandoc semantics are the default and the error says what to do
+        Assert.Equal(1, plain);
+        Assert.Contains("found beside the defaults file as 'docs/guide/title.txt'", plainOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "plain.pdf")));
+
+        // Assert: the flag and the key give the same document, and the frame adds the cover and the signatories
+        Assert.Equal(0, flagged);
+        Assert.Equal(0, keyed);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "flag.pdf"))))
+        {
+            Assert.Contains("Hello.", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "key.pdf"))))
+        {
+            var text = PdfFile.AllText(document);
+            Assert.Contains("Hello.", text, StringComparison.Ordinal);
+            Assert.Contains("Pat Lead", text, StringComparison.Ordinal);
+            Assert.True(document.PageCount >= 3);
+        }
+
+        // Assert: the flag beats the key, and a bad value is a usage error that names the choices
+        Assert.Equal(1, keyedBack);
+        Assert.Contains("'title.txt' was not found", backOutput, StringComparison.Ordinal);
+        Assert.Equal(1, bad);
+        Assert.Contains("--pandoc-base requires 'working' or 'defaults-file', not 'project'", badError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error:", keyedOutput, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a contained file scope refuses a project input outside its root, with an error and no output.
     /// </summary>
     [Fact]

@@ -59,13 +59,16 @@ The `--output` option is optional for a project that sets `output`. A project fi
 | `--project <file>` | The same, with an explicit option |
 | `-o`, `--output <file>` | The PDF file to write; required unless the project sets `output` |
 | `--theme <file>` | A theme file, applied after the theme files of the project; repeatable |
+| `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
-braces. The `output` key of a project is a template that is written relative to the project folder instead, see
-*Project Files*. One or more `--theme` files turn a list of Markdown files into a project of one content part, so the
-theme layering applies to them as well. The themes layer in the order given, and the last one wins key by key, see
-*Themes*; a theme file that cannot be read or is not valid is an error, and a key that PrintMark does not know is a
-warning that names the file and the line (an error with `--strict`).
+braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
+Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
+only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
+`--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
+as well. The themes layer in the order given, and the last one wins key by key, see *Themes*; a theme file that cannot
+be read or is not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
+line (an error with `--strict`).
 
 ## Options That Set Document Values
 

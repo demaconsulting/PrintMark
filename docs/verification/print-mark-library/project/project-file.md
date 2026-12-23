@@ -76,6 +76,10 @@ that is refused, or a diagnostic with the wrong severity or line is a failure.
 - `ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError` (in `Project/TocPartTests.cs`): `toc` on a table of contents, a
   list of figures, a list of tables, a cover, and a back cover is one error that names the kind with the line, and a
   value of `0` is an error at its line that says the value must be true or false.
+- `PandocFrame_InputFilesToken_ReplacedByInputFiles`, `PandocFrame_NoPartsInFrame_ImplicitBody`, and
+  `PandocFrame_TokenInNativeProject_Error` (in `Project/PandocFrameTests.cs`): `${input-files}` is kept as an entry in
+  the frame mode and a map without `files` and `parts` gets one body part with it; in a native project it is an error
+  that names the `x-printmark` frame.
 
 #### Comments of the Source
 

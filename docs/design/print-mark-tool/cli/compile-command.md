@@ -120,8 +120,9 @@ is reported, so one run shows all of them.
 Builds the metadata map from the `--meta` pairs in order (the last of a repeated key wins), then sets `subject`,
 `language`, and (joined with `, `) `keywords` from their options, so that the specific options beat `--meta` for the
 same key; passes `Title` and `Author` (which the library lets beat the metadata map), the output file (used literally,
-with no fields expanded), the theme files, and `Strict` only when the flag was given (`null` leaves the decision to the
-project).
+with no fields expanded), the theme files, the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an
+option that was not given leaves the choice to the defaults file), and `Strict` only when the flag was given (`null`
+leaves the decision to the project).
 
 The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
 `--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,

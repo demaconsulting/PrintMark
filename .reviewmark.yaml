@@ -295,6 +295,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame token)
 
   # PrintMarkLibrary-Project-ProjectLoader Review (one per unit)
   - id: PrintMarkLibrary-Project-ProjectLoader
@@ -310,6 +311,7 @@ reviews:
       - "docs/verification/print-mark-library/project/project-loader.md"              # unit verification
       - "src/DemaConsulting.PrintMark/Project/ProjectLoader.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Project/ProjectLoaderTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame project, hint)
 
   # PrintMarkLibrary-Project-PandocImport Review (one per unit)
   - id: PrintMarkLibrary-Project-PandocImport
@@ -324,7 +326,9 @@ reviews:
       - "docs/design/print-mark-library/project/pandoc-import.md"                     # unit design
       - "docs/verification/print-mark-library/project/pandoc-import.md"               # unit verification
       - "src/DemaConsulting.PrintMark/Project/PandocImport.cs"                        # unit source
+      - "src/DemaConsulting.PrintMark/Project/PandocImport.Frame.cs"                  # unit source (frame and merge)
       - "test/DemaConsulting.PrintMark.Tests/Project/PandocImportTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs"             # unit tests (frame)
       - "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs"                 # unit tests
 
   # PrintMarkLibrary-Project-DocumentMetadata Review (one per unit)

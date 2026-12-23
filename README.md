@@ -62,7 +62,9 @@ PrintMark provides:
   documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
-- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
+- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use; paths can
+  start at the defaults file (`--pandoc-base`), and an `x-printmark` key can carry a cover, signatories, revisions, and
+  a theme
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
@@ -143,7 +145,8 @@ attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent 
 byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
 files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
 Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
-reported.
+reported. Its paths are relative to the working folder as in Pandoc, or to the defaults file with `--pandoc-base
+defaults-file`, and its `x-printmark` key can hold the project settings of a full document.
 
 The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.

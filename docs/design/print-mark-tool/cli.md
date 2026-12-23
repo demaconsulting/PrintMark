@@ -11,9 +11,9 @@ subsystem to read parsed flags, the file scope of the run, and the output channe
 units: `Context`, `HelpCommand`, and `CompileCommand`. The options of the command line fall into groups: the files to
 compile (Markdown files, or a project file with `--project`), the document options (`--title`, `--author`, `--subject`,
 `--keywords`, `--language`, `--meta`), the layout and look options (`--page-size`, `--justify`, `--number-headings`,
-`--theme`), the archive options (`--pdfa`, `--attach-sources`), `--strict`, the file access options (`--file-access`,
-`--allow-root`), and the general options (`--version`, `--help`, `--silent`, `--validate`, `--results`, `--depth`,
-`--log`).
+`--theme`), the archive options (`--pdfa`, `--attach-sources`), `--strict`, the base of the paths of a Pandoc defaults
+file (`--pandoc-base`), the file access options (`--file-access`, `--allow-root`), and the general options (`--version`,
+`--help`, `--silent`, `--validate`, `--results`, `--depth`, `--log`).
 
 ### Interfaces
 
@@ -23,12 +23,12 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into properties (the input files in order, the project files, the output file, the
   document options and the `--meta` pairs, the page size, the layout flags, the theme files, the PDF/A level, the
-  attach-sources choice, the strict flag, the file access options, and the general flags; an option that was not given
-  is unset, so that a project or a theme can decide), creates the file scope of the run from `--file-access` and
-  `--allow-root`, and opens the log file if `--log` is present (the scope creates the folder of the log file when it
-  does not exist and replaces an existing log file); a log file that is the same file as an input file or as the output
-  file is refused before it is opened. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for
-  `--results`.
+  attach-sources choice, the strict flag, the base of Pandoc paths, the file access options, and the general flags; an
+  option that was not given is unset, so that a project or a theme can decide), creates the file scope of the run from
+  `--file-access` and `--allow-root`, and opens the log file if `--log` is present (the scope creates the folder of the
+  log file when it does not exist and replaces an existing log file); a log file that is the same file as an input file
+  or as the output file is refused before it is opened. Returns a fully initialized `Context`. Accepts `--result` as a
+  legacy alias for `--results`.
 - *Constraints*: Throws `ArgumentNullException` when `args` is null; throws `ArgumentException` for unknown or
   malformed arguments (an option without its value, a `--depth` outside 1 to 6, a page size other than `letter` and
   `a4`, a `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`, a
@@ -109,12 +109,12 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
 - *Contract*: Accepts a `Context`. When the context has a project file, loads the project through the file scope with
-  the command-line values (output, title, author, metadata, themes, strict) as its highest level; otherwise checks the
-  input and output files. Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page
-  size, layout flags, PDF/A level, and attach-sources choice only when the user gave them), reports the diagnostics,
-  and, when there is no error, writes the PDF file (through the file scope, which replaces the output file only when the
-  whole file was written) and reports it. Every problem that the user can fix is reported through the context, so
-  `--silent` and `--log` apply to it and the exit code is 1.
+  the command-line values (output, title, author, metadata, themes, strict, the base of Pandoc paths) as its highest
+  level; otherwise checks the input and output files. Checks the `SOURCE_DATE_EPOCH` variable, compiles with the
+  PrintMark library (with the page size, layout flags, PDF/A level, and attach-sources choice only when the user gave
+  them), reports the diagnostics, and, when there is no error, writes the PDF file (through the file scope, which
+  replaces the output file only when the whole file was written) and reports it. Every problem that the user can fix is
+  reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 

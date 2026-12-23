@@ -524,6 +524,14 @@ passed; the file identifies itself as PDF/A-3u and embeds the Markdown source as
 options does neither, and a level that does not exist exits with code 1. This scenario is tested by
 `PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources`.
 
+**PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder**: A defaults file with bare input
+names is run from the folder above it: without an option it exits with 1, names the file found beside the defaults file
+and writes nothing; with `--pandoc-base defaults-file` it writes the PDF file; a second defaults file with the key
+`x-printmark: {base: defaults-file}` and a frame (a cover, the body at the token, signatories from its metadata) writes
+a file with the signer in it; `--pandoc-base working` beats the key and exits with 1; and a value that is not a base is
+a usage error that names the choices. This scenario is tested by
+`PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder`.
+
 **PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing**: A project with a signature part that
 writes empty signature fields is compiled without a level, which writes the file, and with `--pdfa a3u`, which gives an
 `Error:` line with `PM0032` that says PDF/A cannot be combined with empty signature fields, exit code 1, and no file.

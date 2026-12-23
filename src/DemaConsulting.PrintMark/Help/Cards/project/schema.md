@@ -79,6 +79,9 @@ most of the keys below, with the file [[#guide]]. A document that needs only fil
 | `pdfa`, `attachments` | PDF/A level (`none`, `a3a`, `a3b`, `a3u`) and files to embed. |
 | `parts` or `files` | The content, see [[project/parts]]; use one of them, never both. |
 
+In a Pandoc defaults file, the key `x-printmark` holds these keys as a frame (the version key is not needed, and `parts`
+and `files` are optional there), next to the reserved keys `base` and `project`; see [[project/pandoc]].
+
 ## Paths and output
 
 A path is relative to the folder of the project file; `${.}` is the folder of the file that holds it. A path with `*`,

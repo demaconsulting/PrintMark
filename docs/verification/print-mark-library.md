@@ -339,6 +339,15 @@ reads the PDF file back.
 - `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc
   defaults file and its title file compile with the title, author, and language of the title file and numbered
   sections, and the key that has no meaning (`template`) is reported.
+- `PrintMarkLibrary_PandocPathBase_DefaultsFileFolder_CompilesFromParentFolderDeterministically`
+  (`PrintMark-Lib-PandocPathBase`): A defaults file with bare file names, loaded from the folder above it, compiles with
+  the host choice of the folder of the defaults file and with the key `x-printmark: {base: defaults-file}`; the text is
+  there, the structure is accessible, and the three files are identical byte for byte.
+- `PrintMarkLibrary_PandocFrame_FullDocumentFromOneDefaultsFile_AccessibleAndDeterministic`
+  (`PrintMark-Lib-PandocFrame`): One defaults file with a frame (a theme file, a cover, the body at the token, a
+  revision history and signatories from its metadata, and the Pandoc table of contents) compiles to the parts in that
+  order, with the title of the title file, the revision and the signer in tables, an accessible structure, and the same
+  bytes on a second compilation.
 - `PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder` (`PrintMark-Lib-MetadataLayers`): The
   same title and author in the front matter, the project, and the options resolve to the value of the highest level,
   the resolved title is in the header and in the file properties, and the front matter is not printed.

@@ -801,6 +801,34 @@ sections:
         tests:
           - PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata
 
+      - id: PrintMark-Lib-PandocPathBase
+        title: >-
+          The library shall let a caller or a Pandoc defaults file choose the folder of the defaults file as the base of
+          its relative paths, so that a definition with bare file names builds from any working folder, and shall keep
+          the working folder as the base when nobody chooses.
+        tags: [system]
+        justification: |
+          Teams that write the files of a document beside its defaults file need one setting, not a prefix in every
+          path, and the documents that already build must not change.
+        children:
+          - PrintMark-Project-PandocPathBase
+        tests:
+          - PrintMarkLibrary_PandocPathBase_DefaultsFileFolder_CompilesFromParentFolderDeterministically
+
+      - id: PrintMark-Lib-PandocFrame
+        title: >-
+          The library shall build a complete document, with a cover, a table of contents, revisions, signatories, and a
+          theme, from one Pandoc defaults file whose x-printmark key carries the project settings, with an accessible
+          structure and identical bytes for identical input.
+        tags: [system]
+        justification: |
+          The same definition file that Pandoc read must be able to carry everything a corporate document needs, so
+          that the move is one edit of one file per document.
+        children:
+          - PrintMark-Project-PandocFrame
+        tests:
+          - PrintMarkLibrary_PandocFrame_FullDocumentFromOneDefaultsFile_AccessibleAndDeterministic
+
       - id: PrintMark-Lib-MetadataLayers
         title: >-
           The library shall resolve each metadata value from the YAML front matter of the Markdown files (lowest

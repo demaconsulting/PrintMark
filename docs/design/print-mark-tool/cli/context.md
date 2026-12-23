@@ -82,6 +82,10 @@ option was not given, so that the project decides. `none` is a choice that switc
 
 **AttachSources**: `bool?` — `true` when `--attach-sources` was present; `null` otherwise, so that the project decides.
 
+**PandocBaseDefaultsFile**: `bool?` — the base of the paths of a Pandoc defaults file from `--pandoc-base`
+(`defaults-file` is `true`, `working` is `false`, in any letter case); `null` when the option was not given, so that the
+`x-printmark.base` key of the file decides (and the working folder without it). The last of repeated options wins.
+
 **FileAccess**, **AllowRoots** (private to the parser): the link mode of the last `--file-access` (`follow`, `within`,
 or `block`, in any letter case; none when absent) and the folders of every `--allow-root`.
 
@@ -123,11 +127,11 @@ it records the real path of the new log (`LogRealPath`: the real path of the fol
 path to the former target of a replaced link is not taken for the log. If the open fails, a `finally` block disposes the
 half-built context so that its scope is not leaked. The parser reads the arguments left to right. An argument that names
 an option sets the matching value, taking the next argument as its value when the option has one (`--project`,
-`--theme`, `--meta`, and `--pdfa` among them, with their value checks described under *Error Handling*; `--strict`,
-`--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and is not a
-known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input file
-otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the log
-file is an input file, a project file, a theme file, or the output file, if the scope refuses the path (including a
+`--theme`, `--meta`, `--pdfa`, and `--pandoc-base` among them, with their value checks described under *Error Handling*;
+`--strict`, `--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and
+is not a known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input
+file otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the
+log file is an input file, a project file, a theme file, or the output file, if the scope refuses the path (including a
 malformed path, which FileScope reports as a `PathException`), if the folder cannot be created, or if the log file
 cannot be opened. That is the one contract for a log file that cannot be opened: every failure to open it reaches the
 caller as an `InvalidOperationException` with the text "Failed to open log file '{path}': {detail}", and the original
@@ -206,22 +210,24 @@ project.
 whole number from 1 to 6 ("--depth requires an integer between 1 and 6 for ..."), or page size that is not `letter` or
 `a4` ("--page-size requires 'letter' or 'a4', not '{value}'"; the comparison ignores case), a `--pdfa` level that is not
 `none`, `a3a`, `a3b`, or `a3u` ("--pdfa requires 'none', 'a3a', 'a3b', or 'a3u', not '{value}'"; the comparison ignores
-case), a `--meta` value without an equals sign or with an empty key ("--meta requires key=value, not '{value}'"), a
-missing `--project`, `--theme`, `--meta`, or `--pdfa` value ("{option} requires a project file argument", "a theme file
-argument", "a key=value argument", or "a level argument"), a `--file-access` value that is not `follow`, `within`, or
-`block` ("Option value '{value}' is not valid; --file-access takes follow, within, or block."), or `--allow-root`
-combined with `--file-access follow` ("Option value '--allow-root' is not valid; it cannot be used with --file-access
-follow."); it throws `PathException` (an `ArgumentException`) for a root that does not exist, with the message of
-FileScope. A token that is one of the tool's own option names (an exact match against the parser's list of known
-options) is treated as a missing value, so `--log --silent` is an error rather than a log file named `--silent`; any
-other value, including one that starts with `-`, is accepted. The exception is created without a parameter name, so its
-message is exactly the text above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to
-open log file '{path}': {detail}") when the `--log` file is also an input file (`{detail}` is "the file is also an input
-file"), a project file, a theme file, or the output file ("the file is also the output file"), when the scope refuses
-the log path (a path outside the roots, a link that the mode refuses, or a malformed path), when the folder of the
-`--log` file cannot be created, or when the file cannot be opened; an input file, a project file, a theme file, or an
-output file is never opened or changed by the log. The exception that FileScope or the file system raised is kept as the
-inner exception. These exceptions propagate to `Program.Main`.
+case), a `--pandoc-base` value that is not `working` or `defaults-file` ("--pandoc-base requires 'working' or
+'defaults-file', not '{value}'"; the comparison ignores case), a `--meta` value without an equals sign or with an empty
+key ("--meta requires key=value, not '{value}'"), a missing `--project`, `--theme`, `--meta`, `--pdfa`, or
+`--pandoc-base` value ("{option} requires a project file argument", "a theme file argument", "a key=value argument", "a
+level argument", or "a base argument"), a `--file-access` value that is not `follow`, `within`, or `block` ("Option
+value '{value}' is not valid; --file-access takes follow, within, or block."), or `--allow-root` combined with
+`--file-access follow` ("Option value '--allow-root' is not valid; it cannot be used with --file-access follow."); it
+throws `PathException` (an `ArgumentException`) for a root that does not exist, with the message of FileScope. A token
+that is one of the tool's own option names (an exact match against the parser's list of known options) is treated as a
+missing value, so `--log --silent` is an error rather than a log file named `--silent`; any other value, including one
+that starts with `-`, is accepted. The exception is created without a parameter name, so its message is exactly the text
+above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to open log file '{path}':
+{detail}") when the `--log` file is also an input file (`{detail}` is "the file is also an input file"), a project file,
+a theme file, or the output file ("the file is also the output file"), when the scope refuses the log path (a path
+outside the roots, a link that the mode refuses, or a malformed path), when the folder of the `--log` file cannot be
+created, or when the file cannot be opened; an input file, a project file, a theme file, or an output file is never
+opened or changed by the log. The exception that FileScope or the file system raised is kept as the inner exception.
+These exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
 (for example a full disk) is not hidden: it surfaces as an `IOException` from the method that wrote the entry, because

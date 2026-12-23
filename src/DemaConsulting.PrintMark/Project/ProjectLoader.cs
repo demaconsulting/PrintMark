@@ -12,7 +12,8 @@ namespace DemaConsulting.PrintMark.Project;
 /// <remarks>
 ///     <para>
 ///         <b>Format.</b> A file with the top-level key <c>printmark</c> is a native project (<see cref="ProjectFile"/>);
-///         any other file is read as Pandoc defaults (<see cref="PandocImport"/>).
+///         any other file is read as Pandoc defaults (<see cref="PandocImport"/>), whose <c>x-printmark</c> frame may name a
+///         native project file; that file is read through the scope as well.
 ///     </para>
 ///     <para>
 ///         <b>Files.</b> Every read goes through the <see cref="Scope"/>, so its link mode and roots govern each file.
@@ -66,7 +67,7 @@ internal static class ProjectLoader
     public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides)
     {
         var diagnostics = new List<Diagnostic>();
-        var model = ReadModel(scope, path, diagnostics, out var rootStrict);
+        var model = ReadModel(scope, path, overrides, diagnostics, out var rootStrict);
         return model is null ? Failed(overrides, diagnostics, rootStrict) : Build(scope, model, overrides, diagnostics);
     }
 
@@ -131,7 +132,7 @@ internal static class ProjectLoader
                 {
                     diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", SourceOf(model.Path)));
                 }
-                else if (ReadText(scope, file, diagnostics, "Input file") is { } text)
+                else if (ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing)) is { } text)
                 {
                     accepted.Add(file);
                     sources.Add(new MarkdownSource(file, text));
@@ -195,6 +196,34 @@ internal static class ProjectLoader
         {
             Attachments = attachments
         };
+    }
+
+    /// <summary>
+    ///     Makes the hint for an input file of a Pandoc defaults file that was not found against the working folder but
+    ///     exists beside the defaults file, where the DocTemplates convention puts it.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="model">The project.</param>
+    /// <param name="missing">The path that was not found.</param>
+    /// <returns>The text to add to the message, or null when there is no hint (the file is not one of the <c>input-files</c> or is not beside the defaults file).</returns>
+    private static string? PandocHint(Scope scope, ProjectFile model, string missing)
+    {
+        if (model.PandocHintFolder is not { } folder || !model.PandocInputFiles.Contains(missing, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            var beside = FsPath.ToForwardSlashes(FsPath.Normalize(FsPath.Join(folder, missing)));
+            return beside != missing && scope.TryFileExists(beside, out var exists, out _) && exists
+                ? $" It was found beside the defaults file as '{beside}': set 'x-printmark: {{base: defaults-file}}' in the defaults file or pass '--pandoc-base defaults-file' to resolve the paths against the defaults file."
+                : null;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -383,13 +412,14 @@ internal static class ProjectLoader
     /// </summary>
     /// <param name="scope">The file scope.</param>
     /// <param name="path">The path of the project file.</param>
+    /// <param name="overrides">The command-line overrides; the base folder of a Pandoc defaults file is read from them.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="rootStrict">
     ///     Receives whether the root of the file asks for strict mode (<c>strict: true</c>), also when the rest of the file is
     ///     unusable, so that the failure is reported with the strictness that the project asked for.
     /// </param>
     /// <returns>The model, or null when the file is unusable.</returns>
-    private static ProjectFile? ReadModel(Scope scope, string path, List<Diagnostic> diagnostics, out bool rootStrict)
+    private static ProjectFile? ReadModel(Scope scope, string path, ProjectOverrides overrides, List<Diagnostic> diagnostics, out bool rootStrict)
     {
         rootStrict = false;
         var name = FsPathText(path);
@@ -416,9 +446,43 @@ internal static class ProjectLoader
         }
 
         rootStrict = map.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
-        return map.Find("printmark") is not null
-            ? ProjectFile.Parse(map, name, diagnostics)
-            : PandocImport.Parse(map, name, diagnostics);
+        if (map.Find("printmark") is not null)
+        {
+            return ProjectFile.Parse(map, name, diagnostics);
+        }
+
+        // The frame of a Pandoc defaults file may ask for strict mode as well
+        rootStrict |= (map.Find("x-printmark")?.Value as YamlMap)?.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
+        return PandocImport.Parse(map, name, diagnostics, overrides.DefaultsFileBase, frameProject => ReadFrameProject(scope, frameProject, diagnostics));
+    }
+
+    /// <summary>
+    ///     Reads the native project file that the <c>x-printmark</c> frame of a Pandoc defaults file names.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path of the native project file, as a path of the scope.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>The project (which may list <c>${input-files}</c>), or null when the file is unusable.</returns>
+    private static ProjectFile? ReadFrameProject(Scope scope, string path, List<Diagnostic> diagnostics)
+    {
+        var name = FsPathText(path);
+        if (ReadText(scope, path, diagnostics, "Project file") is not { } text)
+        {
+            return null;
+        }
+
+        var root = YamlReader.Read(text, name, diagnostics);
+        if (root is not YamlMap map || map.Find("printmark") is null)
+        {
+            if (root is not null || !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                diagnostics.Add(Problem("The project file that 'x-printmark.project' names must be a native project file with the top-level key 'printmark'.", name));
+            }
+
+            return null;
+        }
+
+        return ProjectFile.Parse(map, name, diagnostics, frame: true);
     }
 
     /// <summary>
@@ -448,8 +512,9 @@ internal static class ProjectLoader
     /// <param name="path">The path.</param>
     /// <param name="diagnostics">Receives the problem.</param>
     /// <param name="what">Names the kind of file in the message.</param>
+    /// <param name="notFoundHint">Gives text that is added to the message when the file is not found, or null for none.</param>
     /// <returns>The text, or null.</returns>
-    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what)
+    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null)
     {
         try
         {
@@ -461,7 +526,7 @@ internal static class ProjectLoader
 
             if (!exists)
             {
-                diagnostics.Add(Problem($"{what} '{path}' was not found.", FsPathText(path)));
+                diagnostics.Add(Problem($"{what} '{path}' was not found.{notFoundHint?.Invoke(path)}", FsPathText(path)));
                 return null;
             }
 

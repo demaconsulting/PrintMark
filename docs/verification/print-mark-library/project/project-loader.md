@@ -30,6 +30,11 @@ diagnostic is a failure.
   order, not in sorted order, with the pattern's matches in ordinal order.
 - `ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative`: a defaults file in a subfolder is detected, its
   paths are relative to the working folder, its title file is read, and the template gets a note, not a warning.
+- `ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint` and
+  `ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder`: a missing input that exists beside the defaults file
+  gets the hint with the path found and both ways to fix it (one that exists nowhere gets none); the key and the
+  override of the host load the same file from the parent folder, and the host can switch the key back to the working
+  folder.
 - `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`: a pattern without match is a warning; a
   missing literal file and a missing metadata file are errors.
 - `ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning` and

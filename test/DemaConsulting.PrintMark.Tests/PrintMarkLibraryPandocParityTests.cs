@@ -486,4 +486,116 @@ public class PrintMarkLibraryPandocParityTests
 
         Assert.Empty(pdf.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Compiles the defaults file <c>docs/x/definition.yaml</c> of a scratch folder from the folder itself (the working
+    ///     folder is the folder above the defaults file) twice, with the given host choice of the base.
+    /// </summary>
+    /// <param name="definition">The text of the defaults file.</param>
+    /// <param name="defaultsFileBase">The choice of the host, or <see langword="null"/> to let the file decide.</param>
+    /// <param name="files">The other files, by path relative to the folder of the defaults file.</param>
+    /// <param name="project">Receives the loaded project of the first load.</param>
+    /// <param name="second">Receives the bytes of a second compilation.</param>
+    /// <returns>The bytes of the first compilation.</returns>
+    private static byte[] CompileDefaults(
+        string definition,
+        bool? defaultsFileBase,
+        IReadOnlyDictionary<string, string> files,
+        out PrintMarkProject project,
+        out byte[] second)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "docs", "x"));
+        File.WriteAllText(Path.Join(scratch.Path, "docs", "x", "definition.yaml"), definition);
+        foreach (var (path, text) in files)
+        {
+            File.WriteAllText(Path.Join(scratch.Path, "docs", "x", path), text);
+        }
+
+        using var scope = Scope.Trusted(scratch.Path);
+        var overrides = new ProjectOverrides { DefaultsFileBase = defaultsFileBase };
+        project = PrintMarkProject.Load(scope, "docs/x/definition.yaml", overrides);
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        var compiler = new PrintMarkCompiler();
+        var first = compiler.Compile(project, out _);
+        second = compiler.Compile(PrintMarkProject.Load(scope, "docs/x/definition.yaml", overrides), out _);
+        return first;
+    }
+
+    /// <summary>
+    ///     Proves that the DocTemplates convention (bare names beside the defaults file) compiles from the folder above, when
+    ///     the host chooses the folder of the defaults file, and that the PDF file is the same as when the key asks for it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PandocPathBase_DefaultsFileFolder_CompilesFromParentFolderDeterministically()
+    {
+        // Arrange
+        var files = new Dictionary<string, string>
+        {
+            ["title.txt"] = "---\ntitle: Beside Title\n---\n",
+            ["intro.md"] = "# Introduction\n\nBeside text.\n"
+        };
+
+        // Act: the host overrides; then the key alone
+        var byHost = CompileDefaults("input-files: [title.txt, intro.md]\n", true, files, out _, out var again);
+        var byKey = CompileDefaults("input-files: [title.txt, intro.md]\nx-printmark: {base: defaults-file}\n", null, files, out _, out _);
+
+        // Assert: the text is there, the same input gives the same bytes, and the key and the host agree
+        using var pdf = PdfReadback.Open(byHost);
+        Assert.Contains("Beside text.", pdf.AllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(byHost, again);
+        Assert.Equal(byHost, byKey);
+    }
+
+    /// <summary>
+    ///     Proves that one defaults file with an <c>x-printmark</c> frame drives a full document: a cover, a table of
+    ///     contents, the body from the input files, a revision history and signatories from the metadata, and a theme from
+    ///     a file; the structure is accessible and the output is the same every time.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PandocFrame_FullDocumentFromOneDefaultsFile_AccessibleAndDeterministic()
+    {
+        // Arrange
+        const string Definition = """
+            input-files: [title.txt, intro.md]
+            number-sections: true
+            table-of-contents: true
+            toc-depth: 2
+            metadata:
+              revisions:
+                - {version: "1.0", date: 2026-01-02, description: First release., author: Ann}
+              approver:
+                - {name: Carol Approver, role: Manager}
+            x-printmark:
+              base: defaults-file
+              theme: [brand.theme.yaml]
+              metadata: {subtitle: Frame Subtitle}
+              parts:
+                - {id: cover, kind: cover}
+                - {id: body, files: ["${input-files}"], start: next}
+                - {id: rev, kind: revisions, start: next}
+                - {id: sign, kind: signatories, start: next}
+            """;
+        var files = new Dictionary<string, string>
+        {
+            ["title.txt"] = "---\ntitle: Frame Title\n---\n",
+            ["intro.md"] = "# Introduction\n\nBody text.\n",
+            ["brand.theme.yaml"] = "printmark-theme: 1\ntypography:\n  justify: true\n"
+        };
+
+        // Act
+        var first = CompileDefaults(Definition, null, files, out var project, out var second);
+
+        // Assert: every part is there, in order, and the Pandoc table of contents came before the body
+        Assert.Equal(["Cover", "Toc", "Content", "Revisions", "Signatories"], project.Model!.Parts.Select(p => p.Kind.ToString()));
+        using var pdf = PdfReadback.Open(first);
+        var text = pdf.FoldedAllText;
+        Assert.Contains("Frame Title", text, StringComparison.Ordinal);
+        Assert.Contains("Body text.", text, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "First release.");
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "Carol Approver");
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(first, second);
+    }
 }

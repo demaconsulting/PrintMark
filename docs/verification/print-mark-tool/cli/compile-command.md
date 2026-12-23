@@ -409,6 +409,11 @@ the second has no PDF/A identification, and the third identifies itself as PDF/A
 and the file without the option embeds nothing. This scenario is tested by
 `CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources`.
 
+**CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile**: A Pandoc defaults file that names its
+input by a bare name is compiled without the option, which reports the file as missing with exit code 1, and with
+`--pandoc-base defaults-file`, which writes the PDF file. This scenario is tested by
+`CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile`.
+
 **CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused**: A project inside the root names an input file
 outside the root, and the run has `--allow-root` for the folder of the project; the input is reported, the exit code is
 1, and no PDF file is written. This scenario is tested by

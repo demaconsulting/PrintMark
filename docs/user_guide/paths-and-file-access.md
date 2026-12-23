@@ -18,8 +18,8 @@ the path, decides whether it may be used.
 | `theme`, `resource-path` | A native project | The folder of the project file |
 | `attachments.files[].path` | A native project | The folder of the project file |
 | `output` | A native project | The folder of the project file |
-| `input-files`, `metadata-files` | Pandoc defaults | The working folder |
-| `resource-path` | Pandoc defaults | The working folder |
+| `input-files`, `metadata-files` | Pandoc defaults | The working folder, or the defaults file by choice |
+| `resource-path` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `extends` | A theme file | The folder of the theme file |
 | `fonts` faces | A theme file | The theme folder, then `resource-path` |
 | `src` and `image` of layers | A theme file | The theme folder, then `resource-path` |

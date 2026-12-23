@@ -110,7 +110,9 @@ namespace DemaConsulting.PrintMark;
 ///         <c>PrintMarkProject.Load(scope, path, overrides)</c> reads a project file and everything it names (the
 ///         metadata files, the themes, and every input file) through the scope. A file that has the top-level key
 ///         <c>printmark</c> is a native project; any other YAML file is read as a Pandoc defaults file, whose paths start
-///         at the base folder of the scope. <c>PrintMarkProject.LoadFiles(scope, files, overrides)</c> loads plain
+///         at the base folder of the scope (or at the folder of the defaults file when <c>ProjectOverrides.DefaultsFileBase</c>
+///         or its <c>x-printmark: {base: defaults-file}</c> key says so, and its <c>x-printmark</c> key can hold the settings of a
+///         native project). <c>PrintMarkProject.LoadFiles(scope, files, overrides)</c> loads plain
 ///         Markdown files as one part without a project file. Problems with the contents of files are diagnostics of the
 ///         project (<c>Diagnostics</c>), never exceptions: even a project file that is missing or refused by the scope is
 ///         a diagnostic. Check <c>HasErrors</c> before compiling, because compiling a
