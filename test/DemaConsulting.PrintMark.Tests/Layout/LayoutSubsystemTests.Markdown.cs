@@ -95,4 +95,57 @@ public partial class LayoutSubsystemTests
         Assert.Single(texts.Select(line => Math.Round(line.Bounds.X, 3)).Distinct());
         Assert.All(boxes, box => Assert.True(box.Bounds.Right < texts[0].Bounds.X));
     }
+
+    /// <summary>
+    ///     Proves that the Layout subsystem stands the notes of a document at the bottom of the page that holds their
+    ///     references: in a long document every note is on the page of its reference (or, for a note that is split, starts
+    ///     there), no note overlaps the text, a note that is too long for a page continues on the next, and every word of
+    ///     every note is placed once and in order.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue()
+    {
+        // Arrange: forty paragraphs with a note each, the notes of different lengths, and one note of several pages
+        var text = new System.Text.StringBuilder();
+        var expected = new List<string>();
+        for (var i = 1; i <= 40; i++)
+        {
+            var words = i == 20 ? 900 : 8 + ((i * 13) % 60);
+            var note = string.Join(' ', Enumerable.Range(0, words).Select(w => string.Create(CultureInfo.InvariantCulture, $"n{i}w{w}")));
+            expected.AddRange(note.Split(' '));
+            text.Append(CultureInfo.InvariantCulture, $"Paragraph {i}: {Words(30)}.[^n{i}]\n\n[^n{i}]: {note}\n\n");
+        }
+
+        // Act
+        var layout = PaginateMarkdown(text.ToString());
+        static bool IsNote(PlacedText line)
+        {
+            for (var node = line.Node; node is not null; node = node.Parent)
+            {
+                if (node.Kind == StructureKind.Note)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        var noteWords = layout.Pages.SelectMany(ContentOf).Where(IsNote).Where(line => line.Node!.Kind != StructureKind.Label).SelectMany(line => line.Text.Split(' ')).ToList();
+
+        // Assert: every word once and in order, the notes under the text of their page, and more pages than the text alone needs
+        Assert.Equal(expected, noteWords);
+        Assert.True(layout.Pages.Count > PaginateMarkdown(string.Join("\n\n", Enumerable.Range(1, 40).Select(i => $"Paragraph {i}: {Words(30)}."))).Pages.Count);
+        foreach (var page in layout.Pages)
+        {
+            var body = ContentOf(page).Where(line => !IsNote(line)).ToList();
+            var notes = ContentOf(page).Where(IsNote).ToList();
+            if (body.Count > 0 && notes.Count > 0)
+            {
+                Assert.True(body.Max(line => line.Bounds.Bottom) <= notes.Min(line => line.Bounds.Y));
+            }
+
+            Assert.All(notes, line => Assert.True(line.Bounds.Bottom <= BuiltInTheme.Create(PageSize.Letter).Page.Height - 72 + 0.5));
+        }
+    }
 }

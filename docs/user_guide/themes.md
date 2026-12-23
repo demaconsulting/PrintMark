@@ -44,6 +44,7 @@ page-templates:
 | `signatories` | The signature blocks, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
 | `styles` | The style of every kind of block |
+| `footnotes` | The numbers and notes of footnotes and the rule above them, see *Footnotes* |
 | `defaults` | The page templates that parts use when they name none |
 | `page-templates` | The pages, see *Page Templates and Numbering* |
 
@@ -675,6 +676,41 @@ names must exist, or the template is an error.
 styles:
   cover-title: {font: Liberation Sans, size: 34, bold: true, color: $accent, line-height: 1.1, space-after: 10}
 ```
+
+## Footnotes
+
+The `footnotes` section styles the footnotes of *Writing Markdown*: the number in the text, the notes at the bottom of
+the page, the rule above them, and the room that they may take. Every key is optional.
+
+```yaml
+footnotes:
+  numbering: part
+  reference: {scale: 0.7, rise: 0.35, color: "#2F6B3A", bold: false, link: true}
+  text: {size: 8.5, color: "#374151", indent: 0}
+  label: {format: "{n}.", scale: 1, rise: 0, gap: 4}
+  rule: {color: "#2F6B3A", width: 0.75, length: 40%, space-before: 8, space-after: 4}
+  gap: 3
+  max-height: 0.3
+```
+
+- `numbering`: `document` (default) numbers the notes through the whole document; `part` starts again at 1 in every
+  part.
+- `reference`: the number in the text. `scale` (default 0.7) and `rise` (0.35) are multiples of the size of the text
+  around it, `color` defaults to the link color, `bold` is off, and `link` (default `true`) makes it a link to the note.
+- `text`: the style of the notes. The text keys of a style (`font`, `size`, `color`, `line-height`, `bold`, `italic`,
+  `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) change only what they state of the body text at
+  85 percent of its size, and `indent` is the distance of the notes from the left edge of the content.
+- `label`: the number in front of a note. `format` has `{n}` for the number (default `{n}`), `scale` (0.7) and `rise`
+  (0.35) are multiples of the size of the note, and `gap` is the space after the label (default 2 pt).
+- `rule`: the line between the text and the notes of a page. `color`, `width` (default 0.5 pt; 0 draws no rule),
+  `length` (a length, or a percentage of the content width; default 33%), `space-before` (6), and `space-after` (4).
+- `gap`: the space between two notes, and between two paragraphs of one note; default 2 pt.
+- `max-height`: the most of the content area that the notes of one page may take, as a fraction from 0.1 to 0.9;
+  default 0.4.
+
+The text of a note hangs after its label, which links back to the reference. A note that does not fit on a page
+continues on the next page, see *Footnotes* in *Writing Markdown*. The part-by-part numbering is a setting of the whole
+theme, so it applies to every part of the project that uses the theme.
 
 ## Default Templates
 

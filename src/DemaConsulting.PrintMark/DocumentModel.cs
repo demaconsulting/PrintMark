@@ -877,6 +877,40 @@ internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInlin
 }
 
 /// <summary>
+///     A reference to a footnote: a number in the text and the note itself, which the layout places at the bottom of the
+///     page that holds the reference (<c>[^label]</c> with its definition, or the inline note <c>^[text]</c>).
+/// </summary>
+/// <remarks>
+///     The note travels with its reference, so a definition that several references use is a separate note for each of them
+///     (Pandoc does the same). The reference has no text of its own: the number is given by the layout, which counts the
+///     references in reading order.
+/// </remarks>
+/// <param name="Label">The label that the author wrote (<c>1</c> for <c>[^1]</c>); empty for an inline note.</param>
+/// <param name="Blocks">The content of the note: the blocks of the definition, or the one paragraph of an inline note.</param>
+internal sealed record FootnoteRef(string Label, IReadOnlyList<Block> Blocks) : IInline
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the content of the note.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the text of the reference as a reader of the running text sees it: none, because the number is not text of
+    ///     the author and the note is not part of the sentence.
+    /// </summary>
+    public string PlainText => string.Empty;
+}
+
+/// <summary>
 ///     A line break inside a paragraph that the author wrote only to wrap the source; it renders as a space.
 /// </summary>
 internal sealed record SoftBreak : IInline

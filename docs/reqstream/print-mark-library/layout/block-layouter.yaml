@@ -995,3 +995,32 @@ sections:
                   - BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted
                   - BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop
                   - BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn
+
+              - id: PrintMark-BlockLayouter-Footnotes
+                title: >-
+                  The BlockLayouter shall lay out a footnote reference as a raised, smaller number that links to its
+                  note, number the notes through the document or again in every part, lay each note out once at the full
+                  width of the content in the note style with its label (a link back to the reference) hanging before
+                  its text, put the note on the text of the reference so that the rows of a table cell, list item,
+                  quotation, admonition, heading, or paragraph carry the notes of their lines, take the note out of the
+                  flow of the part, and give every reference and note a destination that no other has.
+                justification: |
+                  The paginator places a note by the rows that hold its reference, so the layout must hand over each
+                  note
+                  with the row of its reference, laid out once, with the structure and destinations that tie the two
+                  together.
+                tests:
+                  - BlockLayouter_Footnote_Reference_IsRaisedSmallNumberThatLinksToTheNote
+                  - BlockLayouter_Footnote_Note_HasLabelLinkingBackAndHangingText
+                  - BlockLayouter_Footnote_Rows_FirstRowHasDestinationAndNoSpaceAbove
+                  - BlockLayouter_Footnote_InList_NoteUsesFullWidthAndNoteTextSize
+                  - BlockLayouter_Footnote_ThemeStyle_ChangesReferenceLabelAndText
+                  - BlockLayouter_Footnote_Numbering_DocumentRunsOnAndPartRestarts
+                  - BlockLayouter_Footnote_UsedTwice_GivesTwoNotesWithOwnDestinations
+                  - BlockLayouter_Footnote_InBlocks_NotesBelongToTheRowOfTheReference
+                  - BlockLayouter_Footnote_InTableCell_ReferenceIsInsideTheCell
+                  - FootnoteBody_Of_ArtifactRow_HasNoNotes
+                  - BlockLayouter_Footnote_InlineNoteAndBlocks_AreLaidOut
+                  - BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled
+                  - BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart
+                  - FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow

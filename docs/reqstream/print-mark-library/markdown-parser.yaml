@@ -632,15 +632,19 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedFootnotes
             title: >-
-              The MarkdownParser shall write a footnote reference as its label in square brackets and a footnote
-              definition as a paragraph that starts with its label, and shall report each with a diagnostic.
+              The MarkdownParser shall report a footnote that cannot be placed with a diagnostic on the line of the
+              construct: a footnote inside a footnote (the inner reference is written as text), a definition that no
+              reference uses (it is left out), and a heading, table, figure, or box in a note (written as a paragraph of
+              its text), and shall report nothing for a footnote that can be placed.
             justification: |
-              Footnotes are not rendered; keeping the label lets the reader still match a reference with its
-              definition.
+              A note that cannot be placed would otherwise vanish or change silently; the author must be told, and the
+              readable fallback keeps the words. A footnote that is placed needs no report.
             tests:
-              - MarkdownParser_Parse_Footnote_BecomesTextWithWarnings
+              - MarkdownParser_Parse_UnsupportedFootnoteForms_AreReported
+              - MarkdownParser_Parse_FootnoteWithUnsupportedBlock_KeepsTheTextAndReports
+              - MarkdownParser_InlineNote_NestedOrNotInline_IsReportedOrKeptAsText
             children:
-              - PrintMark-OTS-Markdig-Footnotes
+              - PrintMark-OTS-Markdig-FootnoteDefinitions
 
           - id: PrintMark-MarkdownParser-DiagnosticLocations
             title: >-
@@ -741,3 +745,46 @@ sections:
               - MarkdownParser_Scripts_InCellHeadingAndLink_AreRead
             children:
               - PrintMark-OTS-Markdig-SuperSubscript
+
+          - id: PrintMark-MarkdownParser-Footnotes
+            title: >-
+              The MarkdownParser shall convert each reference to a footnote definition (`[^label]`, also several side by
+              side) into a reference that carries the blocks of the definition (paragraphs, lists, quotations, and
+              code), as a note of its own for every reference, resolve a definition within the file that holds it, and
+              read the reference beside a superscript as before.
+            justification: |
+              Pandoc documents use footnotes for sources and clarifications. The layout places a note at the bottom of
+              the
+              page that holds its reference, so the note must travel with the reference through the model, a definition
+              that is used twice is a note for each use (as in Pandoc), and two references side by side must not lose
+              one (Markdig alone reads them as a reference link).
+            tests:
+              - MarkdownParser_Parse_Footnote_BecomesReferenceWithNote
+              - MarkdownParser_Parse_FootnoteUsedTwice_GivesEachReferenceItsOwnNote
+              - MarkdownParser_Footnote_AdjacentReferences_AreTwoReferences
+              - MarkdownParser_Footnote_AdjacentBracketsThatAreNotReferences_KeepTheirMeaning
+              - MarkdownParser_Footnote_DefinitionWithBlocks_KeepsEveryBlock
+              - MarkdownParser_Footnote_DefinitionsBelongToTheirFile
+              - MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork
+            children:
+              - PrintMark-OTS-Markdig-Footnotes
+              - PrintMark-OTS-Markdig-FootnoteDefinitions
+              - PrintMark-OTS-Markdig-FootnoteAdjacency
+
+          - id: PrintMark-MarkdownParser-InlineNotes
+            title: >-
+              The MarkdownParser shall read a Pandoc inline note (`^[text]`) as a reference that carries one paragraph
+              of the formatted text, let brackets nest and let a backslash or a code span hide a bracket, keep a caret
+              that starts no note as it was (a superscript marker or text), and read inline notes in headings, list
+              items, table cells, and over several lines.
+            justification: |
+              Pandoc's inline note is the short form of a footnote and Markdig does not know it. Reading it must not
+              change the superscript syntax that shares the caret, and a bracket that is not closed must not swallow the
+              rest of the paragraph.
+            tests:
+              - MarkdownParser_InlineNote_Text_IsAReferenceWithItsFormattedParagraph
+              - MarkdownParser_InlineNote_Brackets_NestAndAreEscaped
+              - MarkdownParser_InlineNote_NotANote_IsTextOrSuperscript
+              - MarkdownParser_InlineNote_InBlocks_IsFoundEverywhere
+            children:
+              - PrintMark-OTS-Markdig-InlineNoteGap

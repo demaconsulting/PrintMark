@@ -40,6 +40,10 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     rise takes part in the equality, so a raised run never merges with a plain one, and it moves the drawing only, not
 ///     the width, so measuring ignores it.
 /// </param>
+/// <param name="Note">
+///     The footnote that the text is the reference of, or <see langword="null"/>; the paginator finds the notes of a line
+///     through it, so the note stands at the bottom of the page that holds the line. Compared by reference.
+/// </param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -52,7 +56,8 @@ internal sealed record RunStyle(
     double LetterSpacing = 0,
     bool SmallCaps = false,
     double SmallCapsSize = TextStyle.DefaultSmallCapsSize,
-    double Rise = 0)
+    double Rise = 0,
+    FootnoteBody? Note = null)
 {
     /// <summary>
     ///     Measures a text as it is drawn in this style: the width of the text in the face plus the letter spacing of every

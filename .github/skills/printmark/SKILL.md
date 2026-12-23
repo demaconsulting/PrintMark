@@ -80,12 +80,14 @@ examples before writing a key.
 | Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
+| Footnotes and inline notes | `markdown/footnotes` |
 | Images and diagrams as figures | `markdown/figures` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |
 | Styles of text, headings, and tables | `theme/typography`, `theme/headings`, `theme/tables` |
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
+| Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
 | Table of contents, lists, bookmarks, heading numbers | `navigation`, `theme/toc` |
 | Signature page and signatories | `signatures`, `theme/signatories` |
 | Revision history | `revisions` |

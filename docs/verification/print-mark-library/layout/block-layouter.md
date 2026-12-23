@@ -458,3 +458,29 @@ The scenarios of definition lists, task lists, and scripts are in `Layout/BlockL
   `BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn` (`PrintMark-BlockLayouter-Scripts`): a superscript and a
   subscript are runs of the scale of the typography, raised and lowered by its rise and drop, the plain text around them
   has no rise, the theme changes the three numbers, and a raised run is a segment of its own.
+
+The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
+
+- `BlockLayouter_Footnote_Reference_IsRaisedSmallNumberThatLinksToTheNote`,
+  `BlockLayouter_Footnote_ThemeStyle_ChangesReferenceLabelAndText`, and
+  `BlockLayouter_Footnote_Numbering_DocumentRunsOnAndPartRestarts` (`PrintMark-BlockLayouter-Footnotes`): the reference
+  is the number in a smaller size, raised, with the note and a link whose structure is a link in a reference in the
+  paragraph; the theme changes its size, color, boldness, link, and the label and text of the note; and the numbers run
+  on through the document or start again in every part with unique destinations.
+- `BlockLayouter_Footnote_Note_HasLabelLinkingBackAndHangingText`,
+  `BlockLayouter_Footnote_Rows_FirstRowHasDestinationAndNoSpaceAbove`, and
+  `BlockLayouter_Footnote_InList_NoteUsesFullWidthAndNoteTextSize` (`PrintMark-BlockLayouter-Footnotes`): a note has its
+  label first in a label element (a link back to the reference) of the note element, its paragraphs hang after the
+  label, the first row has the destination and no space above it, the second paragraph is a gap below, and a note
+  referenced from a nested list is laid out at the full width and the size of the note text.
+- `BlockLayouter_Footnote_UsedTwice_GivesTwoNotesWithOwnDestinations`,
+  `BlockLayouter_Footnote_InBlocks_NotesBelongToTheRowOfTheReference`,
+  `BlockLayouter_Footnote_InTableCell_ReferenceIsInsideTheCell`, and `FootnoteBody_Of_ArtifactRow_HasNoNotes`
+  (`PrintMark-BlockLayouter-Footnotes`): two references of one definition are two notes, the notes of a heading, a table
+  cell, a list item, an admonition, and a quotation are on the rows of their lines, the reference in a cell is inside
+  the cell, and a repeated header has no notes.
+- `BlockLayouter_Footnote_InlineNoteAndBlocks_AreLaidOut`, `BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled`,
+  `BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart`, and
+  `FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow` (`PrintMark-BlockLayouter-Footnotes`): an inline
+  note, a list, and code are laid out as notes; a note in a note is left out and an empty note has a row for its label;
+  the note is not in the rows of the part; and the height of a stretch of rows leaves out the space above its first row.

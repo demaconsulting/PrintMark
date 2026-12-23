@@ -102,7 +102,7 @@ warnings.
 be used, as [[files]] explains. A refused path is an `Error:` and nothing is written. The output, the log, and the
 results file never replace an input, a project, a theme, or each other.
 
-**Diagnostics.** Markdown that the tool cannot render (HTML, footnotes, an image inside running text) is replaced by
+**Diagnostics.** Markdown that the tool cannot render (HTML, an image inside running text) is replaced by
 readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have their own `PM`
 codes. A warning does not change the exit code. An `Error:` line, such as a
 missing input file or an invalid project, exits 1 and writes no PDF file.

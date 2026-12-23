@@ -47,14 +47,15 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 /// <remarks>
 ///     <para>
 ///         Parsing is delegated to Markdig (CommonMark plus strikethrough, superscript and subscript, bare-URL links, pipe
-///         tables, definition lists, task lists, footnotes, and YAML front matter, the last so that it can be skipped
+///         tables, definition lists, task lists, footnotes (the definitions of Markdig and the inline notes of Pandoc), and
+///         YAML front matter, the last so that it can be skipped
 ///         rather than printed). Markdig's syntax tree is
 ///         converted at once, so no Markdig type leaves this unit and later stages stay independent of the
 ///         parser library.
 ///     </para>
 ///     <para>
 ///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
-///         supported subset (HTML, footnotes, images inside running text, links to anything but an absolute address) are
+///         supported subset (HTML, images inside running text, links to anything but an absolute address) are
 ///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
 ///         on its own and the blocks are concatenated in the order supplied.
 ///     </para>
@@ -213,6 +214,11 @@ internal static class MarkdownParser
         ///     The caption that was read ahead for the table that follows, or <see langword="null"/>.
         /// </summary>
         private List<IInline>? _pendingCaption;
+
+        /// <summary>
+        ///     The number of footnotes whose content is being converted; a footnote inside a footnote is not supported.
+        /// </summary>
+        private int _noteDepth;
 
         /// <summary>
         ///     Gets the diagnostics collected so far.
@@ -397,6 +403,27 @@ internal static class MarkdownParser
             }
 
             ConvertChildren(syntax, output, 0);
+            ReportUnusedFootnotes(syntax);
+        }
+
+        /// <summary>
+        ///     Reports the footnote definitions that no reference uses; Markdig leaves them out of the syntax tree, so they are
+        ///     found among its definitions.
+        /// </summary>
+        /// <param name="syntax">The syntax tree of the source.</param>
+        private void ReportUnusedFootnotes(Md.MarkdownDocument syntax)
+        {
+            IEnumerable<Md.LinkReferenceDefinition> definitions = Md.LinkReferenceDefinitionExtensions.GetLinkReferenceDefinitions(syntax, false)?.Links.Values ?? Enumerable.Empty<Md.LinkReferenceDefinition>();
+            var unused = definitions
+                .OfType<FootnoteLinkReferenceDefinition>()
+                .Select(definition => definition.Footnote)
+                .Where(footnote => footnote.Links.Count == 0)
+                .OrderBy(footnote => footnote.Line);
+            foreach (var footnote in unused)
+            {
+                _line = footnote.Line + 1;
+                Report(DiagnosticCodes.UnsupportedFootnote, $"The footnote definition [{LabelOf(footnote.Label)}] is never referenced and was left out.", _line);
+            }
         }
 
         /// <summary>
@@ -592,12 +619,9 @@ internal static class MarkdownParser
                     ConvertTable(table, output, line);
                     break;
 
-                case FootnoteGroup group:
-                    foreach (var footnote in group.OfType<Footnote>())
-                    {
-                        ConvertFootnote(footnote, output, depth);
-                    }
-
+                case FootnoteGroup:
+                    // The notes travel with their references (see ConvertFootnoteReference), so the group that Markdig
+                    // collects at the end of the document adds nothing
                     break;
 
                 case CustomContainer custom:
@@ -1354,32 +1378,150 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Converts a footnote definition to ordinary blocks led by its bracketed label.
+        ///     Converts a reference to a footnote definition (<c>[^label]</c>) into a model reference that carries the note.
         /// </summary>
-        /// <param name="footnote">The Markdig footnote definition.</param>
-        /// <param name="output">Receives the converted blocks.</param>
-        /// <param name="depth">Nesting depth of the footnote group.</param>
-        private void ConvertFootnote(Footnote footnote, List<Block> output, int depth)
+        /// <remarks>
+        ///     Every reference converts the definition again, so each reference has a note of its own (Pandoc does the same
+        ///     when a label is used twice). A reference inside a note is not supported and is written as text.
+        /// </remarks>
+        /// <param name="footnote">The Markdig footnote definition that the reference points to.</param>
+        /// <param name="output">Receives the model reference.</param>
+        private void ConvertFootnoteReference(Footnote footnote, List<IInline> output)
         {
-            var line = footnote.Line + 1;
-            _line = line;
-            Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the definition of [{LabelOf(footnote.Label)}] was written as a paragraph.", line);
-
-            var blocks = ConvertContainer(footnote, depth);
-
-            // Lead the first paragraph with the label so the reference can still be matched by the reader
-            var label = new TextRun($"[{LabelOf(footnote.Label)}] ");
-            if (blocks.Count > 0 && blocks[0] is Paragraph first)
+            var label = LabelOf(footnote.Label);
+            if (_noteDepth > 0)
             {
-                blocks[0] = first with { Content = [label, .. first.Content] };
-            }
-            else
-            {
-                blocks.Insert(0, new Paragraph([label], _source, line));
+                Report(DiagnosticCodes.UnsupportedFootnote, $"A footnote inside a footnote is not supported; the reference to [{label}] was written as text.", _line);
+                AddText(output, $"[{label}]");
+                return;
             }
 
-            output.AddRange(blocks);
+            var saved = _line;
+            _noteDepth++;
+            List<Block> blocks;
+            try
+            {
+                blocks = ConvertContainer(footnote, 1);
+            }
+            finally
+            {
+                _noteDepth--;
+            }
+
+            _line = saved;
+
+            // When the definition ends in a block that is not a paragraph, Markdig adds a paragraph for the arrow back to the
+            // reference; it is empty once the arrow is dropped
+            if (blocks.Count > 0 && blocks[^1] is Paragraph { Content.Count: 0 })
+            {
+                blocks.RemoveAt(blocks.Count - 1);
+            }
+
+            output.Add(new FootnoteRef(label, KeepNoteBlocks(blocks, label)));
         }
+
+        /// <summary>
+        ///     Converts an inline note (<c>^[text]</c>) into a model reference that carries the note.
+        /// </summary>
+        /// <remarks>
+        ///     The text between the brackets is inline content, so it is parsed again and must come out as one paragraph; a
+        ///     text that does not (it holds a blank line, or a construct that makes another kind of block) is kept as the
+        ///     literal text of one paragraph.
+        /// </remarks>
+        /// <param name="note">The Markdig inline note.</param>
+        /// <param name="output">Receives the model reference.</param>
+        private void ConvertInlineNote(InlineNote note, List<IInline> output)
+        {
+            if (_noteDepth > 0)
+            {
+                Report(DiagnosticCodes.UnsupportedFootnote, "A footnote inside a footnote is not supported; the inner note was written as text.", _line);
+                AddText(output, "^[" + note.Content + "]");
+                return;
+            }
+
+            var saved = _line;
+            var content = new List<IInline>();
+            _noteDepth++;
+            try
+            {
+                var syntax = TryParse(note.Content);
+                if (syntax is { Count: 1 } && syntax[0] is Md.ParagraphBlock paragraph)
+                {
+                    content = ConvertInlines(paragraph.Inline);
+                }
+                else
+                {
+                    AddText(content, note.Content);
+                }
+            }
+            finally
+            {
+                _noteDepth--;
+            }
+
+            _line = saved;
+            output.Add(new FootnoteRef(string.Empty, [new Paragraph(content, _source, saved)]));
+        }
+
+        /// <summary>
+        ///     Keeps the blocks that a footnote can hold; the others are written as a paragraph of their text and reported.
+        /// </summary>
+        /// <remarks>
+        ///     A note holds paragraphs, lists, quotations, and code. A heading would join the outline of the document, and a
+        ///     table, a figure, or a box would not fit in the strip that a page gives to its notes.
+        /// </remarks>
+        /// <param name="blocks">The converted blocks of the note.</param>
+        /// <param name="label">The label of the note, for the message.</param>
+        /// <returns>The blocks of the note.</returns>
+        private List<Block> KeepNoteBlocks(List<Block> blocks, string label)
+        {
+            for (var i = 0; i < blocks.Count; i++)
+            {
+                if (blocks[i] is not (Heading or TableBlock or FigureBlock or Admonition))
+                {
+                    continue;
+                }
+
+                var block = blocks[i];
+                Report(
+                    DiagnosticCodes.UnsupportedFootnote,
+                    $"A footnote cannot hold a {BlockName(block)}; the {BlockName(block)} in the footnote [{label}] was written as a paragraph of its text.",
+                    block.Line);
+                blocks[i] = new Paragraph([new TextRun(ReadableText(block))], block.SourceName, block.Line);
+            }
+
+            return blocks;
+        }
+
+        /// <summary>
+        ///     Names a kind of block for a message.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns>The name of the kind in lower case.</returns>
+        private static string BlockName(Block block) => block switch
+        {
+            Heading => "heading",
+            TableBlock => "table",
+            FigureBlock => "figure",
+            _ => "box"
+        };
+
+        /// <summary>
+        ///     Gets the text that a reader sees in a block that a footnote cannot hold.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns>The text; empty when the block has none.</returns>
+        private static string ReadableText(Block block) => block switch
+        {
+            Heading heading => InlineText.ToPlainText(heading.Content),
+            Paragraph paragraph => InlineText.ToPlainText(paragraph.Content),
+            FigureBlock figure => figure.Caption.Count > 0 ? InlineText.ToPlainText(figure.Caption) : figure.Alt,
+            Admonition box => string.Join(' ', box.Blocks.Select(ReadableText).Where(text => text.Length > 0)),
+            TableBlock table => string.Join(
+                "; ",
+                table.Header.Concat(table.Body).Select(row => string.Join(' ', row.Cells.Select(cell => InlineText.ToPlainText(cell.Content))))),
+            _ => string.Empty
+        };
 
         /// <summary>
         ///     Converts the inline content of a leaf block.
@@ -1772,8 +1914,11 @@ internal static class MarkdownParser
                     break;
 
                 case FootnoteLink footnoteLink:
-                    Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the reference to [{LabelOf(footnoteLink.Footnote.Label)}] was written as text.", _line);
-                    AddText(output, $"[{LabelOf(footnoteLink.Footnote.Label)}]");
+                    ConvertFootnoteReference(footnoteLink.Footnote, output);
+                    break;
+
+                case InlineNote inlineNote:
+                    ConvertInlineNote(inlineNote, output);
                     break;
 
                 case MdInlines.ContainerInline container:

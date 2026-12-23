@@ -319,9 +319,11 @@ public class MarkdownParserSyntaxTests
         // Act
         var result = Parse("Note[^1] and x^2^.\n\n[^1]: The note.\n");
 
-        // Assert: the footnote is still reported and the superscript is read
-        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedFootnote);
-        Assert.Contains(result.Document.Blocks.OfType<Paragraph>().First().Content, inline => inline is Superscript);
+        // Assert: the footnote is a reference and nothing is reported for it, and the superscript is read
+        Assert.Empty(result.Diagnostics);
+        var content = result.Document.Blocks.OfType<Paragraph>().Single().Content;
+        Assert.Contains(content, inline => inline is FootnoteRef);
+        Assert.Contains(content, inline => inline is Superscript);
     }
 
     /// <summary>

@@ -437,3 +437,42 @@ sections:
                   - Paginator_Paginate_KeepSpaceAtTop_CountsTheKeptSpaceWhenFillingAPage
                   - Paginator_Paginate_KeepSpaceAtTop_ContinuationOfAParagraphStartsAtTheTop
                   - Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop
+
+              - id: PrintMark-Paginator-Footnotes
+                title: >-
+                  The Paginator shall reserve the room of the notes of a page while it fills the page, place a row after
+                  the first of its page only when it fits together with its notes (otherwise the row moves to the next
+                  page with its reference, as the rules for headings, widows, and orphans allow), derive the notes of a
+                  page from the rows it ends up with, draw them at the bottom of the content area under a rule in the
+                  style of the theme (none for a rule of width 0), add the destination of each reference and of each
+                  note, offset vertical alignment by the notes, restart the numbers in every part when the theme says
+                  so, and draw nothing and change nothing for a page without notes.
+                justification: |
+                  A note must stand on the page of its reference. The text above it must never be overlapped, and a
+                  document without notes must be paginated exactly as before.
+                tests:
+                  - Paginator_Footnotes_NotesStandAtTheBottomUnderARule
+                  - Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement
+                  - Paginator_Footnotes_NoteThatDoesNotFit_MovesTheRowWithItsReference
+                  - Paginator_Footnotes_InTableListAndAdmonition_NotesStandOnThePageOfTheReference
+                  - Paginator_Footnotes_PartNumbering_RestartsInEveryPart
+                  - Paginator_Footnotes_RuleStyle_ChangesTheRuleAndTheGap
+                  - Paginator_Footnotes_ZeroWidthRule_DrawsNoRule
+
+              - id: PrintMark-Paginator-FootnoteContinuation
+                title: >-
+                  The Paginator shall, for the notes of the first row of a page, which cannot move, place them as far as
+                  they fit under the cap of the theme, split a note between lines so that the page keeps the orphan
+                  lines and the next page gets the widow lines, carry the rest to the top of the notes of the next page
+                  without its label and before the notes of that page, never let the notes of a page take more than the
+                  cap of the content area, and add pages that hold only the notes that carried over when the document
+                  ends with a carry.
+                justification: |
+                  A note longer than a page must still be printed whole and in order, and the cap guarantees that every
+                  page keeps room for text, so that layout always ends.
+                tests:
+                  - Paginator_Footnotes_NoteTooLongForThePage_SplitsAndCarriesTheRest
+                  - Paginator_Footnotes_MaxHeight_CapsTheNotesOfEveryPage
+                  - Paginator_Footnotes_Split_KeepsOrphanAndWidowLines
+                  - Paginator_Footnotes_CarriedNote_StandsBeforeTheNotesOfTheNextPage
+                  - Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder

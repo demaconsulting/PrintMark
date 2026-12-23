@@ -125,3 +125,16 @@ sections:
                   box is a block that belongs together.
                 tests:
                   - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+
+              - id: PrintMark-StructureTagger-NoteElements
+                title: >-
+                  The StructureTagger shall tag a footnote as a note with an identifier that is unique in the file (also
+                  for the part of a note that continues on another page) and the number that refers to it as a
+                  reference.
+                justification: |
+                  The standard types of a note and a reference tell assistive technology what a footnote is, which a
+                  paragraph at the bottom of a page would not, and PDF/UA requires every note to have a unique
+                  identifier.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun

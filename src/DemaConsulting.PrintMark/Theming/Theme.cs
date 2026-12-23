@@ -853,6 +853,13 @@ internal sealed record Theme(
     public TextStyle GetDefinitionTerm() => Markdown.Definitions.Term ?? Body.Text with { Bold = true };
 
     /// <summary>
+    ///     Gets the text style of the notes at the bottom of a page: the one the theme sets, or the body text smaller.
+    /// </summary>
+    /// <returns>The text style of the notes.</returns>
+    public TextStyle GetFootnoteText() =>
+        Markdown.Footnotes.Text ?? Body.Text with { Size = Body.Text.Size * FootnoteStyle.DefaultTextScale };
+
+    /// <summary>
     ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds). The theme keeps its
     ///     own read-only copy of the dictionary that was supplied.
     /// </summary>

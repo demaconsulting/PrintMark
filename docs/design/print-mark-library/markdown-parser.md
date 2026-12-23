@@ -63,7 +63,9 @@ Constructs and their treatment:
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
 | Inline HTML tag | known element: tag dropped (see below); other name: literal text | `PM0004` |
-| Footnote reference and definition | label in brackets, paragraph | `PM0005` |
+| Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
+| Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
+| Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
 The severity of a diagnostic is a warning unless stated: `PM0001` is an Info. Strict mode (the `Strict` flag of the
@@ -223,6 +225,37 @@ before definition lists were enabled, and `TryReadCaption` of the converter is u
 Every other colon line is a definition, so a glossary entry that has its definition directly under its term is never
 taken for a caption, even with a table below it. A grid table is a block of its own before the colon line is seen, so a
 caption after a grid table needs no rule. `Table:` captions never start with a colon and are unaffected.
+
+#### Footnotes (`MarkdownParser.cs` and `PandocSyntax.cs`)
+
+Markdig resolves `[^label]` through the link reference definitions of the document, so a reference becomes a
+`FootnoteLink` that points to a `Footnote` block (the definition, a container of blocks that ends with an arrow back to
+the reference). Markdig collects the referenced definitions in a group at the end of the document and leaves out those
+that nothing refers to. The converter does not write the group. For each `FootnoteLink` it converts the blocks of the
+definition again (so every reference is a note of its own, as in Pandoc when a label is used twice) into a `FootnoteRef`
+with the label and the blocks, drops the empty paragraph that holds only the arrow, and keeps the blocks that a note can
+hold (paragraphs, lists, quotations, code); a heading, table, figure, or box is written as a paragraph of its text and
+reported (`PM0005`). While the blocks of a note are converted, a reference inside them is not made a note but written as
+its label in brackets and reported. A definition belongs to the source that holds it, as the sources are parsed one by
+one; the definitions that no reference uses are found after the conversion of the source among the link reference
+definitions of its syntax tree (the footnote definitions are in them with no link) and each is reported on its line
+(`PM0005`).
+
+Two extensions of `PandocSyntaxExtension` complete the syntax:
+
+- `InlineNoteParser` (an inline parser for the caret, placed before the emphasis parser so that it sees the caret first)
+  reads `^[` and the text to the bracket that closes it (brackets nest, a backslash hides the next character, and a code
+  span is skipped whole) as an `InlineNote` leaf with the raw text; a caret that is not followed by `[`, and a note
+  that is never closed, are declined and read as before. The converter parses the text again with the same pipeline and,
+  when the result is one paragraph, makes a `FootnoteRef` of its inlines (a note inside it is reported as above); any
+  other result (a list, several paragraphs) is kept as the text of one paragraph, because the Pandoc note is inline
+  content. The line of a diagnostic found in the note is that of the note.
+- `AdjacentFootnoteParser` (an inline parser for the closing bracket, placed before the link parser) handles two
+  references side by side. CommonMark reads `[a][b]` as a reference link with the label `b`, so Markdig made `[^a][^b]`
+  one reference to `b` and lost the first note. When a closing bracket ends `[^label]` for a defined footnote and `[^`
+  follows, the parser gives the bracket to the link parser of the pipeline with the text cut off after it, which closes
+  it as the shortcut reference that it is; any other bracket is left alone, so `[text][label]` and undefined labels keep
+  their meaning.
 
 ### Error Handling
 

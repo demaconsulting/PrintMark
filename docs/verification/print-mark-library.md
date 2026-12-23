@@ -191,11 +191,11 @@ with an independent reader.
 - `PrintMarkLibrary_FrontMatter_Block_NotPrinted` (`PrintMark-Lib-FrontMatter`): Front matter text is absent from the
   output.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
-  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, inline HTML tags (`PM0004` twice), and a
-  footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
+  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, and inline HTML tags (`PM0004` twice) yield
+  warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
   without its tags (`Inline spanned text and comment.`),
-  the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
-  absent without a warning.
+  and a footnote that is placed as a note (the number after `Note`, the note text with its label, and no `PM0005`) are
+  all in the output, and an inline HTML comment is absent without a warning.
 - `PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell`
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
@@ -1044,3 +1044,38 @@ These scenarios are in `PrintMarkLibraryMarkdownParityTests.cs`; they use the pu
 - `PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-DefinitionLists` and
   `PrintMark-Lib-ScriptsAndTaskLists`): a strict project whose theme sets the done box, the indent of the definitions,
   and the script scale compiles with no warning and the file shows the box, the indent, and the smaller script.
+
+### Footnotes
+
+These scenarios are in `PrintMarkLibraryMarkdownParityTests.cs` (and one in `Navigation/SampleProjectTests.cs`); they
+use the public API only and read the file back.
+
+- `PrintMarkLibrary_Footnotes_NotesAreAtTheBottomOfThePageInReadingOrder` (`PrintMark-Lib-Footnotes`): a document with a
+  note of two paragraphs, an inline note, and notes in a table cell, a list item, and an admonition compiles with no
+  warning to one page; the numbers are small lines after the sentences, the six lines of notes are in the order of their
+  references, below the last line of the body and above the footer, smaller than the body text, and no definition text
+  is left in the body.
+- `PrintMarkLibrary_Footnotes_Structure_HasNotesLabelsAndReferences` (`PrintMark-Lib-Footnotes`): the structure has five
+  `Note` elements, each with an `Lbl` that holds a `Link` and then its paragraphs (two for the first), five `Reference`
+  elements numbered 1 to 5 with a `Link` inside (also in a table cell), the notes after the body, and no accessibility
+  finding.
+- `PrintMarkLibrary_Footnotes_LinksGoBothWays` (`PrintMark-Lib-Footnotes`): the page has ten internal links, five to the
+  notes and five back to the references, every destination exists on the page, and every note is linked in both
+  directions.
+- `PrintMarkLibrary_Footnotes_PagesHoldTheNotesOfTheirLines` (`PrintMark-Lib-Footnotes`): in a document of several pages
+  a short note stands on the page of its reference and nowhere else, a note of 400 words that does not fit a page has
+  every word once and in order over the pages that hold it, and the structure passes the accessibility checker.
+- `PrintMarkLibrary_Footnotes_CompileTwice_ByteIdentical` and
+  `PrintMarkLibrary_Footnotes_PdfA3_IsIdentifiedAndAccessible` (`PrintMark-Lib-Footnotes`): the document is byte for
+  byte the same when compiled twice, and compiled at PDF/A-3a, 3u, and 3b it is identified with its level, reports no
+  PDF/A and no accessibility finding, and passes the accessibility checker.
+- `PrintMarkLibrary_Footnotes_NoteElements_HaveUniqueIdentifiers` (`PrintMark-Lib-Footnotes`): a document with three
+  notes, the last too long for a page, writes an identifier for every `Note` element of the structure and no identifier
+  twice.
+- `PrintMarkLibrary_Footnotes_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-Footnotes`): a strict project with two parts
+  and a theme that numbers by part, writes the label as `n.`, and sets the size and indent of the notes compiles with no
+  warning, and each part has its note numbered 1, in the size and at the indent of the theme.
+- `NavigationSubsystem_SampleProject_TechnicalBuildNotes_FootnotesStandOnThePageOfTheirReference`
+  (`PrintMark-Lib-Footnotes`): the three notes of the build notes sample (one of two paragraphs under the fault codes
+  table, one in the units, and an inline note) stand on the page of their references, the structure has three notes and
+  no finding, and each note has its two links.

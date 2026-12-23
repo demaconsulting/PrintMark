@@ -6,7 +6,7 @@ The BlockLayouter unit turns the blocks of a document into rows. It is one class
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
 captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
-`BlockLayouter.Definitions.cs` (definition lists), and
+`BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -28,8 +28,15 @@ tested without blocks.
   properties say what else the row is: `Mark` (a heading, for the `{section}` field of the page furniture), `Nav` (a
   destination that links, bookmarks, and lists go to), `StartsPage` and `StartSide` (a heading that starts a page on a
   side), `Table` and `IsTableHeader` and `RowGroup` (the row belongs to a table, to its header, and to which cells),
-  `Artifact` (a repeated header that is drawn but not part of the structure), and `TopSpace` (the space before the row
-  that the paginator keeps above it when it is the first row of a page; 0 unless the style keeps its space at the top).
+  `Artifact` (a repeated header that is drawn but not part of the structure), `TopSpace` (the space before the row that
+  the paginator keeps above it when it is the first row of a page; 0 unless the style keeps its space at the top), and
+  `Anchors` (the names of destinations that start at the row without being listed in the contents: the first row of a
+  footnote).
+- **`FootnoteBody`**: a footnote as the layout hands it over: its number, the destination of its first row, the
+  destination of its reference, and its rows (laid out once at the full width of the part), with the height of the whole
+  note and of a stretch of its rows (the first row takes no space above it). `FootnoteBody.Of(row)` finds the notes
+  whose references stand in the text of a row (through `RunStyle.Note`), in reading order, each once; a repeated header
+  has none.
 - **Row items** (`IRowItem`): `RowText` (a `TextLine` with its horizontal position, top and height of its line box,
   baseline, and structure element; `Decoration` marks text that is not part of the structure, such as line numbers and
   invisible anchors), `RowFill` (a rectangle across the full row height: code panel, quotation bar, table fill;
@@ -216,6 +223,34 @@ only.
 minus `subscript-drop` times it; a script inside a script adds the rises, and the rise takes part in the equality of
 `RunStyle`, so a raised run never merges with a plain one. The rise does not change the width of the text or the height
 of its line.
+
+##### Footnotes
+
+`Flatten` meets a `FootnoteRef` and calls `AddFootnoteReference` (in `BlockLayouter.Footnotes.cs`). The reference takes
+the next number (one run for the document, or again from 1 in every part when `footnotes.numbering` is `part`;
+`Continue` restarts the count at a part) and a pair of destinations, `pm:fn-N` for the note and `pm:fnref-N` for the
+reference, with N counted over the whole run so that they stay unique when the numbers restart. It is a text item with
+the number, whose style has the size (`reference.scale` times the text around it), the rise (`reference.rise` times that
+size), the color (`reference.color`, else the link color), the face (bold when asked), no underline, the link element,
+and the note (`RunStyle.Note`, compared by reference). The link is a `Link` element (destination `pm:fn-N`) inside a
+`Reference` element in the element of the block that holds the text (a paragraph, a heading, a table cell); with
+`reference.link` false the number is plain raised text.
+
+`LayoutNote` lays the note out at the moment of the reference so that numbers and structure follow reading order, but
+takes its rows out of the flow of the part (the rows added since the start are cut off and the pending space is put
+back). The theme in force is replaced for the duration by a copy whose body is the style of the notes
+(`Theme.GetFootnoteText()`, spacing 0 above and `footnotes.gap` below, left aligned), so paragraphs, lists, quotations,
+and code in a note follow the size of the notes; the content is laid out in a frame of the width of the part from
+`footnotes.text.indent`, indented by the width of the label and `label.gap`, so the label hangs. The structure is `Note`
+(an element directly in the document) with a `Lbl` that holds a `Link` back to the reference (destination `pm:fnref-N`),
+followed by the elements of the blocks. The label is a text row item before the first line, on its baseline, in the
+label style (`label.format` with `{n}`, `label.scale`, `label.rise`), and the first row gets the destination of the
+note, no space above it, and no mark. A note without blocks has one empty row for its label. A note inside a note, which
+the parser never produces, is left out.
+
+`AppendText` and `BuildRowSlices` need no change: the notes of a row are found by `FootnoteBody.Of` from the references
+in its lines, so every kind of block that turns lines into rows (paragraphs, headings, list items, quotations,
+admonitions, captions, and table cells, where the slice of a row takes the notes of its lines) carries its notes.
 
 ##### Quotations
 

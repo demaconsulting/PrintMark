@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
@@ -259,5 +260,222 @@ public class PrintMarkLibraryMarkdownParityTests
         Assert.True(definition.Left - term.Left > 55);
         var (script, before) = Glyph(pdf, "m", "2");
         Assert.True(script.FontSize < before.FontSize * 0.6);
+    }
+
+    /// <summary>
+    ///     A document with a note, an inline note, and notes in a table, a list, and an admonition, used by the footnote
+    ///     tests that look at the whole result.
+    /// </summary>
+    private const string FootnoteDocument =
+        "# Field Report\n\n"
+        + "The unit passed the test.[^test] It was then shipped.^[By road, in one lot.]\n\n"
+        + "[^test]: The test ran for 48 hours.\n\n    The log is kept with the report.\n\n"
+        + "| Check | Result |\n| --- | --- |\n| Seal | Intact[^seal] |\n\n"
+        + "[^seal]: Checked by a second person.\n\n"
+        + "- Hand over the unit.^[Signed on delivery.]\n\n"
+        + "::: note\nKeep the receipt.[^receipt]\n:::\n\n"
+        + "[^receipt]: Filed with the order.\n";
+
+    /// <summary>
+    ///     Proves that the notes are drawn at the bottom of the page under the text, in the order of their references, with
+    ///     their numbers, and that nothing of the definitions is left in the body of the page.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_NotesAreAtTheBottomOfThePageInReadingOrder()
+    {
+        // Act
+        using var pdf = Compile(FootnoteDocument, null, out var result);
+
+        // Assert: no warning, the numbers in the text, and the notes below the body, in order
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(1, pdf.PageCount);
+        var lines = pdf.Lines(0);
+        Assert.Contains(lines, l => l.Text == "The unit passed the test.");
+        Assert.Contains(lines, l => l.Text == "It was then shipped." || l.Text == " It was then shipped.");
+        var numbers = lines.Where(l => l.Text is "1" or "2" && l.FontSize < 9).ToList();
+        Assert.Equal(2, numbers.Count(l => l.Top < 200));
+        var notes = new[] { "The test ran for 48 hours.", "The log is kept with the report.", "By road, in one lot.", "Checked by a second person.", "Signed on delivery.", "Filed with the order." };
+
+        // The label and the first line of a note are one line of text in the file ("1 The test ran ...")
+        var noteLines = notes.Select(note => lines.Single(l => l.Text.EndsWith(note, StringComparison.Ordinal))).ToList();
+        Assert.Equal(noteLines.OrderBy(l => l.Top).Select(l => l.Text[^10..]), notes.Select(note => note[^10..]));
+        var lastBody = lines.Where(l => !noteLines.Contains(l) && l.Text.Length > 3 && !l.Text.StartsWith("Page ", StringComparison.Ordinal)).Max(l => l.Bottom);
+        Assert.True(noteLines.Min(l => l.Top) > lastBody + 20);
+        Assert.DoesNotContain("[^", pdf.AllText, StringComparison.Ordinal);
+        Assert.True(noteLines.Max(l => l.FontSize) < lines.Single(l => l.Text.StartsWith("The unit passed", StringComparison.Ordinal)).FontSize);
+    }
+
+    /// <summary>
+    ///     Proves that the logical structure has a Note element for each note, with the label as a link in an Lbl and the text
+    ///     in paragraphs, a Reference element with a link for each number in the text, in the right containers (a table cell,
+    ///     a list item), and no finding of the accessibility checker.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_Structure_HasNotesLabelsAndReferences()
+    {
+        // Act
+        using var pdf = Compile(FootnoteDocument);
+        var elements = pdf.Elements.ToList();
+
+        // Assert
+        Assert.Empty(pdf.AccessibilityIssues);
+        var notes = elements.Where(e => e.Type == "Note").ToList();
+        Assert.Equal(5, notes.Count);
+        Assert.Equal(5, elements.Count(e => e.Type == "Reference"));
+        Assert.Equal(["1", "2", "3", "4", "5"], elements.Where(e => e.Type == "Reference").Select(e => e.Text));
+
+        // The first note: a label with a link, then two paragraphs
+        var first = elements.IndexOf(notes[0]);
+        Assert.Equal(["Lbl", "Link", "P", "P"], elements.Skip(first + 1).Take(4).Select(e => e.Type));
+        Assert.Equal("1", elements[first + 1].Text);
+        Assert.Equal(notes[0].Depth + 1, elements[first + 1].Depth);
+
+        // The notes stand after the body, and every reference is a Reference with a Link inside
+        Assert.True(first > elements.FindLastIndex(e => e.Type == "P" && e.Text.StartsWith("Hand over", StringComparison.Ordinal)));
+        var cell = elements.Single(e => e.Type == "TD" && e.Text.StartsWith("Intact", StringComparison.Ordinal));
+        var reference = elements[elements.IndexOf(cell) + 1];
+        Assert.Equal("Reference", reference.Type);
+        Assert.Equal("Link", elements[elements.IndexOf(reference) + 1].Type);
+    }
+
+    /// <summary>
+    ///     Proves that every number in the text links to its note and every label links back to the number, and that all the
+    ///     links are internal links to destinations that exist on the page that holds them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_LinksGoBothWays()
+    {
+        // Act
+        using var pdf = Compile(FootnoteDocument);
+        var targets = pdf.Links(0).Select(link => Assert.IsType<PdfGoToAction>(link.Action).Destination!).ToList();
+
+        // Assert: ten links, half to notes and half back, all resolved on the first page
+        Assert.Equal(10, targets.Count);
+        Assert.Equal(5, targets.Count(target => target.Name!.StartsWith("pm:fn-", StringComparison.Ordinal)));
+        Assert.Equal(5, targets.Count(target => target.Name!.StartsWith("pm:fnref-", StringComparison.Ordinal)));
+        Assert.All(targets, target => Assert.True(target.IsResolved));
+        Assert.All(targets, target => Assert.Equal(0, target.PageIndex));
+        var ids = targets.Select(target => target.Name![(target.Name!.IndexOf('-', StringComparison.Ordinal) + 1)..]).ToList();
+        Assert.Equal(5, ids.Distinct().Count());
+        Assert.All(ids.GroupBy(id => id), group => Assert.Equal(2, group.Count()));
+    }
+
+    /// <summary>
+    ///     Proves that a note whose reference is on a later page stands on that page, that a note too long for one page is
+    ///     split and carries to the next page, and that the text of the note is in the file once and in order.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_PagesHoldTheNotesOfTheirLines()
+    {
+        // Arrange: enough text for three pages, a note on the second, and a long note on the last
+        var filler = string.Join("\n\n", Enumerable.Range(1, 90).Select(i => $"Paragraph number {i} of the filler text."));
+        var longNote = string.Join(' ', Enumerable.Range(1, 400).Select(i => "word" + i));
+        var markdown = filler + "\n\nSecond-page marker.[^a]\n\n" + filler + "\n\nLast marker.[^b]\n\n[^a]: Short note.\n[^b]: " + longNote + "\n";
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var markerPage = Enumerable.Range(0, pdf.PageCount).First(p => pdf.Text(p).Contains("Second-page marker.", StringComparison.Ordinal));
+        Assert.Contains("Short note.", pdf.Text(markerPage), StringComparison.Ordinal);
+        Assert.Equal(1, Enumerable.Range(0, pdf.PageCount).Count(p => pdf.Text(p).Contains("Short note.", StringComparison.Ordinal)));
+        var words = Regex.Matches(pdf.AllText, @"word\d+", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Value).ToList();
+        Assert.Equal(Enumerable.Range(1, 400).Select(i => "word" + i), words);
+        var notes = pdf.Elements.Where(e => e.Type == "Note").ToList();
+        var continued = notes.First(e => e.Text.Contains("word400", StringComparison.Ordinal));
+        Assert.DoesNotContain("Short note.", continued.Text, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that every note element has an identifier that is unique in the file (PDF/UA-1 requires one for each note),
+    ///     also for the note that continues on another page.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_NoteElements_HaveUniqueIdentifiers()
+    {
+        // Arrange: three notes, the last of them too long for one page
+        var longNote = string.Join(' ', Enumerable.Range(1, 900).Select(i => "word" + i));
+        var markdown = "One.[^a] Two.[^b]\n\nThree.[^c]\n\n[^a]: First.\n[^b]: Second.\n[^c]: " + longNote + "\n";
+
+        // Act
+        using var pdf = Compile(markdown, new CompileOptions { CompressStreams = false }, out var result);
+        var identifiers = Regex.Matches(pdf.Raw, @"/ID\s*\((pm-fn-[0-9-]+)\)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value).ToList();
+
+        // Assert: one identifier for each note element, none twice
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(pdf.Elements.Count(e => e.Type == "Note"), identifiers.Count);
+        Assert.True(identifiers.Count >= 3);
+        Assert.Equal(identifiers.Count, identifiers.Distinct().Count());
+        Assert.Contains("pm-fn-1", identifiers);
+    }
+
+    /// <summary>
+    ///     Proves that a document with footnotes is identical when compiled twice.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_CompileTwice_ByteIdentical()
+    {
+        // Act
+        using var first = Compile(FootnoteDocument);
+        using var second = Compile(FootnoteDocument);
+
+        // Assert
+        Assert.Equal(first.Bytes, second.Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that a document with footnotes stays a valid PDF/A-3 file that passes the accessibility checks.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    /// <param name="conformance">The conformance letter that the file must carry.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a, "A")]
+    [InlineData(PdfALevel.A3u, "U")]
+    [InlineData(PdfALevel.A3b, "B")]
+    public void PrintMarkLibrary_Footnotes_PdfA3_IsIdentifiedAndAccessible(PdfALevel level, string conformance)
+    {
+        // Act
+        using var pdf = Compile(FootnoteDocument, new CompileOptions { PdfA = level, AttachSources = false }, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(conformance, pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a strict project with a theme that sets every footnote key compiles without a warning, and that the
+    ///     keys show in the file: the label with a dot, the numbering of each part, and the text of the notes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Footnotes_ThemeKeys_AreHonoredInThePdf()
+    {
+        // Arrange: two parts with one note each, a theme that numbers by part and writes the label as "n."
+        using var scratch = DemaConsulting.FileScope.ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), "# One\n\nFirst.[^a]\n\n[^a]: Alpha.\n");
+        File.WriteAllText(Path.Join(scratch.Path, "b.md"), "# Two\n\nSecond.[^a]\n\n[^a]: Beta.\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "theme.yaml"),
+            "printmark-theme: 1\nfootnotes:\n  numbering: part\n  reference: {scale: 0.6, rise: 0.3, bold: true, link: true}\n  text: {size: 8, indent: 12}\n  label: {format: \"{n}.\", scale: 1, rise: 0, gap: 4}\n  rule: {width: 1, length: 50%, space-before: 8, space-after: 2}\n  gap: 3\n  max-height: 0.3\n");
+        File.WriteAllText(
+            Path.Join(scratch.Path, "printmark.yaml"),
+            "printmark: 1\nstrict: true\ntheme: [theme.yaml]\nmetadata: {title: Doc}\nparts:\n  - {id: a, files: [a.md]}\n  - {id: b, files: [b.md], start: next}\n");
+        using var scope = DemaConsulting.FileScope.Scope.Trusted(scratch.Path);
+
+        // Act
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        using var pdf = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(loaded, out var result));
+
+        // Assert: both notes are numbered 1, with the label from the theme, at the size of the theme, indented
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, pdf.PageCount);
+        foreach (var (page, text) in new[] { (0, "1. Alpha."), (1, "1. Beta.") })
+        {
+            var line = pdf.Lines(page).Single(l => l.Text == text);
+            Assert.Equal(8, line.FontSize, 3);
+            Assert.True(line.Left > 72 + 11);
+        }
     }
 }

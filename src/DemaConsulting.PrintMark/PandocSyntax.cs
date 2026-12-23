@@ -1,13 +1,15 @@
 using Markdig;
 using Markdig.Extensions.DefinitionLists;
+using Markdig.Extensions.Footnotes;
 using Markdig.Helpers;
 using Markdig.Parsers;
+using Markdig.Parsers.Inlines;
 using Markdig.Syntax;
 
 namespace DemaConsulting.PrintMark;
 
 /// <summary>
-///     The Markdig extension that makes Pandoc's table caption syntax and Markdig's definition lists live together.
+///     The Markdig extension that adds the Pandoc syntax Markdig lacks: the caption-aware definition lists and the inline note.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -16,6 +18,12 @@ namespace DemaConsulting.PrintMark;
 ///         parser takes every colon line that follows a paragraph, so with definition lists on, the caption of a pipe table
 ///         would swallow the table as the term of a definition. The extension replaces that parser by
 ///         <see cref="CaptionAwareDefinitionListParser"/>, which leaves the colon lines that belong to a table alone.
+///     </para>
+///     <para>
+///         Pandoc also writes a footnote in the text as <c>^[the note]</c>, which Markdig does not know; the extension adds
+///         <see cref="InlineNoteParser"/> for it. Two references side by side (<c>[^a][^b]</c>) are read by Markdig as a
+///         reference link whose label is the second one, which drops the first note; <see cref="AdjacentFootnoteParser"/>
+///         closes the first reference on its own.
 ///     </para>
 ///     <para>
 ///         The extension holds no state and is thread-safe.
@@ -41,6 +49,20 @@ internal sealed class PandocSyntaxExtension : IMarkdownExtension
         if (pipeline.BlockParsers.FindExact<DefinitionListParser>() is not null)
         {
             pipeline.BlockParsers.Replace<DefinitionListParser>(new CaptionAwareDefinitionListParser());
+        }
+
+        // The inline note must see the caret before the emphasis parser, which would take it for a superscript marker
+        if (pipeline.InlineParsers.FindExact<InlineNoteParser>() is null)
+        {
+            pipeline.InlineParsers.Insert(0, new InlineNoteParser());
+        }
+
+        // Two footnote references side by side are two references, not a reference link with a label
+        if (pipeline.InlineParsers.FindExact<AdjacentFootnoteParser>() is null
+            && pipeline.InlineParsers.FindExact<LinkInlineParser>() is { } links
+            && pipeline.BlockParsers.FindExact<FootnoteParser>() is not null)
+        {
+            pipeline.InlineParsers.Insert(0, new AdjacentFootnoteParser(links));
         }
     }
 
@@ -249,5 +271,245 @@ internal sealed class CaptionAwareDefinitionListParser : DefinitionListParser
         }
 
         return line;
+    }
+}
+
+/// <summary>
+///     A Pandoc inline note (<c>^[the note]</c>) as Markdig's syntax tree holds it: the raw text between the brackets, which
+///     the converter parses again as the content of the note.
+/// </summary>
+internal sealed class InlineNote : Markdig.Syntax.Inlines.LeafInline
+{
+    /// <summary>
+    ///     Gets or sets the text between the brackets, as written (with its escapes and line ends).
+    /// </summary>
+    public string Content { get; set; } = string.Empty;
+}
+
+/// <summary>
+///     Recognizes a Pandoc inline note: a caret and a bracketed text, <c>^[...]</c>.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The brackets may nest (<c>^[see [the list] below]</c>); a backslash escapes the next character, and a code span
+///         is skipped as a whole, so that a bracket inside code or behind a backslash does not count. A caret that is not
+///         followed by an opening bracket, or an opening bracket that never closes, is not a note: the parser declines and
+///         the caret is read as it was before (the marker of a superscript, or text).
+///     </para>
+///     <para>
+///         The parser holds no state and is thread-safe.
+///     </para>
+/// </remarks>
+internal sealed class InlineNoteParser : Markdig.Parsers.InlineParser
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="InlineNoteParser"/> class, which reacts to the caret.
+    /// </summary>
+    public InlineNoteParser()
+    {
+        OpeningCharacters = ['^'];
+    }
+
+    /// <summary>
+    ///     Tries to read an inline note at the caret.
+    /// </summary>
+    /// <param name="processor">The inline processor. Must not be null.</param>
+    /// <param name="slice">The text, positioned at the caret; moved past the note when one was read.</param>
+    /// <returns><see langword="true"/> when a note was read.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="processor"/> is null.</exception>
+    public override bool Match(Markdig.Parsers.InlineProcessor processor, ref StringSlice slice)
+    {
+        ArgumentNullException.ThrowIfNull(processor);
+
+        var text = slice.Text;
+        var start = slice.Start;
+        if (text is null || slice.CurrentChar != '^' || slice.PeekChar() != '[')
+        {
+            return false;
+        }
+
+        var close = FindClose(text, start + 2, slice.End);
+        if (close < 0)
+        {
+            return false;
+        }
+
+        var position = processor.GetSourcePosition(start, out var line, out var column);
+        processor.Inline = new InlineNote
+        {
+            Content = text.Substring(start + 2, close - (start + 2)),
+            Line = line,
+            Column = column,
+            Span = new SourceSpan(position, processor.GetSourcePosition(close))
+        };
+        slice.Start = close + 1;
+        return true;
+    }
+
+    /// <summary>
+    ///     Finds the bracket that closes a note.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="from">The index after the opening bracket.</param>
+    /// <param name="last">The index of the last character that belongs to the paragraph.</param>
+    /// <returns>The index of the closing bracket, or -1 when the note is never closed.</returns>
+    private static int FindClose(string text, int from, int last)
+    {
+        var depth = 1;
+        var index = from;
+        while (index <= last)
+        {
+            switch (text[index])
+            {
+                case '\\':
+                    // An escaped character never opens or closes anything
+                    index += 2;
+                    continue;
+                case '`':
+                    index = SkipCodeSpan(text, index, last);
+                    continue;
+                case '[':
+                    depth++;
+                    break;
+                case ']':
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return index;
+                    }
+
+                    break;
+            }
+
+            index++;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///     Steps over a code span that starts at a backtick; a run of backticks that is never closed is only text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The index of the first backtick.</param>
+    /// <param name="last">The index of the last character that belongs to the paragraph.</param>
+    /// <returns>The index after the code span, or after the opening run when it has no end.</returns>
+    private static int SkipCodeSpan(string text, int start, int last)
+    {
+        var length = 0;
+        while (start + length <= last && text[start + length] == '`')
+        {
+            length++;
+        }
+
+        var index = start + length;
+        while (index <= last)
+        {
+            if (text[index] != '`')
+            {
+                index++;
+                continue;
+            }
+
+            var run = 0;
+            while (index + run <= last && text[index + run] == '`')
+            {
+                run++;
+            }
+
+            if (run == length)
+            {
+                return index + run;
+            }
+
+            index += run;
+        }
+
+        return start + length;
+    }
+}
+
+/// <summary>
+///     Reads the first of two footnote references that stand side by side (<c>[^a][^b]</c>) as a reference on its own.
+/// </summary>
+/// <remarks>
+///     <para>
+///         CommonMark reads <c>[text][label]</c> as a reference link, and Markdig's footnotes are link reference
+///         definitions, so <c>[^a][^b]</c> becomes one reference to <c>b</c> and the first note is lost. Pandoc reads two
+///         footnotes. The parser reacts to the closing bracket of a reference to a defined footnote that is directly
+///         followed by <c>[^</c> and lets the link parser of Markdig close that bracket as if the text ended there, which
+///         makes it the shortcut reference that it is; every other bracket is left to the link parser.
+///     </para>
+///     <para>
+///         The parser holds no state of its own beyond the link parser it hands over to and is thread-safe when that is.
+///     </para>
+/// </remarks>
+internal sealed class AdjacentFootnoteParser : Markdig.Parsers.InlineParser
+{
+    /// <summary>
+    ///     The link parser of the pipeline, which closes the bracket.
+    /// </summary>
+    private readonly LinkInlineParser _links;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="AdjacentFootnoteParser"/> class, which reacts to the closing bracket.
+    /// </summary>
+    /// <param name="links">The link parser of the pipeline. Must not be null.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="links"/> is null.</exception>
+    public AdjacentFootnoteParser(LinkInlineParser links)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+
+        _links = links;
+        OpeningCharacters = [']'];
+    }
+
+    /// <summary>
+    ///     Tries to close the bracket of a footnote reference that is followed by another one.
+    /// </summary>
+    /// <param name="processor">The inline processor. Must not be null.</param>
+    /// <param name="slice">The text, positioned at the closing bracket; moved past it when the bracket was closed.</param>
+    /// <returns><see langword="true"/> when the bracket was closed here; <see langword="false"/> to leave it to the link parser.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="processor"/> is null.</exception>
+    public override bool Match(Markdig.Parsers.InlineProcessor processor, ref StringSlice slice)
+    {
+        ArgumentNullException.ThrowIfNull(processor);
+
+        var text = slice.Text;
+        var close = slice.Start;
+        if (text is null || slice.CurrentChar != ']' || slice.PeekChar() != '[' || slice.PeekChar(2) != '^')
+        {
+            return false;
+        }
+
+        // The label of the reference that the bracket closes: the caret and the text back to the opening bracket
+        var open = close - 1;
+        while (open >= 0 && text[open] is not ('[' or ']' or ' ' or '\t' or '\r' or '\n'))
+        {
+            open--;
+        }
+
+        if (open < 0 || text[open] != '[' || open + 1 >= close || text[open + 1] != '^')
+        {
+            return false;
+        }
+
+        if (!processor.Document.TryGetLinkReferenceDefinition(text.Substring(open + 1, close - open - 1), out var definition)
+            || definition is not FootnoteLinkReferenceDefinition)
+        {
+            return false;
+        }
+
+        // Hand the bracket to the link parser with the text cut off after it, so that it cannot see the next bracket
+        var end = slice.End;
+        slice.End = close;
+        try
+        {
+            return _links.Match(processor, ref slice);
+        }
+        finally
+        {
+            slice.End = end;
+        }
     }
 }

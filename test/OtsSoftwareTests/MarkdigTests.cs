@@ -439,6 +439,86 @@ public class MarkdigTests
     }
 
     /// <summary>
+    ///     Proves that a footnote definition is a container of blocks (several paragraphs and a list stay together), and that
+    ///     Markdig adds an arrow back to the reference at the end of the definition.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_FootnoteDefinition_HoldsSeveralBlocksAndABackLink()
+    {
+        // Arrange: a definition of two paragraphs and a list
+        const string text = "Text[^n].\n\n[^n]: First.\n\n    Second.\n\n    - item\n";
+
+        // Act
+        var document = Markdown.Parse(text, Pipeline);
+
+        // Assert: the three blocks are children of the definition, and a back link follows them
+        var definition = Assert.Single(Assert.Single(document.OfType<FootnoteGroup>()).OfType<Footnote>());
+        Assert.True(definition.Count >= 3);
+        Assert.IsType<ParagraphBlock>(definition[0]);
+        Assert.IsType<ParagraphBlock>(definition[1]);
+        Assert.IsType<ListBlock>(definition[2]);
+        Assert.Contains(AllInlines(document).OfType<FootnoteLink>(), link => link.IsBackLink);
+    }
+
+    /// <summary>
+    ///     Proves that a footnote definition that no reference uses is left out of the syntax tree, and is found only among
+    ///     the link reference definitions of the document, with no link to it.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_FootnoteWithoutReference_IsOnlyAmongTheLinkReferenceDefinitions()
+    {
+        // Arrange: one definition that is used and one that is not
+        const string text = "Text[^used].\n\n[^used]: Used.\n[^unused]: Not used.\n";
+
+        // Act
+        var document = Markdown.Parse(text, Pipeline);
+
+        // Assert: the group holds the used one only, and the definitions of the document know both
+        var group = Assert.Single(document.OfType<FootnoteGroup>());
+        Assert.Equal("^used", Assert.Single(group.OfType<Footnote>()).Label);
+        var definitions = LinkReferenceDefinitionExtensions.GetLinkReferenceDefinitions(document, false).Links.Values.OfType<FootnoteLinkReferenceDefinition>().ToList();
+        Assert.Equal(["^unused", "^used"], definitions.Select(definition => definition.Footnote.Label).Order(StringComparer.Ordinal));
+        Assert.Empty(definitions.Single(definition => definition.Footnote.Label == "^unused").Footnote.Links);
+        Assert.Equal(1, definitions.Single(definition => definition.Footnote.Label == "^used").Footnote.Links.Count(link => !link.IsBackLink));
+    }
+
+    /// <summary>
+    ///     Proves the gap that PrintMark closes itself: two footnote references side by side are read as a reference link
+    ///     whose label is the second one, so the first reference is lost.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_AdjacentFootnoteReferences_AreReadAsOneReferenceLink()
+    {
+        // Arrange
+        const string text = "Text[^a][^b].\n\n[^a]: A.\n[^b]: B.\n";
+
+        // Act
+        var document = Markdown.Parse(text, Pipeline);
+
+        // Assert: one reference, to the second note, and the first note is left unused
+        var link = Assert.Single(AllInlines(document).OfType<FootnoteLink>(), l => !l.IsBackLink);
+        Assert.Equal("^b", link.Footnote.Label);
+    }
+
+    /// <summary>
+    ///     Proves the gap that PrintMark closes itself: Markdig has no inline notes, so <c>^[text]</c> is plain text and no
+    ///     footnote reference.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_InlineNote_IsNotRecognized()
+    {
+        // Arrange
+        const string text = "Text^[an inline note] after.\n";
+
+        // Act
+        var document = Markdown.Parse(text, Pipeline);
+
+        // Assert: no footnote link and no group
+        Assert.DoesNotContain(AllInlines(document), inline => inline is FootnoteLink);
+        Assert.Empty(document.OfType<FootnoteGroup>());
+    }
+
+    /// <summary>
     ///     Proves that YAML front matter at the start of the text is recognized as its own block, so it can be skipped.
     /// </summary>
     [Fact]

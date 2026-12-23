@@ -92,7 +92,13 @@ internal enum StructureKind
     Toc,
 
     /// <summary>One entry of a table of contents.</summary>
-    TocItem
+    TocItem,
+
+    /// <summary>A footnote at the bottom of a page: its label, then its paragraphs, lists, and code.</summary>
+    Note,
+
+    /// <summary>The reference to a footnote in the running text; it holds the link to the note.</summary>
+    Reference
 }
 
 /// <summary>
@@ -128,6 +134,7 @@ internal sealed class StructureNode
     /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
     /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
     /// <param name="dest">The name of the destination of a <see cref="StructureKind.Link"/> inside the document; <see langword="null"/> otherwise.</param>
+    /// <param name="id">The identifier of the element in the file (a <see cref="StructureKind.Note"/> needs one); <see langword="null"/> for none.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
@@ -136,10 +143,12 @@ internal sealed class StructureNode
         int outlineLevel = 0,
         int columnSpan = 1,
         string? alt = null,
-        string? dest = null)
+        string? dest = null,
+        string? id = null)
     {
         Alt = alt;
         Dest = dest;
+        Id = id;
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
@@ -153,6 +162,13 @@ internal sealed class StructureNode
     ///     kinds and for a link to an address.
     /// </summary>
     public string? Dest { get; }
+
+    /// <summary>
+    ///     Gets the identifier that the element has in the file (<c>/ID</c>): a note needs one, which is unique in the document
+    ///     (PDF/UA requires it); <see langword="null"/> for every other kind. An element that is begun again for the same node
+    ///     (a note that continues on another page) gets the identifier with a counter.
+    /// </summary>
+    public string? Id { get; }
 
     /// <summary>
     ///     Gets the number of columns a table cell spans; 1 for every other kind.

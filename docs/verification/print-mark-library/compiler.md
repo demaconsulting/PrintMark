@@ -316,10 +316,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   or white-space source, and a line below 1 are rejected when the diagnostic is created and when a property is changed
   with a `with` expression; a null source and a null line are valid.
 - `PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: one document for each kind of problem that a
-  caller can cause (table, image, HTML block, inline HTML, footnote, unsupported link, nesting beyond the limit, an
-  unencodable character, and no content) is compiled; each reports exactly its own code, every code has the shape `PM`
-  and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused through the public
-  API; the renderer's and the accessibility check's own tests cover them.)
+  caller can cause (table, image, HTML block, inline HTML, an unused footnote definition, unsupported link, nesting
+  beyond the limit, an unencodable character, and no content) is compiled; each reports exactly its own code, every code
+  has the shape `PM` and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused
+  through the public API; the renderer's and the accessibility check's own tests cover them.)
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
 - `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the

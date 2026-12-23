@@ -18,8 +18,8 @@ These values are the canonical source for the project-wide placeholders used thr
   and diagrams, admonitions, links (including links between files), a table of contents and lists of figures and
   tables, bookmarks, signatory blocks, and revision histories on US Letter or A4 pages, styled by YAML themes with page
   templates (running headers and footers with fields, covers, page numbering runs, landscape parts), with optional
-  PDF/A-3 output and embedded attachments. Raw HTML and footnotes fall back to readable text and are reported as
-  diagnostics.
+  PDF/A-3 output and embedded attachments. Raw HTML falls back to readable text and is reported as a diagnostic;
+  footnotes stand at the bottom of the page.
 - **languages**: `C#`
 - **technologies**: `.NET`, `Markdig`, `YamlDotNet`, `DemaConsulting.PdfKit`, `DemaConsulting.FileScope`,
   `DemaConsulting.CanvasNet.Viewer`, `xUnit v3`

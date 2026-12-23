@@ -11,6 +11,7 @@ children:
   - spans
   - links
   - lists
+  - footnotes
 see-also:
   - project
   - errors
@@ -47,7 +48,7 @@ examples:
       :::
 ---
 PrintMark reads CommonMark with a small set of extensions: strikethrough, superscript and subscript, autolinks, pipe
-tables, grid tables, definition lists, task lists, footnotes (only to report them), custom containers, and YAML front
+tables, grid tables, definition lists, task lists, footnotes, custom containers, and YAML front
 matter. Nothing else is enabled, so there are no smart quotes or dashes and no
 generic attributes (PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself). The document
 [[#document]] uses the common constructs.
@@ -63,7 +64,7 @@ generic attributes (PrintMark reads the `{...}` after an image, a heading, a fen
 - Block quotations that hold other blocks, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].
-- Task lists, definition lists, superscript and subscript: [[markdown/lists]].
+- Task and definition lists, scripts, footnotes: [[markdown/lists]], [[markdown/footnotes]].
 
 ## Admonitions
 
@@ -80,7 +81,7 @@ Markdown that PrintMark cannot render is replaced by readable text, never by a f
 | --- | --- |
 | `PM0003` | An HTML block: its text is kept (comments are dropped without a diagnostic). |
 | `PM0004` | Inline HTML: known tags are dropped (`<br>` breaks the line); others, like `<file>`, show as text. |
-| `PM0005` | A footnote: the label is written in brackets and the definition becomes a paragraph. |
+| `PM0005` | A footnote that cannot be placed. |
 | `PM0007` | Another unknown construct, or nesting deeper than {{nestingDepth}} levels. |
 
 Front matter is read as metadata, see [[metadata]]. A document with no content is one blank page with `PM0009`.

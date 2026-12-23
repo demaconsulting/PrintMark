@@ -193,7 +193,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Root = new(
         string.Empty,
-        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"]);
+        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes"]);
 
     /// <summary>
     ///     The keys of one font family: its four faces.
@@ -396,6 +396,35 @@ internal static class ThemeKeys
         [.. TextKeys, "letter-spacing", "text-transform", "font-variant", "small-caps-size"]);
 
     /// <summary>
+    ///     The keys of the <c>footnotes</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet Footnotes = new(
+        "footnotes",
+        ["numbering", "reference", "text", "label", "rule", "gap", "max-height"]);
+
+    /// <summary>
+    ///     The keys of the number of a footnote in the text.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteReference = new("footnotes.reference", ["scale", "rise", "color", "bold", "link"]);
+
+    /// <summary>
+    ///     The keys of the text of the notes: the text keys of a block style and the indent of the notes.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteText = new(
+        "footnotes.text",
+        [.. TextKeys, "letter-spacing", "text-transform", "font-variant", "small-caps-size", "indent"]);
+
+    /// <summary>
+    ///     The keys of the number in front of a note.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteLabel = new("footnotes.label", ["format", "scale", "rise", "gap"]);
+
+    /// <summary>
+    ///     The keys of the rule above the notes of a page.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteRule = new("footnotes.rule", ["color", "width", "length", "space-before", "space-after"]);
+
+    /// <summary>
     ///     The keys of the inline code style.
     /// </summary>
     public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background"]);
@@ -576,7 +605,8 @@ internal static class ThemeKeys
         Template, Size, Margins, Content, Background, BackgroundFocus,
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,
         LayerBox, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
-        LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories
+        LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories,
+        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule
     ];
 
     /// <summary>

@@ -47,6 +47,7 @@ file.
 | `TextRun`, `CodeSpan` | Inline | `Text` |
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
 | `Superscript`, `Subscript` | Inline | `Content` |
+| `FootnoteRef` | Inline | `Label`, `Blocks` |
 | `Span` | Inline | `ClassName`, `Content` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
@@ -79,6 +80,11 @@ What the fields hold:
   values and copy their lists like the blocks do.
 - `Superscript` and `Subscript` hold the raised and the lowered inline content; their `PlainText` is the text of the
   content, so the words of a document are the same with and without them.
+- `FootnoteRef` is the reference to a footnote with its note: `Label` is what the author wrote (empty for an inline
+  note) and `Blocks` the content of the note (a copy, like the lists of the other types). Its `PlainText` is empty,
+  because the number is not the author's text and the note is not part of the sentence, so heading identifiers, titles,
+  and the entries of the table of contents do not include notes. A definition that is used twice is two references with
+  equal content.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

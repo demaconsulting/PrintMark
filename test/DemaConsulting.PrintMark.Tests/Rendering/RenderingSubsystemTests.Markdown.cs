@@ -33,4 +33,27 @@ public partial class RenderingSubsystemTests
         Assert.DoesNotContain("Ts", plain.Operators(0));
         Assert.Empty(scripted.AccessibilityIssues);
     }
+
+    /// <summary>
+    ///     Proves that a document with footnotes goes through layout and the whole rendering subsystem to a file with a Note
+    ///     element for each note (a label that links back, then the text), a Reference element with a link for each number,
+    ///     internal links that resolve, the notes after the body in the structure, and no accessibility finding.
+    /// </summary>
+    [Fact]
+    public void RenderingSubsystem_Footnotes_NotesAndReferencesAreTaggedAndLinked()
+    {
+        // Act
+        using var pdf = TableTestSupport.Pdf("Body text.[^a] More.^[Inline.]\n\n[^a]: First note.\n");
+        var elements = pdf.Elements.ToList();
+        var targets = pdf.Links(0).Select(link => ((DemaConsulting.PdfKit.PdfGoToAction)link.Action!).Destination!).ToList();
+
+        // Assert: two notes and two references in the structure, the notes last, and four resolved internal links
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(["P", "Reference", "Link", "Reference", "Link", "Note", "Lbl", "Link", "P", "Note", "Lbl", "Link", "P"], elements.Skip(elements.FindIndex(e => e.Type == "P")).Select(e => e.Type));
+        Assert.Equal(["1", "2"], elements.Where(e => e.Type == "Reference").Select(e => e.Text));
+        Assert.Equal(4, targets.Count);
+        Assert.All(targets, target => Assert.True(target.IsResolved));
+        Assert.Equal(2, targets.Count(target => target.Name!.StartsWith("pm:fn-", StringComparison.Ordinal)));
+        Assert.Contains("First note.", pdf.FoldedText(0), StringComparison.Ordinal);
+    }
 }

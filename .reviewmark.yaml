@@ -178,6 +178,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserSyntaxTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFootnoteTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
@@ -405,6 +406,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs"                       # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"                   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
 
   # PrintMarkLibrary-Theming-BuiltInTheme Review (one per unit)
   - id: PrintMarkLibrary-Theming-BuiltInTheme
@@ -455,6 +457,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs"                           # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs"               # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs"       # unit tests (original vocabulary)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs"            # unit test data (from 9650de7)
@@ -560,6 +563,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs"                   # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs"            # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs"              # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs"            # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs"                 # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs"                    # unit source
@@ -567,6 +571,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
@@ -664,8 +669,10 @@ reviews:
       - "docs/design/print-mark-library/layout/paginator.md"                          # unit design
       - "docs/verification/print-mark-library/layout/paginator.md"                    # unit verification
       - "src/DemaConsulting.PrintMark/Layout/Paginator.cs"                            # unit source
+      - "src/DemaConsulting.PrintMark/Layout/Paginator.Notes.cs"                      # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs"                # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs"        # unit tests
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
   - id: PrintMarkLibrary-Layout-PageNumbering

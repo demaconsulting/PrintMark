@@ -130,6 +130,7 @@ internal sealed partial class ThemeBinder
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
         var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Constants = constants, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
+        theme = theme with { Markdown = theme.Markdown with { Footnotes = ReadFootnotes(root, theme) } };
         foreach (var (node, text) in _pendingSpanTexts)
         {
             CheckSpanClasses(text, node, theme.Spans);

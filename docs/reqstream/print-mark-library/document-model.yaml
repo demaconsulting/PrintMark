@@ -144,3 +144,14 @@ sections:
               immutably, and the words of a document must be the same with and without scripts.
             tests:
               - DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText
+
+          - id: PrintMark-DocumentModel-Footnotes
+            title: >-
+              The DocumentModel shall describe a footnote reference as an inline that carries the label and a copy of
+              the blocks of its note, and that reads as no text inside a sentence.
+            justification: |
+              Layout places the note at the bottom of a page, so the note must travel with its reference, immutably,
+              and the words of a heading or a sentence (identifiers, titles, the table of contents) must not include a
+              note.
+            tests:
+              - DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText

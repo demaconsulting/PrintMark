@@ -1,9 +1,9 @@
 # Writing Markdown
 
 PrintMark parses CommonMark with strikethrough, superscript and subscript, autolinks, pipe tables, grid tables,
-definition lists, task lists, fenced divs, and a YAML front matter block. This chapter lists what is rendered and how,
-and the small extensions for figures, diagrams, code blocks, and notes. Anything else falls back to readable text and is
-reported with a diagnostic, so a build never fails because of the content of a Markdown file.
+definition lists, task lists, footnotes, fenced divs, and a YAML front matter block. This chapter lists what is rendered
+and how, and the small extensions for figures, diagrams, code blocks, and notes. Anything else falls back to readable
+text and is reported with a diagnostic, so a build never fails because of the content of a Markdown file.
 
 ## Supported Constructs
 
@@ -14,6 +14,7 @@ reported with a diagnostic, so a build never fails because of the content of a M
 | Emphasis and strong emphasis | The italic and bold faces of the font |
 | Strikethrough, `~~text~~` | A line through the text |
 | Superscript `x^2^` and subscript `H~2~O` | Smaller text above or below the line, see *Lists and Scripts* |
+| `[^label]` and `^[text]` | A numbered note at the bottom of the page, see *Footnotes* |
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
@@ -77,15 +78,50 @@ The size, the rise, and the drop are the `script-scale`, `superscript-rise`, and
 Strikethrough is written with two tildes (`~~old~~`) and is unchanged. A single tilde is a subscript, as in Pandoc, so a
 document that used `~old~` for strikethrough must change it to `~~old~~`.
 
+## Footnotes
+
+A footnote is a number in the text and a note at the bottom of the page that holds the number, above a short rule.
+Write the number as `[^label]` and the note as a definition, anywhere in the same file:
+
+```markdown
+The unit passed the test.[^test] It was then shipped.^[By road, in one lot.]
+
+[^test]: The test ran for 48 hours at 60 °C.
+
+    The log is kept with the report.
+```
+
+The text that is indented four spaces under a definition is more paragraphs, lists, quotations, or code of the same
+note. `^[text]` is an inline note: the text between the brackets is the note. A reference works in paragraphs, headings,
+lists, quotations, admonitions, table cells, and captions. Each reference is a note of its own, so a definition that is
+used twice gives two notes, and a definition belongs to the file in which it is written (a file cannot use the notes of
+another one). Two references side by side (`[^a][^b]`) are two notes.
+
+The notes are numbered in the order of their references, through the whole document, or again from 1 in every part when
+the theme says `footnotes: {numbering: part}`. The number in the text links to its note and the number in front of the
+note links back, and both are drawn in the styles of the `footnotes` section of the theme, see *Themes*.
+
+Pagination reserves the room of the notes while it fills a page. A line near the bottom of a page whose note does not
+fit moves to the next page together with its reference, as the rules for widows and orphans allow. A note that cannot be
+placed even at the top of a page (the first line of a page cannot move) is split between lines, with at least the orphan
+lines on the page and the widow lines on the next, and the rest is the first note on the next page, which has no label.
+The notes of one page take at most `footnotes.max-height` of the content area (two fifths by default), so a page always
+has room for text, and a document that ends with a long note gets pages that hold only the end of it.
+
+In the tagged structure of the file each note is a `Note` element with its label (a link back to the reference) and its
+paragraphs, and each number in the text is a `Reference` element that holds a link. A footnote that cannot be placed is
+reported as `PM0005`: a note inside a note, a definition that no reference uses, and a heading, table, figure, or box
+inside a note.
+
 ## What Is Not Rendered
 
-HTML, footnotes, and some uncommon constructs fall back to text, with a diagnostic for each:
+HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 
 | Markdown | Fallback | Code |
 | ----------------------------------- | ------------------------------------------------------------- | -------- |
 | HTML blocks | Only the text content is written | `PM0003` |
 | Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
-| Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
+| A footnote that cannot be placed | A note inside a note is written as text; see *Footnotes* | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |

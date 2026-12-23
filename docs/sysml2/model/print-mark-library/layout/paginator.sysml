@@ -5,10 +5,13 @@ package PrintMarkLibrary_Paginator {
         doc /* The entry point of the layout subsystem: lays out the parts of a document with the page template of each part, splits the rows over pages with keep-with-next and widow and orphan control, starts parts on the pages their start rules ask for (with blank pages), numbers the pages in runs and gives the page labels, places the rows and the link rectangles, adds the header, footer, and layers of the template, gives the destinations and bookmarks, settles the page numbers of generated parts, and returns the page layout with the diagnostics. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/Layout/Paginator.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/Layout/Paginator.cs",
+                "src/DemaConsulting.PrintMark/Layout/Paginator.Notes.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/paginator.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/paginator.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/paginator.yaml");

@@ -53,11 +53,13 @@ parameters sets the property directly and does not copy again; the producers do 
   default), and rise (points above the baseline, negative below it, copied from the style of the segment; 0 by default).
 - **`StructureNode`**: the role of an element (`StructureKind`: heading, paragraph, list, list item, label, list body,
   block quotation, code block, division (a note box), link, table, table head, table body, table row, table header cell,
-  table cell, caption, figure, table of contents, and table of contents item), its enclosing element, for headings the
+  table cell, caption, figure, table of contents, table of contents item, note (a footnote), and reference (the number
+  of a footnote in the text)), its enclosing element, for headings the
   level as written (`HeadingLevel`) and the depth in the outline (`OutlineLevel`, never skipping a level), for links the
   target address (`Uri`) or the name of a destination inside the document (`Dest`), for table cells the number of
   columns they span (`ColumnSpan`, 1 otherwise), and for figures the alternative text (`Alt`). Elements are identified
-  by reference: all lines of one paragraph point to the same object.
+  by reference: all lines of one paragraph point to the same object. A node may carry an identifier (`Id`), which a note
+  needs.
 
 ##### Contract for the renderer
 

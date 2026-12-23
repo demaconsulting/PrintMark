@@ -35,7 +35,7 @@ warnings. See *Command-Line Reference*.
 | `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
 | `PM0004` | Warning | An inline HTML tag was found; known tags were dropped, other tags were written as text |
-| `PM0005` | Warning | A footnote was found; its label is in square brackets |
+| `PM0005` | Warning | A footnote cannot be placed (a note in a note, or an unused definition), see *Footnotes* |
 | `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
 | `PM0008` | (retired) | No longer reported; `PM0035` reports a character that no font has |
@@ -84,7 +84,10 @@ warnings. See *Command-Line Reference*.
   style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
   the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
   comment is dropped without a report.
-- `PM0005` means that footnotes are not rendered. Move the note into the text, or a table.
+- `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
+  definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
+  paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
+  are not reported, see *Footnotes*.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
   document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
   Bookmarks*. It is an error in a strict build.

@@ -41,3 +41,9 @@ not open is a failure.
   column scope, a cell that spans two columns has a column span of 2, and a figure has its alternative text.
 - `StructureTagger_AddDestinationArea_OpenAndClosedElement_AddsOnlyWhenOpen`: the area of a link inside the document is
   added while the element is open and refused before it is entered; null arguments are rejected.
+- `StructureTagger_TypeOf_EveryKind_MapsToStandardType` (also `PrintMark-StructureTagger-NoteElements`): the kind of a
+  footnote is the standard type `Note` and the kind of its reference is `Reference`.
+- `StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun` (`PrintMark-StructureTagger-NoteElements`): a
+  note node with an identifier gives its element that identifier, an element that is begun again for the same node
+  (after another element took its place) gets the identifier with a counter, another note keeps its own, and an element
+  without an identifier gets none.

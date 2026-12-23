@@ -1563,3 +1563,24 @@ sections:
               - PrintMark-BlockLayouter-TaskLists
               - PrintMark-LineBreaker-Rise
               - PrintMark-PageLayout-RunRise
+
+          - id: PrintMark-Layout-Footnotes
+            title: >-
+              The Layout subsystem shall lay each footnote out once at the full width of the content and place the notes
+              of a page at the bottom of its content area under a rule, below the text and above the footer, on the page
+              that holds their references (a line whose note does not fit moves to the next page with its reference),
+              split a note that cannot fit even at the top of a page between lines and carry the rest to the notes of
+              the next page, keep the notes of a page within the share of the page that the theme allows, place every
+              word of every note once and in order, and give the same layout for the same input.
+            justification: |
+              Notes are what makes a footnote different from a paragraph at the end: the reader finds them on the page
+              of
+              the reference, and no note may overlap the text, be cut, or be lost, however long the note or however near
+              the bottom the reference is.
+            tests:
+              - LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue
+              - Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder
+            children:
+              - PrintMark-BlockLayouter-Footnotes
+              - PrintMark-Paginator-Footnotes
+              - PrintMark-Paginator-FootnoteContinuation

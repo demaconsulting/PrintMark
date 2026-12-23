@@ -392,3 +392,11 @@ valid value, because the layers are merged before the values are read).
   scale of scripts binds without a report, and the paginated document shows the term in that color and style, the
   definition at that indent (where the built-in theme indents it less), the box and its color, and the script at that
   size.
+
+#### Footnotes
+
+- `ThemingSubsystem_Footnotes_BindFromAThemeFileAndStyleTheDocument` (`PrintMark-Theming-Footnotes`): a theme file that
+  states the size and color of the reference, the size of the notes, the label with a dot, and the rule binds without a
+  report, the paginated document shows the number at that size and color, the note and its label at that size, and the
+  rule with that color, width, and thickness; and a file with a cap out of range and a label without `{n}` gives two
+  errors and the default style.

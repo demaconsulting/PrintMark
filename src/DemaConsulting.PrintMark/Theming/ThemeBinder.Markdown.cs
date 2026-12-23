@@ -4,7 +4,7 @@ namespace DemaConsulting.PrintMark.Theming;
 
 /// <summary>
 ///     The part of the theme binder that reads the styles of Markdown constructs beyond the basic blocks: the definition
-///     list style (<c>styles.definitions</c>).
+///     list style (<c>styles.definitions</c>) and the footnote style (the <c>footnotes</c> section).
 /// </summary>
 /// <remarks>
 ///     The readers live in a file of their own so that each Markdown construct adds its reader here and the main file of
@@ -61,5 +61,167 @@ internal sealed partial class ThemeBinder
             SmallCaps = ReadFontVariant(map) ?? baseline.SmallCaps,
             SmallCapsSize = ReadSmallCapsSize(map) ?? baseline.SmallCapsSize
         };
+    }
+
+    /// <summary>
+    ///     Reads the <c>footnotes</c> section: the numbering, the number in the text, the notes, and the rule above them.
+    /// </summary>
+    /// <remarks>
+    ///     Every key the section leaves out keeps the value the theme has so far. The text of the notes follows the body text
+    ///     unless <c>text</c> says otherwise, so the theme passed in is the one with the body style already read.
+    /// </remarks>
+    /// <param name="root">The root map of the theme.</param>
+    /// <param name="theme">The theme with the styles applied.</param>
+    /// <returns>The footnote style.</returns>
+    private FootnoteStyle ReadFootnotes(YamlMap root, Theme theme)
+    {
+        var baseline = theme.Markdown.Footnotes;
+        if (root.Find("footnotes")?.Value is not { } node || _binder.AsMap(node, "'footnotes'") is not { } map)
+        {
+            return baseline;
+        }
+
+        CheckKeys(map, ThemeKeys.Footnotes, "'footnotes'");
+        var numbering = baseline.Numbering;
+        if (map.Find("numbering") is { } numberingEntry)
+        {
+            switch (_binder.AsText(numberingEntry.Value, "'numbering'"))
+            {
+                case "document":
+                    numbering = FootnoteNumbering.Document;
+                    break;
+                case "part":
+                    numbering = FootnoteNumbering.Part;
+                    break;
+                case null:
+                    break;
+                default:
+                    _binder.Error(numberingEntry.Value, "'numbering' of 'footnotes' must be document or part.");
+                    break;
+            }
+        }
+
+        var text = baseline.Text;
+        var indent = baseline.Indent;
+        if (map.Find("text")?.Value is { } textNode && _binder.AsMap(textNode, "'text' of 'footnotes'") is { } textMap)
+        {
+            CheckKeys(textMap, ThemeKeys.FootnoteText, "'footnotes.text'");
+            text = ReadFootnoteText(textMap, theme.GetFootnoteText());
+            indent = textMap.Find("indent") is { } indentEntry ? Number(indentEntry.Value, "'indent'", 0, 200) ?? baseline.Indent : baseline.Indent;
+        }
+
+        return new FootnoteStyle(
+            numbering,
+            map.Find("reference")?.Value is { } referenceNode && _binder.AsMap(referenceNode, "'reference' of 'footnotes'") is { } referenceMap
+                ? ReadFootnoteReference(referenceMap, baseline.Reference)
+                : baseline.Reference,
+            text,
+            indent,
+            map.Find("label")?.Value is { } labelNode && _binder.AsMap(labelNode, "'label' of 'footnotes'") is { } labelMap
+                ? ReadFootnoteLabel(labelMap, baseline.Label)
+                : baseline.Label,
+            map.Find("rule")?.Value is { } ruleNode && _binder.AsMap(ruleNode, "'rule' of 'footnotes'") is { } ruleMap
+                ? ReadFootnoteRule(ruleMap, baseline.Rule)
+                : baseline.Rule,
+            map.Find("gap") is { } gap ? Number(gap.Value, "'gap'", 0, 200) ?? baseline.Gap : baseline.Gap,
+            map.Find("max-height") is { } maxHeight ? Number(maxHeight.Value, "'max-height'", 0.1, 0.9) ?? baseline.MaxHeight : baseline.MaxHeight);
+    }
+
+    /// <summary>
+    ///     Reads the text style of the notes.
+    /// </summary>
+    /// <param name="map">The <c>text</c> map.</param>
+    /// <param name="baseline">The style that every key the map leaves out keeps.</param>
+    /// <returns>The text style of the notes.</returns>
+    private TextStyle ReadFootnoteText(YamlMap map, TextStyle baseline)
+    {
+        var text = ReadText(map, baseline, "footnotes.text");
+        return text with
+        {
+            Transform = ReadTransform(map, baseline.Transform),
+            LetterSpacing = ReadLetterSpacing(map, text.Size, baseline.LetterSpacing),
+            SmallCaps = ReadFontVariant(map) ?? baseline.SmallCaps,
+            SmallCapsSize = ReadSmallCapsSize(map) ?? baseline.SmallCapsSize
+        };
+    }
+
+    /// <summary>
+    ///     Reads how the number of a footnote looks in the running text.
+    /// </summary>
+    /// <param name="map">The <c>reference</c> map.</param>
+    /// <param name="baseline">The values that every key the map leaves out keeps.</param>
+    /// <returns>The style of the number.</returns>
+    private FootnoteReferenceStyle ReadFootnoteReference(YamlMap map, FootnoteReferenceStyle baseline)
+    {
+        CheckKeys(map, ThemeKeys.FootnoteReference, "'footnotes.reference'");
+        return new FootnoteReferenceStyle(
+            map.Find("scale") is { } scale ? Number(scale.Value, "'scale'", 0.3, 1.5) ?? baseline.Scale : baseline.Scale,
+            map.Find("rise") is { } rise ? Number(rise.Value, "'rise'", -0.5, 1) ?? baseline.Rise : baseline.Rise,
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            map.Find("bold") is { } bold ? _binder.AsBool(bold.Value, "'bold'") ?? baseline.Bold : baseline.Bold,
+            map.Find("link") is { } link ? _binder.AsBool(link.Value, "'link'") ?? baseline.Link : baseline.Link);
+    }
+
+    /// <summary>
+    ///     Reads how the number in front of a note looks.
+    /// </summary>
+    /// <param name="map">The <c>label</c> map.</param>
+    /// <param name="baseline">The values that every key the map leaves out keeps.</param>
+    /// <returns>The style of the label.</returns>
+    private FootnoteLabelStyle ReadFootnoteLabel(YamlMap map, FootnoteLabelStyle baseline)
+    {
+        CheckKeys(map, ThemeKeys.FootnoteLabel, "'footnotes.label'");
+        var format = baseline.Format;
+        if (map.Find("format") is { } formatEntry && _binder.AsText(formatEntry.Value, "'format'") is { } written)
+        {
+            if (written.Contains("{n}", StringComparison.Ordinal))
+            {
+                format = written;
+            }
+            else
+            {
+                _binder.Error(formatEntry.Value, "'format' of 'footnotes.label' must contain {n}, which stands for the number.");
+            }
+        }
+
+        return new FootnoteLabelStyle(
+            format,
+            map.Find("scale") is { } scale ? Number(scale.Value, "'scale'", 0.3, 1.5) ?? baseline.Scale : baseline.Scale,
+            map.Find("rise") is { } rise ? Number(rise.Value, "'rise'", -0.5, 1) ?? baseline.Rise : baseline.Rise,
+            map.Find("gap") is { } gap ? Number(gap.Value, "'gap'", 0, 100) ?? baseline.Gap : baseline.Gap);
+    }
+
+    /// <summary>
+    ///     Reads how the rule above the notes of a page looks.
+    /// </summary>
+    /// <param name="map">The <c>rule</c> map.</param>
+    /// <param name="baseline">The values that every key the map leaves out keeps.</param>
+    /// <returns>The style of the rule.</returns>
+    private FootnoteRuleStyle ReadFootnoteRule(YamlMap map, FootnoteRuleStyle baseline)
+    {
+        CheckKeys(map, ThemeKeys.FootnoteRule, "'footnotes.rule'");
+        var length = baseline.Length;
+        if (map.Find("length") is { } lengthEntry && lengthEntry.Value is YamlScalar lengthScalar && TryLength(lengthScalar, "'length' of 'footnotes.rule'", out var written))
+        {
+            if (written.Value >= 0 && (written.Unit != LengthUnit.Percent || written.Value <= 100))
+            {
+                length = written;
+            }
+            else
+            {
+                _binder.Error(lengthEntry.Value, "'length' of 'footnotes.rule' must not be negative, and a percentage must not be more than 100%.");
+            }
+        }
+        else if (map.Find("length") is { Value: not YamlScalar } notScalar)
+        {
+            _binder.Error(notScalar.Value, "'length' of 'footnotes.rule' must be a length such as 6cm or 33%.");
+        }
+
+        return new FootnoteRuleStyle(
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            map.Find("width") is { } width ? Number(width.Value, "'width'", 0, 20) ?? baseline.Width : baseline.Width,
+            length,
+            map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 200) ?? baseline.SpaceBefore : baseline.SpaceBefore,
+            map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 200) ?? baseline.SpaceAfter : baseline.SpaceAfter);
     }
 }

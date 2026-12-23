@@ -79,6 +79,8 @@ shows code blocks with syntax highlighting and fence attributes (`{.csharp line-
 `wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
 theme keys `styles.code` (`tokens`) and `styles.admonitions`. It also shows a glossary as a definition list, a release
 checklist as a task list (☐ and ☑ boxes), and superscript and subscript in the units of a data sheet paragraph.
+Footnotes (a definition with two paragraphs under the fault codes table, and a definition and an inline note in the
+units) stand at the bottom of their pages.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
 A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per

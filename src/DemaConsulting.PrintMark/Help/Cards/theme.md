@@ -13,6 +13,7 @@ children:
   - headings
   - inline
   - blocks
+  - footnotes
   - code
   - figures
   - tables
@@ -71,9 +72,10 @@ example [[#theme]] is applied by [[#project]] to [[#plan]].
 
 ## Keys
 
-The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name` (unused),
+The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name`,
 `palette`, `fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`,
-`defaults`, and `page-templates`. An unknown key is `PM0013`; `x-` keys are free everywhere.
+`defaults`, `page-templates`, and `footnotes`. An unknown key is `PM0013`, a wrong value `PM0012`
+([[errors/codes]]); `x-` keys are free.
 
 ## Layers
 
@@ -88,7 +90,3 @@ template merge by `id`. The order of the layers is in [[project/schema]].
 - `constants`: texts read as `{theme.name}`, see [[metadata/constants]].
 - `defaults`: the page template of each kind of part, see [[theme/page-templates]].
 - Lengths: `pt` (default), `mm`, `cm`, `in`, `em`, `%`.
-
-## Diagnostics
-
-A wrong value is a `PM0012` error that names the key; see [[errors/codes]].

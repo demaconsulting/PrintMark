@@ -10,7 +10,8 @@ package PrintMarkLibrary_BuiltInTheme {
                 "src/DemaConsulting.PrintMark/Theming/BuiltInThemeYaml.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/BuiltInThemeTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/built-in-theme.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/built-in-theme.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/built-in-theme.yaml");

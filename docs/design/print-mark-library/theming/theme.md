@@ -41,6 +41,7 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | `Theme.cs` | `SpanStyle` (the character style of a class, every value unset unless stated) and `SizeSpec` |
 | `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (`Bullets`, `LineHeight`, and the task boxes), `RuleStyle` |
 | `MarkdownStyle.cs` | `MarkdownStyle` (the Markdown construct styles) and `DefinitionStyle` (definition lists) |
+| `MarkdownStyle.cs` | `FootnoteStyle` with its reference, label, and rule styles, and `FootnoteNumbering` |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
 | `Theme.cs` | `TextTransform` (`None`, `Uppercase`, `Lowercase`) and `TextTransforms.Apply(text, transform)` |
@@ -85,6 +86,14 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   an outermost list has no space above and 8 points below. A task item shows `☐` or `☑` (the ballot boxes, drawn from
   the fallback fonts) in the color of the text (`ListStyle.TaskColor` is null). Superscripts and subscripts are 0.7 of
   the size of the text around them, raised by 0.35 of it and lowered by 0.15 of it (`Typography`).
+- **Footnote style** (`Theme.Markdown.Footnotes`): one run of numbers for the document (`FootnoteNumbering.Document`);
+  the number in the text is a link in the link color at 0.7 of the size of the text around it, raised by 0.35 of that
+  size; the notes are the body text at 85 percent of its size (`Text` is null and `Theme.GetFootnoteText` answers with
+  the body text scaled, so the notes follow the body style), not indented; the label is the number alone, raised like
+  the reference, with 2 points after it; the rule is 0.5 points thick, a third of the content width long (`33%`), in a
+  light gray, with 6 points above and 4 below; 2 points separate two notes and two paragraphs of one note; and the notes
+  of a page take at most 0.4 of the content area. `FootnoteStyle` is a record of records and takes part in the equality
+  and the hash code of the theme through `MarkdownStyle`.
 - **Navigation**: bookmarks for all six levels with the first level expanded, and a table of contents three levels deep
   with a dotted leader, page labels on, no connector, and the entries of a level offset by the step of the level (no
   `Indent` on the `toc-N` styles).

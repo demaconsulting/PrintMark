@@ -62,7 +62,9 @@ PrintMark provides:
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
-- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
+- 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
+  with a rule, links in both directions, and continuation on the next page
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)
@@ -141,7 +143,7 @@ files), so they do not depend on the folder in which you build (see [Reproducibl
 Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
 reported.
 
-The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is
+The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or

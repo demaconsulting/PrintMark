@@ -181,6 +181,7 @@ internal sealed partial class BlockLayouter
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;
+        ResetNotes();
     }
 
     /// <summary>
@@ -202,6 +203,7 @@ internal sealed partial class BlockLayouter
         _pending = 0;
         _numbered = numbered;
         _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
+        BeginNotes(contentWidth);
         try
         {
             LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
@@ -753,6 +755,9 @@ internal sealed partial class BlockLayouter
                     break;
                 case SoftBreak:
                     items.Add(new TextItem(" ", style));
+                    break;
+                case FootnoteRef footnote:
+                    AddFootnoteReference(footnote, style, parent, block, items);
                     break;
                 case HardBreak:
                     items.Add(new ForcedBreak());

@@ -210,3 +210,10 @@ The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 - `MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame` (`PrintMark-Theme-MarkdownStyles`): two themes that
   differ in one of the definition style values, the three task values of the list style, or the three numbers of scripts
   are not equal, equal themes have the same hash code, and a theme without them has the documented defaults.
+
+- `FootnoteStyle_Defaults_AreTheDocumentedValues`, `FootnoteStyle_BuiltInThemeFile_BindsToTheDefaults`, and
+  `FootnoteStyle_Equality_DiffersInEveryValueAndHashesTheSame` (`PrintMark-Theme-FootnoteStyle`): the built-in theme and
+  the built-in theme file have the documented footnote values (one run of numbers, a raised number in the link color,
+  the notes at 85 percent of the body size, the label, a third-width rule of half a point, 2 points between notes, and
+  0.4 of a page), and two themes that differ in one of the fourteen values are not equal, with equal themes hashing the
+  same.

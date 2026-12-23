@@ -515,3 +515,11 @@ The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTe
   is read; the terms follow the body style whatever the order of the styles and whatever the term map states; a wrong
   value (out of range, not a number, not a color, not a map) is one `PM0012` and the default stays; an unknown key is
   `PM0013`; and a page template may restyle the definitions.
+
+- `FootnoteStyle_Binder_EveryKey_IsRead`, `FootnoteStyle_Binder_PartialSection_KeepsDefaultsAndTextFollowsBody`, and
+  `FootnoteStyle_Binder_WrongValue_IsReportedAndKeepsTheDefault` (`PrintMark-ThemeBinder-FootnoteStyle`): every key of
+  the `footnotes` section and of its maps is read (with a palette color); a section that states only the gap keeps every
+  other default, and the text of the notes follows a body that is set later in the file; and each of eighteen wrong
+  values (a numbering that is neither `document` nor `part`, a cap, gap, scale, or width out of range, a label without
+  `{n}`, a color that is not one, a negative length or a percentage over 100, an indent out of range, an unknown key,
+  and a section that is not a map) is reported with its key, and the defaults stay.

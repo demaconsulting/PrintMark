@@ -215,3 +215,10 @@ part of the file that the runtime decides.
   document with two superscripts and a subscript sets the text rise for three runs, each to a value that is not zero and
   back to zero, with both a raised and a lowered value, has the text of the same document without scripts, passes the
   accessibility checker, and the document without scripts has no rise operator.
+
+#### Footnotes
+
+- `RenderingSubsystem_Footnotes_NotesAndReferencesAreTaggedAndLinked` (`PrintMark-Rendering-Footnotes`): a document with
+  a note and an inline note has, after its paragraph, two references that each hold a link, then two notes that each
+  hold a label with a link and a paragraph; four internal links that resolve, two to the notes and two back; the text of
+  the note on the page; and no accessibility finding.

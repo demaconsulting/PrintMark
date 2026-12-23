@@ -11,6 +11,7 @@ package PrintMarkLibrary_MarkdownParser {
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserSyntaxTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/markdown-parser.md");

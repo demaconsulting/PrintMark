@@ -1054,3 +1054,18 @@ sections:
                   - MarkdownStyle_Binder_WrongValue_IsReportedAndTheDefaultStays
                   - MarkdownStyle_Binder_UnknownKey_IsReported
                   - MarkdownStyle_Binder_TemplateStyles_AcceptDefinitions
+
+              - id: PrintMark-ThemeBinder-FootnoteStyle
+                title: >-
+                  The ThemeBinder shall read every key of the `footnotes` section (and its `reference`, `text`, `label`,
+                  and `rule` maps), let the text of the notes follow the body wherever it is set, keep the default for
+                  what the section leaves out, report a wrong value as an error (PM0012) and an unknown key as a warning
+                  (PM0013), and keep the default for what is wrong.
+                justification: |
+                  A misspelled or wrong value must never silently do nothing, and a theme that restyles only the body
+                  must
+                  restyle the notes with it.
+                tests:
+                  - FootnoteStyle_Binder_EveryKey_IsRead
+                  - FootnoteStyle_Binder_PartialSection_KeepsDefaultsAndTextFollowsBody
+                  - FootnoteStyle_Binder_WrongValue_IsReportedAndKeepsTheDefault

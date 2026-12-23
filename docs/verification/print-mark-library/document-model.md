@@ -65,3 +65,6 @@ or any list that changes after the producer changed its own is a failure.
   definition list, its items, terms, and definitions copy the lists they are given (a later change by the producer is
   not seen) and reject null, a superscript and a subscript read as the text of their content, and a list item has no
   task state unless one is given.
+- `DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText` (`PrintMark-DocumentModel-Footnotes`): a footnote
+  reference keeps its label and a copy of its blocks (a later change by the producer is not seen), reads as no text
+  inside a sentence, derives a variant with other blocks, and rejects null.

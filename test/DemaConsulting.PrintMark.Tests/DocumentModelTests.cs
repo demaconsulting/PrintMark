@@ -433,4 +433,27 @@ public class DocumentModelTests
         Assert.Equal(TaskState.None, new ListItem([], "s.md", 1).Task);
         Assert.Equal(TaskState.Checked, (new ListItem([], "s.md", 1) with { Task = TaskState.Checked }).Task);
     }
+
+    /// <summary>
+    ///     Proves that a footnote reference keeps the label and a copy of the blocks of its note, that it reads as no text
+    ///     inside a sentence, and that a null list of blocks is refused.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText()
+    {
+        // Arrange
+        var blocks = new List<Block> { new Paragraph([new TextRun("note")], "s.md", 3) };
+        var reference = new FootnoteRef("a", blocks);
+
+        // Act: the producer changes its list afterwards
+        blocks.Clear();
+
+        // Assert
+        Assert.Equal("a", reference.Label);
+        Assert.Single(reference.Blocks);
+        Assert.Equal(string.Empty, reference.PlainText);
+        Assert.Equal("Text more", InlineText.ToPlainText([new TextRun("Text "), reference, new TextRun("more")]));
+        Assert.Single((reference with { Blocks = [new ThematicBreak("s.md", 1)] }).Blocks);
+        Assert.Throws<ArgumentNullException>(() => new FootnoteRef("a", null!));
+    }
 }

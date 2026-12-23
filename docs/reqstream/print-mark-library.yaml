@@ -266,7 +266,7 @@ sections:
       - id: PrintMark-Lib-UnsupportedConstructs
         title: >-
           The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
-          construct (raw HTML or a footnote) by readable text and report it.
+          construct (raw HTML or a footnote that cannot be placed) by readable text and report it.
         tags: [system]
         justification: |
           Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
@@ -2579,6 +2579,39 @@ sections:
           - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
           - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
           - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf
+
+      - id: PrintMark-Lib-Footnotes
+        title: >-
+          The library shall print footnotes (`[^label]` with a definition, also of several paragraphs, and the Pandoc
+          inline note `^[text]`) as numbered references in the text and real notes at the bottom of the page that holds
+          the reference, under a rule, with the note continuing on the next page when it does not fit, also for
+          references in tables, lists, and admonitions, with links from the reference to the note and back, numbered for
+          the whole document or again in every part, styled by the theme, tagged as notes and references, and the same
+          for the same input.
+        tags: [system]
+        justification: |
+          Technical and regulated documents written for the Pandoc and WeasyPrint pipeline use footnotes for sources,
+          clarifications, and definitions. A document that printed them as text at the end, or lost a note that does not
+          fit a page, could not replace that pipeline. Readers and assistive technology need the numbers and notes tied
+          together in both directions, and a build must give the same file every time.
+        children:
+          - PrintMark-MarkdownParser-Footnotes
+          - PrintMark-MarkdownParser-InlineNotes
+          - PrintMark-MarkdownParser-UnsupportedFootnotes
+          - PrintMark-DocumentModel-Footnotes
+          - PrintMark-Layout-Footnotes
+          - PrintMark-Rendering-Footnotes
+          - PrintMark-Theming-Footnotes
+        tests:
+          - PrintMarkLibrary_Footnotes_NotesAreAtTheBottomOfThePageInReadingOrder
+          - PrintMarkLibrary_Footnotes_Structure_HasNotesLabelsAndReferences
+          - PrintMarkLibrary_Footnotes_LinksGoBothWays
+          - PrintMarkLibrary_Footnotes_PagesHoldTheNotesOfTheirLines
+          - PrintMarkLibrary_Footnotes_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_Footnotes_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_Footnotes_NoteElements_HaveUniqueIdentifiers
+          - PrintMarkLibrary_Footnotes_ThemeKeys_AreHonoredInThePdf
+          - NavigationSubsystem_SampleProject_TechnicalBuildNotes_FootnotesStandOnThePageOfTheirReference
 
       - id: PrintMark-Lib-ScriptsAndTaskLists
         title: >-

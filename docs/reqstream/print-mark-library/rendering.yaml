@@ -519,3 +519,17 @@ sections:
               - RenderingSubsystem_TextRise_ScriptsAreShiftedFromTheLineAndTheTextReadsInOrder
             children:
               - PrintMark-PdfRenderer-TextRise
+
+          - id: PrintMark-Rendering-Footnotes
+            title: >-
+              The Rendering subsystem shall tag a footnote as a Note element with its label (a link back to the
+              reference) and its paragraphs, lists, and code, tag the number in the text as a Reference element that
+              holds a link to the note, write both links as internal links to destinations that exist, keep the notes
+              after the body of their page in the structure, and leave the structure free of accessibility findings.
+            justification: |
+              Assistive technology reaches a footnote through its reference and returns through the label, so both
+              directions must be real links in a valid structure.
+            tests:
+              - RenderingSubsystem_Footnotes_NotesAndReferencesAreTaggedAndLinked
+            children:
+              - PrintMark-StructureTagger-NoteElements

@@ -459,7 +459,8 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme.yaml");

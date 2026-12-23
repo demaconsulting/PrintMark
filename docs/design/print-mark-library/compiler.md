@@ -77,7 +77,8 @@ Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info: a 
 stays in its own row, or block content in a cell is written as plain text), `PM0002` (image replaced by its alternative
 text, Warning: inside running text, or with an empty or remote address, which is never fetched), `PM0003` (HTML block),
 `PM0004` (inline HTML, a warning: the tag of a known element is dropped and its text kept, with a line break and bold,
-italic, strikethrough, and code applied; any other tag is written as literal text), `PM0005` (footnote), `PM0006` (link
+italic, strikethrough, and code applied; any other tag is written as literal text), `PM0005` (a footnote that cannot be
+placed: a note in a note, an unused definition, or a block that a note cannot hold; a warning), `PM0006` (link
 target that cannot be linked; a warning, an error in strict mode), `PM0007` (unknown construct or nesting beyond the
 limit), `PM0028` (link to a heading or file that is not found; an error in strict mode); project and theme loading
 `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014` (Pandoc key ignored), `PM0017` (later feature),

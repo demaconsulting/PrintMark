@@ -25,7 +25,7 @@ class is safe to use from many threads at once.
 The keys that are honored are listed per section of the theme file:
 
 - **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `constants`, `typography`,
-  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, and `page-templates`.
+  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, and `footnotes`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
   `italic`, and `bold-italic`.
 - **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
@@ -228,12 +228,24 @@ because the terms follow the body text): `ReadDefinitions` reads `indent`, `term
 theme has so far (its own `term`, else the body text in bold) and changes only the keys it states. A `term` that is not
 a map, or a wrong value, is `PM0012` and the default stays; an unknown key is `PM0013`. A style that states no `term`
 leaves the term unset, so the terms follow the body style of the theme and of every page template that restyles it.
-`ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the rule of a header or footer
-passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is not written, or that is
-wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of zero is bound as zero.
-Because the layers of a theme and a template with the template it inherits are merged key by key before the binder reads
-one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree: the wrong value is reported
-at the file and line of the layer that wrote it, and the gap is unset (the default), not the gap of the lower layer.
+
+The `footnotes` section is read by `ReadFootnotes` (also in `ThemeBinder.Markdown.cs`) once the styles are final,
+because the text of the notes follows the body text: `numbering` is `document` or `part` (anything else is `PM0012`);
+`reference` reads `scale` (0.3 to 1.5), `rise` (-0.5 to 1), `color`, `bold`, and `link`; `text` is a map of the text
+keys of a style plus `indent` (0 to 200) that starts from the text the theme has so far (its own, else the body text at
+85 percent) and changes only the keys it states; `label` reads `format` (must contain `{n}`), `scale`, `rise`, and `gap`
+(0 to 100); `rule` reads `color`, `width` (0 to 20), `length` (a length that is not negative, a percentage at most
+100%), `space-before`, and `space-after` (0 to 200); and the section reads `gap` (0 to 200) and `max-height` (0.1 to
+0.9). A key that the section leaves out keeps the value the theme has so far, a wrong value is `PM0012` at its node and
+leaves that value as it was, and an unknown key is `PM0013`. A page template cannot restyle the footnotes (its `styles`
+do not accept the section), and a template with its own body style gets notes that follow that body; `numbering: part`
+is read from the root. `ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the rule
+of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is not
+written, or that is wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of zero
+is bound as zero. Because the layers of a theme and a template with the template it inherits are merged key by key
+before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree: the
+wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not the gap
+of the lower layer.
 
 `ReadStyles` binds `spans` as a style of its own (`ReadSpans`): one map for each class, applied over the classes that
 the theme has so far (so a page template changes a class value by value, and `none` removes it); a class name that is

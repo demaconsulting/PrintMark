@@ -145,11 +145,46 @@ sections:
               whose definitions carry their labels (as written, with the leading caret), and shall link each
               reference to its definition, when that extension is enabled.
             justification: |
-              Footnotes are recognized so that they can be reported and written as text instead of appearing as
-              stray brackets.
+              The notes of a document are read from these links and definitions, so a change in how Markdig reports
+              them must be noticed.
             tags: [ots]
             tests:
               - Markdig_Parse_Footnotes_ProducesReferenceAndDefinition
+
+          - id: PrintMark-OTS-Markdig-FootnoteDefinitions
+            title: >-
+              Markdig shall keep the blocks of a footnote definition as its children, add an arrow back to the
+              reference at the end of the definition, and leave a definition that no reference uses out of the syntax
+              tree while keeping it among the link reference definitions of the document, with no link to it.
+            justification: |
+              PrintMark drops the arrow, finds the definitions that nothing refers to in order to report them, and takes
+              every block of a definition into its note, so it must know exactly what Markdig leaves in the tree.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_FootnoteDefinition_HoldsSeveralBlocksAndABackLink
+              - Markdig_Parse_FootnoteWithoutReference_IsOnlyAmongTheLinkReferenceDefinitions
+
+          - id: PrintMark-OTS-Markdig-FootnoteAdjacency
+            title: >-
+              Markdig shall read two footnote references side by side as one reference link to the second one (the
+              gap that PrintMark closes with a parser of its own).
+            justification: |
+              The first of the two notes would be lost, so PrintMark closes the bracket of the first reference itself;
+              a Markdig update that reads both references makes that parser unnecessary, and the test notices it.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_AdjacentFootnoteReferences_AreReadAsOneReferenceLink
+
+          - id: PrintMark-OTS-Markdig-InlineNoteGap
+            title: >-
+              Markdig shall not recognize the Pandoc inline note (`^[text]`): it reads it as text and makes no footnote
+              of it (the gap that PrintMark closes with a parser of its own).
+            justification: |
+              PrintMark reads the inline note itself, before the caret is taken for a superscript marker; a Markdig
+              update that learns the syntax would change who reads it, and the test notices it.
+            tags: [ots]
+            tests:
+              - Markdig_Parse_InlineNote_IsNotRecognized
 
           - id: PrintMark-OTS-Markdig-FrontMatter
             title: >-

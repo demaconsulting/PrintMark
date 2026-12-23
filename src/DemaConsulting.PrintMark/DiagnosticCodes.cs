@@ -36,8 +36,10 @@ internal static class DiagnosticCodes
     public const string UnsupportedInlineHtml = "PM0004";
 
     /// <summary>
-    ///     A footnote reference or definition was found; footnotes are not rendered, so the label is written
-    ///     in square brackets in place of the reference and before the definition text.
+    ///     A footnote was found that cannot be placed as it is written (Warning): a footnote inside a footnote, a definition that
+    ///     no reference uses, or a definition that holds a heading, table, figure, or box. Supported footnotes (the
+    ///     definition of <c>[^label]</c> and the inline note <c>^[text]</c>) report nothing. A nested reference is written as
+    ///     text, an unused definition is left out, and a block that a note cannot hold is written as a paragraph of its text.
     /// </summary>
     public const string UnsupportedFootnote = "PM0005";
 

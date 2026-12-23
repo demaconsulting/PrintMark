@@ -1188,3 +1188,19 @@ sections:
               - PrintMark-Theme-MarkdownStyles
               - PrintMark-ThemeBinder-MarkdownStyles
               - PrintMark-BuiltInTheme-MarkdownStyles
+
+          - id: PrintMark-Theming-Footnotes
+            title: >-
+              The Theming subsystem shall bind the footnote section of a theme file (the numbering, the number in the
+              text, the style of the notes, the label, the rule, the gap, and the cap on the share of a page), have
+              defaults for all of them, and apply them to the document, with a wrong value reported as an error (PM0012)
+              and an unknown key as a warning (PM0013).
+            justification: |
+              Footnotes are part of the look of a document; a theme must be able to change them like any other style,
+              and
+              a misspelled key or a value out of range must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Footnotes_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-FootnoteStyle
+              - PrintMark-ThemeBinder-FootnoteStyle

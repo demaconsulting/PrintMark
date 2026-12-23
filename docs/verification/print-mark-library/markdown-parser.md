@@ -205,7 +205,11 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText`: a `>` inside a quoted attribute value
   (double or single quotes, also in a nested tag) does not end the tag, so only the visible text is kept, and a `>` in
   the text between tags is kept.
-- `MarkdownParser_Parse_Footnote_BecomesTextWithWarnings`: reference and definition as text, `PM0005`.
+- `MarkdownParser_Parse_Footnote_BecomesReferenceWithNote`, `MarkdownParser_Parse_UnsupportedFootnoteForms_AreReported`,
+  and `MarkdownParser_Parse_FootnoteWithUnsupportedBlock_KeepsTheTextAndReports`: a reference is an inline that carries
+  the paragraphs of its definition and nothing is reported; an unused definition is `PM0005` on its own line and is left
+  out, a reference inside a note is written as text and reported, and a heading in a note is a paragraph of its text,
+  reported, while a list and code stay.
 - `MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning`: nesting below and beyond the limit of Markdig is cut off
   with `PM0007` and still returns a document.
 - `MarkdownParser_Parse_OddInput_NeverThrows`: control characters, unbalanced markup, unterminated fences, invalid
@@ -245,3 +249,24 @@ These scenarios are in `MarkdownParserSyntaxTests.cs`.
   make superscripts and subscripts, two tildes stay strikethrough, a run with white space is written as typed, an
   escaped blank is a no-break space, a footnote reference still works beside a superscript, and scripts are read in
   cells, headings (whose identifier ignores the markers), and links.
+
+The scenarios of footnotes are in `MarkdownParserTests.cs` and `MarkdownParserFootnoteTests.cs`:
+
+- `MarkdownParser_Parse_FootnoteUsedTwice_GivesEachReferenceItsOwnNote`,
+  `MarkdownParser_Footnote_AdjacentReferences_AreTwoReferences`,
+  `MarkdownParser_Footnote_AdjacentBracketsThatAreNotReferences_KeepTheirMeaning`,
+  `MarkdownParser_Footnote_DefinitionWithBlocks_KeepsEveryBlock`, and
+  `MarkdownParser_Footnote_DefinitionsBelongToTheirFile` (`PrintMark-MarkdownParser-Footnotes`): a definition used twice
+  is two references with equal content; two and three references side by side are all read, in order; two brackets that
+  are not both references (undefined labels, a `[text][label]` link) keep the meaning that Markdown gives them; a
+  definition holds a paragraph, a list, a quotation, and code in order; and a reference does not see a definition of
+  another file, while the unused definition of that file is reported with its file and line.
+- `MarkdownParser_InlineNote_Text_IsAReferenceWithItsFormattedParagraph`,
+  `MarkdownParser_InlineNote_Brackets_NestAndAreEscaped`, `MarkdownParser_InlineNote_NotANote_IsTextOrSuperscript`, and
+  `MarkdownParser_InlineNote_InBlocks_IsFoundEverywhere` (`PrintMark-MarkdownParser-InlineNotes`): an inline note is a
+  reference with a paragraph that keeps emphasis and code; nested brackets, an escaped bracket, and a code span with a
+  bracket give the whole text; a note that never closes is text and a superscript beside a note still works; and notes
+  in a heading (whose identifier ignores them), a list item, a table cell, and across two lines are found.
+- `MarkdownParser_InlineNote_NestedOrNotInline_IsReportedOrKeptAsText`
+  (`PrintMark-MarkdownParser-UnsupportedFootnotes`): a note inside an inline note is written as text and reported on its
+  line, and a text that is a list is the text of one paragraph.

@@ -736,8 +736,8 @@ public class PrintMarkLibraryTests
 
     /// <summary>
     ///     Proves that a document with an image, an HTML block, inline HTML, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept (the tag of a known HTML element is dropped), and that a table next
-    ///     to them compiles without a warning.
+    ///     a warning for each construct that falls back (not the footnote, which is placed as a note) and its text kept (the
+    ///     tag of a known HTML element is dropped), and that a table next to them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
@@ -756,9 +756,9 @@ public class PrintMarkLibraryTests
         Assert.Contains("PM0002", codes);
         Assert.Contains("PM0003", codes);
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
-        Assert.Contains("PM0005", codes);
+        Assert.DoesNotContain("PM0005", codes);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note1.", "1 Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }

@@ -566,3 +566,16 @@ sections:
                   taken for the same theme (the theme is a cache key and a comparison subject).
                 tests:
                   - MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame
+
+              - id: PrintMark-Theme-FootnoteStyle
+                title: >-
+                  The Theme shall hold the footnote style (numbering, reference, text, indent, label, rule, gap, and
+                  cap) with the documented defaults, give the text of the notes as the body text at 85 percent of its
+                  size unless the style sets one, and compare and hash by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme (the theme is a cache key and a comparison subject).
+                tests:
+                  - FootnoteStyle_Defaults_AreTheDocumentedValues
+                  - FootnoteStyle_BuiltInThemeFile_BindsToTheDefaults
+                  - FootnoteStyle_Equality_DiffersInEveryValueAndHashesTheSame

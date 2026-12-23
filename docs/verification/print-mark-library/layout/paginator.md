@@ -171,3 +171,27 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
 - `Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop` (`PrintMark-Paginator-TopSpace`, in
   `Layout/PaginatorFlowTests.cs`): a line whose style keeps 40 points of space at the top is 40 points lower at the top
   of a page, 20 points lower in the middle, and where it was at the bottom than the same line without the key.
+
+The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
+
+- `Paginator_Footnotes_NotesStandAtTheBottomUnderARule`, `Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement`, and
+  `Paginator_Footnotes_NoteThatDoesNotFit_MovesTheRowWithItsReference` (`PrintMark-Paginator-Footnotes`): two notes
+  stand below the text and above the footer under a rule a third of the content wide, in order and with their labels; a
+  page without notes has no rule and its text is where it was; and when the paragraph that is the last to fit on a page
+  gets a note of six lines, it moves to the next page with its reference and the first page has the other paragraphs and
+  no note.
+- `Paginator_Footnotes_InTableListAndAdmonition_NotesStandOnThePageOfTheReference`,
+  `Paginator_Footnotes_PartNumbering_RestartsInEveryPart`, `Paginator_Footnotes_RuleStyle_ChangesTheRuleAndTheGap`, and
+  `Paginator_Footnotes_ZeroWidthRule_DrawsNoRule` (`PrintMark-Paginator-Footnotes`): a long table with a note in its
+  header and in every tenth row, a list item, and an admonition have each note on the page of its reference with the
+  links in both directions, and the header repeated on the next pages without repeating its note; two parts are numbered
+  1 each when the theme says so; the rule takes the width, length, color, and spaces of the style, and the gap between
+  notes; and a rule of width 0 is not drawn.
+- `Paginator_Footnotes_NoteTooLongForThePage_SplitsAndCarriesTheRest`,
+  `Paginator_Footnotes_MaxHeight_CapsTheNotesOfEveryPage`, `Paginator_Footnotes_Split_KeepsOrphanAndWidowLines`, and
+  `Paginator_Footnotes_CarriedNote_StandsBeforeTheNotesOfTheNextPage` (`PrintMark-Paginator-FootnoteContinuation`): the
+  note of the first row that is longer than the share of a page is split with its label and first lines on the first
+  page and the rest, without a label, at the top of the notes of the second page, every word once and in order; with a
+  cap of 0.4, 0.25, and 0.1 no page has notes taller than the cap and a note of 1800 words ends on pages that hold only
+  notes; a sweep over the length of a note finds at least the orphan lines on the first page and the widow lines on the
+  second; and a note that carried over comes before the note of the first row of the next page.

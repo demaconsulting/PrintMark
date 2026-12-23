@@ -280,7 +280,7 @@ Table: Fault codes shown on the service console
 | Code | Area | Meaning | Action |
 | ------- | --------- | -------------------------------- | ------------------------ |
 | E101 | Power | Supply below the operating limit | Check the supply and restart |
-| E102 | Power | Supply dip shorter than one second | Wait for the unit to recover |
+| E102 | Power | Supply dip shorter than one second[^dip] | Wait for the unit to recover |
 | E103 | Power | Brown-out reset during start | Replace the power module |
 | E110 | Clock | Real-time clock lost its time | Set the time again |
 | E111 | Clock | Time source not reachable | Check the network cable |
@@ -306,6 +306,11 @@ Table: Fault codes shown on the service console
 | E181 | Safety | Interlock open | Close the cover |
 | E190 | Factory | Test mode left on | Switch the test mode off |
 
+[^dip]: The limit of one second is the hold-up time of the supply, measured at the power connector with the
+    standard board fitted.
+
+    The same dip on the extended-temperature board is covered by the known issue "Slow start after a power dip".
+
 # Terms and units
 
 ## Terms and abbreviations
@@ -322,9 +327,12 @@ Toolchain
 
 ## Units and values
 
-The standard board has 1024 KiB of flash and 256 KiB of RAM. The unit draws at most 12 W from a 24 V supply, and the
-board measures 85 cm^2^. The extended-temperature board runs from -40 to 85 °C, and its sensor is calibrated against
-H~2~O at 0 °C and CO~2~ at 400 ppm. A checksum is a SHA-256 value, which can take 2^256^ different values.
+The standard board has 1024 KiB of flash and 256 KiB of RAM.[^kib] The unit draws at most 12 W from a 24 V supply, and
+the board measures 85 cm^2^. The extended-temperature board runs from -40 to 85 °C, and its sensor is calibrated against
+H~2~O at 0 °C and CO~2~ at 400 ppm.^[Both reference points are those of the calibration procedure of the sensor maker.]
+A checksum is a SHA-256 value, which can take 2^256^ different values.
+
+[^kib]: One KiB is 1024 bytes. The sizes in the build matrix use the same unit.
 
 # Review history
 

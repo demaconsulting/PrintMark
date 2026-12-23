@@ -572,3 +572,14 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   height, and the baseline of the same paragraph without them, exactly the scripts carry a rise and a smaller size; a
   task list of eighty items runs over pages with one box for each item (half of them done), no bullet, and the text of
   all items at one left edge, right of the boxes.
+
+#### Footnotes
+
+- `LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue`
+  (`PrintMark-Layout-Footnotes`, in `Layout/LayoutSubsystemTests.Markdown.cs`): forty paragraphs with a note each, the
+  notes of different lengths and one of 900 words, give more pages than the same text without notes, every word of every
+  note once and in the order of the references, the notes below the text of their page, and nothing below the bottom
+  margin. The scenarios `Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder` (24 generated documents of
+  paragraphs, lists, tables, and admonitions with notes of four lengths: every word and label once and in order, no
+  overlap with the text or the footer, the note on the page of its reference unless the reference is the first line of
+  its page, and the same layout when repeated) is cited too.
