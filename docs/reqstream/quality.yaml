@@ -53,6 +53,18 @@ sections:
           - PrintMark-OTS-SonarMark
           - PrintMark-OTS-SonarScanner-Analysis
 
+      - id: Quality-PackageSbom
+        title: The repository shall rely on SbomMark to embed and check the SBOMs of its library and tool packages.
+        tags: [quality]
+        justification: |
+          Consumers inventory the components of a package from its SBOM, so the SBOM must describe every
+          component that the package ships. SbomMark generates the SBOMs during packing, following the
+          project reference of the tool, and verifies and checks them in CI. This grouping requirement links
+          the SbomMark OTS requirement to the quality root so it participates in orphan detection without being
+          falsely reported as disconnected from library functionality.
+        children:
+          - PrintMark-OTS-SbomMark
+
       - id: Quality-PeerReview
         title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
         tags: [quality]

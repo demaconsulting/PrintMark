@@ -142,11 +142,11 @@ packages, and the library ships no font file of its own):
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
   draws as vector graphics; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
-The package references for analyzers, SourceLink, SBOM generation, and ApiMark are private build-time assets that do
-not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the package from
-the XML documentation comments; the namespace page comes from the internal `NamespaceDoc` class. The OTS tools that
-build, test, and document the library never ship; they are the parts of the `Toolchain` described in *OTS Integration
-Design* (`docs/design/ots.md`).
+The package references for analyzers, SourceLink, SBOM generation (SbomMark), and ApiMark are private build-time assets
+that do not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the
+package from the XML documentation comments; the namespace page comes from the internal `NamespaceDoc` class. The OTS
+tools that build, test, and document the library never ship; they are the parts of the `Toolchain` described in *OTS
+Integration Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 

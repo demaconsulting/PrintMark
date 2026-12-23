@@ -1,10 +1,12 @@
 ---
 # FileAssert document validation tests for PrintMark.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
-# Tags: package, sonarscanner, verapdf-samples, verapdf-documents, build-notes, code-quality, code-review, design,
-# verification, user-guide, requirements.
+# Tags: package, sbommark, sonarscanner, verapdf-samples, verapdf-documents, build-notes, code-quality, code-review,
+# design, verification, user-guide, requirements.
 #
 # NOTE: the package tests run in the build job after 'dotnet pack' (the library and the tool packages).
+# NOTE: the sbommark test runs in the build job after 'dotnet pack' and provides the OTS evidence that SbomMark embedded
+# the CycloneDX and SPDX SBOMs in both packages, and that the tool SBOM lists the components behind its assemblies.
 # NOTE: the verapdf-samples tests judge the veraPDF reports (artifacts/verapdf/samples and artifacts/verapdf/controls)
 # of the sample documents that the pdfa-validation job compiles with the packaged tool; they run before ReqStream and
 # are the evidence that the PDF/A-3 and PDF/UA-1 output validates, that veraPDF rejects a file without a PDF/A claim,
@@ -311,6 +313,49 @@ tests:
               count: 1
             - pattern: "licenses/thirdparty/**"
               count: 11
+
+  # --- SBOM EMBEDDED IN THE PACKAGES ---
+  # SbomMark reads the restore graph and follows the project reference of the tool, so the SBOM of the tool lists the
+  # packages that the library brings in (PdfKit, FileScope, CanvasNet, Fonts), not only the direct references.
+
+  - name: SbomMark_PackageSboms
+    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the library and tool packages"
+    tags: [sbommark]
+    files:
+      - pattern: "src/DemaConsulting.PrintMark/bin/Release/DemaConsulting.PrintMark.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "CycloneDX"
+                - contains: "pkg:nuget/Markdig@"
+                - contains: "pkg:nuget/YamlDotNet@"
+            - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
+              count: 1
+              text:
+                - contains: "SPDX-2.3"
+      - pattern: "src/DemaConsulting.PrintMark.Tool/bin/Release/DemaConsulting.PrintMark.Tool.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "CycloneDX"
+                - contains: "pkg:nuget/Markdig@"
+                - contains: "pkg:nuget/YamlDotNet@"
+                - contains: "pkg:nuget/DemaConsulting.PdfKit.Core@"
+                - contains: "pkg:nuget/DemaConsulting.PdfKit.Signing@"
+                - contains: "pkg:nuget/DemaConsulting.FileScope@"
+                - contains: "pkg:nuget/DemaConsulting.CanvasNet.Viewer@"
+                - contains: "pkg:nuget/DemaConsulting.Fonts.Liberation@"
+                - contains: "pkg:nuget/DemaConsulting.TestResults@"
+            - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
+              count: 1
+              text:
+                - contains: "SPDX-2.3"
 
   # --- BUILD NOTES ---
   # BuildMark writes the build report and VersionMark the tool versions report; PrintMark compiles both into the
