@@ -52,7 +52,7 @@ warnings. See *Command-Line Reference*.
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
 | `PM0020` | Error | A theme or a page template extends itself, or too many themes deep |
 | `PM0021` | Error | The first-page template of a part has another content width than its template |
-| `PM0022` | Warning | The text of a layer does not fit its box and was cut |
+| `PM0022` | Warning (Error, strict) | A layer's text does not fit its box, or a signer block is taller than a page |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
 | `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
@@ -194,9 +194,10 @@ warnings. See *Command-Line Reference*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
   strict build.
-- `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
-  or the text shorter. In a signatories layer with a fixed height the signer blocks that do not fit completely are left
-  out, never shown in part.
+- `PM0022` means that the text of a layer is longer than its box, or that a signer block is taller than a whole page.
+  PrintMark does not shrink text: make the box larger, or the text shorter. The signers that do not fit the box of a
+  signatories layer are not reported: they continue on the next page. A signer block taller than a page is still
+  placed, split between its rows, and never dropped. It is a warning, and an error in a strict build.
 
 ### Layout and Navigation
 

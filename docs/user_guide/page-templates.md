@@ -337,13 +337,13 @@ A length is in points, or has a unit (`in`, `mm`, `cm`, `pt`) or is a percentage
 A `text` layer holds one text or a list of entries, and each entry is a text or a map with `text`, `style`, and `align`.
 Fields are filled in. The entries are stacked, with `gap` points between them, in the box. The text is wrapped to the
 width of the box less its `padding` (one length, two, or four), and placed at the top, the middle, or the bottom
-(`valign`). Text that does not fit the box is cut, and a warning says so (`PM0022`): there is no automatic shrinking.
-The text of a layer is part of the document and is tagged as paragraphs, unless `artifact: true` marks it as decoration
-that assistive technology skips. An entry may hold character styles, written `[text]` with a class in braces after it,
-as in a header cell (see *Character Styles in Cells*): the pieces are wrapped together as one paragraph, a line may hold
-several styles, and the layer reads the classes of its own template, which may add to those of the theme (see
-*Content Placement and Scoped Styles*). A list of maps in `text` is still a list of paragraphs; spans are how styles are
-mixed inside one.
+(`valign`). Text that does not fit the box is cut, and a warning says so (`PM0022`, an error in a strict build): there
+is no automatic shrinking. The text of a layer is part of the document and is tagged as paragraphs, unless
+`artifact: true` marks it as decoration that assistive technology skips. An entry may hold character styles, written
+`[text]` with a class in braces after it, as in a header cell (see *Character Styles in Cells*): the pieces are wrapped
+together as one paragraph, a line may hold several styles, and the layer reads the classes of its own template, which
+may add to those of the theme (see *Content Placement and Scoped Styles*). A list of maps in `text` is still a list of
+paragraphs; spans are how styles are mixed inside one.
 
 ```yaml
 - id: title
