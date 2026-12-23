@@ -354,4 +354,5 @@ internal enum NavKind
 /// <param name="Label">The section number of a heading or the label of a caption (<c>Table 3</c>); empty when there is none.</param>
 /// <param name="Text">The text of the heading or caption.</param>
 /// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
-internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth);
+/// <param name="IsAppendix">Whether the heading is an appendix or part of one, so that its number is a letter.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false);

@@ -530,3 +530,11 @@ The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTe
   styles; each switch binds alone and leaves the others (and the scale of `inline-code`) as they are; and three wrong
   values (a word, a number) are reported as errors with the key, no unknown-key warning is given, the defaults stay, and
   themes that differ in one switch are not equal and hash differently.
+
+The keys of `heading-numbers.appendix` are in `Theming/AppendixNumberingTests.cs`:
+
+- `ThemeBinder_Appendix_Defaults_ArePrefixAndCapitals`, `ThemeBinder_Appendix_Keys_AreBound`, and
+  `ThemeBinder_Appendix_WrongValues_AreReported` (`PrintMark-ThemeBinder-AppendixNumbering`): the built-in theme and a
+  theme that says nothing have the prefix `Appendix ` and capital letters; `prefix` and `style` bind, one alone keeps
+  the other, an empty prefix is allowed, and themes that differ are not equal; a style of `roman` is an error that names
+  the key and keeps the default, an unknown key `suffix` is reported, and a value that is not a map is reported.

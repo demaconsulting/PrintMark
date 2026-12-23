@@ -92,7 +92,9 @@ mode), `PM0026` and `PM0027` (diagrams and table width; `PM0026`, a diagram or c
 an error in strict mode), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as vector graphics, with the
 reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide),
 `PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face can show, replaced by a
-question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does not define, a warning);
+question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does not define, a warning),
+`PM0042` (an appendix marker that has no effect, a warning that stays a warning in strict mode; it comes from the parser
+and the block layouter);
 the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be written, a warning),
 `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or attachments, a note),
 and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered; `PM0008` (a character replaced by a

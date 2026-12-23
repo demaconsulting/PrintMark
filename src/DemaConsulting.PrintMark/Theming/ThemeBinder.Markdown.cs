@@ -224,4 +224,43 @@ internal sealed partial class ThemeBinder
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 200) ?? baseline.SpaceBefore : baseline.SpaceBefore,
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 200) ?? baseline.SpaceAfter : baseline.SpaceAfter);
     }
+
+    /// <summary>
+    ///     Reads how appendices are numbered: <c>heading-numbers.appendix</c>.
+    /// </summary>
+    /// <remarks>
+    ///     <c>prefix</c> is the text before the letter on a level-1 appendix heading (it may be empty, so the heading shows
+    ///     the letter alone) and <c>style</c> is <c>upper-alpha</c>, <c>lower-alpha</c>, or <c>decimal</c>. A style that is
+    ///     none of them is reported with file and line and the baseline stays.
+    /// </remarks>
+    /// <param name="map">The <c>appendix</c> map.</param>
+    /// <param name="baseline">The values that every key the map leaves out keeps.</param>
+    /// <returns>The numbering of appendices.</returns>
+    private AppendixNumbering ReadAppendixNumbering(YamlMap map, AppendixNumbering baseline)
+    {
+        CheckKeys(map, ThemeKeys.HeadingNumbersAppendix, "'heading-numbers.appendix'");
+        var style = baseline.Style;
+        if (map.Find("style") is { } styleEntry && _binder.AsText(styleEntry.Value, "'style'") is { } written)
+        {
+            switch (written)
+            {
+                case "upper-alpha":
+                    style = AppendixNumberStyle.UpperAlpha;
+                    break;
+                case "lower-alpha":
+                    style = AppendixNumberStyle.LowerAlpha;
+                    break;
+                case "decimal":
+                    style = AppendixNumberStyle.Decimal;
+                    break;
+                default:
+                    _binder.Error(styleEntry.Value, "'style' of 'heading-numbers.appendix' must be upper-alpha, lower-alpha, or decimal.");
+                    break;
+            }
+        }
+
+        return new AppendixNumbering(
+            map.Find("prefix") is { } prefix ? _binder.AsText(prefix.Value, "'prefix'") ?? baseline.Prefix : baseline.Prefix,
+            style);
+    }
 }

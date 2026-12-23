@@ -6,7 +6,8 @@ The BlockLayouter unit turns the blocks of a document into rows. It is one class
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
 captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
-`BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes), and
+`BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes),
+`BlockLayouter.Appendices.cs` (appendix numbering), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -49,8 +50,12 @@ tested without blocks.
   signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
-- **`NavMark`** (kind, destination name, label, plain text, depth) and **`HeadingMark`** (level, text, number): the
-  destination and section information that a row carries.
+- **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag) and **`HeadingMark`** (level, text,
+  number): the destination and section information that a row carries; the label of a heading is its printed number, a
+  letter for an appendix.
+- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
+  number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
+  line).
 - **`SignatoryRequest`**: what a signatory block needs (groups with signers, columns, width, whether anchors and
   signature fields are written, whether the surface names its groups, the values for empty texts, an optional title, and
   the layout and row templates of the surface, which are those of the theme when absent).
@@ -72,19 +77,19 @@ An instance holds the state of one run and is not thread safe; one is created pe
 `Layout` resets the state and lays out the top-level blocks in a frame as wide as the content area. `Continue` lays out
 the blocks of one part after what was laid out before: it keeps the section numbers, the outline, the counters, and the
 diagnostics, but forgets the rows and the space pending from the previous part, and takes the width of the content
-frame, whether headings are numbered in this part, and the height of the content area (which limits the height of a
-figure). `UseTheme` switches to the theme of a page template that has its own styles for the parts that follow, and
-`Reset` forgets everything that belongs to the run: the rows, the diagnostics, the set of reported characters, the
-section counters, the table, figure, and listing numbers, the destination counters, the pending space, the outline, the
-number of headings without an anchor, and the style names and span classes already reported as unknown, so that an
-instance that is used again numbers and reports like a new one. Postcondition: rows in reading order; the diagnostics
-are available from `Diagnostics`. Between two blocks the space is the larger of the space below the first and above the
-second (`GapBefore` of the first row of the second block); lines within a block have no space between them. Nested
-content (lists and quotations) is laid out in a frame moved in from the left by the indent and keeping the right edge of
-the enclosing frame; when the indent would leave less than 36 points of width, the indent is reduced to what leaves 36
-points (to nothing when the enclosing frame is already narrower), so that however deep the nesting, no marker, text,
-bar, or panel lies outside the content area. A list marker that would then start left of its frame is placed at the left
-edge of the frame.
+frame, whether headings are numbered in this part, the height of the content area (which limits the height of a figure),
+and whether the whole part is an appendix part. `UseTheme` switches to the theme of a page template that has its own
+styles for the parts that follow, and `Reset` forgets everything that belongs to the run: the rows, the diagnostics, the
+set of reported characters, the section counters, the table, figure, and listing numbers, the destination counters, the
+pending space, the outline, the number of headings without an anchor, and the style names and span classes already
+reported as unknown, so that an instance that is used again numbers and reports like a new one. Postcondition: rows in
+reading order; the diagnostics are available from `Diagnostics`. Between two blocks the space is the larger of the space
+below the first and above the second (`GapBefore` of the first row of the second block); lines within a block have no
+space between them. Nested content (lists and quotations) is laid out in a frame moved in from the left by the indent
+and keeping the right edge of the enclosing frame; when the indent would leave less than 36 points of width, the indent
+is reduced to what leaves 36 points (to nothing when the enclosing frame is already narrower), so that however deep the
+nesting, no marker, text, bar, or panel lies outside the content area. A list marker that would then start left of its
+frame is placed at the left edge of the frame.
 
 ##### Text blocks (paragraph, heading)
 
@@ -122,6 +127,30 @@ title, on the first row of the heading, on the same heading structure element, s
 renderer ends a line of running text with a blank glyph, which keeps "1.1 Title" extractable). A heading without a title
 has only the number. The outline, the destinations, and the `{section}` field are made from the same number and text as
 without a gap.
+
+##### Appendix numbering
+
+`BlockLayouter.Appendices.cs` holds the appendix side of heading numbers. `NextHeadingNumber` makes a `HeadingNumber`
+(`Text`, `Plain`, `IsAppendix`) for every numbered heading: the body counters give the ordinary numbers, and in appendix
+mode a second set of counters gives the lettered ones. Appendix mode is on for the whole of a part that `Continue` was
+given `appendix: true` for (the `appendix` key of the part), and from a level-1 heading with the class `appendix`
+(`Heading.StartsAppendices`) to the end of its part, like `\appendix`; `Continue` ends it with the part, so the part
+after an appendix part is numbered as the body again, from the body counters that the appendix did not touch. The first
+appendix counter counts the appendices and goes on from part to part (the letters are A, B, C, then AA after Z, see
+`AppendixNumbering.Letter`); a deeper heading restarts the counters below it, and a part that begins below the top of
+its outline takes the first letter. `HeadingNumbering.FormatNumber(counters, depth, first)` formats the number with the
+letter in place of the first counter, so the sub-levels follow `format` and `depth` of the heading numbers ("A.1",
+"A.1.1"), and a level-1 heading prints `AppendixNumbering.Prefix` and the letter ("Appendix A"). `Text` is what the
+heading prints and what its `NavMark` carries as `Label` (with `NavMark.IsAppendix`), so the contents, the bookmarks
+(`label + " " + text`), and the `{section}` field show the same label without a change of their own; `Plain` is the
+number without the prefix ("A", "A.1"), which a reference such as "Appendix A" or "section A.1" puts its own words
+before. Every numbered heading is also recorded in `NumberedHeadings` (anchor, destination, `HeadingNumber`, depth,
+source and line) in document order; the list is cleared by `Reset`, and a registry of cross-reference labels reads the
+number of a heading from it. When an appendix marker meets headings that take no number (heading numbers off, or
+`numbered: false`) the layout reports `PM0042` once for the part and prints no number. The table of contents gives the
+level-1 entries of appendices a number column of their own, sized by their labels, so the long label ("Appendix A") does
+not widen the column of the numbers of the body. The numbers of tables, figures, and listings are not touched: their
+counters run through the appendices like through any other part.
 
 ##### Letter spacing
 

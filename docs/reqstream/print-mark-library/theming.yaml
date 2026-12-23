@@ -1217,3 +1217,19 @@ sections:
               - ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument
             children:
               - PrintMark-ThemeBinder-BreakTokens
+
+          - id: PrintMark-Theming-AppendixNumbering
+            title: >-
+              The Theming subsystem shall bind the `appendix` key of `heading-numbers` (the prefix before the letter of
+              a level-1 appendix heading, default "Appendix ", and the style of the letters, upper-alpha by default, or
+              lower-alpha or decimal), let the format and the depth of the heading numbers apply to the sub-levels,
+              apply it to the labels that the layout gives, and report a style that is not one of the three as an error
+              (PM0012).
+            justification: |
+              The word before the letter and the look of the letters differ between organizations and languages, so a
+              theme must set them, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Appendices_ThemeKeys_ReachTheLabelsOfTheLayout
+            children:
+              - PrintMark-ThemeBinder-AppendixNumbering
+              - PrintMark-Theme-AppendixNumbering

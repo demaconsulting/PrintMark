@@ -331,3 +331,15 @@ sections:
                 tests:
                   - ProjectFile_Parse_PartTocKey_ReadsContentSignatoriesAndRevisions
                   - ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError
+
+              - id: PrintMark-ProjectFile-PartAppendix
+                title: >-
+                  The ProjectFile shall read appendix (true or false) in a content part as whether its headings are
+                  appendices (false when it is not written), report the key on any other kind of part, with the kind and
+                  the line, and report a value that is not true or false as an error (PM0012) with its file and line.
+                justification: |
+                  A key that a kind of part cannot use must not pass silently, and a part must never become an appendix
+                  by a value that was not understood.
+                tests:
+                  - ProjectFile_Parse_AppendixKey_IsReadForContentParts
+                  - ProjectFile_Parse_AppendixKey_WrongValueAndWrongKind_AreReported

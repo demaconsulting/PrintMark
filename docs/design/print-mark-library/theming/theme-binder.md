@@ -38,7 +38,7 @@ The keys that are honored are listed per section of the theme file:
   multiple of the size of the text around), and `break-tokens` (a switch, default off, for the breaking of long unbroken
   words of ordinary text; the `table` and `inline-code` styles have their own `break-tokens`, default on); `enabled`,
   `format`, `depth`,
-  and `gap`.
+  and `gap`, and the map `appendix` (`prefix` and `style`, see below).
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
   map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,
   `glyph`, `width`, `length`, `color`, and `levels`).
@@ -177,6 +177,12 @@ unknown key), and `PM0017` is now reported for `content.columns` only.
 to 200 points, stored as a `LevelGaps` that keeps its own copy and compares by content. A percentage, an `em`, a length
 out of range, text, an empty list, a list of more than six, and every wrong member are `PM0012` at the node, and the
 gap that was in effect (none) stays.
+
+`ReadHeadingNumbers` also reads the map `heading-numbers.appendix` with `ReadAppendixNumbering` (in
+`ThemeBinder.Markdown.cs`, the keys of `ThemeKeys.HeadingNumbersAppendix`): `prefix` is any text, an empty one included,
+and `style` is `upper-alpha`, `lower-alpha`, or `decimal`; a style that is none of them is a `PM0012` error at the
+value, and a value that is not a map is reported by the map reader. A key that is not written keeps the baseline, and an
+unknown key is `PM0013` like anywhere else.
 
 The fidelity keys are read by the same helpers and leave the baseline in effect when they are not written or are wrong.
 `ReadTocConnector` first reads the `style` (`ReadConnectorStyle`: `glyph`, the default when the key is missing, or

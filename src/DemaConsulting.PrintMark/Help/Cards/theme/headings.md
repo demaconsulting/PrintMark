@@ -21,7 +21,12 @@ examples:
     content: |
       printmark-theme: 1
       palette: {accent: "#2F6B3A"}
-      heading-numbers: {enabled: true, depth: 4, format: "{1}.{2}.{3}.{4}", gap: [28, 36, 44, 52]}
+      heading-numbers:
+        enabled: true
+        depth: 4
+        format: "{1}.{2}.{3}.{4}"
+        gap: [28, 36, 44, 52]
+        appendix: {prefix: "Appendix ", style: upper-alpha}
       styles:
         h1: {size: 24, color: $accent, align: left, start: next, keep-space-at-top: true}
         h2: {size: 17, font: Liberation Serif, space-before: 16, keep-with-next: true}
@@ -61,10 +66,16 @@ examples:
       # Harvest
 
       Pick the fruit in autumn.
+
+      # Fruit varieties {.appendix}
+
+      ## Apples
+
+      Gala and Fuji.
 ---
 Six heading styles, `h1`, `h2`, `h3`, `h4`, `h5`, and `h6`, are keys of `styles`. The theme
 [[#theme]] styles all of them and numbers the headings; [[#project]] applies it to
-[[#guide]].
+[[#guide]], whose last chapter is an appendix.
 
 ## Numbers
 
@@ -75,6 +86,21 @@ Six heading styles, `h1`, `h2`, `h3`, `h4`, `h5`, and `h6`, are keys of `styles`
   Other separators and text around the numbers are allowed.
 - `gap`: the distance from the start of the number to the start of the heading text, one length or a list of one to
   six (a deeper level takes the last one), each 0 to 200 points. Without it a space follows the number.
+
+## Appendices
+
+A level-1 heading that ends in `{.appendix}`, or a part of a project with `appendix: true` (see
+[[project/parts]]), is lettered A, B, C instead of numbered, and its sub-levels are A.1 and A.1.1. The first
+level shows a prefix, so the heading reads "Appendix A Title". The sub-levels follow `format` with the letter in
+place of the first number, and `depth` applies too. The keys of `appendix`:
+
+- `prefix`: the text before the letter of a level-1 appendix heading (default `Appendix `, with the space); an
+  empty text leaves the letter alone.
+- `style`: `upper-alpha` (A, B, ... Z, AA; the default), `lower-alpha`, or `decimal` (1, 2, 3, a series of its own).
+
+The contents page and the bookmarks list the appendices with the same label. Appendices need numbered headings:
+with `heading-numbers` off the marker has no effect and is reported as `PM0042`. The tables and figures of an
+appendix keep counting with the rest of the document (Table 5, not Table A.1).
 
 ## Heading styles
 
@@ -90,4 +116,6 @@ The contents page lists the headings with the styles `toc-1` to `toc-6`, see [[t
 
 ## Diagnostics
 
-`PM0012`: a `depth` outside 1 to 6, a `gap` that is not a list of one to six absolute lengths, or a wrong `start`.
+`PM0012`: a `depth` outside 1 to 6, a `gap` that is not a list of one to six absolute lengths, a wrong `start`,
+an `appendix` that is not a map, or an appendix `style` that is none of the three. `PM0013`: an unknown key under
+`appendix`.

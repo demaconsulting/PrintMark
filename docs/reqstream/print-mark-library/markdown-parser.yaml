@@ -788,3 +788,17 @@ sections:
               - MarkdownParser_InlineNote_InBlocks_IsFoundEverywhere
             children:
               - PrintMark-OTS-Markdig-InlineNoteGap
+
+          - id: PrintMark-MarkdownParser-HeadingClasses
+            title: >-
+              The MarkdownParser shall give a heading the classes of the Pandoc attribute block at its end
+              (`{.appendix}`, `{#id .appendix}`), leave the block out of the text and out of the anchor, mark a level-1
+              heading with the class appendix as the start of the appendices, and report the class on a heading below
+              level 1 (PM0042) and leave it without effect.
+            justification: |
+              The class is how a document marks where its appendices begin, and the reader must neither see the mark nor
+              lose the link to the heading.
+            tests:
+              - MarkdownParser_Heading_AppendixClass_IsStrippedAndKept
+              - MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored
+              - Heading_Classes_AreCopiedAndEmptyByDefault

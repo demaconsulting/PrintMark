@@ -68,6 +68,10 @@ file whose only content is a YAML block, so it adds its values to the metadata a
 Because the path of every entry is relative to the working folder, write `${.}` where you want a path that starts at the
 folder of the defaults file instead.
 
+Pandoc's heading attributes carry over: a heading that ends in `{#id .appendix}` (or `{.appendix}`) in a source of a
+Pandoc build starts the lettered appendices in PrintMark too, when the headings are numbered (`number-sections`); the
+`appendix: true` key of a native part does the same for a whole part, see *Moving to a Native Project*.
+
 The metadata that PrintMark writes into the PDF file comes from the keys of the combined metadata, see *Metadata and
 Fields*: `title`, `author`, `subject` (else `description`), `keywords`, and `language` (else `lang`). Every other key is
 available as a field.

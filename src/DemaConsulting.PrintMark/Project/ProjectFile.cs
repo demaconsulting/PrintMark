@@ -202,7 +202,7 @@ internal sealed record ProjectFile(
         "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments"
     ];
 
-    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc"];
+    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc", "appendix"];
 
     private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
 
@@ -812,8 +812,9 @@ internal sealed record ProjectFile(
         var firstTemplate = TextOf(map, "first-template", binder);
         var eachFile = map.Find("each-file") is { } eachFileEntry && binder.AsBool(eachFileEntry.Value, "'each-file'") == true;
         var numbered = map.Find("numbered") is not { } numberedEntry || binder.AsBool(numberedEntry.Value, "'numbered'") != false;
+        var appendix = map.Find("appendix") is { } appendixEntry && binder.AsBool(appendixEntry.Value, "'appendix'") == true;
 
-        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder));
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder), Appendix: appendix);
     }
 
     /// <summary>

@@ -1038,3 +1038,28 @@ sections:
                 tests:
                   - BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff
                   - BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches
+
+              - id: PrintMark-BlockLayouter-Appendices
+                title: >-
+                  The BlockLayouter shall letter the headings of an appendix part and of the rest of a part after a
+                  level-1 heading with the class appendix (A, B, C, then AA after Z, going on from part to part, with
+                  the sub-levels A.1 and A.1.1 following the heading number format and depth), put the prefix of the
+                  theme before the letter of a level-1 heading and in the label of its navigation mark (which the
+                  contents and the bookmarks read) with the appendix flag, end the appendices with the part, give a part
+                  that begins below the top of its outline the first letter, list every numbered heading with its
+                  anchor, destination, printed number, plain number and flag for the cross-references of a later step,
+                  forget all of it on a reset, and report a marker that has no effect once for each part (PM0042).
+                justification: |
+                  The labels of the headings are made here and read by everything that lists the headings, so the layout
+                  must make the letter, the prefix, and the plain number once and hand all three over.
+                tests:
+                  - BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart
+                  - BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts
+                  - BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa
+                  - BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth
+                  - BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel
+                  - BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag
+                  - BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag
+                  - BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter
+                  - BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber
+                  - BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn

@@ -69,6 +69,7 @@ warnings. See *Command-Line Reference*.
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 | `PM0038` | Warning (Error, strict) | A diagram or SVG picture is drawn as pixels, not vectors; the message says why |
+| `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
 
 ## What to Do
 
@@ -194,6 +195,10 @@ warnings. See *Command-Line Reference*.
   operations, or the private temporary folder that a diagram is exported through could not be made. The picture is
   complete and has the same size and place. If you want vector graphics, change the picture (remove the feature that
   the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
+- `PM0042` is a warning that stays a warning in a strict build. It means that an appendix marker did nothing: the class
+  `{.appendix}` is on a heading below level 1 (it starts appendices only on a level-1 heading), or the headings are not
+  numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
+  numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
   strict build.

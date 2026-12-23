@@ -20,6 +20,19 @@ package PrintMarkLibrary_Theme {
         enum Em;
     }
 
+    enum def AppendixNumberStyle {
+        doc /* The style of the first level of the number of an appendix: capital letters (A, B, ..., Z, AA), small letters, or numbers. */
+        enum UpperAlpha;
+        enum LowerAlpha;
+        enum Decimal;
+    }
+
+    attribute def AppendixNumbering {
+        doc /* How appendices are numbered when heading numbering is on (heading-numbers.appendix): the text before the letter of a level-1 appendix heading ("Appendix A") and the style of the letters; the sub-levels follow the format of the heading numbers with the letter in place of the first counter. */
+        attribute prefix : String;
+        attribute style : AppendixNumberStyle;
+    }
+
     enum def TableBorders {
         doc /* Which lines a table draws. */
         enum Horizontal;
@@ -456,9 +469,11 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/NavigationStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs",
-                "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs");
+                "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");

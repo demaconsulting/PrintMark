@@ -89,7 +89,7 @@ examples before writing a key.
 | Styles of text, headings, and tables | `theme/typography`, `theme/headings`, `theme/tables` |
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
-| Table of contents, lists, bookmarks, heading numbers | `navigation`, `theme/toc` |
+| Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
 | Signature page and signatories | `signatures`, `theme/signatories` |
 | Revision history | `revisions` |
 | Embedded files (sources, data) | `attachments` |

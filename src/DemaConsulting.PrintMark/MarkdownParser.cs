@@ -169,7 +169,7 @@ internal static class MarkdownParser
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
-        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId, IReadOnlyList<string> Classes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
@@ -277,8 +277,8 @@ internal static class MarkdownParser
                 var builder = new StringBuilder();
                 AppendPlainText(heading.Inline, builder);
                 var original = builder.ToString().Trim();
-                var (anchor, destination, text) = table.Add(original);
-                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal));
+                var (anchor, destination, text) = table.Add(original, out var classes);
+                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal), classes);
             }
         }
 
@@ -568,8 +568,8 @@ internal static class MarkdownParser
                     _headingAnchors.TryGetValue(heading, out var known);
                     if (known.HasCustomId && content.Count > 0 && content[^1] is TextRun last)
                     {
-                        // The trailing {#id} names the heading; it is not part of the text
-                        var kept = AnchorSlug.SplitCustomId(last.Text).Text;
+                        // The trailing {#id .class} block names the heading; it is not part of the text
+                        var kept = AnchorSlug.SplitAttributes(last.Text).Text;
                         if (kept.Length == 0)
                         {
                             content.RemoveAt(content.Count - 1);
@@ -580,7 +580,16 @@ internal static class MarkdownParser
                         }
                     }
 
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination });
+                    var classes = known.Classes ?? [];
+                    if (classes.Contains(Heading.AppendixClass, StringComparer.Ordinal) && heading.Level != 1)
+                    {
+                        Report(
+                            DiagnosticCodes.AppendixMarkerIgnored,
+                            $"The class '{Heading.AppendixClass}' only starts an appendix on a level-1 heading; on a level-{heading.Level} heading it is ignored.",
+                            line);
+                    }
+
+                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination, Classes = classes });
                     break;
 
                 case Md.ParagraphBlock paragraph:

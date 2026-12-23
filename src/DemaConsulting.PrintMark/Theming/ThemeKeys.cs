@@ -210,7 +210,12 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
     /// </summary>
-    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap"]);
+    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "appendix"]);
+
+    /// <summary>
+    ///     The keys of the <c>heading-numbers.appendix</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet HeadingNumbersAppendix = new("heading-numbers.appendix", ["prefix", "style"]);
 
     /// <summary>
     ///     The keys of the <c>navigation</c> section.
@@ -606,7 +611,7 @@ internal static class ThemeKeys
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,
         LayerBox, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
         LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories,
-        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule
+        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule, HeadingNumbersAppendix
     ];
 
     /// <summary>

@@ -1603,3 +1603,18 @@ sections:
               - PrintMark-LineBreaker-BreakTokens
               - PrintMark-TableLayouter-BreakTokens
               - PrintMark-BlockLayouter-BreakTokens
+
+          - id: PrintMark-Layout-Appendices
+            title: >-
+              The Layout subsystem shall number the headings of a part that is an appendix part, and of the rest of a
+              part after a level-1 heading with the class appendix, with letters (A, B, C, then AA after Z) that go on
+              from part to part, with the sub-levels A.1 and A.1.1, put the prefix of the theme before the letter of a
+              level-1 heading, give the table of contents and the bookmarks the same labels, return to the numbers of
+              the body in the part after an appendix part, and give the same layout for the same input.
+            justification: |
+              The contents and the bookmarks are derived from what the layout prints, so one numbering of the whole
+              document must give the labels of all three, and the letters must not depend on how the parts are laid out.
+            tests:
+              - LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline
+            children:
+              - PrintMark-BlockLayouter-Appendices

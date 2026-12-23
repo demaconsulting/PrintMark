@@ -247,4 +247,11 @@ internal static class DiagnosticCodes
     ///     and has the same size and place as a drawing would have, but a vector drawing was lost.
     /// </summary>
     public const string VectorFallback = "PM0038";
+
+    /// <summary>
+    ///     An appendix marker had no effect (Warning): <c>{.appendix}</c> sits on a heading below level 1, or the marker (that
+    ///     one or the part key <c>appendix: true</c>) is set while heading numbering is off, so no letters are printed. The
+    ///     message names the heading or the part; the document is laid out as if the marker was not there.
+    /// </summary>
+    public const string AppendixMarkerIgnored = "PM0042";
 }

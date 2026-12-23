@@ -1108,3 +1108,27 @@ The tests are in `PrintMarkLibraryLongTokenTests.cs`.
 The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
 which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text
 with the switch off) is extracted as before, with a space after the hyphen.
+
+#### Lettered appendices
+
+The system tests of lettered appendices are in `PrintMarkLibraryAppendixTests.cs` and use only the public API and the
+readback of the PDF file (`PrintMark-Lib-Appendices`):
+
+- `PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks`: a project with a body part and a part with
+  `appendix: true` prints "1 Purpose" and "1.1 Scope" in the body and "Appendix A Pinned toolchain", "A.1 Compiler",
+  "A.1.1 Archive", "Appendix B Calibration limits", and "B.1 Channel" in the appendices; the contents page lists
+  them with the letters; the outline has the same seven titles in order; the heading elements of the structure carry the
+  lettered text; and there is no report and no accessibility finding.
+- `PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle` and
+  `PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix`: a link written to the title of an appendix
+  is written into the file with no report, and the first table of the appendix is "Table 2" in the text and the list of
+  tables (never "Table A").
+- `PrintMarkLibrary_Appendices_HeadingClass_StartsTheAppendicesInTheFile` and
+  `PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline`: in a compile of one file the class
+  `{.appendix}` (also with an identifier next to it) starts the lettered appendices, the mark is not in the text, the
+  outline has the lettered titles, a link to the title has a link annotation, and a theme with `prefix: 'Annex '`, small
+  letters, and `format: "{1}-{2}-{3}"` gives "Annex a Limits" and "a-1 Channel" in the text and the outline.
+- `PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings`: in a strict project with heading
+  numbers off, an appendix part gives one `PM0042` warning, the project still succeeds, and the headings have no number.
+- `PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant`: the file with appendices compiled twice at
+  PDF/A-3a and 3b is byte for byte the same, has no PDF/A and no accessibility finding, and passes both checkers.

@@ -490,3 +490,29 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
   fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
   fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
   default, and the other way round with the three switches set the other way.
+
+The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
+
+- `BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart`,
+  `BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts`, and
+  `BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter` (`PrintMark-BlockLayouter-Appendices`): a level-1 heading
+  with the class starts the appendices at that heading ("Appendix A Annex", "A.1", "A.1.1", then "Appendix B") and the
+  mark is not in the text; a part that is an appendix part is lettered, the letters go on in the next appendix part, and
+  the part after them has the numbers of the body again; a reset starts at A again.
+- `BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa`,
+  `BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth`, and
+  `BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel` (`PrintMark-BlockLayouter-Appendices`): a part that begins
+  with a level-2 heading after a chapter has "A.1"; the 26th appendix is Z and the 27th AA; the theme's prefix, small
+  letters, a format such as `{1}-{2}-{3}`, and a depth of 2 give "Annex a", "a-1" and no number below the depth; an
+  empty prefix gives the letter alone and the decimal style gives "Appendix 1" and "1.1".
+- `BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag` and
+  `BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag` (`PrintMark-BlockLayouter-Appendices`): the
+  navigation marks have the labels "1", "Appendix A", "A.1" with the appendix flag on the last two, the text without the
+  number, and the destination of the custom identifier; `NumberedHeadings` has the plain numbers "1", "A", "A.1", the
+  printed numbers, the flags, the anchors (`body`, `sec:limits`, `channel`), the depths, and a destination each, and is
+  empty after a reset.
+- `BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber` and
+  `BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn` (`PrintMark-BlockLayouter-Appendices`): with
+  heading numbers off, the marker of a part and the marker of a heading are one `PM0042` warning each and no heading has
+  a number; a part with `numbered: false` that is an appendix part is reported once, prints no number, and the next
+  appendix part starts at A.

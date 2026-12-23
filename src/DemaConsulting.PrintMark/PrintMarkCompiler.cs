@@ -490,6 +490,7 @@ public sealed class PrintMarkCompiler
                 Restart = part.Restart,
                 Numbered = part.Numbered && !defined,
                 InToc = part.InToc,
+                Appendix = part.Appendix,
                 Title = part.Title,
                 Depth = part.Depth,
                 Fields = fields,

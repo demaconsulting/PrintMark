@@ -92,6 +92,15 @@ package PrintMarkLibrary_BlockLayouter {
         attribute label : String;
         attribute navText : String;
         attribute depth : Integer;
+        // Whether the heading is an appendix or part of one: its label is a letter ("Appendix A", "A.1")
+        attribute isAppendix : Boolean;
+    }
+
+    attribute def HeadingNumber {
+        doc /* The number of a heading as the layout wrote it, which the table of contents, the bookmarks, and a registry of cross-reference labels read: the text the heading prints, the plain number without the appendix prefix, and whether it is an appendix. */
+        attribute text : String;
+        attribute plain : String;
+        attribute isAppendix : Boolean;
     }
 
     attribute def FlowRow {
@@ -117,6 +126,7 @@ package PrintMarkLibrary_BlockLayouter {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Appendices.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
@@ -127,6 +137,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",

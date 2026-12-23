@@ -187,6 +187,36 @@ public class SampleProjectTests
     }
 
     /// <summary>
+    ///     Proves that the appendix part of the build notes sample letters its headings (two appendices, sections A.1, A.1.1,
+    ///     and B.1), lists them in the contents with the same labels, and has the same titles in the outline, below the body.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_TechnicalBuildNotes_AppendicesAreLetteredInContentsAndOutline()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        var titles = pdf.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        var appendices = titles.SkipWhile(title => !title.StartsWith("Appendix A", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            ["Appendix A Pinned toolchain", "A.1 Compiler and libraries", "A.1.1 Verification of the archive", "A.2 Flashing tools", "Appendix B Calibration limits", "B.1 Temperature channel", "B.2 Pressure channel"],
+            appendices);
+        var contents = pdf.FoldedText(1);
+        Assert.Contains("Appendix A", contents, StringComparison.Ordinal);
+        Assert.Contains("Calibration limits", contents, StringComparison.Ordinal);
+        Assert.Contains("B.2", contents, StringComparison.Ordinal);
+        Assert.Contains("Appendix B Calibration limits", pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the footnotes of the build notes sample (a note with two paragraphs under the fault codes table, and
     ///     a definition and an inline note in the units) stand at the bottom of the page that holds their reference, with
     ///     links both ways and no finding of the accessibility checker.

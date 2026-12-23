@@ -70,7 +70,7 @@ most of the keys below, with the file [[#guide]]. A document that needs only fil
 | `metadata-files`, `metadata` | Metadata files and an inline map, see [[metadata]]. |
 | `theme`, `overrides` | Theme files (in order) and a partial theme that is applied last. |
 | `resource-path` | Folders searched for images and fonts after the folder of the file. |
-| `heading-numbers` | `enabled` (default `false`) and `depth` 1 to 6. |
+| `heading-numbers` | `enabled` (default `false`) and `depth` 1 to 6; a theme also has `format`, `gap`, `appendix`. |
 | `page-runs` | Page numbering runs by name: `style`, `start`, `blanks`, `prefix`. |
 | `layout` | `first-page-side`: `recto` (default) or `verso`. |
 | `strict` | `true` or `false` (default). See [[errors/strict]]. |

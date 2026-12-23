@@ -76,6 +76,15 @@ Every heading is a bookmark of the PDF file, except the headings of the contents
 1). Heading numbers are off by default: `heading-numbers` of the project or the theme has `enabled` and `depth`, and
 the theme adds the `format` and the `gap`; see [[theme]].
 
+## Appendices
+
+A part with `appendix: true`, or a level-1 heading that ends in `{.appendix}` (and the rest of its part), is an
+appendix: its headings are lettered A, B, C with sub-levels A.1 and A.1.1, and the level-1 heading shows the prefix
+"Appendix A" (`heading-numbers.appendix`, see [[theme/headings]]). The contents page, the bookmarks, and the page
+furniture show the same label, the link anchor of a heading is still the slug of its title, and the numbers of tables
+and figures keep counting through the appendices. Appendices need `heading-numbers`; without it `PM0042` reports
+that the marker has no effect.
+
 ## Page runs
 
 A run numbers its pages with its own `style`, `start`, `blanks`, and `prefix`, see [[project/schema]]. Roman

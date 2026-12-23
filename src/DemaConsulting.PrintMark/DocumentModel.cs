@@ -133,6 +133,32 @@ internal sealed record Heading(
     ///     that the same content gives the same file wherever it is stored.
     /// </summary>
     public string? Destination { get; init; }
+
+    /// <summary>
+    ///     The class that turns a level-1 heading into the start of the appendices: <c>{.appendix}</c>.
+    /// </summary>
+    public const string AppendixClass = "appendix";
+
+    /// <summary>
+    ///     The copied classes.
+    /// </summary>
+    private readonly IReadOnlyList<string> _classes = [];
+
+    /// <summary>
+    ///     Gets the classes written in the attribute block of the heading, such as <c>appendix</c> for <c>{.appendix}</c>
+    ///     (without the dot); empty when there are none.
+    /// </summary>
+    public IReadOnlyList<string> Classes
+    {
+        get => _classes;
+        init => _classes = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading is marked as the start of the appendices: a level-1 heading with the
+    ///     class <c>appendix</c>.
+    /// </summary>
+    public bool StartsAppendices => Level == 1 && Classes.Contains(AppendixClass, StringComparer.Ordinal);
 }
 
 /// <summary>

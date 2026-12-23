@@ -71,6 +71,8 @@ package PrintMarkLibrary_DocumentModel {
         // The anchor that links use to name the heading, and the name of its destination in the document
         attribute anchor : String [0..1];
         attribute destination : String [0..1];
+        // The classes of the attribute block after the heading ({.appendix}, without the dot); "appendix" on a level-1 heading starts the lettered appendices
+        attribute classes : String [0..*];
     }
 
     attribute def Paragraph :> Block {

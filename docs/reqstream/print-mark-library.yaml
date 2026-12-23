@@ -2663,3 +2663,33 @@ sections:
           - PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit
           - PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText
           - PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-Appendices
+        title: >-
+          The library shall number the headings of an appendix with letters, A, B, C, with the sub-levels A.1 and A.1.1,
+          when a part of the project says `appendix: true` or a level-1 heading ends in the Pandoc class `{.appendix}`
+          (which counts to the end of its part), print "Appendix A" before the title of a level-1 appendix heading with
+          the prefix and the style of the letters set by the theme, use the same labels in the table of contents and in
+          the bookmarks of the PDF file, leave the anchor of the heading and the links to it as they are, go on counting
+          the figures and tables of the document through the appendices, report a marker that has no effect (PM0042),
+          and give the same file for the same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Regulated and technical documents put appendices after the body, lettered A, B, C with sections A.1 and A.2,
+          and the Pandoc and WeasyPrint pipeline did the same. A document that continued the numbers of the body in its
+          appendices could not replace that pipeline, and the contents, the bookmarks, and the links must agree with the
+          letters that the headings print.
+        children:
+          - PrintMark-MarkdownParser-HeadingClasses
+          - PrintMark-Navigation-HeadingAttributes
+          - PrintMark-Project-PartAppendixKey
+          - PrintMark-Layout-Appendices
+          - PrintMark-Theming-AppendixNumbering
+        tests:
+          - PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks
+          - PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle
+          - PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix
+          - PrintMarkLibrary_Appendices_HeadingClass_StartsTheAppendicesInTheFile
+          - PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline
+          - PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings
+          - PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant

@@ -322,7 +322,12 @@ internal sealed partial class ThemeBinder
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? result.Enabled : result.Enabled,
             map.Find("format") is { } format ? _binder.AsText(format.Value, "'format'") ?? result.Format : result.Format,
             map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth,
-            map.Find("gap") is { } gap ? ReadLevelGaps(gap.Value, "'gap' of 'heading-numbers'") ?? result.Gap : result.Gap);
+            map.Find("gap") is { } gap ? ReadLevelGaps(gap.Value, "'gap' of 'heading-numbers'") ?? result.Gap : result.Gap)
+        {
+            Appendix = map.Find("appendix")?.Value is { } appendixNode && _binder.AsMap(appendixNode, "'appendix' of 'heading-numbers'") is { } appendixMap
+                ? ReadAppendixNumbering(appendixMap, result.Appendix)
+                : result.Appendix
+        };
     }
 
     /// <summary>

@@ -564,3 +564,17 @@ sections:
             tests:
               - NavigationSubsystem_ThemeNavigation_TocLeaderMapAndNumberGap_AreBound
               - NavigationSubsystem_Compile_TocConnectorLeaderAndNumberGap_FromThemeFile_ShapeTheContents
+
+          - id: PrintMark-Navigation-HeadingAttributes
+            title: >-
+              The Navigation subsystem shall read the Pandoc attribute block at the end of a heading (an identifier and
+              classes, in any order), leave it out of the text and of the anchor, give the heading the anchor of its
+              text or its identifier as before, and keep the links that name the heading working.
+            justification: |
+              A class such as appendix is written in the same braces as the identifier; it must not change what a link
+              to the heading means.
+            tests:
+              - NavigationSubsystem_Appendices_HeadingClass_KeepsAnchorsAndLinkTargets
+              - NavigationSubsystem_SampleProject_TechnicalBuildNotes_AppendicesAreLetteredInContentsAndOutline
+            children:
+              - PrintMark-AnchorSlug-Attributes

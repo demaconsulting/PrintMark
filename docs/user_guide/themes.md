@@ -268,6 +268,27 @@ and by a search, and the bookmarks are unchanged. The gap applies to the heading
 has its own key, `number-gap`, see *Links, Contents, and Bookmarks*. A gap of a percentage or in `em`, below 0 or above
 200 points, an empty list, or a list of more than six is an error (`PM0012`) with the file and the line.
 
+### Appendices
+
+Appendices are lettered instead of numbered. A part with `appendix: true`, or a level-1 heading that ends in
+`{.appendix}` (and the rest of the part after it), numbers its headings A, B, C, then A.1, A.1.1, and so on, and the
+level-1 heading starts with a prefix, "Appendix A". The `appendix` key of `heading-numbers` sets the prefix and the
+style of the letters:
+
+```yaml
+heading-numbers:
+  enabled: true
+  format: "{1}.{2}.{3}"
+  appendix: {prefix: "Appendix ", style: upper-alpha}
+```
+
+`prefix` is the text before the letter of a level-1 appendix heading; the default is `Appendix ` (with the space) and an
+empty text leaves the letter alone. `style` is `upper-alpha` (A to Z, then AA; the default), `lower-alpha`, or `decimal`
+(1, 2, 3, a series of its own). The sub-levels have no prefix: they follow `format` with the letter in the place of the
+first counter, so `{1}-{2}` gives `A-1`, and `depth` limits them like the numbers of the body. A style other than
+these three is an error (`PM0012`), and an unknown key is `PM0013`. See *Links, Contents, and Bookmarks* for how the
+contents and the bookmarks follow.
+
 ## Styles
 
 The `styles` key holds one entry for every kind of block, and as many named styles of your own as you want. A style that

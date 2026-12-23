@@ -15,7 +15,8 @@ package PrintMarkLibrary_NavigationSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Navigation/TocLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/TocSettlingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/TocRenderingTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Navigation/SampleProjectTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Navigation/SampleProjectTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/NavigationSubsystemAppendixTests.cs");
             designFiles = ("docs/design/print-mark-library/navigation.md");
             verificationFiles = ("docs/verification/print-mark-library/navigation.md");
             requirementFiles = ("docs/reqstream/print-mark-library/navigation.yaml");

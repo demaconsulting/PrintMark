@@ -60,6 +60,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG picture is drawn as pixels, not as vectors; see the message. |
+| PM0042 | Warning | An appendix marker has no effect: on a heading below level 1, or heading numbers are off. |
 
 ## Output, accessibility, and signatures
 

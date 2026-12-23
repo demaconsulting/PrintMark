@@ -146,6 +146,10 @@ A heading may end with a custom identifier in braces. The identifier is not part
 ## Release Checklist {#checklist}
 ```
 
+Pandoc attributes may also carry classes: `# Calibration limits {.appendix}` (or `{#sec:limits .appendix}`) on a level-1
+heading starts the lettered appendices, A, B, C with sections A.1, see *Links, Contents, and Bookmarks*. The class is
+not printed and is not part of the anchor, and on a heading below level 1 it has no effect (`PM0042`).
+
 Section numbers are off unless the project or the command line turns them on, see *Project Files*. A part with
 `numbered: false` leaves its headings unnumbered.
 

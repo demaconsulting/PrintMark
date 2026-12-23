@@ -217,3 +217,10 @@ The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
   the notes at 85 percent of the body size, the label, a third-width rule of half a point, 2 points between notes, and
   0.4 of a page), and two themes that differ in one of the fourteen values are not equal, with equal themes hashing the
   same.
+
+The numbering of appendices is in `Theming/AppendixNumberingTests.cs`:
+
+- `AppendixNumbering_Letter_Style_WritesTheCount` and `HeadingNumbering_FormatNumber_WithFirst_ReplacesTheFirstCounter`
+  (`PrintMark-Theme-AppendixNumbering`): the letters are A, Z, AA, AZ, BA, AAA, small letters, and numbers, a count of 0
+  is the first letter, and the letter takes the place of the first counter of the format ("B.3.4", "B"), also below a
+  depth that is not numbered (no number) and for a format that does not name the depth ("B.3").

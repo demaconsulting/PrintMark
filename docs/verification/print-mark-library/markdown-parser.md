@@ -270,3 +270,13 @@ The scenarios of footnotes are in `MarkdownParserTests.cs` and `MarkdownParserFo
 - `MarkdownParser_InlineNote_NestedOrNotInline_IsReportedOrKeptAsText`
   (`PrintMark-MarkdownParser-UnsupportedFootnotes`): a note inside an inline note is written as text and reported on its
   line, and a text that is a list is the text of one paragraph.
+
+The attribute block of a heading is in `Navigation/AnchorSlugAttributeTests.cs`:
+
+- `MarkdownParser_Heading_AppendixClass_IsStrippedAndKept` and `Heading_Classes_AreCopiedAndEmptyByDefault`
+  (`PrintMark-MarkdownParser-HeadingClasses`): `{.appendix}` and `{#id .appendix}` give the heading its classes, the
+  text without the block, and the anchor of the text (or the identifier), only the level-1 heading with the class starts
+  the appendices, a link to the title finds the heading, and the classes are a copy.
+- `MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored` (`PrintMark-MarkdownParser-HeadingClasses`):
+  the class on a level-2 heading is one `PM0042` warning with the source and line, does not start the appendices, and is
+  still taken from the text.

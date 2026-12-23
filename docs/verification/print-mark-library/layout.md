@@ -590,3 +590,11 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
   `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
   table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.
+
+#### Appendices
+
+- `LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline` (`PrintMark-Layout-Appendices`,
+  in `Layout/LayoutSubsystemTests.Appendices.cs`): a body part, a contents part, an appendix part, and a part whose
+  heading has the class give the outline "1 Purpose", "1.1 Scope", "Appendix A Tools", "A.1 Compiler", "Appendix B
+  Limits", "B.1 Channel", the contents page lists the appendices with the same labels, there is no report, and
+  paginating twice gives the same outline, lines, and bounds.

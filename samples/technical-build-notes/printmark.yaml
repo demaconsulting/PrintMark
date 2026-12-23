@@ -56,3 +56,4 @@ parts:
   - {id: revisions, kind: revisions, start: next}
   - {id: signatures, kind: signatories, start: next}
   - {id: notes, files: [build-notes.md, release-checklist.md], start: next}
+  - {id: appendix, files: [appendix.md], start: next, appendix: true}

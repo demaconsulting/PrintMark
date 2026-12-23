@@ -41,6 +41,7 @@ Constructs and their treatment:
 | --- | --- | --- |
 | Heading (number signs or underlines) | `Heading` with identifier, anchor, destination | none |
 | Trailing `{#id}` of a heading | the anchor of the heading, not its text | none |
+| Trailing `{.class}` of a heading | the classes of the heading, not its text or anchor | `PM0042` below level 1 |
 | Paragraph and inline formatting | `Paragraph` with inlines | none |
 | `[text]{.class}` | `Span` with the class and the content | none (`PM0036` at layout if undefined) |
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
@@ -144,7 +145,10 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   `a------b`). A repeated identifier gets the first free numeric suffix (`intro`, `intro-1`, `intro-2`); a heading
   without anything to keep gets the base identifier `heading`, so every identifier is non-empty and unique across all
   sources. The anchor and destination come from the anchor table of the source (`AnchorSlug`): the GitHub slug made
-  unique within its file, or the identifier written as `{#id}`.
+  unique within its file, or the identifier written as `{#id}`. The same table reads the whole attribute block
+  (`{#id .class}`): the parser removes the block from the last text of the heading when it was found
+  (`SplitAttributes`), stores the classes in `Heading.Classes`, and reports `PM0042` for the class `appendix` on a
+  heading that is not level 1 (the heading keeps the class but `Heading.StartsAppendices` is false).
 - Links: an address that parses as an absolute URI with scheme `http`, `https`, or `mailto` is stored in its normalized
   form (`Uri.AbsoluteUri`, ASCII). Any other target is resolved against the folder of the file that holds the link
   (`ResolveRelative`): a path is made absolute with the rules of the project paths and looked up among the sources

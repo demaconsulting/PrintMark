@@ -67,7 +67,8 @@ kind with the files [[#alpha]] and [[#beta]].
 A heading anchor is its text in lower case: letters, digits, `_`, and `-` are kept, spaces and tabs become `-`, and
 anything else is dropped. Runs of `-` are not merged, and an empty result is `heading`. A repeated anchor gets
 `-1`, `-2`, and so on in document order. A custom `{#id}` replaces the anchor, and the automatic one still works as
-an alias. A heading is found by its exact anchor, then by the automatic anchor, then ignoring case.
+an alias. A heading is found by its exact anchor, then by the automatic anchor, then ignoring case. A class in the
+same braces (`{#id .appendix}`, see [[navigation]]) is not part of the heading text or its anchor.
 
 ## Diagnostics
 

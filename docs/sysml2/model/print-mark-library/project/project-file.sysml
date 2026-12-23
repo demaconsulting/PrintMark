@@ -43,6 +43,8 @@ package PrintMarkLibrary_ProjectFile {
         attribute sources : String [0..*];
         attribute eachFile : Boolean;
         attribute numbered : Boolean;
+        // Whether the headings of a content part are appendices (appendix: true), lettered A, B, C
+        attribute appendix : Boolean;
         attribute title : String [0..1];
         attribute depth : Integer [0..1];
         attribute groups : String [0..*];
@@ -117,6 +119,7 @@ package PrintMarkLibrary_ProjectFile {
                 "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs");
             designFiles = ("docs/design/print-mark-library/project/project-file.md");
             verificationFiles = ("docs/verification/print-mark-library/project/project-file.md");

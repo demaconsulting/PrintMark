@@ -407,3 +407,10 @@ valid value, because the layers are merged before the values are read).
   a theme that switches the table and the inline code off lays a trace matrix out with whole names and the report of
   narrow columns, the built-in theme breaks the names at their natural points without the report (at least four
   fragments), a paragraph with a token of 150 characters has none by default and breaks with the typography switch on.
+
+#### Appendix numbering
+
+- `ThemingSubsystem_Appendices_ThemeKeys_ReachTheLabelsOfTheLayout` (`PrintMark-Theming-AppendixNumbering`, in
+  `Theming/ThemingSubsystemTests.Appendices.cs`): a theme text with `format: "{1}-{2}"` and an `appendix` map with the
+  prefix `Annex ` and small letters is bound without a report, and the outline of a document with an appendix heading is
+  "1 Intro", "1-1 Part", "Annex a Limits", "a-1 Channel".

@@ -42,6 +42,7 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (`Bullets`, `LineHeight`, and the task boxes), `RuleStyle` |
 | `MarkdownStyle.cs` | `MarkdownStyle` (the Markdown construct styles) and `DefinitionStyle` (definition lists) |
 | `MarkdownStyle.cs` | `FootnoteStyle` with its reference, label, and rule styles, and `FootnoteNumbering` |
+| `AppendixNumbering.cs` | `AppendixNumbering` (`Prefix`, `Style`, `Letter`) and `AppendixNumberStyle` |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
 | `Theme.cs` | `TextTransform` (`None`, `Uppercase`, `Lowercase`) and `TextTransforms.Apply(text, transform)` |
@@ -58,7 +59,12 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | `SignatoryStyle.cs` | `RevisionStyle` with `RevisionColumn` |
 
 The values `Typography`, `HeadingNumbering`, `FontSpec`, `ThemeDefaults`, `PageTemplate`, and `PageSide` are carried by
-`Theme` but defined with the page masters; they are described in *PageTemplate Design*.
+`Theme` but defined with the page masters; they are described in *PageTemplate Design*. `HeadingNumbering` has the
+numbering of appendices as an `Appendix` value of the type `AppendixNumbering` (default prefix `Appendix ` and capital
+letters): `Letter(count)` writes the letter of the n-th appendix (A to Z, then AA, AB, ...; small letters; or plain
+numbers; a count below 1 is written as 1), and `HeadingNumbering.FormatNumber(counters, depth, first)` puts that letter
+in place of the first counter of the number format. The type is a record, so two themes that differ in the prefix or the
+style are not equal.
 
 Invariants: `Headings` has exactly six entries (level 1 first); `Bullets` is not empty; a `Length` keeps the unit that
 it was written in. `ListStyle.LineHeight` is part of the equality and the hash code of the style with the bullets, which

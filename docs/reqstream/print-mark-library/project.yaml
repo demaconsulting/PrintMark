@@ -597,3 +597,17 @@ sections:
               - ProjectSubsystem_Load_PartToc_ContentRevisionsSignatories_AreReadAndOthersRejected
             children:
               - PrintMark-ProjectFile-PartToc
+
+          - id: PrintMark-Project-PartAppendixKey
+            title: >-
+              The Project subsystem shall read the key appendix of a content part (true or false, false when it is not
+              written, also for each file of an each-file part), pass it with the part to the layout, and report the key
+              on any other kind of part, or a value that is not true or false, as an error (PM0012) with its file and
+              line.
+            justification: |
+              Whether a part is an appendix is a property of the project, written where the part is written, and a key
+              that a kind of part cannot use must not silently do nothing.
+            tests:
+              - ProjectSubsystem_Appendices_PartKey_IsReadAndKeptForEachFile
+            children:
+              - PrintMark-ProjectFile-PartAppendix

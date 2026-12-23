@@ -160,3 +160,17 @@ sections:
                 tests:
                   - AnchorSlug_First_FirstHeadingOrNone
                   - AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile
+
+              - id: PrintMark-AnchorSlug-Attributes
+                title: >-
+                  The AnchorSlug shall split the attribute block at the end of a heading text (`{#id .class key=value}`,
+                  an identifier and classes in any order) into the text, the identifier, and the classes, drop other
+                  attributes with the block, leave braces that name neither an identifier nor a class in the text, give
+                  the heading the slug of the text without the block, and report the classes of the heading.
+                justification: |
+                  The classes of a heading steer the layout (appendices) while the anchor must stay the one that links
+                  written for the title already use.
+                tests:
+                  - AnchorSlug_SplitAttributes_TrailingBlock_GivesTextIdentifierAndClasses
+                  - AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException
+                  - AnchorSlug_Add_HeadingWithClass_HasTheSlugOfItsTextAndReportsTheClasses

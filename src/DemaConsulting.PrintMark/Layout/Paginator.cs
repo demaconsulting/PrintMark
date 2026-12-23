@@ -62,6 +62,11 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     public bool InToc { get; init; } = true;
 
     /// <summary>
+    ///     Gets a value indicating whether the headings of the part are appendices (lettered A, B, C).
+    /// </summary>
+    public bool Appendix { get; init; }
+
+    /// <summary>
     ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
     /// </summary>
     public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
@@ -632,7 +637,7 @@ internal static partial class Paginator
     private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width, double contentHeight)
     {
         layouter.UseTheme(theme);
-        return layouter.Continue(part.Document, width, part.Numbered, contentHeight);
+        return layouter.Continue(part.Document, width, part.Numbered, contentHeight, part.Appendix);
     }
 
     /// <summary>

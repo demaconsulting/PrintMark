@@ -579,3 +579,15 @@ sections:
                   - FootnoteStyle_Defaults_AreTheDocumentedValues
                   - FootnoteStyle_BuiltInThemeFile_BindsToTheDefaults
                   - FootnoteStyle_Equality_DiffersInEveryValueAndHashesTheSame
+
+              - id: PrintMark-Theme-AppendixNumbering
+                title: >-
+                  The Theme shall hold the numbering of appendices with the documented defaults, write the letter of an
+                  appendix in the style of the theme (A to Z and then AA, small letters, or numbers), put the letter in
+                  place of the first counter of the heading number format, and compare by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme.
+                tests:
+                  - AppendixNumbering_Letter_Style_WritesTheCount
+                  - HeadingNumbering_FormatNumber_WithFirst_ReplacesTheFirstCounter

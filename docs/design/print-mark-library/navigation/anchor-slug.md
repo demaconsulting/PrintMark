@@ -38,16 +38,27 @@ Looks for `{#name}` at the end of the text (the name ends at the first space, so
 the text before the braces, trimmed, and the name; when there is no identifier, or the braces hold another attribute,
 it returns the text unchanged and no name. Precondition: the text is not null.
 
+##### AnchorSlug.SplitAttributes(text)
+
+Reads the whole Pandoc attribute block at the end of the text, `{#id .class1 .class2 key=value}`: the identifier (the
+first word that starts with `#`) and the classes (the words that start with `.`) may come in any order, a `key=value`
+word is dropped with the block, and any other word is ignored. A block that names neither an identifier nor a class
+(`{note}`, `{width=50%}`, `{#}`, an unclosed brace) is text, so the text is returned unchanged with no identifier and no
+classes. It returns the text before the block, trimmed, the identifier or null, and the classes without the dot.
+`SplitCustomId` stays for callers that only need the identifier. Precondition: the text is not null.
+
 ##### AnchorTable.Add(text)
 
-Splits the identifier from the text, makes the automatic slug, and numbers it (`name`, `name-1`, `name-2`) against the
-slugs handed out before, also when an identifier replaces it, so that other headings are numbered the same whoever
-wrote an identifier. The anchor is the identifier, or the numbered slug. A custom identifier is reserved in the table:
-an identifier that an earlier heading of the file already owns is not used again, and an automatic slug that equals an
-identifier (or any anchor) that a heading owns is numbered further, so that no two headings share an anchor or a
-destination, whatever the order of the headings. A heading with an identifier also records its numbered slug as an
-alias. The call returns the anchor, the destination name, and the text without the identifier, and remembers the first
-destination. Precondition: the text is not null (`ArgumentNullException` otherwise).
+Splits the attribute block from the text (`SplitAttributes`), makes the automatic slug from the text without the block,
+and numbers it (`name`, `name-1`, `name-2`) against the slugs handed out before, also when an identifier replaces it, so
+that other headings are numbered the same whoever wrote an identifier. The anchor is the identifier, or the numbered
+slug. A custom identifier is reserved in the table: an identifier that an earlier heading of the file already owns is
+not used again, and an automatic slug that equals an identifier (or any anchor) that a heading owns is numbered further,
+so that no two headings share an anchor or a destination, whatever the order of the headings. A heading with an
+identifier also records its numbered slug as an alias. The call returns the anchor, the destination name, and the text
+without the identifier, and remembers the first destination. The overload `Add(text, out classes)` also gives the
+classes of the block (such as `appendix`), which a class never changes the anchor of. Precondition: the text is not null
+(`ArgumentNullException` otherwise).
 
 ##### AnchorTable.TryFind(anchor, out destination)
 

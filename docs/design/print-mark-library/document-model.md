@@ -56,7 +56,8 @@ What the fields hold:
 
 - `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
 - `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
-  optional (see *Destinations* below).
+  optional (see *Destinations* below). `Classes` are the classes of the attribute block after the heading (empty by
+  default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`.
 - `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.

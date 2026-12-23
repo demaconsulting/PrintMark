@@ -182,6 +182,7 @@ internal sealed partial class BlockLayouter
         _outline.Clear();
         _anonymousHeadings = 0;
         ResetNotes();
+        ResetAppendices();
     }
 
     /// <summary>
@@ -192,9 +193,10 @@ internal sealed partial class BlockLayouter
     /// <param name="contentWidth">The width of the content frame in points.</param>
     /// <param name="numbered">Whether the headings of this part take section numbers when numbering is on.</param>
     /// <param name="contentHeight">The height of the content area of the pages in points, which limits the height of a figure; <see langword="null"/> for the content height of the page setup of the theme.</param>
+    /// <param name="appendix">Whether all headings of this part are appendices (<c>appendix: true</c>), lettered A, B, C when numbering is on.</param>
     /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null)
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null, bool appendix = false)
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -202,6 +204,7 @@ internal sealed partial class BlockLayouter
         _rows.Clear();
         _pending = 0;
         _numbered = numbered;
+        BeginAppendices(appendix, document.SourceNames.Count > 0 ? document.SourceNames[0] : null);
         _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
         BeginNotes(contentWidth);
         try
@@ -211,6 +214,7 @@ internal sealed partial class BlockLayouter
         finally
         {
             _numbered = true;
+            _appendixMode = false;
         }
 
         return _rows.ToArray();
@@ -361,17 +365,17 @@ internal sealed partial class BlockLayouter
 
         // The number is part of the heading text, so that it is read and extracted with the heading; with a number gap it
         // stands in a column of its own in front of the first line of the title (a row item of the same heading element)
-        var number = NextHeadingNumber(depth);
+        var number = NextHeadingNumber(depth, heading);
         NumberColumn? column = null;
         if (number is not null)
         {
             if (_theme.HeadingNumbers.Gap is { } gaps)
             {
-                column = new NumberColumn(number, run, Math.Max(gaps.For(depth), run.Measure(number + " ")));
+                column = new NumberColumn(number.Text, run, Math.Max(gaps.For(depth), run.Measure(number.Text + " ")));
             }
             else
             {
-                items.Add(new TextItem(number + " ", run));
+                items.Add(new TextItem(number.Text + " ", run));
             }
         }
 
@@ -379,11 +383,16 @@ internal sealed partial class BlockLayouter
 
         // The page furniture can show the current section, so a level-1 heading is marked on its first row
         var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var mark = new HeadingMark(heading.Level, plain, number);
+        var mark = new HeadingMark(heading.Level, plain, number?.Text);
 
         // Every heading is a place that links and bookmarks can go to
         var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
-        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
+        if (number is not null)
+        {
+            RecordNumberedHeading(heading, destination, number, depth);
+        }
+
+        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false);
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
 
@@ -932,25 +941,27 @@ internal sealed partial class BlockLayouter
     ///     the other.
     /// </remarks>
     /// <param name="depth">The depth of the heading in the outline, from <see cref="NextOutlineDepth"/>.</param>
-    /// <returns>The number such as <c>2.1</c>, or <see langword="null"/> when headings are not numbered.</returns>
-    private string? NextHeadingNumber(int depth)
+    /// <param name="heading">The heading, whose class <c>appendix</c> starts the appendices.</param>
+    /// <returns>The number such as <c>2.1</c> or <c>Appendix A</c>, or <see langword="null"/> when headings are not numbered.</returns>
+    private HeadingNumber? NextHeadingNumber(int depth, Heading heading)
     {
+        // A level-1 heading with the class appendix turns the appendices on for the rest of the part (like \appendix)
+        if (heading.StartsAppendices)
+        {
+            _appendixMode = true;
+        }
+
         if (!_theme.NumberHeadings || !_numbered)
         {
+            if (_appendixMode)
+            {
+                ReportAppendixIgnored(heading.SourceName, heading.Line);
+            }
+
             return null;
         }
 
-        // Count at this depth and restart the counters of all deeper levels
-        _counters[depth - 1]++;
-        for (var deeper = depth; deeper < _counters.Length; deeper++)
-        {
-            _counters[deeper] = 0;
-        }
-
-        // The theme says how the number looks and how deep numbering goes; counting continues past that depth so the
-        // numbers of the deeper headings that are numbered stay right
-        var numbering = _theme.HeadingNumbers with { Enabled = true };
-        return numbering.FormatNumber(_counters, depth);
+        return _appendixMode ? NextAppendixNumber(depth) : NextBodyNumber(depth);
     }
 
     /// <summary>

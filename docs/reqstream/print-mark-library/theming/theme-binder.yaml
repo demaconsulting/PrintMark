@@ -1081,3 +1081,16 @@ sections:
                   - ThemeBinder_BreakTokens_Defaults_AreOffForTextAndOnForCellsAndCode
                   - ThemeBinder_BreakTokens_EachKey_BindsAndKeepsTheOthers
                   - ThemeBinder_BreakTokens_WrongValue_IsReportedAndKeepsTheDefault
+
+              - id: PrintMark-ThemeBinder-AppendixNumbering
+                title: >-
+                  The ThemeBinder shall read the `prefix` (may be empty) and the `style` (upper-alpha, lower-alpha, or
+                  decimal) of `heading-numbers.appendix`, keep the other key at its default when only one is given,
+                  report a style that is none of the three, a value that is not a map, and an unknown key, and accept
+                  the keys without an unknown-key warning.
+                justification: |
+                  A wrong value must never silently leave the appendices with the default look.
+                tests:
+                  - ThemeBinder_Appendix_Defaults_ArePrefixAndCapitals
+                  - ThemeBinder_Appendix_Keys_AreBound
+                  - ThemeBinder_Appendix_WrongValues_AreReported

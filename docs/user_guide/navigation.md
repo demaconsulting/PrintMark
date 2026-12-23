@@ -278,7 +278,37 @@ navigation:
 ```
 
 The heading of a table of contents or a list is not a bookmark, and a bookmark shows the section number of its heading
-when headings are numbered.
+when headings are numbered. The bookmark of an appendix shows its label, such as "Appendix A Pinned toolchain" or
+"A.1 Compiler".
+
+## Appendices
+
+Regulated and technical documents put appendices after the body, lettered A, B, C with sections A.1 and A.2. Two ways
+start them, and both need heading numbers (`heading-numbers: {enabled: true}`, see *Project Files*):
+
+- A part with `appendix: true` makes every heading of the part an appendix heading. A project can hold several appendix
+  parts; the letters go on from one to the next.
+- A level-1 heading that ends in `{.appendix}` (or `{#id .appendix}` with an identifier) starts the appendices there and
+  stays in effect to the end of its part, like `\appendix` in LaTeX. The class is only for level-1 headings; on another
+  level it has no effect and is reported (`PM0042`).
+
+```yaml
+parts:
+  - {id: contents, kind: toc}
+  - {id: body, files: [guide.md], start: next}
+  - {id: annex, files: [limits.md, tools.md], start: next, appendix: true}
+```
+
+Each level-1 heading of an appendix part is the next appendix ("Appendix A", "Appendix B"), its sections are A.1 and
+A.2, and below them A.1.1. The contents lists the appendices after the body with the same labels, the bookmarks have the
+same titles, a running header that shows the section number shows the label, and a screen reader and a search read
+"Appendix A Title" as the heading. The prefix and the style of the letters are theme settings, see *Themes*.
+
+The mark is not part of the heading text, and it does not change the anchor of the heading: `# Limits {.appendix}` is
+reached with `[limits](#limits)` like any other heading. The numbers of tables and figures do not change in an appendix:
+the counters of the document go on, so the first table of an appendix after three tables in the body is "Table 4", not
+"Table A.1". With heading numbers off, or in a part with `numbered: false`, the marker has no effect and `PM0042` says
+so (a warning, also in a strict project).
 
 ## Page Labels
 
