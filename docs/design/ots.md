@@ -16,7 +16,7 @@ OTS items fall into two categories:
   **HelpCards**, which serves the built-in `help` command from the help cards of the library and of the tool, and
   **TestResults**, which writes the self-validation results. They are verified by their own test files in
   `test/OtsSoftwareTests/` and by the tests of the tool itself. The package references for analyzers, SourceLink, SBOM
-  generation, and ApiMark are private build-time assets that do not flow to consumers.
+  generation (SbomMark), and ApiMark are private build-time assets that do not flow to consumers.
 - **OTS tools** build, test, document, and check the library and the tool but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
   pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml` CI
@@ -45,6 +45,7 @@ OTS items fall into two categories:
 | ReqStream | Enforces requirements-to-test traceability |
 | ReviewMark | Enforces file review coverage and currency |
 | SarifMark | Converts CodeQL SARIF results into a markdown report |
+| SbomMark | Embeds the CycloneDX and SPDX SBOMs in the packages and verifies and checks them |
 | SonarMark | Generates a SonarCloud quality report |
 | SonarScanner | Submits the static analysis and coverage of the build to SonarCloud |
 | SysML2Tools | Validates the SysML2 architecture model and renders its views to SVG |
