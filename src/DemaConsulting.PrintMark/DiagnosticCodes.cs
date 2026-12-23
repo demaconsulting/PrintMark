@@ -183,7 +183,9 @@ internal static class DiagnosticCodes
     public const string ImageProblem = "PM0019";
 
     /// <summary>
-    ///     The text of a layer does not fit its box; what does not fit is clipped (Warning).
+    ///     The text of a layer does not fit its box, and what does not fit is clipped, or a signatory block is taller than a
+    ///     page and cannot be placed without being split (Warning; an Error in strict mode). Signers that do not fit the box
+    ///     of a signatories layer are not reported: they continue on the next page.
     /// </summary>
     public const string TextOverflow = "PM0022";
 

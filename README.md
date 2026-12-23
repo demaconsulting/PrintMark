@@ -56,7 +56,8 @@ PrintMark provides:
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
   documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
-  rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
+  rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
+  signers that do not fit a box on a cover continue on the next page, so every signer always appears
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and

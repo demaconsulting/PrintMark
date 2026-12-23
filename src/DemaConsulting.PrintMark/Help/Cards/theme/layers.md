@@ -103,7 +103,7 @@ that field text is not empty, so use `{name|}` to avoid `PM0015` for a missing v
 | `text`, more | `padding`, `background`, `radius`, `rotate` (-360 to 360), `artifact` (not tagged for readers). |
 | `rule` | `style`, `color`, `thickness`, `gap`; the box gives the place. |
 | `watermark` | The keys of `image` or `text`; centered, rotated 45 degrees, `artifact` on by default. |
-| `signatories` | The signers of the document, see [[theme/signatories]]. It writes no signature fields. |
+| `signatories` | The signers, see [[theme/signatories]]; what does not fit goes on the next page. |
 
 ## Boxes
 
@@ -117,5 +117,5 @@ are `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `b
 ## Diagnostics
 
 - `PM0019` (warning): the image is missing or cannot be read; the layer is dropped.
-- `PM0022` (warning): the text does not fit its box and is clipped.
+- `PM0022` (warning, an error with `strict`): the text does not fit its box and is clipped.
 - `PM0012`: a missing or unknown `kind`, a missing `fill`, `src`, or `text`, or a bad box.

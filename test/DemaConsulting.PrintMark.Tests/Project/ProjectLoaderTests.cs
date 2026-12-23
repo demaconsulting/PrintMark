@@ -236,6 +236,30 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that a conditional group in the output name (issue 38) is written with its field value, sanitized, when the
+    ///     field is set, and is left out with its literal text (and without a note) when the field is not.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "p/set.yaml", "printmark: 1\noutput: \"{title}{?-r{docrev}}.pdf\"\nfiles: [a.md]\nmetadata: {title: T, docrev: \"B/1\"}\n");
+        Write(scratch, "p/unset.yaml", "printmark: 1\noutput: \"{title}{?-r{docrev}}.pdf\"\nfiles: [a.md]\nmetadata: {title: T}\n");
+        Write(scratch, "p/a.md", "x\n");
+
+        // Act
+        var set = Load(scratch, "p/set.yaml");
+        var unset = Load(scratch, "p/unset.yaml");
+
+        // Assert: the literal hyphen is not sanitized away, and the value is
+        Assert.Empty(set.Diagnostics);
+        Assert.Equal("p/T-rB-1.pdf", set.ResolvedOutputPath);
+        Assert.Empty(unset.Diagnostics);
+        Assert.Equal("p/T.pdf", unset.ResolvedOutputPath);
+    }
+
+    /// <summary>
     ///     Proves the sanitizer rules for field values.
     /// </summary>
     [Theory]

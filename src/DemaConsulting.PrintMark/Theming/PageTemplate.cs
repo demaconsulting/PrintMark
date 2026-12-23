@@ -520,7 +520,8 @@ internal sealed record TextLayer(
 
 /// <summary>
 ///     The signatory blocks of the document (who signs, with lines to sign and date on) as a layer, for example the approvals
-///     block of a cover. A layer has no roll over: what does not fit a box with a height is left out and reported.
+///     block of a cover. The box of a layer with a height is the room on the page of the layer: the signer blocks that do not
+///     fit continue on pages that follow it (the continuation pages), so that no signer is left out.
 /// </summary>
 /// <param name="Id">The identifier.</param>
 /// <param name="Z">The layer position.</param>
@@ -538,6 +539,8 @@ internal sealed record TextLayer(
 /// <param name="BorderWidth">The width of the border in points.</param>
 /// <param name="Layout">How the signers are arranged in this layer, or <see langword="null"/> for the layout of the theme.</param>
 /// <param name="Rows">The row templates of the stacked layout of this layer, or <see langword="null"/> for those of the theme.</param>
+/// <param name="ContinuationTemplate">The name of the page template of the continuation pages, or <see langword="null"/> for the template of the theme.</param>
+/// <param name="ContinuationTitle">The full text of the heading of the continuation pages, or <see langword="null"/> for the title followed by the continued marker.</param>
 /// <exception cref="ArgumentException">Thrown when <paramref name="Groups"/>, <paramref name="Columns"/> or <paramref name="Rows"/> contains null.</exception>
 internal sealed record SignatoriesLayer(
     string? Id,
@@ -555,7 +558,9 @@ internal sealed record SignatoriesLayer(
     Rgb? BorderColor,
     double BorderWidth,
     SignatoryLayout? Layout = null,
-    IReadOnlyList<string>? Rows = null) : Layer(Id, Z, On, When, Opacity, Box)
+    IReadOnlyList<string>? Rows = null,
+    string? ContinuationTemplate = null,
+    string? ContinuationTitle = null) : Layer(Id, Z, On, When, Opacity, Box)
 {
     /// <summary>
     ///     Gets the row templates of the stacked layout of this layer: a private, read-only copy of the collection that was

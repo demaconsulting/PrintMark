@@ -97,6 +97,11 @@ internal class FieldContext
 ///         <c>{{</c> and <c>}}</c> are literal braces. A list or map value expands to all its text values joined with ", ".
 ///     </para>
 ///     <para>
+///         <c>{? ...}</c> is a conditional group: the whole group, literal text included, is left out when every field in it
+///         is empty or unset, and is written otherwise (<c>"{docnumber}{? Rev {docrev}}"</c>); see
+///         <see cref="ResolveGroups"/> for the rules and the diagnostics.
+///     </para>
+///     <para>
 ///         Names are resolved in this order: a malformed name is an error; a late field (exact name); the prefix
 ///         <c>part.</c> (the fields of the current part); the prefix <c>theme.</c> (the constants of the theme, never the
 ///         metadata); otherwise a path into the metadata. The bare name <c>theme</c> is a metadata key. The value of a
@@ -141,6 +146,9 @@ internal static class FieldTemplate
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
+        // Conditional groups are decided first, on the unfiltered values, so that every caller of Expand gets them
+        template = ResolveGroups(template, context, diagnostics, source, line);
+
         var result = new System.Text.StringBuilder();
         var index = 0;
         while (index < template.Length)
@@ -179,6 +187,182 @@ internal static class FieldTemplate
                 result.Append(c);
                 index++;
             }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
+    ///     Decides every conditional group <c>{? ...}</c> of a template and returns the template without them: a group whose
+    ///     fields are all empty is removed with its literal text, and any other group is replaced by its text (its fields
+    ///     still unexpanded).
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Callers that split a template into character styles with <see cref="SplitSpans"/> before expanding each
+    ///         piece call this first, so that a span boundary can never fall inside a group; <see cref="Expand"/> calls it
+    ///         itself, and the result of this method contains no group, so calling it again changes nothing.
+    ///     </para>
+    ///     <para>
+    ///         A group starts at <c>{?</c> and ends at the next single <c>}</c> that is not part of a field or of a doubled
+    ///         <c>}}</c>. The scan is strictly left to right: a <c>}</c> that follows a field closes the field, and when
+    ///         another <c>}</c> follows, that pair is a literal brace and the group stays open. <c>{{?</c> is a literal
+    ///         <c>{?</c>. A group is empty when every field in it has no value (missing, empty, or <c>{name|}</c>); the test
+    ///         is on the unfiltered value. A group with no field has no condition and always stays. Whitespace is kept as
+    ///         written. A group inside a group, and a group that is never closed, are
+    ///         <see cref="DiagnosticCodes.BadField"/> errors and the group is removed. A field of a removed group reports
+    ///         nothing about a missing value, only a malformed name or an unknown late field.
+    ///     </para>
+    /// </remarks>
+    /// <param name="template">The template text. Must not be null.</param>
+    /// <param name="context">The values that decide whether the fields of a group are empty. Must not be null.</param>
+    /// <param name="diagnostics">Receives the problems found. Must not be null.</param>
+    /// <param name="source">The file the template was written in, for diagnostics; may be null.</param>
+    /// <param name="line">The line of the template, for diagnostics; may be null.</param>
+    /// <param name="isNotAField">
+    ///     A predicate for the text between the braces of a brace expression that is not a field (the line tokens of a
+    ///     signatory row), which therefore does not count as a field of a group; or null when every expression is a field.
+    /// </param>
+    /// <returns>The template without conditional groups.</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="template"/>, <paramref name="context"/>, or <paramref name="diagnostics"/> is null.
+    /// </exception>
+    public static string ResolveGroups(
+        string template,
+        FieldContext context,
+        List<Diagnostic> diagnostics,
+        string? source = null,
+        int? line = null,
+        Func<string, bool>? isNotAField = null)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        // The common case has no group at all and is returned as it is
+        if (!template.Contains("{?", StringComparison.Ordinal))
+        {
+            return template;
+        }
+
+        // The text outside any group is collected in 'result'; inside a group the text goes to 'inner' until the group ends
+        var result = new System.Text.StringBuilder();
+        var inner = new System.Text.StringBuilder();
+        var inGroup = false;
+        var depth = 0;
+        var nested = false;
+        var fieldCount = 0;
+        var hasValue = false;
+        var scratch = new List<Diagnostic>();
+        var problems = new List<Diagnostic>();
+        var index = 0;
+        while (index < template.Length)
+        {
+            var target = inGroup ? inner : result;
+            var c = template[index];
+            if ((c == '{' || c == '}') && index + 1 < template.Length && template[index + 1] == c)
+            {
+                // A doubled brace is a literal brace, in or out of a group; it is kept doubled for Expand
+                target.Append(c).Append(c);
+                index += 2;
+            }
+            else if (c == '{' && index + 1 < template.Length && template[index + 1] == '?')
+            {
+                if (inGroup)
+                {
+                    if (!nested)
+                    {
+                        Bad(diagnostics, source, line, $"The template '{template}' has a conditional group '{{?' inside another one; a group cannot contain another '{{?', so the outer group is left out.");
+                    }
+
+                    nested = true;
+                    depth++;
+                }
+                else
+                {
+                    inGroup = true;
+                    depth = 1;
+                    nested = false;
+                    fieldCount = 0;
+                    hasValue = false;
+                    problems.Clear();
+                    inner.Clear();
+                }
+
+                index += 2;
+            }
+            else if (c == '}')
+            {
+                if (!inGroup)
+                {
+                    // A stray brace is reported by Expand
+                    result.Append(c);
+                }
+                else if (--depth == 0)
+                {
+                    inGroup = false;
+                    var stays = !nested && (fieldCount == 0 || hasValue);
+                    if (stays)
+                    {
+                        result.Append(inner);
+                    }
+                    else
+                    {
+                        // A removed group is not expanded later, so its problems are reported here
+                        diagnostics.AddRange(problems);
+                    }
+                }
+
+                index++;
+            }
+            else if (c == '{')
+            {
+                var end = template.IndexOf('}', index + 1);
+                if (end < 0)
+                {
+                    // Expand reports an unclosed field; inside a group it is reported here because the group swallows the rest
+                    if (inGroup)
+                    {
+                        Bad(diagnostics, source, line, $"The template '{template}' has a '{{' that is never closed; write '{{{{' for a literal brace.");
+                    }
+                    else
+                    {
+                        result.Append(template, index, template.Length - index);
+                    }
+
+                    index = template.Length;
+                    continue;
+                }
+
+                var expression = template.Substring(index + 1, end - index - 1);
+                target.Append('{').Append(expression).Append('}');
+
+                // A character style marker (']{.class}') or a line token is text for the later stages, not a field of the group
+                var isMarker = (index > 0 && template[index - 1] == ']' && TryReadClass(template, index, out _, out _))
+                    || (isNotAField is not null && isNotAField(expression));
+                if (inGroup && !isMarker)
+                {
+                    fieldCount++;
+                    scratch.Clear();
+                    var value = ExpandField(expression, template, context, scratch, source, line);
+                    hasValue |= value.Length > 0;
+
+                    // Only a problem with the field itself is kept; the missing value of a field is no problem here
+                    problems.AddRange(scratch.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+                }
+
+                index = end + 1;
+            }
+            else
+            {
+                target.Append(c);
+                index++;
+            }
+        }
+
+        if (inGroup)
+        {
+            Bad(diagnostics, source, line, $"The template '{template}' has a conditional group '{{?' that is never closed; end it with '}}' (a doubled '}}}}' is a literal brace and does not end it), or write '{{{{?' for a literal '{{?'.");
         }
 
         return result.ToString();
@@ -353,6 +537,11 @@ internal static class FieldTemplate
             var c = template[index];
             if ((c == '{' || c == '}') && index + 1 < template.Length && template[index + 1] == c)
             {
+                index += 2;
+            }
+            else if (c == '{' && index + 1 < template.Length && template[index + 1] == '?')
+            {
+                // The opener of a conditional group is not a field: the text inside it is searched for brackets like any other
                 index += 2;
             }
             else if (c == '{')

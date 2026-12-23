@@ -33,11 +33,15 @@ examples:
         group-heading-style: sig-head
         empty-style: sig-empty
         repeat-headings: true
+        continued-marker: "(cont.)"
+        continuation-template: sign-more
         rows: ["{signature-line:40ch} {date-line:100pt}", "{name}, {role}"]
         row-style: sig-row
         signer-gap: 16
         row-gap: 4
       page-templates:
+        sign-more:
+          inherits: body
         cover:
           layers:
             - id: table-block
@@ -48,6 +52,7 @@ examples:
               columns: [name, role, signature, date]
               title: Prepared by
               title-style: sig-head
+              continuation-title: Prepared by (page 2)
               anchors: false
               padding: 6
               border: {color: "#9CA3AF", width: 0.75}
@@ -56,6 +61,7 @@ examples:
               box: {left: 1in, right: 1in, bottom: 1in, height: 1.4in}
               layout: stacked
               groups: [approvers]
+              continuation-template: body
               rows: ["{signature-line:30ch}", "{name}"]
   - name: project
     kind: source
@@ -93,7 +99,10 @@ signing line are in [[theme/signatories-details]].
 
 - `title`: the heading of a `signatories` part that gives none, default `Signatures`.
 - `layout`: `table` (default) or `stacked`.
-- `repeat-headings`: `true` (default) repeats a group heading when a group continues on the next page.
+- `repeat-headings`: `true` (default) repeats a group heading, marked as continued, on the next page.
+- `continued-marker`: the text after a heading that continues, default `(continued)`; `""` turns it off.
+- `continuation-template`: the page template of the continuation pages of a layer, default `body`; an unknown
+  name is `PM0023`.
 - `group-heading-style` (default `h3`), `empty-style` (default `body`), and `row-style` (default `body`): names of
   styles under `styles`.
 - `groups`: entries with `id` (required, once each), `key` (the metadata key, default the `id`), `heading` (default
@@ -109,7 +118,9 @@ names, even an empty one, whatever the `show-empty` of the group says.
 ## Stacked layout
 
 `rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`, `{name}`;
-the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. Two numbers space the blocks, each an
+the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. A row may use a conditional group that
+disappears with an empty field, as in `{name}{?, {role}}` (see [[metadata/fields]]); a row that has only a group
+that is left out is not drawn. Two numbers space the blocks, each an
 absolute length (a plain number is points; `%` and `em` are errors):
 
 - `signer-gap`: 0 to 200 points, default 14: the distance between signers.
@@ -122,12 +133,17 @@ that every layer has, it takes the settings below; everything else (the columns,
 lines, the empty text, the spacing, and the styles of headings and rows) comes from the `signatories`
 section of the theme, which a layer cannot change. It writes no signature fields.
 
+Every signer appears: the signers that do not fit a box with a height continue, whole, on the pages that follow, see
+[[signatures]].
+
 - `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
   theme, with `show-empty`.
 - `columns`: a list of field names for the table layout. A name that the theme lists keeps its header, weight, and
   alignment; any other name gets a capitalized header, weight 1, and `left`.
 - `title` and `title-style`: a text above the groups (character classes allowed) and the name of its style; the
   default style is that of the group headings.
+- `continuation-title`: the whole title of the continuation pages, default the `title` and the marker.
+- `continuation-template`: the page template of the continuation pages of this layer.
 - `anchors`: `true` or `false`; by default the `anchors` setting of the theme (on).
 - `padding`: one, two, or four lengths, each 0 to 1000 points, default 0.
 - `border`: `{color, width}` or `none`; there is no border by default. In a map the `color` defaults to `#808080` and
@@ -137,4 +153,5 @@ section of the theme, which a layer cannot change. It writes no signature fields
 ## Diagnostics
 
 `PM0012`: a `layout` or `style` that is not valid, a `rows` list of zero or too many templates, or a
-group without an `id`. `PM0032`: a style that is not defined. `PM0022`: a layer that does not fit its box.
+group without an `id`. `PM0032`: a style that is not defined. `PM0023`: a `continuation-template` that the theme
+does not define. `PM0022` (an error with `strict`): a signer block taller than a page; it is split, never dropped.

@@ -124,6 +124,26 @@ the first page of a run, and a page of a part that restarts the run, take the st
 takes the next number; a blank page takes no number when the blank policy of its run is to skip blanks. A run that the
 project does not define counts like the default arabic run.
 
+###### Continuation pages of a signatories layer
+
+After the page build of a page whose template has a signatories layer is added, the paginator asks
+`PageLayerPainter.PlanRollover` which signers do not fit the box of each layer on that page. The identity of the page is
+provisional (its side, part, and run are known, its label is not), which is enough because no box depends on the label.
+For each layer with signers left, the page template of the continuation is chosen (the `continuation-template` of the
+layer, else of the `signatories` of the theme, else `defaults.content-template`; a name that the theme does not define
+is reported as `PM0023` and the content template is used) and copied without its signatories layers, so a continuation
+page never continues again. The rest request is laid out by `BuildSignatoryLayout` in the styles of the page of the
+layer at the content width of the continuation template, with the title (the `continuation-title` of the layer, else the
+`title` followed by the continued marker; the plain `title` when nothing was drawn on the first page, as the headings
+then do not continue anything) and the height of the content area as `PageHeight`. The rows are split into pages by the
+ordinary `SplitIntoPages` (so a group that spans three pages repeats its heading and column header as artifacts), and
+one `PageBuild` for each page is added straight after the page of the layer, with the role `Body`, and the part and run
+of that page, without a restart. They are therefore numbered in that run by pass 1c, count in `{pages}`, in the blank
+page arithmetic of later parts, in the PDF page labels (a run that continues keeps one label range), and in the
+destinations of the contents and the bookmarks, while the runs of the parts that follow are not changed. Several layers
+on one page add their pages one after the other, in the order of the layers. A blank page does not roll over. Pass 2
+draws the signers that fit on the page of the layer from the same plan (see *PageLayerPainter Design*).
+
 ##### Settling the page numbers of generated parts
 
 The page labels that a table of contents prints depend on how many pages it takes, which shifts the content. A document

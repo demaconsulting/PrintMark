@@ -7,7 +7,8 @@ namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
 ///     Turns the layers of a page template (rectangles, images, text, lines, and the background) into placed
-///     decoration for one page. Pass 2 of the layout is the only caller.
+///     decoration for one page. Pass 2 of the layout paints the layers; pass 1 only asks which signers of a signatories
+///     layer do not fit its box (<see cref="PlanRollover"/>), so that the paginator can add the pages that carry them.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -21,7 +22,8 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         Text is wrapped to the width of its box (less the padding) with the line breaker, broken into one structure
 ///         element per paragraph when it is document content, and cut to its box: lines that begin below the box are
 ///         left out, the line that crosses the bottom edge is clipped by the renderer, and either case is reported as
-///         <see cref="DiagnosticCodes.TextOverflow"/>. There is no automatic shrinking of text.
+///         <see cref="DiagnosticCodes.TextOverflow"/>. There is no automatic shrinking of text. The signer blocks of a
+///         signatories layer are never cut: the blocks that fit the box are drawn, and the others continue on later pages.
 ///     </para>
 /// </remarks>
 internal static class PageLayerPainter
@@ -59,13 +61,7 @@ internal static class PageLayerPainter
         var em = (template.ScopedTheme ?? context.Theme).Body.Text.Size;
         foreach (var layer in template.Layers)
         {
-            if (layer.On is { } on && on != side)
-            {
-                continue;
-            }
-
-            if (layer.When is { } when
-                && FieldTemplate.Expand(when, fields, context.Diagnostics, "page layer").Trim().Length == 0)
+            if (!IsVisible(layer, side, fields, context.Diagnostics))
             {
                 continue;
             }
@@ -91,6 +87,26 @@ internal static class PageLayerPainter
                     break;
             }
         }
+    }
+
+    /// <summary>
+    ///     Tells whether a layer is drawn on a page: it is not restricted to the other side, and its <c>when</c> field, when
+    ///     it has one, is not empty.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="side">The side of the page.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="diagnostics">Receives the problems of expanding the condition.</param>
+    /// <returns><see langword="true"/> when the layer is drawn.</returns>
+    private static bool IsVisible(Layer layer, PageSide side, PageFieldContext fields, List<Diagnostic> diagnostics)
+    {
+        if (layer.On is { } on && on != side)
+        {
+            return false;
+        }
+
+        return layer.When is not { } when
+            || FieldTemplate.Expand(when, fields, diagnostics, "page layer").Trim().Length > 0;
     }
 
     /// <summary>
@@ -336,9 +352,213 @@ internal static class PageLayerPainter
             null));
 
     /// <summary>
-    ///     Paints the signatory blocks of a layer: the rows of the block layouter placed in the box, as content of the
-    ///     document (tagged), with the signature lines and the anchors. Rows that do not fit a box with a height are left out.
+    ///     What a signatories layer shows on its own page and what it leaves to the pages that follow: the box, the rows that
+    ///     fit it, and the layout they were cut from.
     /// </summary>
+    /// <param name="Request">What was laid out.</param>
+    /// <param name="RowSet">All rows of the request with the position of every group and signer.</param>
+    /// <param name="Box">The box of the layer on the page.</param>
+    /// <param name="Kept">The rows that are drawn on the page of the layer, whole signer blocks only.</param>
+    /// <param name="Used">The height of the kept rows in points.</param>
+    /// <param name="Padding">The space between the box and the blocks.</param>
+    internal sealed record SignatoryPlan(
+        SignatoryRequest Request,
+        SignatoryRowSet RowSet,
+        Area Box,
+        IReadOnlyList<FlowRow> Kept,
+        double Used,
+        Insets Padding);
+
+    /// <summary>
+    ///     A signatories layer that has signers that do not fit its box, with what has to be drawn for them on the pages that
+    ///     follow the page of the layer.
+    /// </summary>
+    /// <param name="Layer">The layer.</param>
+    /// <param name="Theme">The theme that styles the blocks (the one of the template of the layer).</param>
+    /// <param name="Rest">The request for the signers that remain; its width and title are those of the layer and are for the caller to change.</param>
+    /// <param name="PlacedAny">Whether some signer is drawn on the page of the layer, so that a continued heading is true.</param>
+    internal sealed record SignatoryRollover(SignatoriesLayer Layer, Theme Theme, SignatoryRequest Rest, bool PlacedAny);
+
+    /// <summary>
+    ///     Lays out the signer blocks of a layer and decides which of them fit its box.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         This is the one place that decides the cut: pass 1 asks it which signers remain (to make the continuation
+    ///         pages) and pass 2 asks it which rows to draw, so the two passes cannot disagree. The room is the height of the
+    ///         box; a box without a height is limited by what is left of its reference (the content frame or the page) below
+    ///         its top, so that signers do not run off the page. Rows are kept while they fit; a row that stays with the
+    ///         next one (a group heading, the rows of one stacked signer) is not kept without it, so a signer is whole or
+    ///         not on the page at all. Nothing is dropped here: the caller continues what is not kept.
+    ///     </para>
+    ///     <para>
+    ///         Problems of reading the signers and of laying them out are added to <paramref name="diagnostics"/>.
+    ///     </para>
+    /// </remarks>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template that holds the layer.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="diagnostics">Receives the problems found.</param>
+    /// <returns>The plan, or <see langword="null"/> when the layer has no width or nothing to show.</returns>
+    private static SignatoryPlan? PlanSignatories(
+        SignatoriesLayer layer,
+        PageTemplate template,
+        Area page,
+        Area content,
+        double em,
+        PageFieldContext fields,
+        FurnitureContext context,
+        List<Diagnostic> diagnostics)
+    {
+        var theme = template.ScopedTheme ?? context.Theme;
+        var style = theme.Signatories;
+        var padding = layer.Padding;
+        var first = BoxMath.Resolve(layer.Box, page, content, null, 0, em);
+        var innerWidth = Math.Max(0, first.Width - padding.Left - padding.Right);
+        if (innerWidth <= 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<SignatoryColumn> columns = layer.Columns is null
+            ? style.Columns
+            : layer.Columns
+                .Select(field => style.Columns.FirstOrDefault(column => column.Field == field) ?? new SignatoryColumn(field, char.ToUpperInvariant(field[0]) + field[1..], 1))
+                .ToList();
+        var layouter = context.Layouter;
+        var known = layouter.Diagnostics.Count;
+        layouter.UseTheme(theme);
+        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, fields.Metadata, diagnostics), layer.Groups);
+        var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
+        {
+            Layout = layer.Layout,
+            Rows = layer.Rows
+        };
+        var layout = layouter.BuildSignatoryLayout(request, 0);
+        diagnostics.AddRange(layouter.Diagnostics.Skip(known));
+        var rows = layout.Rows;
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        // The room: the height of the box, else what is left of the reference below the top of the box (a box that is
+        // anchored has no limit that can be named)
+        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        var hasHeight = HasHeight(layer.Box);
+        var verticalPadding = padding.Top + padding.Bottom;
+        var room = double.PositiveInfinity;
+        if (hasHeight)
+        {
+            room = Math.Max(0, first.Height - verticalPadding);
+        }
+        else if (layer.Box is EdgeBox)
+        {
+            room = Math.Max(0, BoxMath.Resolve(layer.Box, page, content, null, null, em).Height - verticalPadding);
+        }
+
+        var area = first;
+        if (!hasHeight)
+        {
+            var shown = double.IsInfinity(room) ? used : Math.Min(used, room);
+            area = BoxMath.Resolve(layer.Box, page, content, null, shown + verticalPadding, em);
+        }
+
+        if (used <= room + Tolerance)
+        {
+            return new SignatoryPlan(request, layout, area, rows, used, padding);
+        }
+
+        // Keep the rows that fit
+        var kept = new List<FlowRow>();
+        var cursor = 0.0;
+        foreach (var row in rows)
+        {
+            var next = cursor + (kept.Count == 0 ? 0 : row.GapBefore) + row.Height;
+            if (next > room + Tolerance)
+            {
+                break;
+            }
+
+            kept.Add(row);
+            cursor = next;
+        }
+
+        // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
+        // group heading), and the lines of a paragraph that is cut in the middle, are not kept without the row they go with
+        while (kept.Count > 0 && (kept[^1].KeepWithNext || kept[^1].GroupLine + 1 < kept[^1].GroupLineCount))
+        {
+            kept.RemoveAt(kept.Count - 1);
+        }
+
+        used = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
+        return new SignatoryPlan(request, layout, area, kept, used, padding);
+    }
+
+    /// <summary>
+    ///     Finds the signatories layers of a template whose signers do not all fit the box on the page, and the request that
+    ///     draws the signers that remain.
+    /// </summary>
+    /// <remarks>
+    ///     The paginator asks this in pass 1 for every page it makes, with a provisional identity of the page, and adds the
+    ///     pages that carry the rest. The same gate as for painting applies (the side and the <c>when</c> field of the layer),
+    ///     so a layer that is hidden on a page adds no page. The problems are added to <paramref name="diagnostics"/>; pass 2
+    ///     reports them again for the page, and the callers remove duplicates.
+    /// </remarks>
+    /// <param name="template">The template of the page.</param>
+    /// <param name="geometry">The size of the page.</param>
+    /// <param name="frame">The content frame of the page.</param>
+    /// <param name="side">The side of the page.</param>
+    /// <param name="fields">The field values of the page.</param>
+    /// <param name="context">The shared context.</param>
+    /// <param name="diagnostics">Receives the problems found.</param>
+    /// <returns>One entry for each layer with signers left, in the order of the layers; empty when everything fits.</returns>
+    internal static IReadOnlyList<SignatoryRollover> PlanRollover(
+        PageTemplate template,
+        PageGeometry geometry,
+        PageFrame frame,
+        PageSide side,
+        PageFieldContext fields,
+        FurnitureContext context,
+        List<Diagnostic> diagnostics)
+    {
+        var result = new List<SignatoryRollover>();
+        if (!template.Layers.Any(layer => layer is SignatoriesLayer))
+        {
+            return result;
+        }
+
+        var page = new Area(0, 0, geometry.Width, geometry.Height);
+        var content = new Area(frame.X, frame.Y, frame.Width, frame.Height);
+        var theme = template.ScopedTheme ?? context.Theme;
+        var em = theme.Body.Text.Size;
+        foreach (var layer in template.Layers.OfType<SignatoriesLayer>())
+        {
+            if (!IsVisible(layer, side, fields, diagnostics)
+                || PlanSignatories(layer, template, page, content, em, fields, context, diagnostics) is not { } plan
+                || BlockLayouter.RestAfter(plan.Request, plan.RowSet, plan.Kept.Count) is not { } rest)
+            {
+                continue;
+            }
+
+            result.Add(new SignatoryRollover(layer, theme, rest, plan.Kept.Count > 0));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Paints the signatory blocks of a layer: the rows of the block layouter that fit the box, placed in it as content
+    ///     of the document (tagged), with the signature lines and the anchors.
+    /// </summary>
+    /// <remarks>
+    ///     The signers that do not fit a box are not drawn here and not left out: the paginator found them with
+    ///     <see cref="PlanRollover"/> and put them on the pages that follow this one.
+    /// </remarks>
     /// <param name="layer">The layer.</param>
     /// <param name="template">The template.</param>
     /// <param name="page">The page rectangle.</param>
@@ -359,82 +579,20 @@ internal static class PageLayerPainter
         bool over,
         List<PlacedItem> items)
     {
-        var theme = template.ScopedTheme ?? context.Theme;
-        var style = theme.Signatories;
-        var padding = layer.Padding;
-        var first = BoxMath.Resolve(layer.Box, page, content, null, 0, em);
-        var innerWidth = Math.Max(0, first.Width - padding.Left - padding.Right);
-        if (innerWidth <= 0)
+        if (PlanSignatories(layer, template, page, content, em, fields, context, context.Diagnostics) is not { } plan || plan.Kept.Count == 0)
         {
             return;
         }
 
-        IReadOnlyList<SignatoryColumn> columns = layer.Columns is null
-            ? style.Columns
-            : layer.Columns
-                .Select(field => style.Columns.FirstOrDefault(column => column.Field == field) ?? new SignatoryColumn(field, char.ToUpperInvariant(field[0]) + field[1..], 1))
-                .ToList();
-        var layouter = context.Layouter;
-        var known = layouter.Diagnostics.Count;
-        layouter.UseTheme(theme);
-        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, fields.Metadata, context.Diagnostics), layer.Groups);
-        var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
-        {
-            Layout = layer.Layout,
-            Rows = layer.Rows
-        };
-        var rows = layouter.BuildSignatoryRows(request, 0).ToList();
-        context.Diagnostics.AddRange(layouter.Diagnostics.Skip(known));
-        if (rows.Count == 0)
-        {
-            return;
-        }
-
-        var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
-        var area = HasHeight(layer.Box) ? first : BoxMath.Resolve(layer.Box, page, content, null, used + padding.Top + padding.Bottom, em);
-        var innerHeight = Math.Max(0, area.Height - padding.Top - padding.Bottom);
-        if (HasHeight(layer.Box) && used > innerHeight + Tolerance)
-        {
-            var kept = new List<FlowRow>();
-            var cursor = 0.0;
-            foreach (var row in rows)
-            {
-                var next = cursor + (kept.Count == 0 ? 0 : row.GapBefore) + row.Height;
-                if (next > innerHeight + Tolerance)
-                {
-                    break;
-                }
-
-                kept.Add(row);
-                cursor = next;
-            }
-
-            // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
-            // group heading) are not kept when the row they stay with is left out
-            while (kept.Count > 0 && kept[^1].KeepWithNext)
-            {
-                kept.RemoveAt(kept.Count - 1);
-            }
-
-            cursor = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
-
-            context.Diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.TextOverflow,
-                $"The signatory blocks of the layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' do not fit its box ({area.Width.ToString("0.#", CultureInfo.InvariantCulture)} x {area.Height.ToString("0.#", CultureInfo.InvariantCulture)} pt); the signer blocks that do not fit completely are left out. Make the box taller, or use a part of kind 'signatories', which continues on the next page.",
-                null,
-                null));
-            rows = kept;
-            used = cursor;
-        }
-
+        var area = plan.Box;
+        var padding = plan.Padding;
         if (layer.BorderColor is { } border && layer.BorderWidth > 0)
         {
-            var height = HasHeight(layer.Box) ? area.Height : used + padding.Top + padding.Bottom;
+            var height = HasHeight(layer.Box) ? area.Height : plan.Used + padding.Top + padding.Bottom;
             items.Add(new PlacedShape(new Area(area.X, area.Y, area.Width, height), over, layer.Opacity, 0, null, border, layer.BorderWidth, 0));
         }
 
-        items.AddRange(Paginator.PlaceRows(rows, area.X + padding.Left, area.Y + padding.Top));
+        items.AddRange(Paginator.PlaceRows([.. plan.Kept], area.X + padding.Left, area.Y + padding.Top));
     }
 
     /// <summary>
@@ -473,10 +631,13 @@ internal static class PageLayerPainter
             var face = context.Fonts.Resolve(style.Family, style.Bold, style.Italic);
             var run = new RunStyle(face, style.Size, style.Color, false, false, null, null, TextTransform.None, style.LetterSpacing, style.SmallCaps, style.SmallCapsSize);
             var items = new List<IInlineItem>();
-            var pieces = FieldTemplate.SplitSpans(entry.Text);
+
+            // Conditional groups are decided before the entry is split into spans, so that no span can start inside a group
+            var entryText = FieldTemplate.ResolveGroups(entry.Text, fields, context.Diagnostics, "page layer");
+            var pieces = FieldTemplate.SplitSpans(entryText);
             if (pieces is [{ Class: null }])
             {
-                var expanded = FieldTemplate.Expand(entry.Text, fields, context.Diagnostics, "page layer");
+                var expanded = FieldTemplate.Expand(entryText, fields, context.Diagnostics, "page layer");
                 var text = context.MakeShowable(face, TextTransforms.Apply(expanded.Replace("\r\n", "\n", StringComparison.Ordinal), style.Transform));
                 if (text.Trim().Length == 0)
                 {

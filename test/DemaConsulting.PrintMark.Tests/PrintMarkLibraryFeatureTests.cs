@@ -1040,6 +1040,37 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that a conditional group <c>{? Rev {docrev}}</c> in a header cell shows "TBD00000 Rev B" when the
+    ///     revision is set and only "TBD00000" when it is not, so that no dangling "Rev" is printed (issue 38).
+    /// </summary>
+    [Theory]
+    [InlineData("docrev: B", "H TBD00000 Rev B", true)]
+    [InlineData("title: Guide", "H TBD00000", false)]
+    public void PrintMarkLibrary_ConditionalFields_RevisionGroup_AppearsOnlyWhenTheFieldIsSet(string extra, string expected, bool shown)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            files: [a.md]
+            metadata: {docnumber: TBD00000, EXTRA}
+            overrides:
+              page-templates:
+                default:
+                  header: {all: {left: "H {docnumber}{? Rev {docrev}}"}}
+            """.Replace("EXTRA", extra, StringComparison.Ordinal), out var result);
+
+        // Assert
+        var text = pdf.Text(0);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        Assert.Equal(shown, text.Contains("Rev", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that the field <c>{section}</c> follows the level-one headings, so that each page names its chapter.
     /// </summary>
     [Fact]

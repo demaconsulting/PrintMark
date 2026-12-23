@@ -385,6 +385,18 @@ internal sealed record SignatoryStyle
     public SignatoryEmptyText EmptyText { get; init; } = SignatoryEmptyText.Default;
 
     /// <summary>
+    ///     Gets the text that marks a heading that continues on a following page: the repeated group heading of a part and
+    ///     the heading of the continuation pages of a layer end with it, after a space. An empty text turns the marker off.
+    /// </summary>
+    public string ContinuedMarker { get; init; } = "(continued)";
+
+    /// <summary>
+    ///     Gets the name of the page template of the pages that carry the signers that did not fit a box of a layer, or
+    ///     <see langword="null"/> for the content template of the theme.
+    /// </summary>
+    public string? ContinuationTemplate { get; init; }
+
+    /// <summary>
     ///     The row templates of a theme that says nothing about them: an immutable list that every default style shares.
     /// </summary>
     private static readonly IReadOnlyList<string> DefaultRows = ThemeCollections.Snapshot<string>(
@@ -447,7 +459,9 @@ internal sealed record SignatoryStyle
         && RowStyle == other.RowStyle
         && ThemeCollections.Normalize(SignerGap) == ThemeCollections.Normalize(other.SignerGap)
         && ThemeCollections.Normalize(RowGap) == ThemeCollections.Normalize(other.RowGap)
-        && EmptyText.Equals(other.EmptyText);
+        && EmptyText.Equals(other.EmptyText)
+        && ContinuedMarker == other.ContinuedMarker
+        && ContinuationTemplate == other.ContinuationTemplate;
 
     /// <summary>
     ///     Gets a hash code that is consistent with <see cref="Equals(SignatoryStyle?)"/>: it covers every value that
@@ -486,6 +500,8 @@ internal sealed record SignatoryStyle
         hash.Add(ThemeCollections.Normalize(SignerGap));
         hash.Add(ThemeCollections.Normalize(RowGap));
         hash.Add(EmptyText);
+        hash.Add(ContinuedMarker);
+        hash.Add(ContinuationTemplate);
         return hash.ToHashCode();
     }
 }

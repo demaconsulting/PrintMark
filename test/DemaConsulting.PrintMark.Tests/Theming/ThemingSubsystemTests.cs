@@ -1066,6 +1066,36 @@ public class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a conditional group <c>{? ...}</c> is written with its literal text when a field in it has a value and
+    ///     is left out as a whole when every field in it is empty (issue 38), that a nested or an unclosed group is an error,
+    ///     and that <c>{{?</c> is a literal.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_ConditionalGroups_AreWrittenOrLeftOutAsAWhole()
+    {
+        // Arrange
+        var withRevision = new FieldContext(MetaMap.Empty.With("docnumber", new MetaScalar("TBD00000")).With("docrev", new MetaScalar("B")));
+        var withoutRevision = new FieldContext(MetaMap.Empty.With("docnumber", new MetaScalar("TBD00000")));
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var shown = FieldTemplate.Expand("{docnumber}{? Rev {docrev}}", withRevision, diagnostics);
+        var hidden = FieldTemplate.Expand("{docnumber}{? Rev {docrev}}", withoutRevision, diagnostics);
+        var literal = FieldTemplate.Expand("{{? Rev}}", withRevision, diagnostics);
+        var clean = diagnostics.Count;
+        var nested = FieldTemplate.Expand("a{? {docrev}{? b}  }", withRevision, diagnostics);
+        var unclosed = FieldTemplate.Expand("a{? {docrev}", withRevision, diagnostics);
+
+        // Assert
+        Assert.Equal("TBD00000 Rev B", shown);
+        Assert.Equal("TBD00000", hidden);
+        Assert.Equal("{? Rev}", literal);
+        Assert.Equal(0, clean);
+        Assert.Equal(("a", "a"), (nested, unclosed));
+        Assert.Equal(2, diagnostics.Count(d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error }));
+    }
+
+    /// <summary>
     ///     Proves that the page masters that parts use when they name none are the built-in body, cover, table of
     ///     contents, and back cover masters, with no master of its own for blank pages, and that a theme can name others.
     /// </summary>
@@ -3150,5 +3180,56 @@ public class ThemingSubsystemTests
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("'0ch'", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("ghost", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("Every row", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the theme and a signatories layer name how the signers continue on the next page (a marker and a page
+    ///     template; a template of a layer wins, and a layer that says nothing takes the theme), that the defaults are the
+    ///     marker (continued) and no template, and that a value that is not text is an error with its file and line.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid()
+    {
+        // Arrange
+        const string good = """
+            signatories:
+              continued-marker: "(cont.)"
+              continuation-template: wide
+            page-templates:
+              cover:
+                layers:
+                  - {id: own, kind: signatories, continuation-template: narrow, continuation-title: Approvals - more, box: {of: content, left: 0, right: 0, top: 10}}
+                  - {id: silent, kind: signatories, box: {of: content, left: 0, right: 0, top: 200}}
+
+            """;
+        const string bad = """
+            signatories:
+              continued-marker: [a]
+            page-templates:
+              cover:
+                layers:
+                  - {kind: signatories, continuation-template: {a: b}, box: {of: content, left: 0, right: 0, top: 10}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+        var problems = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(good, diagnostics);
+        BindOverBuiltIn(bad, problems);
+        var builtIn = ThemeBinder.Bind(ThemeLayers.BuiltIn(), []);
+
+        // Assert: the defaults, the theme, and the layer
+        Assert.Empty(diagnostics);
+        Assert.Equal(("(continued)", null), (builtIn.Signatories.ContinuedMarker, builtIn.Signatories.ContinuationTemplate));
+        Assert.Equal(("(cont.)", "wide"), (theme.Signatories.ContinuedMarker, theme.Signatories.ContinuationTemplate));
+        var layers = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().ToList();
+        Assert.Equal(("narrow", "Approvals - more"), (layers[0].ContinuationTemplate, layers[0].ContinuationTitle));
+        Assert.Equal((null, null), (layers[1].ContinuationTemplate, layers[1].ContinuationTitle));
+
+        // Assert: each wrong value is an error at its line of the project theme file
+        Assert.All(problems, d => Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml"), (d.Severity, d.Source)));
+        Assert.Contains(problems, d => d.Line == 3 && d.Message.Contains("'continued-marker'", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("'continuation-template'", StringComparison.Ordinal));
     }
 }

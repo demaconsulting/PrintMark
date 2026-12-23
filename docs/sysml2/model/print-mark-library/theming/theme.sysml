@@ -395,6 +395,10 @@ package PrintMarkLibrary_Theme {
         // The space in points between two row templates of one signer in the stacked layout; 0 by default
         attribute rowGap : Real;
         attribute emptyText : SignatoryEmptyText;
+        // The text that ends a heading that continues on a later page (empty turns it off), and the page template of the
+        // continuation pages of a layer (absent means the content template)
+        attribute continuedMarker : String;
+        attribute continuationTemplate : String [0..1];
     }
 
     attribute def RevisionColumn {

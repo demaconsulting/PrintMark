@@ -946,6 +946,22 @@ sections:
                 tests:
                   - ThemeBinder_Bind_FidelityKeys_RestatedDefaults_EqualTheThemeWithoutThem
 
+              - id: PrintMark-ThemeBinder-SignatoryContinuation
+                title: >-
+                  The ThemeBinder shall read the continued-marker (text; the empty text and none turn it off) and the
+                  continuation-template (text) of the signatories, and the continuation-template and continuation-title
+                  of a signatories layer of a page template, leave the template and title of a layer unset when it does
+                  not write them, check the span classes of the title of the continuation against the classes of the
+                  theme of its template, and report each value that is not text as an error (PM0012) with the file and
+                  line of the value.
+                justification: |
+                  The pages that carry the rest of an approval block are named by the theme; a wrong value or class
+                  must be found when the theme is read.
+                tests:
+                  - ThemeBinder_Bind_SignatoryContinuedMarker_TextOrOff_DefaultLayersAndInvalid
+                  - ThemeBinder_Bind_SignatoryContinuationTemplate_Name_DefaultLayersAndInvalid
+                  - ThemeBinder_Bind_SignatoriesLayer_ContinuationKeys_AreReadAndInvalidOnesReported
+
               - id: PrintMark-ThemeBinder-SignatoriesLayerLayout
                 title: >-
                   The ThemeBinder shall read layout (table or stacked) and rows of a signatories layer of a page

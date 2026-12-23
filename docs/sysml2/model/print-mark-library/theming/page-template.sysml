@@ -231,7 +231,7 @@ package PrintMarkLibrary_PageTemplate {
     }
 
     attribute def SignatoriesLayer :> Layer {
-        doc /* The signatory blocks of the document as a layer, for example the approvals block of a cover; a layer has no roll over. */
+        doc /* The signatory blocks of the document as a layer, for example the approvals block of a cover; the signers that do not fit the box continue on pages that follow the page of the layer, which use the continuation template and title. */
         attribute groups : String [0..*];
         attribute columns : String [0..*];
         attribute title : String [0..1];
@@ -243,6 +243,9 @@ package PrintMarkLibrary_PageTemplate {
         // The layout and the row templates of this layer; absent means those of the theme
         attribute layout : PrintMarkLibrary_Theme::SignatoryLayout [0..1];
         attribute rows : String [0..8];
+        // The page template and the title of the continuation pages of this layer; absent means those of the theme
+        attribute continuationTemplate : String [0..1];
+        attribute continuationTitle : String [0..1];
     }
 
     attribute def Typography {

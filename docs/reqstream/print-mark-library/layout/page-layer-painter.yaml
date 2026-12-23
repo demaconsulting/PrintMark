@@ -131,14 +131,40 @@ sections:
                 title: >-
                   The PageLayerPainter shall draw the signatory blocks of the document in the box of a signatories layer
                   as content of the document, with the groups, columns, anchors, and title that the layer selects and an
-                  optional border, and shall leave out and report what does not fit a box that has a height (the rows
-                  that do not fit of the table layout, whole signer blocks of the stacked layout).
+                  optional border, drawing in a box that has a height only the signer blocks that fit it and leaving the
+                  rest to the pages that follow (the rows of the table layout, whole signer blocks of the stacked
+                  layout), so that no signer is left out.
                 justification: |
                   A cover or approval page carries the signature lines in a designed place; a box that is too small must
-                  be reported instead of silently hiding signers.
+                  not hide signers.
                 tests:
                   - PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
-                  - PageLayerPainter_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns
+                  - PageLayerPainter_SignatoriesLayer_BoxTooSmall_ContinuesTheRestOnTheNextPage
+
+              - id: PrintMark-PageLayerPainter-SignatoryRollover
+                title: >-
+                  The PageLayerPainter shall work out, for every signatories layer that is shown on a page (its side and
+                  its condition), the signers that do not fit its box, as one request for the signers that remain with
+                  their numbers, the groups that were started marked as continued, and the widths of the columns of the
+                  whole, and shall use the same plan to draw the rows that do fit, so that the signers that are drawn on
+                  the page and those handed on are exactly all the signers, once each.
+                justification: |
+                  The paginator and the painter work in two passes; one plan that both read cannot disagree, and a
+                  signer can neither be drawn twice nor be lost between them.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage
+                  - PageLayerPainter_SignatoriesLayer_NothingFitsOrHidden_EverythingMovesOrNoPageIsAdded
+                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_ContinuesWholeSignerBlocksOnTheNextPage
+
+              - id: PrintMark-PageLayerPainter-SignatoryBoxWithoutHeight
+                title: >-
+                  The PageLayerPainter shall limit the signer blocks of a signatories layer whose box has no height by
+                  what is left of the reference of the box below its top, and hand on the signers that would run past
+                  it.
+                justification: |
+                  A box that grows with its content must not let signers run off the page and out of the file.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_BoxWithoutHeightNearThePageBottom_RollsOverInsteadOfRunningOff
 
               - id: PrintMark-PageLayerPainter-BoxUnits
                 title: >-
@@ -379,14 +405,14 @@ sections:
                 title: >-
                   The PageLayerPainter shall, when the box of a stacked signatories layer has a height that cannot hold
                   every signer, keep only the signer blocks that fit completely (with their rows, and the group heading
-                  with the first block), leave out every other block and every row of it, draw nothing of the layer when
-                  not even the first block fits, and report that the blocks do not fit (a warning, PM0022).
+                  with the first block), draw nothing of the layer when not even the first block fits, hand every other
+                  block, whole, on to the page that follows, and report nothing about it.
                 justification: |
-                  A signer block that is drawn in part cannot be signed and hides who is still to sign; the report tells
-                  the author to make the box taller or to use a part, which continues on the next page.
+                  A signer block that is drawn in part cannot be signed and hides who is still to sign; a block that
+                  does not fit is moved, never left out, so there is nothing to report.
                 tests:
-                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly
-                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports
+                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_ContinuesWholeSignerBlocksOnTheNextPage
+                  - PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_ContinuesEverythingWithoutAMarker
 
               - id: PrintMark-PageLayerPainter-ScopedTemplateStyles
                 title: >-
@@ -415,3 +441,18 @@ sections:
                   - PageLayerPainter_Paint_FooterCellWithSmallCaps_SplitsAndPlainFooterStaysOneRun
                   - PageLayerPainter_Paint_HeaderCellWithSmallCapsTooLong_IsCutAcrossItsSegmentsWithAnEllipsis
                   - PageLayerPainter_Paint_TextLayerWithSmallCaps_WrapsByTheWidthOfThePieces
+
+              - id: PrintMark-PageLayerPainter-ConditionalGroups
+                title: >-
+                  The PageLayerPainter shall decide the conditional groups of a cell of a header or footer, of an entry
+                  of a text layer, and of the condition and the path of a layer before it splits the text into spans
+                  and expands its fields, so that a group is left out with its literal text when every field in it is
+                  empty, a span inside a group is styled only when the group is written, and a group with bad syntax is
+                  reported.
+                justification: |
+                  A header such as the document number followed by "Rev" and the revision must show the label only
+                  when there is a revision, on the page furniture and on the layers alike.
+                tests:
+                  - Render_ConditionalGroupInHeaderAndFooter_FollowsTheField
+                  - Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere
+                  - Render_NestedConditionalGroupInHeader_IsReportedAsBadField

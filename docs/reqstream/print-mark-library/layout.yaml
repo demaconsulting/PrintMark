@@ -257,6 +257,24 @@ sections:
               - PrintMark-PageLayerPainter-HeaderFooterWidths
               - PrintMark-PageLayerPainter-HeaderFooterFirstPage
 
+          - id: PrintMark-Layout-ConditionalGroups
+            title: >-
+              The Layout subsystem shall decide the conditional groups of every text that it expands with fields, in
+              the cells of the header and the footer, the text layers and the conditions and paths of the layers of a
+              page, and the row and heading templates of the signatory blocks, before the text is split into spans, so
+              that a group is left out with its literal text when every field in it is empty.
+            justification: |
+              A theme writes the revision once in the header, the cover, and the signatory rows, and none of them must
+              show a label for a value that the document does not have.
+            tests:
+              - Render_ConditionalGroupInHeaderAndFooter_FollowsTheField
+              - Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere
+              - Render_NestedConditionalGroupInHeader_IsReportedAsBadField
+              - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows
+            children:
+              - PrintMark-PageLayerPainter-ConditionalGroups
+              - PrintMark-BlockLayouter-SignatoryConditionalGroups
+
           - id: PrintMark-Layout-CellValign
             title: >-
               The Layout subsystem shall place each cell of a header or footer row at the top, in the middle, or at the
@@ -1081,11 +1099,15 @@ sections:
           - id: PrintMark-Layout-Signatories
             title: >-
               The Layout subsystem shall lay out signatory blocks (groups of signers with lines to sign and date,
-              optional anchors and fields) that roll over to further pages with their headings repeated.
+              optional anchors and fields) that roll over to further pages with their group headings repeated and marked
+              as continued, never splitting a signer, and shall let the signers that do not fit a box of a signatories
+              layer continue on the pages that follow it.
             justification: |
-              Controlled documents are approved by signature; the block must stay complete across pages.
+              Controlled documents are approved by signature; the block must stay complete across pages, and a signer
+              who is missing from an approval block is a missing signature.
             tests:
               - LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading
+              - PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage
             children:
               - PrintMark-BlockLayouter-SignatoryBlocks
               - PrintMark-BlockLayouter-SignatoryEmptyGroups
@@ -1098,6 +1120,33 @@ sections:
               - PrintMark-SignatoryModel-Numbering
               - PrintMark-SignatoryModel-BadEntries
               - PrintMark-SignatoryModel-Patterns
+
+          - id: PrintMark-Layout-SignatoryLayerRollover
+            title: >-
+              The Layout subsystem shall draw, in the box of a signatories layer, the signer blocks that fit its height
+              (or what is left of its reference when it has none), whole, and put every other signer, in order and
+              once, in the same layout and columns, on page templates that follow the page of the layer and count in
+              the page numbers, the page labels, the contents, and the bookmarks of its page run, with the heading of a
+              group that was started and the title marked as continued, and with the anchors and the structure of the
+              signers intact on the page they move to.
+            justification: |
+              A signer who does not fit a fixed "Approvals" frame of a cover must never disappear; the document keeps
+              its cover and every signer keeps a line to sign on.
+            tests:
+              - PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage
+              - PageLayerPainter_SignatoriesLayer_CoverBoxStacked_FiveSigners_AllAppearOnceWithTheirLinesAndAnchors
+              - PageLayerPainter_SignatoriesLayer_CoverInOwnRun_ContinuationPageCountsInTheRunOnly
+              - PageLayerPainter_SignatoriesLayer_NothingFitsOrHidden_EverythingMovesOrNoPageIsAdded
+              - PageLayerPainter_SignatoriesLayer_ManySigners_SpreadOverSeveralContinuationPages
+              - PageLayerPainter_SignatoriesLayer_ContinuationPage_CarriesAnchorsAndStructure
+              - PageLayerPainter_SignatoriesLayer_ContinuationPages_AreDeterministicAndPdfACompliant
+            children:
+              - PrintMark-PageLayerPainter-SignatoryRollover
+              - PrintMark-PageLayerPainter-SignatoryBoxWithoutHeight
+              - PrintMark-Paginator-SignatoryContinuationPages
+              - PrintMark-Paginator-SignatoryContinuationTemplate
+              - PrintMark-BlockLayouter-SignatoryRestAfter
+              - PrintMark-BlockLayouter-SignatoryAnchorsContinuation
 
           - id: PrintMark-Layout-LetterSpacing
             title: >-
@@ -1340,28 +1389,33 @@ sections:
             title: >-
               The Layout subsystem shall lay out the signers of a part as stacked blocks (one division of the structure
               for each signer, one paragraph for each row of text), keep the rows of a signer on one page with the group
-              heading before the first block and no repeated header, and move a block that does not fit the rest of a
-              page whole to the next page.
+              heading before the first block, move a block that does not fit the rest of a page whole to the next page,
+              and repeat the group heading, marked as continued and as page decoration, on a page that continues a
+              group.
             justification: |
-              A block that is split over two pages cannot be signed.
+              A block that is split over two pages cannot be signed, and a page that continues a group must say which
+              group it is.
             tests:
               - LayoutSubsystem_StackedSignatories_ManySigners_KeepEachBlockOnOnePage
             children:
               - PrintMark-BlockLayouter-StackedSignerRows
+              - PrintMark-BlockLayouter-SignatoryContinuedHeading
               - PrintMark-Paginator-KeepWithNext
 
           - id: PrintMark-Layout-StackedSignatoriesOverflow
             title: >-
               The Layout subsystem shall, when a signer block (or the headings with the first block) is taller than the
               whole content area and so cannot be kept whole, break where the content stops fitting, never drop a row,
-              keep the rows in order, and report nothing about it.
+              keep the rows in order, and report the block once with the name of its signer as the text overflow
+              warning (PM0022).
             justification: |
               The rule that a block stays whole is a preference like every other keep rule; a block that no page can
-              hold is better split than lost or looped over.
+              hold is better split than lost or looped over, and a document that holds such a block must say so.
             tests:
-              - LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRows
+              - LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRowsAndReports
             children:
               - PrintMark-Paginator-Overflow
+              - PrintMark-BlockLayouter-SignatoryOversizedBlock
 
           - id: PrintMark-Layout-StackedSignatoryRows
             title: >-
@@ -1426,13 +1480,14 @@ sections:
           - id: PrintMark-Layout-StackedSignatoryLayer
             title: >-
               The Layout subsystem shall let a signatories layer stack its signers in its box (with its own layout and
-              rows while the part stays a table), keep only whole signer blocks when a box of a stated height cannot
-              hold every signer, and report that the blocks do not fit (a warning for text that does not fit, PM0022).
+              rows while the part stays a table), keep only whole signer blocks on the page of the layer when a box of a
+              stated height cannot hold every signer, and continue the other signers, whole, on the page that follows,
+              without a report.
             justification: |
               A cover shows a shorter block than the signatories part; a partial signer block cannot be signed, and a
-              box that is too small must be reported instead of silently hiding signers.
+              box that is too small must not hide signers.
             tests:
-              - LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxKeepsWholeBlocksAndReportsOverflow
+              - LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxAndContinuesWholeBlocksOnTheNextPage
             children:
               - PrintMark-PageLayerPainter-StackedSignatoryLayer
               - PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow

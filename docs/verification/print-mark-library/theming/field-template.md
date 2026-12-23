@@ -112,3 +112,45 @@ is a failure.
   `[a [b]{.x} c` the text `[a `, the span `b`, and the text ` c` are three pieces.
 - `FieldTemplate_SplitSpans_ClassNames_FollowTheGrammar` (`PrintMark-FieldTemplate-SplitSpans-ClassGrammar`): `label`,
   `A`, and `a_b-9` are class names, and the empty text, `9a`, `-a`, `a b`, and `a.b` are not.
+- `FieldTemplate_SplitSpans_SpanInsideGroup_IsFound` (`PrintMark-FieldTemplate-SplitSpans-Groups`): the opener of a
+  conditional group is not an opaque field, so a span inside a group is cut out.
+- `FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup`
+  (`PrintMark-FieldTemplate-SplitSpans-Groups`): a span in a group that stays is kept with its marker, and a group
+  without a value takes its span along, with no report.
+
+##### Conditional groups
+
+- `FieldTemplate_Expand_GroupAllFieldsEmpty_OmitsWholeGroup` (`PrintMark-FieldTemplate-ConditionalGroups`): the group
+  and its literal text are left out when its only field is not set, and no missing-field report is made.
+- `FieldTemplate_Expand_GroupAnyFieldSet_RendersWithLiteralsAndWhitespaceAsWritten`
+  (`PrintMark-FieldTemplate-ConditionalGroups`): a group with a value is written with its literal text, and the
+  white space after the opener and before the closer is kept.
+- `FieldTemplate_Expand_GroupWithDefaults_DefaultDecidesEmptiness` (`PrintMark-FieldTemplate-ConditionalGroups`): a
+  field with a default that is not empty is never empty, an empty default and a deliberately empty value are.
+- `FieldTemplate_Expand_GroupSeveralFields_AnyNonEmptyRenders` (`PrintMark-FieldTemplate-ConditionalGroups`): one field
+  with a value keeps the whole group, and a group whose fields are all empty is left out.
+- `FieldTemplate_Expand_GroupWithLateField_PageContextAndStaticContext` (`PrintMark-FieldTemplate-ConditionalGroups`): a
+  late field of a derived context decides a group, and in the static context it is one bad-field error and the group
+  is left out.
+- `FieldTemplate_Expand_GroupWithFilter_FiltersValuesNotLiterals` (`PrintMark-FieldTemplate-ConditionalGroups`): the
+  filter of the caller changes the values and not the literal text of a group, and does not decide its emptiness.
+- `FieldTemplate_Expand_GroupWithoutFields_AlwaysRendersAndReportsNothing`
+  (`PrintMark-FieldTemplate-ConditionalGroups-Edge`): a group with no field is written and nothing is reported.
+- `FieldTemplate_Expand_EscapesAndLeftToRightRule_AreFollowed` (`PrintMark-FieldTemplate-ConditionalGroups-Edge`): a
+  doubled opening brace before a question mark is literal text, doubled braces inside a group are literal braces, and a
+  closing brace pair after a field leaves the group open (reported as never closed).
+- `FieldTemplate_ResolveGroups_IsIdempotentAndTokenPredicateSkipsLineTokens`
+  (`PrintMark-FieldTemplate-ConditionalGroups-Edge`): resolving a resolved template changes nothing, an escaped opener
+  stays, and an expression that the caller says is not a field does not count as a field of a group.
+- `FieldTemplate_Expand_NestedGroup_IsPm0016Error` (`PrintMark-FieldTemplate-ConditionalGroups-Diagnostics`): a group
+  inside a group is one bad-field error and the outer group is left out.
+- `FieldTemplate_Expand_UnclosedGroup_IsPm0016Error` (`PrintMark-FieldTemplate-ConditionalGroups-Diagnostics`): a group
+  that is never closed is one bad-field error and is left out.
+- `FieldTemplate_Expand_StrayBraceNextToGroup_StillPm0016` (`PrintMark-FieldTemplate-ConditionalGroups-Diagnostics`): a
+  closing brace outside any group is still the old error.
+- `FieldTemplate_Expand_RenderedGroupWithMissingField_ReportsMissingFieldAsBefore`
+  (`PrintMark-FieldTemplate-ConditionalGroups-Diagnostics`): a missing field in a group that is written is reported as
+  information (a warning when strict).
+- `FieldTemplate_Expand_OmittedGroupWithBadField_ReportsTheBadFieldOnce`
+  (`PrintMark-FieldTemplate-ConditionalGroups-Diagnostics`): a malformed field of a group that is left out is reported
+  once.

@@ -84,11 +84,13 @@ public class SampleProjectTests
         Assert.NotEmpty(pdf.Document.Outline.Descendants());
         if (hasContents)
         {
-            // Only the theme that sets the title in capitals is checked without regard to case; the others exactly
+            // Only the theme that sets the title in capitals is checked without regard to case; the others exactly. The
+            // procedure has a continuation page for the approvals of its cover, so its contents are one page later.
+            var contentsPage = sample == "maintenance-procedure" ? 2 : 1;
             var comparison = contentsInCapitals ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            Assert.Contains("Contents", pdf.Text(1), comparison);
-            Assert.True(pdf.Links(1).Count >= pdf.Document.Outline.Descendants().Count() - notInContents);
-            Assert.True(Enumerable.Range(2, pdf.PageCount - 2).Sum(page => pdf.Links(page).Count) >= textLinks);
+            Assert.Contains("Contents", pdf.Text(contentsPage), comparison);
+            Assert.True(pdf.Links(contentsPage).Count >= pdf.Document.Outline.Descendants().Count() - notInContents);
+            Assert.True(Enumerable.Range(contentsPage + 1, pdf.PageCount - contentsPage - 1).Sum(page => pdf.Links(page).Count) >= textLinks);
         }
     }
 
@@ -271,8 +273,10 @@ public class SampleProjectTests
         Assert.Contains("Approvals", cover, StringComparison.Ordinal);
         Assert.Contains("Approved by: ", cover, StringComparison.Ordinal);
         Assert.Contains(", Head of field service", cover, StringComparison.Ordinal);
+        Assert.Contains("Approvals (continued)", pdf.FoldedText(1), StringComparison.Ordinal);
+        Assert.Contains("E. Brandt", pdf.FoldedText(1), StringComparison.Ordinal);
         var last = pdf.PageCount - 1;
-        var part = System.Text.RegularExpressions.Regex.Replace(pdf.FoldedText(last), @"\\[sd]\d+\\|_+", string.Empty);
+        var part = System.Text.RegularExpressions.Regex.Replace(pdf.FoldedText(last - 1) + " " + pdf.FoldedText(last), @"\\[sd]\d+\\|_+", string.Empty);
         Assert.Contains("Prepared by:", part, StringComparison.Ordinal);
         Assert.Matches(@"Prepared by:\s+Date\s+[A-Z]\. \w+\s+Harbor Light Works", part);
         Assert.Contains("N/A - No customer approval is needed for an internal procedure.", part, StringComparison.Ordinal);
@@ -282,13 +286,16 @@ public class SampleProjectTests
             Assert.Contains($"\\s{n}\\", pdf.AllText, StringComparison.Ordinal);
         }
 
-        // Assert: the numbers of the headings stand apart from the titles, and the text of the placeholders is there
-        Assert.Contains("1 Overview", pdf.FoldedText(2), StringComparison.Ordinal);
+        // Assert: the numbers of the headings stand apart from the titles, and the text of the placeholders is there (the
+        // cover is followed by the page that continues its approvals, then the contents and the first page of the body)
+        const int contentsPage = 2;
+        const int bodyPage = 3;
+        Assert.Contains("1 Overview", pdf.FoldedText(bodyPage), StringComparison.Ordinal);
         Assert.Contains("the date of the visit", pdf.AllText, StringComparison.Ordinal);
 
-        // Assert: the contents (page 2) start the title of each level the number gap of the theme (30, 40, and 50 points)
+        // Assert: the contents start the title of each level the number gap of the theme (30, 40, and 50 points)
         // from its number, which is indented 0, 14, and 28 points, and print every label at the right edge of the content
-        var contents = pdf.Letters(1);
+        var contents = pdf.Letters(contentsPage);
         Assert.Equal(72, Find(contents, "1 Overview")[0].Origin.X, 0.05);
         foreach (var (title, left) in new[]
                  {
@@ -300,22 +307,22 @@ public class SampleProjectTests
             Assert.Equal(left, Find(contents, title)[0].Origin.X, 0.05);
         }
 
-        var entries = pdf.Lines(1).Where(line => line.Top > 100 && line.Bottom < 740).ToList();
+        var entries = pdf.Lines(contentsPage).Where(line => line.Top > 100 && line.Bottom < 740).ToList();
         Assert.Equal(13, entries.Count);
         Assert.All(entries, line => Assert.Equal(540, line.Right, 0.1));
 
         // Assert: the header text clears its rule and the body of a page starts at the top margin, below the rule
-        var rule = Assert.Single(pdf.Rectangles(2), r => Math.Abs(r.Width - 468) < 0.01 && Math.Abs(r.Height - 0.75) < 0.01 && r.Top < 60);
-        var pageLines = pdf.Lines(2);
+        var rule = Assert.Single(pdf.Rectangles(bodyPage), r => Math.Abs(r.Width - 468) < 0.01 && Math.Abs(r.Height - 0.75) < 0.01 && r.Top < 60);
+        var pageLines = pdf.Lines(bodyPage);
         Assert.True(pageLines.Where(line => line.Bottom < rule.Top).Max(line => line.Bottom) < rule.Top);
         var bodyTop = pageLines.Where(line => line.Top > rule.Top).Min(line => line.Top);
         Assert.InRange(bodyTop, 72, 75);
         Assert.True(bodyTop >= rule.Top + rule.Height);
 
         // Assert: the labels of the header are bold and the values are not, in the sizes of the header
-        var header = Find(pdf.Letters(2), "Document: ");
+        var header = Find(pdf.Letters(bodyPage), "Document: ");
         Assert.All(header, letter => Assert.Contains("Bold", letter.FontName, StringComparison.Ordinal));
-        var headerValue = Find(pdf.Letters(2), "HL-MP-014-2.1");
+        var headerValue = Find(pdf.Letters(bodyPage), "HL-MP-014-2.1");
         Assert.All(headerValue, letter => Assert.DoesNotContain("Bold", letter.FontName, StringComparison.Ordinal));
         Assert.All(header.Concat(headerValue), letter => Assert.Equal(8.5, letter.FontSize, 0.01));
 
@@ -343,14 +350,14 @@ public class SampleProjectTests
 
         // Assert: the text spans of the body: a placeholder is italic, in the mark color, on a panel that covers the span; a
         // unit is in the mono face at 90% of the body size
-        var body = pdf.Letters(2);
+        var body = pdf.Letters(bodyPage);
         var placeholder = Find(body, "the date of the visit");
         Assert.All(placeholder, letter => Assert.Contains("Italic", letter.FontName, StringComparison.Ordinal));
         Assert.All(placeholder, letter => Assert.Equal((0xB4, 0x56, 0x1B), RenderingReadback.Color(letter)));
-        var pageHeight = pdf.Document.Pages[2].MediaBox.Height;
+        var pageHeight = pdf.Document.Pages[bodyPage].MediaBox.Height;
         var textTop = pageHeight - placeholder.Max(letter => letter.Bounds.Top);
         var textBottom = pageHeight - placeholder.Min(letter => letter.Bounds.Bottom);
-        var panel = Assert.Single(pdf.Rectangles(2), r => Math.Abs(r.Left - placeholder[0].Origin.X) < 0.5 && r.Height < 20 && r.Top <= textTop + 1 && r.Top + r.Height >= textBottom - 1);
+        var panel = Assert.Single(pdf.Rectangles(bodyPage), r => Math.Abs(r.Left - placeholder[0].Origin.X) < 0.5 && r.Height < 20 && r.Top <= textTop + 1 && r.Top + r.Height >= textBottom - 1);
         Assert.Equal(placeholder[^1].Bounds.Right - placeholder[0].Origin.X, panel.Width, 1);
         var unit = Find(body, "42 V");
         Assert.All(unit, letter => Assert.Contains("Mono", letter.FontName, StringComparison.Ordinal));

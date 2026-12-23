@@ -433,3 +433,15 @@ sections:
                   be as safe in a path, and the theme that is used for the pages must be the one that names the file.
                 tests:
                   - ProjectLoader_Load_OutputNameWithThemeConstant_ExpandsSanitizedAndOverridesWin
+
+              - id: PrintMark-ProjectLoader-OutputNameConditionalGroups
+                title: >-
+                  The ProjectLoader shall expand a conditional group of the output name by writing its literal text and
+                  the values of its fields (with the characters that a file name cannot hold replaced in the values
+                  only) when a field in it has a value, and by leaving the whole group out, without a report, when
+                  every field in it is empty.
+                justification: |
+                  The name of a file such as the title with a revision suffix must not carry the suffix when the
+                  document has no revision.
+                tests:
+                  - ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup

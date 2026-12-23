@@ -211,14 +211,20 @@ others, or a diagnostic out of the order of the stages is a failure.
   successful) and as a warning otherwise.
 - `PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings`: an unknown span class (`PM0036`) in a
   strict project stays a warning and the result is successful, so only the image problems, the diagram or chart that
-  cannot be drawn (`PM0026`), the lost vector drawing
-  (`PM0038`), and the missing glyph (`PM0035`) of the layout stage are made errors.
+  cannot be drawn (`PM0026`), the lost vector drawing (`PM0038`), the missing glyph (`PM0035`), and the text overflow
+  (`PM0022`) of the layout stage are made errors.
 - `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
   not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and
   the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`
   (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a forced export failure: `ApplyStrictToLayout` keeps
   the warning without strict and makes it an error with strict.
+- `PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning`
+  (`PrintMark-Compiler-StrictModeOverflow`): the text of a layer that is longer than its box is the error `PM0022` and
+  the result is not successful in a strict project, and a warning that leaves the result successful otherwise.
+- `PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict`
+  (`PrintMark-Compiler-StrictModeOverflow`): the text overflow warning becomes an error only when strict, a note of the
+  same code and the other layout warnings do not change, and nothing changes when not strict.
 - `PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeCharacters`): `ApplyStrictToLayout` makes the
   `PM0035` of a character that no face covers an error in a strict project (and the result unsuccessful) and leaves it a

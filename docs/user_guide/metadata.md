@@ -109,10 +109,21 @@ A field is a placeholder in a piece of text that PrintMark fills in. Fields are 
 | `{author.*.name}` | Every key or item at the `*`, joined with ", " |
 | `{theme.<name>}` | A constant of the theme, see *The Constants of a Theme* |
 | `{{` and `}}` | A literal `{` and `}` |
+| `{? text {name}}` | A conditional group: left out with its text when every field in it is empty |
 
 A field may have a default, which is written after a bar and is used when the value is missing or empty: `{status|-}`
 prints a hyphen when there is no `status`. The default `{subtitle|}` is empty, so nothing is printed and nothing is
 reported.
+
+A conditional group, written `{? ...}`, makes literal text depend on its fields. The whole group is left out, literal
+text included, when every field in it is empty or missing, and it is written otherwise:
+`"{docnumber}{? Rev {docrev}}"` prints `TBD00000` for a document without a `docrev` and `TBD00000 Rev B` for one with
+`docrev: B`. White space is kept as written (the space after `{?` is part of the group), a group with no field is always
+written, and a field inside a group that is left out is not reported as missing. Defaults, filters, and spans work
+inside a group, and a group works everywhere a field does: in headers, footers, layer text, signatory rows, and the
+`output` of a project. A group cannot contain another group and must be closed (`PM0016`); write `{{?` for a literal
+`{?`. The text is read from left to right, so in `{? a {x}}}` the first `}` closes the field and the next two are a
+literal brace, which leaves the group open.
 
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
 nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A

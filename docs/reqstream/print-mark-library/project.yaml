@@ -417,6 +417,18 @@ sections:
             children:
               - PrintMark-ProjectLoader-OutputNameThemeConstants
 
+          - id: PrintMark-Project-OutputNameConditionalGroups
+            title: >-
+              The Project subsystem shall let the output name of a project use conditional groups, so that the text of a
+              group is part of the name only when a field in it has a value.
+            justification: |
+              A file name such as the title followed by a revision must not end in a dangling hyphen when the document
+              has no revision.
+            tests:
+              - ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup
+            children:
+              - PrintMark-ProjectLoader-OutputNameConditionalGroups
+
           - id: PrintMark-Project-Attachments
             title: >-
               The Project subsystem shall read the files that a project embeds in the PDF file (the project file and the

@@ -261,8 +261,12 @@ which refuses `%` and `em` (`PM0012`), and each wrong value leaves the default o
 `underscore` (`ReadSignatoryLineStyle`). `empty-text` (`ReadEmptyText`) reads `align` (`left`, `center`, or `right`),
 `inset` (one length for both sides, or a map whose `left` and `right` default to zero when one is not written), and
 `columns` (exactly two non-empty field names). A `signatories` layer reads `layout` and `rows` with the same readers
-(`ReadSignatoriesLayer`) and checks the classes of its rows against the theme of its template at once. A key under
-`line` or `empty-text` that is not known is `PM0013`.
+(`ReadSignatoriesLayer`) and checks the classes of its rows against the theme of its template at once. It also reads
+`continuation-template` (a name) and `continuation-title` (plain text, whose classes are checked like those of `title`),
+unset when it does not write them. The `signatories` section reads `continued-marker` (`ReadContinuedMarker`: text,
+where the empty text and the keyword `none` turn the marker off; the default is `(continued)`) and
+`continuation-template` (a name; the default is none, which means the content template). A value that is not text is
+`PM0012`, and each leaves the default. A key under `line` or `empty-text` that is not known is `PM0013`.
 
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
 or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all

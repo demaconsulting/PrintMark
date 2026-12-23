@@ -84,8 +84,9 @@ public class SignatoryTests
     }
 
     /// <summary>
-    ///     Proves that a group with many signers rolls over to further pages, each of which starts with the group heading
-    ///     and the column header again, that the repeated copies are not part of the structure, and that no signer is split.
+    ///     Proves that a group with many signers rolls over to further pages, each of which starts with the group heading,
+    ///     marked as continued, and the column header again, that the repeated copies are not part of the structure, and that
+    ///     no signer is split.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings()
@@ -99,7 +100,7 @@ public class SignatoryTests
         for (var page = first; page < pdf.PageCount; page++)
         {
             var text = pdf.FoldedText(page).Replace(" ", string.Empty, StringComparison.Ordinal);
-            Assert.Contains("ApproversNameRoleCompanySignatureDate", text, StringComparison.Ordinal);
+            Assert.Contains(page == first ? "ApproversNameRoleCompanySignatureDate" : "Approvers(continued)NameRoleCompanySignatureDate", text, StringComparison.Ordinal);
             Assert.Equal(pdf.Lines(page).Count(l => l.Text.StartsWith("Pat ", StringComparison.Ordinal)), pdf.Rectangles(page).Count(r => r.Height is > 0.7 and < 0.8 && r.Width < 200 && r.Width > 80));
         }
 
