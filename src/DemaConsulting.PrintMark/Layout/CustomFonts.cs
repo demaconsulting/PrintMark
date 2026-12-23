@@ -1,6 +1,7 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Theming;
+using SourceFace = DemaConsulting.Fonts.FontFace;
 
 namespace DemaConsulting.PrintMark.Layout;
 
@@ -10,11 +11,18 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <remarks>
 ///     <para>
 ///         A face file is read with <see cref="Scope.TryReadAllBytes"/> (so the link mode and roots of the scope apply)
-///         and loaded from the bytes. Loading can fail in exactly three ways that are the font's fault, and each is
-///         reported as <see cref="DiagnosticCodes.FontProblem"/> (Error) with the reason: the file is not a usable font
-///         (<see cref="PdfFormatException"/>), it uses a feature that the PDF library does not support
-///         (<see cref="PdfUnsupportedFeatureException"/>), or its license forbids embedding
-///         (<see cref="PdfFontLicenseException"/>). Anything else is a defect and propagates.
+///         and loaded from the bytes into a <see cref="SourceFace"/> that carries the family name and the style slot that
+///         the theme gave it (<c>regular</c>, <c>bold</c>, <c>italic</c>, or <c>boldItalic</c>), whatever the font file
+///         says about itself. The faces go to the font resolver as additional faces: they win over a bundled family of
+///         the same name, and the standard fallback chain still draws the characters that a custom face lacks.
+///     </para>
+///     <para>
+///         Loading can fail in exactly four ways that are the font's fault, and each is reported as
+///         <see cref="DiagnosticCodes.FontProblem"/> (Error) with the reason: the file is a font collection, it is not a
+///         usable font (<see cref="PdfFormatException"/> or an unreadable file), it uses a feature that the PDF library
+///         does not support (<see cref="PdfUnsupportedFeatureException"/>), or its license forbids embedding
+///         (<see cref="SourceFace.IsEmbeddable"/>, <see cref="PdfFontLicenseException"/>). Anything else is a defect and
+///         propagates.
 ///     </para>
 ///     <para>
 ///         A face with CFF outlines (typically an OpenType file with the extension <c>.otf</c>) is accepted and subset by
@@ -28,8 +36,18 @@ internal sealed class CustomFonts
     /// <summary>
     ///     The usable families by name (compared ignoring case), each with the faces that loaded.
     /// </summary>
-    private readonly Dictionary<string, Dictionary<(bool Bold, bool Italic), PdfEmbeddedFont>> _families =
+    private readonly Dictionary<string, Dictionary<(bool Bold, bool Italic), SourceFace>> _families =
         new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     The PDF font of every loaded face, so that a face is embedded once however often it is used.
+    /// </summary>
+    private readonly Dictionary<SourceFace, PdfEmbeddedFont> _fonts = [];
+
+    /// <summary>
+    ///     The loaded faces of all usable families, in the order of the theme.
+    /// </summary>
+    private readonly List<SourceFace> _faces = [];
 
     /// <summary>
     ///     The names of the families that the theme defines but that have no usable regular face (compared ignoring case).
@@ -45,6 +63,12 @@ internal sealed class CustomFonts
     ///     Gets the number of custom families.
     /// </summary>
     public int Count => _families.Count;
+
+    /// <summary>
+    ///     Gets the loaded faces of all usable custom families, which the font resolver finds by their family name and
+    ///     style.
+    /// </summary>
+    public IReadOnlyList<SourceFace> Faces => _faces;
 
     /// <summary>
     ///     Determines whether a family is defined.
@@ -67,39 +91,12 @@ internal sealed class CustomFonts
     public IEnumerable<string> Families => _families.Keys;
 
     /// <summary>
-    ///     Gets the font of a custom face.
+    ///     Gets the PDF font of a custom face.
     /// </summary>
-    /// <param name="family">The family name (case-insensitive).</param>
-    /// <param name="bold">Whether the bold face is wanted.</param>
-    /// <param name="italic">Whether the italic face is wanted.</param>
-    /// <param name="canonical">Receives the family name as defined.</param>
-    /// <param name="exact">Receives whether the face itself exists (otherwise the nearest face is returned).</param>
-    /// <returns>The font, or <see langword="null"/> when the family is not custom.</returns>
-    public PdfEmbeddedFont? Get(string family, bool bold, bool italic, out string canonical, out bool exact)
-    {
-        canonical = family;
-        exact = false;
-        var key = _families.Keys.FirstOrDefault(name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase));
-        if (key is null)
-        {
-            return null;
-        }
-
-        canonical = key;
-        var faces = _families[key];
-
-        // A missing face falls back in a fixed order: the other slant of the same weight, the regular weight, the regular face
-        foreach (var candidate in new[] { (bold, italic), (bold, false), (false, italic), (false, false) })
-        {
-            if (faces.TryGetValue(candidate, out var font))
-            {
-                exact = candidate == (bold, italic);
-                return font;
-            }
-        }
-
-        return null;
-    }
+    /// <param name="face">The face, as one of <see cref="Faces"/>.</param>
+    /// <param name="font">Receives the font.</param>
+    /// <returns><see langword="true"/> when the face is a custom face of the theme.</returns>
+    public bool TryGetFont(SourceFace face, out PdfEmbeddedFont font) => _fonts.TryGetValue(face, out font!);
 
     /// <summary>
     ///     Reads and loads the faces of the font specifications.
@@ -117,7 +114,8 @@ internal sealed class CustomFonts
         var result = new CustomFonts();
         foreach (var spec in specs)
         {
-            var faces = new Dictionary<(bool, bool), PdfEmbeddedFont>();
+            var faces = new Dictionary<(bool, bool), SourceFace>();
+            var fonts = new Dictionary<SourceFace, PdfEmbeddedFont>();
             foreach (var (path, bold, italic) in new[]
                      {
                          (spec.Regular, false, false), (spec.Bold, true, false), (spec.Italic, false, true), (spec.BoldItalic, true, true)
@@ -133,19 +131,26 @@ internal sealed class CustomFonts
                     var name = FsPath.ToForwardSlashes(path);
                     diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{spec.Family}' cannot be read: there is no file scope.", name));
                 }
-                else if (LoadFace(scope, path, spec.Family, diagnostics) is { } font)
+                else if (LoadFace(scope, path, spec.Family, bold, italic, diagnostics) is var (face, font))
                 {
-                    faces[(bold, italic)] = font;
+                    faces[(bold, italic)] = face;
+                    fonts[face] = font;
                 }
             }
 
             if (faces.ContainsKey((false, false)))
             {
                 result._families[spec.Family] = faces;
+                result._faces.AddRange(faces.Values);
+                foreach (var (face, font) in fonts)
+                {
+                    result._fonts[face] = font;
+                }
             }
             else
             {
-                // Text in this family is drawn with a bundled face, so the document is still produced
+                // Text in this family is drawn with a bundled face, so the document is still produced; a family without
+                // a regular face is not defined, so its other faces are not offered either
                 result._unusable.Add(spec.Family);
             }
         }
@@ -158,10 +163,12 @@ internal sealed class CustomFonts
     /// </summary>
     /// <param name="scope">The file scope the file is read through.</param>
     /// <param name="path">The path of the face file as written in the theme.</param>
-    /// <param name="family">The family the face belongs to, for the messages.</param>
+    /// <param name="family">The family the face belongs to.</param>
+    /// <param name="bold">Whether the slot of the theme is a bold slot.</param>
+    /// <param name="italic">Whether the slot of the theme is an italic slot.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
-    /// <returns>The loaded font, or <see langword="null"/> when the face cannot be used.</returns>
-    private static PdfEmbeddedFont? LoadFace(Scope scope, string path, string family, List<Diagnostic> diagnostics)
+    /// <returns>The face and its PDF font, or <see langword="null"/> when the face cannot be used.</returns>
+    private static (SourceFace Face, PdfEmbeddedFont Font)? LoadFace(Scope scope, string path, string family, bool bold, bool italic, List<Diagnostic> diagnostics)
     {
         var name = FsPath.ToForwardSlashes(path);
         byte[]? bytes;
@@ -187,6 +194,14 @@ internal sealed class CustomFonts
                 return null;
             }
 
+            // The theme names the family and the slot of the face, whatever the font file says about itself
+            var face = SourceFace.FromBytes(bytes, name).WithFamily(family).WithStyle(bold, italic);
+            if (!face.IsEmbeddable)
+            {
+                diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{family}' cannot be used: its license forbids embedding it in a PDF file.", name));
+                return null;
+            }
+
             var font = PdfEmbeddedFont.Load(bytes);
             if (!font.IsSubsettable)
             {
@@ -197,9 +212,9 @@ internal sealed class CustomFonts
                     name));
             }
 
-            return font;
+            return (face, font);
         }
-        catch (Exception ex) when (ex is PdfFormatException or PdfUnsupportedFeatureException or PdfFontLicenseException)
+        catch (Exception ex) when (ex is PdfFormatException or PdfUnsupportedFeatureException or PdfFontLicenseException or InvalidDataException)
         {
             diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{family}' cannot be used: {ex.Message}", name));
             return null;

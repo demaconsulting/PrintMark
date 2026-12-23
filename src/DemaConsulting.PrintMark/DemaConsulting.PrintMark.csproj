@@ -132,15 +132,17 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.3.0" />
   </ItemGroup>
 
-  <!-- Bundled Fonts: the Liberation Fonts (SIL Open Font License 1.1) are embedded unmodified by file name so the
-       layout can load them without depending on installed fonts, and their license texts travel in the package.
-       See Layout/Fonts/thirdparty/README.md for the provenance. -->
+  <!-- Fonts: DemaConsulting.Fonts selects the font faces (it resolves family names and falls back from one face to
+       another for each character) and the five data packages carry the font files (Liberation Sans, Serif and Mono;
+       Noto Sans; Noto Sans Math; Noto Sans Symbols and Symbols 2; Noto Emoji, monochrome), with their license texts and
+       provenance. PrintMark bundles no font file of its own, and never reads a font of the machine. -->
   <ItemGroup>
-    <None Remove="Layout\Fonts\thirdparty\**\*.ttf" />
-    <None Remove="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS;Layout\Fonts\thirdparty\README.md" />
-    <EmbeddedResource Include="Layout\Fonts\thirdparty\**\*.ttf" LogicalName="DemaConsulting.PrintMark.Fonts.%(Filename)%(Extension)" />
-    <None Include="Layout\Fonts\thirdparty\liberation-fonts-2.1.5\LICENSE;Layout\Fonts\thirdparty\liberation-fonts-2.1.5\AUTHORS" Pack="true" PackagePath="licenses\thirdparty\liberation-fonts\" />
-    <None Include="Layout\Fonts\thirdparty\README.md" Pack="true" PackagePath="licenses\thirdparty\" />
+    <PackageReference Include="DemaConsulting.Fonts" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.Liberation" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSans" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoMath" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoSymbols" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.Fonts.NotoEmoji" Version="0.1.0" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

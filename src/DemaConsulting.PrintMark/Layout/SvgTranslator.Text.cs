@@ -11,8 +11,10 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     The text of a picture stays text (selectable, searchable, extractable) and is drawn with the fonts that the document
 ///     embeds anyway. A run is positioned by its start point and its anchor, with the widths that the face measures (the same
 ///     metrics as the Liberation fonts that CanvasNet measures with), and is never kerned or spaced, so a run is as wide as
-///     the pixels it replaces. A character that no bundled face can show, text that is positioned character by character,
-///     text on a path, outlined text, spacing, and decorations make the whole picture fall back to pixels.
+///     the pixels it replaces. A character that the face lacks is drawn with the face of the fallback chain that has it, so a
+///     symbol in a diagram is text like the rest. A character that no bundled face can show, text that is positioned
+///     character by character, text on a path, outlined text, spacing, and decorations make the whole picture fall back to
+///     pixels.
 /// </remarks>
 internal sealed partial class SvgTranslator
 {
@@ -313,7 +315,7 @@ internal sealed partial class SvgTranslator
     {
         var face = ResolveFace(run.Style);
         CheckShowable(face, run.Text);
-        return run.Text.Length == 0 ? 0 : face.Font.MeasureWidth(run.Text, run.Style.FontSize, false);
+        return run.Text.Length == 0 ? 0 : face.MeasureUnkerned(run.Text, run.Style.FontSize);
     }
 
     /// <summary>
@@ -388,49 +390,24 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
-    ///     Chooses the bundled face for a style: the first family of the chain that is recognized (Liberation Sans, Serif, or
-    ///     Mono, or a common name for one), else the sans-serif face.
+    ///     Chooses the face for a style: the face of the first family of the <c>font-family</c> list that the font resolver
+    ///     finds (a bundled family, a custom family of the theme, or a common name such as Arial or Segoe UI that maps to a
+    ///     bundled family), else the sans-serif face. The characters that the face lacks are drawn with the faces of the
+    ///     fallback chain, as in the text of the document.
     /// </summary>
     /// <param name="style">The style of the text.</param>
     /// <returns>The face with the weight and slant of the style.</returns>
-    private FontFace ResolveFace(Style style)
-    {
-        var family = BuiltInTheme.SansFamily;
-        foreach (var token in style.FontFamily.Split(','))
-        {
-            var name = token.Trim().Trim('\'', '"').Trim().ToLowerInvariant();
-            if (name is "liberation sans" or "arial" or "helvetica" or "noto sans" or "sans-serif" or "sans" or "dejavu sans" or "verdana" or "segoe ui")
-            {
-                family = BuiltInTheme.SansFamily;
-                break;
-            }
-
-            if (name is "liberation serif" or "times" or "times new roman" or "georgia" or "serif" or "noto serif" or "dejavu serif")
-            {
-                family = BuiltInTheme.SerifFamily;
-                break;
-            }
-
-            if (name is "liberation mono" or "courier" or "courier new" or "monospace" or "consolas" or "dejavu sans mono" or "noto sans mono")
-            {
-                family = BuiltInTheme.MonoFamily;
-                break;
-            }
-        }
-
-        return _fonts.Resolve(family, style.Bold, style.Italic);
-    }
+    private FontFace ResolveFace(Style style) => _fonts.ResolveList(style.FontFamily, style.Bold, style.Italic);
 
     /// <summary>
-    ///     Checks that the face has a glyph for every character of a text.
+    ///     Checks that a face, with the fallback chain behind it, has a glyph for every character of a text.
     /// </summary>
     /// <param name="face">The face.</param>
     /// <param name="text">The text.</param>
-    /// <exception cref="SvgUnsupportedException">Thrown for the first character that the face cannot show; the whole picture then falls back to pixels.</exception>
+    /// <exception cref="SvgUnsupportedException">Thrown for the first character that no face can show; the whole picture then falls back to pixels.</exception>
     private static void CheckShowable(FontFace face, string text)
     {
-        var missing = text.EnumerateRunes().Where(rune => !face.CanShow(rune.Value)).Select(rune => (int?)rune.Value).FirstOrDefault();
-        if (missing is { } codePoint)
+        if (face.FindMissing(text) is [var codePoint, ..])
         {
             throw new SvgUnsupportedException($"the text has the character U+{codePoint:X4}, which the bundled fonts do not have");
         }

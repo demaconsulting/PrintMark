@@ -335,11 +335,27 @@ internal static class VectorPainter
             state.Fill = text.Color;
         }
 
+        // A text with a character that another face draws is several stretches of one face each, set one after the other
+        var stretches = text.Face.Runs(text.Text);
+        if (stretches.Count == 0)
+        {
+            stretches = [new FaceRun(text.Face, text.Text)];
+        }
+
         content.BeginText()
-            .SetFont(text.Face.Font, text.Size)
-            .SetTextMatrix(new PdfMatrix(text.A, text.B, -text.C, -text.D, text.E, text.F))
-            .ShowText(text.Text, false)
-            .EndText();
+            .SetFont(stretches[0].Face.Font, text.Size)
+            .SetTextMatrix(new PdfMatrix(text.A, text.B, -text.C, -text.D, text.E, text.F));
+        for (var i = 0; i < stretches.Count; i++)
+        {
+            if (i > 0)
+            {
+                content.SetFont(stretches[i].Face.Font, text.Size);
+            }
+
+            content.ShowText(stretches[i].Text, false);
+        }
+
+        content.EndText();
 
         if (translucent)
         {

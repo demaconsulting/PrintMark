@@ -204,13 +204,16 @@ tests:
               min: 5
 
   # --- PACKAGE CONTENTS ---
-  # The library package carries the font license texts of the bundled Liberation Fonts (SIL Open Font License 1.1
-  # requires them to travel with the fonts), the README, and the assemblies of both target frameworks. The tool package
-  # bundles the library and its dependencies, so it carries the font license texts too, and its tool settings name the
-  # command. The pack step of the build job runs these with the ApiMark assertion above.
+  # The library package holds no font file: it depends on the NuGet packages of the Fonts Shared Package (the Liberation
+  # and Noto data packages), which carry the font files with their license texts (SIL Open Font License 1.1 requires
+  # them to travel with the fonts). The library package carries the README and the assemblies of both target frameworks,
+  # and its nuspec names the font packages as dependencies. The tool package bundles the library and its dependencies,
+  # including the font assemblies, so it ships the license files of the font packages under licenses/thirdparty/, and
+  # its tool settings name the command. The pack step of the build job runs these with the ApiMark assertion above.
 
   - name: PrintMarkLibrary_NuGetPackageContents
-    description: "The DemaConsulting.PrintMark package contains the assemblies, the README, and the font licenses"
+    description: "The DemaConsulting.PrintMark package contains the assemblies, the README, and the dependency on the
+      font packages"
     tags: [package]
     files:
       - pattern: "src/DemaConsulting.PrintMark/bin/Release/DemaConsulting.PrintMark.*.nupkg"
@@ -223,20 +226,18 @@ tests:
               count: 1
             - pattern: "README.md"
               count: 1
-            - pattern: "licenses/thirdparty/liberation-fonts/LICENSE"
+            - pattern: "DemaConsulting.PrintMark.nuspec"
               count: 1
               text:
-                - contains: "SIL OPEN FONT LICENSE"
-            - pattern: "licenses/thirdparty/liberation-fonts/AUTHORS"
-              count: 1
-            - pattern: "licenses/thirdparty/README.md"
-              count: 1
-              text:
-                - contains: "Liberation Fonts"
+                - contains: "DemaConsulting.Fonts.Liberation"
+                - contains: "DemaConsulting.Fonts.NotoSans"
+                - contains: "DemaConsulting.Fonts.NotoMath"
+                - contains: "DemaConsulting.Fonts.NotoSymbols"
+                - contains: "DemaConsulting.Fonts.NotoEmoji"
 
   - name: PrintMarkTool_NuGetPackageContents
-    description: "The DemaConsulting.PrintMark.Tool package contains the printmark tool, the library, and the font
-      licenses"
+    description: "The DemaConsulting.PrintMark.Tool package contains the printmark tool, the library, the font
+      assemblies, and the font licenses"
     tags: [package]
     files:
       - pattern: "src/DemaConsulting.PrintMark.Tool/bin/Release/DemaConsulting.PrintMark.Tool.*.nupkg"
@@ -259,14 +260,22 @@ tests:
               count: 1
             - pattern: "tools/net10.0/any/DemaConsulting.PdfKit.Core.dll"
               count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.Liberation.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.NotoSans.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.NotoMath.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.NotoSymbols.dll"
+              count: 1
+            - pattern: "tools/net10.0/any/DemaConsulting.Fonts.NotoEmoji.dll"
+              count: 1
             - pattern: "README.md"
               count: 1
-            - pattern: "licenses/thirdparty/liberation-fonts/LICENSE"
-              count: 1
-              text:
-                - contains: "SIL OPEN FONT LICENSE"
-            - pattern: "licenses/thirdparty/README.md"
-              count: 1
+            - pattern: "licenses/thirdparty/**"
+              min: 1
 
   # --- BUILD NOTES ---
   # BuildMark writes the build report and VersionMark the tool versions report; PrintMark compiles both into the

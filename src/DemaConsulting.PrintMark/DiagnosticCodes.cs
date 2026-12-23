@@ -54,9 +54,14 @@ internal static class DiagnosticCodes
     public const string UnsupportedConstruct = "PM0007";
 
     /// <summary>
-    ///     A character cannot be shown with the bundled fonts; it is replaced by a question mark.
+    ///     Retired in version 0.1.1: this code reported a character that the bundled fonts cannot show and that was replaced
+    ///     by a question mark. It is no longer reported; the same finding is <see cref="MissingGlyph"/> (<c>PM0035</c>).
+    ///     The code stays defined so that the numbers of the other codes stay as they were.
     /// </summary>
+#pragma warning disable S1133 // The retired code stays defined on purpose: removing a public constant breaks callers
+    [Obsolete("PM0008 is no longer reported; a character that no bundled font has is reported as PM0035 (MissingGlyph).")]
     public const string UnencodableCharacter = "PM0008";
+#pragma warning restore S1133
 
     /// <summary>
     ///     The sources contain no content, so the document is a single blank page.
@@ -207,10 +212,13 @@ internal static class DiagnosticCodes
     public const string PdfAFinding = "PM0034";
 
     /// <summary>
-    ///     A symbol that the bundled fonts do not have was replaced by a look-alike (Warning), once for
-    ///     each distinct character; the message names the character and its replacement.
+    ///     A character that none of the bundled fonts has (neither the font of the style nor any font of the fallback chain)
+    ///     was replaced by a question mark (Warning; an Error in a strict project), once for each distinct character; the
+    ///     message names the character. Symbols that the fallback chain draws (check marks, arrows, mathematical symbols,
+    ///     emoji) are not reported. Before version 0.1.1 this code reported a symbol replaced by a look-alike, and a
+    ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
-    public const string SymbolSubstituted = "PM0035";
+    public const string MissingGlyph = "PM0035";
 
     /// <summary>
     ///     A Markdown span <c>[text]{.class}</c> names a class that the theme does not define under <c>styles.spans</c>

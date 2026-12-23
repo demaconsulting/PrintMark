@@ -1,11 +1,28 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
+using DemaConsulting.Fonts;
+using DemaConsulting.Fonts.Liberation;
+using DemaConsulting.Fonts.NotoEmoji;
+using DemaConsulting.Fonts.NotoMath;
+using DemaConsulting.Fonts.NotoSans;
+using DemaConsulting.Fonts.NotoSymbols;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Theming;
+using SourceFace = DemaConsulting.Fonts.FontFace;
 
 namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
-///     One face of a bundled font family (for example Liberation Sans bold italic), loaded and ready to measure text.
+///     A stretch of a text that is measured and drawn with one face: the primary face where it has the glyphs, and the
+///     face of the fallback chain that has the glyphs for the characters the primary face lacks.
+/// </summary>
+/// <param name="Face">The face of the run.</param>
+/// <param name="Text">The text of the run; every character has a glyph in <paramref name="Face"/>.</param>
+internal readonly record struct FaceRun(FontFace Face, string Text);
+
+/// <summary>
+///     One face of a font family (for example Liberation Sans bold italic), loaded and ready to measure text.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -15,12 +32,32 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         kerning, the pairs are PdfKit's own), so a measured width is exactly the width that is drawn.
 ///     </para>
 ///     <para>
+///         A face that the library hands out for a request is a <em>primary</em> face: text in it can hold characters
+///         that the face lacks. Such a character is drawn with another face of the fallback chain, so
+///         <see cref="Runs"/> splits a text into the stretches of one face each (with
+///         <see cref="GlyphFallback.SplitRuns"/>), and <see cref="Measure"/> and the renderer both go through those
+///         stretches. Everything that measures a text with a face therefore agrees with what is drawn, and the line
+///         breaker needs no knowledge of fallback: a word with a symbol in it is one word of one style whose width is
+///         the sum of its stretches.
+///     </para>
+///     <para>
 ///         Instances are immutable and safe for concurrent use; <see cref="FontLibrary"/> hands out one shared
 ///         instance per face.
 ///     </para>
 /// </remarks>
 internal sealed class FontFace
 {
+    /// <summary>
+    ///     The library that splits text for this face, or <see langword="null"/> for a face without fallback.
+    /// </summary>
+    private readonly FontLibrary? _library;
+
+    /// <summary>
+    ///     Which of the characters 0 to 255 the face has a glyph for, computed when first needed; a text of only these
+    ///     characters needs no splitting.
+    /// </summary>
+    private readonly Lazy<bool[]> _latin;
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="FontFace"/> class.
     /// </summary>
@@ -29,8 +66,13 @@ internal sealed class FontFace
     /// <param name="italic">Whether this is the italic face of the family.</param>
     /// <param name="font">The loaded font. Must not be null.</param>
     /// <param name="kerning">Whether the pair adjustments of the font are applied when measuring and drawing.</param>
+    /// <param name="source">The face of the font package that the font was loaded from; <see langword="null"/> for a face without fallback.</param>
+    /// <param name="library">
+    ///     The library that finds the faces for the characters this face lacks; <see langword="null"/> for a face without
+    ///     fallback (text in it is measured and drawn with this face alone).
+    /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> or <paramref name="font"/> is null.</exception>
-    public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font, bool kerning = false)
+    public FontFace(string family, bool bold, bool italic, PdfEmbeddedFont font, bool kerning = false, SourceFace? source = null, FontLibrary? library = null)
     {
         ArgumentNullException.ThrowIfNull(family);
         ArgumentNullException.ThrowIfNull(font);
@@ -40,6 +82,9 @@ internal sealed class FontFace
         Italic = italic;
         Font = font;
         Kerning = kerning;
+        Source = source;
+        _library = source is null ? null : library;
+        _latin = new Lazy<bool[]>(() => CoverLatin(font), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
@@ -48,6 +93,12 @@ internal sealed class FontFace
     ///     the same pairs.
     /// </summary>
     public bool Kerning { get; }
+
+    /// <summary>
+    ///     Gets the face of the font package that this face was loaded from, or <see langword="null"/> for a face that was
+    ///     made without one.
+    /// </summary>
+    public SourceFace? Source { get; }
 
     /// <summary>
     ///     Splits a text into the pieces that are measured and drawn on their own: each maximal stretch of characters
@@ -112,6 +163,30 @@ internal sealed class FontFace
     public PdfEmbeddedFont Font { get; }
 
     /// <summary>
+    ///     Splits a text into the stretches that are each measured and drawn with one face: this face where it has the
+    ///     glyphs, and the face of the fallback chain for the characters it lacks.
+    /// </summary>
+    /// <remarks>
+    ///     White space stays with this face where it has a glyph for it, so the width of a space never depends on the
+    ///     neighbor, and a combining mark or joiner stays with the character before it. A character that no stretch's
+    ///     face has a glyph for is left out (layout replaces such characters before it measures, see
+    ///     <see cref="MakeShowable"/>), so every character of a returned stretch can be drawn.
+    /// </remarks>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <returns>The stretches in order; empty for an empty text.</returns>
+    public IReadOnlyList<FaceRun> Runs(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        return _library is null || IsPlain(text) ? [new FaceRun(this, text)] : _library.Split(this, text);
+    }
+
+    /// <summary>
     ///     Measures the width of a text at a font size.
     /// </summary>
     /// <remarks>
@@ -119,20 +194,37 @@ internal sealed class FontFace
     ///     pairs of the font, so the adjustments between the letters of a word are included and those across spaces are
     ///     not. The width of a text is then still the sum of the widths of its words and spaces, which line breaking
     ///     relies on, and the renderer draws every piece with PdfKit's kerning too, so a measured width is the width
-    ///     that is drawn.
+    ///     that is drawn. A text with characters that another face draws is the sum of the widths of its stretches
+    ///     (see <see cref="Runs"/>).
     /// </remarks>
-    /// <param name="text">The text to measure; every character should be showable (see <see cref="CanShow"/>).</param>
+    /// <param name="text">The text to measure; layout has made it showable (see <see cref="MakeShowable"/>).</param>
     /// <param name="size">The font size in points.</param>
     /// <returns>The advance width in points; 0 for an empty text.</returns>
-    public double Measure(string text, double size)
+    public double Measure(string text, double size) => MeasureWith(text, size, Kerning);
+
+    /// <summary>
+    ///     Measures the width of a text at a font size without kerning, as the text of a picture is measured.
+    /// </summary>
+    /// <param name="text">The text to measure; layout has made it showable (see <see cref="MakeShowable"/>).</param>
+    /// <param name="size">The font size in points.</param>
+    /// <returns>The advance width in points; 0 for an empty text.</returns>
+    public double MeasureUnkerned(string text, double size) => MeasureWith(text, size, kerning: false);
+
+    /// <summary>
+    ///     Measures the width of a text at a font size, with or without kerning, as the sum of its stretches.
+    /// </summary>
+    /// <param name="text">The text to measure.</param>
+    /// <param name="size">The font size in points.</param>
+    /// <param name="kerning">Whether the pair adjustments of the fonts are applied.</param>
+    /// <returns>The advance width in points; 0 for an empty text.</returns>
+    private double MeasureWith(string text, double size, bool kerning)
     {
-        // Without kerning, or without a space, the text is one piece that PdfKit measures as it is
-        if (!Kerning || !text.Contains(' ', StringComparison.Ordinal))
+        if (_library is null || IsPlain(text))
         {
-            return Font.MeasureWidth(text, size, Kerning);
+            return MeasureOwn(text, size, kerning);
         }
 
-        return Pieces(text).Sum(piece => Font.MeasureWidth(piece, size, kerning: true));
+        return Runs(text).Sum(run => run.Face.MeasureOwn(run.Text, size, kerning));
     }
 
     /// <summary>
@@ -159,27 +251,166 @@ internal sealed class FontFace
         ((lineHeight - (Ascent(size) + Descent(size))) / 2) + Ascent(size);
 
     /// <summary>
-    ///     Determines whether the face has a glyph for a character.
+    ///     Determines whether this face itself has a glyph for a character (without the fallback chain).
     /// </summary>
     /// <param name="codePoint">The Unicode scalar value of the character.</param>
     /// <returns><see langword="true"/> when the face can show the character; <see langword="false"/> otherwise.</returns>
     public bool CanShow(int codePoint) => Font.TryGetGlyphId(codePoint, out var glyph) && glyph != 0;
+
+    /// <summary>
+    ///     Makes a text safe to measure and draw: a character that neither this face nor any face of the fallback chain
+    ///     has a glyph for is replaced by a question mark.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A character that no face can show would be drawn as an empty box and make the PDF file inaccessible. White
+    ///         space that line breaking folds into spaces is left alone, because it is never drawn. A zero-width character
+    ///         or selector that has nothing to show is dropped without a report, and so is a combining mark or
+    ///         selector that follows a character that was replaced (it belongs to that character). A non-breaking space
+    ///         that no face maps becomes an ordinary space.
+    ///     </para>
+    ///     <para>
+    ///         Text that every character of is in this face is returned unchanged (the same string instance).
+    ///     </para>
+    /// </remarks>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <param name="missing">
+    ///     Optional collection that receives the Unicode scalar value of every character that no face has a glyph for,
+    ///     once per occurrence; pass <see langword="null"/> when the caller does not need them.
+    /// </param>
+    /// <returns>The text that can be drawn.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    public string MakeShowable(string text, ICollection<int>? missing = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (IsPlain(text))
+        {
+            return text;
+        }
+
+        return _library is null ? ShowableAlone(text, missing) : FontLibrary.MakeShowable(this, text, missing);
+    }
+
+    /// <summary>
+    ///     Finds the characters of a text that no face has a glyph for.
+    /// </summary>
+    /// <param name="text">The text. Must not be null.</param>
+    /// <returns>The Unicode scalar values of the characters that no face can show, in order of appearance.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    public IReadOnlyList<int> FindMissing(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var missing = new List<int>();
+        if (!IsPlain(text))
+        {
+            _ = MakeShowable(text, missing);
+        }
+
+        return missing;
+    }
+
+    /// <summary>
+    ///     Measures a text with this face alone.
+    /// </summary>
+    /// <param name="text">The text; every character has a glyph in this face.</param>
+    /// <param name="size">The font size in points.</param>
+    /// <param name="kerning">Whether the pair adjustments of the font are applied.</param>
+    /// <returns>The advance width in points.</returns>
+    private double MeasureOwn(string text, double size, bool kerning)
+    {
+        // Without kerning, or without a space, the text is one piece that PdfKit measures as it is
+        if (!kerning || !text.Contains(' ', StringComparison.Ordinal))
+        {
+            return Font.MeasureWidth(text, size, kerning);
+        }
+
+        return Pieces(text).Sum(piece => Font.MeasureWidth(piece, size, kerning: true));
+    }
+
+    /// <summary>
+    ///     Determines whether every character of a text is one of the characters 0 to 255 that this face has a glyph for,
+    ///     so that the text is one stretch of this face.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> when the text needs no splitting.</returns>
+    private bool IsPlain(string text)
+    {
+        var latin = _latin.Value;
+        foreach (var character in text)
+        {
+            if (character >= latin.Length || !latin[character])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Replaces the characters that this face lacks by a question mark, for a face without fallback.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="missing">Receives the characters that were replaced, or is <see langword="null"/>.</param>
+    /// <returns>The text with every character that the face cannot show replaced.</returns>
+    private string ShowableAlone(string text, ICollection<int>? missing)
+    {
+        var result = new StringBuilder(text.Length);
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (FontLibrary.IsBreakingWhitespace(rune) || CanShow(rune.Value))
+            {
+                result.Append(rune);
+            }
+            else if (GlyphFallback.NeedsGlyph(rune.Value))
+            {
+                result.Append('?');
+                missing?.Add(rune.Value);
+            }
+        }
+
+        return result.ToString();
+    }
+
+    /// <summary>
+    ///     Finds which of the characters 0 to 255 a font has a glyph for.
+    /// </summary>
+    /// <param name="font">The font.</param>
+    /// <returns>For each character, whether the font maps it to a glyph.</returns>
+    private static bool[] CoverLatin(PdfEmbeddedFont font)
+    {
+        var covered = new bool[256];
+        for (var i = 0; i < covered.Length; i++)
+        {
+            covered[i] = font.TryGetGlyphId(i, out var glyph) && glyph != 0;
+        }
+
+        return covered;
+    }
 }
 
 /// <summary>
-///     The fonts PrintMark bundles: loads them from the assembly, hands out the face for a family and style, and makes
-///     text safe to draw with a face.
+///     The fonts PrintMark draws with: the faces of the font packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans
+///     Symbols and Symbols 2, and Noto Emoji) and the custom faces of the theme, loaded for the PDF writer. It hands out
+///     the face for a family and style, finds the face for each character a face lacks, and makes text safe to draw
+///     with a face.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         The library exists so that the output never depends on fonts installed on the machine that compiles it and so
 ///         that nothing but this class knows where the font files live. Faces load on first use and are then shared, so
-///         a document pays only for the faces it uses and repeated requests give the same instance.
+///         a document pays only for the faces it uses and repeated requests give the same instance. A family is found
+///         by a <see cref="FontResolver"/> over the standard fallback chain, with the custom faces of the theme as
+///         additional faces (they win over a bundled family of the same name), common names such as Arial mapped to the
+///         bundled families, and no system fonts. The chain also supplies each character that the chosen face lacks, so
+///         check marks, arrows, mathematical symbols, and emoji are drawn instead of left out.
 ///     </para>
 ///     <para>
-///         Characters that a face cannot show would be drawn as an empty box and make the PDF file inaccessible, so
-///         <see cref="Substitute"/> replaces them with a question mark before the text is measured or drawn, and reports
-///         what it replaced so that the caller can warn the author.
+///         A character that no face of the chain has would be drawn as an empty box and make the PDF file inaccessible,
+///         so <see cref="FontFace.MakeShowable"/> replaces it with a question mark before the text is measured or drawn,
+///         and reports what it replaced so that the caller can warn the author.
 ///     </para>
 ///     <para>
 ///         Thread safety: all members are safe for concurrent use. <see cref="Default"/> is a process-wide instance;
@@ -189,19 +420,43 @@ internal sealed class FontFace
 internal sealed class FontLibrary
 {
     /// <summary>
-    ///     The bundled family names, in the order sans-serif, serif, fixed-pitch.
+    ///     The standard fallback chain: Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and
+    ///     Noto Emoji, in the fixed order that the font package defines.
     /// </summary>
-    private static readonly string[] Families = [BuiltInTheme.SansFamily, BuiltInTheme.SerifFamily, BuiltInTheme.MonoFamily];
+    private static readonly FontFallbackChain StandardChain = FontFallbackChain.CreateStandard(
+        LiberationFonts.Collection,
+        NotoSansFonts.Collection,
+        NotoMathFonts.Collection,
+        NotoSymbolsFonts.Collection,
+        NotoEmojiFonts.Collection);
 
     /// <summary>
-    ///     The lazily loaded faces by canonical family name, bold, and italic; fixed after construction.
+    ///     The resolver of a library without custom faces; it is shared because its requests are cached and it is
+    ///     thread safe.
     /// </summary>
-    private readonly Dictionary<(string Family, bool Bold, bool Italic), Lazy<FontFace>> _faces = [];
+    private static readonly FontResolver BundledResolver = CreateResolver([]);
 
     /// <summary>
-    ///     The custom faces already wrapped, by family, bold, and italic.
+    ///     The PDF fonts of the faces of the font packages, shared by every library so that a face is parsed once per
+    ///     process.
     /// </summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Family, bool Bold, bool Italic), FontFace> _custom = new();
+    private static readonly ConcurrentDictionary<SourceFace, Lazy<PdfEmbeddedFont>> SharedFonts = new();
+
+    /// <summary>
+    ///     The names of the bundled families as a read-only view, so that no caller can change the shared array.
+    /// </summary>
+    private static readonly IReadOnlyList<string> BundledFamilyView = Array.AsReadOnly(
+        StandardChain.Faces.Select(face => face.Family).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+
+    /// <summary>
+    ///     The primary faces already wrapped, by font face, requested family, bold, and italic.
+    /// </summary>
+    private readonly ConcurrentDictionary<(SourceFace Face, string Family, bool Bold, bool Italic), FontFace> _primary = new();
+
+    /// <summary>
+    ///     The faces that draw the characters another face lacks, already wrapped, by font face.
+    /// </summary>
+    private readonly ConcurrentDictionary<SourceFace, FontFace> _fallback = new();
 
     /// <summary>
     ///     The custom fonts of the theme.
@@ -209,13 +464,18 @@ internal sealed class FontLibrary
     private readonly CustomFonts _customFonts;
 
     /// <summary>
+    ///     The resolver of the families.
+    /// </summary>
+    private readonly FontResolver _resolver;
+
+    /// <summary>
     ///     Whether the faces of this library apply kerning.
     /// </summary>
     private readonly bool _kerning;
 
     /// <summary>
-    ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all bundled faces registered but none
-    ///     loaded yet.
+    ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all faces registered but none loaded
+    ///     yet.
     /// </summary>
     /// <param name="kerning">Whether the faces apply the kerning pairs of the font when measuring and drawing.</param>
     /// <param name="custom">The custom font families of the theme, or <see langword="null"/> for none.</param>
@@ -223,74 +483,8 @@ internal sealed class FontLibrary
     {
         _kerning = kerning;
         _customFonts = custom ?? CustomFonts.None;
-
-        // Register one lazy loader per face so that loading is thread safe and happens at most once
-        foreach (var family in Families)
-        {
-            foreach (var bold in new[] { false, true })
-            {
-                foreach (var italic in new[] { false, true })
-                {
-                    var key = (family, bold, italic);
-                    _faces[key] = new Lazy<FontFace>(
-                        () => Load(family, bold, italic, kerning),
-                        LazyThreadSafetyMode.ExecutionAndPublication);
-                }
-            }
-        }
+        _resolver = _customFonts.Faces.Count == 0 ? BundledResolver : CreateResolver(_customFonts.Faces);
     }
-
-    /// <summary>
-    ///     The substitutes for common symbols that the bundled fonts do not have, such as the check and cross marks that
-    ///     tools write in status reports.
-    /// </summary>
-    /// <remarks>
-    ///     A symbol is only replaced by a look-alike when the face in use can show the look-alike; otherwise it becomes a
-    ///     question mark like any other character that no font has.
-    /// </remarks>
-    private static readonly Dictionary<int, string> SymbolSubstitutions = new()
-    {
-        // Check marks and ticked boxes: the square root sign
-        [0x2713] = "\u221A",
-        [0x2714] = "\u221A",
-        [0x2705] = "\u221A",
-        [0x2611] = "\u221A",
-
-        // Crosses and crossed boxes: the multiplication sign
-        [0x2717] = "\u00D7",
-        [0x2718] = "\u00D7",
-        [0x274C] = "\u00D7",
-        [0x274E] = "\u00D7",
-        [0x2612] = "\u00D7",
-
-        // Warning and information signs
-        [0x26A0] = "!",
-        [0x2757] = "!",
-        [0x2139] = "i",
-        [0x2753] = "?",
-        [0x2754] = "?"
-    };
-
-    /// <summary>
-    ///     The zero-width characters that only control where a line may break: the zero-width space, the word joiner, and
-    ///     the zero-width no-break space. Without a glyph in the face they are dropped without a report, because they
-    ///     have nothing to show and are not unsupported characters.
-    /// </summary>
-    private static readonly HashSet<int> BreakOnlyCharacters = [0x200B, 0x2060, 0xFEFF];
-
-    /// <summary>
-    ///     The invisible characters that belong to the character before them: the emoji and text presentation selectors
-    ///     and the zero-width joiners. They are dropped without a report when the character before them was itself
-    ///     replaced (and reported), whether or not the face has a glyph of its own for them, because a selector or joiner
-    ///     that stays behind a question mark or a look-alike means nothing and could draw a visible glyph of the face. They
-    ///     are unsupported characters like any other when the face cannot show them and no replaced character comes before.
-    /// </summary>
-    private static readonly HashSet<int> SequenceCharacters = [0xFE0E, 0xFE0F, 0x200C, 0x200D];
-
-    /// <summary>
-    ///     The bundled family names as a read-only view, so that no caller can change the shared array.
-    /// </summary>
-    private static readonly IReadOnlyList<string> BundledFamilyView = Array.AsReadOnly(Families);
 
     /// <summary>
     ///     Gets the process-wide library, which keeps the loaded faces for the life of the process.
@@ -298,7 +492,7 @@ internal sealed class FontLibrary
     public static FontLibrary Default { get; } = new();
 
     /// <summary>
-    ///     Gets the names of the bundled families.
+    ///     Gets the names of the bundled families (the families of the standard fallback chain).
     /// </summary>
     public static IReadOnlyList<string> BundledFamilies => BundledFamilyView;
 
@@ -318,158 +512,240 @@ internal sealed class FontLibrary
     ///     Gets the face of a family in a weight and slant.
     /// </summary>
     /// <param name="family">
-    ///     The family name (<c>Liberation Sans</c>, <c>Liberation Serif</c>, or <c>Liberation Mono</c>); the comparison
-    ///     ignores case.
+    ///     The family name: a bundled family (Liberation Sans, Serif, or Mono, Noto Sans, and so on), a custom family of
+    ///     the theme, or a common name for a bundled family such as <c>Arial</c>; the comparison ignores case.
     /// </param>
     /// <param name="bold"><see langword="true"/> for the bold face.</param>
     /// <param name="italic"><see langword="true"/> for the italic face.</param>
     /// <returns>The shared face; the same instance for the same arguments. A family of the theme that could not be loaded gives the bundled sans-serif face of the same weight and slant.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="family"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="family"/> is neither a bundled family, a custom family, nor a family whose fonts failed to load.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when a font file is missing from the assembly (a packaging defect).</exception>
     public FontFace Resolve(string family, bool bold, bool italic)
     {
         ArgumentNullException.ThrowIfNull(family);
 
-        // A custom family of the theme wins over a bundled family of the same name
-        if (_customFonts.Get(family, bold, italic, out var customName, out _) is { } customFont)
-        {
-            // The slant and weight that were asked for are kept in the key, so one font used for two requests is wrapped twice
-            return _custom.GetOrAdd((customName, bold, italic), key => new FontFace(key.Family, key.Bold, key.Italic, customFont, _kerning));
-        }
-
-
-        // Match the family ignoring case so a theme author's capitalization cannot cause a failure
-        var canonical = Array.Find(Families, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase));
-
         // A family of the theme whose fonts could not be used (already reported when they were loaded) is drawn with
         // the bundled sans-serif face, so that one bad font file does not stop the document
-        if (canonical is null && _customFonts.IsUnusable(family))
-        {
-            canonical = BuiltInTheme.SansFamily;
-        }
-
-        if (canonical is null)
+        var request = _customFonts.IsUnusable(family) ? BuiltInTheme.SansFamily : family;
+        var resolved = _resolver.Resolve(Quote(request), bold, italic, out var failure);
+        if (failure is not null)
         {
             throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
         }
 
-        return _faces[(canonical, bold, italic)].Value;
+        return Wrap(resolved, bold, italic);
     }
 
     /// <summary>
-    ///     Replaces the characters that a face cannot show by a question mark.
+    ///     Gets the face for a CSS <c>font-family</c> list in a weight and slant, as the text of a picture asks for it.
     /// </summary>
-    /// <remarks>
-    ///     White space that line breaking folds into spaces is left alone, because it is never drawn. Text that the face
-    ///     can show completely is returned unchanged (the same string instance).
-    /// </remarks>
-    /// <param name="face">The face the text will be measured and drawn with. Must not be null.</param>
-    /// <param name="text">The text to make showable. Must not be null.</param>
-    /// <param name="replaced">
-    ///     Optional collection that receives the Unicode scalar value of every character that was replaced by a question
-    ///     mark, once per occurrence; pass <see langword="null"/> when the caller does not need them.
-    /// </param>
-    /// <param name="substituted">
-    ///     Optional collection that receives every symbol that was replaced by a look-alike from the substitution table
-    ///     (see <see cref="SymbolSubstitutions"/>), once per occurrence, with the text that replaced it; pass
-    ///     <see langword="null"/> when the caller does not need them. Characters that only control breaking, and the
-    ///     selectors and joiners of a symbol that was replaced, are dropped and not reported.
-    /// </param>
+    /// <param name="familyList">The list as written, for example <c>"Segoe UI", Arial, sans-serif</c>; may be empty.</param>
+    /// <param name="bold"><see langword="true"/> for the bold face.</param>
+    /// <param name="italic"><see langword="true"/> for the italic face.</param>
     /// <returns>
-    ///     The text with every character that the face cannot show replaced by its look-alike from the table when the
-    ///     face can show that, and by <c>?</c> otherwise.
+    ///     The face of the first family of the list that is found (a custom family of the theme, a bundled family, or a
+    ///     common name mapped to one), or the bundled sans-serif face when none is.
     /// </returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="face"/> or <paramref name="text"/> is null.</exception>
-    public static string Substitute(
-        FontFace face,
-        string text,
-        ICollection<int>? replaced = null,
-        ICollection<(int CodePoint, string Replacement)>? substituted = null)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="familyList"/> is null.</exception>
+    public FontFace ResolveList(string familyList, bool bold, bool italic)
     {
-        ArgumentNullException.ThrowIfNull(face);
-        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(familyList);
 
-        // Copy-on-write: build a new string only when the first unshowable character is found
-        StringBuilder? result = null;
-        var index = 0;
-        var afterReplaced = false;
-        foreach (var rune in text.EnumerateRunes())
+        return Wrap(_resolver.Resolve(familyList, bold, italic, out _), bold, italic);
+    }
+
+    /// <summary>
+    ///     Splits a text into the stretches that a primary face and the fallback chain draw: used by
+    ///     <see cref="FontFace.Runs"/>.
+    /// </summary>
+    /// <param name="primary">The primary face. Must have a source face.</param>
+    /// <param name="text">The text.</param>
+    /// <returns>The stretches in order; every character of a stretch has a glyph in its face.</returns>
+    internal IReadOnlyList<FaceRun> Split(FontFace primary, string text)
+    {
+        var result = new List<FaceRun>();
+        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
         {
-            if (SequenceCharacters.Contains(rune.Value) && afterReplaced)
+            var face = run.Face.Equals(primary.Source) ? primary : FallbackFace(run.Face);
+            var piece = KeepMapped(face, text.Substring(run.Start, run.Length));
+            if (piece.Length == 0)
             {
-                // A selector or joiner of a symbol that was replaced (and reported) goes with that symbol, even when the
-                // face has a glyph of its own for the selector (a custom font may)
-                result ??= new StringBuilder(text, 0, index, text.Length);
+                continue;
             }
-            else if (IsBreakingWhitespace(rune) || face.CanShow(rune.Value))
+
+            // Neighbors of one face are one stretch, so that the face is set once and kerning reaches across the join
+            if (result.Count > 0 && ReferenceEquals(result[^1].Face, face))
             {
-                result?.Append(rune);
-                afterReplaced = false;
-            }
-            else if (BreakOnlyCharacters.Contains(rune.Value))
-            {
-                // A character that only controls breaking has nothing to show and is not an unsupported character
-                result ??= new StringBuilder(text, 0, index, text.Length);
+                result[^1] = new FaceRun(face, result[^1].Text + piece);
             }
             else
             {
-                result ??= new StringBuilder(text, 0, index, text.Length);
-                if (SymbolSubstitutions.TryGetValue(rune.Value, out var alternative) && alternative.Length > 0 && CanShowAll(face, alternative))
+                result.Add(new FaceRun(face, piece));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Replaces the characters that no face of the chain has a glyph for by a question mark; see
+    ///     <see cref="FontFace.MakeShowable"/>.
+    /// </summary>
+    /// <param name="primary">The primary face. Must have a source face.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="missing">Receives the characters that were replaced, or is <see langword="null"/>.</param>
+    /// <returns>The text that can be drawn.</returns>
+    internal static string MakeShowable(FontFace primary, string text, ICollection<int>? missing)
+    {
+        var result = new StringBuilder(text.Length);
+        foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
+        {
+            var face = run.Face;
+            var afterMissing = false;
+            foreach (var rune in text.Substring(run.Start, run.Length).EnumerateRunes())
+            {
+                var codePoint = rune.Value;
+
+                // A mark, joiner, or selector of a character that was replaced goes with that character, even when the
+                // face has a glyph of its own for it
+                if (afterMissing && IsJoined(codePoint))
                 {
-                    // A known symbol with a look-alike the face has: use it and report it
-                    result.Append(alternative);
-                    substituted?.Add((rune.Value, alternative));
+                    continue;
+                }
+
+                if (IsBreakingWhitespace(rune) || face.Covers(codePoint))
+                {
+                    // White space that layout folds into spaces is never drawn, so it needs no glyph of its own
+                    result.Append(rune);
+                    afterMissing = false;
+                }
+                else if (!GlyphFallback.NeedsGlyph(codePoint))
+                {
+                    // Nothing to show: an invisible character is dropped, and white space that no face maps (a
+                    // non-breaking space) becomes an ordinary space
+                    if (Rune.IsWhiteSpace(rune))
+                    {
+                        result.Append(' ');
+                    }
+                }
+                else if (IsJoined(codePoint))
+                {
+                    // A visible mark that the face of its character lacks cannot be drawn
+                    missing?.Add(codePoint);
                 }
                 else
                 {
                     result.Append('?');
-                    replaced?.Add(rune.Value);
+                    missing?.Add(codePoint);
+                    afterMissing = true;
                 }
-
-                afterReplaced = true;
             }
-
-            index += rune.Utf16SequenceLength;
         }
 
-        return result?.ToString() ?? text;
+        var shown = result.ToString();
+        return string.Equals(shown, text, StringComparison.Ordinal) ? text : shown;
     }
 
     /// <summary>
-    ///     Determines whether a face can show every character of a text.
+    ///     Determines whether a character is visually part of the character before it: a combining mark, an emoji
+    ///     modifier, a joiner, or a selector.
     /// </summary>
-    /// <param name="face">The face.</param>
-    /// <param name="text">The text; may be empty.</param>
-    /// <returns><see langword="true"/> when every character of the text has a glyph in the face.</returns>
-    private static bool CanShowAll(FontFace face, string text) => text.EnumerateRunes().All(rune => face.CanShow(rune.Value));
+    /// <param name="codePoint">The Unicode scalar value.</param>
+    /// <returns><see langword="true"/> for a character that stays with the one before it.</returns>
+    private static bool IsJoined(int codePoint)
+    {
+        if (GlyphFallback.IsIgnorable(codePoint) || codePoint is >= 0x1F3FB and <= 0x1F3FF)
+        {
+            return true;
+        }
+
+        return CharUnicodeInfo.GetUnicodeCategory(codePoint) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.SpacingCombiningMark;
+    }
 
     /// <summary>
-    ///     Loads one bundled face from the assembly.
+    ///     Creates the resolver of a library.
     /// </summary>
-    /// <param name="family">The canonical family name.</param>
-    /// <param name="bold">Whether to load the bold face.</param>
-    /// <param name="italic">Whether to load the italic face.</param>
-    /// <param name="kerning">Whether the face applies kerning.</param>
-    /// <returns>The loaded face.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the font file is not embedded in the assembly.</exception>
-    private static FontFace Load(string family, bool bold, bool italic, bool kerning)
-    {
-        // The resource names follow the file names of the bundled fonts: LiberationSans-BoldItalic.ttf and so on
-        var style = (bold, italic) switch
+    /// <param name="additional">The custom faces of the theme, which win over a bundled family of the same name.</param>
+    /// <returns>The resolver, over the standard chain, with common names mapped to the bundled families and no system fonts.</returns>
+    private static FontResolver CreateResolver(IReadOnlyList<SourceFace> additional) =>
+        new(StandardChain, new FontResolverOptions
         {
-            (false, false) => "Regular",
-            (true, false) => "Bold",
-            (false, true) => "Italic",
-            _ => "BoldItalic"
-        };
-        var name = $"DemaConsulting.PrintMark.Fonts.{family.Replace(" ", string.Empty, StringComparison.Ordinal)}-{style}.ttf";
+            AdditionalFaces = additional,
+            MapCommonAliasesToBundled = true,
+            UseSystemFonts = false
+        });
 
-        using var stream = typeof(FontLibrary).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidOperationException($"The bundled font '{name}' is missing from the assembly.");
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
+    /// <summary>
+    ///     Writes a family name as a one-family CSS list, quoted when it holds a character that the list syntax uses.
+    /// </summary>
+    /// <param name="family">The family name.</param>
+    /// <returns>The list text.</returns>
+    private static string Quote(string family) =>
+        family.AsSpan().IndexOfAny(",\"'\\") < 0 ? family : $"\"{family.Replace("\\", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
 
-        return new FontFace(family, bold, italic, PdfEmbeddedFont.Load(buffer.ToArray()), kerning);
+    /// <summary>
+    ///     Removes the characters from a stretch that its face has no glyph for, so that nothing is drawn as an empty
+    ///     box.
+    /// </summary>
+    /// <param name="face">The face of the stretch.</param>
+    /// <param name="piece">The text of the stretch.</param>
+    /// <returns>The text; the same instance when every character has a glyph.</returns>
+    private static string KeepMapped(FontFace face, string piece)
+    {
+        if (piece.EnumerateRunes().All(rune => face.CanShow(rune.Value)))
+        {
+            return piece;
+        }
+
+        var kept = new StringBuilder(piece.Length);
+        foreach (var rune in piece.EnumerateRunes().Where(rune => face.CanShow(rune.Value)))
+        {
+            kept.Append(rune);
+        }
+
+        return kept.ToString();
+    }
+
+    /// <summary>
+    ///     Wraps the face that a request resolved to, once for each request of the same family, weight, and slant.
+    /// </summary>
+    /// <param name="resolved">The resolved font.</param>
+    /// <param name="bold">The weight that was asked for.</param>
+    /// <param name="italic">The slant that was asked for.</param>
+    /// <returns>The shared primary face.</returns>
+    private FontFace Wrap(ResolvedFont resolved, bool bold, bool italic) =>
+        // The weight and slant that were asked for are kept in the key, so one font used for two requests is wrapped twice
+        _primary.GetOrAdd(
+            (resolved.Face, resolved.Family, bold, italic),
+            key => new FontFace(key.Family, key.Bold, key.Italic, PdfFontOf(key.Face), _kerning, key.Face, this));
+
+    /// <summary>
+    ///     Gets the face that draws the characters of a primary face that it lacks.
+    /// </summary>
+    /// <param name="source">The face of the chain that has the glyphs.</param>
+    /// <returns>The shared face; it has no fallback of its own.</returns>
+    private FontFace FallbackFace(SourceFace source) =>
+        _fallback.GetOrAdd(source, face => new FontFace(face.Family, face.IsBold, face.IsItalic, PdfFontOf(face), _kerning));
+
+    /// <summary>
+    ///     Gets the PDF font of a face, loading it on first use: one font for each distinct face, so that a face is
+    ///     embedded once in a document however many styles and sizes use it.
+    /// </summary>
+    /// <param name="face">The face.</param>
+    /// <returns>The PDF font.</returns>
+    private PdfEmbeddedFont PdfFontOf(SourceFace face)
+    {
+        if (_customFonts.TryGetFont(face, out var custom))
+        {
+            return custom;
+        }
+
+        return SharedFonts.GetOrAdd(face, source => new Lazy<PdfEmbeddedFont>(
+            () =>
+            {
+                using var stream = source.Open();
+                return PdfEmbeddedFont.Load(stream, source.FaceIndex);
+            },
+            LazyThreadSafetyMode.ExecutionAndPublication)).Value;
     }
 }
