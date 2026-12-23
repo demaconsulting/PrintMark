@@ -441,3 +441,13 @@ first of its block or on a style that did not ask for it, and a restated default
   company shows the name, a comma, and the role and a row with the company, a signer with neither shows only the name,
   the row with only a group that is left out is not there, the line token in a group is a line for each signer, and
   nothing is reported.
+- `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
+  (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
+  three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group
+  as continued, keeps the groups of the whole for the column widths, and lays out as "Approvers (continued)", the column
+  header, and the two names; a cut at the start keeps every group and marks none; a cut after the last row leaves
+  nothing.
+- `BlockLayouter_BuildSignatoryLayout_PageHeightSmallerThanABlock_ReportsTheBlockAndKeepsItsRows`
+  (`PrintMark-BlockLayouter-SignatoryOversizedBlock`): with a page height of 40 points two stacked signers are reported
+  once each, with their names, as text overflow warnings and all their rows are laid out, while a page height of 600
+  points reports nothing.

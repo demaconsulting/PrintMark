@@ -120,7 +120,7 @@ public class LayoutSubsystemContentTests
 
     /// <summary>
     ///     Proves that a signatory part with many signers rolls over to further pages, each of which carries the group
-    ///     heading again as page decoration while every signer is content exactly once.
+    ///     heading again as page decoration, marked as continued, while every signer is content exactly once.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading()
@@ -138,6 +138,6 @@ public class LayoutSubsystemContentTests
         var content = layout.Pages.SelectMany(ContentOf).Select(text => text.Text).ToList();
         Assert.Equal(40, content.Count(text => text.StartsWith("Pat ", StringComparison.Ordinal)));
         var later = layout.Pages.Skip(1).Where(page => ContentOf(page).Any(text => text.Text.StartsWith("Pat ", StringComparison.Ordinal)));
-        Assert.All(later, page => Assert.Contains(page.Items.OfType<PlacedText>(), text => text.Role == ItemRole.Decoration && text.Text == "Approvers"));
+        Assert.All(later, page => Assert.Contains(page.Items.OfType<PlacedText>(), text => text.Role == ItemRole.Decoration && text.Text == "Approvers (continued)"));
     }
 }

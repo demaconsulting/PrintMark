@@ -40,7 +40,42 @@ internal sealed record SignatoryRequest(
     ///     Gets the row templates of the stacked layout on the surface, or <see langword="null"/> for the rows of the theme.
     /// </summary>
     public IReadOnlyList<string>? Rows { get; init; }
+
+    /// <summary>
+    ///     Gets the identifiers of the groups whose heading (and the heading that repeats on a following page) carries the
+    ///     continued marker, because an earlier page already showed signers of the group; <see langword="null"/> for none.
+    /// </summary>
+    public IReadOnlySet<string>? ContinuedGroups { get; init; }
+
+    /// <summary>
+    ///     Gets the groups that the widths of the columns are measured over, so that the blocks of a continuation page have
+    ///     the same column proportions as the first page; <see langword="null"/> to measure the groups that are drawn.
+    /// </summary>
+    public IReadOnlyList<SignerGroup>? MeasureGroups { get; init; }
+
+    /// <summary>
+    ///     Gets the height in points of the pages that the rows will be placed on, or <see langword="null"/> when the surface
+    ///     does not report: a block that cannot fit such a page even when it is alone on it is reported
+    ///     (<see cref="DiagnosticCodes.TextOverflow"/>).
+    /// </summary>
+    public double? PageHeight { get; init; }
 }
+
+/// <summary>
+///     Where the rows of one group of a signatory layout are: the first row of the group (its heading) and the first row of
+///     each of its signers, so that a cut between two rows can be turned into the signers that remain.
+/// </summary>
+/// <param name="Group">The group, with all its signers.</param>
+/// <param name="FirstRow">The index of the first row of the group (the first row of its heading).</param>
+/// <param name="SignerRows">The index of the first row of each signer of the group, in order.</param>
+internal sealed record SignatoryGroupSpan(SignerGroup Group, int FirstRow, IReadOnlyList<int> SignerRows);
+
+/// <summary>
+///     The rows of a signatory layout and where its groups and signers are in them.
+/// </summary>
+/// <param name="Rows">The rows in order.</param>
+/// <param name="Spans">One span for each group that is drawn, in order.</param>
+internal sealed record SignatoryRowSet(IReadOnlyList<FlowRow> Rows, IReadOnlyList<SignatoryGroupSpan> Spans);
 
 /// <summary>
 ///     Layout of the signatory blocks: groups of signers as tables with a line to sign on and a line to date, with the
@@ -78,13 +113,32 @@ internal sealed partial class BlockLayouter
     /// <param name="request">What to draw.</param>
     /// <param name="gapBefore">The space above the first row in points.</param>
     /// <returns>The rows.</returns>
-    public IReadOnlyList<FlowRow> BuildSignatoryRows(SignatoryRequest request, double gapBefore)
+    public IReadOnlyList<FlowRow> BuildSignatoryRows(SignatoryRequest request, double gapBefore) =>
+        BuildSignatoryLayout(request, gapBefore).Rows;
+
+    /// <summary>
+    ///     Builds the rows of signatory blocks and records where each group and each signer starts, so that a caller that
+    ///     can show only some of the rows (a layer with a box of a fixed height) knows which signers are left.
+    /// </summary>
+    /// <remarks>
+    ///     A group heading, a column header, and the first signer of a table stay together, and the rows of one stacked
+    ///     signer stay together, so a cut between two rows never splits a signer. A heading that continues on another page
+    ///     (a group in <see cref="SignatoryRequest.ContinuedGroups"/>, and the heading that a following page repeats as an
+    ///     artifact) ends with the continued marker of the theme. A block that cannot fit on a page of
+    ///     <see cref="SignatoryRequest.PageHeight"/> even when it is alone on it is reported once, and still laid out.
+    /// </remarks>
+    /// <param name="request">What to draw. Must not be null.</param>
+    /// <param name="gapBefore">The space above the first row in points.</param>
+    /// <returns>The rows and the position of every group and signer in them.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> is null.</exception>
+    public SignatoryRowSet BuildSignatoryLayout(SignatoryRequest request, double gapBefore)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         var style = _theme.Signatories;
         var table = _theme.EffectiveTable;
         var rows = new List<FlowRow>();
+        var spans = new List<SignatoryGroupSpan>();
         var pending = gapBefore;
         var headingStyle = FindBlockStyle(style.GroupHeadingStyle);
         var emptyStyle = FindBlockStyle(style.EmptyStyle);
@@ -103,7 +157,7 @@ internal sealed partial class BlockLayouter
         var columns = request.Columns;
         var stacked = (request.Layout ?? style.Layout) == SignatoryLayout.Stacked;
         var squeezed = false;
-        var columnX = stacked ? new double[] { 0, request.Width } : ColumnPositions(visible, columns, table, request.Width, out squeezed);
+        var columnX = stacked ? new double[] { 0, request.Width } : ColumnPositions(request.MeasureGroups ?? visible, columns, table, request.Width, out squeezed);
         if (squeezed)
         {
             _diagnostics.Add(new Diagnostic(
@@ -117,10 +171,22 @@ internal sealed partial class BlockLayouter
         foreach (var group in visible)
         {
             var definition = group.Definition;
-            var flow = stacked ? null : new TableFlow();
+            var flow = new TableFlow();
+            var firstRow = rows.Count;
+            var signerRows = new List<int>();
+            spans.Add(new SignatoryGroupSpan(group, firstRow, signerRows));
+
+            // The heading of a group that an earlier page started ends with the marker; the heading that a later page
+            // repeats always does
+            var marker = style.ContinuedMarker;
+            var continuedText = marker.Length == 0 ? definition.Heading : definition.Heading + " " + marker;
+            var alreadyContinued = request.ContinuedGroups?.Contains(definition.Id) == true;
             var headingNode = new StructureNode(StructureKind.Paragraph, null);
-            var heading = TextRows(definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
+            var heading = TextRows(alreadyContinued ? continuedText : definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
             rows.AddRange(heading);
+            var repeatHeading = alreadyContinued || marker.Length == 0
+                ? heading
+                : TextRows(continuedText, headingStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, 0, true, flow);
 
             if (group.Signers.Count == 0)
             {
@@ -133,11 +199,17 @@ internal sealed partial class BlockLayouter
 
             if (stacked)
             {
+                // The rows of a signer share the flow of the group, so that a page that continues the group repeats its heading
                 var rowStyle = FindBlockStyle(style.RowStyle);
                 var templates = request.Rows ?? style.Rows;
+                flow.RepeatHeader = style.RepeatHeadings
+                    ? repeatHeading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }).ToList()
+                    : [];
                 for (var i = 0; i < group.Signers.Count; i++)
                 {
-                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? headingStyle.SpaceAfter : style.SignerGap));
+                    signerRows.Add(rows.Count);
+                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? headingStyle.SpaceAfter : style.SignerGap)
+                        .Select(row => row with { Table = flow }));
                 }
 
                 pending = rowStyle.SpaceAfter;
@@ -149,25 +221,26 @@ internal sealed partial class BlockLayouter
             if (style.ColumnHeaders)
             {
                 var headNode = new StructureNode(StructureKind.TableHead, tableNode);
-                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow!);
+                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow);
                 rows.Add(header);
                 if (style.RepeatHeadings && table.RepeatHeader)
                 {
-                    repeat.AddRange(heading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
+                    repeat.AddRange(repeatHeading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
                     repeat.Add(header with { GapBefore = headingStyle.SpaceAfter, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null });
                 }
             }
             else if (style.RepeatHeadings && table.RepeatHeader)
             {
-                repeat.AddRange(heading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
+                repeat.AddRange(repeatHeading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
             }
 
-            flow!.RepeatHeader = repeat;
+            flow.RepeatHeader = repeat;
             var bodyNode = new StructureNode(StructureKind.TableBody, tableNode);
             for (var i = 0; i < group.Signers.Count; i++)
             {
                 var first = i == 0;
                 var last = i == group.Signers.Count - 1;
+                signerRows.Add(rows.Count);
                 rows.Add(BuildSignerRow(
                     group.Signers[i],
                     columns,
@@ -185,7 +258,140 @@ internal sealed partial class BlockLayouter
             pending = table.SpaceAfter;
         }
 
-        return rows;
+        if (request.PageHeight is { } pageHeight)
+        {
+            ReportOversizedBlocks(rows, spans, pageHeight);
+        }
+
+        return new SignatoryRowSet(rows, spans);
+    }
+
+    /// <summary>
+    ///     Reports each stretch of rows that must stay together (a heading, a column header, and the first signer of a table,
+    ///     or the rows of one stacked signer) and is taller than a page, as the text overflow warning: such a block cannot be
+    ///     placed without being split, although it is still laid out and never dropped.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="spans">The position of the groups and signers, to name the block.</param>
+    /// <param name="pageHeight">The height of the pages that the rows are placed on, in points.</param>
+    private void ReportOversizedBlocks(IReadOnlyList<FlowRow> rows, IReadOnlyList<SignatoryGroupSpan> spans, double pageHeight)
+    {
+        var start = 0;
+        while (start < rows.Count)
+        {
+            // A chain is the rows from here up to and including the first row that a page may break after
+            var end = start;
+            var height = rows[start].Height;
+            while (rows[end].KeepWithNext && end + 1 < rows.Count)
+            {
+                end++;
+                height += rows[end].GapBefore + rows[end].Height;
+            }
+
+            if (height > pageHeight + 0.01)
+            {
+                var who = NameBlock(spans, start, end);
+                _diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Warning,
+                    DiagnosticCodes.TextOverflow,
+                    $"The signatory block of {who} is {height.ToString("0.#", CultureInfo.InvariantCulture)} pt tall, more than the {pageHeight.ToString("0.#", CultureInfo.InvariantCulture)} pt of a page, so it cannot be placed without being split; shorten its text or its row templates.",
+                    null,
+                    null));
+            }
+
+            start = end + 1;
+        }
+    }
+
+    /// <summary>
+    ///     Names the block that a chain of rows belongs to for a message: the first signer that starts in it, else the group.
+    /// </summary>
+    private static string NameBlock(IReadOnlyList<SignatoryGroupSpan> spans, int start, int end)
+    {
+        foreach (var span in spans)
+        {
+            for (var i = 0; i < span.SignerRows.Count; i++)
+            {
+                if (span.SignerRows[i] >= start && span.SignerRows[i] <= end)
+                {
+                    var signer = span.Group.Signers[i];
+                    var name = signer.Fields.GetValueOrDefault("name", string.Empty);
+                    return name.Length > 0
+                        ? $"'{name}' (group '{span.Group.Definition.Id}')"
+                        : $"signer {signer.Number.ToString(CultureInfo.InvariantCulture)} (group '{span.Group.Definition.Id}')";
+                }
+            }
+
+            if (span.FirstRow >= start && span.FirstRow <= end)
+            {
+                return $"the group '{span.Group.Definition.Id}'";
+            }
+        }
+
+        return "the signatories";
+    }
+
+    /// <summary>
+    ///     Works out which signers did not fit when only the first rows of a layout could be shown, and what has to be drawn
+    ///     on the pages that follow.
+    /// </summary>
+    /// <remarks>
+    ///     A signer is shown when its first row is among the shown rows (its rows stay together, so the rest of it is shown
+    ///     too). The groups that still have signers keep only those signers, with their numbers; a group that was started
+    ///     on the shown rows is marked as continued, so that its heading says so. A group without signers is shown when its
+    ///     heading is. The width, title, and page height of the result are those of the request and are for the caller to
+    ///     change.
+    /// </remarks>
+    /// <param name="request">The request that made <paramref name="layout"/>. Must not be null.</param>
+    /// <param name="layout">The rows that were laid out. Must not be null.</param>
+    /// <param name="shownRows">How many of the first rows are shown.</param>
+    /// <returns>The request for the signers that remain, or <see langword="null"/> when every signer is shown.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    public static SignatoryRequest? RestAfter(SignatoryRequest request, SignatoryRowSet layout, int shownRows)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        var rest = new List<SignerGroup>();
+        var continued = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var span in layout.Spans)
+        {
+            var group = span.Group;
+            if (group.Signers.Count == 0)
+            {
+                if (span.FirstRow >= shownRows)
+                {
+                    rest.Add(group);
+                }
+
+                continue;
+            }
+
+            var remaining = group.Signers.Where((_, i) => span.SignerRows[i] >= shownRows).ToList();
+            if (remaining.Count == 0)
+            {
+                continue;
+            }
+
+            if (remaining.Count < group.Signers.Count)
+            {
+                continued.Add(group.Definition.Id);
+            }
+
+            rest.Add(new SignerGroup(group.Definition, remaining));
+        }
+
+        if (rest.Count == 0)
+        {
+            return null;
+        }
+
+        return request with
+        {
+            Groups = rest,
+            ContinuedGroups = continued,
+            MeasureGroups = request.MeasureGroups ?? request.Groups
+        };
     }
 
     /// <summary>

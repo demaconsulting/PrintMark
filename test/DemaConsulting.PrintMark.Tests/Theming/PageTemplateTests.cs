@@ -561,6 +561,28 @@ public class PageTemplateTests
     }
 
     /// <summary>
+    ///     Proves that a signatories layer carries the template and the title of its continuation pages, unset unless a
+    ///     theme gives them, and that the pair takes part in the equality of the layer.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality()
+    {
+        // Arrange
+        var box = new EdgeBox(BoxReference.Page, null, null, null, null, null, null);
+        var plain = new SignatoriesLayer("s", LayerZ.Under, null, null, 1, box, null, null, null, null, null, new Insets(0, 0, 0, 0), null, 0);
+
+        // Act
+        var named = plain with { ContinuationTemplate = "extra", ContinuationTitle = "More" };
+
+        // Assert
+        Assert.Equal((null, null), (plain.ContinuationTemplate, plain.ContinuationTitle));
+        Assert.Equal(("extra", "More"), (named.ContinuationTemplate, named.ContinuationTitle));
+        Assert.NotEqual(plain, named);
+        Assert.NotEqual(named, named with { ContinuationTitle = "Other" });
+        Assert.Equal(named, named with { });
+    }
+
+    /// <summary>
     ///     Proves that heading numbers follow the format up to the depth of the heading and that deeper headings are not
     ///     numbered.
     /// </summary>

@@ -1455,13 +1455,19 @@ public class PageLayerPainterTests
         [.. layout.Pages[0].Items.OfType<PlacedText>().Where(item => item.Role == ItemRole.Content && item.Bounds.Y >= 99 && item.Bounds.X >= 71).Select(item => item.Text)];
 
     /// <summary>
+    ///     Gets the text of the content lines of a page after the first (a continuation page) in reading order.
+    /// </summary>
+    private static List<string> PageLines(PageLayout layout, int pageIndex) =>
+        [.. ContentOf(layout.Pages[pageIndex]).Select(item => item.Text)];
+
+    /// <summary>
     ///     Proves that a stacked signatories layer whose fixed-height box cannot hold every signer keeps the signers that fit
-    ///     completely, with every row of each, leaves out the next signer entirely (not even its first rows, which would
-    ///     fit), and reports that the blocks do not fit (PM0022, a warning), and that a box that grows with its content
-    ///     keeps every signer and reports nothing.
+    ///     completely, with every row of each, and continues the next signer (not even its first rows, which would fit) and
+    ///     those after it, whole, on a page that follows with the heading marked as continued and no report, and that a box
+    ///     that grows with its content keeps every signer on one page.
     /// </summary>
     [Fact]
-    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly()
+    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_ContinuesWholeSignerBlocksOnTheNextPage()
     {
         // Arrange: the second signer's name and role fit the box, the line below them does not
         var full = LayStackedLayer(null);
@@ -1471,21 +1477,22 @@ public class PageLayerPainterTests
         // Act
         var layout = LayStackedLayer(height);
 
-        // Assert: the whole box holds the heading and the first signer, and nothing of the second
+        // Assert: the box holds the heading and the first signer, and the page after it the other two, whole
         Assert.Equal(["Signers", "Name 1", "Role 1", "Name 2", "Role 2", "Name 3", "Role 3"], LayerLines(full));
+        Assert.Single(full.Pages);
         Assert.Equal(["Signers", "Name 1", "Role 1"], LayerLines(layout));
-        var report = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
-        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
-        Assert.Contains("signatory blocks", report.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(full.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        Assert.Equal(2, layout.Pages.Count);
+        Assert.Equal(["Signers (continued)", "Name 2", "Role 2", "Name 3", "Role 3"], PageLines(layout, 1));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
     }
 
     /// <summary>
     ///     Proves that a stacked signatories layer whose fixed-height box cannot hold even the first signer draws nothing of
-    ///     the layer (no heading, no part of a block) and reports that the blocks do not fit.
+    ///     the layer on its own page (no heading, no part of a block), puts every signer on the page that follows without a
+    ///     continued marker (nothing was shown before), and reports nothing.
     /// </summary>
     [Fact]
-    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports()
+    public void PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_ContinuesEverythingWithoutAMarker()
     {
         // Arrange: room for the heading and the name of the first signer only
         var full = LayStackedLayer(null);
@@ -1497,7 +1504,8 @@ public class PageLayerPainterTests
         // Assert
         Assert.Empty(LayerLines(layout));
         Assert.Contains(layout.Pages[0].Items.OfType<PlacedText>(), item => item.Text == "Body text.");
-        Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        Assert.Equal(["Signers", "Name 1", "Role 1", "Name 2", "Role 2", "Name 3", "Role 3"], PageLines(layout, 1));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
     }
 
     /// <summary>

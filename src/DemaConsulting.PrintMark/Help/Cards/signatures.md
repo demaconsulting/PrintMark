@@ -77,6 +77,21 @@ A signer is a text (the name) or a map with `name`, `role`, `company`, and any k
 Another entry is left out with `PM0032`. Signers are numbered across all groups in the order of the groups, which
 is the `{n}` of the anchors and the fields.
 
+A part that has many signers rolls over to the next pages like a table: the heading of a group that continues, and its
+column header, repeat on the next page as page decoration with the continued marker (`Approvers (continued)`), and a
+signer is never split between pages.
+
+The signatories layer of a cover continues the same way, so every signer always appears. The `height` of its box is
+the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not
+fit continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box
+has its heading marked as continued on the next page, and so has the title (`Approvals (continued)`). A box without a
+`height` is limited by what is left of the page below its top, and a layer that is not shown on a page adds no page.
+The continuation pages belong to the same part and page run as the page of the layer, so they count in `{page}`,
+`{pages}`, the contents, the bookmarks, and the PDF page labels, and the page runs after them are not disturbed.
+They use the page template `continuation-template` (the key of the layer, else that of the `signatories` of the
+theme, else the content template) without its signatories layers, so a continuation page never continues again. The
+anchors and tags move with their signer. Settings: [[theme/signatories]].
+
 ## Theme keys
 
 `signatories` in the theme has `title`, `groups`, `columns`, `layout`, `rows`, `line`, `empty-text`, and more; they
@@ -101,4 +116,6 @@ a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line
   field is left out), or a stacked row wider than the block.
 - `PM0032` is an error when a PDF/A level is set and the file has empty signature fields: they have no
   appearance, so the file is written without the PDF/A claim. See [[pdfa]].
-- `PM0022`: signer rows of a page layer do not fit its box.
+- `PM0022`: a signer block is taller than a page and cannot be placed whole (a warning, an error with `strict`). Signers
+  that do not fit the box of a page layer are not reported: they continue on the next page, see
+  [[theme/signatories]].

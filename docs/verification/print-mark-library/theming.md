@@ -387,3 +387,8 @@ valid value, because the layers are merged before the values are read).
   a class that its template defines binds those values over a stacked theme, and a layer that says nothing has none (the
   theme applies); a layer with a layout of `rows`, a token of `0ch`, an empty row, and an undefined class gives four
   errors at the lines of the layer.
+- `ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid`
+  (`PrintMark-Theming-SignatoryContinuation`): the default style has the marker `(continued)` and no continuation
+  template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a
+  layer that says nothing has none, and a marker that is a list and a template that is a map are two errors at their
+  lines.

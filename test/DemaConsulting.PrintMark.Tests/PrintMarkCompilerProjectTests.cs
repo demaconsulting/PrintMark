@@ -455,7 +455,7 @@ public class PrintMarkCompilerProjectTests
 
     /// <summary>
     ///     Proves that the other warnings of the layout stage stay warnings in a strict project: an unknown span class
-    ///     (PM0036) does not fail it, so strict mode makes only the image problems of that stage errors.
+    ///     (PM0036) does not fail it, so strict mode makes only the problems that lose content errors.
     /// </summary>
     [Fact]
     public void PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings()
@@ -469,6 +469,64 @@ public class PrintMarkCompilerProjectTests
         // Assert
         Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SpanClassUnknown).Severity);
         Assert.True(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that in a strict project the text that does not fit the box of a layer and is clipped (PM0022) is an error
+    ///     and the result is not successful, while the same text is a warning that the file still shows without strict mode.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning()
+    {
+        // Arrange: a text layer of 12 points height holding a text of many lines
+        const string Theme = "page-templates:\n  default:\n    layers:\n      - {id: note, kind: text, box: {left: 72, width: 100, top: 100, height: 12}, text: \"one two three four five six seven eight nine ten eleven twelve thirteen\"}\n";
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\nText.\n");
+        Write(scratch, "t.yaml", "printmark-theme: 1\n" + Theme);
+        const string Parts = "theme: [t.yaml]\nmetadata: {title: Guide}\nfiles: [a.md]\n";
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\n" + Parts);
+        Write(scratch, "lenient.yaml", "printmark: 1\n" + Parts);
+
+        // Act
+        using var scope = Scope.Trusted(scratch.Path);
+        var compiler = new PrintMarkCompiler();
+        var strictBytes = compiler.Compile(PrintMarkProject.Load(scope, "strict.yaml"), out var strictResult);
+        compiler.Compile(PrintMarkProject.Load(scope, "lenient.yaml"), out var lenientResult);
+
+        // Assert
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow).Severity);
+        Assert.False(strictResult.Success);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lenientResult.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow).Severity);
+        Assert.True(lenientResult.Success);
+        Assert.NotEmpty(strictBytes);
+    }
+
+    /// <summary>
+    ///     Proves the rule that makes layout warnings errors in a strict project: the text overflow warning (PM0022) becomes
+    ///     an error, the other warnings of the layout stage and a note of the same code do not, and nothing changes without
+    ///     strict mode.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict()
+    {
+        // Arrange
+        Diagnostic[] findings =
+        [
+            new(DiagnosticSeverity.Warning, DiagnosticCodes.TextOverflow, "overflow", null, null),
+            new(DiagnosticSeverity.Info, DiagnosticCodes.TextOverflow, "note", null, null),
+            new(DiagnosticSeverity.Warning, DiagnosticCodes.SpanClassUnknown, "span", null, null),
+            new(DiagnosticSeverity.Warning, DiagnosticCodes.TableTooNarrow, "narrow", null, null)
+        ];
+
+        // Act
+        var strict = PrintMarkCompiler.ApplyStrictToLayout(findings, true);
+        var lenient = PrintMarkCompiler.ApplyStrictToLayout(findings, false);
+
+        // Assert
+        Assert.Equal(
+            [DiagnosticSeverity.Error, DiagnosticSeverity.Info, DiagnosticSeverity.Warning, DiagnosticSeverity.Warning],
+            strict.Select(d => d.Severity));
+        Assert.Equal(findings.Select(d => d.Severity), lenient.Select(d => d.Severity));
     }
 
     /// <summary>

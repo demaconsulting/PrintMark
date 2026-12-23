@@ -210,8 +210,14 @@ others, or a diagnostic out of the order of the stages is a failure.
   of a cover whose file does not exist is `PM0019` as an error in a strict project (and a result that is not
   successful) and as a warning otherwise.
 - `PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings`: an unknown span class (`PM0036`) in a
-  strict project stays a warning and the result is successful, so only the image problems and the missing glyph
-  (`PM0035`) of the layout stage are made errors.
+  strict project stays a warning and the result is successful, so only the image problems, the missing glyph (`PM0035`),
+  and the text overflow (`PM0022`) of the layout stage are made errors.
+- `PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning`
+  (`PrintMark-Compiler-StrictModeOverflow`): the text of a layer that is longer than its box is the error `PM0022` and
+  the result is not successful in a strict project, and a warning that leaves the result successful otherwise.
+- `PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict`
+  (`PrintMark-Compiler-StrictModeOverflow`): the text overflow warning becomes an error only when strict, a note of the
+  same code and the other layout warnings do not change, and nothing changes when not strict.
 - `PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeCharacters`): `ApplyStrictToLayout` makes the
   `PM0035` of a character that no face covers an error in a strict project (and the result unsuccessful) and leaves it a

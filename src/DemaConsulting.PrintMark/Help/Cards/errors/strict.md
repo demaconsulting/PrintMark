@@ -50,6 +50,10 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point). It is
   found while the pages are laid out, and the
   compiler makes it an error, so a strict build cannot publish a document with a missing glyph.
+- `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a
+  page and cannot be placed whole. They are found while the pages are laid out, and the compiler makes them errors, so a
+  strict build cannot publish clipped text or a signer block that had to be split. (Signers that do not fit the box of
+  a signatories layer are not reported: they continue on the next page.)
 - `PM0034`: a finding of the PDF/A check.
 
 ## What changes level without becoming an error
@@ -60,7 +64,7 @@ build. Only the `output` file name of a project, which is expanded while the pro
 
 ## What stays as it is
 
-Other warnings found while laying out the pages stay warnings: `PM0002`, `PM0022`, `PM0026`, `PM0027`,
+Other warnings found while laying out the pages stay warnings: `PM0002`, `PM0026`, `PM0027`,
 `PM0029`, `PM0031`, and `PM0036`. Raw HTML (`PM0003` and `PM0004`) stays a warning too, because its text is
 kept and shown. Information stays information: `PM0038` (a diagram or SVG picture drawn as pixels, not
 as vectors) never fails a strict build, because the picture is complete. A host that must fail on these checks the

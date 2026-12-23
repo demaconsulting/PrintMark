@@ -204,8 +204,9 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
-    ///     Proves that the rows of a group share one table flow that carries artifact copies of the heading and the column
-    ///     header for a page that continues the group, and that none are made when the theme turns repeating off.
+    ///     Proves that the rows of a group share one table flow that carries artifact copies of the heading, marked as
+    ///     continued, and the column header for a page that continues the group, that no marker is added when the theme's
+    ///     marker is empty, and that none are made when the theme turns repeating off.
     /// </summary>
     [Fact]
     public void BlockLayouter_BuildSignatoryRows_Group_FlowCarriesArtifactCopiesOfHeadings()
@@ -223,9 +224,14 @@ public class BlockLayouterSignatoryTests
         var flow = rows[^1].Table!;
         Assert.Same(flow, rows[^2].Table);
         Assert.Same(flow, rows[^3].Table);
-        Assert.Equal(["Approvers", "Name"], TextOf(flow.RepeatHeader).Take(2));
+        Assert.Equal(["Approvers (continued)", "Name"], TextOf(flow.RepeatHeader).Take(2));
         Assert.All(flow.RepeatHeader, row => Assert.True(row.Artifact));
         Assert.Empty(plain[^1].Table!.RepeatHeader);
+
+        // Assert: an empty marker repeats the heading as it is written
+        var bare = theme with { Signatories = theme.Signatories with { ContinuedMarker = string.Empty } };
+        var unmarked = new BlockLayouter(bare, FontLibrary.Default).BuildSignatoryRows(Request(bare, metadata), 0);
+        Assert.Equal(["Approvers", "Name"], TextOf(unmarked[^1].Table!.RepeatHeader).Take(2));
     }
 
     /// <summary>
@@ -420,7 +426,11 @@ public class BlockLayouterSignatoryTests
         // Assert: the heading, then three rows for the first signer (company is empty and left out), then two for the second
         Assert.Equal(["Signers", "Ann Author", "Writer", "Bob Boss"], TextOf(rows));
         Assert.Equal(1 + 3 + 2, rows.Count);
-        Assert.All(rows, row => Assert.Null(row.Table));
+        // The rows of the group share one flow, which repeats the heading (marked as continued) on a page that continues the group
+        var flow = rows[0].Table!;
+        Assert.All(rows, row => Assert.Same(flow, row.Table));
+        Assert.Equal(["Signers (continued)"], TextOf(flow.RepeatHeader));
+        Assert.All(flow.RepeatHeader, row => Assert.True(row.Artifact));
         var first = rows.Skip(1).Take(3).ToList();
         var second = rows.Skip(4).ToList();
 
@@ -604,6 +614,74 @@ public class BlockLayouterSignatoryTests
         Assert.Equal(["Doc", " HL-1"], doc.Line.Segments.Select(segment => segment.Text));
         Assert.True(doc.Line.Segments[0].Style.Face.Bold);
         Assert.False(doc.Line.Segments[1].Style.Face.Bold);
+    }
+
+    /// <summary>
+    ///     Proves how a cut between two rows is turned into the signers that remain: the signers from the first row on, with
+    ///     their document numbers and the group marked as continued when some of its signers were shown, everything and no
+    ///     marker when nothing was shown, nothing at all when every row was shown, and the rest laid out under a continued
+    ///     heading with the column widths of the whole.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued()
+    {
+        // Arrange
+        var theme = DefaultTheme();
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var request = Request(theme, People("approver", "Ann Author", "Bob Boss", "Cy Close"));
+        var layout = layouter.BuildSignatoryLayout(request, 0);
+        var span = layout.Spans.Single(s => s.Group.Definition.Id == "approvers");
+
+        // Act
+        var afterFirst = BlockLayouter.RestAfter(request, layout, span.SignerRows[1]);
+        var nothingShown = BlockLayouter.RestAfter(request, layout, 0);
+        var everythingShown = BlockLayouter.RestAfter(request, layout, layout.Rows.Count);
+
+        // Assert: the later signers keep their numbers, and the group is continued
+        var rest = Assert.IsType<SignatoryRequest>(afterFirst);
+        var group = Assert.Single(rest.Groups);
+        Assert.Equal(["Bob Boss", "Cy Close"], group.Signers.Select(signer => signer.Fields["name"]));
+        Assert.Equal([2, 3], group.Signers.Select(signer => signer.Number));
+        Assert.Equal(["approvers"], rest.ContinuedGroups!);
+        Assert.Equal(request.Groups, rest.MeasureGroups);
+
+        // Assert: nothing shown keeps everything and marks nothing; everything shown leaves nothing
+        Assert.Equal(["authors", "approvers"], nothingShown!.Groups.Select(g => g.Definition.Id));
+        Assert.Empty(nothingShown.ContinuedGroups!);
+        Assert.Null(everythingShown);
+
+        // Assert: the rest is laid out under the continued heading, with the signers that remain
+        var rows = layouter.BuildSignatoryRows(rest, 0);
+        Assert.Equal(["Approvers (continued)", "Name", "Role", "Company", "Signature", "Date", "Bob Boss", "Cy Close"], TextOf(rows));
+    }
+
+    /// <summary>
+    ///     Proves that a block that is taller than a page is reported once with the name of its signer, as the text overflow
+    ///     warning, and still laid out whole, while blocks that fit a page are not reported.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryLayout_PageHeightSmallerThanABlock_ReportsTheBlockAndKeepsItsRows()
+    {
+        // Arrange: a page of 40 points is shorter than the heading with the first block, and than the second block
+        var theme = StackedTheme("  rows: [\"{name}\", \"{role}\", \"{signature-line:20ch}\"]\n");
+        var metadata = Signers(["name=Ann Author", "role=Writer"], ["name=Bob Boss", "role=Editor"]);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+        var request = Request(theme, metadata) with { PageHeight = 40 };
+        var roomy = Request(theme, metadata) with { PageHeight = 600 };
+
+        // Act
+        var layout = layouter.BuildSignatoryLayout(request, 0);
+        var diagnostics = layouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.TextOverflow).ToList();
+        var fitting = new BlockLayouter(theme, FontLibrary.Default);
+        fitting.BuildSignatoryLayout(roomy, 0);
+
+        // Assert
+        Assert.Equal(["Signers", "Ann Author", "Writer", "Bob Boss", "Editor"], TextOf(layout.Rows));
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostics[0].Severity);
+        Assert.Contains("'Ann Author'", diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Equal(2, diagnostics.Count);
+        Assert.Contains("'Bob Boss'", diagnostics[1].Message, StringComparison.Ordinal);
+        Assert.Empty(fitting.Diagnostics);
     }
 
     /// <summary>

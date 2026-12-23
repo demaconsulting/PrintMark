@@ -55,10 +55,11 @@ public partial class LayoutSubsystemTests
     /// <summary>
     ///     Proves that a signer block that is taller than the whole content area cannot be kept whole: the pages break where the
     ///     content stops fitting, no row of any signer is dropped, the order of the rows is kept, every signature line is
-    ///     drawn, and nothing is reported, while a page that can hold a block keeps it whole.
+    ///     drawn, and the block is reported once as one that cannot be placed (PM0022), while a page that can hold a block
+    ///     keeps it whole and reports nothing.
     /// </summary>
     [Fact]
-    public void LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRows()
+    public void LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRowsAndReports()
     {
         // Arrange: a content area of 40 points is shorter than the headings with the first block, and than a block
         static string Page(int margin) => $"page-templates:\n  default:\n    size: letter\n    margins: {{top: {margin}, bottom: {margin}, left: 72, right: 72}}\n";
@@ -71,15 +72,19 @@ public partial class LayoutSubsystemTests
         var split = LaySigners(tall, metadata);
         var whole = LaySigners(roomy, metadata);
 
-        // Assert: every row is placed in order over several pages, with both lines, and nothing is reported
+        // Assert: every row is placed in order over several pages, with both lines, and the blocks that cannot be placed
+        // whole are reported by their signer (the first with the heading)
         Assert.True(split.PageCount > 2);
         Assert.Equal(["Signatures", "Signers", "Ann Author", "Writer", "Bob Boss", "Editor"], ContentLines(split));
         Assert.Equal(2, SignRules(split).Count);
-        Assert.DoesNotContain(split.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.All(split.Diagnostics.Where(d => d.Severity != DiagnosticSeverity.Info), d => Assert.Equal((DiagnosticCodes.TextOverflow, DiagnosticSeverity.Warning), (d.Code, d.Severity)));
+        Assert.Contains(split.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow && d.Message.Contains("'Ann Author'", StringComparison.Ordinal));
+        Assert.Contains(split.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow && d.Message.Contains("'Bob Boss'", StringComparison.Ordinal));
 
         // Assert: a page that can hold the blocks keeps them whole
         Assert.Equal(1, whole.PageCount);
         Assert.Equal(ContentLines(split), ContentLines(whole));
+        Assert.DoesNotContain(whole.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
     }
 
     /// <summary>
@@ -255,10 +260,10 @@ public partial class LayoutSubsystemTests
     /// <summary>
     ///     Proves that a signatories layer stacks the signers in its box as the layer asks (its own layout and rows) while the
     ///     part of the same document stays a table, with the same signer numbers, and that a layer whose fixed box cannot hold
-    ///     every signer keeps whole signer blocks and reports that the blocks do not fit.
+    ///     every signer keeps whole signer blocks and continues the rest, whole, on the page that follows, with no report.
     /// </summary>
     [Fact]
-    public void LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxKeepsWholeBlocksAndReportsOverflow()
+    public void LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxAndContinuesWholeBlocksOnTheNextPage()
     {
         // Arrange
         static Theme Layered(string box) => TemplateTheme(
@@ -282,9 +287,11 @@ public partial class LayoutSubsystemTests
         Assert.Contains(open.Pages[1].Items.OfType<PlacedText>(), text => text.Text == "Name");
         Assert.DoesNotContain(open.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
 
-        // Assert: the box that cannot hold the third signer's block gives whole blocks of the first two signers, and a report
+        // Assert: the box that cannot hold the third signer's block gives whole blocks of the first two signers on its own
+        // page, and the page that follows carries the rest under a continued heading, with no report
         Assert.Equal(["Signers", "Ann Author", "Writer"], LayerLines(short1));
-        Assert.Single(short1.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
+        Assert.Equal(["Signers (continued)", "Bob Boss", "Editor", "Cy Close", "Reader"], ContentOf(short1.Pages[1]).Select(text => text.Text));
+        Assert.DoesNotContain(short1.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow);
     }
 
     /// <summary>

@@ -1175,6 +1175,22 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoryLineAndEmptyText
 
+          - id: PrintMark-Theming-SignatoryContinuation
+            title: >-
+              The Theming subsystem shall let a theme state the marker that ends a heading that continues on a later
+              page and the page template of the continuation pages of a signatories layer, let a layer state its own
+              template and the text of the title of its continuation pages over those of the theme, check the span
+              classes of that title, and report a value that is not text with its file and line as an error (PM0012).
+            justification: |
+              The look of the pages that carry the rest of an approval block belongs to the theme, as the look of every
+              other page does, and a typing mistake in it must be found when the theme is read.
+            tests:
+              - ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid
+            children:
+              - PrintMark-Theme-SignatoryContinuation
+              - PrintMark-ThemeBinder-SignatoryContinuation
+              - PrintMark-PageTemplate-SignatoriesLayerContinuation
+
           - id: PrintMark-Theming-SignatoryLayout-Layer
             title: >-
               The Theming subsystem shall let a signatories layer of a page template choose its own layout and row

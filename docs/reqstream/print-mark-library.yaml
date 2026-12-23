@@ -820,7 +820,7 @@ sections:
           - PrintMarkLibrary_HeaderFields_NamedFieldsAndAnyMetadataKey_AreSubstituted
           - PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings
 
-       - id: PrintMark-Lib-ConditionalFields
+      - id: PrintMark-Lib-ConditionalFields
         title: >-
           The library shall let a field template mark a group of text and fields as conditional, so that in a header,
           a footer, a layer, a signatory row, and the name of the output file the whole group, with its literal text,
@@ -1490,6 +1490,26 @@ sections:
           - PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines
           - PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings
           - PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+
+      - id: PrintMark-Lib-SignatoryRollover
+        title: >-
+          The library shall show every signer of a signatories layer: the signers that do not fit the box of a layer (a
+          fixed-height "Approvals" frame of a cover) continue, whole and in order, on the pages that follow, in the
+          same layout, with their headings marked as continued, counted in the page numbers and labels of their page
+          run, and shall report only a signer block that is taller than a whole page (a warning that fails a strict
+          build), never a signer that was dropped.
+        tags: [system]
+        justification: |
+          A signer who is missing from the approval block of a controlled document is a missing signature, and a build
+          that exits successfully with such a document is not acceptable; a fixed frame is the natural way to theme an
+          approval block, so it must not be able to lose a signer.
+        children:
+          - PrintMark-Layout-SignatoryLayerRollover
+          - PrintMark-Theming-SignatoryContinuation
+          - PrintMark-Compiler-StrictModeOverflow
+        tests:
+          - PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage
+          - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
 
       - id: PrintMark-Lib-RevisionHistory
         title: >-

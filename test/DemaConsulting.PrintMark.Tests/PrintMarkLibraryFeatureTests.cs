@@ -1032,15 +1032,15 @@ public class PrintMarkLibraryFeatureTests
         Write(scratch, "a.md", "# Alpha\n\nText.\n");
 
         // Act
-        using var pdf = Build(scratch, $$"""
+        using var pdf = Build(scratch, """
             printmark: 1
             files: [a.md]
-            metadata: {docnumber: TBD00000, {{extra}}}
+            metadata: {docnumber: TBD00000, EXTRA}
             overrides:
               page-templates:
                 default:
                   header: {all: {left: "H {docnumber}{? Rev {docrev}}"}}
-            """, out var result);
+            """.Replace("EXTRA", extra, StringComparison.Ordinal), out var result);
 
         // Assert
         var text = pdf.Text(0);

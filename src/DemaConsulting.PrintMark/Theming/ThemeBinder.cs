@@ -816,8 +816,26 @@ internal sealed class ThemeBinder
             RowStyle = map.Find("row-style") is { } rowStyle ? _binder.AsText(rowStyle.Value, "'row-style'") ?? result.RowStyle : result.RowStyle,
             SignerGap = map.Find("signer-gap") is { } signerGap ? AbsolutePoints(signerGap.Value, "'signer-gap'", 0, MaxSignerGap) ?? result.SignerGap : result.SignerGap,
             RowGap = map.Find("row-gap") is { } rowGap ? AbsolutePoints(rowGap.Value, "'row-gap'", 0, MaxSignerGap) ?? result.RowGap : result.RowGap,
-            EmptyText = map.Find("empty-text") is { } emptyText ? ReadEmptyText(emptyText.Value, result.EmptyText) : result.EmptyText
+            EmptyText = map.Find("empty-text") is { } emptyText ? ReadEmptyText(emptyText.Value, result.EmptyText) : result.EmptyText,
+            ContinuedMarker = map.Find("continued-marker") is { } marker ? ReadContinuedMarker(marker.Value) ?? result.ContinuedMarker : result.ContinuedMarker,
+            ContinuationTemplate = map.Find("continuation-template") is { } continuation ? _binder.AsText(continuation.Value, "'continuation-template'") ?? result.ContinuationTemplate : result.ContinuationTemplate
         };
+    }
+
+    /// <summary>
+    ///     Reads the <c>continued-marker</c> of the signatories: the text that marks a heading that continues on a later page,
+    ///     where the empty text (and the keyword <c>none</c>) turns the marker off.
+    /// </summary>
+    /// <param name="node">The node to read.</param>
+    /// <returns>The marker (possibly empty), or <see langword="null"/> after a problem was reported.</returns>
+    private string? ReadContinuedMarker(YamlNode node)
+    {
+        if (node is YamlScalar { IsNone: true })
+        {
+            return string.Empty;
+        }
+
+        return _binder.AsText(node, "'continued-marker'");
     }
 
     /// <summary>
@@ -2825,6 +2843,12 @@ internal sealed class ThemeBinder
         bool? anchors = map.Find("anchors") is { } anchorsEntry ? _binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
         var layout = map.Find("layout") is { } layoutEntry ? ReadSignatoryLayout(layoutEntry.Value) : null;
         var rows = map.Find("rows") is { } rowsEntry ? ReadSignatoryRows(rowsEntry.Value, "'rows'", false, theme.Spans) : null;
+        var continuationTemplate = map.Find("continuation-template") is { } templateEntry ? _binder.AsText(templateEntry.Value, "'continuation-template'") : null;
+        var continuationTitle = map.Find("continuation-title") is { } continuationEntry ? _binder.AsText(continuationEntry.Value, "'continuation-title'") : null;
+        if (map.Find("continuation-title") is { Value: YamlScalar continuationNode })
+        {
+            CheckSpanClasses(continuationNode.Value, continuationNode, theme.Spans);
+        }
         var padding = map.Find("padding") is { } paddingEntry ? ReadInsets(paddingEntry.Value, "'padding'") : new Insets(0, 0, 0, 0);
         Rgb? borderColor = null;
         var borderWidth = 0.75;
@@ -2835,7 +2859,7 @@ internal sealed class ThemeBinder
             borderWidth = border.Find("width") is { } widthEntry ? Points(widthEntry.Value, "'width'", 0, 0, 100) ?? borderWidth : borderWidth;
         }
 
-        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows);
+        return new SignatoriesLayer(id, z, on, when, opacity, box, groups, columns, title, titleStyle, anchors, padding, borderColor, borderWidth, layout, rows, continuationTemplate, continuationTitle);
     }
 
     /// <summary>

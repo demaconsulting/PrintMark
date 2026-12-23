@@ -913,15 +913,16 @@ public sealed class PrintMarkCompiler
 
     /// <summary>
     ///     Makes the problems of the layout stage that lose content errors in strict mode, so that a document with a missing
-    ///     picture or a character that no font has cannot pass a strict build. The placeholder text or the question mark is
-    ///     still laid out, and without strict mode nothing changes.
+    ///     picture, a character that no font has, or text and signers that cannot be placed cannot pass a strict build. The
+    ///     placeholder text, the question mark, or the clipped text is still laid out, and without strict mode nothing changes.
     /// </summary>
     /// <remarks>
     ///     The codes are <see cref="DiagnosticCodes.ImageProblem"/> (an image of a page layer, which covers a cover or a
     ///     background), <see cref="DiagnosticCodes.ImageNotFound"/>, and <see cref="DiagnosticCodes.ImageNotDecodable"/>
-    ///     (the picture of a figure), and <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
-    ///     replaced by a question mark). The other warnings of the layout stage stay warnings. Only warnings are changed, so a
-    ///     note of the same code is not touched.
+    ///     (the picture of a figure), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
+    ///     replaced by a question mark), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
+    ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
+    ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code is not touched.
     /// </remarks>
     /// <param name="diagnostics">The diagnostics of the layout stage.</param>
     /// <param name="strict">Whether the project is strict.</param>
@@ -930,7 +931,7 @@ public sealed class PrintMarkCompiler
         strict
             ? diagnostics
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
-                    && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.MissingGlyph
+                    && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

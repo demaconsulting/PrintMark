@@ -35,12 +35,12 @@ change with strict mode are described in [[errors/strict]].
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. Keys that start with `x-` are free. |
 | PM0014 | Info, Warning | A Pandoc defaults key has no equivalent (`template` is a warning). Remove it. |
 | PM0015 | Info, Warning in strict | A field has no value and expands to nothing. Add the value or a default. |
-| PM0016 | Error, some Warning | A malformed field or conditional group (nested, or never closed), or a page field where none exists; a Warning for a hidden key. |
+| PM0016 | Error, some Warning | A bad field or group, or a page field where none exists; a Warning for a hidden key. |
 | PM0017 | Warning | A theme key of a later release is ignored. Remove it. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole because it cannot be subset (Info). |
 | PM0020 | Error | A theme or a page template extends itself, or is nested too deep. Break the cycle. |
 | PM0021 | Error | A part's first-page template has another content width than its template. |
-| PM0023 | Error | A part or template names a page template that is not defined; the message lists the names. |
+| PM0023 | Error | A part, a template, or a signatories layer names a page template that is not defined. |
 | PM0037 | Warning, Error in strict | A metadata override has a list index that cannot be applied; it is ignored. |
 
 ## Pictures, text, and layout
@@ -49,7 +49,7 @@ change with strict mode are described in [[errors/strict]].
 | --- | --- | --- |
 | PM0008 | Not raised | Retired in version 0.1.1: a character that no font has is now `PM0035`. |
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
-| PM0022 | Warning | The text of a layer does not fit its box and is clipped. Enlarge the box or shorten the text. |
+| PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. Shorten it. |
 | PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Info | A diagram has an error and its source is shown as code (Info: a note of the renderer). |

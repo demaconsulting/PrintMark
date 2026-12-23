@@ -831,6 +831,22 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves that the signatory style continues a heading with the marker (continued) and names no continuation
+    ///     template unless a theme says so.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_Continuation_DefaultsToTheMarkerAndNoTemplate()
+    {
+        // Act
+        var plain = SignatoryStyle.Default;
+        var themed = plain with { ContinuedMarker = string.Empty, ContinuationTemplate = "extra" };
+
+        // Assert
+        Assert.Equal(("(continued)", null), (plain.ContinuedMarker, plain.ContinuationTemplate));
+        Assert.Equal((string.Empty, "extra"), (themed.ContinuedMarker, themed.ContinuationTemplate));
+    }
+
+    /// <summary>
     ///     Proves that every member of a signatory style takes part in equality and in the hash code: two styles that
     ///     differ in one member (also in the content of a list that keeps its length) are not equal, and two styles
     ///     with the same content in separate instances are equal and hash alike.
@@ -862,7 +878,9 @@ public class ThemeTests
             ("signer gap", () => plain with { SignerGap = 20 }),
             ("row gap", () => plain with { RowGap = 6 }),
             ("empty text align", () => plain with { EmptyText = new SignatoryEmptyText(TextAlignment.Center) }),
-            ("empty text columns", () => plain with { EmptyText = new SignatoryEmptyText(Columns: ["name", "role"]) })
+            ("empty text columns", () => plain with { EmptyText = new SignatoryEmptyText(Columns: ["name", "role"]) }),
+            ("continued marker", () => plain with { ContinuedMarker = "(cont.)" }),
+            ("continuation template", () => plain with { ContinuationTemplate = "extra" })
         ];
 
         // Act / Assert

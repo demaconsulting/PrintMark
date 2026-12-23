@@ -171,3 +171,14 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
 - `Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop` (`PrintMark-Paginator-TopSpace`, in
   `Layout/PaginatorFlowTests.cs`): a line whose style keeps 40 points of space at the top is 40 points lower at the top
   of a page, 20 points lower in the middle, and where it was at the bottom than the same line without the key.
+- `Paginator_Paginate_SignatoriesLayerWithRest_InsertsContinuationPagesInTheRunOfThePage`
+  (`PrintMark-Paginator-SignatoryContinuationPages`, in `Layout/PaginatorTests.cs`): a cover in a lower Roman run with a
+  signatories layer of 120 points and five signers is followed by continuation pages of the part of the cover and its
+  run (the role body, the first starting with "Approvals (continued)"), the names are content once and in order over all
+  pages, the labels of the cover and its continuation pages are one range of lower Roman numerals from the first page
+  and the body starts at 1 again as a new range, and nothing is reported.
+- `Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown`
+  (`PrintMark-Paginator-SignatoryContinuationTemplate`, in `Layout/PaginatorTests.cs`): the content of the continuation
+  page starts at 300 points when the theme names a template with that top margin, at 200 points when the layer names
+  another one over it, at the top margin of the content template when neither does, and a name that the theme does not
+  define is an error that names it (`PM0023`) after which the content template is used.

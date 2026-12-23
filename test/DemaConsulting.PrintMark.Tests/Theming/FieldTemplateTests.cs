@@ -726,10 +726,10 @@ public class FieldTemplateTests
     public void FieldTemplate_Expand_GroupWithoutFields_AlwaysRendersAndReportsNothing()
     {
         // Act
-        var result = Expand("a{? literal}b", out var diagnostics);
+        var result = Expand("a{? literal} b", out var diagnostics);
 
         // Assert
-        Assert.Equal("a literalb", result);
+        Assert.Equal("a literal b", result);
         Assert.Empty(diagnostics);
     }
 

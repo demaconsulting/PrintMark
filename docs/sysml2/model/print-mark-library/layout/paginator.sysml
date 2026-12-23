@@ -2,7 +2,7 @@ package PrintMarkLibrary_Paginator {
     private import SoftwareItemMetadata::*;
 
     part def Paginator {
-        doc /* The entry point of the layout subsystem: lays out the parts of a document with the page template of each part, splits the rows over pages with keep-with-next and widow and orphan control, starts parts on the pages their start rules ask for (with blank pages), numbers the pages in runs and gives the page labels, places the rows and the link rectangles, adds the header, footer, and layers of the template, gives the destinations and bookmarks, settles the page numbers of generated parts, and returns the page layout with the diagnostics. */
+        doc /* The entry point of the layout subsystem: lays out the parts of a document with the page template of each part, splits the rows over pages with keep-with-next and widow and orphan control, starts parts on the pages their start rules ask for (with blank pages), inserts the continuation pages that carry the signers that do not fit the box of a signatories layer, numbers the pages in runs and gives the page labels, places the rows and the link rectangles, adds the header, footer, and layers of the template, gives the destinations and bookmarks, settles the page numbers of generated parts, and returns the page layout with the diagnostics. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/Paginator.cs");

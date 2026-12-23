@@ -650,7 +650,8 @@ sections:
               error when the project is strict, so that the result is not successful, and as a warning otherwise, and
               shall write the line that names the missing image in both cases. Without a project it shall report a
               warning. The other warnings of the layout stage shall stay warnings in strict mode, except the character
-              that no font face can show (PM0035, see the next requirement).
+              that no font face can show (PM0035, see the next requirement) and the text or signer block that cannot
+              be placed (PM0022, see the requirement after it).
             justification: |
               A build that publishes controlled documents must not publish a document with a missing figure or logo
               just because the placeholder text looks like content. An author who is still writing wants the document
@@ -672,6 +673,22 @@ sections:
               document with a warning, and strict mode is a property of a project, as it is for links and images.
             tests:
               - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
+
+          - id: PrintMark-Compiler-StrictModeOverflow
+            title: >-
+              The Compiler shall report the text of a layer that does not fit its box and is clipped, and a signatory
+              block that is taller than a page and cannot be placed whole (PM0022), as an error when the project is
+              strict, so that the result is not successful, and as a warning otherwise, and shall lay the text or the
+              block out in both cases; a note of the same code, and the other warnings of the layout stage, shall not
+              change.
+            justification: |
+              A build that publishes controlled documents must not publish clipped text or a split approval block
+              without anyone noticing. An author who is still writing wants the document with a warning, and strict mode
+              is a property of a project, as it is for links, images, and characters.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning
+              - PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict
+              - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
 
           - id: PrintMark-Compiler-StrictModeLinkText
             title: >-

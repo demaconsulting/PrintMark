@@ -293,43 +293,62 @@ or a line `[Image: name]` as a paragraph; such a figure takes no number.
 
 ##### Signatory blocks
 
-`BuildSignatoryRows(request, gapBefore)` builds the rows of the groups of signers without changing the state of the
-layouter, so that a cover layer can use it too; `AppendSignatories(request)` appends them to the rows laid out before
-(the heading of a part) and returns all rows. An optional title is laid out first. Groups without signers are left out
+`BuildSignatoryLayout(request, gapBefore)` builds the rows of the groups of signers without changing the state of the
+layouter, so that a cover layer can use it too, and records for each group drawn where its heading starts and where each
+of its signers starts (`SignatoryRowSet`, with one `SignatoryGroupSpan` for each group); `BuildSignatoryRows` is its
+rows only, and `AppendSignatories(request)` appends them to the rows laid out before (the heading of a part) and returns
+all rows. `RestAfter(request, layout, shownRows)` turns a cut after the first rows into the request for the signers that
+remain: a signer is shown when its first row is shown (its rows stay together), the groups that still have signers keep
+only those, with their document numbers, a group that was started is marked in `ContinuedGroups`, a group without
+signers remains when its heading was not shown, the groups of the whole are kept in `MeasureGroups` (so that the widths
+of the columns of a continuation are those of the first page), and nothing is returned when every signer is shown. An
+optional title is laid out first. Groups without signers are left out
 unless the group is shown when empty or the surface names its groups; they are then a heading and the empty text with
 its fields expanded. For each group the heading is laid out, then, when the theme has column headers, a header row, then
-one row per signer. The columns are measured over all groups drawn (`ColumnPositions`: header and text widths through
+one row per signer. The columns are measured over `MeasureGroups`, else all groups drawn (`ColumnPositions`: header and
+text widths through
 `TableLayouter`, with the weights of the columns as relative widths, always filling the width), so that the groups of
 one surface line up; a squeeze reports `PM0027`. A signer row is as high as the least row height or its tallest cell; a
 line column draws a signature or date line (a `RowBox`) and an empty cell anchor; the text columns show the values of
 the signer. When anchors are on an invisible `RowText` marked as decoration is placed on every signature and date line
 with the pattern expanded by `SignatoryModel.Expand`, and when signature fields are on a `RowSignatureField` named from
-the pattern is placed above the signature line. The heading and the header row of a group are repeated as artifact
-copies in the `TableFlow` of the group, unless the theme turns repeating off, so that a group that rolls over to the
-next page is labeled. The style of a heading or empty text is found by name (`h1` to `h6`, `body`, or a custom style); a
+the pattern is placed above the signature line. The heading (and, for a table, the header row) of a group are repeated
+as artifact copies in the `TableFlow` of the group, unless the theme turns repeating off, so that a group that rolls
+over to the next page is labeled. The text of the repeated heading is the heading followed by the continued marker of
+the theme (`SignatoryStyle.ContinuedMarker`, default `(continued)`, after a space; an empty marker adds nothing); the
+heading that a request marks as continued has it too, and a heading that already has it is not marked again. The style
+of a heading or empty text is found by name (`h1` to `h6`, `body`, or a custom style); a
 name the theme does not define gives the body style and is reported once (`PM0032`). The signer tables share the table
 style with the tables of the text: they read the sides of its padding (`PadTop` to `PadLeft`, which are the symmetric
 padding unless the style has four sides) and the color of its frame, so that the rows of an unchanged theme are the
 same, while `valign`, `stripe-start`, and a percentage `width` apply to the tables of the text only (a signer table
 always fills its width and has no stripes).
 
+When `SignatoryRequest.PageHeight` is set (the part, and the continuation pages of a layer), each chain of rows that
+must stay together (a heading, a column header, and the first signer of a table; the heading and the rows of the first
+stacked signer; the rows of any other stacked signer) that is taller than the page is reported once as
+`PM0022` (Warning) with the name of its signer (or the group), and still laid out: a block that no page can hold is
+split where it stops fitting and never dropped.
+
 ###### Stacked signatory blocks
 
-When the theme (or the layer, through `SignatoryRequest.Layout`) chooses the stacked layout, `BuildSignatoryRows` makes
-no table: the columns are not measured, the heading of a group is an ordinary row (no `TableFlow`, no repeated header),
-and each signer is laid out by `BuildStackedSigner` as the rows of the row templates (`SignatoryStyle.Rows`, or
-`SignatoryRequest.Rows` of a layer) in the block style named by `RowStyle`. One `Division` structure element is made for
-each signer and one `Paragraph` child for each row of text. The rows of a signer keep with the next row (the last does
-not), the space above the first row is the space after the group heading (first signer) or the signer gap, and the space
-after the last block is that of the row style.
+When the theme (or the layer, through `SignatoryRequest.Layout`) chooses the stacked layout, `BuildSignatoryLayout`
+makes no table: the columns are not measured, the heading of a group is an ordinary row, and each signer is laid out by
+`BuildStackedSigner` as the rows of the row templates (`SignatoryStyle.Rows`, or `SignatoryRequest.Rows` of a layer) in
+the block style named by `RowStyle`. The heading rows and the rows of every signer of a group share one `TableFlow`
+whose repeated header is the heading (with the continued marker, as decoration), so that a page that continues the group
+starts with it, unless the theme turns `repeat-headings` off. One `Division` structure element is made for each signer
+and one `Paragraph` child for each row of text. The rows of a signer keep with the next row (the last does not), the
+space above the first row is the space after the group heading (first signer) or the signer gap, and the space after the
+last block is that of the row style.
 
 The chain of rows that keep with the next one (the heading of the group with the first block, and the rows of each
 signer) is what keeps a signer block whole: the paginator moves the whole block, and the heading of the group with the
 first block, to the next page when it does not fit the rest of a page. This is the only mechanism; a block (or the
 headings with the first block) that is taller than the whole content area cannot be kept whole, and the paginator then
-breaks where the content stops fitting, never drops a row, and reports nothing, as for any other chain of rows that
-cannot be broken and is taller than a page (see *Paginator Design*). A layer, whose box has a fixed height, handles the
-overflow differently (see *PageLayerPainter Design*).
+breaks where the content stops fitting and never drops a row; the layouter has reported it as above (see *Paginator
+Design*). A layer, whose box has a fixed height, hands the signers that do not fit on to the pages after it (see
+*PageLayerPainter Design*).
 
 `ReadRowAtoms` expands a template: `FieldTemplate.SplitSpans` cuts it into character styles first, and each piece is
 then scanned for braces. `{{` and `}}` are literal braces, a field is expanded alone with a `SignerFieldContext` (the

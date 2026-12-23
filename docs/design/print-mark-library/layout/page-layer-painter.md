@@ -80,16 +80,22 @@ its own styles). Per kind:
   is wrapped to the diagonal of its reference when it has no width.
 - **Signatories**: the signatory blocks (the groups, columns, anchors, and title that the layer selects, otherwise those
   of the theme) are laid out as rows by the block layouter at the inner width of the box and placed with the row
-  placement of the paginator, as content of the document. When the layer has a height and the rows are taller, the rows
-  that fit are kept and the others are left out, except that a signer block is whole or not at all: a row that stays
-  with the next row (the rows of one stacked signer, the heading of a group, the header of a table group) is not kept
-  when the row it stays with is left out. A stacked layer therefore keeps the signer blocks that fit completely (with
-  the heading of its group before the first block), leaves out every other block with all of its rows, and draws nothing
-  when not even the first block fits; `PM0022` (Warning, "signer blocks that do not fit completely are left out") is
-  reported in every case of overflow. An optional border is drawn around the blocks. The layer hands its own layout
-  (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a cover can
-  stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the signature
-  fields are those of the part.
+  placement of the paginator, as content of the document. The one place that decides which rows are drawn on the page of
+  the layer is `PlanSignatories`; both `PaintSignatories` (pass 2) and `PlanRollover` (pass 1, called by the paginator
+  for each page it makes) call it, so the two passes cannot disagree. The room is the inner height of the box when the
+  box has a height; a box without a height is limited by what is left of its reference (the page or the content frame)
+  below the top of an edge box, and has no limit when it is anchored. The rows that fit are kept and the others are
+  handed on, except that a signer block is whole or not at all: a row that stays with the next row (the rows of one
+  stacked signer, the heading of a group, the header of a table group) and a line of a paragraph that is cut in the
+  middle are not kept without the row they go with. A stacked layer therefore keeps the signer blocks that fit
+  completely (with the heading of its group before the first block) and draws nothing when not even the first block
+  fits. Nothing is left out and nothing is reported here: `PlanRollover` returns, for every signatories layer that is
+  shown on the page (the same `on` and `when` gate as `Paint`), the request that draws the signers that remain
+  (`BlockLayouter.RestAfter`), and the paginator puts them on pages that follow (see *Paginator Design*). A layer with
+  no signers left adds nothing. An optional border is drawn around the blocks that are kept, and not at all when nothing
+  is kept. The layer hands its own layout (table or stacked) and row templates, when it has them, to the block layouter
+  in the request, so that a cover can stack its signers while the part stays a table (or the reverse); the signer
+  numbers, the anchors, and the signature fields are those of the part.
 
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 

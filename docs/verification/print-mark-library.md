@@ -934,6 +934,13 @@ reads the PDF file back.
   lists the groups, the signers, and the lines to sign and date from the metadata; the second lets many signers roll
   over to further pages with the group headings repeated; the third writes one empty signature field per signer on its
   signature line, tagged as a form element, with the accessibility checker reporting nothing.
+- `PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage` and
+  `PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict`
+  (`PrintMark-Lib-SignatoryRollover`, in `Layout/SignatoriesLayerTests.cs`, which compile whole projects like the system
+  tests): a cover with an approvals box of 220 points shows the one author and four approvers once and in order over the
+  cover and a continuation page under "Approvals (continued)" with the pages numbered 1 to 3 and nothing reported, and a
+  signer whose text is taller than a page is still placed and reported as `PM0022`, a warning that becomes an error in a
+  strict project.
 - `PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading` and
   `PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText` (`PrintMark-Lib-RevisionHistory`): The first
   prints the heading and the table of the revisions of the metadata; the second repeats the table header on every page

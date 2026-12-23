@@ -282,6 +282,15 @@ sections:
                 tests:
                   - PageTemplate_RuleSpec_ContentGap_DefaultsToNull
 
+              - id: PrintMark-PageTemplate-SignatoriesLayerContinuation
+                title: >-
+                  The PageTemplate shall let a signatories layer carry the name of the page template and the text of the
+                  title of its continuation pages, unset unless a theme gives them, and compare layers by them.
+                justification: |
+                  The layer must be able to tell its own choice from the one of the theme.
+                tests:
+                  - PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality
+
               - id: PrintMark-PageTemplate-SignatoriesLayerLayout
                 title: >-
                   The PageTemplate shall let a signatories layer carry a layout and row templates of its own that are
