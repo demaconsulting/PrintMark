@@ -45,6 +45,7 @@ page-templates:
 | `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
 | `styles` | The style of every kind of block |
 | `footnotes` | The numbers and notes of footnotes and the rule above them, see *Footnotes* |
+| `cross-references` | The words, delimiters, and look of numbered cross-references, see *Cross-References* |
 | `defaults` | The page templates that parts use when they name none |
 | `page-templates` | The pages, see *Page Templates and Numbering* |
 
@@ -736,6 +737,47 @@ footnotes:
 The text of a note hangs after its label, which links back to the reference. A note that does not fit on a page
 continues on the next page, see *Footnotes* in *Writing Markdown*. The part-by-part numbering is a setting of the whole
 theme, so it applies to every part of the project that uses the theme.
+
+## Cross-References
+
+The `cross-references` section styles the numbered references of *Writing Markdown* (`@fig:boot`, `[@tbl:a; @tbl:b]`):
+the words in front of the number, the separators, the wording of the page form, and the look. Every key is optional;
+the example writes short words and a page wording of its own.
+
+```yaml
+cross-references:
+  prefixes:
+    fig: {singular: Fig., plural: Figs.}
+    tbl: {singular: Tab., plural: Tabs.}
+    sec: {singular: Sec., plural: Secs.}
+    eq: {singular: Eq., plural: Eqs.}
+    lst: {singular: Listing, plural: Listings}
+    app: {singular: Annex, plural: Annexes}
+  link: true
+  ranges: true
+  delimiter: ", "
+  range-delimiter: "-"
+  page: "{reference}, p. {page}"
+  color: "#2F6B3A"
+  underline: false
+```
+
+- `prefixes`: one map for each kind of target: `fig` (figure), `tbl` (table), `sec` (section), `eq` (equation), `lst`
+  (code listing), and `app` (an appendix, a level-1 heading of the appendices; a deeper heading of an appendix is a
+  section). `singular` is used for one reference (defaults Figure, Table, Section, Equation, Listing, Appendix) and
+  `plural` for a group of several (Figures, Tables, Sections, Equations, Listings, Appendices); a map that gives only
+  the singular uses it for both. A reference written `@Fig:boot` capitalizes each word of the prefix.
+- `link`: whether the number is a link to its target; default `true`.
+- `ranges`: whether three or more consecutive numbers are written as a range, "Figures 1-3"; default `true`.
+- `delimiter`: the text between the references of a group and between groups; default `, `. `range-delimiter` is the
+  text between the ends of a range; default an en dash.
+- `page`: the wording of a reference written `[@fig:boot, page]`; `{reference}` is the reference and `{page}` the label
+  of the page; default `{reference} on page {page}`. The template must contain `{reference}`.
+- `color` and `underline`: how a reference is drawn; by default as a link (the `link` style).
+
+The numbers themselves are those of the captions and the headings, so the captions keep their own label (`label` of the
+`table`, `figure`, and `code` styles). A page template cannot restyle the references; the section belongs to the whole
+theme.
 
 ## Default Templates
 

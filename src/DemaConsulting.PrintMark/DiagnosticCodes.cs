@@ -254,4 +254,24 @@ internal static class DiagnosticCodes
     ///     message names the heading or the part; the document is laid out as if the marker was not there.
     /// </summary>
     public const string AppendixMarkerIgnored = "PM0042";
+
+    /// <summary>
+    ///     A numbered cross-reference names a label that no figure, table, section, equation, or listing has (Warning;
+    ///     an error in a strict project): <c>@fig:boot</c> with no <c>{#fig:boot}</c>. The reference is written as
+    ///     the prefix with <c>??</c> in place of the number.
+    /// </summary>
+    public const string UnknownReference = "PM0039";
+
+    /// <summary>
+    ///     Two targets have the same cross-reference label (Warning; an error in a strict project): the references go to
+    ///     the first one.
+    /// </summary>
+    public const string DuplicateLabel = "PM0040";
+
+    /// <summary>
+    ///     A cross-reference names a target that has no number (Warning; an error in a strict project): a heading in a part
+    ///     or document with numbering off, or a figure, table, or listing whose caption is not numbered or that has no
+    ///     caption. The reference is written as the title of the target (or <c>??</c> when it has none).
+    /// </summary>
+    public const string LabelWithoutNumber = "PM0041";
 }

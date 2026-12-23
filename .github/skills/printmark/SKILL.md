@@ -81,6 +81,7 @@ examples before writing a key.
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Footnotes and inline notes | `markdown/footnotes` |
+| Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Images and diagrams as figures | `markdown/figures` |
 | Theme: look of the pages | `theme` and its child cards |

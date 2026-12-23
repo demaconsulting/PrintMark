@@ -1618,3 +1618,20 @@ sections:
               - LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline
             children:
               - PrintMark-BlockLayouter-Appendices
+
+          - id: PrintMark-Layout-CrossReferences
+            title: >-
+              The Layout subsystem shall write the numbered cross-references of all the parts of a document with the
+              numbers that the captions and the headings print (the appendices included), resolve a reference to a
+              target in a later part or further down by laying the document out again with the labels of the run before,
+              write the page of the target for the page form with the page labels of the pages, stop when the result
+              does not change, report an unknown label, a duplicate label, and a target without a number, and give the
+              same layout for the same input.
+            justification: |
+              A reference can name a target in another part and below the reference, and a page is known only when the
+              pages are made, so the layout of the parts and the pages must work together and must end.
+            tests:
+              - LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages
+            children:
+              - PrintMark-BlockLayouter-CrossReferences
+              - PrintMark-Paginator-CrossReferenceRuns

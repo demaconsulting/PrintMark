@@ -1132,3 +1132,38 @@ readback of the PDF file (`PrintMark-Lib-Appendices`):
   numbers off, an appendix part gives one `PM0042` warning, the project still succeeds, and the headings have no number.
 - `PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant`: the file with appendices compiled twice at
   PDF/A-3a and 3b is byte for byte the same, has no PDF/A and no accessibility finding, and passes both checkers.
+
+#### Numbered cross-references
+
+The scenarios are in `PrintMarkLibraryCrossReferenceTests.cs` (the library, through a strict project of a body, an
+appendix, a contents page, and the lists of figures and tables) and `CrossReferenceIntegrationTests.cs` (the tool):
+
+- `PrintMarkLibrary_CrossReferences_Text_NumbersAgreeWithCaptionsAndHeadings` (`PrintMark-Lib-CrossReferences`): the
+  project has no report beyond information; the text has "Figure 1, Table 1, Listing 1 and Section 1.1", "Figures 1, 2",
+  "1", "Panel 2", "Table 2 and Appendix A" (both later in the document), "Section A.1", and the captions and headings
+  print the same numbers; there is no "??", and an e-mail address, a lone `@`, and `@smith2020` are as typed.
+- `PrintMarkLibrary_CrossReferences_ListsOfFiguresAndTables_ShowTheSameNumbers` (`PrintMark-Lib-CrossReferences`): the
+  lists of figures and tables print "Figure 1", "Figure 2", and "Table 2" with the captions that the references name.
+- `PrintMarkLibrary_CrossReferences_Links_GoToTheTargetsOnTheirPages` (`PrintMark-Lib-CrossReferences`): the links of
+  the paragraph go to `pm:figure-1`, `pm:table-1`, `pm:listing-1`, `pm:figure-2`, `pm:table-2`, the section, and the
+  appendix, all resolved, on the page of the target (the table and the appendix on later pages).
+- `PrintMarkLibrary_CrossReferences_PageForm_NamesThePageOfTheTarget` (`PrintMark-Lib-CrossReferences`): "Figure 1 on
+  page n" and "Appendix A on page m" with the pages that the file shows for the targets.
+- `PrintMarkLibrary_CrossReferences_Structure_HasReferencesWithLinks` (`PrintMark-Lib-CrossReferences`): the structure
+  has the `Reference` elements of the references, with `Link` elements that hold "Figure 1" and "Table 2", and the
+  accessibility check has no finding.
+- `PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject` and
+  `PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten`
+  (`PrintMark-Lib-CrossReferences`): in a strict project an unknown figure is `PM0039` and a label used twice `PM0040`,
+  both errors with the file and line and the label in the message; without a strict project the same is a warning and
+  the file has "Figure ??", and a reference to a heading without a number is `PM0041` and writes the title.
+- `PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-CrossReferences`): a theme that sets
+  every key (short words, `/`, no ranges, a page template, no links) compiles in a strict project without a warning,
+  the text has the words, the delimiter, and the template, and the paragraph has no link.
+- `PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-CrossReferences`): the file
+  compiled twice at PDF/A-3a, 3b, and 3u is byte for byte the same, has no PDF/A and no accessibility finding, and has
+  the conformance of the level.
+- `PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers` and
+  `PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-CrossReferences`): the
+  tool compiles a document with references with `--strict` (exit code 0) and writes the numbers; an unknown label is a
+  warning with exit code 0 and a file without `--strict`, and an error with exit code 1 and no file with it.

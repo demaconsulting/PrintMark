@@ -224,3 +224,11 @@ The numbering of appendices is in `Theming/AppendixNumberingTests.cs`:
   (`PrintMark-Theme-AppendixNumbering`): the letters are A, Z, AA, AZ, BA, AAA, small letters, and numbers, a count of 0
   is the first letter, and the letter takes the place of the first counter of the format ("B.3.4", "B"), also below a
   depth that is not numbered (no number) and for a format that does not name the depth ("B.3").
+
+The style of cross-references is in `Theming/CrossReferenceStyleTests.cs`:
+
+- `CrossReferenceStyle_Defaults_AreTheDocumentedValues`, `CrossReferenceStyle_PrefixOf_ChoosesByKind`, and
+  `CrossReferenceStyle_Equality_DiffersInEveryValueAndHashesTheSame` (`PrintMark-Theme-CrossReferenceStyle`): the
+  defaults are Figure/Figures to Appendix/Appendices, links, ranges, `, `, an en dash, `{reference} on page {page}`, and
+  no color or underline, a theme without the section has them; each kind has its words and the appendix words only for
+  an appendix; and styles that differ in any of the thirteen values are not equal.

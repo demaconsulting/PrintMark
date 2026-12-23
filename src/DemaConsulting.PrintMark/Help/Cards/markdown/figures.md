@@ -8,6 +8,7 @@ see-also:
   - markdown
   - project/schema
   - files
+  - markdown/references
   - errors/codes
 examples:
   - name: figures
@@ -89,3 +90,8 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
   Notes of a diagram renderer are information.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
   names the reason and the picture is complete, but a vector drawing was lost.
+
+## Labels
+
+`{#fig:name}` among the attributes after an image or a diagram (`![Caption](a.png){#fig:name width=50%}`) names the
+figure, so that `@fig:name` can refer to its number, see [[markdown/references]].

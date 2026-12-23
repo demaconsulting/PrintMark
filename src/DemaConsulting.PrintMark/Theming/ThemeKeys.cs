@@ -193,7 +193,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Root = new(
         string.Empty,
-        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes"]);
+        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes", "cross-references"]);
 
     /// <summary>
     ///     The keys of one font family: its four faces.
@@ -430,6 +430,23 @@ internal static class ThemeKeys
     public static readonly ThemeKeySet FootnoteRule = new("footnotes.rule", ["color", "width", "length", "space-before", "space-after"]);
 
     /// <summary>
+    ///     The keys of the <c>cross-references</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferences = new(
+        "cross-references",
+        ["prefixes", "link", "ranges", "delimiter", "range-delimiter", "page", "color", "underline"]);
+
+    /// <summary>
+    ///     The keys of the prefixes of cross-references: one for each kind of label.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferencePrefixes = new("cross-references.prefixes", ["fig", "tbl", "sec", "eq", "lst", "app"]);
+
+    /// <summary>
+    ///     The keys of the prefix words of one kind of label.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferencePrefix = new("cross-references.prefixes.(fig|tbl|sec|eq|lst|app)", ["singular", "plural"]);
+
+    /// <summary>
     ///     The keys of the inline code style.
     /// </summary>
     public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background", "break-tokens"]);
@@ -611,7 +628,8 @@ internal static class ThemeKeys
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,
         LayerBox, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
         LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories,
-        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule, HeadingNumbersAppendix
+        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule, HeadingNumbersAppendix,
+        CrossReferences, CrossReferencePrefixes, CrossReferencePrefix
     ];
 
     /// <summary>

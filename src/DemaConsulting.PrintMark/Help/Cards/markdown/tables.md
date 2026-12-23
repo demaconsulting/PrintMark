@@ -7,6 +7,7 @@ tags:
 see-also:
   - markdown
   - project/parts
+  - markdown/references
   - errors/codes
 examples:
   - name: tables
@@ -71,3 +72,8 @@ A word that is wider than its column breaks after `_`, `.`, `/`, `\`, `-`, or `:
 hyphen is drawn, and copying or extracting the text gives the word back whole. Column widths take this into
 account, so a table of long test names or requirement ids that fits when its words break is not reported.
 `break-tokens: false` in the `table` style switches it off, see [[theme/tables]].
+
+## Labels
+
+`{#tbl:name}` at the end of the caption (`Table: Caption {#tbl:name}`) names the table, so that `@tbl:name` can refer
+to its number, see [[markdown/references]].

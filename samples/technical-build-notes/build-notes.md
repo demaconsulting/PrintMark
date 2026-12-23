@@ -18,7 +18,7 @@ the evidence to keep, and the [known issues](#known-issues) are described below.
 - The bootloader, built once and shared by both boards.
 - The configuration defaults, which are compiled into the main image.
 
-Table: Build matrix for release 3.4.0
+Table: Build matrix for release 3.4.0 {#tbl:matrix}
 
 | Artifact | Board | Toolchain | Size (KiB) | Signed |
 | :----------- | :--------- | :-------- | -------: | :------: |
@@ -27,6 +27,9 @@ Table: Build matrix for release 3.4.0
 | `ocu-boot.bin` | Both | 12.2 | 64 | Yes |
 | `ocu-defaults.cfg` | Both | None | 4 | No |
 | `ocu-release.zip` | Both | Packaging script 77 | 1,402 | Yes |
+
+@Tbl:matrix lists the artifacts. The faults that a unit can show are in @sec:faults, and the calibration limits that
+stop a release are in @sec:limits (see [@sec:limits, page]).
 
 ## Excluded components
 
@@ -96,9 +99,9 @@ flowchart LR
   D -- no --> G[Report]
 ```
 
-The compile stages take most of the time, as the chart shows.
+The compile stages take most of the time, as @fig:times shows.
 
-![Build time per stage for a typical release build, in minutes](images/build-times.png){width=60%}
+![Build time per stage for a typical release build, in minutes](images/build-times.png){#fig:times width=60%}
 
 ## Preparing the machine
 
@@ -271,11 +274,11 @@ Waiting is the workaround; the unit recovers by itself.
 On the extended-temperature board the calibration prompt is shown twice after a factory reset. Dismissing the second
 prompt is harmless.
 
-## Fault codes
+## Fault codes {#sec:faults}
 
-A unit that detects a fault shows a code on the service console. The table lists every code of this release.
+A unit that detects a fault shows a code on the service console. @Tbl:faults lists every code of this release.
 
-Table: Fault codes shown on the service console
+Table: Fault codes shown on the service console {#tbl:faults}
 
 | Code | Area | Meaning | Action |
 | ------- | --------- | -------------------------------- | ------------------------ |

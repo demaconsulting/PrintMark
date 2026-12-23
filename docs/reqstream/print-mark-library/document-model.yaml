@@ -155,3 +155,14 @@ sections:
               note.
             tests:
               - DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText
+
+          - id: PrintMark-DocumentModel-CrossReference
+            title: >-
+              The DocumentModel shall describe a numbered cross-reference as an inline that carries a copy of its
+              references (kind, name, and the flags of the written form) and its typed text, and the labels of tables,
+              figures, and code blocks as the identifier that was written.
+            justification: |
+              Layout writes the number, so the model must keep what was written, immutably, and the typed text stands
+              for the reference where no layout is at hand.
+            tests:
+              - CrossReference_Items_AreCopiedAndCompareByValue

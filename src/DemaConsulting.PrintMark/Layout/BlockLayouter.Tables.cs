@@ -118,6 +118,7 @@ internal sealed partial class BlockLayouter
         var captionLabel = string.Empty;
         var captionItems = captionNode is null ? null : BuildCaption(table.Caption!, style.Number, style.Label, captionStyle, captionNode, table, ref _tableNumber, out captionLabel);
         var captionNav = captionNode is null ? null : CaptionNav(NavKind.Table, table.Caption!, captionLabel);
+        RegisterCaptionLabel(table.Label, LabelKind.Table, captionNode is not null && style.Number ? _tableNumber : 0, captionNav?.Dest, table.Caption, table);
         if (captionItems is not null && captionAbove)
         {
             AppendText(
@@ -244,7 +245,7 @@ internal sealed partial class BlockLayouter
     private NavMark CaptionNav(NavKind kind, IReadOnlyList<IInline> caption, string labelText)
     {
         var count = kind == NavKind.Table ? ++_tableDestinations : ++_figureDestinations;
-        var plain = string.Join(' ', InlineText.ToPlainText(caption).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var plain = string.Join(' ', PlainOf(caption).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         var name = kind == NavKind.Table ? "pm:table-" : "pm:figure-";
         return new NavMark(kind, name + count.ToString(CultureInfo.InvariantCulture), labelText.Trim(), plain, 0);
     }

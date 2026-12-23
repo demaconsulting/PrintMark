@@ -66,6 +66,8 @@ Constructs and their treatment:
 | Inline HTML tag | known element: tag dropped (see below); other name: literal text | `PM0004` |
 | Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
+| `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
+| `{#tbl:id}`, `{#fig:id}` | `Label` of the table, figure, or code block | none |
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
@@ -260,6 +262,24 @@ Two extensions of `PandocSyntaxExtension` complete the syntax:
   follows, the parser gives the bracket to the link parser of the pipeline with the text cut off after it, which closes
   it as the shortcut reference that it is; any other bracket is left alone, so `[text][label]` and undefined labels keep
   their meaning.
+
+#### Numbered cross-references (`PandocSyntax.cs`)
+
+`CrossReferenceParser` (an inline parser for `@` and `[`, placed first in the pipeline) reads the syntax of
+pandoc-crossref. A bare reference is `@` and one of the prefixes `fig`, `tbl`, `sec`, `eq`, or `lst` (the first letter
+may be a capital, which sets `Capitalize`), a colon, and a name of letters, digits, and underscores that may hold `-`,
+`:`, `.`, `+`, and `/` inside it; punctuation at the end is not part of the name, so a sentence can end with a
+reference. An at sign after a letter, a digit, or an underscore is part of an address and is declined. A bracket group
+is read up to the closing bracket when no other bracket is inside and no `(`, `[`, or `{` follows it (a link, a
+reference link, or a span stays as it is); its text is split at semicolons and each part must be an optional prefix text
+(`Panel`), an optional minus sign (`SuppressPrefix`), the reference, and an optional suffix `, page` (`Page`), or the
+whole group is declined. `CrossReferenceNode` carries the `ReferenceItem`s and the text as written; the converter makes
+a `CrossReference` of it, except in the text of a link, where it becomes the typed text because a link cannot hold a
+link. Any other `@word`, a citation such as `[@smith2020]`, a prefix without a name, and an escaped at sign are left to
+Markdig and stay text. The labels are read where the construct has them: the trailing `{#id}` of a table caption
+(`TryReadCaption`, before or after the table), the identifier among the attributes of an image or a diagram
+(`ParseAttributes` keeps it under the key `#`), and the identifier of a code fence (`CodeOptions.Label`); a heading's
+identifier is its anchor. The parser does not check that a label exists: that is the work of the layout.
 
 ### Error Handling
 

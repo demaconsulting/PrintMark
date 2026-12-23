@@ -72,6 +72,13 @@ Pandoc's heading attributes carry over: a heading that ends in `{#id .appendix}`
 Pandoc build starts the lettered appendices in PrintMark too, when the headings are numbered (`number-sections`); the
 `appendix: true` key of a native part does the same for a whole part, see *Moving to a Native Project*.
 
+The cross-references of the pandoc-crossref filter work without the filter: `@fig:id`, `@tbl:id`, `@sec:id`, `@eq:id`,
+`@lst:id`, the group `[@fig:a; @fig:b]`, the capitalized `@Fig:id`, and the suppressed prefix `[-@fig:id]`, with the
+labels `{#fig:id}`, `{#tbl:id}`, `{#lst:id}`, and `{#sec:id}` on their targets, see *Cross-References* in *Writing
+Markdown*. The words of the references (`figPrefix`, `tblPrefix`, `secPrefix`, `eqnPrefix`, `lstPrefix` in the metadata
+of a Pandoc defaults file) are not read from the metadata: set them in the `cross-references` section of a theme, see
+*Themes*. The metadata keys stay available as fields and are never an error.
+
 The metadata that PrintMark writes into the PDF file comes from the keys of the combined metadata, see *Metadata and
 Fields*: `title`, `author`, `subject` (else `description`), `keywords`, and `language` (else `lang`). Every other key is
 available as a field.

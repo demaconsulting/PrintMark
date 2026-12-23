@@ -434,13 +434,15 @@ internal sealed record LineRange(int From, int To);
 /// <param name="Highlight">The lines (as numbered by <paramref name="FirstLine"/>) that stand out on a colored background.</param>
 /// <param name="Wrap">Whether long lines wrap (<see langword="true"/>), or are made to fit by shrinking (<see langword="false"/>); <see langword="null"/> for the default (wrap).</param>
 /// <param name="Caption">The caption text, or <see langword="null"/> for none.</param>
+/// <param name="Label">The cross-reference label as written (<c>lst:main</c> for <c>{#lst:main}</c>), or <see langword="null"/> for none.</param>
 internal sealed record CodeOptions(
     double? FontSize,
     bool LineNumbers,
     int FirstLine,
     IReadOnlyList<LineRange> Highlight,
     bool? Wrap,
-    string? Caption)
+    string? Caption,
+    string? Label = null)
 {
     /// <summary>
     ///     The copied highlighted line ranges.
@@ -635,6 +637,12 @@ internal sealed record TableBlock(
         get => _caption;
         init => _caption = value is null ? null : ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the cross-reference label of the table as written after the caption (<c>tbl:timing</c> for
+    ///     <c>{#tbl:timing}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>
@@ -684,6 +692,12 @@ internal sealed record FigureBlock(
         get => _caption;
         init => _caption = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the cross-reference label of the figure as written in its attributes (<c>fig:boot</c> for
+    ///     <c>{#fig:boot}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>
@@ -997,4 +1011,65 @@ internal static class InlineText
 
         return string.Concat(inlines.Select(inline => inline.PlainText));
     }
+}
+
+/// <summary>
+///     What a cross-reference label names: the prefix of the label (<c>fig</c>, <c>tbl</c>, <c>sec</c>, <c>eq</c>,
+///     <c>lst</c>) in the syntax of pandoc-crossref.
+/// </summary>
+internal enum LabelKind
+{
+    /// <summary>A figure (<c>fig:</c>).</summary>
+    Figure,
+
+    /// <summary>A table (<c>tbl:</c>).</summary>
+    Table,
+
+    /// <summary>A section or appendix (<c>sec:</c>).</summary>
+    Section,
+
+    /// <summary>A numbered equation (<c>eq:</c>).</summary>
+    Equation,
+
+    /// <summary>A code listing (<c>lst:</c>).</summary>
+    Listing
+}
+
+/// <summary>
+///     One reference of a cross-reference: <c>@fig:boot</c> or one entry of <c>[@fig:a; @fig:b]</c>.
+/// </summary>
+/// <param name="Kind">What the label names.</param>
+/// <param name="Name">The label without its prefix (<c>boot</c> for <c>@fig:boot</c>).</param>
+/// <param name="Capitalize">Whether the prefix was written with a capital letter (<c>@Fig:boot</c>), so that the words of the prefix start with one.</param>
+/// <param name="SuppressPrefix">Whether the prefix is left out (<c>[-@fig:boot]</c>) and only the number is written.</param>
+/// <param name="Prefix">The prefix that replaces the one of the theme (<c>[Panel @fig:boot]</c>), or <see langword="null"/> for the prefix of the theme.</param>
+/// <param name="Page">Whether the page of the target is written too (<c>[@fig:boot, page]</c>).</param>
+internal sealed record ReferenceItem(LabelKind Kind, string Name, bool Capitalize, bool SuppressPrefix, string? Prefix, bool Page);
+
+/// <summary>
+///     A numbered cross-reference in the text (<c>@fig:boot</c>, <c>[@tbl:a; @tbl:b]</c>): the layout replaces it by linked
+///     text such as "Figure 3" once it knows the numbers.
+/// </summary>
+/// <param name="Items">The references, in the order written; at least one.</param>
+/// <param name="Text">The reference as written, which stands for it where the layout is not available (a heading identifier).</param>
+internal sealed record CrossReference(IReadOnlyList<ReferenceItem> Items, string Text) : IInline
+{
+    /// <summary>
+    ///     The copied references.
+    /// </summary>
+    private readonly IReadOnlyList<ReferenceItem> _items = ReadOnlyCopy.Of(Items);
+
+    /// <summary>
+    ///     Gets the references, in the order written.
+    /// </summary>
+    public IReadOnlyList<ReferenceItem> Items
+    {
+        get => _items;
+        init => _items = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the text as written; the layout writes the number and the prefix instead.
+    /// </summary>
+    public string PlainText => Text;
 }

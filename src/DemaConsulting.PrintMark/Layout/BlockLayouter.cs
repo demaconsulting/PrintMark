@@ -164,7 +164,11 @@ internal sealed partial class BlockLayouter
     ///     Forgets everything that was laid out: the rows, diagnostics, section, table, figure, and listing numbers, the
     ///     destination counters, the reported unknown styles and span classes, and the outline.
     /// </summary>
-    public void Reset()
+    /// <param name="keepLabels">
+    ///     Whether the labels of the cross-references registered so far (and the page labels) are kept as the earlier ones, so
+    ///     that a reference that looks ahead resolves in the next run; the default forgets them.
+    /// </param>
+    public void Reset(bool keepLabels = false)
     {
         _rows.Clear();
         _diagnostics.Clear();
@@ -183,6 +187,7 @@ internal sealed partial class BlockLayouter
         _anonymousHeadings = 0;
         ResetNotes();
         ResetAppendices();
+        ResetReferences(keepLabels);
     }
 
     /// <summary>
@@ -382,7 +387,7 @@ internal sealed partial class BlockLayouter
         Flatten(heading.Content, run, node, heading, items);
 
         // The page furniture can show the current section, so a level-1 heading is marked on its first row
-        var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var plain = string.Join(' ', PlainOf(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         var mark = new HeadingMark(heading.Level, plain, number?.Text);
 
         // Every heading is a place that links and bookmarks can go to
@@ -391,6 +396,8 @@ internal sealed partial class BlockLayouter
         {
             RecordNumberedHeading(heading, destination, number, depth);
         }
+
+        RegisterHeadingLabel(heading, destination, number, depth, plain);
 
         var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false);
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
@@ -601,6 +608,7 @@ internal sealed partial class BlockLayouter
     ///     The number of a heading in a column of its own, or <see langword="null"/> for none: the text is broken in the
     ///     width after the column and its lines start there, and the number is placed on the first row.
     /// </param>
+    /// <param name="anchor">The name of a destination that is not listed in the contents and starts at the first row (a labeled listing), or <see langword="null"/>.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -613,7 +621,8 @@ internal sealed partial class BlockLayouter
         bool startsPage = false,
         PageSide? startSide = null,
         NavMark? nav = null,
-        NumberColumn? column = null)
+        NumberColumn? column = null,
+        string? anchor = null)
     {
         // The column never takes so much of the frame that less than the minimum width is left for the text
         var columnWidth = column is null ? 0 : Math.Clamp(column.Gap, 0, Math.Max(frame.Width - MinimumWidth, 0));
@@ -652,6 +661,7 @@ internal sealed partial class BlockLayouter
             {
                 Mark = i == 0 ? mark : null,
                 Nav = i == 0 ? nav : null,
+                Anchors = i == 0 && anchor is not null ? [anchor] : null,
                 StartsPage = i == 0 && startsPage,
                 StartSide = i == 0 ? startSide : null,
                 TopSpace = i == 0 && style.KeepSpaceAtTop ? before : 0
@@ -768,6 +778,9 @@ internal sealed partial class BlockLayouter
                     break;
                 case FootnoteRef footnote:
                     AddFootnoteReference(footnote, style, parent, block, items);
+                    break;
+                case CrossReference reference:
+                    AddCrossReference(reference, style, parent, block, items);
                     break;
                 case HardBreak:
                     items.Add(new ForcedBreak());

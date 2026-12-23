@@ -103,6 +103,17 @@ package PrintMarkLibrary_BlockLayouter {
         attribute isAppendix : Boolean;
     }
 
+    attribute def LabelEntry {
+        doc /* A target that a numbered cross-reference can name, registered where its number is made (a figure, table, listing, or heading; later equations through the registration call): the kind, the name without its prefix, the number a reference writes (empty when the target printed none), the destination links go to, the title, whether it is an appendix, its depth, and its place in the source. */
+        attribute kind : String;
+        attribute name : String;
+        attribute number : String;
+        attribute destination : String [0..1];
+        attribute title : String;
+        attribute isAppendix : Boolean;
+        attribute depth : Integer;
+    }
+
     attribute def FlowRow {
         doc /* The smallest piece of vertical flow: one line of a block, with the space above it and the rules for where a page may break around it. */
         attribute gapBefore : Real;
@@ -128,16 +139,19 @@ package PrintMarkLibrary_BlockLayouter {
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Appendices.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.CrossReferences.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
+                "src/DemaConsulting.PrintMark/Layout/CrossReferences.cs",
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/CrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",

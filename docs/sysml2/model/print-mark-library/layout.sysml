@@ -23,6 +23,7 @@ package PrintMarkLibrary_LayoutSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Markdown.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Tokens.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Appendices.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.CrossReferences.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",

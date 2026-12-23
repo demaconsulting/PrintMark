@@ -66,6 +66,10 @@ PrintMark provides:
 - ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
 - 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
   with a rule, links in both directions, and continuation on the next page
+- 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,
+  `[@fig:a; @fig:b]`, `[@fig:boot, page]`) prints linked text such as "Figure 3" or "Appendix A" with the numbers of the
+  captions and headings, resolves references to later targets, and reports a label that does not exist (`PM0039`, an
+  error with `--strict`)
 - ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
   boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,

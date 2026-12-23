@@ -195,3 +195,12 @@ The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
   cap of 0.4, 0.25, and 0.1 no page has notes taller than the cap and a note of 1800 words ends on pages that hold only
   notes; a sweep over the length of a note finds at least the orphan lines on the first page and the widow lines on the
   second; and a note that carried over comes before the note of the first row of the next page.
+
+The repeated runs for cross-references are in `Layout/PaginatorCrossReferenceTests.cs`:
+
+- `Paginator_CrossReferences_ForwardReference_ResolvesWithoutReport` (`PrintMark-Paginator-CrossReferenceRuns`): a
+  reference before its table is "Table 1" in the result, as it is for a table before the reference, with no report.
+- `Paginator_CrossReferences_PageForm_WritesThePageOfTheTarget` and
+  `Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun` (`PrintMark-Paginator-CrossReferenceRuns`): a document
+  of three pages names the page of a table that the text before it pushed down ("on page 3") and of a heading on the
+  first page, with no "?" and no `PM0029`; a part in a run of lower-case Roman numerals is named "on page i".

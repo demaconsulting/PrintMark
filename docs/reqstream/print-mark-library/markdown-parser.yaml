@@ -802,3 +802,25 @@ sections:
               - MarkdownParser_Heading_AppendixClass_IsStrippedAndKept
               - MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored
               - Heading_Classes_AreCopiedAndEmptyByDefault
+
+          - id: PrintMark-MarkdownParser-CrossReferences
+            title: >-
+              The MarkdownParser shall read `@fig:id`, `@tbl:id`, `@sec:id`, `@eq:id`, and `@lst:id` (also with a
+              capital first letter), a bracket group of them separated by semicolons with an optional prefix of its own,
+              a minus sign that leaves out the prefix, and the suffix `, page`, as a numbered cross-reference, end a
+              name before punctuation at its end, leave an address, a lone at sign, a name without one of the five
+              prefixes, a citation, a reference in code, a link, and a footnote reference as they are (a reference in
+              the text of a link is the typed text), and read the label at the end of a table caption, in the attributes
+              of an image, a diagram, and a code fence.
+            justification: |
+              The syntax must be the one of the documents that were written for the Pandoc pipeline, and text that only
+              looks like a reference (mail addresses, at signs, citations) must come out as it was typed.
+            tests:
+              - MarkdownParser_CrossReference_BareForm_ReadsEachPrefix
+              - MarkdownParser_CrossReference_CapitalizedPrefix_IsFlaggedAndOtherCapitalsAreText
+              - MarkdownParser_CrossReference_BracketGroup_ReadsListsSuppressionCustomPrefixAndPage
+              - MarkdownParser_CrossReference_LookAlikes_StayLiteral
+              - MarkdownParser_CrossReference_OtherConstructs_AreNotDisturbed
+              - MarkdownParser_CrossReference_Name_TakesInnerPunctuationButNotTheEnd
+              - MarkdownParser_CrossReference_InBlocks_IsFoundEverywhere
+              - MarkdownParser_CrossReference_Labels_AreCapturedFromCaptionsAttributesAndFences

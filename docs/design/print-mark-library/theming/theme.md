@@ -42,6 +42,7 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (`Bullets`, `LineHeight`, and the task boxes), `RuleStyle` |
 | `MarkdownStyle.cs` | `MarkdownStyle` (the Markdown construct styles) and `DefinitionStyle` (definition lists) |
 | `MarkdownStyle.cs` | `FootnoteStyle` with its reference, label, and rule styles, and `FootnoteNumbering` |
+| `MarkdownStyle.cs` | `CrossReferenceStyle` and `ReferencePrefix` (the look of references) |
 | `AppendixNumbering.cs` | `AppendixNumbering` (`Prefix`, `Style`, `Letter`) and `AppendixNumberStyle` |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
@@ -100,6 +101,12 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   light gray, with 6 points above and 4 below; 2 points separate two notes and two paragraphs of one note; and the notes
   of a page take at most 0.4 of the content area. `FootnoteStyle` is a record of records and takes part in the equality
   and the hash code of the theme through `MarkdownStyle`.
+- **Cross-reference style** (`Theme.Markdown.CrossReferences`): the prefixes Figure/Figures, Table/Tables,
+  Section/Sections, Equation/Equations, Listing/Listings, and Appendix/Appendices (`PrefixOf(kind, appendix)` chooses
+  one); every reference is a link in the style of links (`Link` true, `Color` and `Underline` null); three or more
+  consecutive numbers collapse to a range (`Ranges` true) written with an en dash; groups are separated by `, `; and a
+  reference that asks for the page is written with `{reference} on page {page}`. It is a record of records and takes
+  part in the equality and the hash code of the theme through `MarkdownStyle`.
 - **Navigation**: bookmarks for all six levels with the first level expanded, and a table of contents three levels deep
   with a dotted leader, page labels on, no connector, and the entries of a level offset by the step of the level (no
   `Indent` on the `toc-N` styles).

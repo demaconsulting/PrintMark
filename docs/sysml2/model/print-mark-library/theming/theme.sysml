@@ -192,6 +192,19 @@ package PrintMarkLibrary_Theme {
         attribute underline : Boolean;
     }
 
+    attribute def CrossReferenceStyle {
+        doc /* How numbered cross-references are written (the cross-references section of a theme): the singular and plural words of the six kinds of label (figure, table, section, equation, listing, appendix), whether the numbers are links, whether three or more consecutive numbers collapse to a range, the delimiter between references and between the ends of a range, the template of the page form with {reference} and {page}, and the color and underline of a reference (unset: those of links). */
+        attribute singularWords : String [6];
+        attribute pluralWords : String [6];
+        attribute link : Boolean;
+        attribute ranges : Boolean;
+        attribute delimiter : String;
+        attribute rangeDelimiter : String;
+        attribute page : String;
+        attribute color : Rgb [0..1];
+        attribute underline : Boolean [0..1];
+    }
+
     attribute def QuoteStyle {
         doc /* How block quotations look. */
         attribute textColor : Rgb;
@@ -474,6 +487,7 @@ package PrintMarkLibrary_Theme {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");

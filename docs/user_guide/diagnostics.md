@@ -19,7 +19,8 @@ released, so scripts can match on them, and a message may be reworded between re
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
 error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
-`PM0025`), the image of a page layer that cannot be used (`PM0019`), and a character that no font has (`PM0035`) are
+`PM0025`), the image of a page layer that cannot be used (`PM0019`), a character that no font has (`PM0035`), and a
+cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`) are
 errors, the warnings that are found while a
 project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
 a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error, and a field
@@ -69,6 +70,9 @@ warnings. See *Command-Line Reference*.
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 | `PM0038` | Warning (Error, strict) | A diagram or SVG picture is drawn as pixels, not vectors; the message says why |
+| `PM0039` | Warning (Error, strict) | A cross-reference such as `@fig:boot` names no label; it prints `??` |
+| `PM0040` | Warning (Error, strict) | Two targets have the same label; references go to the first |
+| `PM0041` | Warning (Error, strict) | A cross-reference names a target without a number; its title is printed |
 | `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
 
 ## What to Do
@@ -199,6 +203,13 @@ warnings. See *Command-Line Reference*.
   `{.appendix}` is on a heading below level 1 (it starts appendices only on a level-1 heading), or the headings are not
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
   numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
+- `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:
+  `@fig:boot` with no `{#fig:boot}`. The reference prints "Figure ??". Check the spelling, or add the label. It is an
+  error in a strict build, so a document with a broken reference is not published. `PM0040` means that two targets have
+  the same label (the message names the first); the references go to the first, so rename the second. `PM0041` means
+  that the target of a reference has no number (its headings are not numbered, or its caption is not numbered or is
+  missing); the reference prints the title of the target. Both are errors in a strict build too. See *Cross-References*
+  in *Writing Markdown*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
   strict build.
@@ -212,8 +223,9 @@ warnings. See *Command-Line Reference*.
 - `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word,
   even where long words of a table break at their natural points (after `_ . / \ - :` and at camelCase boundaries).
   Shorten the words, use fewer columns, or a smaller table font.
-- `PM0029` means that the page numbers of a table of contents changed on each pass. The last numbers are printed and
-  some may be off by a page; shorten the contents or add `start: next` to the part after it.
+- `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
+  pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
+  part after it.
 - `PM0030` is a note that a contents part or a list has no entries, such as a list of tables in a document with no
   captioned table. Add captions, or remove the part.
 - `PM0031` means that a code block with `wrap=false` cannot be shrunk to fit even at 6 points, so its lines wrap.

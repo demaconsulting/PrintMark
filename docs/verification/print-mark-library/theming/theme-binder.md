@@ -538,3 +538,14 @@ The keys of `heading-numbers.appendix` are in `Theming/AppendixNumberingTests.cs
   theme that says nothing have the prefix `Appendix ` and capital letters; `prefix` and `style` bind, one alone keeps
   the other, an empty prefix is allowed, and themes that differ are not equal; a style of `roman` is an error that names
   the key and keeps the default, an unknown key `suffix` is reported, and a value that is not a map is reported.
+
+The keys of `cross-references` are in `Theming/CrossReferenceStyleTests.cs`:
+
+- `ThemeBinder_CrossReferences_EveryKey_IsBound`,
+  `ThemeBinder_CrossReferences_PartialSection_KeepsDefaultsAndSingularStandsForPlural`, and
+  `ThemeBinder_CrossReferences_WrongValues_AreReportedAndKeepTheDefaults` (`PrintMark-ThemeBinder-CrossReferences`):
+  every key binds without a report (the six prefixes with both words, the switches, the delimiters, the page template, a
+  palette color); a section that gives one word of one kind, one word of another, and a delimiter keeps the rest and the
+  singular word stands for the plural; a page template without `{reference}`, a `link` that is not a boolean, an unknown
+  key in the section, in `prefixes`, and in a prefix, and a section that is not a map are reported and keep the
+  defaults.

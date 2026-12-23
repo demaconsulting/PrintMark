@@ -1233,3 +1233,20 @@ sections:
             children:
               - PrintMark-ThemeBinder-AppendixNumbering
               - PrintMark-Theme-AppendixNumbering
+
+          - id: PrintMark-Theming-CrossReferenceStyle
+            title: >-
+              The Theming subsystem shall bind the `cross-references` section of a theme (the singular and plural words
+              of each kind of label, the link switch, the ranges switch, the delimiters, the page template, the color,
+              and the underline), keep every key that is left out at its default, use the singular word for both when
+              only it is given, report a page template without `{reference}`, a value of the wrong type, and an unknown
+              key, and apply the style to the references that the layout writes.
+            justification: |
+              The words of a reference differ between organizations and languages, so a theme must set them, and a wrong
+              value must never silently leave the default look.
+            tests:
+              - ThemingSubsystem_CrossReferences_ThemeKeys_ReachTheTextOfTheLayout
+              - BlockLayouter_CrossReferences_FollowTheStyleOfTheTheme
+            children:
+              - PrintMark-ThemeBinder-CrossReferences
+              - PrintMark-Theme-CrossReferenceStyle

@@ -57,6 +57,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   feature the vector drawing cannot show exactly, too many operations, or a failed export of a diagram). The picture is
   complete, but a vector drawing was lost, and a strict build must not hide that.
 - `PM0034`: a finding of the PDF/A check.
+- `PM0039`, `PM0040`, and `PM0041`: a cross-reference to a label that does not exist, a label that is used twice, and
+  a reference to a target without a number. They are found while the pages are laid out, and the compiler makes them
+  errors, so a strict build cannot publish a `Figure ??`.
 
 ## What changes level without becoming an error
 

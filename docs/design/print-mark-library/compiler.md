@@ -62,7 +62,7 @@ All public types are immutable and safe to share between threads.
   line is null or at least 1 (`ArgumentOutOfRangeException`).
 - `DiagnosticSeverity` (enumeration): `Info`, `Warning`, `Error`, ordered by seriousness.
 - `PageSize` (enumeration): `Letter` and `A4`. `PdfALevel` (enumeration): `None`, `A3a`, `A3b`, `A3u`.
-- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0038`.
+- `DiagnosticCodes` (internal static class): the stable code constants `PM0001` to `PM0042`.
 - `GeneratedParts` (internal static class): builds the document of a revision history part and of a signatories part.
 
 The compiler keeps a reference to its options, whose keyword list is already a copy; it has no other state, which is
@@ -94,7 +94,9 @@ reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of con
 `PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face can show, replaced by a
 question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does not define, a warning),
 `PM0042` (an appendix marker that has no effect, a warning that stays a warning in strict mode; it comes from the parser
-and the block layouter);
+and the block layouter), `PM0039`, `PM0040`, and `PM0041` (a numbered cross-reference to a label that does not exist, a
+label that two targets have, and a target that has no number; found by the block layouter, warnings that are errors in
+strict mode);
 the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be written, a warning),
 `PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or attachments, a note),
 and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered; `PM0008` (a character replaced by a
@@ -132,10 +134,11 @@ The private core that every `Compile` overload calls, for sources with or withou
    fields of its front matter, the generated documents, and the flag of the part that says whether its headings are in
    the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics
    through `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0024`,
-   `PM0025`, `PM0026`, `PM0035`, or `PM0038` becomes an error, so a missing figure or logo, a diagram or chart that
-   cannot be drawn, a character that no font has, or a picture that lost its vector drawing cannot pass a strict build,
-   while the placeholder text, the pixels, or the question mark is still laid out; every other layout warning, and every
-   diagnostic without a project, is added as it is.
+   `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, or `PM0041` becomes an error, so a missing figure or
+   logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost its vector drawing,
+   or a cross-reference to a label that does not exist (a duplicate label, a target without a number) cannot pass a
+   strict build, while the placeholder text, the pixels, or the question mark is still laid out; every other layout
+   warning, and every diagnostic without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics.
@@ -364,9 +367,9 @@ diagnostics of the project. Problems with a file or a stream (no permission, a p
 stream) are the .NET exceptions of the operation and are not converted. Nothing is caught silently. The compiler itself
 produces diagnostics of severity error only for strict-mode link problems (a link target that cannot be linked,
 `PM0006`, and a link target that is not found, `PM0028`; both are errors in strict mode), strict-mode problems of the
-layout stage (`PM0019`, `PM0024`, `PM0025`, `PM0035`, and `PM0038`, made errors by `ApplyStrictToLayout`) and PDF/A
-findings of a strict project; the severity exists so that callers (the command-line tool) can report their own errors in
-the same form.
+layout stage (`PM0019`, `PM0024`, `PM0025`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, and `PM0041`, made errors by
+`ApplyStrictToLayout`) and PDF/A findings of a strict project; the severity exists so that callers (the command-line
+tool) can report their own errors in the same form.
 
 The image problems and the missing glyph are the only warnings of the layout stage that strict mode escalates. They are
 escalated in the compiler, not in the layout, because they are findings that the author can fix and that a controlled

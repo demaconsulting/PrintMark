@@ -598,3 +598,11 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   heading has the class give the outline "1 Purpose", "1.1 Scope", "Appendix A Tools", "A.1 Compiler", "Appendix B
   Limits", "B.1 Channel", the contents page lists the appendices with the same labels, there is no report, and
   paginating twice gives the same outline, lines, and bounds.
+
+#### Cross-references
+
+- `LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages`
+  (`PrintMark-Layout-CrossReferences`, in `Layout/LayoutSubsystemTests.CrossReferences.cs`): a body part that refers to
+  a table further down and to a section of the appendix part that follows, and an appendix that refers back, give "Table
+  1", "Appendix A", "Appendix A on page ..." and "Section 1", an unknown figure is "Figure ??" and one `PM0039` warning,
+  there is no `PM0040`, `PM0041`, or `PM0029`, and paginating twice gives the same lines and bounds.

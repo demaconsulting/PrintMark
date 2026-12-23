@@ -19,6 +19,11 @@ internal sealed record MarkdownStyle(DefinitionStyle Definitions)
     ///     Gets how footnotes look: their numbers in the text, the notes at the bottom of the page, and the rule above them.
     /// </summary>
     public FootnoteStyle Footnotes { get; init; } = FootnoteStyle.Default;
+
+    /// <summary>
+    ///     Gets how numbered cross-references (<c>@fig:boot</c>) are written: the prefixes, the separators, and the look.
+    /// </summary>
+    public CrossReferenceStyle CrossReferences { get; init; } = CrossReferenceStyle.Default;
 }
 
 /// <summary>
@@ -154,4 +159,77 @@ internal sealed record FootnoteRuleStyle(Rgb Color, double Width, Length Length,
     ///     Gets the defaults: a gray rule of half a point over a third of the width, with six points above and four below.
     /// </summary>
     public static FootnoteRuleStyle Default { get; } = new(Rgb.FromHex("#9CA3AF"), 0.5, new Length(33, LengthUnit.Percent), 6, 4);
+}
+
+/// <summary>
+///     The words that stand before the number of a cross-reference to one kind of target.
+/// </summary>
+/// <param name="Singular">The prefix of one reference (<c>Figure</c>).</param>
+/// <param name="Plural">The prefix of several references of one kind written together (<c>Figures</c>).</param>
+internal sealed record ReferencePrefix(string Singular, string Plural);
+
+/// <summary>
+///     How numbered cross-references are written (the <c>cross-references</c> section of a theme).
+/// </summary>
+/// <param name="Figure">The prefix of a figure.</param>
+/// <param name="Table">The prefix of a table.</param>
+/// <param name="Section">The prefix of a section.</param>
+/// <param name="Equation">The prefix of an equation.</param>
+/// <param name="Listing">The prefix of a code listing.</param>
+/// <param name="Appendix">The prefix of an appendix (a level-1 heading of the appendices).</param>
+/// <param name="Link">Whether the reference is a link to its target.</param>
+/// <param name="Ranges">Whether three or more consecutive numbers of a group are written as a range (<c>1-3</c>).</param>
+/// <param name="Delimiter">The text between two references of a group (<c>, </c>).</param>
+/// <param name="RangeDelimiter">The text between the ends of a range.</param>
+/// <param name="Page">The template of a reference that asks for the page, with <c>{reference}</c> and <c>{page}</c>.</param>
+/// <param name="Color">The color of the reference, or <see langword="null"/> for the color of links.</param>
+/// <param name="Underline">Whether the reference is underlined, or <see langword="null"/> for what links do.</param>
+internal sealed record CrossReferenceStyle(
+    ReferencePrefix Figure,
+    ReferencePrefix Table,
+    ReferencePrefix Section,
+    ReferencePrefix Equation,
+    ReferencePrefix Listing,
+    ReferencePrefix Appendix,
+    bool Link,
+    bool Ranges,
+    string Delimiter,
+    string RangeDelimiter,
+    string Page,
+    Rgb? Color,
+    bool? Underline)
+{
+    /// <summary>
+    ///     Gets the defaults: English prefixes, linked references in the style of links, ranges collapsed, and
+    ///     "Figure 3 on page 7" for a reference that asks for the page.
+    /// </summary>
+    public static CrossReferenceStyle Default { get; } = new(
+        new ReferencePrefix("Figure", "Figures"),
+        new ReferencePrefix("Table", "Tables"),
+        new ReferencePrefix("Section", "Sections"),
+        new ReferencePrefix("Equation", "Equations"),
+        new ReferencePrefix("Listing", "Listings"),
+        new ReferencePrefix("Appendix", "Appendices"),
+        true,
+        true,
+        ", ",
+        "\u2013",
+        "{reference} on page {page}",
+        null,
+        null);
+
+    /// <summary>
+    ///     Gets the prefix words of a kind of target.
+    /// </summary>
+    /// <param name="kind">The kind of the label.</param>
+    /// <param name="appendix">Whether the target is an appendix, which has the prefix of appendices instead of the one of sections.</param>
+    /// <returns>The prefix.</returns>
+    public ReferencePrefix PrefixOf(LabelKind kind, bool appendix = false) => kind switch
+    {
+        LabelKind.Figure => Figure,
+        LabelKind.Table => Table,
+        LabelKind.Equation => Equation,
+        LabelKind.Listing => Listing,
+        _ => appendix ? Appendix : Section
+    };
 }

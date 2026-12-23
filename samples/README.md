@@ -83,7 +83,9 @@ Footnotes (a definition with two paragraphs under the fault codes table, and a d
 units) stand at the bottom of their pages. A table of requirement ids and test names shows long tokens that break at
 their underscores and capital letters. An `appendix` part (`appendix: true`) at the end has two lettered appendices
 ("Appendix A Pinned toolchain", "Appendix B Calibration limits") with sections A.1, A.1.1 and B.1, listed in the
-contents and the bookmarks with the same labels.
+contents and the bookmarks with the same labels. Numbered cross-references (`@tbl:matrix`, `@fig:times`, `@sec:faults`,
+and `@sec:limits` with `[@sec:limits, page]`, which is an appendix) print "Table 1", "Figure 2", "Section 6.3", and
+"Appendix B on page 16" as links, and the labels are written on the captions and headings.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
 A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per

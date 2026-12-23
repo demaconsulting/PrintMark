@@ -76,3 +76,6 @@ same braces (`{#id .appendix}`, see [[navigation]]) is not part of the heading t
 - `PM0028` (warning): the heading does not exist, or the file has no heading to link to.
 - Both are errors when the project is strict, so a build that must have working links sets `strict: true`.
 - `PM0010` (warning): a link could not be written into the PDF because its destination or address is not valid.
+
+A reference that prints a number (`@fig:a`, `@sec:a`) is a link too, see [[markdown/references]]; `{#sec:a}` is
+the custom anchor of a heading that it uses.

@@ -2693,3 +2693,38 @@ sections:
           - PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline
           - PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings
           - PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-CrossReferences
+        title: >-
+          The library shall write numbered cross-references in the syntax of pandoc-crossref (`@fig:id`, `@tbl:id`,
+          `@sec:id`, `@eq:id`, `@lst:id`, the capitalized `@Fig:id`, the group `[@fig:a; @fig:b]`, the suppressed prefix
+          `[-@fig:id]`, a prefix of its own, and the page form `[@fig:id, page]`) as linked text with the prefix and the
+          number that the caption or heading of the target prints (the labels of figures, tables, listings, and
+          sections, appendices included, and of equations through a registration that a later feature makes), resolve a
+          reference to a target further down, use the words, delimiters, and look of the theme, leave addresses, lone at
+          signs, citations, code, and links as they are, report a label that does not exist (PM0039), a label that two
+          targets have (PM0040), and a target without a number (PM0041), as errors in a strict project, and give the
+          same file for the same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Technical documents refer to "Figure 3" and "Section 4.1" in the syntax of the Pandoc pipeline, and a
+          reference that is typed by hand goes wrong when a figure is added. The numbers must be those of the captions
+          and the lists, a missing label must never ship as "Figure ??" from a strict build, and the text that only
+          looks like a reference must not change.
+        children:
+          - PrintMark-MarkdownParser-CrossReferences
+          - PrintMark-DocumentModel-CrossReference
+          - PrintMark-Layout-CrossReferences
+          - PrintMark-Theming-CrossReferenceStyle
+        tests:
+          - PrintMarkLibrary_CrossReferences_Text_NumbersAgreeWithCaptionsAndHeadings
+          - PrintMarkLibrary_CrossReferences_ListsOfFiguresAndTables_ShowTheSameNumbers
+          - PrintMarkLibrary_CrossReferences_Links_GoToTheTargetsOnTheirPages
+          - PrintMarkLibrary_CrossReferences_PageForm_NamesThePageOfTheTarget
+          - PrintMarkLibrary_CrossReferences_Structure_HasReferencesWithLinks
+          - PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject
+          - PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten
+          - PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf
+          - PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant
+          - PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers
+          - PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict

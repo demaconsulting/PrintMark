@@ -216,6 +216,11 @@ internal static class MarkdownParser
         private List<IInline>? _pendingCaption;
 
         /// <summary>
+        ///     The label (<c>tbl:id</c>) of the caption that was read ahead, or <see langword="null"/>.
+        /// </summary>
+        private string? _pendingCaptionLabel;
+
+        /// <summary>
         ///     The number of footnotes whose content is being converted; a footnote inside a footnote is not supported.
         /// </summary>
         private int _noteDepth;
@@ -393,6 +398,7 @@ internal static class MarkdownParser
             _source = source.Name;
             _text = source.Text;
             _pendingCaption = null;
+            _pendingCaptionLabel = null;
             _line = 1;
 
             if (syntax is null)
@@ -449,15 +455,16 @@ internal static class MarkdownParser
                 // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
                 var attachBack = i > first && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
                 var attachForward = i + 1 < container.Count && container[i + 1] is Table;
-                if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption))
+                if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption, out var captionLabel))
                 {
                     if (attachBack)
                     {
-                        output[^1] = ((TableBlock)output[^1]) with { Caption = caption };
+                        output[^1] = ((TableBlock)output[^1]) with { Caption = caption, Label = captionLabel };
                     }
                     else
                     {
                         _pendingCaption = caption;
+                        _pendingCaptionLabel = captionLabel;
                     }
 
                     continue;
@@ -472,10 +479,12 @@ internal static class MarkdownParser
         /// </summary>
         /// <param name="paragraph">The paragraph.</param>
         /// <param name="caption">Receives the caption content without the prefix and without a trailing <c>{#id}</c>.</param>
+        /// <param name="label">Receives the identifier of the trailing <c>{#id}</c> (<c>tbl:timing</c>), or <see langword="null"/> when there is none.</param>
         /// <returns><see langword="true"/> when the paragraph is a caption.</returns>
-        private bool TryReadCaption(Md.ParagraphBlock paragraph, out List<IInline> caption)
+        private bool TryReadCaption(Md.ParagraphBlock paragraph, out List<IInline> caption, out string? label)
         {
             caption = [];
+            label = null;
             if (paragraph.Inline?.FirstChild is not MdInlines.LiteralInline first)
             {
                 return false;
@@ -522,6 +531,7 @@ internal static class MarkdownParser
                     var open = trimmed.LastIndexOf("{#", StringComparison.Ordinal);
                     if (open >= 0)
                     {
+                        label = AnchorSlug.SplitAttributes(trimmed[open..]).CustomId;
                         trimmed = trimmed[..open].TrimEnd();
                     }
                 }
@@ -848,7 +858,7 @@ internal static class MarkdownParser
             }
 
             var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
-            output.Add(new FigureBlock(picture, alt, caption, null, _source, line));
+            output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
         }
 
@@ -901,7 +911,7 @@ internal static class MarkdownParser
                 alt = altText;
             }
             var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
-            return new FigureBlock(picture, alt, caption, fallback, _source, line);
+            return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
 
         /// <summary>
@@ -936,8 +946,13 @@ internal static class MarkdownParser
                 var key = span[keyStart..i];
                 if (i >= span.Length || span[i] != '=')
                 {
-                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is not used
-                    if (key.Length > 0 && !key.StartsWith('#'))
+                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is kept under the key # (it is
+                    // the cross-reference label of a figure or a listing), as written
+                    if (key.Length > 1 && key.StartsWith('#'))
+                    {
+                        result["#"] = key[1..];
+                    }
+                    else if (key.Length > 0 && !key.StartsWith('#'))
                     {
                         result[key.ToLowerInvariant()] = string.Empty;
                     }
@@ -1143,12 +1158,13 @@ internal static class MarkdownParser
             }
 
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Trim().Length > 0 ? captionText.Trim() : null;
-            if (fontSize is null && !numbers && highlight.Count == 0 && wrap is null && caption is null)
+            var label = attributes.GetValueOrDefault("#");
+            if (fontSize is null && !numbers && highlight.Count == 0 && wrap is null && caption is null && label is null)
             {
                 return null;
             }
 
-            return new CodeOptions(fontSize, numbers, first, highlight, wrap, caption);
+            return new CodeOptions(fontSize, numbers, first, highlight, wrap, caption, label);
         }
 
         /// <summary>
@@ -1256,7 +1272,8 @@ internal static class MarkdownParser
         {
             var caption = _pendingCaption;
             _pendingCaption = null;
-
+            var label = _pendingCaptionLabel;
+            _pendingCaptionLabel = null;
             var header = new List<TableRowData>();
             var body = new List<TableRowData>();
             var spanReported = false;
@@ -1308,7 +1325,7 @@ internal static class MarkdownParser
                 columns = columns.Select(column => column with { RelativeWidth = null }).ToList();
             }
 
-            output.Add(new TableBlock(columns, header, body, caption, _source, line));
+            output.Add(new TableBlock(columns, header, body, caption, _source, line) { Label = label });
         }
 
         /// <summary>
@@ -1907,7 +1924,7 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.LinkInline link:
-                    AddLink(output, link.Url ?? string.Empty, ConvertInlines(link));
+                    AddLink(output, link.Url ?? string.Empty, WithoutReferences(ConvertInlines(link)));
                     break;
 
                 case MdInlines.HtmlInline html when html.Tag.StartsWith("<!--", StringComparison.Ordinal):
@@ -1930,6 +1947,10 @@ internal static class MarkdownParser
                     ConvertInlineNote(inlineNote, output);
                     break;
 
+                case CrossReferenceNode reference:
+                    output.Add(new CrossReference(reference.Items, reference.Text));
+                    break;
+
                 case MdInlines.ContainerInline container:
                     // An unknown wrapper: keep what is inside it
                     Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; its text was kept.", _line);
@@ -1944,6 +1965,28 @@ internal static class MarkdownParser
                     Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported and was dropped.", _line);
                     break;
             }
+        }
+
+        /// <summary>
+        ///     Writes the cross-references among the inlines of a link as the text that was typed, because a link cannot hold
+        ///     a link and the text of a link is the author's.
+        /// </summary>
+        /// <param name="content">The converted inlines of the link text.</param>
+        /// <returns>The inlines with each cross-reference (also inside emphasis) replaced by its text.</returns>
+        private static List<IInline> WithoutReferences(List<IInline> content)
+        {
+            for (var i = 0; i < content.Count; i++)
+            {
+                content[i] = content[i] switch
+                {
+                    CrossReference reference => new TextRun(reference.Text),
+                    Emphasis emphasis => new Emphasis(WithoutReferences([.. emphasis.Content])),
+                    Strong strong => new Strong(WithoutReferences([.. strong.Content])),
+                    _ => content[i]
+                };
+            }
+
+            return content;
         }
 
         /// <summary>

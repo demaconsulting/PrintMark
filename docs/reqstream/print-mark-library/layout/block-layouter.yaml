@@ -1063,3 +1063,41 @@ sections:
                   - BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter
                   - BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber
                   - BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn
+
+              - id: PrintMark-BlockLayouter-CrossReferences
+                title: >-
+                  The BlockLayouter shall register the label of a figure, table, listing, and heading (a `sec:`
+                  identifier) where its number is made, offer a call that registers the label of another kind of target
+                  (equations), write each cross-reference as the prefix and number of the theme (singular, plural,
+                  capitalized, suppressed, of its own, as a range of three or more consecutive numbers, with the
+                  delimiter, and with the page template), as links that are `Reference` structure elements with a `Link`
+                  inside, resolve a label that is registered later in a second run that keeps the labels, report an
+                  unknown label (PM0039), a duplicate label (PM0040), and a target without a number (PM0041), write the
+                  references in the text of headings and captions as they print for the contents and the lists, and
+                  forget it all on a reset.
+                justification: |
+                  The number of a reference must be the number of the target, so both are made in one place, and the
+                  report of a label that does not exist must name the place.
+                tests:
+                  - LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds
+                  - LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly
+                  - LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly
+                  - CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom
+                  - CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord
+                  - CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers
+                  - CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup
+                  - CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets
+                  - CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne
+                  - CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone
+                  - BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers
+                  - BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption
+                  - BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun
+                  - BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks
+                  - BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins
+                  - BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle
+                  - BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings
+                  - BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks
+                  - BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels
+                  - BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText
+                  - BlockLayouter_Reset_ForgetsLabelsAndPendingReferences
+                  - BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText

@@ -263,4 +263,89 @@ internal sealed partial class ThemeBinder
             map.Find("prefix") is { } prefix ? _binder.AsText(prefix.Value, "'prefix'") ?? baseline.Prefix : baseline.Prefix,
             style);
     }
+
+    /// <summary>
+    ///     Reads the <c>cross-references</c> section: the prefixes of the kinds of labels, the separators, the page template,
+    ///     and the look of a reference.
+    /// </summary>
+    /// <remarks>
+    ///     Every key the section leaves out keeps the value the theme has so far. A prefix that gives a singular word and no
+    ///     plural one uses the singular word for both (so a theme in another language is never half English).
+    /// </remarks>
+    /// <param name="root">The root map of the theme.</param>
+    /// <param name="baseline">The style that every key the section leaves out keeps.</param>
+    /// <returns>The cross-reference style.</returns>
+    private CrossReferenceStyle ReadCrossReferences(YamlMap root, CrossReferenceStyle baseline)
+    {
+        if (root.Find("cross-references")?.Value is not { } node || _binder.AsMap(node, "'cross-references'") is not { } map)
+        {
+            return baseline;
+        }
+
+        CheckKeys(map, ThemeKeys.CrossReferences, "'cross-references'");
+        var figure = baseline.Figure;
+        var table = baseline.Table;
+        var section = baseline.Section;
+        var equation = baseline.Equation;
+        var listing = baseline.Listing;
+        var appendix = baseline.Appendix;
+        if (map.Find("prefixes")?.Value is { } prefixesNode && _binder.AsMap(prefixesNode, "'prefixes' of 'cross-references'") is { } prefixes)
+        {
+            CheckKeys(prefixes, ThemeKeys.CrossReferencePrefixes, "'cross-references.prefixes'");
+            figure = ReadReferencePrefix(prefixes, "fig", figure);
+            table = ReadReferencePrefix(prefixes, "tbl", table);
+            section = ReadReferencePrefix(prefixes, "sec", section);
+            equation = ReadReferencePrefix(prefixes, "eq", equation);
+            listing = ReadReferencePrefix(prefixes, "lst", listing);
+            appendix = ReadReferencePrefix(prefixes, "app", appendix);
+        }
+
+        var page = baseline.Page;
+        if (map.Find("page") is { } pageEntry && _binder.AsText(pageEntry.Value, "'page'") is { } written)
+        {
+            if (written.Contains("{reference}", StringComparison.Ordinal))
+            {
+                page = written;
+            }
+            else
+            {
+                _binder.Error(pageEntry.Value, "'page' of 'cross-references' must contain {reference}, which stands for the reference; {page} stands for the page.");
+            }
+        }
+
+        return new CrossReferenceStyle(
+            figure,
+            table,
+            section,
+            equation,
+            listing,
+            appendix,
+            map.Find("link") is { } link ? _binder.AsBool(link.Value, "'link'") ?? baseline.Link : baseline.Link,
+            map.Find("ranges") is { } ranges ? _binder.AsBool(ranges.Value, "'ranges'") ?? baseline.Ranges : baseline.Ranges,
+            map.Find("delimiter") is { } delimiter ? _binder.AsText(delimiter.Value, "'delimiter'") ?? baseline.Delimiter : baseline.Delimiter,
+            map.Find("range-delimiter") is { } rangeDelimiter ? _binder.AsText(rangeDelimiter.Value, "'range-delimiter'") ?? baseline.RangeDelimiter : baseline.RangeDelimiter,
+            page,
+            map.Find("color") is { } color ? Color(color.Value, "'color'") ?? baseline.Color : baseline.Color,
+            map.Find("underline") is { } underline ? _binder.AsBool(underline.Value, "'underline'") ?? baseline.Underline : baseline.Underline);
+    }
+
+    /// <summary>
+    ///     Reads the prefix words of one kind of label.
+    /// </summary>
+    /// <param name="prefixes">The <c>prefixes</c> map.</param>
+    /// <param name="key">The key of the kind (<c>fig</c>, <c>tbl</c>, <c>sec</c>, <c>eq</c>, <c>lst</c>, or <c>app</c>).</param>
+    /// <param name="baseline">The words that a missing key keeps.</param>
+    /// <returns>The prefix.</returns>
+    private ReferencePrefix ReadReferencePrefix(YamlMap prefixes, string key, ReferencePrefix baseline)
+    {
+        if (prefixes.Find(key)?.Value is not { } node || _binder.AsMap(node, $"'{key}' of 'cross-references.prefixes'") is not { } map)
+        {
+            return baseline;
+        }
+
+        CheckKeys(map, ThemeKeys.CrossReferencePrefix, $"'cross-references.prefixes.{key}'");
+        var singular = map.Find("singular") is { } singularEntry ? _binder.AsText(singularEntry.Value, "'singular'") : null;
+        var plural = map.Find("plural") is { } pluralEntry ? _binder.AsText(pluralEntry.Value, "'plural'") : null;
+        return new ReferencePrefix(singular ?? baseline.Singular, plural ?? singular ?? baseline.Plural);
+    }
 }

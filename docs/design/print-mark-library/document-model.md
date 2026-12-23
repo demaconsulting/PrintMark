@@ -48,6 +48,7 @@ file.
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
 | `Superscript`, `Subscript` | Inline | `Content` |
 | `FootnoteRef` | Inline | `Label`, `Blocks` |
+| `CrossReference` | Inline | `Items` (`ReferenceItem`), `Text` |
 | `Span` | Inline | `ClassName`, `Content` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
@@ -86,6 +87,12 @@ What the fields hold:
   because the number is not the author's text and the note is not part of the sentence, so heading identifiers, titles,
   and the entries of the table of contents do not include notes. A definition that is used twice is two references with
   equal content.
+- `CrossReference` is a numbered reference such as `@fig:boot` or `[@fig:a; @fig:b]`: `Items` are the references in the
+  order written (a copy), each a `ReferenceItem` of a `LabelKind` (`Figure`, `Table`, `Section`, `Equation`, `Listing`),
+  the name without its prefix, and the flags of the written form; `Text` is the reference as typed. Its `PlainText` is
+  the typed text, because the model does not know the numbers (the layout writes them); the heading identifier is made
+  from that text. `TableBlock.Label`, `FigureBlock.Label`, and `CodeOptions.Label` hold the identifier as written
+  (`tbl:timing`), or null.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

@@ -282,7 +282,46 @@ internal static partial class Paginator
 
         options ??= LayoutOptions.Default;
         var layouter = new BlockLayouter(theme, fonts, options.Images);
-        layouter.Reset();
+
+        // A reference to a label further down, or to a page, needs the labels of the run before: the layout is repeated
+        // (the same document, so the same numbers) until nothing changes, which for a document without such references
+        // is one run
+        var limit = Math.Max(options.MaxTocPasses, 3);
+        PageLayout layout;
+        var run = 0;
+        do
+        {
+            run++;
+            layout = PaginateRun(parts, theme, fonts, metadata, strict, options, layouter, run >= limit);
+        }
+        while (layouter.NeedsAnotherRun && run < limit);
+
+        return layout;
+    }
+
+    /// <summary>
+    ///     Lays the parts of a document out as pages once, with the labels that the layouter kept from the run before.
+    /// </summary>
+    /// <param name="parts">The content parts in order.</param>
+    /// <param name="theme">The theme.</param>
+    /// <param name="fonts">The fonts to measure with.</param>
+    /// <param name="metadata">The metadata that the static fields of the furniture are filled from.</param>
+    /// <param name="strict">Whether a missing field is a warning instead of a note.</param>
+    /// <param name="options">The page runs, the side of the first page, and whether page labels are written.</param>
+    /// <param name="layouter">The block layouter of the whole layout, which holds the labels of the earlier runs.</param>
+    /// <param name="last">Whether this is the last run that is made, so that a result that has not settled is reported.</param>
+    /// <returns>The pages and the diagnostics found.</returns>
+    private static PageLayout PaginateRun(
+        IReadOnlyList<PartInput> parts,
+        Theme theme,
+        FontLibrary fonts,
+        MetaMap metadata,
+        bool strict,
+        LayoutOptions options,
+        BlockLayouter layouter,
+        bool last)
+    {
+        layouter.Reset(keepLabels: true);
         var diagnostics = new List<Diagnostic>();
         var context = new FurnitureContext(theme, fonts, layouter, diagnostics, options.Images);
         IReadOnlyDictionary<string, PageTemplate> templates = theme.Templates.Count == 0
@@ -338,6 +377,7 @@ internal static partial class Paginator
             plans.Add(new PartPlan(part, template, firstTemplate, width, rows, isCover));
         }
 
+        layouter.FinishReferences();
         diagnostics.InsertRange(0, layouter.Diagnostics);
         var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
 
@@ -521,6 +561,18 @@ internal static partial class Paginator
             counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
         }
 
+        // The pages that references name are the pages of this run; when they are not the pages the run used, it is repeated
+        layouter.SetPageLabels(LabelsOf(builds, options));
+        if (last && layouter.NeedsAnotherRun)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.TableOfContentsUnstable,
+                "The pages named by cross-references (or the labels they look ahead to) did not settle in the passes that were made; the pages of the last pass are written and some may be off by a page.",
+                null,
+                null));
+        }
+
         // Pass 2: identity, late fields, position, furniture
         var total = builds.Count;
         var section = (Text: string.Empty, Number: string.Empty);
@@ -622,9 +674,17 @@ internal static partial class Paginator
         foreach (var build in builds)
         {
             var label = LabelOf(build, options);
-            foreach (var nav in build.Rows.Select(entry => entry.Row.Nav).OfType<NavMark>())
+            foreach (var row in build.Rows.Select(entry => entry.Row))
             {
-                labels[nav.Dest] = label;
+                if (row.Nav is { } nav)
+                {
+                    labels[nav.Dest] = label;
+                }
+
+                foreach (var anchor in row.Anchors ?? [])
+                {
+                    labels[anchor] = label;
+                }
             }
         }
 

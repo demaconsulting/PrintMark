@@ -516,3 +516,48 @@ The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs
   heading numbers off, the marker of a part and the marker of a heading are one `PM0042` warning each and no heading has
   a number; a part with `numbered: false` that is an appendix part is reported once, prints no number, and the next
   appendix part starts at A.
+
+The scenarios of numbered cross-references are in `Layout/CrossReferenceTests.cs`:
+
+- `LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds`, `LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly`, and
+  `LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly` (`PrintMark-BlockLayouter-CrossReferences`): a label is
+  registered once, the same name of another kind is another label, the labels of the run before are found but not
+  current (so they can be registered again), and only counted targets have an ordinal for ranges.
+- `CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom`,
+  `CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord`,
+  `CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers`, and
+  `CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup`
+  (`PrintMark-BlockLayouter-CrossReferences`): "Figure 1", "Figures 1, 5", "Figure 1, Table 2", "1", "Panel 1"; a
+  lower-case prefix of the theme is capitalized word by word; "Figures 1-3, 5, 7-9", no range for two numbers, with
+  ranges off, or for sections; a single reference is one link over the prefix and number and a group links each number.
+- `CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets`,
+  `CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne`, and
+  `CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone` (`PrintMark-BlockLayouter-CrossReferences`):
+  "Figure ??", "Figures ??, ??", the title of a target without a number and "??" without a title; "Appendix A",
+  "Section A.1", "Appendices A, B", and the words of the theme; "Figure 1 on page 7", "on page ?" when the page is not
+  known, the template of the theme, and a page reference that stands apart from its neighbors.
+- `BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers`,
+  `BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption`, and
+  `BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings` (`PrintMark-BlockLayouter-CrossReferences`):
+  the references write "Table 2", "Listing 1", "Section 1.1", "Figures 2, 1", "Appendix A", "Section A.1", and
+  "Appendices A, B", link to the destinations `pm:table-2`, `pm:listing-1`, the destination of the heading, and
+  `pm:figure-n`, with no report.
+- `BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun` and
+  `BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels` (`PrintMark-BlockLayouter-CrossReferences`): a
+  reference before its target is "Table ??" in the first run, which asks for another run, and "Table 1" in the second;
+  a page reference is "?" until it has the labels, asks for another run when they differ, and settles when they are the
+  same.
+- `BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks`,
+  `BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins`, and
+  `BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle`
+  (`PrintMark-BlockLayouter-CrossReferences`): `PM0039` once for each unknown label with the line of its first use,
+  `PM0040` at the second target naming the first, `PM0041` once for a heading and for a figure without a number, all
+  warnings, and the references written as said.
+- `BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks` (`PrintMark-BlockLayouter-CrossReferences`): the
+  registration seam for equations: a label that is registered by the public call resolves like any other, links to the
+  destination given, is refused with `PM0040` the second time, and an empty name throws.
+- `BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText`,
+  `BlockLayouter_Reset_ForgetsLabelsAndPendingReferences`, and
+  `BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText` (`PrintMark-BlockLayouter-CrossReferences`): the
+  navigation marks of a heading and a caption hold "About Table 1" and "Like Table 1"; a reset forgets the labels, the
+  page references, and the pending references; a reference inside a link is text with no link of its own.

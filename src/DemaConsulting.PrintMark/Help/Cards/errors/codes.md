@@ -54,12 +54,15 @@ change with strict mode are described in [[errors/strict]].
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Error in strict, Info | A diagram or chart cannot be drawn, so its source is shown (Info: a note). |
 | PM0027 | Warning | Table columns are too narrow even with long words broken, so words are cut. Shorten the text. |
-| PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
+| PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG picture is drawn as pixels, not as vectors; see the message. |
+| PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
+| PM0040 | Warning, Error in strict | Two targets have the same label such as `{#fig:a}`; references go to the first. |
+| PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
 | PM0042 | Warning | An appendix marker has no effect: on a heading below level 1, or heading numbers are off. |
 
 ## Output, accessibility, and signatures

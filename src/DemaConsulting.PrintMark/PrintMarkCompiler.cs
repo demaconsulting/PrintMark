@@ -924,8 +924,10 @@ public sealed class PrintMarkCompiler
     ///     background), <see cref="DiagnosticCodes.ImageNotFound"/>, and <see cref="DiagnosticCodes.ImageNotDecodable"/>
     ///     (the picture of a figure), <see cref="DiagnosticCodes.DiagramRenderFailed"/> (a diagram or chart that cannot be
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
-    ///     drawing lost to pixels), and <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
-    ///     replaced by a question mark). The other warnings of the layout stage stay warnings. Only warnings are changed, so a
+    ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
+    ///     replaced by a question mark), and <see cref="DiagnosticCodes.UnknownReference"/>,
+    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered
+    ///     cross-reference to a label that does not exist, a label that two targets have, and a target without a number). The other warnings of the layout stage stay warnings. Only warnings are changed, so a
     ///     note of the same code (the notes of a diagram renderer are information) is not touched.
     /// </remarks>
     /// <param name="diagnostics">The diagnostics of the layout stage.</param>
@@ -936,6 +938,7 @@ public sealed class PrintMarkCompiler
             ? diagnostics
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph
+                        or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

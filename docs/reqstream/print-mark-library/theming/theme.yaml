@@ -591,3 +591,17 @@ sections:
                 tests:
                   - AppendixNumbering_Letter_Style_WritesTheCount
                   - HeadingNumbering_FormatNumber_WithFirst_ReplacesTheFirstCounter
+
+              - id: PrintMark-Theme-CrossReferenceStyle
+                title: >-
+                  The Theme shall hold the style of numbered cross-references with the documented defaults (English
+                  words in the singular and the plural for the six kinds, links, ranges, the comma and the en dash, the
+                  page template, and no color or underline of its own), choose the words of a kind (the appendix words
+                  only for an appendix), and compare by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme.
+                tests:
+                  - CrossReferenceStyle_Defaults_AreTheDocumentedValues
+                  - CrossReferenceStyle_PrefixOf_ChoosesByKind
+                  - CrossReferenceStyle_Equality_DiffersInEveryValueAndHashesTheSame

@@ -1,4 +1,4 @@
-# Pinned toolchain
+# Pinned toolchain {#sec:toolchain}
 
 The build uses exactly the versions listed here. A different version is a deviation and needs the approval of the
 change control board.
@@ -17,9 +17,10 @@ The checksum of the archive is compared with the value in the build record befor
 The programming tool of the signing machine is pinned the same way; its version is printed on the label of the
 checklist.
 
-# Calibration limits
+# Calibration limits {#sec:limits}
 
-The limits below apply to the sensor calibration page. A value outside a limit stops the release.
+The limits below apply to the sensor calibration page. A value outside a limit stops the release. The fault codes that a
+unit shows are in @sec:faults, and @sec:toolchain gives the pinned versions.
 
 ## Temperature channel
 

@@ -476,3 +476,18 @@ sections:
                   - Paginator_Footnotes_Split_KeepsOrphanAndWidowLines
                   - Paginator_Footnotes_CarriedNote_StandsBeforeTheNotesOfTheNextPage
                   - Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder
+
+              - id: PrintMark-Paginator-CrossReferenceRuns
+                title: >-
+                  The Paginator shall lay the document out again with the labels and the page labels of the run before
+                  while the block layouter asks for another run (a reference to a target further down, a page reference
+                  whose pages changed), so that such a reference resolves and a page reference names the page that the
+                  target is on in the labels of its page run, stop after a limited number of runs and report a result
+                  that did not settle (PM0029), and lay a document without such references out once.
+                justification: |
+                  The number of a target further down and the page of a target are known only after the layout, and a
+                  document that never settles must still end.
+                tests:
+                  - Paginator_CrossReferences_ForwardReference_ResolvesWithoutReport
+                  - Paginator_CrossReferences_PageForm_WritesThePageOfTheTarget
+                  - Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun

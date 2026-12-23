@@ -7,7 +7,8 @@ several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
 captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
 `BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes),
-`BlockLayouter.Appendices.cs` (appendix numbering), and
+`BlockLayouter.Appendices.cs` (appendix numbering), `BlockLayouter.CrossReferences.cs` (numbered cross-references; the
+registry and formatter types are in `CrossReferences.cs`), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -56,6 +57,11 @@ tested without blocks.
 - **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
   number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
   line).
+- **`LabelRegistry`**, **`LabelEntry`**, **`ReferenceTarget`**, **`ReferencePiece`**, and **`CrossReferenceFormatter`**
+  (`CrossReferences.cs`): the labels of the targets that a numbered reference can name (kind, name, printed number,
+  destination, title, appendix flag, depth, place), the registry that keeps them in two generations (this run, and the
+  run before for the references that look ahead), a reference with what it resolved to, a piece of the written text with
+  the destination it links to, and the pure function that writes the references.
 - **`SignatoryRequest`**: what a signatory block needs (groups with signers, columns, width, whether anchors and
   signature fields are written, whether the surface names its groups, the values for empty texts, an optional title, and
   the layout and row templates of the surface, which are those of the theme when absent).
@@ -72,7 +78,7 @@ An instance holds the state of one run and is not thread safe; one is created pe
 
 #### Key Methods
 
-##### BlockLayouter.Layout(document), Continue(document, width, ...), Reset(), UseTheme(theme)
+##### BlockLayouter.Layout(document), Continue(document, width, ...), Reset(keepLabels), UseTheme(theme)
 
 `Layout` resets the state and lays out the top-level blocks in a frame as wide as the content area. `Continue` lays out
 the blocks of one part after what was laid out before: it keeps the section numbers, the outline, the counters, and the
@@ -82,7 +88,8 @@ and whether the whole part is an appendix part. `UseTheme` switches to the theme
 styles for the parts that follow, and `Reset` forgets everything that belongs to the run: the rows, the diagnostics, the
 set of reported characters, the section counters, the table, figure, and listing numbers, the destination counters, the
 pending space, the outline, the number of headings without an anchor, and the style names and span classes already
-reported as unknown, so that an instance that is used again numbers and reports like a new one. Postcondition: rows in
+reported as unknown, so that an instance that is used again numbers and reports like a new one (with `keepLabels` the
+labels of the cross-references and the page labels are kept as the earlier generation instead). Postcondition: rows in
 reading order; the diagnostics are available from `Diagnostics`. Between two blocks the space is the larger of the space
 below the first and above the second (`GapBefore` of the first row of the second block); lines within a block have no
 space between them. Nested content (lists and quotations) is laid out in a frame moved in from the left by the indent
@@ -280,6 +287,46 @@ the parser never produces, is left out.
 `AppendText` and `BuildRowSlices` need no change: the notes of a row are found by `FootnoteBody.Of` from the references
 in its lines, so every kind of block that turns lines into rows (paragraphs, headings, list items, quotations,
 admonitions, captions, and table cells, where the slice of a row takes the notes of its lines) carries its notes.
+
+##### Numbered cross-references
+
+`Flatten` meets a `CrossReference` and calls `AddCrossReference` (in `BlockLayouter.CrossReferences.cs`). The labels are
+registered where the numbers are made, so a reference always shows the number that the target prints: `BuildCaption`'s
+callers register a table, a figure, and a labeled listing right after `CaptionNav` made the destination (`pm:table-n`,
+`pm:figure-n`; a listing, which is in no list, gets the anchor `pm:listing-n` on the first row of its caption through
+the `anchor` argument of `AppendText`), with the counter of the caption as the number (empty when the style does not
+number captions or the target has no caption), and `LayoutHeading` registers a heading whose anchor is `sec:name` with
+the plain number of its `HeadingNumber` (`A` for an appendix, so that a reference writes "Appendix A" and "Section
+A.1"), its destination, its depth, and its title. A target with a label of another prefix than its own (`{#tbl:x}` on a
+figure) is not registered. `RegisterLabel` is the seam through which a later feature registers a new kind of target (the
+numbered equations of TeX math): it takes the kind, the name, the number that a reference writes, the destination (a
+`FlowRow.Anchors` entry or a navigation mark of the row that carries the equation), the title, and the place; a second
+registration of the same kind and name is refused and reported (`PM0040`, a warning that strict mode makes an error), so
+the references go to the first.
+
+`WriteReference` resolves each `ReferenceItem` against the registry (this run first, then the run before) and gives the
+`CrossReferenceFormatter` the targets and the `CrossReferenceStyle` of the theme (`Theme.Markdown.CrossReferences`).
+The formatter groups neighboring references of one kind that are written the same way (a reference that asks for the
+page is a group of its own), writes the singular or plural prefix of the theme (the appendix prefix for a level-1
+appendix heading, the section prefix below it; a capitalized `@Fig` capitalizes each word; a suppressed prefix writes
+the number alone; a prefix of its own replaces the words), joins the numbers with the delimiter, collapses three or more
+consecutive whole numbers of one kind to a range when the theme asks for ranges, and fills the page template. One
+reference is one link over prefix and number; in a group the prefix is plain text and each number links to its own
+target. An unknown label is written with `??` in place of the number; a target without a number is written as its
+title. `AddCrossReference` turns the pieces into text items; each piece with a destination is a `Reference` structure
+element with a `Link` inside (like a footnote number) in the link color and underline of the theme unless
+`cross-references.color` or `underline` say otherwise; inside a link of the text, or with `link: false`, the pieces are
+text. `PlainOf` writes the plain text of inline content with the references as they print, which the navigation marks
+(contents, lists, bookmarks) and the alternative text of figures use.
+
+A reference whose label is not registered yet is written as a placeholder and remembered. `FinishReferences` (called by
+the paginator after the parts are laid out) reports each unregistered name once (`PM0039`) and sets `NeedsAnotherRun`
+when a remembered reference names a label that is registered now, which is a reference that looked ahead. A page
+reference sets `UsesPageReferences`; it writes the page label of its destination from the labels of the run before (`?`
+until it has them), and `SetPageLabels` (called with the page labels of the finished layout) sets `NeedsAnotherRun` when
+they are not the ones the run used. A reference to a target without a number is reported once (`PM0041`).
+`Reset(keepLabels: true)` starts the next run with the labels of the last as the earlier generation, so that a forward
+reference resolves; the numbers cannot change between runs, because a reference changes only the width of a line.
 
 ##### Quotations
 

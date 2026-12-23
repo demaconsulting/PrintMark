@@ -280,3 +280,26 @@ The attribute block of a heading is in `Navigation/AnchorSlugAttributeTests.cs`:
 - `MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored` (`PrintMark-MarkdownParser-HeadingClasses`):
   the class on a level-2 heading is one `PM0042` warning with the source and line, does not start the appendices, and is
   still taken from the text.
+
+The numbered cross-references are in `MarkdownParserCrossReferenceTests.cs`:
+
+- `MarkdownParser_CrossReference_BareForm_ReadsEachPrefix`,
+  `MarkdownParser_CrossReference_CapitalizedPrefix_IsFlaggedAndOtherCapitalsAreText`,
+  `MarkdownParser_CrossReference_BracketGroup_ReadsListsSuppressionCustomPrefixAndPage`, and
+  `MarkdownParser_CrossReference_Name_TakesInnerPunctuationButNotTheEnd` (`PrintMark-MarkdownParser-CrossReferences`):
+  each of the five prefixes is read with the text around it as text and a full stop after the name outside it; a capital
+  first letter is flagged and `FIG` is text; a group has several references, the minus sign, a prefix of its own, and
+  the suffix `, page`; a name keeps hyphens, underscores, dots, colons, and slashes inside and drops the punctuation at
+  its end.
+- `MarkdownParser_CrossReference_LookAlikes_StayLiteral` and
+  `MarkdownParser_CrossReference_OtherConstructs_AreNotDisturbed` (`PrintMark-MarkdownParser-CrossReferences`): an
+  e-mail address, a lone at sign, `@smith2020`, `[@smith2020]`, a prefix without a name, an escaped at sign, and an at
+  sign after an underscore stay text exactly as typed; a reference in a code span is code, a link whose text holds a
+  reference stays one link with the typed text, a reference link, two address links, and a footnote beside a reference
+  are as before.
+- `MarkdownParser_CrossReference_InBlocks_IsFoundEverywhere` (`PrintMark-MarkdownParser-CrossReferences`): a reference
+  in a heading, a list item, emphasis, and a table cell is read.
+- `MarkdownParser_CrossReference_Labels_AreCapturedFromCaptionsAttributesAndFences`
+  (`PrintMark-MarkdownParser-CrossReferences`): the label of a table is read from a caption before and after it, of a
+  figure from an image and a diagram, of a listing from its fence, a fence without one has none, and the heading's
+  identifier is its anchor.

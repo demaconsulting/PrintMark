@@ -414,3 +414,12 @@ valid value, because the layers are merged before the values are read).
   `Theming/ThemingSubsystemTests.Appendices.cs`): a theme text with `format: "{1}-{2}"` and an `appendix` map with the
   prefix `Annex ` and small letters is bound without a report, and the outline of a document with an appendix heading is
   "1 Intro", "1-1 Part", "Annex a Limits", "a-1 Channel".
+
+#### Cross-reference style
+
+- `ThemingSubsystem_CrossReferences_ThemeKeys_ReachTheTextOfTheLayout` (`PrintMark-Theming-CrossReferenceStyle`, in
+  `Theming/ThemingSubsystemTests.CrossReferences.cs`) and `BlockLayouter_CrossReferences_FollowTheStyleOfTheTheme` (in
+  `Theming/CrossReferenceStyleTests.cs`): a theme text with a table prefix of "Tab.", the delimiter `&`, no ranges, and
+  the page template `{reference}, p. {page}` is bound without a report and the layout writes "See Tabs. 1 & 2 and Tab. 2,
+  p. 1."; with words, a delimiter, and a color the text is "See Charts 1 / 2 and Figure ??." and the numbers have the
+  color.

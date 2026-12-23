@@ -15,6 +15,7 @@ text and is reported with a diagnostic, so a build never fails because of the co
 | Strikethrough, `~~text~~` | A line through the text |
 | Superscript `x^2^` and subscript `H~2~O` | Smaller text above or below the line, see *Lists and Scripts* |
 | `[^label]` and `^[text]` | A numbered note at the bottom of the page, see *Footnotes* |
+| `@fig:id`, `[@tbl:a; @tbl:b]` | A linked reference such as "Figure 3", see *Cross-References* |
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
@@ -112,6 +113,43 @@ In the tagged structure of the file each note is a `Note` element with its label
 paragraphs, and each number in the text is a `Reference` element that holds a link. A footnote that cannot be placed is
 reported as `PM0005`: a note inside a note, a definition that no reference uses, and a heading, table, figure, or box
 inside a note.
+
+## Cross-References
+
+A cross-reference is written where a number is needed and printed as linked text such as "Figure 3": the word comes from
+the theme and the number from the caption or the heading, so the reference never disagrees with the caption, the lists
+of figures and tables, or the section numbers (an appendix prints "Appendix A" or "Section A.1"). The syntax is that of
+pandoc-crossref. A target carries a label, `{#prefix:name}`:
+
+| Prefix | Target | Where the label goes |
+| ------ | ------ | -------------------- |
+| `fig:` | A figure | In the attributes after the image or diagram: `![Boot sequence](boot.png){#fig:boot width=50%}` |
+| `tbl:` | A table | At the end of its caption: `Table: Timing values {#tbl:timing}` |
+| `lst:` | A code listing | In the attributes of the fence with a `caption`: `{#lst:main caption="Main loop"}` |
+| `sec:` | A section or appendix | At the end of the heading: `## Design {#sec:design}` |
+| `eq:` | An equation | On a numbered equation, where equations are supported |
+
+| Written | Printed |
+| ------- | ------- |
+| `@fig:boot` | Figure 3 |
+| `@Fig:boot` | The prefix with a capital letter on each word (for a theme that writes "figure") |
+| `[@fig:a; @fig:b]` | Figures 1, 2 (three or more consecutive numbers collapse to a range, "Figures 1-3") |
+| `[@fig:a; @tbl:b]` | Figure 1, Table 2 |
+| `[-@fig:boot]` | 3, without the word |
+| `[Panel @fig:boot]` | Panel 3, with a word of your own |
+| `[@fig:boot, page]` | Figure 3 on page 7 (PrintMark's own form; pandoc-crossref has none) |
+
+A name ends at its last letter, digit, or underscore, so `see @fig:boot.` ends the sentence normally. A reference may
+come before its target. Only the five prefixes make a reference: an e-mail address, a lone `@`, `@name`, a citation such
+as `[@smith2020]`, a reference in a code span, a link, and a footnote reference stay as written (a reference inside the
+text of a link is the typed text). The words, the delimiters, the page wording, and the look are the `cross-references`
+section of the theme, see *Themes*.
+
+An unknown label is reported as `PM0039` and printed as "Figure ??"; a label that two targets have is `PM0040` (the
+references go to the first); a target without a number (headings that are not numbered, or a caption that is not
+numbered) is `PM0041` and the reference prints its title. All three are warnings, and errors in a strict build, so a
+document with a broken reference is not published. In the tagged structure each reference is a `Reference` element that
+holds a link.
 
 ## What Is Not Rendered
 

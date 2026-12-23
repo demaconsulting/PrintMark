@@ -56,7 +56,9 @@ the form below. Preconditions: no argument is null (`title` may be empty).
 
 ##### Paginator.Paginate(parts, theme, fonts, metadata, strict, options)
 
-The layout works in two passes. **Pass 1** (flow) creates the `BlockLayouter`, chooses the page template of each part,
+`Paginate` creates the `BlockLayouter` and runs `PaginateRun` (the work described below, one layout of the whole
+document), repeating it while the layouter says `NeedsAnotherRun` (see *Repeated runs for cross-references*). The
+layout works in two passes. **Pass 1** (flow) chooses the page template of each part,
 asks the layouter for the rows of each part, joins the parts into one stream of rows, and fills pages top to bottom,
 recording which heading starts on which page. **Pass 2** (resolve) gives every page its identity, computes the late
 fields from what pass 1 recorded, places the rows, and paints the furniture and the layers. Pass 1 never reads a late
@@ -135,6 +137,20 @@ with generated parts is therefore laid out again with the labels of the previous
 generated parts print are the labels the pages really have. When they have not settled after the allowed number of
 passes the labels of the last pass are printed and `PM0029` (Warning) is reported; a document without generated parts is
 laid out once.
+
+##### Repeated runs for cross-references
+
+A numbered cross-reference may name a target further down (its number is not known when the reference is laid out) and a
+reference may ask for the page of its target (the pages are known only when the pages are made). `PaginateRun` ends the
+references of the run (`BlockLayouter.FinishReferences`, before the diagnostics of the layouter are taken) and, once the
+pages and their labels are final, gives the layouter the page label of each destination of the rows (`SetPageLabels`;
+`LabelsOf` reads the navigation marks and the anchors of the rows). When the layouter then says `NeedsAnotherRun`,
+`Paginate` lays the whole document out again (`Reset(keepLabels: true)`): the labels of the run before answer the
+references that look ahead, and the page labels of the run before are the pages that references write. The numbers of
+sections, captions, and notes cannot change between runs, because only the width of lines changes, so the result
+converges; the runs are limited to the larger of `MaxTocPasses` and 3, and a result that did not settle is the pages of
+the last run with `PM0029` (Warning). A document without such references is laid out once, as before; the diagnostics of
+the last run are the ones returned (an unknown label is reported by every run, and the report is the same).
 
 ##### Pass 2: identity, fields, positions, furniture
 

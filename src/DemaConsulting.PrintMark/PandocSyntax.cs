@@ -64,6 +64,12 @@ internal sealed class PandocSyntaxExtension : IMarkdownExtension
         {
             pipeline.InlineParsers.Insert(0, new AdjacentFootnoteParser(links));
         }
+
+        // A reference such as @fig:boot or [@fig:a; @fig:b] is read before the link parser takes the bracket
+        if (pipeline.InlineParsers.FindExact<CrossReferenceParser>() is null)
+        {
+            pipeline.InlineParsers.Insert(0, new CrossReferenceParser());
+        }
     }
 
     /// <summary>
@@ -511,5 +517,270 @@ internal sealed class AdjacentFootnoteParser : Markdig.Parsers.InlineParser
         {
             slice.End = end;
         }
+    }
+}
+
+/// <summary>
+///     A numbered cross-reference as Markdig's syntax tree holds it: the references read from <c>@fig:boot</c> or from a
+///     bracket group such as <c>[@fig:a; @fig:b]</c>.
+/// </summary>
+internal sealed class CrossReferenceNode : Markdig.Syntax.Inlines.LeafInline
+{
+    /// <summary>
+    ///     Gets or sets the references, in the order written.
+    /// </summary>
+    public IReadOnlyList<ReferenceItem> Items { get; set; } = [];
+
+    /// <summary>
+    ///     Gets or sets the text of the reference as it was written, with its brackets.
+    /// </summary>
+    public string Text { get; set; } = string.Empty;
+}
+
+/// <summary>
+///     Recognizes the numbered cross-references of pandoc-crossref: <c>@fig:id</c>, <c>@tbl:id</c>, <c>@sec:id</c>,
+///     <c>@eq:id</c>, and <c>@lst:id</c>, and the bracket group of them.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The forms are a bare reference (<c>@fig:boot</c>), a capitalized prefix (<c>@Fig:boot</c>), and a bracket group
+///         of references separated by semicolons (<c>[@fig:a; @fig:b]</c>) in which each reference may have no prefix
+///         (<c>-@fig:a</c>), a prefix of its own (<c>Panel @fig:a</c>), or the suffix <c>, page</c> that asks for the page
+///         too (a form of PrintMark; pandoc-crossref has none).
+///     </para>
+///     <para>
+///         Only the five prefixes make a reference. Any other <c>@word</c>, a citation such as <c>[@smith2020]</c>, an
+///         e-mail address (the at sign after a letter, a digit, or an underscore), and a bracket that is a link or a
+///         footnote reference are left as they were: the parser declines and Markdig reads the characters as before. A
+///         bracket group needs every one of its references to be well formed, or it is not a reference.
+///     </para>
+///     <para>
+///         The parser holds no state and is thread-safe.
+///     </para>
+/// </remarks>
+internal sealed class CrossReferenceParser : Markdig.Parsers.InlineParser
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="CrossReferenceParser"/> class, which reacts to the at sign and the
+    ///     opening bracket.
+    /// </summary>
+    public CrossReferenceParser()
+    {
+        OpeningCharacters = ['@', '['];
+    }
+
+    /// <summary>
+    ///     Tries to read a cross-reference at the at sign or the bracket.
+    /// </summary>
+    /// <param name="processor">The inline processor. Must not be null.</param>
+    /// <param name="slice">The text, positioned at the first character; moved past the reference when one was read.</param>
+    /// <returns><see langword="true"/> when a reference was read.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="processor"/> is null.</exception>
+    public override bool Match(Markdig.Parsers.InlineProcessor processor, ref StringSlice slice)
+    {
+        ArgumentNullException.ThrowIfNull(processor);
+
+        var text = slice.Text;
+        var start = slice.Start;
+        if (text is null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<ReferenceItem> items;
+        int end;
+        if (slice.CurrentChar == '@')
+        {
+            // An at sign after a word character belongs to an address (user@host)
+            if (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '_'))
+            {
+                return false;
+            }
+
+            if (!TryReadReference(text, start, slice.End, suppress: false, out var single, out end))
+            {
+                return false;
+            }
+
+            items = [single];
+        }
+        else if (!TryReadGroup(text, start, slice.End, out items, out end))
+        {
+            return false;
+        }
+
+        var position = processor.GetSourcePosition(start, out var line, out var column);
+        processor.Inline = new CrossReferenceNode
+        {
+            Items = items,
+            Text = text.Substring(start, end - start),
+            Line = line,
+            Column = column,
+            Span = new SourceSpan(position, processor.GetSourcePosition(end - 1))
+        };
+        slice.Start = end;
+        return true;
+    }
+
+    /// <summary>
+    ///     Reads a bracket group of references.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="open">The index of the opening bracket.</param>
+    /// <param name="last">The index of the last character that belongs to the paragraph.</param>
+    /// <param name="items">Receives the references.</param>
+    /// <param name="end">Receives the index after the closing bracket.</param>
+    /// <returns><see langword="true"/> when the bracket is a group of well-formed references that is not the label of a link.</returns>
+    internal static bool TryReadGroup(string text, int open, int last, out IReadOnlyList<ReferenceItem> items, out int end)
+    {
+        items = [];
+        end = open;
+        var close = open + 1;
+        while (close <= last && text[close] != ']')
+        {
+            if (text[close] == '[')
+            {
+                return false;
+            }
+
+            close++;
+        }
+
+        // A link or a reference link has more behind the bracket; so does a span with attributes
+        if (close > last || (close < last && text[close + 1] is '(' or '[' or '{'))
+        {
+            return false;
+        }
+
+        var result = new List<ReferenceItem>();
+        foreach (var segment in text.Substring(open + 1, close - open - 1).Split(';'))
+        {
+            if (!TryReadCite(segment.Trim(), out var item))
+            {
+                return false;
+            }
+
+            result.Add(item);
+        }
+
+        items = result;
+        end = close + 1;
+        return result.Count > 0;
+    }
+
+    /// <summary>
+    ///     Reads one reference of a bracket group: an optional prefix text, an optional minus sign, the reference, and an
+    ///     optional suffix <c>, page</c>.
+    /// </summary>
+    /// <param name="segment">The trimmed text between two semicolons.</param>
+    /// <param name="item">Receives the reference.</param>
+    /// <returns><see langword="true"/> when the whole segment is a reference.</returns>
+    private static bool TryReadCite(string segment, out ReferenceItem item)
+    {
+        item = null!;
+        var at = segment.IndexOf('@', StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        var suppress = at > 0 && segment[at - 1] == '-';
+        var prefixEnd = suppress ? at - 1 : at;
+
+        // A prefix text has to stand apart from the reference
+        var prefix = segment[..prefixEnd];
+        if (prefix.Length > 0 && !char.IsWhiteSpace(prefix[^1]))
+        {
+            return false;
+        }
+
+        prefix = prefix.Trim();
+        if (!TryReadReference(segment, at, segment.Length - 1, suppress, out var read, out var end))
+        {
+            return false;
+        }
+
+        // Nothing may follow but the suffix that asks for the page
+        var rest = segment[end..].Trim();
+        var page = false;
+        if (rest.Length > 0)
+        {
+            if (!rest.StartsWith(',') || !rest[1..].Trim().Equals("page", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            page = true;
+        }
+
+        item = read with { Prefix = prefix.Length > 0 ? prefix : null, Page = page };
+        return true;
+    }
+
+    /// <summary>
+    ///     Reads <c>@kind:name</c> at an at sign.
+    /// </summary>
+    /// <remarks>
+    ///     The name is letters, digits, and underscores, and may hold hyphens, colons, dots, plus signs, and slashes inside
+    ///     it; punctuation at the end of the name is not part of it (so a sentence can end with a reference).
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <param name="at">The index of the at sign.</param>
+    /// <param name="last">The index of the last character that may belong to the reference.</param>
+    /// <param name="suppress">Whether the minus sign that leaves the prefix out was written.</param>
+    /// <param name="item">Receives the reference.</param>
+    /// <param name="end">Receives the index after the name.</param>
+    /// <returns><see langword="true"/> when the text is a reference with one of the five prefixes.</returns>
+    private static bool TryReadReference(string text, int at, int last, bool suppress, out ReferenceItem item, out int end)
+    {
+        item = null!;
+        end = at;
+        var colon = at + 1;
+        while (colon <= last && char.IsLetter(text[colon]))
+        {
+            colon++;
+        }
+
+        if (colon > last || text[colon] != ':' || colon == at + 1)
+        {
+            return false;
+        }
+
+        var word = text.Substring(at + 1, colon - at - 1);
+        var kind = word.ToLowerInvariant() switch
+        {
+            "fig" => (LabelKind?)LabelKind.Figure,
+            "tbl" => LabelKind.Table,
+            "sec" => LabelKind.Section,
+            "eq" => LabelKind.Equation,
+            "lst" => LabelKind.Listing,
+            _ => null
+        };
+
+        // Only the first letter may be a capital (Fig); FIG and fIG are not prefixes
+        if (kind is null || word[1..].Any(char.IsUpper))
+        {
+            return false;
+        }
+
+        var index = colon + 1;
+        while (index <= last && (char.IsLetterOrDigit(text[index]) || text[index] is '_' or '-' or ':' or '.' or '+' or '/'))
+        {
+            index++;
+        }
+
+        while (index > colon + 1 && !(char.IsLetterOrDigit(text[index - 1]) || text[index - 1] == '_'))
+        {
+            index--;
+        }
+
+        if (index == colon + 1 || !(char.IsLetterOrDigit(text[colon + 1]) || text[colon + 1] == '_'))
+        {
+            return false;
+        }
+
+        item = new ReferenceItem(kind.Value, text.Substring(colon + 1, index - colon - 1), char.IsUpper(word[0]), suppress, null, false);
+        end = index;
+        return true;
     }
 }

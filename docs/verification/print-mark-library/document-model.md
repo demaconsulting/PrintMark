@@ -68,3 +68,6 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText` (`PrintMark-DocumentModel-Footnotes`): a footnote
   reference keeps its label and a copy of its blocks (a later change by the producer is not seen), reads as no text
   inside a sentence, derives a variant with other blocks, and rejects null.
+- `CrossReference_Items_AreCopiedAndCompareByValue` (`PrintMark-DocumentModel-CrossReference`): a numbered
+  cross-reference copies its references (a later change by the producer is not seen), reads as the text that was typed,
+  and a reference compares by value.

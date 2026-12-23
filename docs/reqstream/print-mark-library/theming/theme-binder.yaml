@@ -1094,3 +1094,17 @@ sections:
                   - ThemeBinder_Appendix_Defaults_ArePrefixAndCapitals
                   - ThemeBinder_Appendix_Keys_AreBound
                   - ThemeBinder_Appendix_WrongValues_AreReported
+
+              - id: PrintMark-ThemeBinder-CrossReferences
+                title: >-
+                  The ThemeBinder shall read the `cross-references` section (`prefixes` with `singular` and `plural` for
+                  `fig`, `tbl`, `sec`, `eq`, `lst`, and `app`; `link`, `ranges`, `delimiter`, `range-delimiter`, `page`,
+                  `color`, and `underline`), keep the value that a missing key has, use the singular word for both forms
+                  when only it is given, report a page template without `{reference}`, a value of the wrong type, a
+                  section that is not a map, and an unknown key, and accept every key without an unknown-key warning.
+                justification: |
+                  A wrong value must never silently leave the references with the default words.
+                tests:
+                  - ThemeBinder_CrossReferences_EveryKey_IsBound
+                  - ThemeBinder_CrossReferences_PartialSection_KeepsDefaultsAndSingularStandsForPlural
+                  - ThemeBinder_CrossReferences_WrongValues_AreReportedAndKeepTheDefaults

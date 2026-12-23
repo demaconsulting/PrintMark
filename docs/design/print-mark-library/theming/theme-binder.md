@@ -25,7 +25,8 @@ class is safe to use from many threads at once.
 The keys that are honored are listed per section of the theme file:
 
 - **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `constants`, `typography`,
-  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, and `footnotes`.
+  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, `footnotes`, and
+  `cross-references`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
   `italic`, and `bold-italic`.
 - **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
@@ -254,6 +255,13 @@ is bound as zero. Because the layers of a theme and a template with the template
 before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree: the
 wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not the gap
 of the lower layer.
+
+The `cross-references` section is read by `ReadCrossReferences` (in `ThemeBinder.Markdown.cs`), which starts from the
+style the theme has so far: `prefixes` holds one map for each kind (`fig`, `tbl`, `sec`, `eq`, `lst`, `app`) with the
+words `singular` and `plural` (a map that gives only the singular uses it for both); `link`, `ranges`, and `underline`
+are booleans; `delimiter`, `range-delimiter` are texts; `page` is the template of the page form and must contain
+`{reference}` (`{page}` stands for the page); and `color` is a color. A key that is left out keeps its value, a wrong
+value is `PM0012` at its node and leaves the value as it was, and an unknown key is `PM0013`.
 
 `ReadStyles` binds `spans` as a style of its own (`ReadSpans`): one map for each class, applied over the classes that
 the theme has so far (so a page template changes a class value by value, and `none` removes it); a class name that is
