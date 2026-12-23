@@ -27,7 +27,8 @@ constituent software items, specifically:
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description
-- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units

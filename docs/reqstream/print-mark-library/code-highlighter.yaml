@@ -2,9 +2,10 @@
 # Software Unit Requirements for CodeHighlighter
 #
 # These requirements describe what the CodeHighlighter unit must provide: coloring of code by cutting it into kinds of
-# text for C#, PowerShell, JSON, YAML, and XML, without dependencies and without ever changing the text. Each describes
-# one observable behavior and is a child of the PrintMarkLibrary system requirement it helps satisfy (the requirements
-# that were split out of one requirement have the same system requirement as the one they came from).
+# text for C#, PowerShell, JSON, YAML, and XML, and for shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL,
+# Dockerfile, diff, Groovy, nginx, and JSON Lines, without dependencies and without ever changing the text. Each
+# describes one observable behavior and is a child of the PrintMarkLibrary system requirement it helps satisfy (the
+# requirements that were split out of one requirement have the same system requirement as the one they came from).
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -142,6 +143,159 @@ sections:
             tests:
               - CodeHighlighter_Tokenize_Xml_FindsMarkup
 
+          - id: PrintMark-CodeHighlighter-Shell
+            title: >-
+              The CodeHighlighter shall classify the comments and shebang, strings, variables, options, here-document
+              bodies, and the keywords and commands of shell scripts (bash, sh, zsh), and shall treat a keyword or a
+              command name as one only where a command starts.
+            justification: |
+              Shell is the language of most installation, build, and operation instructions; a word such as "done" in
+              an argument is not a keyword, and a hash inside a word is not a comment.
+            tests:
+              - CodeHighlighter_Tokenize_Bash_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_Bash_HereDocumentBodyEndsAtItsTerminator
+
+          - id: PrintMark-CodeHighlighter-Toml
+            title: >-
+              The CodeHighlighter shall classify the tables, keys, strings (including multi-line ones), numbers and
+              dates, constants, arrays and inline tables, and comments of TOML.
+            justification: |
+              TOML is the configuration format of many tools; keys and values are what a reader scans for, and a
+              multi-line string must be colored on every line it covers.
+            tests:
+              - CodeHighlighter_Tokenize_Toml_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Ini
+            title: >-
+              The CodeHighlighter shall classify the sections, keys, quoted values, numbers, constants, and comments of
+              INI text.
+            justification: |
+              INI files, properties files, and editor configurations share one shape; a hash or a semicolon inside a
+              value is not a comment.
+            tests:
+              - CodeHighlighter_Tokenize_Ini_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Markdown
+            title: >-
+              The CodeHighlighter shall classify the headings, emphasis, code spans, links, list markers, quotations,
+              tables, comments, tags, front matter, and reference definitions of Markdown, and shall color the content
+              of a fenced code block by the language that the fence names.
+            justification: |
+              Documents that explain Markdown show Markdown, and a fence inside such an example must look like the code
+              it contains.
+            tests:
+              - CodeHighlighter_Tokenize_Markdown_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_Markdown_MultilineCommentAndTrailingText
+
+          - id: PrintMark-CodeHighlighter-Python
+            title: >-
+              The CodeHighlighter shall classify the keywords, decorators, class names, strings (prefixed and
+              triple-quoted ones over several lines), comments, and numbers of Python.
+            justification: |
+              Python is the language of most scripts that technical documents show.
+            tests:
+              - CodeHighlighter_Tokenize_Python_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-JavaScript
+            title: >-
+              The CodeHighlighter shall classify the keywords, types, template literals over several lines, strings,
+              comments, numbers, decorators, and class names of JavaScript and TypeScript.
+            justification: |
+              Web and tooling documentation shows both languages, and TypeScript only adds declarations and types to
+              JavaScript.
+            tests:
+              - CodeHighlighter_Tokenize_JavaScript_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_TypeScript_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Sql
+            title: >-
+              The CodeHighlighter shall classify the keywords in any case, types and functions, strings with a doubled
+              quote, quoted identifiers, both kinds of comment, and numbers of SQL.
+            justification: |
+              SQL is written in upper or lower case alike, and a quote inside a string is doubled, not escaped.
+            tests:
+              - CodeHighlighter_Tokenize_Sql_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Dockerfile
+            title: >-
+              The CodeHighlighter shall classify the instructions (only as the first word of a line), AS, variables,
+              flags, strings, and comments of a Dockerfile, and shall leave an instruction word inside a line plain.
+            justification: |
+              Dockerfile instructions are keywords only at the start of an instruction; a hash inside a line is not a
+              comment.
+            tests:
+              - CodeHighlighter_Tokenize_Dockerfile_FindsLexicalClasses
+              - CodeHighlighter_Tokenize_Dockerfile_KeywordInTheMiddleOfALine_StaysPlain
+
+          - id: PrintMark-CodeHighlighter-Diff
+            title: >-
+              The CodeHighlighter shall classify the file headers, hunk headers, added lines, removed lines, and notes
+              about a missing final line feed of a unified diff, and shall use the counts of a hunk header to tell a
+              removed line from a file header.
+            justification: |
+              A diff is read by its added and removed lines; a removed line whose text starts with two dashes must
+              not be taken for a header.
+            tests:
+              - CodeHighlighter_Tokenize_Diff_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Groovy
+            title: >-
+              The CodeHighlighter shall classify the keywords, annotations, strings (including triple-quoted ones),
+              comments, and the pipeline words of Groovy and of a Jenkins pipeline.
+            justification: |
+              Build documentation shows Gradle scripts and Jenkins pipelines.
+            tests:
+              - CodeHighlighter_Tokenize_Groovy_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-Nginx
+            title: >-
+              The CodeHighlighter shall classify the block names, the directives at the start of a statement, variables,
+              sizes, constants, and comments of an nginx configuration.
+            justification: |
+              Deployment documentation shows nginx configuration; a word in the middle of a statement is an argument,
+              not a directive.
+            tests:
+              - CodeHighlighter_Tokenize_Nginx_FindsLexicalClasses
+
+          - id: PrintMark-CodeHighlighter-JsonLines
+            title: >-
+              The CodeHighlighter shall classify JSON Lines (one JSON value on each line) as JSON, telling property
+              names from values on every line.
+            justification: |
+              A document of one JSON value per line needs nothing more than the JSON rules.
+            tests:
+              - CodeHighlighter_Tokenize_JsonLines_SeparatesPropertiesFromValuesOnEveryLine
+
+          - id: PrintMark-CodeHighlighter-NewLanguageNames
+            title: >-
+              The CodeHighlighter shall recognize shell (bash, sh, zsh), TOML, INI, Markdown, Python, JavaScript,
+              TypeScript, SQL, Dockerfile, diff, Groovy, nginx, and JSON Lines by the names, abbreviations, and file
+              extensions that authors write after a code fence, in any case and with or without a leading dot.
+            justification: |
+              Authors write the language as they know it (sh, py, js, ts, yml, md, jsonl); accepting those names lets
+              existing Markdown be highlighted unchanged.
+            tests:
+              - CodeHighlighter_Canonical_MapsNewAliases
+
+          - id: PrintMark-CodeHighlighter-PlainNames
+            title: >-
+              The CodeHighlighter shall treat the names for plain text (console, shell-session, terminal, text, txt,
+              plain, output, and log) as plain code with no tokens and no report.
+            justification: |
+              A console session or a log is not code; it must stay as written, and the choice must not change by
+              accident when a language is added.
+            tests:
+              - CodeHighlighter_Canonical_PlainNames_ReturnNull
+
+          - id: PrintMark-CodeHighlighter-Deterministic
+            title: >-
+              The CodeHighlighter shall give the same tokens every time for the same code.
+            justification: |
+              The output of PrintMark is the same for the same input, so the coloring must not depend on anything
+              but the code.
+            tests:
+              - CodeHighlighter_Tokenize_SameInput_SameTokens
+
           - id: PrintMark-CodeHighlighter-LineTokens
             title: >-
               The CodeHighlighter shall deliver the tokens of code line by line, one list for each line of the code
@@ -170,6 +324,7 @@ sections:
               character or a failure on an unfinished string would be worse than no highlighting.
             tests:
               - CodeHighlighter_Tokenize_AnyInput_ReproducesEveryLine
+              - CodeHighlighter_Tokenize_EveryLanguage_ReproducesEveryLineOfOddInput
 
           - id: PrintMark-CodeHighlighter-ArgumentChecks
             title: >-
@@ -183,8 +338,8 @@ sections:
           - id: PrintMark-CodeHighlighter-ImmutableDefinitions
             title: >-
               The CodeHighlighter shall keep the definitions of its languages (the keyword and type tables, the
-              comment and string tables, and the PowerShell operator and verb tables) immutable, so that they cannot be
-              changed through the shared instances.
+              comment and string tables, the PowerShell operator and verb tables, and the punctuation and
+              type-introducer tables) immutable, so that they cannot be changed through the shared instances.
             justification: |
               The definitions are shared by every scan on every thread; a table that a caller could change would
               change the coloring of every listing.

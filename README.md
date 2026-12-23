@@ -47,7 +47,9 @@ PrintMark provides:
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
   one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
-- 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
+- 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
+  captions
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on

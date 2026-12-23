@@ -889,10 +889,14 @@ reads the PDF file back.
   `strict: true` has the `PM0038` as an error and the compile is not successful.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
-- `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`): For
-  each of C#, PowerShell, JSON, YAML, and XML (five cases of one parameterized scenario) the lines of a listing are the
-  lines of the code, the text of the page is the same as for the same code in a fence without a language, and the
-  highlighted listing sets at least two more fill colors than the plain one.
+- `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`,
+  `PrintMark-Lib-CodeHighlightingMore`): For each of C#, PowerShell, JSON, YAML, XML, shell, TOML, INI, Markdown,
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, nginx, and JSON Lines (18 cases of one parameterized
+  scenario) the lines of a listing are the lines of the code, the text of the page is the same as for the same code in a
+  fence without a language, and the highlighted listing sets at least two more fill colors than the plain one.
+- `PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible`
+  (`PrintMark-Lib-CodeHighlightingMore`): A bash fence and a TOML fence in one document compile with no diagnostic,
+  their code is on the page, and the file has no accessibility issue.
 - `PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode` (`PrintMark-Lib-CodeHighlighting`,
   `PrintMark-Lib-CodeFenceOptions`): A C# fence with line numbers, a first line, and a caption prints the caption, the
   numbers from the first line, the unchanged code, and at least four different colors.

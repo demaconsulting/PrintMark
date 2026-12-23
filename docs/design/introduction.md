@@ -28,7 +28,8 @@ software items, specifically:
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
 - **DocumentModel (Unit)** — The format-independent document description
-- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
@@ -184,8 +185,13 @@ src/DemaConsulting.PrintMark/
 ├── Highlighting/
 │   ├── CodeHighlighter.cs      — Entry point: language lookup and token scanning, code tokens (CodeHighlighter unit)
 │   ├── CodeToken.cs            — Token kinds, which decide the color (CodeHighlighter unit)
-│   ├── GenericScanner.cs       — Scanner for C-like and PowerShell-like code, and JSON (CodeHighlighter unit)
+│   ├── ConfigScanner.cs        — INI and TOML scanner (CodeHighlighter unit)
+│   ├── DiffScanner.cs          — Unified diff scanner (CodeHighlighter unit)
+│   ├── GenericScanner.cs       — Scanner for C-like, PowerShell-like, scripting code, and JSON (CodeHighlighter unit)
+│   ├── GenericScanner.Dialects.cs — Dialect rules of shell, Python, Dockerfile, nginx (CodeHighlighter unit)
 │   ├── Languages.cs            — Language definitions and keyword tables (CodeHighlighter unit)
+│   ├── Languages.Scripting.cs  — Definitions of the scripting languages (CodeHighlighter unit)
+│   ├── MarkdownScanner.cs      — Markdown scanner (CodeHighlighter unit)
 │   ├── XmlScanner.cs           — XML scanner (CodeHighlighter unit)
 │   └── YamlScanner.cs          — YAML scanner (CodeHighlighter unit)
 ├── Project/

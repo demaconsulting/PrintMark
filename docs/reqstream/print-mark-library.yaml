@@ -1286,8 +1286,8 @@ sections:
         tags: [system]
         justification: |
           Technical documents are full of listings; color makes them quicker to read. The highlighter must change only
-          the color, never the text, so that a listing can still be copied and compared, and code in any other language
-          stays plain.
+          the color, never the text, so that a listing can still be copied and compared, and code in a language that is
+          not highlighted stays plain.
         children:
           - PrintMark-CodeHighlighter-Languages
           - PrintMark-CodeHighlighter-UnknownLanguage
@@ -1313,6 +1313,38 @@ sections:
         tests:
           - PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode
           - PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode
+
+      - id: PrintMark-Lib-CodeHighlightingMore
+        title: >-
+          The library shall highlight code in shell (bash, sh, zsh), TOML, INI, Markdown, Python, JavaScript,
+          TypeScript, SQL, Dockerfile, diff, Groovy, nginx, and JSON Lines with the token colors of the theme without
+          changing any character of the code, under the names that authors write after a fence, and shall leave the
+          names for plain text (console, text, log) plain.
+        tags: [system]
+        justification: |
+          The listings of technical documents are mostly shell sessions, configuration files, and scripts; the colors
+          of the token kinds that the theme already has make them as quick to read as the listings in C# or YAML. The
+          same rule as for the first languages applies: only the color changes, never the text, and the same code is
+          colored the same way every time.
+        children:
+          - PrintMark-CodeHighlighter-Shell
+          - PrintMark-CodeHighlighter-Toml
+          - PrintMark-CodeHighlighter-Ini
+          - PrintMark-CodeHighlighter-Markdown
+          - PrintMark-CodeHighlighter-Python
+          - PrintMark-CodeHighlighter-JavaScript
+          - PrintMark-CodeHighlighter-Sql
+          - PrintMark-CodeHighlighter-Dockerfile
+          - PrintMark-CodeHighlighter-Diff
+          - PrintMark-CodeHighlighter-Groovy
+          - PrintMark-CodeHighlighter-Nginx
+          - PrintMark-CodeHighlighter-JsonLines
+          - PrintMark-CodeHighlighter-NewLanguageNames
+          - PrintMark-CodeHighlighter-PlainNames
+          - PrintMark-CodeHighlighter-Deterministic
+        tests:
+          - PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode
+          - PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible
 
       - id: PrintMark-Lib-CodeFenceOptions
         title: >-

@@ -209,14 +209,47 @@ The built-in highlighter colors these languages, which it knows by these names (
 | ----------- | ----------------------------------------------------------------------------------- |
 | C# | `csharp`, `cs`, `c#` |
 | PowerShell | `powershell`, `ps1`, `pwsh`, `ps` |
-| JSON | `json`, `jsonc` |
+| JSON, JSON Lines | `json`, `jsonc`, `jsonl`, `ndjson`, `jsonlines` |
 | YAML | `yaml`, `yml` |
 | XML | `xml`, `csproj`, `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx` |
+| Shell | `bash`, `sh`, `zsh`, `shell`, `ksh`, `shellscript` |
+| TOML | `toml` |
+| INI | `ini`, `cfg`, `properties`, `editorconfig` |
+| Markdown | `markdown`, `md`, `mdown`, `commonmark`, `gfm` |
+| Python | `python`, `py`, `python3`, `py3` |
+| JavaScript | `javascript`, `js`, `jsx`, `mjs`, `cjs`, `node` |
+| TypeScript | `typescript`, `ts`, `tsx`, `mts`, `cts` |
+| SQL | `sql`, `tsql`, `mysql`, `pgsql`, `postgresql`, `plsql`, `sqlite` |
+| Dockerfile | `dockerfile`, `docker`, `containerfile` |
+| diff | `diff`, `patch`, `udiff` |
+| Groovy | `groovy`, `gradle`, `jenkinsfile` |
+| nginx | `nginx`, `nginxconf` |
+
+A shell script and a TOML file, for example, are colored like this:
+
+````markdown
+```bash
+#!/bin/bash
+set -e
+echo "hello $USER"   # greet
+```
+
+```toml
+[server]
+port = 8080
+name = "demo"
+```
+````
+
+A fence of Markdown colors the fenced code inside it by its own language, and a `diff` colors the added and the removed
+lines. The names for plain text (`console`, `shell-session`, `terminal`, `text`, `txt`, `plain`, `output`, `log`) are
+never colored, so a console session or a log is shown as written.
 
 The highlighter is small and approximate on purpose: it recognizes keywords, types, strings, comments, numbers,
 directives, property names, and punctuation, and nothing about grammar, so unusual code may be colored imperfectly but
 is always shown exactly as written. Any other language, and a block with no language, is shown plain in the code font
-with no diagnostic. The colors of the token kinds come from the theme, see *Themes*.
+with no diagnostic. Every language uses the same ten token colors of the theme (see *Themes*); there are no colors for a
+single language.
 
 ## Admonitions
 

@@ -204,10 +204,16 @@ reviews:
       - "docs/verification/print-mark-library/code-highlighter.md"                    # unit verification
       - "src/DemaConsulting.PrintMark/Highlighting/CodeHighlighter.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/CodeToken.cs"                      # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/ConfigScanner.cs"                  # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/DiffScanner.cs"                    # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.cs"                 # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.Dialects.cs"        # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/Languages.cs"                      # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/Languages.Scripting.cs"            # unit source
+      - "src/DemaConsulting.PrintMark/Highlighting/MarkdownScanner.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/XmlScanner.cs"                     # unit source
       - "src/DemaConsulting.PrintMark/Highlighting/YamlScanner.cs"                    # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterLanguageTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterTests.cs"    # unit tests
 
   # PrintMarkLibrary-PrintMarkHelp Review (one per unit)

@@ -25,7 +25,25 @@ internal enum Dialect
     PowerShell,
 
     /// <summary>JSON: a string followed by a colon is a property name.</summary>
-    Json
+    Json,
+
+    /// <summary>No rules beyond the tables (SQL).</summary>
+    Generic,
+
+    /// <summary>Python: prefixed strings, decorators, and the name after <c>class</c>.</summary>
+    Python,
+
+    /// <summary>JavaScript, TypeScript, and Groovy: decorators and annotations, and the name after <c>class</c>.</summary>
+    Decorated,
+
+    /// <summary>Shell: variables, options, here-documents, a shebang, and commands at the start of a command.</summary>
+    Shell,
+
+    /// <summary>Dockerfile: an instruction only as the first word of a line, variables, and flags.</summary>
+    Dockerfile,
+
+    /// <summary>nginx: a directive at the start of a statement, variables, and block names.</summary>
+    Nginx
 }
 
 /// <summary>
@@ -52,7 +70,7 @@ internal sealed record LanguageDefinition(
 /// <summary>
 ///     The definitions of the languages the generic scanner knows.
 /// </summary>
-internal static class Languages
+internal static partial class Languages
 {
     /// <summary>
     ///     Gets the definition of C#.

@@ -1674,8 +1674,8 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a code fence in each of the five languages is highlighted with colors that a plain fence of the same
-    ///     code does not have, and that the characters of the code are the same with and without highlighting.
+    ///     Proves that a code fence in each of the supported languages is highlighted with colors that a plain fence of the
+    ///     same code does not have, and that the characters of the code are the same with and without highlighting.
     /// </summary>
     /// <param name="language">The language that the fence names.</param>
     /// <param name="code">The code, with at least one token of every highlighted kind of its language.</param>
@@ -1685,6 +1685,19 @@ public class PrintMarkLibraryFeatureTests
     [InlineData("json", "{\"name\": \"value\", \"count\": 42, \"ok\": true, \"none\": null}")]
     [InlineData("yaml", "# comment\nname: value\ncount: 42\nlist: [a, b]\nflag: true")]
     [InlineData("xml", "<root attr=\"v\">text<!-- note --><![CDATA[raw]]></root>")]
+    [InlineData("bash", "#!/bin/bash\nset -e\necho \"hello $USER\" # greet")]
+    [InlineData("toml", "# comment\n[table]\nname = \"x\"\ncount = 42\nok = true")]
+    [InlineData("ini", "; comment\n[section]\nkey = value\ncount = 42")]
+    [InlineData("markdown", "# Title\nSome *emphasis* and `code`.\n- item")]
+    [InlineData("python", "@decorator\ndef f(x):\n    return \"s\"  # comment")]
+    [InlineData("js", "const a = 1; // comment\nreturn `text`;")]
+    [InlineData("ts", "interface A { n: number } // comment\nconst s = 'x';")]
+    [InlineData("sql", "SELECT id FROM users WHERE name = 'x' -- comment")]
+    [InlineData("dockerfile", "# comment\nFROM node:20 AS build\nENV A=1")]
+    [InlineData("diff", "--- a\n+++ b\n@@ -1 +1 @@\n-old\n+new")]
+    [InlineData("groovy", "def x = 'a' // comment\npipeline { agent any }")]
+    [InlineData("nginx", "# comment\nserver { listen 80; }")]
+    [InlineData("jsonl", "{\"a\": \"x\", \"n\": 1, \"ok\": true}\n{\"a\": \"y\", \"none\": null}")]
     public void PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode(string language, string code)
     {
         // Act
@@ -1697,6 +1710,27 @@ public class PrintMarkLibraryFeatureTests
         Assert.Equal(codeLines, highlighted.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).Select(l => l.Text));
         Assert.Equal(plain.FoldedText(0), highlighted.FoldedText(0));
         Assert.True(FillColors(highlighted) >= FillColors(plain) + 2, $"{language}: {FillColors(highlighted)} colors against {FillColors(plain)} without highlighting");
+    }
+
+    /// <summary>
+    ///     Proves that a bash fence and a TOML fence in one document compile with no diagnostic and keep the file accessible.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible()
+    {
+        // Arrange
+        const string Markdown = "```bash\n#!/bin/bash\nset -e\necho \"hi $USER\"\n```\n\n```toml\n[server]\nport = 8080\nname = \"x\"\n```\n";
+
+        // Act
+        using var pdf = Compile(Markdown, out var result);
+
+        // Assert: no diagnostics, the code is on the page, and the file has no accessibility issue
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(pdf.AccessibilityIssues);
+        var text = pdf.FoldedText(0);
+        Assert.Matches(@"set\s*-e", text);
+        Assert.Matches(@"port\s*=\s*8080", text);
     }
 
     /// <summary>

@@ -3,10 +3,13 @@
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
 The CodeHighlighter unit colors code by cutting it into tokens: a small tokenizer, with no dependency on a package, for
-C#, PowerShell, JSON, YAML, and XML. It is deliberately approximate, never fails, and never changes the text. Its source
+C#, PowerShell, JSON (and JSON Lines), YAML, XML, shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL,
+Dockerfile, diff, Groovy, and nginx. It is deliberately approximate, never fails, and never changes the text. Its source
 files are `Highlighting/CodeHighlighter.cs` (the entry points and the cutting into lines), `CodeToken.cs` (the kinds
-and the token), `GenericScanner.cs` and `Languages.cs` (the scanner that C#, PowerShell, and JSON share, and the tables
-that define them), `YamlScanner.cs`, and `XmlScanner.cs`.
+and the token), `GenericScanner.cs` and `GenericScanner.Dialects.cs` (the scanner that C#, PowerShell, JSON, SQL,
+Python, JavaScript, TypeScript, Groovy, shell, Dockerfile, and nginx share, and the few rules of the dialects that no
+table can express), `Languages.cs` and `Languages.Scripting.cs` (the tables that define the languages),
+`ConfigScanner.cs` (INI and TOML), `MarkdownScanner.cs`, `DiffScanner.cs`, `YamlScanner.cs`, and `XmlScanner.cs`.
 
 ### Purpose
 
@@ -26,13 +29,18 @@ All types are in the `DemaConsulting.PrintMark.Highlighting` namespace, internal
 | `CodeToken` | the `Text` of a piece of one line (never contains a line feed) and its `Kind` |
 | `TokenSpan` | an offset, a length, and a kind: a stretch of the whole text that a scanner found |
 | `LanguageDefinition` | for the generic scanner: dialect, keywords, types, case, comments, strings, directives |
+| `Dialect` | the small differences that no table can express (listed under *Scanners*) |
 | `StringRule` | how a string literal opens, closes, escapes, doubles its closing quote, and spans lines |
 
 The kinds are `Plain` (text with no special meaning), `Keyword`, `Type` (a type name or a command), `String`,
-`Comment`, `Number`, `Preprocessor` (a directive, an attribute, or an anchor), `Property` (a key of JSON or YAML, an
-attribute name of XML), `Tag` (an element name of XML), `Variable` (PowerShell), and `Punctuation`.
+`Comment`, `Number`, `Preprocessor` (a directive, an attribute, or an anchor), `Property` (a key of JSON, YAML, TOML, or
+INI, an attribute name of XML, an option of a command), `Tag` (an element name of XML), `Variable` (PowerShell and
+shell), and `Punctuation`. There is no kind for a language of its own: every language uses these eleven kinds, so the
+ten colors of the theme (`code.tokens`) color all of them and no theme key was added.
 
-The language names that the unit knows are `csharp`, `powershell`, `json`, `yaml`, and `xml`. The unit has no state
+The language names that the unit knows are `csharp`, `powershell`, `json`, `yaml`, `xml`, `shell`, `toml`, `ini`,
+`markdown`, `python`, `javascript`, `typescript`, `sql`, `dockerfile`, `diff`, `groovy`, and `nginx`. The unit has no
+state
 beyond these constant tables, which are immutable (the keyword, type, operator, and verb tables are frozen sets, and the
 comment and string tables of a `LanguageDefinition` are immutable arrays, so nothing can change them through the shared
 instances); all methods are pure functions and safe for concurrent use.
@@ -41,15 +49,38 @@ instances); all methods are pure functions and safe for concurrent use.
 
 #### CodeHighlighter.Canonical(language)
 
-Maps the language written after a code fence to one of the five names, or to null when it is not known. Case is ignored,
-white space around the name and a leading dot are removed, and the aliases are: `csharp`, `cs`, `c#`; `powershell`,
-`ps1`, `pwsh`, `ps`; `json`, `jsonc`; `yaml`, `yml`; and for XML `xml`, `csproj`, `props`, `targets`, `xaml`, `html`,
-`xhtml`, `svg`, and `slnx`. A null, empty, or white space language is null.
+Maps the language written after a code fence to one of the names above, or to null when it is not known. Case is
+ignored, white space around the name and a leading dot are removed, and the aliases are:
+
+| Language | Names |
+| --- | --- |
+| C# | `csharp`, `cs`, `c#` |
+| PowerShell | `powershell`, `ps1`, `pwsh`, `ps` |
+| JSON | `json`, `jsonc`, and the JSON Lines names `jsonl`, `ndjson`, `jsonlines` |
+| YAML | `yaml`, `yml` |
+| XML | `xml`, `csproj`, `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx` |
+| shell | `bash`, `sh`, `zsh`, `shell`, `ksh`, `shellscript` |
+| TOML | `toml` |
+| INI | `ini`, `cfg`, `properties`, `editorconfig` |
+| Markdown | `markdown`, `md`, `mdown`, `commonmark`, `gfm` |
+| Python | `python`, `py`, `python3`, `py3` |
+| JavaScript | `javascript`, `js`, `jsx`, `mjs`, `cjs`, `node` |
+| TypeScript | `typescript`, `ts`, `tsx`, `mts`, `cts` |
+| SQL | `sql`, `tsql`, `mysql`, `pgsql`, `postgresql`, `plsql`, `sqlite` |
+| Dockerfile | `dockerfile`, `docker`, `containerfile` |
+| diff | `diff`, `patch`, `udiff` |
+| Groovy | `groovy`, `gradle`, `jenkinsfile` |
+| nginx | `nginx`, `nginxconf` |
+
+A null, empty, or white space language is null. The names for plain text (`console`, `shell-session`, `terminal`,
+`text`, `txt`, `plain`, `output`, and `log`) are not in the table on purpose: they are null like any unknown name, so a
+console session or a log stays plain and is not reported, and a test keeps it that way.
 
 #### CodeHighlighter.Tokenize(language, text)
 
 Precondition: the text is not null (otherwise `ArgumentNullException`). Returns null when the language is not known,
-which means that the code stays plain. Otherwise it chooses the scanner of the language, which produces spans over the
+which means that the code stays plain. Otherwise it chooses the scanner of the language (the internal `Scan` method,
+which the Markdown scanner also calls for the content of a fence), which produces spans over the
 whole text (not line by line, so that block comments, verbatim strings, and block scalars can span lines), and cuts the
 text into lines at the line feeds: the gaps between spans become plain tokens, a span that crosses a line feed is split
 so that each line carries a token of the span's kind, and adjacent tokens of one kind on a line are merged. The result
@@ -58,14 +89,94 @@ The tokens of a line joined together are exactly that line.
 
 #### Scanners
 
-`GenericScanner.Scan` reads C#, PowerShell, and JSON from a `LanguageDefinition`. At each position it tries, in order, a
-directive (a line that starts with `#` in C#) or an attribute (a line that starts with a bracket in C#), a comment, a
-string literal by the rules of the language (in JSON a string that is followed by a colon is a property name), a number
-(with a fraction and exponent), the tokens that only PowerShell has (variables, dashed operators and parameters, type
-brackets), a word, and punctuation. A word is a keyword when the table says so, a type when the table says so or (in C#)
-when it is a capitalized name that follows a keyword that introduces a type or that declares something, and plain
-otherwise. In PowerShell a `Verb-Noun` name with a known verb is a command, which has the kind `Type`. Whatever the
-scanner does not recognize is skipped and stays plain.
+`GenericScanner.Scan` reads C#, PowerShell, JSON, and the scripting languages (shell, Python, JavaScript, TypeScript,
+Groovy, SQL, Dockerfile, and nginx) from a `LanguageDefinition`. At each position it first asks the dialect (see
+below), then tries, in order, a directive (a line that starts with `#` in C#) or an attribute (a line that starts with a
+bracket in C#), a comment, a string literal by the rules of the language (in JSON a string that is followed by a colon
+is a property name), a number (with a fraction and exponent), the tokens that only PowerShell has (variables, dashed
+operators and parameters, type brackets), a word, and punctuation (the characters of the default set, or of the set of
+the dialect). A word is a keyword when the table says so, a type when the table says so or (in C#) when it is a
+capitalized name that follows a keyword that introduces a type or that declares something, and plain otherwise. In
+PowerShell a `Verb-Noun` name with a known verb is a command, which has the kind `Type`. Whatever the scanner does not
+recognize is skipped and stays plain.
+
+JavaScript, TypeScript, Groovy, and SQL are table entries and need almost nothing else: SQL ignores case, doubles a
+quote inside a string, and has `--` and `/* */` comments; JavaScript and TypeScript have template literals that span
+lines; Groovy has `'''` and `"""` strings and the words of a Jenkins pipeline as types. Because a type name cannot be
+told from a plain name by a table, the name that stands directly after `class`, `interface`, `enum`, `trait`, `extends`,
+`implements`, `new`, `type`, `namespace`, or `instanceof` is a type in Python and in the languages of the JavaScript
+family (`GenericScanner.Dialects.cs`, the table `Languages.TypeIntroducers`).
+
+The dialects (`CSharp`, `PowerShell`, `Json`, `Generic` for SQL, `Python`, `Decorated` for JavaScript,
+TypeScript, and Groovy, `Shell`, `Dockerfile`, and `Nginx`) are the rules that no table can express; those of the
+scripting languages are in `GenericScanner.Dialects.cs`:
+
+- `Python` and `Decorated` (JavaScript, TypeScript, Groovy): `@name` after white space or an opening bracket is an
+  attribute (kind `Preprocessor`), and in Python a string may have a prefix of one or two of `r`, `u`, `b`, `f` in any
+  case (the prefix is part of the string).
+- `Shell`: a `#!` on the first line is a directive; a `#` starts a comment only where a word could start; `$name`,
+  `${...}`, `$1`, and `$@` are variables and the dollar sign of `$(` is one (the text inside `$(...)` is scanned as
+  shell); `-x` and `--long-name` are options (kind `Property`); a word before an equal sign is a variable that is
+  assigned; a keyword or a command name (kind `Type`) counts only where a command starts: first on a line that does not
+  continue the line before, after `;`, `|`, `&`, `(`, `{`, a backtick, `!`, or after a word such as `then`, `do`,
+  `else`, `sudo`, `time`, or `xargs`. A here-document (`<<EOF`, `<<-EOF`, `<<'EOF'`, written without a space after the
+  marker) is remembered when it starts; when the line ends the body is a string up to the terminator line, the marker
+  and the terminator line are directives, and an unterminated body runs to the end of the text. Punctuation is only
+  `;|&()<>{}[]!=\`, so that paths and URLs stay plain.
+- `Dockerfile`: the keywords are the instructions, which count only as the first word of a line that does not continue
+  the line before (a trailing backslash), or after `ONBUILD`; `AS` counts in a `FROM` line; a hash starts a comment only
+  at the start of a line (and `syntax=`, `escape=`, and `check=` comments are directives); `$VAR`, `${VAR}`, and
+  assigned names are variables; `-x` and `--flag` are options; the JSON form `["a", "b"]` needs no rule.
+- `Nginx`: the first word of a statement (after `;`, `{`, `}`, or at the start, comments aside) is a directive (kind
+  `Keyword`), or a block name (kind `Type`) when the table says so; `$name` is a variable; a number may carry a size
+  suffix (`10m`, `64k`); `on` and `off` are keywords; punctuation is `{`, `}`, and `;`.
+
+`ConfigScanner` reads INI and TOML line by line. Both: a comment (`;` or `#` for INI, `#` for TOML), `[section]` and
+TOML `[[array]]` headers as directives, a key as a property name, the delimiter as punctuation, quoted strings, numbers
+and dates, and constants as keywords (`true` and `false` for TOML; also `yes`, `no`, `on`, `off` for INI). In INI the
+key is the text before the first `=` or `:`, and a `;` or `#` after white space inside a value starts a comment, but a
+hash inside a word does not. In TOML the state carried from line to line is the open multi-line string (`"""` or
+`'''`, which closes at its three quotes) and the stack of open arrays and inline tables, so that the values of a
+multi-line array are scanned without keys, and the keys inside an inline table are property names.
+
+`MarkdownScanner` looks at one line at a time, with one line of look-ahead for setext headings and tables, and carries
+the state of a table. It starts with YAML front matter (colored by the YAML scanner) when the text begins with a line
+`---`. The mapping onto the kinds is:
+
+| Markdown | Kind |
+| --- | --- |
+| heading (ATX or setext, with its underline) | `Keyword` |
+| fence line (opening and closing) | `Preprocessor` |
+| content of a fence | the language of the fence (also `{.cs ...}`); `String` for an unknown one |
+| code span | `String` |
+| emphasis, strong, strikethrough | `Type` |
+| link or image text, footnote reference, definition label | `Property` |
+| link address or reference, autolink, definition address | `String` |
+| list marker, task box, quotation marker, table bars, thematic break | `Punctuation` |
+| HTML comment (also over several lines) | `Comment` |
+| HTML tag | `Tag` |
+
+The content of a fence is scanned as one string when its language is not known, and also when fences are nested more
+than four deep. A line that is indented four or more characters is not a heading or a thematic break, but fences and
+list markers are recognized at any indentation because documents put them inside list items.
+
+`DiffScanner` reads unified diffs line by line. A hunk header `@@ -a,b +c,d @@` gives the number of old and new lines
+that belong to the hunk, and inside a hunk a line is classified by its first character, so that a removed line whose
+text starts with two dashes is not taken for a file header. The mapping is:
+
+| Line | Kind |
+| --- | --- |
+| `diff`, `index`, `---`, `+++`, mode, rename, and `Binary files` lines | `Preprocessor` |
+| hunk header `@@ ... @@` | `Property` |
+| added line (`+`) | `Tag` (green in the default palette) |
+| removed line (`-`) | `Keyword` (red in the default palette) |
+| `\ No newline at end of file` | `Comment` |
+| context line | plain |
+
+Without a usable hunk header (a snippet) a line that starts with a plus or a minus is an added or a removed line.
+
+JSON Lines needs no scanner: the names `jsonl`, `ndjson`, and `jsonlines` are aliases of the JSON scanner, which reads a
+sequence of values as well as one.
 
 `YamlScanner.Scan` works line by line: comments, document markers, sequence dashes, keys (the text before a colon that
 is followed by a space or the end of the line), anchors, aliases and tags, quoted strings, plain scalars (constants such
