@@ -8,7 +8,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// <summary>
 ///     Tests for the pictures that the image library draws as vectors: SVG files, and diagrams (Mermaid, PlantUML,
 ///     Vega-Lite) through the export of CanvasNet, with the size that the pixel drawing has, and for everything that falls
-///     back to pixels with a reason (no scope, a contained scope, a failing export, a gradient, an image, a character
+///     back to pixels with a reason (a failing export, a gradient, an image, a character
 ///     outside the bundled fonts, too many operations), and for the errors that stay errors.
 /// </summary>
 public class ImageLibraryVectorTests
@@ -564,17 +564,16 @@ public class ImageLibraryVectorTests
 
     /// <summary>
     ///     Proves that the export gives SVG text with real text and paths and no image, the natural size of the pixels, and
-    ///     notes, for a trusted scope.
+    ///     notes.
     /// </summary>
     [Fact]
     public void CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize()
     {
         // Arrange
-        using var scratch = ScratchDirectory.Create("printmark_test_");
         var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
 
         // Act
-        var result = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+        var result = CanvasNetSvgExport.Export(source, ".mmd");
 
         // Assert
         Assert.NotNull(result.Svg);
@@ -592,41 +591,44 @@ public class ImageLibraryVectorTests
     public void CanvasNetSvgExport_Export_SameSourceTwice_SameText()
     {
         // Arrange
-        using var scratch = ScratchDirectory.Create("printmark_test_");
         var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
 
         // Act
-        var first = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
-        var second = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+        var first = CanvasNetSvgExport.Export(source, ".mmd");
+        var second = CanvasNetSvgExport.Export(source, ".mmd");
 
         // Assert
         Assert.Equal(first.Svg, second.Svg);
     }
 
     /// <summary>
-    ///     Proves that the export works under every scope: none, a contained scope (within and block), and a trusted one give
-    ///     the same SVG text, because the private scratch folder is part of the tool and the scope is never consulted.
+    ///     Proves that a library draws a diagram the same under every scope: none, a contained scope (within and block), and
+    ///     a trusted one give the same drawing, because the private scratch folder is part of the tool and the scope is never
+    ///     consulted for a diagram that names no file.
     /// </summary>
     [Fact]
-    public void CanvasNetSvgExport_Export_EveryScope_SameSvg()
+    public void ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         using var within = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
         using var block = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Block);
-        var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+        var libraries = new[] { new ImageLibrary(null, []), new ImageLibrary(within, []), new ImageLibrary(block, []), new ImageLibrary(scratch.Scope, []) };
 
         // Act
-        var trusted = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
-        var results = new[] { null, within, block }.Select(scope => CanvasNetSvgExport.Export(scope, source, ".mmd")).ToList();
+        var pictures = libraries.Select(library =>
+        {
+            Assert.True(library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem), problem?.Message);
+            return picture;
+        }).ToList();
 
         // Assert
-        Assert.NotNull(trusted.Svg);
-        Assert.All(results, result =>
+        Assert.All(pictures, picture =>
         {
-            Assert.Null(result.Problem);
-            Assert.Equal(trusted.Svg, result.Svg);
-            Assert.Equal((trusted.Width, trusted.Height), (result.Width, result.Height));
+            Assert.NotNull(picture.Drawing);
+            Assert.Null(picture.FallbackReason);
+            Assert.Equal((pictures[0].PixelWidth, pictures[0].PixelHeight), (picture.PixelWidth, picture.PixelHeight));
+            Assert.Equal(DrawnText(pictures[0]), DrawnText(picture));
         });
     }
 
@@ -636,11 +638,8 @@ public class ImageLibraryVectorTests
     [Fact]
     public void CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder()
     {
-        // Arrange
-        using var scratch = ScratchDirectory.Create("printmark_test_");
-
         // Act
-        var result = CanvasNetSvgExport.Export(scratch.Scope, System.Text.Encoding.UTF8.GetBytes("this is not ( a diagram\n"), ".mmd");
+        var result = CanvasNetSvgExport.Export(System.Text.Encoding.UTF8.GetBytes("this is not ( a diagram\n"), ".mmd");
 
         // Assert
         Assert.Null(result.Svg);

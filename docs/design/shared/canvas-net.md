@@ -63,17 +63,16 @@ the caller must give; the unit gives none and always passes a policy that denies
 (`ImageLibrary.PictureFileAccess`, through `ImageLibrary.PictureOptions`), so that no file that a picture names is
 loaded by CanvasNet whatever the scope is, also when the file is inside the roots, and the guarantee does not rest on
 the absence of a default folder. The export of a diagram is the one other call of CanvasNet, and it has a policy of its
-own that is confined to the scratch folder and, for a Vega-Lite chart only, to what the file scope of the compile
-permits to be read (below). Two routes lead from a source to the PDF file:
+own that is confined to the scratch folder (below). Two routes lead from a source to the PDF file:
 
 - **Vector route** (the default for an SVG file and for a diagram, under every file scope). An SVG file is translated by
   `SvgTranslator` from its own text. A diagram is exported to SVG text by `CanvasNetSvgExport`, because the SVG writers
   of the package are internal and the only public operation that writes SVG reads a file and writes a file. The method
   creates a private scratch folder (a `ScratchDirectory` of FileScope, with a random name), writes the diagram source
-  into it, runs the operation with a file access policy that confines CanvasNet to that folder (and, for a Vega-Lite
-  chart, also to the files that the file scope of the compile allows, through a delegate policy, so that the data file
-  of a chart beside the chart is loaded where the scope permits it), reads the SVG back through the scratch scope, and
-  deletes the folder. The scratch folder is part of the tool, not content of the document, so the library always has
+  into it, runs the operation with a file access policy that confines CanvasNet to that folder (the data file of a
+  Vega-Lite chart is read by the library through the file scope, which decides on the file that is really opened, and
+  only the approved bytes are copied into the folder next to the chart), reads the SVG back through the scratch scope,
+  and deletes the folder. The scratch folder is part of the tool, not content of the document, so the library always has
   access to it, whatever the file scope of the compile (none, one that confines file access, or a trusted one): the
   export neither consults nor widens the scope of the compile, so a diagram is a vector drawing in a confined build as
   well; a scratch folder that cannot be made, a document of several pages, or any failure that is not a mistake in the

@@ -24,22 +24,26 @@ internal static class PandocImport
     /// <summary>
     ///     The keys of the Pandoc defaults schema that steer Pandoc only (readers, writers, filters, citations, includes,
     ///     the PDF engine, and the logging of Pandoc itself); each is reported as an Info and ignored. The list follows the
-    ///     defaults schema of Pandoc, so that a valid defaults file is not reported as full of unknown keys.
+    ///     defaults file keys of the Pandoc user's guide (the section on defaults files, with the keys that it documents for
+    ///     the current release, <c>pdf-engine-opts</c> and <c>syntax-highlighting</c> among them, and the older names that
+    ///     earlier releases accept), so that a valid defaults file is not reported as full of unknown keys.
     /// </summary>
     private static readonly string[] IgnoredKeys =
     [
         "template", "filters", "filter", "lua-filter", "lua-filters", "embed-resources", "self-contained", "standalone",
-        "pdf-engine", "pdf-engine-opt", "latex-engine", "latex-engine-opt",
+        "pdf-engine", "pdf-engine-opt", "pdf-engine-opts", "latex-engine", "latex-engine-opt",
         "from", "to", "reader", "writer", "css", "output-file", "verbosity", "data-dir", "user-data-dir", "defaults", "shift-heading-level-by",
-        "base-header-level", "track-changes", "html-math-method", "link-images",
-        "highlight-style", "no-highlight", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments",
+        "base-header-level", "track-changes", "html-math-method", "math-method", "link-images",
+        "highlight-style", "no-highlight", "syntax-highlighting", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments",
         "citeproc", "bibliography", "csl", "citation-abbreviations", "cite-method", "natbib", "biblatex",
-        "include-in-header", "include-before-body", "include-after-body", "syntax-definitions", "listings",
+        "include-in-header", "include-before-body", "include-after-body", "syntax-definition", "syntax-definitions", "listings",
         "extract-media", "reference-doc", "request-headers", "sandbox", "fail-if-warnings", "log-file", "trace",
         "default-image-extension", "file-scope", "indented-code-classes", "abbreviations", "section-divs",
         "identifier-prefix", "title-prefix", "number-offset", "slide-level", "incremental", "reference-links",
         "reference-location", "figure-caption-position", "table-caption-position", "html-q-tags", "email-obfuscation",
-        "ascii", "toc-title", "epub-metadata", "epub-cover-image", "epub-fonts", "epub-chapter-level", "epub-subdirectory"
+        "ascii", "toc-title", "markdown-headings", "list-tables", "list-of-figures", "list-of-tables", "lof", "lot",
+        "split-level", "chunk-template", "ipynb-output", "typst-inputs", "no-check-certificate", "dump-args", "ignore-args",
+        "epub-metadata", "epub-cover-image", "epub-fonts", "epub-chapter-level", "epub-subdirectory", "epub-title-page"
     ];
 
     /// <summary>
@@ -47,8 +51,8 @@ internal static class PandocImport
     /// </summary>
     private static readonly string[] MappedKeys =
     [
-        "input-files", "metadata-files", "metadata", "variables", "resource-path", "table-of-contents", "toc", "toc-depth",
-        "number-sections"
+        "input-files", "input-file", "metadata-files", "metadata-file", "metadata", "variables", "resource-path",
+        "table-of-contents", "toc", "toc-depth", "number-sections"
     ];
 
     /// <summary>
@@ -66,16 +70,25 @@ internal static class PandocImport
 
         ReportOtherKeys(root, binder);
 
-        // Pandoc resolves relative paths against the working folder, which is the base folder of the scope (empty here)
-        var inputs = root.Find("input-files") is { } inputEntry
-            ? ProjectPaths.ResolveList(inputEntry.Value, "'input-files'", binder, string.Empty, fileFolder)
-            : [];
-        var metadataFiles = root.Find("metadata-files") is { } metadataFilesEntry
-            ? ProjectPaths.ResolveList(metadataFilesEntry.Value, "'metadata-files'", binder, string.Empty, fileFolder)
-            : [];
-        var resourcePath = root.Find("resource-path") is { } resourceEntry
-            ? ProjectPaths.ResolveList(resourceEntry.Value, "'resource-path'", binder, string.Empty, fileFolder)
-            : [];
+        // Pandoc resolves relative paths against the working folder, which is the base folder of the scope (empty here); the
+        // singular spellings (input-file, metadata-file) are one entry of the same list
+        List<string> ResolveKeys(params string[] keys)
+        {
+            var resolved = new List<string>();
+            foreach (var key in keys)
+            {
+                if (root.Find(key) is { } entry)
+                {
+                    resolved.AddRange(ProjectPaths.ResolveList(entry.Value, $"'{key}'", binder, string.Empty, fileFolder));
+                }
+            }
+
+            return resolved;
+        }
+
+        var inputs = ResolveKeys("input-files", "input-file");
+        var metadataFiles = ResolveKeys("metadata-files", "metadata-file");
+        var resourcePath = ResolveKeys("resource-path");
 
         var variables = ReadMap(root, "variables", diagnostics);
         var metadata = DocumentMetadata.Layer([variables, ReadMap(root, "metadata", diagnostics)]);

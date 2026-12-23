@@ -34,7 +34,8 @@ through the file scope, remembers what it has found, and never lets a bad pictur
   is kept for the whole compilation, because the path of an image that is only known when pages are laid out has to be
   read then; the caller must not dispose the scope before the document is compiled.
 - `ImageLibrary.None` returns a library with no scope and no folders: it finds no file and draws diagrams from text as
-  pixels (a diagram needs a scope to be a vector drawing). Every call returns a new library, because a library caches
+  vector drawings (the export uses the private scratch folder of the tool, which no scope is needed for; a chart's data
+  file cannot be read without a scope). Every call returns a new library, because a library caches
   what it draws and is not thread safe; one shared instance would let compilations that run at the same time race on its
   dictionaries and would keep every diagram alive for the life of the process.
 - The kinds of source are told by the extension: vector (SVG, Mermaid, PlantUML, Vega-Lite; MathML is recognized but is
@@ -69,24 +70,26 @@ it may name, through the file scope, see below):
   is (none, one that confines file access, or a trusted one): what a picture names is not loaded at all, also when the
   file is inside the roots, because a derivation from the roots (`UnderRoots`) would allow the files of the roots and
   the scope is not the source of the folder that CanvasNet would resolve against. A feature that wants the linked files
-  of a picture must read them through the scope and hand them to CanvasNet. The exception is a Vega-Lite chart: its
-  render (`AccessFor`) runs under the policy of the file scope (`CanvasNetSvgExport.ContentPolicy`, which asks
-  `Scope.Check` for each file and names the confinement in a refusal, and with no scope refuses every file), over the
-  bytes of the chart whose relative data addresses were given their folder (`ChartDataPaths`).
+  of a picture must read them through the scope and hand them to CanvasNet. That is what the library does for the one
+  file a picture may name, the data file of a Vega-Lite chart: it reads the file itself (below), and the render of a
+  chart that has data files gets the folder that holds the approved copies and a policy under that folder alone
+  (`PictureOptions(width, folder)`), so CanvasNet still reads nothing outside a folder that the library made.
 - **Export of a diagram** (`CanvasNetSvgExport`): the operation reads the source from the private scratch folder and
-  runs with a policy (`CanvasNetSvgExport.ExportPolicy`, given both to the probe of the source and to the operation).
-  For a Mermaid or PlantUML diagram the policy is under the scratch folder alone
-  (`FileAccessPolicy.UnderRoots(scratch)`), so any other file (an include by an absolute path, a `file:` reference, a
-  path through `..`) is refused with the error code `file-access-denied`, and the diagram is reported as `PM0026`. For a
-  Vega-Lite chart the policy is a delegate (`FileAccessPolicy.FromDelegate`, because `Combine` is an intersection and
-  cannot add the scratch folder): a file under the scratch folder is allowed, and any other file is put to the file
-  scope of the compile (`Scope.Check(path, ScopeAccess.Read)`), so the roots and the link mode apply to the data file
-  exactly as to an image, and the scope itself is never widened. A refusal carries a reason that names the confinement.
-  The data file of a chart is found because `ChartDataPaths` rewrites each relative `data.url` of the chart (the `data`
-  objects, not the inline values) to the full path under the folder of the chart (the folder where the file was found,
-  or the Markdown file for a fence) before the chart is written to the scratch folder; remote and rooted addresses are
-  left as written, and a source that is not JSON is left for the renderer to report. The same rewritten chart and the
-  same file scope policy are used on the pixel route, so a chart that falls back to pixels loads its data file as well.
+  runs with a policy under that folder alone (`FileAccessPolicy.UnderRoots(scratch)`, given both to the probe of the
+  source and to the operation), whatever the diagram is, so any other file (an include by an absolute path, a `file:`
+  reference, a path through `..`) is refused with the error code `file-access-denied`. The data file of a Vega-Lite
+  chart reaches the export as bytes that the library has read already (`ChartDataPaths`): each local address of a `data`
+  object (not the inline values) is a relative path (against the folder where the chart was found, or the Markdown file
+  for a fence), a rooted path, or a `file:` address, and is read with `Scope.TryFileExists` and `Scope.TryReadAllBytes`,
+  which open the file and decide on the file that is really opened (the roots, the link mode, links, junctions, hard
+  links, and a link swapped in between the check and the open), exactly as for an image. The approved bytes travel with
+  the chart as `ChartFile`s (`data0.csv`, `data1.json`, ...) that the export writes into the scratch folder next to the
+  source, and the chart is rewritten to name them; a refused, missing, or unreadable file is a `PM0026` problem at load
+  time whose message names the confinement and the file, and with no scope no data file is read. The same copies are
+  used on the pixel route, so a chart that falls back to pixels loads its data files as well. A decision on the
+  requested path alone (a delegate policy given to CanvasNet) was rejected: CanvasNet opens the file before it asks the
+  policy, and a decision on the written path cannot tell a link or a swapped file from the file that was meant. Remote
+  addresses and `data:` addresses are left as written, and a source that is not JSON is left for the renderer to report.
   An SVG source is not exported at all; it is translated from its own text, and the translator reads no file and draws
   no `image` or `use` element (it falls back to pixels, with the reason).
 
@@ -142,15 +145,16 @@ pixels would have and the errors are the ones that the pixel route reports:
   and so on) there is no drawing and the reason is the fallback reason. MathML is not exported at all, has no reason,
   and is always drawn as pixels, because its glyphs are of a font that PrintMark does not bundle.
 
-##### CanvasNetSvgExport.Export(scope, source, extension)
+##### CanvasNetSvgExport.Export(source, extension, files)
 
 The one place that knows how to get SVG text out of CanvasNet. The public operation of CanvasNet that writes SVG reads a
 path and writes a path, so the method creates a private scratch folder (`ScratchDirectory`, a FileScope facility, with a
-random name), writes the source to it under the logical name `picture` and the extension of the kind, confines CanvasNet
-to that folder with a file access policy under the folder, runs the operation to an output file in the folder, reads
+random name), writes the source to it under the logical name `picture` and the extension of the kind (and the approved
+data files of a chart next to it), confines CanvasNet to that folder with a file access policy under the folder, runs
+the operation to an output file in the folder, reads
 the SVG back through the scope of the scratch folder, and deletes the folder in all cases (`finally`). The scratch
 folder is part of the tool, not content of the document, so the method works under every scope of the compile (none,
-contained, or trusted); `scope` is neither consulted nor widened. It returns:
+contained, or trusted) and takes no scope at all. It returns:
 
 - **Unavailable** with a reason when the export has more than one page, or when the route fails for a reason that is
   not a mistake in the diagram (an input or output, access, path, or argument exception, or a viewer failure that is not

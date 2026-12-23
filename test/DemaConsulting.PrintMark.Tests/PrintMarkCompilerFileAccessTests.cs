@@ -54,8 +54,12 @@ public class PrintMarkCompilerFileAccessTests
     /// <summary>
     ///     Opens a scope of a kind over a folder: one that confines file access to the folder, or a trusted one.
     /// </summary>
-    private static Scope OpenScope(string kind, string folder) =>
-        kind == "contained" ? Scope.Contained(folder, [folder], LinkMode.Within) : Scope.Trusted(folder);
+    private static Scope OpenScope(string kind, string folder) => kind switch
+    {
+        "contained" => Scope.Contained(folder, [folder], LinkMode.Within),
+        "block" => Scope.Contained(folder, [folder], LinkMode.Block),
+        _ => Scope.Trusted(folder)
+    };
 
     /// <summary>
     ///     Compiles the Markdown source <c>doc.md</c> of a folder through every way that reads files: the overload that writes
@@ -257,6 +261,7 @@ public class PrintMarkCompilerFileAccessTests
     /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
     [InlineData("contained")]
+    [InlineData("block")]
     [InlineData("trusted")]
     public void PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay(string kind)
     {
@@ -290,6 +295,7 @@ public class PrintMarkCompilerFileAccessTests
     /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
     [InlineData("contained")]
+    [InlineData("block")]
     [InlineData("trusted")]
     public void PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow(string kind)
     {

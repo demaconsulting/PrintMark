@@ -728,13 +728,15 @@ sections:
 
           - id: PrintMark-Compiler-PictureFilesNoScope
             title: >-
-              The Compiler shall report a picture as not found when the options give no file scope, and shall draw a
-              diagram as pixels then, as it touches no file.
+              The Compiler shall report a picture as not found when the options give no file scope, and shall still draw
+              a diagram as a vector drawing then, because the export of a diagram touches only the private scratch
+              folder of the tool and no file of the caller.
             justification: |
-              A compilation without a scope touches no file and must say why a picture is missing.
+              A compilation without a scope touches no file of the caller and must say why a picture is missing; a
+              diagram written in the Markdown needs no file of the caller, so it is drawn as vectors all the same.
             tests:
               - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
-              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload
 
           - id: PrintMark-Compiler-PdfA
             title: >-

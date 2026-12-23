@@ -23,6 +23,10 @@ internal enum WorkspaceScope
     Contained,
 
     /// <summary>
+    ///     A scope that confines file access to the scratch folder and allows no link at all (link mode block).
+    /// </summary>
+    Block,
+    /// <summary>
     ///     No scope: the library reads no file.
     /// </summary>
     None
@@ -157,9 +161,9 @@ internal sealed class FigureWorkspace : IDisposable
     /// <param name="resourceFolders">The resource folders of the project, relative to the scratch folder.</param>
     public FigureWorkspace(WorkspaceScope kind, params string[] resourceFolders)
     {
-        if (kind == WorkspaceScope.Contained)
+        if (kind is WorkspaceScope.Contained or WorkspaceScope.Block)
         {
-            _contained = Scope.Contained(_scratch.Path, [_scratch.Path], LinkMode.Within);
+            _contained = Scope.Contained(_scratch.Path, [_scratch.Path], kind == WorkspaceScope.Block ? LinkMode.Block : LinkMode.Within);
         }
 
         Library = kind == WorkspaceScope.None

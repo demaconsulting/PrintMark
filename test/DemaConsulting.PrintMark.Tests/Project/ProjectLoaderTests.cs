@@ -897,7 +897,7 @@ public class ProjectLoaderTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters: [x.lua]\n");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters: [x.lua]\npdf-engine-opts: [--shell-escape]\nlist-of-figures: true\nsyntax-highlighting: kate\n");
         Write(scratch, "unknown.yaml", "input-files: [a.md]\ntemplate: t.html\nmystery: 1\n");
         Write(scratch, "a.md", "x\n");
 
@@ -909,7 +909,7 @@ public class ProjectLoaderTests
         // Assert: nothing but notes, in both modes, so a strict load has no error
         Assert.False(lax.HasErrors);
         Assert.False(strict.HasErrors);
-        Assert.Equal(2, strict.Diagnostics.Count(d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info }));
+        Assert.Equal(5, strict.Diagnostics.Count(d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info }));
         Assert.DoesNotContain(strict.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
         Assert.True(unknownStrict.HasErrors);
         Assert.Equal(DiagnosticSeverity.Error, Assert.Single(unknownStrict.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);

@@ -116,12 +116,12 @@ compilation of a loaded project shares with another is a failure.
   export and without a reason.
 - `ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath`: a mistake in a diagram through
   the export is the same problem (code and message) as through the pixel route, with no scratch folder in the message.
-- `CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize`: the real export of a trusted scope is
+- `CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize`: the real export is
   SVG text with real text and paths, no image, the natural size of the pixels, and the notes.
 - `CanvasNetSvgExport_Export_SameSourceTwice_SameText`: the export is the same text every time (the random folder name
   is not in it).
-- `CanvasNetSvgExport_Export_EveryScope_SameSvg`: the export under no scope, a within scope, a block scope, and a
-  trusted scope is the same SVG text with the same natural size and no problem.
+- `ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing`: libraries with no scope, a within scope, a block scope,
+  and a trusted scope draw the same diagram as the same drawing (size, text, and no reason).
 - `CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder`: a diagram with a mistake is a
   source problem with a location and no scratch folder in the message.
 - `ImageLibrary_TryGetPicture_MissingFile_ImageNotFound`: a missing file is reported as not found with the places that
@@ -173,11 +173,24 @@ compilation of a loaded project shares with another is a failure.
   file of the scope, and the unique text of the file is not in the message.
 - `ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn`: a chart whose data is a CSV file next to it
   (next to the Markdown file for a fence, in the subfolder of the chart for a file) is a drawing with the labels of the
-  file under a trusted scope and under a scope that confines file access (within).
+  file under a trusted scope and under a scope that confines file access (within and block).
 - `ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted`: a chart whose data file
   is outside the roots (by absolute path, or through `..`) is drawn with the unique text of the file under a trusted
-  scope, and under a scope that confines file access or no scope is a `PM0026` problem whose message names the
-  confinement (and not a missing base directory) and has none of the file.
+  scope, and under a scope that confines file access (within and block) or no scope is a `PM0026` problem whose message
+  names the confinement (and not a missing base directory) and has none of the file.
+- `ImageLibrary_TryGetPicture_ChartDataOnThePixelRoute_ApprovedFileIsLoaded`: with an export that is unavailable, the
+  chart is drawn into pixels from the data file that the scope approved (trusted, within, and block), which it cannot be
+  without the file.
+- `ImageLibrary_TryGetPicture_ChartDataThroughALinkOutOfTheRoots_RefusedWhenConfinedAndLoadedWhenFollowing`: a junction
+  (a symbolic link off Windows) to a folder outside the root, a symbolic link to a file outside it, and a hard link to a
+  file outside it (each skipped on a machine that cannot make it, and a failure when the run requires it,
+  `FILESCOPE_REQUIRE_LINKS=1`) give a data file that within and block refuse with a message that names the confinement
+  and has none of the file, and that a trusted scope loads: the decision is on the file that is opened, not on the
+  written path. The race between the check and the open is the guarantee of `Scope.TryReadAllBytes` (it opens the file
+  and decides on the open handle), which the file scope verifies; no test of this library races a link.
+- `ImageLibrary_TryGetPicture_ChartDataThroughALinkInsideTheRoots_FollowedByWithinRefusedByBlock`: a junction inside the
+  root to a folder inside it is followed by within and refused by block, and the file reached without the link is
+  loaded by both.
 - `ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError`: a refused data file is a Warning
   `PM0026` that names the confinement, and `ApplyStrictToLayout` makes it an Error.
 - `ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile`: an include written as a `file:` reference is

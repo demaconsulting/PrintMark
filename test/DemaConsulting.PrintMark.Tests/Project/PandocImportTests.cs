@@ -29,6 +29,27 @@ public class PandocImportTests
         { "verification", 2 }
     };
 
+    /// <summary>
+    ///     The keys of the defaults files that Pandoc documents (the section on defaults files of the Pandoc user's guide),
+    ///     less the keys that PrintMark maps, as a source for the tests of the ignored keys.
+    /// </summary>
+    public static TheoryData<string> PandocOnlyKeys => new()
+    {
+        "abbreviations", "ascii", "bibliography", "chunk-template", "citation-abbreviations", "cite-method", "citeproc",
+        "columns", "csl", "css", "data-dir", "default-image-extension", "defaults", "dpi", "dump-args",
+        "email-obfuscation", "eol", "epub-cover-image", "epub-fonts", "epub-metadata", "epub-subdirectory",
+        "epub-title-page", "extract-media", "fail-if-warnings", "figure-caption-position", "file-scope", "filters",
+        "from", "html-q-tags", "identifier-prefix", "ignore-args", "include-after-body", "include-before-body",
+        "include-in-header", "incremental", "indented-code-classes", "ipynb-output", "link-images", "list-of-figures",
+        "list-of-tables", "list-tables", "listings", "lof", "log-file", "lot", "markdown-headings", "math-method",
+        "no-check-certificate", "number-offset", "output-file", "pdf-engine", "pdf-engine-opt", "pdf-engine-opts",
+        "preserve-tabs", "reader", "reference-doc", "reference-links", "reference-location", "request-headers",
+        "sandbox", "section-divs", "self-contained", "shift-heading-level-by", "slide-level", "split-level",
+        "standalone", "strip-comments", "syntax-definition", "syntax-definitions", "syntax-highlighting", "tab-stop",
+        "table-caption-position", "template", "title-prefix", "to", "top-level-division", "trace", "track-changes",
+        "typst-inputs", "verbosity", "wrap", "writer"
+    };
+
     private static (ProjectFile? Model, List<Diagnostic> Diagnostics) Import(string yaml, string path = "defaults.yaml")
     {
         var diagnostics = new List<Diagnostic>();
@@ -168,6 +189,48 @@ public class PandocImportTests
         Assert.Equal(9, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored }));
         var unknown = Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
         Assert.Contains("mystery-key", unknown.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that every key of the Pandoc defaults schema that only steers Pandoc or its templates (the whole documented
+    ///     list, the current spellings and the older ones, <c>pdf-engine-opts</c> and <c>syntax-highlighting</c> included)
+    ///     is exactly one Info <c>PM0014</c> and never an unknown key, an error, or a warning, so that the definition builds
+    ///     with strict mode.
+    /// </summary>
+    /// <param name="key">A key that only steers Pandoc.</param>
+    [Theory]
+    [MemberData(nameof(PandocOnlyKeys))]
+    public void PandocImport_Parse_EveryPandocOnlyKey_IsOneInfoAndNeverUnknown(string key)
+    {
+        // Act
+        var (model, diagnostics) = Import($"input-files: [a.md]\n{key}: value\n");
+
+        // Assert
+        Assert.NotNull(model);
+        var note = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.PandocKeyIgnored), (note.Severity, note.Code));
+        Assert.Contains($"'{key}'", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the singular spellings of the Pandoc defaults, <c>input-file</c> and <c>metadata-file</c>, are read like
+    ///     the plural ones (one entry of the same list) and are not reported.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_SingularInputAndMetadataFile_AreMapped()
+    {
+        // Act
+        var (model, diagnostics) = Import("input-file: a.md\nmetadata-file: m.yaml\n");
+        var (both, bothDiagnostics) = Import("input-files: [a.md]\ninput-file: b.md\n");
+
+        // Assert
+        Assert.NotNull(model);
+        Assert.Empty(diagnostics);
+        Assert.Equal(["a.md"], model.Parts.Single(part => part.Kind == PartKind.Content).Sources);
+        Assert.Equal(["m.yaml"], model.MetadataFiles);
+        Assert.NotNull(both);
+        Assert.Empty(bothDiagnostics);
+        Assert.Equal(["a.md", "b.md"], both.Parts.Single(part => part.Kind == PartKind.Content).Sources);
     }
 
     /// <summary>

@@ -246,9 +246,9 @@ others, or a diagnostic out of the order of the stages is a failure.
   `PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow` (in
   `PrintMarkCompilerFileAccessTests.cs`, `PrintMark-Compiler-PictureFileAccess`): by the four ways of compiling, a chart
   (a fence and a file) with its CSV beside it is drawn with the labels of the file and no diagnostic under a trusted
-  scope and under a scope that confines file access; a chart whose data file lies outside the roots is a `PM0026`
-  warning that names the confinement under the confined scope, with none of the file in the document, and is drawn with
-  the text of the file under the trusted scope.
+  scope and under a scope that confines file access (within and block); a chart whose data file lies outside the roots
+  is a `PM0026` warning that names the confinement under the confined scope, with none of the file in the document, and
+  is drawn with the text of the file under the trusted scope.
 - `PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails` (in `IntegrationTests.cs`,
   `PrintMark-Compiler-PictureFileAccess`): the tool draws the data beside a chart with `--strict` under the default and
   under `--allow-root docs`; a chart whose data file is outside the root is drawn from the file by default, and under
@@ -339,9 +339,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   compiled from twenty-four threads at once (twelve at a time) with a picture used twice, a vector SVG, an SVG drawn as
   pixels, a Mermaid, a Vega-Lite, and a PlantUML diagram, and two layer images (one with a path written literally, one
   read when the page is laid out from a constant of the theme) gives, for every compilation, the bytes and the
-  diagnostics of a compilation of a second copy of the project that ran alone, through a trusted scope (the diagrams are
-  vector drawings) and through a contained scope (pixels). The compilations start with no picture cached, which is when
-  the caches are written; the test failed in each run of an experiment in which the library of the project was shared.
+  diagnostics of a compilation of a second copy of the project that ran alone, through a trusted scope and through a
+  contained scope (in both, the diagrams are vector drawings). The compilations start with no picture cached, which is
+  when the caches are written; the test failed in each run of an experiment in which the library of the project was
+  shared.
 - `PrintMarkCompiler_Compile_CreationDate_IsOnlyWrittenWhenGiven`: no dates without the option; the given date in the
   file when given. The one exception is the fixed date of PDF/A and attachments, a constant and never a value of the
   clock (`PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`, see *Projects and options*).
