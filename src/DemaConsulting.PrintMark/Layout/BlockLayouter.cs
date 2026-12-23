@@ -181,6 +181,7 @@ internal sealed partial class BlockLayouter
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;
+        _pageBreaks.Clear();
     }
 
     /// <summary>
@@ -200,11 +201,13 @@ internal sealed partial class BlockLayouter
         // The space below the last block of the previous part must not leak into the first block of this one
         _rows.Clear();
         _pending = 0;
+        _pageBreaks.Clear();
         _numbered = numbered;
         _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
         try
         {
             LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+            ApplyPageBreaks();
         }
         finally
         {
@@ -319,6 +322,9 @@ internal sealed partial class BlockLayouter
                 case ThematicBreak:
                     LayoutRule(frame);
                     break;
+                case PageBreak:
+                    LayoutPageBreak();
+                    break;
                 case TableBlock table:
                     LayoutTable(table, frame, parent);
                     break;
@@ -356,7 +362,7 @@ internal sealed partial class BlockLayouter
 
         // The number is part of the heading text, so that it is read and extracted with the heading; with a number gap it
         // stands in a column of its own in front of the first line of the title (a row item of the same heading element)
-        var number = NextHeadingNumber(depth);
+        var number = heading.Numbered ? NextHeadingNumber(depth) : null;
         NumberColumn? column = null;
         if (number is not null)
         {
@@ -378,7 +384,7 @@ internal sealed partial class BlockLayouter
 
         // Every heading is a place that links and bookmarks can go to
         var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
-        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
+        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth, heading.Listed);
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
 
@@ -447,7 +453,7 @@ internal sealed partial class BlockLayouter
         for (var i = 0; i < markers.Length; i++)
         {
             var marker = list.Ordered
-                ? (list.StartNumber + i).ToString(CultureInfo.InvariantCulture) + "."
+                ? FormatListMarker(list, list.StartNumber + i)
                 : style.Bullets[frame.ListDepth % style.Bullets.Count];
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
         }

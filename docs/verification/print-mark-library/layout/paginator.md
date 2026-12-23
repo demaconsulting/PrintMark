@@ -149,6 +149,9 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   tables, a listed part, and a part that is not in the contents, the contents list the heading of the first part and not
   that of the second, the list of tables still lists the caption of the second, the second part is laid out with its
   heading and keeps its entry of the outline, with no diagnostic above information.
+- `BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks` (in `Layout/BlockLayouterPandocTests.cs`,
+  `PrintMark-Paginator-UnlistedHeadings`): a contents part over a body whose middle heading is unlisted lists the first
+  and the last heading only, while the outline of the document keeps all three.
 - `Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths` (`PrintMark-Paginator-RunLetterSpacing`):
   in justified text with 0.5 points of spacing every run carries it, is as wide as its text in the face plus the spacing
   of each character plus the extra space of its spaces, follows the run before it without a gap, every line but the last

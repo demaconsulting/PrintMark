@@ -7,6 +7,8 @@ This document describes the unit-level verification strategy for the `MarkdownPa
 The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdown text and assert on the returned
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
+`MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
+spans with attributes),
 and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
 between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
 (fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
@@ -180,6 +182,42 @@ strict mode, or a missing or extra diagnostic is a failure.
   `MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported`, and
   `MarkdownParser_Parse_ExternalAndUnsafeSchemes_AreAsBefore`: files outside the document with and without a base
   address, paths that leave the root, and the unchanged handling of web, mail, and unsafe targets.
+
+#### Pandoc Constructs
+
+- `MarkdownParser_Parse_FancyList_HasStyleStartAndItems` (a theory, `PrintMark-MarkdownParser-FancyLists`): a list of
+  each family (`(a)`, `b)`, `A.`, `i.`, `(IV)`, `(3)`, `#.`) is one numbered list of three items with the numbering,
+  delimiter, and start of its first item, and no diagnostic.
+- `MarkdownParser_Parse_OrdinaryOrderedList_KeepsDecimalPeriod`: a `3)` list has the decimal numbering with a period
+  and the start 3, as before.
+- `MarkdownParser_Parse_FancyListAfterParagraphText_StaysParagraph`: a marker straight after paragraph text is one
+  paragraph that still holds the marker text.
+- `MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle` and `MarkdownParser_Parse_AdjacentFancyLists_StayApart`: a
+  lettered list inside an item of a numbered list has its own style; four lists that follow each other with different
+  styles (also with the same delimiter) stay four lists with their items.
+- `MarkdownParser_Parse_HeadingDash_NotInTextSlugOrAnchor`,
+  `MarkdownParser_Parse_HeadingUnnumberedClassWithId_KeepsIdAndFlag`, `MarkdownParser_Parse_HeadingUnlisted_Flag`, and
+  `MarkdownParser_Parse_HeadingBraceWordWithoutAttributes_StaysText` (`PrintMark-MarkdownParser-HeadingAttributes`):
+  `{-}` and `{.unnumbered}` are not in the text, the identifier, or the anchor and clear `Numbered`; `{#id}` is the
+  anchor; `{.unlisted}` clears `Listed`; `{Placeholder}` stays in the text with both flags set.
+- `MarkdownParser_Parse_HeadingUnknownClass_InfoPM0051OncePerName`: an unknown class and a pair are each reported once
+  as `PM0051` with the severity Info and the line of the first heading that has them, and are not in the text.
+- `MarkdownParser_Parse_PageBreakVariants_AllSpellings_BecomePageBreak` (a theory over eight spellings) and
+  `MarkdownParser_Parse_PageBreakInsideText_StaysText`: the page break block on the line of the marker between two
+  paragraphs with no diagnostic; a marker among words, and a marker on the line after text, stay text.
+- `MarkdownParser_Parse_LineBlock_KeepsBreaksAndLeadingSpaces`,
+  `MarkdownParser_Parse_LineBlockContinuationLine_JoinsPreviousLine`,
+  `MarkdownParser_Parse_LineBlockInlineFormatting_Kept`, and
+  `MarkdownParser_Parse_PipeTableLookingLines_AreNotALineBlock`: lines joined by hard breaks without the bars, the
+  indent as no-break spaces, a line without a bar joined to the line before, a lone bar as an empty line, formatting
+  kept, and a real table and a bar without a space left alone.
+- `MarkdownParser_Parse_SpanStyleAttribute_TextKeptInfoPM0051`,
+  `MarkdownParser_Parse_SpanClassWithStyle_AppliesClassDropsStyle`, `MarkdownParser_Parse_SpanFieldBraces_StayText`, and
+  `MarkdownParser_Parse_SpanInHeading_AnchorUsesText`: a span with a style prints its words and gives one `PM0051` Info;
+  the class of a span with an identifier and a pair is kept and the two others are reported once each; `[x]{field}`,
+  `[y]{-}`, and `[z]{}` stay text with no diagnostic; the anchor of a heading with such a span is made from the words.
+- `MarkdownParser_Parse_PandocConstructs_AreDeterministic`: parsing the same text twice gives the same blocks and
+  diagnostics.
 
 #### Unsupported Constructs and Robustness
 

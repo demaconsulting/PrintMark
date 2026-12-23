@@ -68,7 +68,8 @@ build. Only the `output` file name of a project, which is expanded while the pro
 
 Other warnings found while laying out the pages stay warnings: `PM0002`, `PM0022`, `PM0027`,
 `PM0029`, `PM0031`, and `PM0036`. Raw HTML (`PM0003` and `PM0004`) stays a warning too, because its text is
-kept and shown. Information stays information (for example the notes of a diagram renderer). A host that must fail on
+kept and shown. Information stays information (for example the notes of a diagram renderer, and `PM0051`, a Pandoc
+attribute that PrintMark does not support and drops). A host that must fail on
 these checks the result for warnings itself.
 
 ## Even when the project is unusable

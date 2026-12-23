@@ -9,6 +9,7 @@ children:
   - figures
   - code
   - spans
+  - pandoc
   - links
 see-also:
   - project
@@ -60,6 +61,7 @@ an image, a heading, a fence, or a caption itself). The document [[#document]] u
 - Block quotations that hold other blocks, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].
+- Pandoc extras (lettered lists, `{-}`, `\newpage`, `| lines`): [[markdown/pandoc]].
 
 ## Admonitions
 

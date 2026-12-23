@@ -17,9 +17,12 @@ of the content of a Markdown file.
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
 | Bulleted and numbered lists | Nested to 64 levels, with a marker for every item; a numbered list may start anywhere |
+| `(a)`, `a)`, `iv.`, `(1)`, `#.` lists | A list with the markers of its style, see *Pandoc Syntax* |
 | Block quotations | Indented with a bar, and may contain other blocks |
 | Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
 | Horizontal rules | A line across the text width |
+| `\newpage`, `<pagebreak/>` | A page break, see *Pandoc Syntax* |
+| Lines that start with `\| ` | A line block: the lines keep their breaks, see *Pandoc Syntax* |
 | Pipe tables and grid tables | A real table, with a themed header, stripes, borders, and a caption |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
 | A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
@@ -66,6 +69,10 @@ A heading may end with a custom identifier in braces. The identifier is not part
 ```markdown
 ## Release Checklist {#checklist}
 ```
+
+A heading may also end with attributes in the Pandoc style, which are not printed either: `{-}` or `{.unnumbered}`
+leaves the heading out of the section numbers, and `{.unlisted}` leaves it out of the table of contents (it stays in the
+bookmarks); see *Pandoc Syntax*.
 
 Section numbers are off unless the project or the command line turns them on, see *Project Files*. A part with
 `numbered: false` leaves its headings unnumbered.
@@ -272,6 +279,75 @@ and `error` stand for `note`, `tip`, `important`, `caution`, and `caution`. A `t
 The Pandoc forms `::: {.tip}` and `::: {custom-style="Warning"}` work as well. A name that no style knows gets the
 colors of a note and its own name as the title, so `::: {custom-style="Very Bad"}` prints a box titled "Very Bad". A
 theme adds or changes a kind under `styles.admonitions`, see *Themes*.
+
+## Pandoc Syntax
+
+Documents that were written for Pandoc use a few constructs that CommonMark does not have. PrintMark reads the ones
+below, so such documents print as they were written, and the help card `markdown/pandoc`
+(`printmark help markdown/pandoc`) has the same rules in short form.
+
+### Ordered Lists with Letters and Roman Numerals
+
+The marker of a numbered list may be a number, a letter, or a roman numeral, with a period, a closing parenthesis, or
+parentheses around it. The automatic number `#.` counts for you:
+
+```markdown
+(a) Prepare the unit
+(b) Check the cable
+(c) Switch it on
+
+iv. Fourth, because the list starts at four
+v. Fifth
+
+#. Counted automatically
+#. And again
+```
+
+The first item sets the style and the start of the list (`(c)` starts at c, `iv.` at four), and the other items are
+counted on from there. The markers are printed as the first item wrote them: `(a)`, `iv.`, `I.`. Past `z` the letters
+go on as `aa`, `ab`, and a roman numeral above 3999 is printed with digits. A list of numbers followed by a period or a
+parenthesis (`1.`, `1)`) is the ordinary Markdown list and is printed as `1.`, `2.`.
+
+The rules of Pandoc keep ordinary text from becoming a list. The first item needs a blank line before it (or the start
+of the file, a heading, or the list item that holds it); an uppercase letter and a period need two spaces after them, so
+that `B. Russell` stays text; and a lone `i` or `I` is a roman numeral, while any other lone letter is a letter. Lists
+in block quotations, code, and front matter are not changed.
+
+### Heading Attributes
+
+A heading may end with an attribute block in braces: `# Preface {-}` or `# Preface {.unnumbered}` leaves the heading
+without a section number and does not advance the numbers of the other headings, and `# Notes {.unlisted}` leaves it out
+of the table of contents (it stays in the bookmarks). The classes can be combined with an identifier, as in
+`{#intro .unnumbered .unlisted}`. The block is never printed, and braces that are not attributes, such as `## Fill in
+{Name}`, stay in the text. Any other class, and every `key=value` pair, is ignored and reported once for each name as
+`PM0051`, which is information and never fails a strict build.
+
+### Page Breaks
+
+A paragraph that holds only `\newpage`, `\pagebreak`, `\clearpage`, `<pagebreak/>`, or `<pagebreak></pagebreak>` starts
+the next block on a new page. The marker is not printed, two breaks in a row are one, and a break at the end of a part
+makes no blank page. A marker inside a sentence stays text.
+
+### Line Blocks
+
+Lines that start with a bar and a space keep their line breaks, and the spaces after the bar keep the indent:
+
+```markdown
+| Example Corporation
+|   Building 7, Room 12
+| 100 Main Street
+```
+
+A line without a bar continues the line before it, a lone bar is an empty line, and emphasis, code, and links work
+inside the lines.
+
+### Spans with Attributes
+
+A bracketed span may carry the attributes of Pandoc: `[text]{.class}` uses the first class as its character style, see
+*Character Styles*. An identifier, a `key=value` pair such as `style="color:red"`, and a further class are ignored and
+reported as `PM0051`, and the text of the span is printed. A list without a class, such as `[text]{style="color:red"}`,
+is not a span, so the text is printed alone. Braces with no class, identifier, or pair, such as `[x]{field}`, stay text.
+A theme defines the look of a class, not the document, so a color is not taken from a `style` attribute.
 
 ## Text and Fonts
 

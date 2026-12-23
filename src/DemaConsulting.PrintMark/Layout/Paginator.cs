@@ -337,11 +337,11 @@ internal static class Paginator
             : plans.First(plan => ReferenceEquals(plan.Part, firstPart)).FirstTemplate;
 
         // The destinations that a generated part can list, in document order; the headings of a part that asks to stay
-        // out of the contents are left out here (its figures and tables are still listed), while the outline, the
-        // numbering, and the links use other data and are not affected
+        // out of the contents are left out here (its figures and tables are still listed), and so is a heading marked as
+        // unlisted ({.unlisted}); the outline, the numbering, and the links use other data and are not affected
         var navItems = plans
             .Where(plan => plan.Rows is not null)
-            .SelectMany(plan => plan.Rows!.Select(row => row.Nav).OfType<NavMark>().Where(nav => plan.Part.InToc || nav.Kind != NavKind.Heading))
+            .SelectMany(plan => plan.Rows!.Select(row => row.Nav).OfType<NavMark>().Where(nav => nav.Listed && (plan.Part.InToc || nav.Kind != NavKind.Heading)))
             .ToList();
         var hasGenerated = plans.Any(plan => plan.Part.Kind.IsGenerated());
 

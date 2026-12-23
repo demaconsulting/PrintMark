@@ -28,15 +28,16 @@ file.
 | --- | --- | --- |
 | `Document` | Root | `SourceNames`, `Blocks` |
 | `Block` | Abstract base | `SourceName`, `Line`, `Attributes` |
-| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
+| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination`, `Numbered`, `Listed` |
 | `Paragraph` | Block | `Content` |
-| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
+| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items`, `Numbering`, `Delimiter` |
 | `ListItem` | Block | `Blocks` |
 | `BlockQuote` | Block | `Blocks` |
 | `CodeBlock` | Block | `Text`, `Language`, `Options` |
 | `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
 | `Admonition` | Block | `Kind`, `Title`, `Blocks` |
 | `ThematicBreak` | Block | none |
+| `PageBreak` | Block | none |
 | `TableBlock` | Block | `Columns`, `Header`, `Body`, `Caption` |
 | `FigureBlock` | Block | `Picture`, `Alt`, `Caption`, `Fallback` |
 | `IInline` | Interface | `PlainText` |
@@ -50,7 +51,13 @@ What the fields hold:
 
 - `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
 - `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
-  optional (see *Destinations* below).
+  optional (see *Destinations* below). `Numbered` is true unless the heading was written with `{-}` or `{.unnumbered}`
+  (it then takes no section number and does not advance the numbers), and `Listed` is true unless it was written with
+  `{.unlisted}` (the table of contents then leaves it out; the outline and the bookmarks keep it).
+- `ListBlock.Numbering` (`Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, `UpperRoman`) and `Delimiter` (`Period`,
+  `OneParen`, `TwoParens`) say how the markers of a numbered list are written; the defaults, `Decimal` and `Period`,
+  are those of an ordinary Markdown list, and `StartNumber` is the value of the first item whatever the numbering.
+- `PageBreak` has no content: the block that follows it starts a new page.
 - `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.

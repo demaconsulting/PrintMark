@@ -43,10 +43,15 @@ examples:
       The [PrintMark]{.term} compiler keeps a [placeholder]{.placeholder} until you replace it.
 ---
 A span styles a piece of text inside a paragraph, a heading, a table cell, or a header: `[text]{.class}`. The `{` must
-follow the `]` directly, and the marker is exactly `{.name}`, where the name is a letter followed by letters, digits,
+follow the `]` directly, and the marker is `{.name}`, where the name is a letter followed by letters, digits,
 `_`, and `-`. Empty brackets, an escaped character, and a `{` that is separated from the `]` are not spans.
 The class must be defined in the `styles.spans` map of a theme: the theme [[#theme]] defines two,
 [[#project]] applies it, and [[#text]] uses them.
+
+The attribute list may hold more, as in Pandoc: `[text]{.term #id key=value}`. Only the first class is used. The
+identifier, the pairs (including `style="..."`), and further classes are ignored and reported as `PM0051` (information,
+once for each name); the text stays. A list with no class (`[text]{style="color:red"}`) is not a span and prints the
+text alone. Braces with no class, identifier, or pair (`[text]{field}`) are text. See [[markdown/pandoc]].
 
 ## Keys of a span class
 

@@ -15,7 +15,7 @@ package PrintMarkLibrary_AnchorSlug {
     }
 
     part def AnchorSlug {
-        doc /* Makes the anchors that links use to name headings by the rules that GitHub applies, so that links written for a repository viewer work in the PDF file: the slug of a heading text, the custom identifier written after a heading, numbered repeats within a file, and the lookup of a heading from an anchor. The per-file anchor table is part of this unit. */
+        doc /* Makes the anchors that links use to name headings by the rules that GitHub applies, so that links written for a repository viewer work in the PDF file: the slug of a heading text, the custom identifier written after a heading, the Pandoc attribute block after a heading ({#id .class key=value}, {-}), numbered repeats within a file, and the lookup of a heading from an anchor. The per-file anchor table is part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Navigation/AnchorSlug.cs");

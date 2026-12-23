@@ -51,6 +51,7 @@ words:
   - bytearray
   - chgrp
   - citeproc
+  - clearpage
   - commonmark
   - containerfile
   - coproc
@@ -80,17 +81,21 @@ words:
   - loca
   - Markdig
   - maxp
+  - mcmxciv
   - mindmap
+  - MMMCMXCIX
   - natbib
   - ncipollo
   - nestings
   - netstandard
+  - newpage
   - nginxconf
   - nohup
   - notdef
   - numberlines
   - nvarchar
   - ONBUILD
+  - pagebreak
   - pdfa
   - pdfaid
   - pdfuaid

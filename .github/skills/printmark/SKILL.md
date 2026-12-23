@@ -80,6 +80,7 @@ examples before writing a key.
 | Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Images and diagrams as figures | `markdown/figures` |
+| Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |

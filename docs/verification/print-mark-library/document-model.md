@@ -30,6 +30,11 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; paragraph inline content;
   list order, start number, looseness, and items; the blocks of a list item and of a quotation; code text and language.
 - `DocumentModel_Block_Attributes_DefaultIsEmpty`: a block starts with an empty attribute bag.
+- `DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants`: a list is decimal with a period and a heading is
+  numbered and listed by default; a derived list holds a roman numbering with parentheses and a start of 4, and a
+  derived heading is neither numbered nor listed.
+- `DocumentModel_PageBreak_IsABlockWithSourceAndLine`: a page break is a block with its source name and line, and equal
+  to another page break with the same values.
 - `DocumentModel_Block_WithExpression_LeavesOriginalUnchanged`: a derived copy changes, the original does not.
 - `DocumentModel_Collections_AreCopiedWhenCreatedOrDerived`: after the producer adds to or clears its own lists, the
   document, a paragraph, and an emphasis still hold what they were given, a derived copy holds the list that was set

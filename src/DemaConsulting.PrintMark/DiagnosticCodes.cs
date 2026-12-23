@@ -97,6 +97,14 @@ internal static class DiagnosticCodes
     public const string PandocKeyIgnored = "PM0014";
 
     /// <summary>
+    ///     A Pandoc attribute of a heading or a bracketed span is not supported and is ignored (Info; it never fails a strict
+    ///     build): a class other than <c>unnumbered</c> and <c>unlisted</c> on a heading, a <c>key=value</c> pair such as
+    ///     <c>style="color:red"</c>, an identifier or an extra class on a span. The message names the attribute; the text of
+    ///     the heading or span is kept. It is reported once for each attribute name in a source.
+    /// </summary>
+    public const string PandocAttributeIgnored = "PM0051";
+
+    /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
     /// </summary>
     public const string MissingField = "PM0015";

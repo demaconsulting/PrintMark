@@ -152,6 +152,92 @@ sections:
         tests:
           - PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent
 
+      - id: PrintMark-Lib-FancyLists
+        title: >-
+          The library shall print an ordered list that is written the Pandoc way (with letters, roman numerals, or
+          parentheses, or the automatic number) with the markers of its style counted from its first item, in the
+          structure of a list, and shall leave a line that only looks like such a marker as text.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc number their lists as (a), b), iv., or #.. Printed as one merged paragraph they
+          lose their structure, and numbers that are not the ones the author wrote can change what a reference such as
+          "see item (c)" points to.
+        children:
+          - PrintMark-PandocPreprocessor-FancyLists
+          - PrintMark-PandocPreprocessor-ListRules
+          - PrintMark-PandocPreprocessor-SkippedRegions
+          - PrintMark-PandocPreprocessor-SameWidth
+          - PrintMark-PandocPreprocessor-OrdinaryUntouched
+          - PrintMark-PandocPreprocessor-Deterministic
+          - PrintMark-MarkdownParser-FancyLists
+          - PrintMark-MarkdownParser-PandocDeterministic
+          - PrintMark-DocumentModel-PandocStyles
+          - PrintMark-BlockLayouter-ListMarkers
+        tests:
+          - PrintMarkLibrary_FancyLists_PrintTheirMarkersInTheListStructure
+          - PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-HeadingAttributes
+        title: >-
+          The library shall not print the attribute block that ends a heading ({-}, {.unnumbered}, {.unlisted}, an
+          identifier), shall leave an unnumbered heading without a section number and without moving the numbers of
+          the other headings, shall leave an unlisted heading out of the table of contents while it stays a bookmark,
+          and shall report an attribute it does not support as information.
+        tags: [system]
+        justification: |
+          Pandoc documents write "{-}" after a heading to leave out its number. Printing the braces in the heading and
+          in the contents changes the text, and an attribute that is dropped without a trace could change the document
+          without notice.
+        children:
+          - PrintMark-MarkdownParser-HeadingAttributes
+          - PrintMark-MarkdownParser-HeadingAttributesReported
+          - PrintMark-AnchorSlug-Attributes
+          - PrintMark-BlockLayouter-UnnumberedHeadings
+          - PrintMark-BlockLayouter-UnlistedHeadings
+          - PrintMark-Paginator-UnlistedHeadings
+        tests:
+          - PrintMarkLibrary_HeadingAttributes_AreNotPrintedAndControlNumberAndContents
+
+      - id: PrintMark-Lib-PageBreaks
+        title: >-
+          The library shall start a new page where the text has a page break (\newpage, \pagebreak, \clearpage,
+          <pagebreak/>, or <pagebreak></pagebreak>), without printing the marker and without a blank page.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc and for HTML templates mark where a page ends. Printing the marker as text puts a
+          command on the page, and a break that makes a blank page wastes paper.
+        children:
+          - PrintMark-MarkdownParser-PageBreaks
+          - PrintMark-BlockLayouter-PageBreaks
+        tests:
+          - PrintMarkLibrary_PageBreaks_StartNewPages
+
+      - id: PrintMark-Lib-LineBlocks
+        title: >-
+          The library shall print a line block (lines that start with a bar) as separate lines, with the indent after
+          the bar, without the bars.
+        tags: [system]
+        justification: |
+          Addresses and verses are written as line blocks in Pandoc; printing the bars on one line changes the text.
+        children:
+          - PrintMark-MarkdownParser-LineBlocks
+        tests:
+          - PrintMarkLibrary_LineBlocks_KeepTheirLines
+
+      - id: PrintMark-Lib-SpanAttributes
+        title: >-
+          The library shall print the text of a bracketed span that has attributes the theme cannot use (a style, an
+          identifier, a further class) without the brackets and the attribute list, and shall report what was dropped as
+          information that does not fail a strict build.
+        tags: [system]
+        justification: |
+          A span such as [x]{style="color:red"} is not printed as source text; its words must stay, and the author
+          must be told that the style was not applied.
+        children:
+          - PrintMark-MarkdownParser-SpanAttributes
+        tests:
+          - PrintMarkLibrary_SpanAttributes_PrintTheTextAndReportInformation
+
       - id: PrintMark-Lib-BlockQuotes
         title: The library shall render block quotations, including quotations that contain other blocks.
         tags: [system]

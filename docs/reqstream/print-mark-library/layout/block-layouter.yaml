@@ -60,6 +60,27 @@ sections:
                   - BlockLayouter_Layout_HeadingsWithoutNumbering_HaveNoNumber
                   - BlockLayouter_Layout_Headings_OutlineLevelsNeverSkipALevel
 
+              - id: PrintMark-BlockLayouter-UnnumberedHeadings
+                title: >-
+                  The BlockLayouter shall give a heading that is marked as unnumbered no section number, without
+                  advancing the section numbers of the headings around it and without changing its place in the outline.
+                justification: |
+                  A preface or an appendix that is written without a number must not shift the numbers of the
+                  chapters, and it must still be a heading of the structure that a reader can navigate.
+                tests:
+                  - BlockLayouter_Layout_UnnumberedHeading_NoNumberAndCountersDoNotAdvance
+                  - BlockLayouter_Layout_UnnumberedHeading_KeepsOutlineDepth
+
+              - id: PrintMark-BlockLayouter-UnlistedHeadings
+                title: >-
+                  The BlockLayouter shall mark the destination of a heading that is marked as unlisted so that a table
+                  of contents leaves it out, while the heading keeps its place in the bookmarks.
+                justification: |
+                  An author may want a heading in the document and in the bookmarks but not in the contents; the
+                  layout is where the heading and its destination are made.
+                tests:
+                  - BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks
+
               - id: PrintMark-BlockLayouter-InlineFormatting
                 title: >-
                   The BlockLayouter shall draw emphasis in the italic face (turning back to upright inside emphasis),
@@ -106,6 +127,38 @@ sections:
                   Tight and loose lists differ in the author's intent for spacing.
                 tests:
                   - BlockLayouter_Layout_TightAndLooseLists_SpaceItemsDifferently
+
+              - id: PrintMark-BlockLayouter-ListMarkers
+                title: >-
+                  The BlockLayouter shall write the marker of each item of a numbered list in the numbering and with the
+                  delimiter of the list (digits, letters, or roman numerals, with a period, a closing parenthesis, or
+                  parentheses), counted from the start value, writing a number that the numbering cannot express (below
+                  1, or above 3999 for roman numerals) with digits, and shall write the markers of an ordinary list as
+                  before.
+                justification: |
+                  A list written with (a), (b) or iv. must print those markers, and a list that runs past z or xxxix
+                  must still have a marker for every item.
+                tests:
+                  - BlockLayouter_FormatListMarker_Numbering_FormatsNumberAndDelimiter
+                  - BlockLayouter_Layout_FancyList_MarkersFormatted
+                  - BlockLayouter_Layout_FancyList_WideMarkerPushesTextRight
+
+              - id: PrintMark-BlockLayouter-PageBreaks
+                title: >-
+                  The BlockLayouter shall start the row that follows a page break on a new page without adding a row, a
+                  gap, or a structure element, make two page breaks in a row one, and make no page for a page break at
+                  the end of the text, also inside a list item or a quotation.
+                justification: |
+                  A page break is an instruction about where the next text starts. It must never make a blank page or
+                  change the spacing of the text around it.
+                tests:
+                  - BlockLayouter_Layout_PageBreak_StartsNewPage
+                  - BlockLayouter_Layout_TwoPageBreaks_OnePage
+                  - BlockLayouter_Layout_PageBreakAtEnd_NoBlankPage
+                  - BlockLayouter_Layout_PageBreakFirstInPart_NoBlankPage
+                  - BlockLayouter_Layout_PageBreak_MarksTheNextRowOnly
+                  - BlockLayouter_Layout_PageBreakInsideItemAndQuote_BreaksThere
+                  - BlockLayouter_Layout_PageBreaks_DoNotLeakBetweenRuns
 
               - id: PrintMark-BlockLayouter-BlockQuotes
                 title: >-

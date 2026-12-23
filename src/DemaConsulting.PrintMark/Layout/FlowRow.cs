@@ -229,4 +229,5 @@ internal enum NavKind
 /// <param name="Label">The section number of a heading or the label of a caption (<c>Table 3</c>); empty when there is none.</param>
 /// <param name="Text">The text of the heading or caption.</param>
 /// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
-internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth);
+/// <param name="Listed">Whether a table of contents lists the heading; <see langword="false"/> for a heading written with <c>{.unlisted}</c>.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool Listed = true);

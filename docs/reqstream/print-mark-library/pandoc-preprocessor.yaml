@@ -1,0 +1,88 @@
+---
+# Software Unit Requirements for PandocPreprocessor
+#
+# These requirements describe what the PandocPreprocessor unit must do: find the ordered lists that Pandoc writes with
+# letters, roman numerals, and parentheses, hand them to the Markdown parser as ordinary lists without moving any text,
+# and record the style of each list. Each is a child of the system requirement it helps satisfy and states one
+# observable behavior.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: PandocPreprocessor Requirements
+        requirements:
+          - id: PrintMark-PandocPreprocessor-FancyLists
+            title: >-
+              The PandocPreprocessor shall recognize the ordered list markers that Pandoc writes (a letter, a roman
+              numeral, or a number in parentheses, a letter or a roman numeral with a period or a closing parenthesis,
+              and the automatic number written as a number sign), replace each by an ordinary numbered marker, and
+              record the numbering, the delimiter, and the start value of every list under the line of its first item.
+            justification: |
+              Documents written for Pandoc number their lists as (a), b), iv., or #. and Markdown readers print such
+              lines as one merged paragraph. The first item decides the style and the start of a list, as in Pandoc,
+              and a later item of the same family continues it, so the converter can build a list that prints the
+              markers the author wrote.
+            tests:
+              - PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits
+              - PandocPreprocessor_Run_Marker_StyleStartAndDelimiter
+              - PandocPreprocessor_Run_LoneI_IsRoman_LoneCIsAlpha
+              - PandocPreprocessor_Run_HashAfterPlainItem_ContinuesTheList
+              - PandocPreprocessor_Run_DifferentMarkerKind_StartsAnotherList
+              - PandocPreprocessor_TryReadRoman_Letters_ValueOrNothing
+
+          - id: PrintMark-PandocPreprocessor-ListRules
+            title: >-
+              The PandocPreprocessor shall apply the Pandoc rules that keep ordinary text from becoming a list: the
+              first item of a list needs a blank line before it (or the start of the text, a heading, or the item that
+              holds the list), an uppercase letter followed by a period needs two spaces after it, and words and
+              punctuation that only look like a marker are text.
+            justification: |
+              A line such as "B. Russell wrote it" or "e.g. a case" is text. Turning it into a list would change what
+              the document says, so every doubtful line stays as the author wrote it.
+            tests:
+              - PandocPreprocessor_Run_FirstItemWithoutBlankLine_IsNotAList
+              - PandocPreprocessor_Run_UpperCaseLetterWithOneSpace_IsNotAList
+              - PandocPreprocessor_Run_LooksLikeMarkerButIsNot_IsUntouched
+              - PandocPreprocessor_Run_NestedFancyList_UnderListItem_IsRecognized
+
+          - id: PrintMark-PandocPreprocessor-SkippedRegions
+            title: >-
+              The PandocPreprocessor shall leave unchanged the YAML front matter, fenced code, indented code, HTML
+              comments, and block quotations, and shall read the text after them again.
+            justification: |
+              A line that looks like a marker inside code or metadata is not a list, and a rewritten line would change
+              the code that a reader sees.
+            tests:
+              - PandocPreprocessor_Run_IndentedCode_FenceFrontMatterAndComment_AreNotTouched
+              - PandocPreprocessor_Run_AfterFenceAndComment_ListIsRecognized
+              - PandocPreprocessor_Run_BlockQuote_IsNotTouched
+
+          - id: PrintMark-PandocPreprocessor-SameWidth
+            title: >-
+              The PandocPreprocessor shall replace a marker by one of the same width, so that the text has the same
+              length, the same lines, and every character after the marker in the same column.
+            justification: |
+              Diagnostics, nested blocks, and the table widths of the parser read lines and columns of the text; a
+              rewriting that moves them would report the wrong place or break the structure of an item.
+            tests:
+              - PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits
+              - PandocPreprocessor_Run_LineAndColumnCounts_AreUnchanged
+
+          - id: PrintMark-PandocPreprocessor-OrdinaryUntouched
+            title: >-
+              The PandocPreprocessor shall return a text without Pandoc list markers unchanged (the same string), also
+              when it has ordinary numbered and bulleted lists.
+            justification: |
+              A document that does not use the Pandoc style must be printed exactly as before.
+            tests:
+              - PandocPreprocessor_Run_PlainDecimalLists_AreUntouched
+
+          - id: PrintMark-PandocPreprocessor-Deterministic
+            title: >-
+              The PandocPreprocessor shall give the same result for the same text, and shall reject a missing text with
+              an ArgumentNullException.
+            justification: |
+              The output of PrintMark is identical for identical input, and a missing text is a programming error.
+            tests:
+              - PandocPreprocessor_Run_SameInput_SameOutput
+              - PandocPreprocessor_Run_NullAndEmpty_ThrowAndPassThrough

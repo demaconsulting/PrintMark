@@ -26,6 +26,8 @@ constituent software items, specifically:
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **PandocPreprocessor (Unit)** — Rewrites Pandoc list markers into ordinary ones of the same width and records the
+  list styles
 - **DocumentModel (Unit)** — The format-independent document description
 - **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
   Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code

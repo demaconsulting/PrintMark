@@ -395,4 +395,39 @@ public class DocumentModelTests
         Assert.Throws<ArgumentNullException>(() => new CodeOptions(null, false, 1, null!, null, null));
         Assert.Throws<ArgumentNullException>(() => new Admonition("note", null, null!, "s.md", 1));
     }
+
+    /// <summary>
+    ///     Proves that a list is an ordinary decimal list with a period unless it says otherwise, and that a heading is numbered
+    ///     and listed unless it says otherwise.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants()
+    {
+        // Arrange / Act
+        var list = new ListBlock(true, 1, true, [], "s.md", 1);
+        var fancy = list with { Numbering = ListNumbering.LowerRoman, Delimiter = ListDelimiter.TwoParens, StartNumber = 4 };
+        var heading = new Heading(1, [new TextRun("h")], "h", "s.md", 1);
+        var plain = heading with { Numbered = false, Listed = false };
+
+        // Assert
+        Assert.Equal((ListNumbering.Decimal, ListDelimiter.Period), (list.Numbering, list.Delimiter));
+        Assert.Equal((ListNumbering.LowerRoman, ListDelimiter.TwoParens, 4), (fancy.Numbering, fancy.Delimiter, fancy.StartNumber));
+        Assert.True(heading.Numbered && heading.Listed);
+        Assert.False(plain.Numbered);
+        Assert.False(plain.Listed);
+    }
+
+    /// <summary>
+    ///     Proves that a page break is a block that carries its source and line.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_PageBreak_IsABlockWithSourceAndLine()
+    {
+        // Act
+        Block block = new PageBreak("s.md", 12);
+
+        // Assert
+        Assert.Equal(("s.md", 12), (block.SourceName, block.Line));
+        Assert.Equal(new PageBreak("s.md", 12), block);
+    }
 }

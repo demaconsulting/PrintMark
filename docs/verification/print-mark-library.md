@@ -37,10 +37,12 @@ the top of a page, their restated defaults, and their wrong values) are in `Prin
 scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme, the section field,
 page templates of parts, heading numbers, kerning, and custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The
 scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
-compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. A system requirement cites only tests with
-the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
-PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
-verification documents of the subsystem and the unit.
+compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
+(fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
+`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
+tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
+Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
+unit.
 
 ## Test Environment
 
@@ -153,6 +155,24 @@ with an independent reader.
   Formatted text keeps every word.
 - `PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent` (`PrintMark-Lib-Lists`): Nested lists show a
   marker and the text of every item.
+- `PrintMarkLibrary_FancyLists_PrintTheirMarkersInTheListStructure` (`PrintMark-Lib-FancyLists`): A document with a list
+  of letters in parentheses, one of roman numerals that starts at four, and one of automatic numbers prints the markers
+  `(a) (b) (c)`, `iv. v.`, and `1. 2.` in the label elements of three lists with seven items, keeps the words of the
+  items, and has no accessibility finding.
+- `PrintMarkLibrary_HeadingAttributes_AreNotPrintedAndControlNumberAndContents` (`PrintMark-Lib-HeadingAttributes`):
+  With numbered headings and a contents part, `{-}`, `{.unnumbered}`, and `{.unlisted}` are printed nowhere; the heading
+  with `{-}` has no number and the numbers of the other headings are not moved; the unlisted heading is not in the
+  contents and is in the outline; there is no accessibility finding.
+- `PrintMarkLibrary_PageBreaks_StartNewPages` (`PrintMark-Lib-PageBreaks`): `\newpage` and `<pagebreak/>` make three
+  pages out of a document that is one page without them, the markers are not printed, and each page starts with the
+  text that follows its break.
+- `PrintMarkLibrary_LineBlocks_KeepTheirLines` (`PrintMark-Lib-LineBlocks`): Three lines that start with bars are three
+  lines under each other without a bar, and the second line, written with an indent, starts to the right of the others.
+- `PrintMarkLibrary_SpanAttributes_PrintTheTextAndReportInformation` (`PrintMark-Lib-SpanAttributes`): In a strict
+  project, a span with a style attribute prints its words alone, the compilation succeeds, and the one diagnostic
+  `PM0051` is information.
+- `PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic` (`PrintMark-Lib-FancyLists`): A document with every
+  construct has no accessibility finding and compiles to the same bytes twice.
 - `PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput` (`PrintMark-Lib-BlockQuotes`): Quoted text is present and
   set apart.
 - `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`,

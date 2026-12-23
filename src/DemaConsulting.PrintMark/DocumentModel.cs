@@ -133,7 +133,26 @@ internal sealed record Heading(
     ///     that the same content gives the same file wherever it is stored.
     /// </summary>
     public string? Destination { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading takes a section number when headings are numbered; <see langword="false"/>
+    ///     for a heading written with <c>{-}</c> or <c>{.unnumbered}</c>, which does not advance the numbers either.
+    /// </summary>
+    public bool Numbered { get; init; } = true;
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading is listed in the table of contents; <see langword="false"/> for a
+    ///     heading written with <c>{.unlisted}</c>, which stays in the outline and the bookmarks.
+    /// </summary>
+    public bool Listed { get; init; } = true;
 }
+
+/// <summary>
+///     A page break written in the text (<c>\newpage</c>, <c>&lt;pagebreak/&gt;</c>): the next block starts on a new page.
+/// </summary>
+/// <param name="SourceName">Name of the source the page break came from.</param>
+/// <param name="Line">One-based line number of the page break.</param>
+internal sealed record PageBreak(string SourceName, int Line) : Block(SourceName, Line);
 
 /// <summary>
 ///     A paragraph of running text.
@@ -194,6 +213,54 @@ internal sealed record ListBlock(
         get => _items;
         init => _items = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the kind of the numbers of a numbered list; <see cref="ListNumbering.Decimal"/> unless the list was written with
+    ///     letters or roman numerals (the Pandoc way). Ignored for a bulleted list.
+    /// </summary>
+    public ListNumbering Numbering { get; init; } = ListNumbering.Decimal;
+
+    /// <summary>
+    ///     Gets what surrounds a number of a numbered list; <see cref="ListDelimiter.Period"/> unless the list was written
+    ///     with parentheses (the Pandoc way). Ignored for a bulleted list.
+    /// </summary>
+    public ListDelimiter Delimiter { get; init; } = ListDelimiter.Period;
+}
+
+/// <summary>
+///     The kind of the numbers of a numbered list.
+/// </summary>
+internal enum ListNumbering
+{
+    /// <summary>The numbers 1, 2, 3.</summary>
+    Decimal,
+
+    /// <summary>The letters a, b, c.</summary>
+    LowerAlpha,
+
+    /// <summary>The letters A, B, C.</summary>
+    UpperAlpha,
+
+    /// <summary>The roman numerals i, ii, iii.</summary>
+    LowerRoman,
+
+    /// <summary>The roman numerals I, II, III.</summary>
+    UpperRoman
+}
+
+/// <summary>
+///     What surrounds the number of an item of a numbered list.
+/// </summary>
+internal enum ListDelimiter
+{
+    /// <summary>A period after the number: <c>1.</c>.</summary>
+    Period,
+
+    /// <summary>A closing parenthesis after the number: <c>1)</c>.</summary>
+    OneParen,
+
+    /// <summary>Parentheses around the number: <c>(1)</c>.</summary>
+    TwoParens
 }
 
 /// <summary>

@@ -71,6 +71,9 @@ package PrintMarkLibrary_DocumentModel {
         // The anchor that links use to name the heading, and the name of its destination in the document
         attribute anchor : String [0..1];
         attribute destination : String [0..1];
+        // Whether the heading takes a section number and whether the contents list it ({-}, {.unnumbered}, {.unlisted})
+        attribute numbered : Boolean;
+        attribute listed : Boolean;
     }
 
     attribute def Paragraph :> Block {
@@ -78,11 +81,29 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    enum def ListNumbering {
+        doc /* The kind of the numbers of a numbered list: decimal, letters, or roman numerals, in lower or upper case. */
+        enum Decimal;
+        enum LowerAlpha;
+        enum UpperAlpha;
+        enum LowerRoman;
+        enum UpperRoman;
+    }
+
+    enum def ListDelimiter {
+        doc /* What surrounds the number of an item: a period, a closing parenthesis, or parentheses. */
+        enum Period;
+        enum OneParen;
+        enum TwoParens;
+    }
+
     attribute def ListBlock :> Block {
-        doc /* A bulleted or numbered list. */
+        doc /* A bulleted or numbered list; a numbered list has the numbering and delimiter that its first marker wrote (the Pandoc way). */
         attribute ordered : Boolean;
         attribute startNumber : Integer;
         attribute tight : Boolean;
+        attribute numbering : ListNumbering;
+        attribute delimiter : ListDelimiter;
         attribute items : ListItem [0..*];
     }
 
@@ -128,6 +149,10 @@ package PrintMarkLibrary_DocumentModel {
 
     attribute def ThematicBreak :> Block {
         doc /* A horizontal rule separating parts of the document. */
+    }
+
+    attribute def PageBreak :> Block {
+        doc /* A page break written in the text (\newpage, <pagebreak/>): the next block starts on a new page. */
     }
 
     enum def ColumnAlign {

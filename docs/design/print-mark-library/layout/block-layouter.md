@@ -5,7 +5,8 @@
 The BlockLayouter unit turns the blocks of a document into rows. It is one class declared as a partial class over
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
-captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks), and
+captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.ListMarkers.cs` (the markers of numbered lists),
+`BlockLayouter.PageBreaks.cs` (page breaks), `BlockLayouter.Signatories.cs` (signatory blocks), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -41,8 +42,8 @@ tested without blocks.
   signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
-- **`NavMark`** (kind, destination name, label, plain text, depth) and **`HeadingMark`** (level, text, number): the
-  destination and section information that a row carries.
+- **`NavMark`** (kind, destination name, label, plain text, depth, and whether a table of contents lists it) and
+  **`HeadingMark`** (level, text, number): the destination and section information that a row carries.
 - **`SignatoryRequest`**: what a signatory block needs (groups with signers, columns, width, whether anchors and
   signature fields are written, whether the surface names its groups, the values for empty texts, an optional title, and
   the layout and row templates of the surface, which are those of the theme when absent).
@@ -51,7 +52,8 @@ tested without blocks.
 - **State of one run**: the rows, the diagnostics, the set of characters already reported, the space still pending below
   the previous block, the open outline (written levels of open headings), the section counters, the number of headings
   without an anchor, the counters of numbered tables, figures, and listings (and of their destinations), the style
-  names already reported as unknown, the theme in force, the images, and the height of the content area.
+  names already reported as unknown, the theme in force, the images, the height of the content area, and the indexes of
+  the rows that must start a page (the page breaks of the text).
 - **`Frame`**: the horizontal extent (left edge and width) for the blocks being laid out, whether the context is a tight
   list item, the text color of an enclosing quotation, and the list nesting depth.
 
@@ -114,6 +116,34 @@ title, on the first row of the heading, on the same heading structure element, s
 renderer ends a line of running text with a blank glyph, which keeps "1.1 Title" extractable). A heading without a title
 has only the number. The outline, the destinations, and the `{section}` field are made from the same number and text as
 without a gap.
+
+A heading that the document marks as unnumbered (`Heading.Numbered` false) takes no number: `NextHeadingNumber` is not
+called for it, so the section counters do not advance and the numbers of the headings around it are those they would
+have without it, but the outline depth is computed as for every heading, so the heading keeps its place in the outline,
+the bookmarks, and the structure. Its `NavMark` has an empty label. A heading that is marked as unlisted
+(`Heading.Listed` false) gives its `NavMark` `Listed` false, which the paginator uses to leave it out of the entries of
+a table of contents; it stays an ordinary destination.
+
+##### Lists and list markers
+
+`LayoutList` makes the marker of each item with `FormatListMarker` (in `BlockLayouter.ListMarkers.cs`): the number
+`StartNumber + index` written in the numbering of the list (digits; letters, `a` to `z` and then `aa`, `ab`, and so on;
+or lower or upper case roman numerals) and surrounded as the delimiter of the list says (`1.`, `1)`, or `(1)`). A number
+that the numbering cannot express (below 1, or above 3999 for roman numerals) is written with digits, so every item has
+a marker. A bullet is taken from the theme as before. The widest marker decides the indent (`MarkerGap` after it), the
+markers are right-aligned on the baseline of the first line of the item, and each marker is a `RowText` on the label
+element of its item, so the structure of a list (list, item, label, body) is the same for every numbering.
+
+##### Page breaks
+
+A `PageBreak` block takes no room and has no element of its own. `LayoutPageBreak` records the index in the rows of the
+part at which the next row will be added; consecutive breaks record the same index once. At the end of `Continue`,
+`ApplyPageBreaks` replaces the row at each recorded index by a copy with `StartsPage` set, which the paginator already
+honors, and drops a break that has no row after it. A break therefore never makes a blank page: when the previous row
+ends a page exactly, the marked row starts the next one anyway. Because the flag is on the row and the row is only
+copied (`with`), a break inside a list item or a quotation works like any other. A break in front of the first block of
+a part marks the first row of the part, which the paginator treats like a heading that starts a page: it breaks only
+when there is something before it in the document.
 
 ##### Letter spacing
 

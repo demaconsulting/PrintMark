@@ -92,6 +92,8 @@ package PrintMarkLibrary_BlockLayouter {
         attribute label : String;
         attribute navText : String;
         attribute depth : Integer;
+        // Whether a table of contents lists the heading (false for a heading written with {.unlisted})
+        attribute listed : Boolean;
     }
 
     attribute def FlowRow {
@@ -112,13 +114,15 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), the signatory blocks of a part or a cover, and the table of contents and lists of figures and tables. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings (also unnumbered and unlisted ones), lists (with the markers of every numbering), page breaks (the next row starts a page), quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), the signatory blocks of a part or a cover, and the table of contents and lists of figures and tables. The row types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
@@ -126,6 +130,7 @@ package PrintMarkLibrary_BlockLayouter {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",

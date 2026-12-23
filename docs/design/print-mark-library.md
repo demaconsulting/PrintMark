@@ -17,6 +17,8 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
+- **PandocPreprocessor (unit)**: rewrites the Pandoc list markers that Markdown does not know into ordinary ones of the
+  same width before a source is parsed, and records the style of each list for the parser.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **CodeHighlighter (unit)**: the dependency-free scanner that splits code into colored tokens for the layout.
 - **PrintMarkHelp (unit)**: the help of the library, embedded Markdown help cards with a closed vocabulary of tags

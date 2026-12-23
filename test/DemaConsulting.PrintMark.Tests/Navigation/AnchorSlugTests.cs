@@ -376,4 +376,102 @@ public class AnchorSlugTests
         Assert.Equal(byId, byCase);
         Assert.False(table.TryFind("missing", out _));
     }
+
+    /// <summary>
+    ///     Proves that a trailing attribute block is split into its identifier, classes, and pairs, and that the dash is the
+    ///     class unnumbered.
+    /// </summary>
+    [Theory]
+    [InlineData("Title {-}", "Title", null, "unnumbered", "")]
+    [InlineData("Title {.unnumbered}", "Title", null, "unnumbered", "")]
+    [InlineData("Title {#intro .unnumbered .unlisted}", "Title", "intro", "unnumbered,unlisted", "")]
+    [InlineData("Title{#a}", "Title", "a", "", "")]
+    [InlineData("A {.x key=value other=\"two words\"}", "A", null, "x", "key=value,other=two words")]
+    public void AnchorSlug_SplitAttributes_AttributeBlock_IsSplitOff(string text, string expectedText, string? id, string classes, string pairs)
+    {
+        // Act
+        var (kept, attributes) = AnchorSlug.SplitAttributes(text);
+
+        // Assert
+        Assert.Equal(expectedText, kept);
+        Assert.NotNull(attributes);
+        Assert.Equal(id, attributes.Id);
+        Assert.Equal(classes, string.Join(',', attributes.Classes));
+        Assert.Equal(pairs, string.Join(',', attributes.Pairs.Select(pair => pair.Key + "=" + pair.Value)));
+    }
+
+    /// <summary>
+    ///     Proves that braces that are not an attribute block stay in the text.
+    /// </summary>
+    /// <param name="text">The heading text.</param>
+    [Theory]
+    [InlineData("Fill in {Placeholder}")]
+    [InlineData("Fill in {field name}")]
+    [InlineData("Title {}")]
+    [InlineData("Title {.}")]
+    [InlineData("Title {#}")]
+    [InlineData("Title {.bad class!}")]
+    [InlineData("Title {key=\"open}")]
+    [InlineData("No braces")]
+    [InlineData("Open { only")]
+    public void AnchorSlug_SplitAttributes_NotAttributes_AreText(string text)
+    {
+        // Act
+        var (kept, attributes) = AnchorSlug.SplitAttributes(text);
+
+        // Assert
+        Assert.Equal(text, kept);
+        Assert.Null(attributes);
+    }
+
+    /// <summary>
+    ///     Proves that a span does not read a lone dash as an attribute, and a heading does.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_TryParseAttributes_Dash_OnlyWhenAllowed()
+    {
+        // Act / Assert
+        Assert.True(AnchorSlug.TryParseAttributes("-", true, out var heading));
+        Assert.Equal(["unnumbered"], heading.Classes);
+        Assert.False(AnchorSlug.TryParseAttributes("-", false, out _));
+        Assert.True(AnchorSlug.TryParseAttributes(".a #b c=d", false, out var span));
+        Assert.Equal(["a"], span.Classes);
+        Assert.Equal("b", span.Id);
+        Assert.Equal("c", Assert.Single(span.Pairs).Key);
+    }
+
+    /// <summary>
+    ///     Proves that attributes after a heading give the identifier as its anchor, never the text of the attributes, and
+    ///     are handed back.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_Add_Attributes_AreReturnedAndKeptOutOfTheAnchor()
+    {
+        // Arrange
+        var table = new AnchorTable("a.md");
+
+        // Act
+        var (plainAnchor, _, plainText) = table.Add("Preface {-}", out var plain);
+        var (customAnchor, _, customText) = table.Add("Notes {#my-notes .unlisted}", out var custom);
+        var (looseAnchor, _, looseText) = table.Add("Old {#loose some more words}", out var loose);
+
+        // Assert: the slug never holds the dash or the class; the older loose form still names the heading
+        Assert.Equal(("preface", "Preface"), (plainAnchor, plainText));
+        Assert.Equal(["unnumbered"], plain!.Classes);
+        Assert.Equal(("my-notes", "Notes"), (customAnchor, customText));
+        Assert.Equal(["unlisted"], custom!.Classes);
+        Assert.Equal(("loose", "Old"), (looseAnchor, looseText));
+        Assert.Null(loose);
+    }
+
+    /// <summary>
+    ///     Proves that a missing text is rejected when attributes are split or parsed.
+    /// </summary>
+    [Fact]
+    public void AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException()
+    {
+        // Act / Assert
+        Assert.Throws<ArgumentNullException>(() => AnchorSlug.SplitAttributes(null!));
+        Assert.Throws<ArgumentNullException>(() => AnchorSlug.TryParseAttributes(null!, true, out _));
+    }
 }

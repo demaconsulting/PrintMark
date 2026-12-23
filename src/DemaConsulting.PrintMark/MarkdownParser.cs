@@ -59,7 +59,7 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 ///         The class is stateless (the Markdig pipeline is immutable once built) and therefore thread-safe.
 ///     </para>
 /// </remarks>
-internal static class MarkdownParser
+internal static partial class MarkdownParser
 {
     /// <summary>
     ///     Deepest block nesting that is converted; deeper content is dropped with a diagnostic so that hostile
@@ -115,6 +115,7 @@ internal static class MarkdownParser
         // Parse every source first: a link may point to a heading of a file that comes later, so the anchors of all
         // files must be known before the first link is converted
         var syntax = new List<Md.MarkdownDocument?>(sources.Count);
+        var prepared = new List<PandocPreprocessed>(sources.Count);
         foreach (var source in sources)
         {
             if (source is null)
@@ -123,7 +124,10 @@ internal static class MarkdownParser
             }
 
             names.Add(source.Name);
-            syntax.Add(Converter.TryParse(source.Text));
+
+            // The Pandoc list markers become ordinary ones of the same width before Markdig reads the text
+            prepared.Add(PandocPreprocessor.Run(source.Text));
+            syntax.Add(Converter.TryParse(prepared[^1].Text));
         }
 
         for (var index = 0; index < sources.Count; index++)
@@ -134,7 +138,7 @@ internal static class MarkdownParser
         // Convert the syntax trees to the format-independent model
         for (var index = 0; index < sources.Count; index++)
         {
-            converter.ConvertSource(sources[index], syntax[index], blocks);
+            converter.ConvertSource(sources[index], syntax[index], blocks, prepared[index]);
         }
 
         return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter };
@@ -147,7 +151,7 @@ internal static class MarkdownParser
     ///     Instances hold the per-parse state (diagnostics, used heading identifiers, and the source and line being
     ///     converted) and are therefore not thread-safe; <see cref="Parse"/> creates one per call.
     /// </remarks>
-    private sealed class Converter
+    private sealed partial class Converter
     {
         /// <summary>
         ///     Which files make up the document, for links between them.
@@ -162,7 +166,7 @@ internal static class MarkdownParser
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
-        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasAttributes, HeadingAttributes? Attributes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
@@ -260,8 +264,8 @@ internal static class MarkdownParser
                 var builder = new StringBuilder();
                 AppendPlainText(heading.Inline, builder);
                 var original = builder.ToString().Trim();
-                var (anchor, destination, text) = table.Add(original);
-                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal));
+                var (anchor, destination, text) = table.Add(original, out var attributes);
+                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal), attributes);
             }
         }
 
@@ -371,10 +375,12 @@ internal static class MarkdownParser
         /// <param name="source">The source.</param>
         /// <param name="syntax">The syntax tree of the source, or null when it could not be parsed.</param>
         /// <param name="output">Receives the converted blocks.</param>
-        public void ConvertSource(MarkdownSource source, Md.MarkdownDocument? syntax, List<Block> output)
+        /// <param name="pandoc">What the Pandoc preprocessor made of the source: the text that was parsed and the list styles.</param>
+        public void ConvertSource(MarkdownSource source, Md.MarkdownDocument? syntax, List<Block> output, PandocPreprocessed pandoc)
         {
             _source = source.Name;
-            _text = source.Text;
+            _text = pandoc.Text;
+            _listStyles = pandoc.Lists;
             _pendingCaption = null;
             _line = 1;
 
@@ -527,10 +533,10 @@ internal static class MarkdownParser
                 case Md.HeadingBlock heading:
                     var content = ConvertInlines(heading.Inline);
                     _headingAnchors.TryGetValue(heading, out var known);
-                    if (known.HasCustomId && content.Count > 0 && content[^1] is TextRun last)
+                    if (known.HasAttributes && content.Count > 0 && content[^1] is TextRun last)
                     {
-                        // The trailing {#id} names the heading; it is not part of the text
-                        var kept = AnchorSlug.SplitCustomId(last.Text).Text;
+                        // The trailing {#id .class} names and classifies the heading; it is not part of the text
+                        var kept = StripHeadingAttributes(last.Text);
                         if (kept.Length == 0)
                         {
                             content.RemoveAt(content.Count - 1);
@@ -541,11 +547,11 @@ internal static class MarkdownParser
                         }
                     }
 
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination });
+                    output.Add(ApplyHeadingAttributes(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination }, known.Attributes));
                     break;
 
                 case Md.ParagraphBlock paragraph:
-                    if (!TryConvertFigure(paragraph, output, line))
+                    if (!TryConvertPandocParagraph(paragraph, output, line) && !TryConvertFigure(paragraph, output, line))
                     {
                         output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
                     }
@@ -566,6 +572,9 @@ internal static class MarkdownParser
 
                 case Md.ThematicBreakBlock:
                     output.Add(new ThematicBreak(_source, line));
+                    break;
+
+                case Md.HtmlBlock html when TryConvertPageBreak(html, output, line):
                     break;
 
                 case Md.HtmlBlock html:
@@ -637,7 +646,7 @@ internal static class MarkdownParser
             var start = list.IsOrdered && int.TryParse(list.OrderedStart, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
                 ? parsed
                 : 1;
-            return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+            return ApplyListStyle(new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1), list.Line + 1);
         }
 
         /// <summary>
@@ -1315,11 +1324,11 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Tells whether the literal text of a container can hold the closing part of a span (<c>]{.</c>), which is the
+        ///     Tells whether the literal text of a container can hold the closing part of a span (<c>]{</c>), which is the
         ///     cheap test that keeps the span pass away from every container without one.
         /// </summary>
         /// <param name="container">The container.</param>
-        /// <returns><see langword="true"/> when consecutive literals of the container contain <c>]{.</c>.</returns>
+        /// <returns><see langword="true"/> when consecutive literals of the container contain <c>]{</c>.</returns>
         private static bool MayHoldSpan(MdInlines.ContainerInline container)
         {
             var tail = string.Empty;
@@ -1340,7 +1349,7 @@ internal static class MarkdownParser
                 if (inline is MdInlines.LiteralInline literal)
                 {
                     var text = tail + literal.Content.ToString();
-                    if (text.Contains("]{.", StringComparison.Ordinal))
+                    if (text.Contains("]{", StringComparison.Ordinal))
                     {
                         return true;
                     }
@@ -1377,8 +1386,9 @@ internal static class MarkdownParser
         /// </summary>
         /// <param name="Close">The index of the closing bracket.</param>
         /// <param name="End">The index of the last character of the marker <c>{.class}</c>.</param>
-        /// <param name="ClassName">The class name.</param>
-        private readonly record struct SpanMatch(int Close, int End, string ClassName);
+        /// <param name="ClassName">The class name; empty when the attribute list has no class, which makes the brackets markup only.</param>
+        /// <param name="Dropped">The attributes of the list that are not supported (identifiers, key-value pairs, more classes), or <see langword="null"/>.</param>
+        private readonly record struct SpanMatch(int Close, int End, string ClassName, IReadOnlyList<string>? Dropped = null);
 
         /// <summary>
         ///     Converts the inlines of a container that holds <c>[text]{.class}</c> markers into model inlines with spans.
@@ -1476,9 +1486,9 @@ internal static class MarkdownParser
                 else if (atom.Node is null && !atom.Inert && atom.Char == ']' && open.Count > 0)
                 {
                     var opener = open.Pop();
-                    if (i > opener + 1 && TryReadMarker(atoms, i + 1, out var className, out var end))
+                    if (i > opener + 1 && TryReadMarker(atoms, i + 1, out var className, out var end, out var dropped))
                     {
-                        matches[opener] = new SpanMatch(i, end, className);
+                        matches[opener] = new SpanMatch(i, end, className, dropped);
                         i = end;
                     }
                 }
@@ -1490,24 +1500,26 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Reads <c>{.class}</c> at an atom index.
+        ///     Reads an attribute list such as <c>{.class}</c> or <c>{.class key=value}</c> at an atom index.
         /// </summary>
         /// <param name="atoms">The characters and inlines.</param>
         /// <param name="start">The index of the opening brace.</param>
-        /// <param name="className">Receives the class name.</param>
+        /// <param name="className">Receives the class name, which is empty when the list has no class.</param>
         /// <param name="end">Receives the index of the closing brace.</param>
+        /// <param name="dropped">Receives the attributes that are not supported, or <see langword="null"/>.</param>
         /// <returns><see langword="true"/> when a valid marker starts at the index.</returns>
-        private static bool TryReadMarker(List<SpanAtom> atoms, int start, out string className, out int end)
+        private static bool TryReadMarker(List<SpanAtom> atoms, int start, out string className, out int end, out IReadOnlyList<string>? dropped)
         {
             className = string.Empty;
+            dropped = null;
             end = start;
-            if (start + 2 >= atoms.Count || !IsPlain(atoms[start], '{') || !IsPlain(atoms[start + 1], '.'))
+            if (start + 2 >= atoms.Count || !IsPlain(atoms[start], '{'))
             {
                 return false;
             }
 
             var name = new StringBuilder();
-            for (var i = start + 2; i < atoms.Count; i++)
+            for (var i = start + 1; i < atoms.Count; i++)
             {
                 if (atoms[i].Node is not null || atoms[i].Inert)
                 {
@@ -1517,9 +1529,8 @@ internal static class MarkdownParser
 
                 if (atoms[i].Char == '}')
                 {
-                    className = name.ToString();
                     end = i;
-                    return Theming.FieldTemplate.IsClassName(className);
+                    return TryReadSpanAttributes(name.ToString(), out className, out dropped);
                 }
 
                 name.Append(atoms[i].Char);
@@ -1579,7 +1590,7 @@ internal static class MarkdownParser
                     Flush();
                     var content = new List<IInline>();
                     BuildSpans(atoms, i + 1, match.Close, matches, content);
-                    output.Add(new Span(match.ClassName, ResolveHtmlTags(content)));
+                    AddSpan(output, match, ResolveHtmlTags(content));
                     i = match.End;
                 }
                 else

@@ -114,6 +114,99 @@ sections:
             tests:
               - MarkdownParser_Parse_AnchorVariants_StillResolve
 
+          - id: PrintMark-MarkdownParser-FancyLists
+            title: >-
+              The MarkdownParser shall give a numbered list that was written with Pandoc markers (letters, roman
+              numerals, parentheses, or the automatic number) the numbering, the delimiter, and the start value of its
+              first item, keep its items and its nesting, leave an ordinary numbered list as it was, and leave a marker
+              that directly follows paragraph text as text.
+            justification: |
+              A list written for Pandoc must print the markers its author chose and count from the start the author
+              chose, while a line that is only text must not become a list.
+            tests:
+              - MarkdownParser_Parse_FancyList_HasStyleStartAndItems
+              - MarkdownParser_Parse_OrdinaryOrderedList_KeepsDecimalPeriod
+              - MarkdownParser_Parse_FancyListAfterParagraphText_StaysParagraph
+              - MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle
+              - MarkdownParser_Parse_AdjacentFancyLists_StayApart
+
+          - id: PrintMark-MarkdownParser-HeadingAttributes
+            title: >-
+              The MarkdownParser shall read a trailing attribute block of a heading (an identifier, classes, and
+              key-value pairs, and the dash as the short form of the class unnumbered), keep it out of the text, the
+              identifier, and the anchor of the heading, mark the heading as unnumbered for the class unnumbered and
+              as unlisted for the class unlisted, use the identifier as the anchor, and leave braces that are not an
+              attribute block in the text.
+            justification: |
+              Pandoc documents write "{-}" or "{.unnumbered}" after a heading to leave out its number. Printing the
+              braces in the heading and in the contents changes the text, and a heading such as "Fill in {Name}" must
+              keep its braces.
+            tests:
+              - MarkdownParser_Parse_HeadingDash_NotInTextSlugOrAnchor
+              - MarkdownParser_Parse_HeadingUnnumberedClassWithId_KeepsIdAndFlag
+              - MarkdownParser_Parse_HeadingUnlisted_Flag
+              - MarkdownParser_Parse_HeadingBraceWordWithoutAttributes_StaysText
+
+          - id: PrintMark-MarkdownParser-HeadingAttributesReported
+            title: >-
+              The MarkdownParser shall report a class of a heading other than unnumbered and unlisted, and every
+              key-value pair of a heading, once for each name in a source as the diagnostic PM0051 with the severity
+              Info, and shall drop the attribute and keep the heading text.
+            justification: |
+              An attribute that PrintMark does not support must not vanish without a trace, but it does not change the
+              printed text, so it is information and never fails a strict build.
+            tests:
+              - MarkdownParser_Parse_HeadingUnknownClass_InfoPM0051OncePerName
+
+          - id: PrintMark-MarkdownParser-PageBreaks
+            title: >-
+              The MarkdownParser shall read a paragraph or an HTML block that holds nothing but one of the markers
+              \newpage, \pagebreak, \clearpage, <pagebreak/>, or <pagebreak></pagebreak> (in any case, with white space
+              inside the tag) as a page break block, and shall keep a marker that stands among other text as text.
+            justification: |
+              Pandoc and the HTML templates of the older toolchain use these markers to start a new page. Printing them
+              as text puts commands on the page, while dropping a marker inside a sentence would lose text.
+            tests:
+              - MarkdownParser_Parse_PageBreakVariants_AllSpellings_BecomePageBreak
+              - MarkdownParser_Parse_PageBreakInsideText_StaysText
+
+          - id: PrintMark-MarkdownParser-LineBlocks
+            title: >-
+              The MarkdownParser shall read a paragraph that starts with a bar and a space as a line block: every line
+              that starts with a bar is a line of its own joined to the others by line breaks, the spaces after the bar
+              are kept as the indent, a line without a bar continues the line before it, and inline formatting is kept.
+            justification: |
+              Addresses, verses, and signature blocks are written as line blocks in Pandoc. Printing the bars and
+              merging the lines changes the text, and the indent is part of the layout the author wrote.
+            tests:
+              - MarkdownParser_Parse_LineBlock_KeepsBreaksAndLeadingSpaces
+              - MarkdownParser_Parse_LineBlockContinuationLine_JoinsPreviousLine
+              - MarkdownParser_Parse_LineBlockInlineFormatting_Kept
+              - MarkdownParser_Parse_PipeTableLookingLines_AreNotALineBlock
+
+          - id: PrintMark-MarkdownParser-SpanAttributes
+            title: >-
+              The MarkdownParser shall read the attribute list after a bracketed span, use its first class as the class
+              of the span, report an identifier, a key-value pair, and a further class as the diagnostic PM0051 with the
+              severity Info once for each name in a source, print the text of a span that has no class without the
+              brackets and the list, and leave braces that hold no attribute in the text.
+            justification: |
+              Pandoc spans may carry a style attribute that has no equivalent here. The words must still be printed, the
+              author must be told what was dropped, and text such as "[x]{field}" must not be swallowed.
+            tests:
+              - MarkdownParser_Parse_SpanStyleAttribute_TextKeptInfoPM0051
+              - MarkdownParser_Parse_SpanClassWithStyle_AppliesClassDropsStyle
+              - MarkdownParser_Parse_SpanFieldBraces_StayText
+              - MarkdownParser_Parse_SpanInHeading_AnchorUsesText
+
+          - id: PrintMark-MarkdownParser-PandocDeterministic
+            title: >-
+              The MarkdownParser shall give the same blocks and diagnostics for the same Pandoc constructs every time.
+            justification: |
+              The output of PrintMark is identical for identical input.
+            tests:
+              - MarkdownParser_Parse_PandocConstructs_AreDeterministic
+
           - id: PrintMark-MarkdownParser-InlineFormatting
             title: >-
               The MarkdownParser shall parse emphasis, strong emphasis, strikethrough, and code spans inside a
