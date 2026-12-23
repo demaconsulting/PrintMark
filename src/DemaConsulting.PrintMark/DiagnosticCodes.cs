@@ -91,7 +91,8 @@ internal static class DiagnosticCodes
     public const string UnknownKey = "PM0013";
 
     /// <summary>
-    ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored.
+    ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored (Info, also for <c>template</c>, which the
+    ///     theme replaces; it never fails a strict build).
     /// </summary>
     public const string PandocKeyIgnored = "PM0014";
 
@@ -130,8 +131,9 @@ internal static class DiagnosticCodes
     public const string ImageNotDecodable = "PM0025";
 
     /// <summary>
-    ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) has an error in its source and cannot be drawn; the source is
-    ///     shown as a code block instead (Warning). Notes of the renderer that do not stop the drawing are Info.
+    ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) cannot be drawn and its source is shown as code instead: it has an
+    ///     error in its source, or names a file (the data file of a chart) that the file scope does not allow to be read or
+    ///     that is missing (Warning; an Error in strict mode). Notes of the renderer that do not stop the drawing are Info.
     /// </summary>
     public const string DiagramRenderFailed = "PM0026";
 
@@ -235,11 +237,11 @@ internal static class DiagnosticCodes
     public const string MetaOverrideIgnored = "PM0037";
 
     /// <summary>
-    ///     A diagram or an SVG picture is drawn as pixels, not as vector graphics (Info): the vector drawing cannot show it
-    ///     exactly (a gradient, a pattern, a mask, a filter, an embedded image, a character that the bundled fonts do not
-    ///     have, or more operations than the limit), or the file scope does not allow the export of diagram text (no scope,
-    ///     or a scope that confines file access). The message names the reason; the picture is complete and has the same
-    ///     size and place as a drawing would have.
+    ///     A diagram or an SVG picture is drawn as pixels, not as vector graphics (Warning; an Error in a strict project): the
+    ///     vector drawing cannot show it exactly (a gradient, a pattern, a mask, a filter, an embedded image, a character
+    ///     that the bundled fonts do not have, or more operations than the limit), or the export of the diagram text failed
+    ///     (the private scratch folder could not be made or written). The message names the reason; the picture is complete
+    ///     and has the same size and place as a drawing would have, but a vector drawing was lost.
     /// </summary>
     public const string VectorFallback = "PM0038";
 }

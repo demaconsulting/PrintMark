@@ -151,19 +151,21 @@ sections:
 
       - id: PrintMark-Tool-DiagramVector
         title: >-
-          The tool shall draw a diagram as a vector graphic with real text by default, and shall draw it as pixels, with
-          the information `PM0038` that says that file access is confined, when `--file-access within`,
-          `--file-access block`, or `--allow-root` confines file access.
+          The tool shall draw a diagram as a vector graphic with real text by default and under every file access mode
+          (`--file-access within`, `--file-access block`, and `--allow-root` as well as the default), so that confining
+          file access does not change how a diagram is drawn.
         tags: [system]
         justification: |
           A vector diagram needs one file access that is not a file of the user: a private temporary folder that holds
           only the text of the diagram and its SVG, is the only place that the diagram renderer may read or write, is
-          removed again, and is never named in a message. That is file access that a run which confines file access
-          did not allow, so the folder is made only with the default `--file-access follow`; a confined run makes no
-          such folder and gets the same diagram as pixels, with a note that tells the author why. The system test
-          compiles a diagram with the default and with a confining choice.
+          removed again, and is never named in a message. That folder is part of the tool and not content of the
+          document, so the tool always has access to it, whatever the file access mode; a host that must confine reads
+          for safety gets vector diagrams with extractable text instead of blurry pixels. The system tests compile a
+          Mermaid fence and file, and a Vega-Lite chart with inline data, with every mode and with `--strict`.
         tests:
-          - PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot
+          - PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode
+          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict
+          - PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails
 
       - id: PrintMark-Tool-Title
         title: The tool shall set the title of the document to the value of the `--title` option.
@@ -263,7 +265,7 @@ sections:
           - PrintMark-Cli-ProjectRefusal
         tests:
           - PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly
-          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
       - id: PrintMark-Tool-Theme
@@ -361,10 +363,11 @@ sections:
       - id: PrintMark-Tool-Strict
         title: >-
           The tool shall, with `--strict` (or `strict: true` in a project), treat an unresolved link or anchor of the
-          Markdown files, a picture or page-layer image that was not found or cannot be read, and the warnings found
-          while a project or theme is loaded (such as an unknown or ignored key or a file pattern that matches no
-          file), as errors, exit with code 1, and write no PDF file, for Markdown files with no project as well as for
-          a project, and shall keep exit code 0 for the same warnings without the flag.
+          Markdown files, a picture or page-layer image that was not found or cannot be read, a diagram or SVG picture
+          that lost its vector drawing (PM0038), and the warnings found while a project or theme is loaded (such as an
+          unknown key or a file pattern that matches no file; the Pandoc keys that only steer Pandoc or its templates
+          are notes and are not among them), as errors, exit with code 1, and write no PDF file, for Markdown files with
+          no project as well as for a project, and shall keep exit code 0 for the same warnings without the flag.
         tags: [system]
         justification: |
           A build that must be clean must be able to fail on a link that points nowhere, which would otherwise be
@@ -374,10 +377,11 @@ sections:
         children:
           - PrintMark-Cli-Strict
         tests:
-          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails
+          - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
           - PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
           - PrintMarkTool_Strict_MissingImage_WarnsOrFails
+          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
       - id: PrintMark-Tool-StrictLayout

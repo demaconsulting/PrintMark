@@ -210,8 +210,15 @@ others, or a diagnostic out of the order of the stages is a failure.
   of a cover whose file does not exist is `PM0019` as an error in a strict project (and a result that is not
   successful) and as a warning otherwise.
 - `PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings`: an unknown span class (`PM0036`) in a
-  strict project stays a warning and the result is successful, so only the image problems and the missing glyph
-  (`PM0035`) of the layout stage are made errors.
+  strict project stays a warning and the result is successful, so only the image problems, the diagram or chart that
+  cannot be drawn (`PM0026`), the lost vector drawing
+  (`PM0038`), and the missing glyph (`PM0035`) of the layout stage are made errors.
+- `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
+  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
+  not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and
+  the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`
+  (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a forced export failure: `ApplyStrictToLayout` keeps
+  the warning without strict and makes it an error with strict.
 - `PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeCharacters`): `ApplyStrictToLayout` makes the
   `PM0035` of a character that no face covers an error in a strict project (and the result unsuccessful) and leaves it a
@@ -235,20 +242,33 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot`: the positive control: a picture
   file and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a
   file that is drawn), and an SVG that names a file inside the folder does not load it.
+- `PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay` and
+  `PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow` (in
+  `PrintMarkCompilerFileAccessTests.cs`, `PrintMark-Compiler-PictureFileAccess`): by the four ways of compiling, a chart
+  (a fence and a file) with its CSV beside it is drawn with the labels of the file and no diagnostic under a trusted
+  scope and under a scope that confines file access; a chart whose data file lies outside the roots is a `PM0026`
+  warning that names the confinement under the confined scope, with none of the file in the document, and is drawn with
+  the text of the file under the trusted scope.
+- `PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails` (in `IntegrationTests.cs`,
+  `PrintMark-Compiler-PictureFileAccess`): the tool draws the data beside a chart with `--strict` under the default and
+  under `--allow-root docs`; a chart whose data file is outside the root is drawn from the file by default, and under
+  `--allow-root` is a `Warning:` with `PM0026` that names the confinement (exit code 0) and, with `--strict`, an
+  `Error:` with exit code 1 and no PDF file.
 - `PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead`: a Vega-Lite chart whose data
-  file, and a PlantUML diagram whose included file, is a real, readable file outside the folder (by absolute path or
+  file (with no scope or a confining scope), and a PlantUML diagram whose included file (with every scope), is a real,
+  readable file outside the folder (by absolute path or
   `..`), written in the Markdown, is reported once as `PM0026` and shows nothing of the file (no unique text, no pixel
-  of its color), with no scope, with a scope that confines file access, and with a trusted scope.
-- `PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload` (`PrintMark-Compiler-VectorScope`
-  and `PrintMark-Compiler-PictureFilesNoScope`, in `PrintMarkCompilerVectorScopeTests.cs`): a Mermaid diagram compiled
-  by the byte overload and by the stream overload with no image scope is an image object in the file, with the same
-  bytes from both overloads and one `Info` note `PM0038` that says that there is no file scope and no warning or error,
-  so the diagram was drawn by the route that needs no file.
-- `PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay` (same file): with a
-  scope that confines file access (the link mode within, one root) the diagram is one image object and the note `PM0038`
-  says that the scope confines file access, by the overload that writes through the scope, the byte overload, the stream
-  overload, and a loaded project, and an SVG file of the same folder is drawn as paths and text in all four; the folder
-  holds only the two files that the test wrote.
+  of its color).
+- `PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload` (`PrintMark-Compiler-VectorScope` and
+  `PrintMark-Compiler-PictureFilesNoScope`, in `PrintMarkCompilerVectorScopeTests.cs`): a Mermaid diagram compiled by
+  the byte overload and by the stream overload with no image scope has no image object in the file, its labels as text,
+  the same bytes from both overloads, and no warning, error, or `PM0038`, because the private scratch folder of the
+  export is open whatever the scope.
+- `PrintMarkCompiler_Compile_DiagramWithContainedScope_IsVectorOnEveryWay` (same file): with a scope that confines file
+  access (the link modes within and block, two cases of one scenario, one root) the diagram and an SVG file of the same
+  folder are drawn as paths and text with no image object and no note, by the overload that writes through the scope,
+  the byte overload, the stream overload, and a loaded project; the folder holds only the two files that the test
+  wrote.
 - `PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay` (same file): with a trusted scope the
   same four ways draw the diagram with no image object, with its labels as text, with no diagnostic, and the byte
   overload and the stream overload give the same bytes; the folder holds only the Markdown file (the private temporary

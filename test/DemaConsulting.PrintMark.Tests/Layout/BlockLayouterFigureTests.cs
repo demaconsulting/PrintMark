@@ -169,11 +169,11 @@ public class BlockLayouterFigureTests
 
     /// <summary>
     ///     Proves that a picture that cannot be a vector drawing (an SVG with a gradient) is placed as pixels at the size it
-    ///     has, and reported once as information with the code PM0038, the reason, the source, and the line, and never as a
-    ///     warning, and that the figure still gets its number.
+    ///     has, and reported once as a warning with the code PM0038, the reason, the source, and the line, and never as an
+    ///     error (strict mode makes it one later), and that the figure still gets its number.
     /// </summary>
     [Fact]
-    public void BlockLayouter_Layout_Figure_PixelFallbackReportedAsInfoOnce()
+    public void BlockLayouter_Layout_Figure_PixelFallbackReportedAsWarningOnce()
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -188,7 +188,7 @@ public class BlockLayouterFigureTests
         Assert.Null(image.Drawing);
         Assert.Contains("Figure 1: Fade", TextOf(rows));
         var note = Assert.Single(layouter.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.VectorFallback);
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
         Assert.Equal((FigureWorkspace.Source, 3), (note.Source, note.Line));
         Assert.Contains("is drawn as pixels, not as vectors", note.Message, StringComparison.Ordinal);
         Assert.Contains("gradient", note.Message, StringComparison.Ordinal);

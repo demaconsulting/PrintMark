@@ -48,8 +48,9 @@ namespace DemaConsulting.PrintMark;
 ///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
 ///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
 ///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
-///         written in the Markdown is still drawn, as pixels (information <c>PM0038</c>), because drawing its text as
-///         vector graphics needs a private scratch folder, which only a trusted scope allows. A compilation of a loaded
+///         written in the Markdown is still drawn, as vector graphics: its text is exported through a private scratch folder
+///         that the tool always has access to, whatever the scope. A diagram that cannot be exported is drawn as pixels
+///         (warning <c>PM0038</c>). A compilation of a loaded
 ///         project reads the picture files of the
 ///         Markdown through the scope that loaded the project.
 ///     </para>
@@ -913,15 +914,18 @@ public sealed class PrintMarkCompiler
 
     /// <summary>
     ///     Makes the problems of the layout stage that lose content errors in strict mode, so that a document with a missing
-    ///     picture or a character that no font has cannot pass a strict build. The placeholder text or the question mark is
-    ///     still laid out, and without strict mode nothing changes.
+    ///     picture, a diagram or chart that cannot be drawn, a picture that lost its vector drawing, or a character that no
+    ///     font has cannot pass a strict build. The placeholder text, the source shown as code, the pixels, or the question
+    ///     mark is still laid out, and without strict mode nothing changes.
     /// </summary>
     /// <remarks>
     ///     The codes are <see cref="DiagnosticCodes.ImageProblem"/> (an image of a page layer, which covers a cover or a
     ///     background), <see cref="DiagnosticCodes.ImageNotFound"/>, and <see cref="DiagnosticCodes.ImageNotDecodable"/>
-    ///     (the picture of a figure), and <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
+    ///     (the picture of a figure), <see cref="DiagnosticCodes.DiagramRenderFailed"/> (a diagram or chart that cannot be
+    ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
+    ///     drawing lost to pixels), and <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
     ///     replaced by a question mark). The other warnings of the layout stage stay warnings. Only warnings are changed, so a
-    ///     note of the same code is not touched.
+    ///     note of the same code (the notes of a diagram renderer are information) is not touched.
     /// </remarks>
     /// <param name="diagnostics">The diagnostics of the layout stage.</param>
     /// <param name="strict">Whether the project is strict.</param>
@@ -930,7 +934,7 @@ public sealed class PrintMarkCompiler
         strict
             ? diagnostics
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
-                    && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.MissingGlyph
+                    && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

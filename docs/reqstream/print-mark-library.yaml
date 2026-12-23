@@ -1245,23 +1245,23 @@ sections:
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
           feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations, or the diagram cannot be drawn as a vector graphic where the caller confined file access or gave
-          no file scope) as pixels instead, with an informational diagnostic, PM0038, that states the reason, so that no
-          picture is lost, is never drawn in part or wrongly, and never fails a strict build.
+          operations, or the private scratch folder of the export of the diagram cannot be used) as pixels instead, with
+          a warning, PM0038, that states the reason and that a strict project makes an error, so that no
+          picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
         justification: |
           A vector drawing is the better way to draw a diagram, but it is not always possible, and an author's picture
-          must never disappear or be drawn wrongly because of it. Pixels show every picture, and an informational note
-          (not a warning, because the picture is complete) tells the author why, and what to change if the vector
-          drawing matters. A caller that confined file access or gave no scope keeps that promise: the diagram is then
-          drawn as pixels, which needs no file.
+          must never disappear or be drawn wrongly because of it. Pixels show every picture, and a warning tells the
+          author why, and what to change if the vector drawing matters; the picture is complete, but a vector drawing
+          was lost, which a strict build must not hide. Confined file access is no reason for the fallback: the
+          diagram is exported through the private scratch folder of the tool, which is open under every scope.
         children:
           - PrintMark-Layout-VectorFallback
           - PrintMark-Compiler-VectorScope
         tests:
-          - PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038
-          - PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector
-          - PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail
+          - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
+          - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
+          - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
 
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-

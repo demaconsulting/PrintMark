@@ -15,12 +15,12 @@ for pictures, and assert on the picture (size in pixels, alpha, vector flag, dra
 for the cache) or on the problem (code and message). CanvasNet and PdfKit are used for real because the unit exists to
 route between them: the tests prove which route a file takes by its outcome (embedded unchanged, decoded, or drawn as a
 vector drawing). A library without a scope (`ImageLibrary.None`) proves the cases without files. The vector tests use
-the real export of CanvasNet through a real scratch folder for a trusted scope, and a contained scope
-(`Scope.Contained`) and no scope for the guard. The one thing that cannot be had on demand, a scratch folder that fails
-or an export that gives a picture that cannot be drawn, is made with the internal constructor that takes the exporter (a
-function that returns the result of an export); the tests of `CanvasNetSvgExport` call the real route. The folder of the
-export is deleted by the unit and its name is random, so the tests prove that it is nowhere in a message instead of
-looking for it. Nothing else is mocked.
+the real export of CanvasNet through a real scratch folder for every kind of scope: a trusted scope, a contained scope
+(`Scope.Contained`, within and block), and no scope. The one thing that cannot be had on demand, a scratch folder that
+fails or an export that gives a picture that cannot be drawn, is made with the internal constructor that takes the
+exporter (a function that returns the result of an export); the tests of `CanvasNetSvgExport` call the real route. The
+folder of the export is deleted by the unit and its name is random, so the tests prove that it is nowhere in a message
+instead of looking for it. Nothing else is mocked.
 
 #### Test Environment
 
@@ -70,8 +70,8 @@ compilation of a loaded project shares with another is a failure.
 - `ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle`: a pixel drawing within ten percent is kept and the
   dots per inch of the style are used.
 - `ImageLibrary_TryGetPicture_Raster_NotRedrawn`: a raster picture is the same for every placed width.
-- `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn as pixels
-  without a file or scope.
+- `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn as vector
+  drawings without a file or scope.
 - `ImageLibrary_TryGetPicture_InvalidMermaid_DiagramRenderFailed`: an erroneous diagram is a diagram failure with the
   message of the renderer.
 - `ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels`: an SVG file is a drawing with the natural
@@ -98,10 +98,10 @@ compilation of a loaded project shares with another is a failure.
 - `ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans`: a diagram in Noto Sans is laid out wider
   than the same diagram in Liberation Sans, and its labels are drawn with the real Noto Sans, so CanvasNet (which
   measures) and PrintMark (which draws) use the same font for a family.
-- `ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason`: with no scope a diagram is drawn as pixels with the
-  reason that the export needs a file scope.
-- `ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason`: a contained scope is never asked for a
-  scratch folder, so the diagram is pixels with the reason.
+- `ImageLibrary_TryGetPicture_Diagram_NoScope_IsADrawing`: with no scope a diagram is a drawing (paths and text, no
+  image, no fallback reason): the scratch folder of the export is open whatever the scope.
+- `ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing`: a contained scope (within and block, two cases of one
+  scenario) is neither asked nor widened for the scratch folder, so the diagram is a drawing with no reason.
 - `ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason`: a scratch folder that cannot be used (an
   export that says so) is a fallback with the reason of the export, never an error.
 - `ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt`: a mistake in the diagram that the
@@ -120,8 +120,8 @@ compilation of a loaded project shares with another is a failure.
   SVG text with real text and paths, no image, the natural size of the pixels, and the notes.
 - `CanvasNetSvgExport_Export_SameSourceTwice_SameText`: the export is the same text every time (the random folder name
   is not in it).
-- `CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason`: no scope and a contained scope are not
-  exported, with the reason and no problem.
+- `CanvasNetSvgExport_Export_EveryScope_SameSvg`: the export under no scope, a within scope, a block scope, and a
+  trusted scope is the same SVG text with the same natural size and no problem.
 - `CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder`: a diagram with a mistake is a
   source problem with a location and no scratch folder in the message.
 - `ImageLibrary_TryGetPicture_MissingFile_ImageNotFound`: a missing file is reported as not found with the places that
@@ -167,12 +167,21 @@ compilation of a loaded project shares with another is a failure.
   inside the roots and an SVG that draws the color itself are drawn (the count is above zero, so the check sees a drawn
   file), and a file that an SVG names is not loaded even when it is inside the roots.
 - `ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead`: a Vega-Lite chart whose data
-  file, and a PlantUML diagram whose included file, is a real, readable file outside the roots is a problem
-  (`PM0026` code) and no picture, with no scope, with a scope that confines file access, and with a trusted scope (which
-  exports the diagram in a private folder to which CanvasNet is confined), for the text of a diagram and for a file of
-  the scope, and the unique text of the file is not in the message.
+  file (with no scope or a scope that confines file access), and a PlantUML diagram whose included file (with every
+  scope, a trusted one included, which exports the diagram in a private folder to which CanvasNet is confined), is a
+  real, readable file outside the roots is a problem (`PM0026` code) and no picture, for the text of a diagram and for a
+  file of the scope, and the unique text of the file is not in the message.
+- `ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn`: a chart whose data is a CSV file next to it
+  (next to the Markdown file for a fence, in the subfolder of the chart for a file) is a drawing with the labels of the
+  file under a trusted scope and under a scope that confines file access (within).
+- `ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted`: a chart whose data file
+  is outside the roots (by absolute path, or through `..`) is drawn with the unique text of the file under a trusted
+  scope, and under a scope that confines file access or no scope is a `PM0026` problem whose message names the
+  confinement (and not a missing base directory) and has none of the file.
+- `ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError`: a refused data file is a Warning
+  `PM0026` that names the confinement, and `ApplyStrictToLayout` makes it an Error.
 - `ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile`: an include written as a `file:` reference is
   not taken as a path by PlantUML; whether the diagram is drawn or refused it has nothing of the file (no pixel of the
   color that the file sets and no path with it).
 - `ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn`: the same diagrams with their data inline are drawn in
-  every kind of scope (a drawing only with a trusted scope), so that the refusals above are the file access.
+  every kind of scope (always a drawing), so that the refusals above are the file access.

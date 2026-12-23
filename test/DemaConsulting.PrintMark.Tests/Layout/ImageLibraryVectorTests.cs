@@ -372,33 +372,37 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that a diagram of a library with no scope is drawn as pixels, as it always was, with the reason that the
-    ///     export needs a file scope.
+    ///     Proves that a diagram of a library with no scope is a drawing (paths and text, no image) with no fallback reason: the
+    ///     private scratch folder of the export is open whatever the scope.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason()
+    public void ImageLibrary_TryGetPicture_Diagram_NoScope_IsADrawing()
     {
         // Act
         var found = ImageLibrary.None.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
-        Assert.Null(picture.Drawing);
-        Assert.NotNull(picture.Image);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.Image);
         Assert.True(picture.IsVector);
-        Assert.Contains("no file scope", picture.FallbackReason, StringComparison.Ordinal);
+        Assert.Null(picture.FallbackReason);
+        Assert.NotEmpty(DrawnText(picture));
     }
 
     /// <summary>
-    ///     Proves that a contained scope draws a diagram as pixels with the reason, so that a scope that confines the library
-    ///     is never asked for a scratch folder.
+    ///     Proves that a contained scope (within and block) draws a diagram as a drawing as well, with no fallback reason: the
+    ///     scope is neither asked nor widened for the scratch folder of the tool.
     /// </summary>
-    [Fact]
-    public void ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason()
+    /// <param name="mode">The link mode of the contained scope.</param>
+    [Theory]
+    [InlineData(LinkMode.Within)]
+    [InlineData(LinkMode.Block)]
+    public void ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing(LinkMode mode)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], mode);
         var library = new ImageLibrary(contained, []);
 
         // Act
@@ -406,8 +410,8 @@ public class ImageLibraryVectorTests
 
         // Assert
         Assert.True(found, problem?.Message);
-        Assert.Null(picture.Drawing);
-        Assert.Contains("confines file access", picture.FallbackReason, StringComparison.Ordinal);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
     }
 
     /// <summary>
@@ -600,27 +604,30 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that no scope and a contained scope are not exported, with a reason that says why and no problem.
+    ///     Proves that the export works under every scope: none, a contained scope (within and block), and a trusted one give
+    ///     the same SVG text, because the private scratch folder is part of the tool and the scope is never consulted.
     /// </summary>
     [Fact]
-    public void CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason()
+    public void CanvasNetSvgExport_Export_EveryScope_SameSvg()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var within = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var block = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Block);
         var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
 
         // Act
-        var none = CanvasNetSvgExport.Export(null, source, ".mmd");
-        var confined = CanvasNetSvgExport.Export(contained, source, ".mmd");
+        var trusted = CanvasNetSvgExport.Export(scratch.Scope, source, ".mmd");
+        var results = new[] { null, within, block }.Select(scope => CanvasNetSvgExport.Export(scope, source, ".mmd")).ToList();
 
         // Assert
-        Assert.Null(none.Svg);
-        Assert.Null(none.Problem);
-        Assert.Contains("no file scope", none.Reason, StringComparison.Ordinal);
-        Assert.Null(confined.Svg);
-        Assert.Null(confined.Problem);
-        Assert.Contains("confines file access", confined.Reason, StringComparison.Ordinal);
+        Assert.NotNull(trusted.Svg);
+        Assert.All(results, result =>
+        {
+            Assert.Null(result.Problem);
+            Assert.Equal(trusted.Svg, result.Svg);
+            Assert.Equal((trusted.Width, trusted.Height), (result.Width, result.Height));
+        });
     }
 
     /// <summary>

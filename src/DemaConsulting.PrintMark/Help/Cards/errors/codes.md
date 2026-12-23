@@ -33,7 +33,7 @@ change with strict mode are described in [[errors/strict]].
 | --- | --- | --- |
 | PM0012 | Error, some Warning | A project, metadata, or theme problem; the message names the file and line. |
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. Keys that start with `x-` are free. |
-| PM0014 | Info, Warning | A Pandoc defaults key has no equivalent (`template` is a warning). Remove it. |
+| PM0014 | Info | A Pandoc defaults key has no equivalent (`template` too); it only steers Pandoc and is ignored. |
 | PM0015 | Info, Warning in strict | A field has no value and expands to nothing. Add the value or a default. |
 | PM0016 | Error, some Warning | A malformed field, or a page field where none exists; a Warning for a hidden key. |
 | PM0017 | Warning | A theme key of a later release is ignored. Remove it. |
@@ -52,14 +52,14 @@ change with strict mode are described in [[errors/strict]].
 | PM0022 | Warning | The text of a layer does not fit its box and is clipped. Enlarge the box or shorten the text. |
 | PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
-| PM0026 | Warning, Info | A diagram has an error and its source is shown as code (Info: a note of the renderer). |
+| PM0026 | Warning, Error in strict, Info | A diagram or chart cannot be drawn, so its source is shown (Info: a note). |
 | PM0027 | Warning | The columns of a table are too narrow, so words are broken. Shorten the text. |
 | PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
-| PM0038 | Info | A diagram or SVG picture is drawn as pixels, not as vectors; the message says why. |
+| PM0038 | Warning, Error in strict | A diagram or SVG picture is drawn as pixels, not as vectors; see the message. |
 
 ## Output, accessibility, and signatures
 

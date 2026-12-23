@@ -143,8 +143,10 @@ graph LR
 ```
 ````
 
-A diagram with an error in its source cannot be drawn: the source is shown as a code block instead, with a warning
-(`PM0026`). Notes of the renderer that do not stop the drawing are reported as `Info` with the same code.
+A diagram with an error in its source, or a chart whose data file is missing or refused by the file access mode, cannot
+be drawn: the source is shown as a code block instead, with a warning (`PM0026`, an error in a strict build). Notes of
+the renderer that do not stop the drawing are reported as `Info` with the same code. A Vega-Lite chart may name a data
+file (`"data": {"url": "data.csv"}`) next to the chart; see *Paths and File Access* for when it is loaded.
 
 ### Vector Graphics or Pixels
 
@@ -155,8 +157,8 @@ has the same size and place as it would have as pixels, so the pages of the docu
 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. Otherwise the whole picture is drawn
 as pixels, at the resolution that fits its size on the page (300 pixels per inch by default, at most 3600 pixels wide;
-see `dpi` and `max-pixel-width` of the figure style, which apply to these pictures only), and an information
-(`PM0038`) says why. It is not a warning: the picture is complete, and a strict build does not fail. What is drawn as
+see `dpi` and `max-pixel-width` of the figure style, which apply to these pictures only), and a warning (`PM0038`)
+says why. The picture is complete, but a vector drawing was lost, so a strict build fails on it. What is drawn as
 pixels:
 
 - an SVG that uses a gradient, a pattern, a mask, a clip path, or a filter other than a plain background behind a label;
@@ -164,15 +166,15 @@ pixels:
   `arcs`);
 - a picture with text in a character that no bundled font has, for example Japanese;
 - a picture with more than 200,000 drawing operations;
-- a diagram that is compiled without a file scope, or with a scope that confines file access (see below).
+- a diagram whose private temporary folder cannot be made or written (rare).
 
 A PNG or JPEG file is never redrawn: it is embedded as it is.
 
-To be written as vector graphics, a diagram needs a private temporary folder. The tool makes one for the compile and
-deletes it when the diagram is done, and CanvasNet works only inside it. This is the case when the tool follows links
-(`--file-access follow`, the default). With `--file-access within`, `--file-access block`, or `--allow-root`, which
-confine file access, no folder is made and diagrams are drawn as pixels with `PM0038`; an SVG file is a vector graphic
-in every mode, because it is read through the scope. See *Paths and File Access*.
+To be written as vector graphics, a diagram is exported through a private temporary folder. The tool makes one for the
+compile and deletes it when the diagram is done, and CanvasNet works only inside it. The folder is part of the tool, not
+content of your document, so it is available in every mode: a diagram is a vector graphic with `--file-access follow`
+(the default), `--file-access within`, `--file-access block`, and `--allow-root` alike, and so is an SVG file, which is
+read through the scope. See *Paths and File Access*.
 
 ## Code Blocks
 

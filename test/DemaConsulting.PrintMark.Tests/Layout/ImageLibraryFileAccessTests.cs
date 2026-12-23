@@ -41,8 +41,10 @@ public class ImageLibraryFileAccessTests
     }
 
     /// <summary>
-    ///     Gets the diagrams that name a file outside the roots: the scope, the language, and whether the diagram is a file
-    ///     of the scope (else the text of a diagram written in the Markdown).
+    ///     Gets the diagrams that name a file outside the roots and must never get it read: the scope, the language, and whether
+    ///     the diagram is a file of the scope (else the text of a diagram written in the Markdown). A chart may read its data
+    ///     file where the scope allows it (see the tests of the chart data), so a chart appears here only for the scopes that
+    ///     do not allow the file.
     /// </summary>
     public static TheoryData<string, string, bool> Diagrams
     {
@@ -54,8 +56,11 @@ public class ImageLibraryFileAccessTests
                 data.Add("none", language, false);
                 data.Add("contained", language, false);
                 data.Add("contained", language, true);
-                data.Add("trusted", language, false);
-                data.Add("trusted", language, true);
+                if (language == "plantuml")
+                {
+                    data.Add("trusted", language, false);
+                    data.Add("trusted", language, true);
+                }
             }
 
             return data;
@@ -340,8 +345,116 @@ public class ImageLibraryFileAccessTests
         // Act
         var found = workspace.Library.TryGetPicture(Inline(text, extension), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
 
-        // Assert: a drawing through a trusted scope, pixels otherwise
+        // Assert: a drawing through every scope (the private scratch folder is open whatever the scope), with no reason
         Assert.True(found, problem?.Message);
-        Assert.Equal(scope == "trusted", picture.Drawing is not null);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
+    }
+
+    // ----- the data file of a chart -----
+
+    private static string DrawnText(Picture picture) =>
+        string.Join('|', picture.Drawing!.Ops.OfType<VectorText>().Select(run => run.Text));
+
+    /// <summary>
+    ///     Proves that the data file of a chart that lies next to it is loaded and drawn where the file scope allows it:
+    ///     anywhere under a trusted scope (follow) and inside the roots under a scope that confines file access (within), for
+    ///     a chart written in the Markdown (the file is next to the Markdown file) and for a chart that is a file (the data
+    ///     file is next to the chart, in a subfolder).
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>trusted</c> or <c>contained</c>.</param>
+    /// <param name="asFile">Whether the chart is a file of the scope (else a fence in the Markdown).</param>
+    [Theory]
+    [InlineData("trusted", false)]
+    [InlineData("trusted", true)]
+    [InlineData("contained", false)]
+    [InlineData("contained", true)]
+    public void ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn(string scope, bool asFile)
+    {
+        // Arrange: the data is in a CSV file, with labels that only the file has
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        var folder = asFile ? "charts/" : string.Empty;
+        workspace.WriteText(folder + "data.csv", "a,b\nAlpha,3\nBeta,5\nGamma,2\n");
+        var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.csv\"");
+        if (asFile)
+        {
+            workspace.WriteText("charts/chart.vl.json", text);
+        }
+
+        var source = asFile ? File("charts/chart.vl.json") : Inline(text, ".vl.json");
+
+        // Act
+        var found = workspace.Library.TryGetPicture(source, FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert: a drawing with the labels of the file
+        Assert.True(found, problem?.Message);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
+        Assert.Contains("Alpha", DrawnText(picture), StringComparison.Ordinal);
+        Assert.Contains("Gamma", DrawnText(picture), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the data file of a chart outside the roots is refused with a message that names the confinement (not
+    ///     "no base directory") under a scope that confines file access and with no scope, and is loaded and drawn under a
+    ///     trusted scope (follow), for an absolute path and for a path through <c>..</c>.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>none</c>, <c>contained</c>, or <c>trusted</c>.</param>
+    /// <param name="way">The way that the file is named: <c>absolute</c> or <c>parent</c>.</param>
+    [Theory]
+    [InlineData("none", "absolute")]
+    [InlineData("contained", "absolute")]
+    [InlineData("contained", "parent")]
+    [InlineData("trusted", "absolute")]
+    [InlineData("trusted", "parent")]
+    public void ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted(string scope, string way)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, $"\"url\":\"{sentinel.Reference(way, "data.json")}\"");
+
+        // Act
+        var found = workspace.Library.TryGetPicture(Inline(text, ".vl.json"), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
+
+        // Assert
+        if (scope == "trusted")
+        {
+            Assert.True(found, problem?.Message);
+            Assert.NotNull(picture.Drawing);
+            Assert.Contains(OutsideSentinel.Marker, DrawnText(picture), StringComparison.Ordinal);
+            return;
+        }
+
+        Assert.False(found);
+        Assert.NotNull(problem);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, problem.Code);
+        Assert.Contains("confine", problem.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("base directory", problem.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(OutsideSentinel.Marker, problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a chart whose data file is refused is no picture but a Warning PM0026 that names the confinement, and
+    ///     that the strict layout stage makes it an error (so a strict build fails on a chart that cannot be drawn), while a
+    ///     chart with its data file inside the roots is drawn with no diagnostic.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError()
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var workspace = new FigureWorkspace(WorkspaceScope.Contained);
+        var markdown = "# Title\n\n```vega-lite\n" + string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, $"\"url\":\"{sentinel.Reference("absolute", "data.json")}\"") + "\n```\n";
+
+        // Act
+        var layout = workspace.Layout(markdown);
+        var strict = PrintMarkCompiler.ApplyStrictToLayout(layout.Diagnostics, true);
+
+        // Assert
+        var warning = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("confine", warning.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strict, d => d.Code == DiagnosticCodes.DiagramRenderFailed).Severity);
     }
 }

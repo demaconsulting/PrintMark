@@ -416,14 +416,14 @@ sections:
                 title: >-
                   The BlockLayouter shall place a picture that the image library gives as pixels because it cannot be a
                   vector drawing in the same place and at the same size as a drawing, report it once with its source and
-                  line as information (PM0038) that names the reason, and report nothing for a picture that is a vector
+                  line as a warning (PM0038) that names the reason, and report nothing for a picture that is a vector
                   drawing.
                 justification: |
-                  A picture that is drawn as pixels is complete, so the note is information and not a warning that would
-                  fail a strict build; it tells the author why the picture is not a vector drawing, and a picture that
-                  is a vector drawing needs no note.
+                  A picture that is drawn as pixels is complete, but a vector drawing was lost, so the note is a
+                  warning, which a strict build makes an error; it tells the author why the picture is not a vector
+                  drawing, and a picture that is a vector drawing needs no note.
                 tests:
-                  - BlockLayouter_Layout_Figure_PixelFallbackReportedAsInfoOnce
+                  - BlockLayouter_Layout_Figure_PixelFallbackReportedAsWarningOnce
                   - BlockLayouter_Layout_Figure_VectorDrawingPlacedWithoutNote
               - id: PrintMark-BlockLayouter-SignatoryBlocks
                 title: >-

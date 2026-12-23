@@ -308,12 +308,27 @@ that would be inside the root is not written when the log file is refused. No li
 every machine. This scenario is tested by
 `PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite`.
 
-**PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot**: A document with a Mermaid diagram is compiled with
-no file access option and with `--file-access within --allow-root <folder>`. The default run exits with code 0 with no
-`PM0038` note, and its PDF file has no image object and holds the labels of the diagram as text. The confined run exits
-with code 0, reports one `Info:` line with `PM0038` that names the source, the line, and that the scope confines file
-access, and its PDF file holds the diagram as an image. This scenario is tested by
-`PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot`.
+**PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode**: A document with a Mermaid fence and a Mermaid file is
+compiled with `--strict` and no file access option, with `--file-access within`, with `--allow-root .`, and with
+`--file-access block` (four cases of one parameterized scenario). Every run exits with code 0 with no `PM0038`, and its
+PDF file has no image object and holds the labels of both diagrams as text. This scenario is tested by
+`PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode`.
+
+**PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails**: A document with a Vega-Lite chart file
+and its CSV beside it is compiled with `--strict` with no file access option and with `--allow-root docs`: both exit
+with code 0 and the PDF file holds the labels of the CSV as text. A second chart names `../other/data.csv`: by default
+(and with `--strict`) it is drawn from the file; under `--allow-root docs` it exits with code 0 with a `Warning:` line
+with `PM0026` that names the confinement and not a missing base directory, and with `--strict` the same line is an
+`Error:`, the exit code is 1, and no PDF file is written. This scenario is tested by
+`PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails`.
+
+**PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict**: A document with a Vega-Lite fence and a
+`.vl.json` file, both with inline data, is compiled with `--strict` under `--file-access within`, `--allow-root .`, and
+`--file-access block`: each run exits with code 0 with no `PM0038`, and the PDF file has no image object and holds the
+title of the chart as text. A document with an SVG that has a gradient (a vector drawing that is lost to pixels) builds
+with a `Warning:` line with `PM0038` that names the gradient and exit code 0, and with `--strict` the same line is an
+`Error:`, the exit code is 1, and no PDF file is written. This scenario is tested by
+`PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict`.
 
 **PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode**: The tool runs with the test
 assembly as a managed startup hook, which makes the standard output fail with an exception that is not an expected
@@ -444,11 +459,13 @@ with code 0, the output is named from the metadata with the version of the comma
 sorted order, and the two files are identical byte for byte. This scenario is tested by
 `PrintMarkTool_NativeProject_GlobAndMeta_CompilesInOrderReproducibly`.
 
-**PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails**: A Pandoc defaults file whose paths are
-relative to the working folder is compiled; the tool exits with code 0, names the ignored keys as a warning and a note,
-and writes a PDF file with the title and numbered sections. With `--strict` the same input exits with code 1, names the
-project in the error, and writes no file. This scenario is tested by
-`PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails`.
+**PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails**: A Pandoc defaults file whose
+paths are relative to the working folder, with a `template`, a `toc-depth`, and `filters` (the definition of the issue),
+is compiled; the tool exits with code 0, names the ignored keys (`template` and `filters`) as `Info:` notes and no
+warning, and writes a PDF file with the title and numbered sections. With `--strict` the same input also exits with code
+0 and writes the file. A defaults file with the same template and a key that no Pandoc schema has exits with code 1 with
+`--strict`, names the project in the error, and writes no file. This scenario is tested by
+`PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails`.
 
 **PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails**: Two plain Markdown files, with no project and
 no theme, hold a link to a heading that does not exist, a link to a missing heading of the other file, and a link to a

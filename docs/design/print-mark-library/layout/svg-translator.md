@@ -84,16 +84,18 @@ from the natural drawing, and the renderer wrote one image object inside the fig
   fails under trimming, and is a review and security risk.
 - **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case; the interim
   route plus an upstream request is cheaper than a second change later.
-- **B4**: Use the scratch folder in every compile, whatever the scope. Rejected: Silently breaks the documented promises
-  that a compile with no file scope touches no file and that a scope that confines file access confines the library.
+- **B4**: Use the scratch folder in every compile, whatever the scope. Chosen (this reverses the first decision, which
+  guarded the scratch folder behind a trusted scope and drew a diagram as pixels in a confined compile): the folder is
+  created and read by the tool itself, never by document content, so the promises of a scope (no file for no scope, and
+  the roots and links of a contained scope) are about the content of the document and stay true; a confined build gets
+  vector diagrams instead of blurry, unsearchable pixels. CanvasNet itself stays confined to the folder.
 
-The consequence of B1 is the *trusted-scope guard*: the scratch folder is a file access that the library makes for
-itself, so it is used only when the file scope of the compile does not confine file access (`Scope.IsContained` is
-false, the default of the command-line tool). With no scope, or with a contained scope, a diagram is drawn as pixels
-exactly as before and reported by the information `PM0038`; an SVG *file* does not need the scratch folder at all,
-because its bytes are read through the scope and translated in memory, so it is a vector drawing with any scope. If the
-scratch folder cannot be created or written, the diagram falls back to pixels with the same information and is never an
-error.
+The consequence of B1 and B4 is that the scratch folder is the tool's own, always open: PrintMark always has access to
+the folder it creates, whatever the file scope of the compile (none, contained, or trusted), and the scope is neither
+consulted nor widened. An SVG *file* does not need the scratch folder at all, because its bytes are read through the
+scope and translated in memory, so it is a vector drawing with any scope. If the
+scratch folder cannot be created or written, the diagram falls back to pixels with the warning `PM0038` (an error in a
+strict project), and it is never an error of its own.
 
 ##### Text strategy
 
@@ -129,7 +131,7 @@ and bevel joins, and these two differ from the miter), a declaration of a `style
 other than a trailing `!important`, a font weight outside 1 through 1000, a marker used in a way that cannot be drawn
 exactly, a character that no font face can show, a dash list of more than 128 entries, numbers that are out of range
 (see *Error Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and
-is reported by `PM0038`.
+is reported by the warning `PM0038`.
 
 ##### The cascade that is read
 

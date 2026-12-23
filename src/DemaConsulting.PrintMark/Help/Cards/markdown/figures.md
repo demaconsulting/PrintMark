@@ -56,14 +56,19 @@ readable as code when the diagram cannot be drawn. A raster file may have at mos
 Diagrams and SVG pictures are written into the PDF file as vector graphics: paths and real text, so they stay sharp at
 any zoom and print resolution and their labels can be selected and searched. They sit inside the figure with its alt
 text, at the same size and place as pixels would take. A picture is a vector drawing only when all of it can be drawn
-exactly, else the whole picture is drawn as pixels and `PM0038` (information) says why. What falls back: gradients,
+exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. What falls
+back: gradients,
 patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets, `use`,
 the SVG 2 line joins `miter-clip` and `arcs`, text with a character that no bundled font has (for example Japanese),
 and a picture of more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
 
-A diagram needs a private temporary folder to be written as vectors, which the library makes only when the
-file scope of the host does not confine file access; with no scope, or a scope that confines files, a diagram
-is drawn as pixels and `PM0038` says so, see [[files]]. An SVG file is a vector drawing with any scope. The
+A diagram is exported through a private temporary folder of the library that is open under every file scope, so it is
+written as vectors with no scope, a scope that confines files, or a trusted one; only a folder that cannot be made gives
+pixels, and `PM0038` says so, see [[files]]. An SVG file is a vector drawing with any scope. The data file of a
+Vega-Lite chart (`"data": {"url": "data.csv"}`) is looked for next to the chart (next to the Markdown file for a
+fence) and is loaded where the file scope allows it: anywhere with `follow`, inside the allowed roots with a scope that
+confines file access (`within`); a file that the scope refuses is reported as `PM0026` with a message that names the
+confinement. The
 `dpi` and `max-pixel-width` of the figure style, and the limit of {{maxVectorPixels}} pixels, apply only to
 pictures drawn as pixels, see [[theme/figures]].
 
@@ -79,7 +84,8 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 - `PM0024` (warning; error in strict mode): the file is not found or cannot be read, and a line such as
   `[Image: alt text]` takes its place. Fix the path or `resource-path`.
 - `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.
-- `PM0026` (warning): a diagram has an error, and its source is shown as code. Notes of a diagram renderer are
-  information.
-- `PM0038` (information): a diagram or SVG picture is drawn as pixels, not as vectors; the message names the reason and
-  the picture is complete. It never fails a strict build.
+- `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
+  an error, or the data file of a chart is missing or refused by the file scope (the message names the confinement).
+  Notes of a diagram renderer are information.
+- `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
+  names the reason and the picture is complete, but a vector drawing was lost.

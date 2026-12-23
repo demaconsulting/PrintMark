@@ -56,7 +56,8 @@ A picture is text that the author of the document controls, and may name any fil
 diagram includes. The unit reads every file through the file scope of the caller, so the roots and the link policy that
 the caller chose govern all of them; a file that a picture names would be read by CanvasNet outside the scope. The unit
 therefore gives CanvasNet the bytes of a picture and never a file of the caller, and no folder to look in, and states
-the policy under which CanvasNet may load the files that a picture names:
+the policy under which CanvasNet may load the files that a picture names (the data file of a chart is the one file that
+it may name, through the file scope, see below):
 
 - **Pixels and the natural size** (`Render`): every render runs with `PictureOptions`, whose `FileAccess` is
   `PictureFileAccess`, a policy that denies every file (a policy made from a function, named `no-linked-files`), and
@@ -64,18 +65,30 @@ the policy under which CanvasNet may load the files that a picture names:
   folder, so with no folder it loads nothing (the image is left out with a note, and a chart or a diagram that needs a
   file fails). The policy makes that a promise of the library instead of a behavior of one version of the package: the
   default policy of CanvasNet allows every local file, so a version that began to look somewhere by default (the folder
-  of the process, for example) would read a file that the scope may not allow. The policy is the same whatever the
-  scope is (none, one that confines file access, or a trusted one): what a picture names is not loaded at all, also when
-  the file is inside the roots, because a derivation from the roots (`UnderRoots`) would allow the files of the roots
-  and the scope is not the source of the folder that CanvasNet would resolve against. A feature that wants the linked
-  files of a picture must read them through the scope and hand them to CanvasNet.
+  of the process, for example) would read a file that the scope may not allow. The policy is the same whatever the scope
+  is (none, one that confines file access, or a trusted one): what a picture names is not loaded at all, also when the
+  file is inside the roots, because a derivation from the roots (`UnderRoots`) would allow the files of the roots and
+  the scope is not the source of the folder that CanvasNet would resolve against. A feature that wants the linked files
+  of a picture must read them through the scope and hand them to CanvasNet. The exception is a Vega-Lite chart: its
+  render (`AccessFor`) runs under the policy of the file scope (`CanvasNetSvgExport.ContentPolicy`, which asks
+  `Scope.Check` for each file and names the confinement in a refusal, and with no scope refuses every file), over the
+  bytes of the chart whose relative data addresses were given their folder (`ChartDataPaths`).
 - **Export of a diagram** (`CanvasNetSvgExport`): the operation reads the source from the private scratch folder and
-  runs with a policy under that folder alone (`FileAccessPolicy.UnderRoots(scratch)`, given both to the probe of the
-  source and to the operation), so the data file or the included file that a diagram names is read only when it is in
-  the scratch folder, which holds nothing but the source and the output: any other file (an absolute path, a `file:`
-  reference, a path through `..`) is refused with the error code `file-access-denied`, and the route then falls back to
-  the pixels, which load nothing either. An SVG source is not exported at all; it is translated from its own text, and
-  the translator reads no file and draws no `image` or `use` element (it falls back to pixels, with the reason).
+  runs with a policy (`CanvasNetSvgExport.ExportPolicy`, given both to the probe of the source and to the operation).
+  For a Mermaid or PlantUML diagram the policy is under the scratch folder alone
+  (`FileAccessPolicy.UnderRoots(scratch)`), so any other file (an include by an absolute path, a `file:` reference, a
+  path through `..`) is refused with the error code `file-access-denied`, and the diagram is reported as `PM0026`. For a
+  Vega-Lite chart the policy is a delegate (`FileAccessPolicy.FromDelegate`, because `Combine` is an intersection and
+  cannot add the scratch folder): a file under the scratch folder is allowed, and any other file is put to the file
+  scope of the compile (`Scope.Check(path, ScopeAccess.Read)`), so the roots and the link mode apply to the data file
+  exactly as to an image, and the scope itself is never widened. A refusal carries a reason that names the confinement.
+  The data file of a chart is found because `ChartDataPaths` rewrites each relative `data.url` of the chart (the `data`
+  objects, not the inline values) to the full path under the folder of the chart (the folder where the file was found,
+  or the Markdown file for a fence) before the chart is written to the scratch folder; remote and rooted addresses are
+  left as written, and a source that is not JSON is left for the renderer to report. The same rewritten chart and the
+  same file scope policy are used on the pixel route, so a chart that falls back to pixels loads its data file as well.
+  An SVG source is not exported at all; it is translated from its own text, and the translator reads no file and draws
+  no `image` or `use` element (it falls back to pixels, with the reason).
 
 Alternatives that were considered for the pixel route: (a) the policy of the roots of the scope (`UnderRoots`) with a
 folder: rejected, because it would make linked files loadable that the library has never loaded, and the result would
@@ -123,7 +136,7 @@ pixels would have and the errors are the ones that the pixel route reports:
   out, so they are dropped when the picture is a drawing, whose text honors them, and kept when it falls back.
 - **A diagram** is exported to SVG through the exporter (see *CanvasNetSvgExport*), which gives the SVG text, its
   natural size, and the notes of the renderer (these stay: they come from the renderer of the picture that is drawn), a
-  problem with the source, or the reason that nothing was exported (no scope, a contained scope, a failing scratch
+  problem with the source, or the reason that nothing was exported (a failing scratch
   folder, a document of more than one page). The SVG is then translated.
 - When the translator gives a reason (a gradient, a pattern, a character that no font face has, too many operations,
   and so on) there is no drawing and the reason is the fallback reason. MathML is not exported at all, has no reason,
@@ -135,14 +148,14 @@ The one place that knows how to get SVG text out of CanvasNet. The public operat
 path and writes a path, so the method creates a private scratch folder (`ScratchDirectory`, a FileScope facility, with a
 random name), writes the source to it under the logical name `picture` and the extension of the kind, confines CanvasNet
 to that folder with a file access policy under the folder, runs the operation to an output file in the folder, reads
-the SVG back through the scope of the scratch folder, and deletes the folder in all cases (`finally`). It returns:
+the SVG back through the scope of the scratch folder, and deletes the folder in all cases (`finally`). The scratch
+folder is part of the tool, not content of the document, so the method works under every scope of the compile (none,
+contained, or trusted); `scope` is neither consulted nor widened. It returns:
 
-- **Unavailable** with a reason when the scope is null ("the library has no file scope ...") or does not allow it (the
-  scope confines file access, `Scope.IsContained`); the *trusted-scope guard* that keeps the promises that a compile
-  with no scope touches no file and that a contained scope confines the library (the decision and its alternatives are
-  in *SvgTranslator Design*). Also when the export has more than one page, or when the route fails for a reason that is
+- **Unavailable** with a reason when the export has more than one page, or when the route fails for a reason that is
   not a mistake in the diagram (an input or output, access, path, or argument exception, or a viewer failure that is not
-  a source error); the picture is then drawn as pixels, which decide whether the diagram is fine.
+  a source error, such as a scratch folder that cannot be made); the picture is then drawn as pixels, which decide
+  whether the diagram is fine.
 - **SourceError** with a problem (`PM0026`) when CanvasNet refuses the source with an error code that ends in `-error`
   (a syntax error of the diagram), worded by the same rule as the pixel route, with the scratch folder and its random
   name replaced by the logical name, so the message is the same on both routes and on every run.
@@ -193,9 +206,9 @@ fallback.
 
 A picture that cannot be a vector drawing is not an error. The reason (the translator's reason, or that the export was
 not available) travels in `FallbackReason` with a picture that is drawn as pixels, and the block layouter reports it as
-the information `PM0038`. A source that CanvasNet refuses is an error on both routes (a diagram with a mistake is a
-problem with a location, an SVG that CanvasNet rejects is not decodable), because the pixel route would fail the same
-way, and no pixel attempt follows a source error of the export.
+the warning `PM0038` (an error in a strict project). A source that CanvasNet refuses is an error on both routes (a
+diagram with a mistake is a problem with a location, an SVG that CanvasNet rejects is not decodable), because the pixel
+route would fail the same way, and no pixel attempt follows a source error of the export.
 
 #### Dependencies
 

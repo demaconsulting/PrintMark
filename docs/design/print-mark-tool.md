@@ -36,9 +36,9 @@ with its `ScratchDirectory`, and `Context` also decides with it whether two file
 output, log, or results file replaces an input. The tool has no file access of its own: the banned-API list of FileScope
 makes the build fail when a unit uses a `System.IO` file API that bypasses the scope. The one file access that is not
 a path of the user is made inside the library, not by the tool: the private scratch folder of a diagram exported to
-vector graphics, which the library creates only when the scope that the tool made does not confine file access (the
-default `--file-access follow`; see *PrintMarkLibrary System Design*, *Dependencies*, and the *Compiler* unit design),
-so with `within`, `block`, or `--allow-root` the tool compiles with no such folder and diagrams are drawn as pixels.
+vector graphics, which the library creates under every scope that the tool made (`--file-access follow`, `within`,
+`block`, or `--allow-root`; it is part of the tool, not content of the document; see *PrintMarkLibrary System Design*,
+*Dependencies*, and the *Compiler* unit design), so diagrams are vector graphics in a confined run as well.
 
 The tool contains no PDF, Markdown, project, or layout code of its own. Everything that the document looks like and
 everything that a project says is decided by PrintMarkLibrary; the tool only turns command-line arguments into library

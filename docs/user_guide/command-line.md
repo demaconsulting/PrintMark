@@ -128,9 +128,13 @@ file and exits with code 1:
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.
 - A character that no font has (`PM0035`), which is replaced by a question mark.
-- The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), the Pandoc `template` key
-  (`PM0014`), a file pattern that matches no file (`PM0012`), a `--meta` list index that cannot be applied (`PM0037`),
-  and the other loader warnings.
+- A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
+  data file the file access mode refuses.
+- A diagram or an SVG picture that is drawn as pixels instead of vector graphics (`PM0038`), because a vector drawing
+  was lost.
+- The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), a file pattern that matches no
+  file (`PM0012`), a `--meta` list index that cannot be applied (`PM0037`),
+  and the other loader warnings. The Pandoc keys that only steer Pandoc (`PM0014`) are notes and never fail a build.
 - A finding of the PDF/A checker (`PM0034`).
 
 A field that has no value (`PM0015`) in the output file name of a project is an error. A field that has no value in a
@@ -164,8 +168,8 @@ nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, R
 | `--results <file>` | Writes the self-test results as `.trx` (TRX) or `.xml` (JUnit); `--result` also works |
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
-`--file-access` and `--allow-root` are described in *Paths and File Access*; they also decide whether diagrams are drawn
-as vector graphics (with `follow`) or as pixels (with `within`, `block`, or `--allow-root`). The order of the actions is
+`--file-access` and `--allow-root` are described in *Paths and File Access*; they do not change how diagrams are drawn
+(vector graphics in every mode). The order of the actions is
 fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the
 tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 

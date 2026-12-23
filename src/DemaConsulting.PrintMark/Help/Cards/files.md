@@ -74,16 +74,21 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
 
 A diagram (Mermaid, PlantUML, or Vega-Lite) is written into the PDF file as vector graphics with real text. To do that,
 the library creates a private temporary folder, lets the diagram renderer work only inside it, and deletes it at once;
-the diagram renderer can read no other file. The library does this only when the scope does not confine file access
-(`Scope.Trusted`, which follows links). With no scope, or a scope that enforces roots (the `within` and `block` modes),
-no folder is made: the diagram is drawn as pixels, with the information `PM0038` that says why. An SVG file needs no
-folder, because it is read through the scope, so it is a vector drawing with any scope.
+the diagram renderer can read no other file. The folder is part of the tool, not content of the document, so the library
+always has access to it, whatever the scope: with no scope, a scope that enforces roots (the `within` and `block`
+modes), or `Scope.Trusted`, a diagram is a vector drawing. The scope is not consulted and not widened. Only a folder
+that cannot be made or written gives pixels, with the warning `PM0038` (an error in a strict project) that says why.
+An SVG file needs no folder, because it is read through the scope, so it is a vector drawing with any scope.
 
-A picture never makes the library read another file. An SVG that links to an image or uses another file, the data file
-of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, whatever the scope (none, one that
-confines file access, or `Scope.Trusted`), also when the file is inside an allowed root; a diagram that needs such a
-file is reported as `PM0026`. Put everything that a picture shows into the picture itself. A loaded project can be
-compiled by several threads at once, because every compilation keeps its own pictures.
+A picture never makes the library read another file of its own choice. An SVG that links to an image or uses another
+file and the file that a PlantUML diagram includes are not loaded, whatever the scope (none, one that confines file
+access, or `Scope.Trusted`), also when the file is inside an allowed root; a diagram that needs such a file is reported
+as `PM0026`. The one exception is the data file of a Vega-Lite chart (`"data": {"url": "data.csv"}`): a relative
+address starts at the folder of the chart (the Markdown file for a fence), and the file is loaded only where the scope
+allows it, anywhere with a trusted scope and inside the roots with a scope that confines file access; a file that the
+scope refuses is `PM0026` with a message that names the confinement, an error in a strict project. Put everything else
+that a picture shows into the picture itself. A loaded project can be compiled by several threads at once, because every
+compilation keeps its own pictures.
 
 ## Writing
 
