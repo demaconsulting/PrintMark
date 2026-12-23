@@ -96,6 +96,10 @@ failure.
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-PdfRenderer-Fonts`): a paragraph whose text has symbols that other faces
   draw is shown as stretches, one embedded font for each distinct face that a stretch uses, each a subset, with the text
   extractable as written.
+- `PdfRenderer_Render_FigureVector_Text_EmojiJoinerAndSymbols_OneSubsetPerFaceWithTheDrawnGlyphs`
+  (`PrintMark-PdfRenderer-Fonts`): the label of a drawing with an emoji, a joined emoji sequence, a check mark, and a
+  warning sign is text in the Figure, each face is embedded once with the glyphs drawn with it (the joiner is an empty
+  glyph, never a box), and the file is accessible.
 - `PdfRenderer_Render_PageGeometryAndLabels_AreWrittenFromTheLayout`: a page with its own landscape size has that size
   and the others the size of the layout, and two label ranges (roman, then arabic with the prefix `A-` starting at 5)
   read back as i, ii, and A-5.

@@ -145,6 +145,11 @@ hidden root is drawn, and a style sheet in a root that is not displayed is a rea
   letters gives a drawing (not a fallback to pixels), the text keeps the symbols as written, its width is the sum of the
   widths of the stretches of the faces that have the glyphs, and the stretches that the painter draws use a face of the
   fallback chain for the symbols.
+- `SvgTranslator_Text_EmojiAndJoinerSequences_AreTextOfTheFallbackFaces`: an emoji (a surrogate pair), an emoji
+  sequence with a zero-width joiner, and a check mark give a drawing; every character of every stretch is in the face
+  of its stretch, and the width is the sum of the stretches.
+- `SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance`: a theme family that has the name of an alias
+  is the face of the run, and its missing space is a stretch of a chain face that the width includes.
 - `SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt`: a character that no face can show
   gives no drawing and a reason with its code point.
 

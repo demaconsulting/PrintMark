@@ -123,9 +123,10 @@ percentage or an `em`.
 
 ## Fonts
 
-PrintMark bundles these families, each in regular, bold, italic, and bold italic: `Liberation Sans`, `Liberation Serif`,
-and `Liberation Mono`, and `Noto Sans`, `Noto Sans Math`, `Noto Sans Symbols`, `Noto Sans Symbols 2`, and `Noto Emoji`
-(monochrome). A style chooses a family with `font`. The `fonts` key adds families of your own:
+The built-in families come from the Fonts packages, each in regular, bold, italic, and bold italic: `Liberation Sans`,
+`Liberation Serif`, and `Liberation Mono`, and `Noto Sans`, `Noto Sans Math`, `Noto Sans Symbols`,
+`Noto Sans Symbols 2`, and `Noto Emoji` (monochrome). A style chooses a family with `font`. The `fonts` key adds
+families of your own:
 
 ```yaml
 fonts:

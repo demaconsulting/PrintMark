@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Theming;
 
@@ -615,6 +616,59 @@ public class SvgTranslatorTests
         // Assert
         Assert.Equal(100 - (width / 2), Assert.IsType<VectorText>(drawing.Ops[0]).E, 6);
         Assert.Equal(100 - width, Assert.IsType<VectorText>(drawing.Ops[1]).E, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the text of a picture in a theme font is drawn with the theme font when the family list names it
+    ///     (the theme font wins over a bundled family and an alias), and that a theme font without a space glyph keeps the
+    ///     advance of its spaces, so the anchor moves the run by the measured width with the spaces.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance()
+    {
+        // Arrange: a theme family "Arial" (an alias of a bundled family) whose font has no space glyph
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestNoSpace-Regular.otf"), Path.Join(scratch.Path, "nospace.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("Arial", "nospace.otf", null, null, null)], scope, []);
+        var library = new FontLibrary(kerning: false, custom);
+        var svg = Svg("<text x=\"100\" y=\"20\" font-family=\"Arial, sans-serif\" font-size=\"10\" text-anchor=\"end\">ab cd</text>");
+
+        // Act
+        var translated = SvgTranslator.TryTranslate(svg, 200, 100, library, SvgTranslator.DefaultMaxOperations, out var drawing, out var reason);
+
+        // Assert: the theme face is the face of the run, the space is a stretch of its own in a chain face, and the width has it
+        Assert.True(translated, reason);
+        var text = OnlyText(drawing!);
+        Assert.Equal("Arial", text.Face.Source!.Family);
+        var stretches = text.Face.Runs(text.Text);
+        Assert.Equal(["ab", " ", "cd"], stretches.Select(stretch => stretch.Text));
+        Assert.NotSame(text.Face, stretches[1].Face);
+        Assert.Equal(100 - stretches.Sum(stretch => stretch.Face.MeasureUnkerned(stretch.Text, 10)), text.E, 6);
+    }
+
+    /// <summary>
+    ///     Proves that an emoji (a surrogate pair), an emoji sequence with a zero-width joiner, and a check mark in the
+    ///     text of a picture stay text: the picture is drawn as a vector, each stretch has a face that has all its
+    ///     characters, a joiner that no face maps is not drawn, and the measured width is the sum of the stretches.
+    /// </summary>
+    [Fact]
+    public void SvgTranslator_Text_EmojiAndJoinerSequences_AreTextOfTheFallbackFaces()
+    {
+        // Arrange: a party popper, a man and a woman joined by a zero-width joiner, and a check mark
+        const string label = "Go \U0001F389 \U0001F468\u200D\U0001F469 \u2713";
+        var svg = Svg($"<text x=\"150\" y=\"20\" font-size=\"10\" text-anchor=\"end\">{label}</text>");
+
+        // Act
+        var text = OnlyText(Translate(svg));
+        var stretches = text.Face.Runs(text.Text);
+
+        // Assert: several faces, every character of every stretch drawable by its face, no joiner left that nothing maps
+        Assert.True(stretches.Select(stretch => stretch.Face).Distinct().Count() >= 3);
+        Assert.All(stretches, stretch => Assert.All(stretch.Text.EnumerateRunes(), rune => Assert.True(stretch.Face.CanShow(rune.Value), $"U+{rune.Value:X4} in {stretch.Face.Family}")));
+        Assert.Contains(stretches, stretch => stretch.Text.Contains("\U0001F389", StringComparison.Ordinal));
+        Assert.Contains(stretches, stretch => stretch.Text.Contains("\U0001F468", StringComparison.Ordinal) && stretch.Text.Contains("\U0001F469", StringComparison.Ordinal));
+        Assert.Equal(150 - stretches.Sum(stretch => stretch.Face.MeasureUnkerned(stretch.Text, 10)), text.E, 6);
     }
 
     /// <summary>

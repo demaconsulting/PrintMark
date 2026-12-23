@@ -274,8 +274,43 @@ tests:
               count: 1
             - pattern: "README.md"
               count: 1
+            # The license notices and provenance documents of every font package, each in the folder of its package: the
+            # Liberation fonts are OFL-1.1-RFN (Reserved Font Name Liberation), the Noto fonts OFL-1.1-no-RFN
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Liberation/liberation-fonts-2.1.5/LICENSE"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+                - contains: "Reserved Font Name"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Liberation/liberation-fonts-2.1.5/AUTHORS"
+              count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.Liberation/PROVENANCE.md"
+              count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoSans/OFL.txt"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoSans/PROVENANCE.md"
+              count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoMath/OFL.txt"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoMath/PROVENANCE.md"
+              count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoSymbols/OFL.txt"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoSymbols/PROVENANCE.md"
+              count: 1
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoEmoji/OFL.txt"
+              count: 1
+              text:
+                - contains: "SIL OPEN FONT LICENSE"
+            - pattern: "licenses/thirdparty/DemaConsulting.Fonts.NotoEmoji/PROVENANCE.md"
+              count: 1
             - pattern: "licenses/thirdparty/**"
-              min: 1
+              count: 11
 
   # --- BUILD NOTES ---
   # BuildMark writes the build report and VersionMark the tool versions report; PrintMark compiles both into the

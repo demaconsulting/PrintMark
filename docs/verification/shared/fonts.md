@@ -45,10 +45,13 @@ Noto Sans Symbols with Noto Sans Symbols 2, and Noto Emoji; every face is a real
 `Fonts_DataPackages_EachCollection_ExposesItsFaces`.
 
 **License Text and Provenance** (`PrintMark-Shared-Fonts-LicenseProvenance`): every collection returns the SIL Open Font
-License text and a non-empty provenance document, and every face reports an embeddable license that carries an OFL
-identifier. Tested by `Fonts_DataPackages_EachCollection_CarriesLicenseTextProvenanceAndEmbeddableFaces`. The packed
-files (`licenses/thirdparty/`) are checked by the package assertions of the build (`.fileassert.yaml`), not by a test of
-the files in the repository.
+License text and a non-empty provenance document, and every face reports an embeddable license with the exact SPDX
+expression of its package: `OFL-1.1-RFN` for every Liberation face and `OFL-1.1-no-RFN` for every Noto face. Tested by
+`Fonts_DataPackages_EachCollection_CarriesLicenseTextProvenanceAndEmbeddableFaces`. The packed files are checked by the
+package assertions of the build (`.fileassert.yaml`): the tool package must hold, for each of the five data packages,
+the provenance document and the license text (`LICENSE` and `AUTHORS` for Liberation, `OFL.txt` for each Noto package)
+in the folder of the package under `licenses/thirdparty/`, with the license wording, and nothing else there; the library
+package must name the five data packages as dependencies.
 
 **Face Styles** (`PrintMark-Shared-Fonts-FaceStyles`): weight 700 for the bold faces and 400 for the others, and only
 the Mono family is fixed-pitch. Tested by `Fonts_Liberation_EachFace_ReportsWeightSlantAndPitchOfItsStyle`.

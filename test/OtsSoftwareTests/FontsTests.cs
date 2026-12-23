@@ -151,11 +151,13 @@ public class FontsTests
             Assert.Contains("SIL OPEN FONT LICENSE", collection.LicenseText, StringComparison.OrdinalIgnoreCase);
             Assert.False(string.IsNullOrWhiteSpace(collection.Provenance), $"{collection.Name} provenance");
 
-            // Assert: the license of every face allows embedding
+            // Assert: the license of every face allows embedding, and is the exact variant of the package: the Liberation
+            // fonts have a Reserved Font Name (OFL-1.1-RFN), the Noto fonts have none (OFL-1.1-no-RFN)
+            var expected = collection.Name.Contains("Liberation", StringComparison.OrdinalIgnoreCase) ? "OFL-1.1-RFN" : "OFL-1.1-no-RFN";
             foreach (var face in collection.Faces)
             {
                 Assert.True(face.IsEmbeddable, $"{face.Family} {face.SubfamilyName}");
-                Assert.StartsWith("OFL-1.1", face.License, StringComparison.Ordinal);
+                Assert.Equal(expected, face.License);
             }
         }
     }

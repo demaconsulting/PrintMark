@@ -30,8 +30,10 @@ sections:
 
           - id: PrintMark-Shared-Fonts-LicenseProvenance
             title: >-
-              Each Fonts data package shall carry the text of the license of its fonts (the SIL Open Font License) and a
-              provenance document with the fonts, and every face shall report that its license permits embedding.
+              Each Fonts data package shall carry the text of the license of its fonts (the SIL Open Font License 1.1:
+              the variant with a Reserved Font Name, OFL-1.1-RFN, for the Liberation fonts and the variant without one,
+              OFL-1.1-no-RFN, for the Noto fonts) and a provenance document with the fonts, and every face shall report
+              that its license permits embedding.
             justification: |
               The SIL Open Font License allows embedding and redistributing the fonts, and subsets of them in a PDF
               file, provided that the license text and the copyright notice accompany the fonts. The packages carry the

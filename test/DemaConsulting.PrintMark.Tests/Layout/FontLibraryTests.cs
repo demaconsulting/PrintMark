@@ -769,6 +769,43 @@ public class FontLibraryTests
     }
 
     /// <summary>
+    ///     Proves that text in a theme font that has no space glyph keeps the advance of its spaces: the space is drawn
+    ///     with the first face of the fallback chain that has it, so the stretches measure, break, and draw the text with
+    ///     its spaces, and no space is dropped.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Runs_ThemeFontWithoutSpace_DrawsTheSpaceWithAChainFace()
+    {
+        // Arrange: a theme font with the printable ASCII letters but no space and no no-break space
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestNoSpace-Regular.otf"), Path.Join(scratch.Path, "nospace.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("NoSpace", "nospace.otf", null, null, null)], scope, []);
+        var face = new FontLibrary(kerning: false, custom).Resolve("NoSpace", false, false);
+        var style = new RunStyle(face, 11, new Rgb(0, 0, 0), false, false, null, null);
+
+        // Act
+        var runs = face.Runs("ab cd");
+        var shown = face.MakeShowable("ab cd\u00A0ef", null);
+        var lines = LineBreaker.Break([new TextItem("ab cd ef gh", style)], face.Measure("ab cd", 11) + 0.5, false);
+
+        // Assert: the font lacks the space, and the stretches keep it: letters in the theme font, the space in a chain face
+        Assert.False(face.CanShow(' '));
+        Assert.Equal(["ab", " ", "cd"], runs.Select(run => run.Text));
+        Assert.Same(face, runs[0].Face);
+        Assert.NotSame(face, runs[1].Face);
+        Assert.True(runs[1].Face.CanShow(' '));
+        Assert.Same(face, runs[2].Face);
+        Assert.Equal(face.Measure("ab", 11) + runs[1].Face.Measure(" ", 11) + face.Measure("cd", 11), face.Measure("ab cd", 11), 6);
+        Assert.True(face.Measure("ab cd", 11) > face.Measure("abcd", 11));
+
+        // Assert: nothing is replaced, a no-break space is drawn with the chain face too, and the breaker measures the spaces
+        Assert.Equal("ab cd\u00A0ef", shown);
+        Assert.Equal(["ab cd", "ef gh"], lines.Select(line => line.Text));
+        Assert.Equal(face.Measure("ab cd", 11), lines[0].Width, 6);
+    }
+
+    /// <summary>
     ///     Proves that a custom theme font given as an additional face wins over the bundled family of the same name, that
     ///     the style slots of the theme (not the file) decide which face is bold or italic, and that the standard
     ///     fallback chain fills the gaps of the theme font: the symbols the font lacks are drawn by faces of the chain

@@ -282,8 +282,9 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
-PrintMark gets its fonts from the DemaConsulting.Fonts packages: the [Liberation Fonts][link-liberation] and the
-[Noto fonts][link-noto], which are licensed under the SIL Open Font License, Version 1.1. Their license texts travel in
+PrintMark gets its fonts from the DemaConsulting.Fonts packages: the [Liberation Fonts][link-liberation] (SIL Open Font
+License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the [Noto fonts][link-noto] (SIL Open Font License 1.1 without
+one, `OFL-1.1-no-RFN`). Their license texts travel in
 those packages and in the `printmark` tool package under `licenses/thirdparty/`, and the PDF files embed only subsets
 of the fonts.
 

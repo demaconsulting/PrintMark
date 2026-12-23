@@ -168,9 +168,10 @@ internal sealed class FontFace
     /// </summary>
     /// <remarks>
     ///     White space stays with this face where it has a glyph for it, so the width of a space never depends on the
-    ///     neighbor, and a combining mark or joiner stays with the character before it. A character that no stretch's
-    ///     face has a glyph for is left out (layout replaces such characters before it measures, see
-    ///     <see cref="MakeShowable"/>), so every character of a returned stretch can be drawn.
+    ///     neighbor; a space that this face lacks (a theme font may) is drawn with the first face of the fallback chain
+    ///     that has it, so it keeps its advance. A combining mark or joiner stays with the character before it. A
+    ///     character that no stretch's face has a glyph for is left out (layout replaces such characters before it
+    ///     measures, see <see cref="MakeShowable"/>), so every character of a returned stretch can be drawn.
     /// </remarks>
     /// <param name="text">The text. Must not be null.</param>
     /// <returns>The stretches in order; empty for an empty text.</returns>
@@ -267,7 +268,7 @@ internal sealed class FontFace
     ///         space that line breaking folds into spaces is left alone, because it is never drawn. A zero-width character
     ///         or selector that has nothing to show is dropped without a report, and so is a combining mark or
     ///         selector that follows a character that was replaced (it belongs to that character). A non-breaking space
-    ///         that no face maps becomes an ordinary space.
+    ///         that this face lacks stays when a face of the chain has it, and becomes an ordinary space otherwise.
     ///     </para>
     ///     <para>
     ///         Text that every character of is in this face is returned unchanged (the same string instance).
@@ -563,28 +564,52 @@ internal sealed class FontLibrary
     /// <returns>The stretches in order; every character of a stretch has a glyph in its face.</returns>
     internal IReadOnlyList<FaceRun> Split(FontFace primary, string text)
     {
-        var result = new List<FaceRun>();
+        var stretches = new List<(FontFace Face, StringBuilder Text)>();
         foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
         {
             var face = run.Face.Equals(primary.Source) ? primary : FallbackFace(run.Face);
-            var piece = KeepMapped(face, text.Substring(run.Start, run.Length));
-            if (piece.Length == 0)
+            foreach (var rune in text.Substring(run.Start, run.Length).EnumerateRunes())
             {
-                continue;
-            }
+                // A character that the face has no glyph for is left out (nothing is drawn as an empty box), except white
+                // space: its advance is part of the text, so a space that the face lacks (a theme font may) is drawn with the
+                // first face of the chain that has it, in the same stretch structure that measured it
+                var drawn = face.CanShow(rune.Value) ? face : SpaceFace(primary, rune);
+                if (drawn is null)
+                {
+                    continue;
+                }
 
-            // Neighbors of one face are one stretch, so that the face is set once and kerning reaches across the join
-            if (result.Count > 0 && ReferenceEquals(result[^1].Face, face))
-            {
-                result[^1] = new FaceRun(face, result[^1].Text + piece);
-            }
-            else
-            {
-                result.Add(new FaceRun(face, piece));
+                // Neighbors of one face are one stretch, so that the face is set once and kerning reaches across the join
+                if (stretches.Count == 0 || !ReferenceEquals(stretches[^1].Face, drawn))
+                {
+                    stretches.Add((drawn, new StringBuilder()));
+                }
+
+                stretches[^1].Text.Append(rune);
             }
         }
 
-        return result;
+        return [.. stretches.Select(stretch => new FaceRun(stretch.Face, stretch.Text.ToString()))];
+    }
+
+    /// <summary>
+    ///     Finds the face that draws a white space character that the face of its stretch has no glyph for.
+    /// </summary>
+    /// <param name="primary">The primary face of the text.</param>
+    /// <param name="rune">The character.</param>
+    /// <returns>
+    ///     The first face of the fallback chain, in the order for the primary face, that has a glyph for the white space
+    ///     character; <see langword="null"/> when the character is not white space or no face has it.
+    /// </returns>
+    private FontFace? SpaceFace(FontFace primary, Rune rune)
+    {
+        if (!Rune.IsWhiteSpace(rune))
+        {
+            return null;
+        }
+
+        var source = StandardChain.GetCandidates(primary.Source!).FirstOrDefault(candidate => candidate.Covers(rune.Value));
+        return source is null ? null : FallbackFace(source);
     }
 
     /// <summary>
@@ -621,11 +646,12 @@ internal sealed class FontLibrary
                 }
                 else if (!GlyphFallback.NeedsGlyph(codePoint))
                 {
-                    // Nothing to show: an invisible character is dropped, and white space that no face maps (a
-                    // non-breaking space) becomes an ordinary space
+                    // Nothing to show: an invisible character is dropped. White space that this face lacks (a non-breaking
+                    // space) is kept when a face of the chain has it (it is drawn with that face), and becomes an ordinary
+                    // space when no face does
                     if (Rune.IsWhiteSpace(rune))
                     {
-                        result.Append(' ');
+                        result.Append(StandardChain.GetCandidates(primary.Source!).Any(candidate => candidate.Covers(codePoint)) ? rune : new Rune(' '));
                     }
                 }
                 else if (IsJoined(codePoint))
@@ -682,29 +708,6 @@ internal sealed class FontLibrary
     /// <returns>The list text.</returns>
     private static string Quote(string family) =>
         family.AsSpan().IndexOfAny(",\"'\\") < 0 ? family : $"\"{family.Replace("\\", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
-
-    /// <summary>
-    ///     Removes the characters from a stretch that its face has no glyph for, so that nothing is drawn as an empty
-    ///     box.
-    /// </summary>
-    /// <param name="face">The face of the stretch.</param>
-    /// <param name="piece">The text of the stretch.</param>
-    /// <returns>The text; the same instance when every character has a glyph.</returns>
-    private static string KeepMapped(FontFace face, string piece)
-    {
-        if (piece.EnumerateRunes().All(rune => face.CanShow(rune.Value)))
-        {
-            return piece;
-        }
-
-        var kept = new StringBuilder(piece.Length);
-        foreach (var rune in piece.EnumerateRunes().Where(rune => face.CanShow(rune.Value)))
-        {
-            kept.Append(rune);
-        }
-
-        return kept.ToString();
-    }
 
     /// <summary>
     ///     Wraps the face that a request resolved to, once for each request of the same family, weight, and slant.

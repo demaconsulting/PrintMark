@@ -85,13 +85,15 @@ tables of its own).
 `FontLibrary.Split` calls `GlyphFallback.SplitRuns(primary, text, chain)` and gives each run its face (the primary face
 or the shared fallback face of the chain); the neighbors of one face are joined into one stretch, so the face is set
 once and kerning reaches across the join, and characters that a stretch's face has no glyph for are left out (layout
-replaces such characters before it measures). `Pieces` splits a text into the stretches of characters other than the
-space and the single spaces between them. `Measure` returns the advance width at `size` points as the sum over the
-stretches. Without kerning a stretch is measured by PdfKit as it is. With kerning each piece of a stretch is measured by
-PdfKit with the kerning pairs of the font and the widths are added, so the adjustments between the letters of a word are
-included and none reaches across a space. This keeps the width of a text equal to the sum of the widths of its words and
-spaces, which line breaking and justification rely on, and the renderer draws every piece with PdfKit's kerning too (see
-*PdfRenderer Design*), so a measured width is the width that is drawn.
+replaces such characters before it measures). White space is the exception: a space that the face of its stretch lacks
+(a theme font may have no space glyph) keeps its advance and is drawn with the first face of the chain, in the order for
+the primary face, that has it, so measuring and drawing never lose a space. `Pieces` splits a text into the stretches of
+characters other than the space and the single spaces between them. `Measure` returns the advance width at `size` points
+as the sum over the stretches. Without kerning a stretch is measured by PdfKit as it is. With kerning each piece of a
+stretch is measured by PdfKit with the kerning pairs of the font and the widths are added, so the adjustments between
+the letters of a word are included and none reaches across a space. This keeps the width of a text equal to the sum of
+the widths of its words and spaces, which line breaking and justification rely on, and the renderer draws every piece
+with PdfKit's kerning too (see *PdfRenderer Design*), so a measured width is the width that is drawn.
 
 Known limitation: the height and the baseline of a line come from the primary face only (`Ascent`, `Descent`, and
 `BaselineOffset`), never from a fallback face, so a tall symbol such as a large emoji can reach above or below the
@@ -121,7 +123,8 @@ drawn. A character that no face of the chain covers becomes `?` and its scalar v
 only report of the unit, and every symbol that the chain draws is kept as written and reported as nothing. Three groups
 of invisible characters are handled without a report: a zero-width or ignorable character that has nothing to show (the
 zero-width space U+200B, the word joiner U+2060, and the zero-width no-break space U+FEFF) is dropped; a non-breaking
-space that no face maps becomes an ordinary space; and a combining mark, emoji modifier, joiner, or selector that
+space that this face lacks stays when a face of the chain has it (it is drawn with that face) and becomes an ordinary
+space otherwise; and a combining mark, emoji modifier, joiner, or selector that
 directly follows a character that was itself replaced belongs to that character and is dropped, whether or not a face
 has a glyph for it (a selector left behind a `?` means nothing). A visible mark that the face of its character lacks
 cannot be drawn and is reported. A text of characters that every face covers is returned as the same string instance.

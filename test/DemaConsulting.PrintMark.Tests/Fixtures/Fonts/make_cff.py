@@ -6,6 +6,10 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 
 src, dst = sys.argv[1], sys.argv[2]
 
+# Optional third argument "--no-space": leave U+0020 out of the font (the glyph and the cmap entry), to test text in a
+# theme font that has no space; the family is then named "PrintMark Test CFF No Space"
+no_space = len(sys.argv) > 3 and sys.argv[3] == "--no-space"
+
 # Subset to printable ASCII, keeping kerning
 opts = subset.Options()
 opts.layout_features = ["kern"]
@@ -14,7 +18,7 @@ opts.notdef_outline = True
 opts.name_IDs = ["*"]
 font = TTFont(src)
 sub = subset.Subsetter(opts)
-sub.populate(unicodes=list(range(0x20, 0x7F)))
+sub.populate(unicodes=list(range(0x21 if no_space else 0x20, 0x7F)))
 sub.subset(font)
 
 glyph_order = font.getGlyphOrder()
@@ -30,11 +34,11 @@ for name in glyph_order:
     pen_strings[name] = pen.getCharString()
     advances[name] = (glyph_set[name].width, 0)
 
-family = "PrintMark Test CFF"
+family = "PrintMark Test CFF No Space" if no_space else "PrintMark Test CFF"
 fb = FontBuilder(upm, isTTF=False)
 fb.setupGlyphOrder(glyph_order)
 fb.setupCharacterMap(cmap)
-fb.setupCFF("PrintMarkTestCFF-Regular", {"FullName": family + " Regular"}, pen_strings, {})
+fb.setupCFF("PrintMarkTestCFFNoSpace-Regular" if no_space else "PrintMarkTestCFF-Regular", {"FullName": family + " Regular"}, pen_strings, {})
 fb.setupHorizontalMetrics({n: (font["hmtx"][n][0], 0) for n in glyph_order})
 hhea = font["hhea"]
 fb.setupHorizontalHeader(ascent=hhea.ascent, descent=hhea.descent, lineGap=hhea.lineGap)

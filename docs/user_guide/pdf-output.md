@@ -81,9 +81,10 @@ Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoj
 arrows, mathematical symbols, and emoji therefore render, and each face that is used is embedded once as a subset. A
 character that no font of the chain has becomes a question mark and is reported (`PM0035`), see *Writing Markdown*.
 
-The Liberation Fonts and the Noto fonts are licensed under the SIL Open Font License, Version 1.1. Their license texts
-travel in the DemaConsulting.Fonts packages and in the `licenses/thirdparty` folder of the `printmark` tool package.
-PrintMark itself is licensed under the MIT License.
+The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto fonts (SIL Open
+Font License 1.1 without one, `OFL-1.1-no-RFN`) come from the DemaConsulting.Fonts packages. Their license texts travel
+in the DemaConsulting.Fonts packages and in the `licenses/thirdparty` folder of the `printmark` tool package. PrintMark
+itself is licensed under the MIT License.
 
 The text of a diagram or an SVG picture that is written as vector graphics uses the same fonts and the same fallback
 chain, and is embedded in the same way. A picture with a character that no font has is drawn as pixels instead, with the

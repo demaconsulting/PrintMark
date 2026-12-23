@@ -5,7 +5,7 @@ NuGet package and its five data packages `DemaConsulting.Fonts.Liberation`, `.No
 and `.NotoEmoji`, which are released together). Fonts is produced by another repository of the same program, so this
 document records the advertised features that PrintMark relies on and how PrintMark consumes them, not the design of the
 packages. PrintMark bundles no font file of its own; the font files, and the license texts that must accompany them,
-come from these packages. The Liberation Fonts, which PrintMark bundled in releases before 0.1.1, are now the
+come from these packages. The Liberation Fonts, which PrintMark bundled in earlier releases, are now the
 `Liberation` data package and no longer an item of their own.
 
 ### Advertised Features Consumed
@@ -19,7 +19,10 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
   monochrome). The Liberation faces are byte-identical to the files that PrintMark bundled before.
 - **License text and provenance** (`PrintMark-Shared-Fonts-LicenseProvenance`) — `FontCollection.LicenseText` returns
   the text of the SIL Open Font License of the fonts and `FontCollection.Provenance` the provenance document (source,
-  version, checksums); both also travel in the NuGet package of the data package under `licenses/thirdparty/`. A face
+  version, checksums); both also travel in the NuGet package of the data package under `licenses/thirdparty/`. The
+  license is the SIL Open Font License 1.1 in two variants, which `FontFace.License` reports as the SPDX expression of
+  each face: `OFL-1.1-RFN` for the Liberation fonts (they have a Reserved Font Name) and `OFL-1.1-no-RFN` for the Noto
+  fonts (they have none). A face
   reports whether its license allows embedding (`FontFace.IsEmbeddable`, from the `fsType` bits of the font).
 - **Face styles** (`PrintMark-Shared-Fonts-FaceStyles`) — `FontFace.IsBold`, `IsItalic`, `WeightClass`, and
   `IsFixedPitch` describe a face; the Liberation faces report the weight and slant of their style and only Liberation
@@ -63,13 +66,13 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
 
 The Fonts package also offers the scanning of font directories and of the fonts installed on the machine; PrintMark does
 not use these features and does not claim them (it switches the system fonts off). The font API of CanvasNet is not used
-either: CanvasNet 0.3.0 bundles its own copy of the Liberation fonts for drawing pictures to pixels, and a later release
+either: CanvasNet bundles its own copy of the Liberation fonts for drawing pictures to pixels, and a later release
 is planned to depend on Fonts instead.
 
 ### Integration Pattern
 
-- **A runtime dependency of the library.** The library project references the core package and the five data packages
-  (version 0.1.0), so they ship as dependencies of the `DemaConsulting.PrintMark` NuGet package and are bundled by the
+- **A runtime dependency of the library.** The library project references the core package and the five data packages,
+  so they ship as dependencies of the `DemaConsulting.PrintMark` NuGet package and are bundled by the
   tool package. The OTS test project references the same versions directly, so that the evidence stays separate from the
   tests of the library; the versions must match.
 - **One chain, one resolver.** `FontLibrary` creates the standard chain over the five collections once, and one

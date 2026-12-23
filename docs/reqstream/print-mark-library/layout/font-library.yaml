@@ -88,7 +88,11 @@ sections:
                   neighbor would change the width that justification widens.
                 tests:
                   - FontLibrary_Runs_MixedFaces_MeasureAndLineBreakAgree
+                  - FontLibrary_Runs_ThemeFontWithoutSpace_DrawsTheSpaceWithAChainFace
                   - PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces
+                  - PrintMarkLibrary_Fonts_JustifiedKernedParagraphWithSymbols_FillsTheLines
+                  - PrintMarkLibrary_Fonts_FallbackFaces_PdfAAndAccessibilityPass
+                  - PrintMarkLibrary_Themes_FontWithoutSpace_KeepsTheWordSpacing
                   - PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical
                 children:
                   - PrintMark-Shared-Fonts-GlyphFallback

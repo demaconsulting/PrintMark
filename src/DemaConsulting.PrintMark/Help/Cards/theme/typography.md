@@ -118,13 +118,13 @@ and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [
 
 ## Fonts
 
-A `font` can name a bundled family: Liberation Sans, Liberation Serif, Liberation Mono, Noto Sans, Noto Sans Math,
-Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji. `fonts` maps a family name to the files of
-its `regular`, `bold`, `italic`, and `bold-italic` faces, as in [[#fonts]]; `regular` is required, and
-paths are relative to the theme file, then to `resource-path`. A family that the theme defines wins over a bundled
-family of the same name. A `font` that is neither bundled nor
-defined is `PM0018`, and the previous font stays. The font files must exist when the project is compiled,
-so [[#fonts]] is checked as a theme but not compiled.
+A `font` can name a built-in family (from the Fonts packages): Liberation Sans, Liberation Serif,
+Liberation Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
+`fonts` maps a family name to the files of its `regular`, `bold`, `italic`, and `bold-italic` faces, as in
+[[#fonts]]; `regular` is required, and paths are
+relative to the theme file, then to `resource-path`. A family that the theme defines wins over a built-in
+family of the same name. A `font` that is neither built in nor defined is `PM0018`, and the previous font stays.
+The font files must exist when the project is compiled, so [[#fonts]] is checked as a theme but not compiled.
 
 Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation
 (Sans, Serif, or Mono, as the font asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and
@@ -137,5 +137,5 @@ installed on the machine are never used.
 - `PM0012`: a style that is not a map (a key such as `x-note` under `styles` is a style name), or a bad value.
 - `PM0036` (warning): a Markdown span class that `styles.spans` does not define; see [[markdown/spans]].
 - `PM0035` (warning, error in strict): no font has a character, such as a private-use code point; it is replaced
-  by `?`.
+  by `?` and reported once for each distinct code point.
 - `PM0018`: an unknown font family or a font file that cannot be used.

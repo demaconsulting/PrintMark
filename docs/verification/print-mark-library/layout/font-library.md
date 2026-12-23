@@ -98,3 +98,14 @@ reported or that stops the other faces from loading is a failure.
   again.
 - `PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical` (system test, `PrintMark-FontLibrary-GlyphFallback`): a
   document with symbols compiled twice gives identical bytes.
+- `FontLibrary_Runs_ThemeFontWithoutSpace_DrawsTheSpaceWithAChainFace` (`PrintMark-FontLibrary-GlyphFallback`): with a
+  theme font that has no space glyph, the stretches keep the space (drawn with the first chain face that has it), the
+  width is the sum of the stretches, a no-break space stays, and the line breaker measures the spaces.
+- `PrintMarkLibrary_Themes_FontWithoutSpace_KeepsTheWordSpacing` (system test, `PrintMark-FontLibrary-GlyphFallback`):
+  body text in such a font keeps its word spaces in the file, with no diagnostic, and the line is as wide as measured.
+- `PrintMarkLibrary_Fonts_JustifiedKernedParagraphWithSymbols_FillsTheLines` (system test,
+  `PrintMark-FontLibrary-GlyphFallback`): justified, kerned text with symbols from other faces fills its lines to the
+  right margin and never runs past it.
+- `PrintMarkLibrary_Fonts_FallbackFaces_PdfAAndAccessibilityPass` (system test, `PrintMark-FontLibrary-GlyphFallback`):
+  a document with symbols from the fallback faces is a clean PDF/A-3a, 3b, and 3u file and passes the accessibility
+  checker.

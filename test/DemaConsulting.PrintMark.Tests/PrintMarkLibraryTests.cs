@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Tests.Layout;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -1190,7 +1191,77 @@ public class PrintMarkLibraryTests
         Assert.Contains(names, name => name.StartsWith("NotoEmoji", StringComparison.Ordinal));
         Assert.Contains(names, name => name.StartsWith("NotoSansSymbols2", StringComparison.Ordinal));
         Assert.Contains(names, name => name.StartsWith("NotoSansMath", StringComparison.Ordinal));
-        Assert.Equal(names.Count, names.Distinct().Count());
+        var embedded = EmbeddedFontReadback.ByFont(pdf);
+        Assert.Equal(names, embedded.Keys.Select(name => name[7..]).Order().ToList());
+        Assert.Equal(names.Count, Regex.Matches(pdf.Raw, "/FontFile2", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.All(embedded.Values, font => Assert.Equal(font.Drawn.Order(), font.Embedded.Order()));
+    }
+
+    /// <summary>
+    ///     Proves that a document with symbols from the fallback faces is a valid PDF/A-3 file at every level (the PDF/A
+    ///     checker of the PDF library finds nothing, so the fallback fonts are embedded and have text mappings), and that
+    ///     the accessibility checker finds nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Fonts_FallbackFaces_PdfAAndAccessibilityPass(PdfALevel level)
+    {
+        // Arrange: symbols from the math, symbols 2, and emoji faces in body text, a heading, a list, and a table
+        const string markdown = "# Status \u2713\n\nPassed \u2713, failed \u274C, careful \u26A0, party \U0001F389, and \u221E.\n\n- \u2705 item\n\n| A | B |\n| - | - |\n| \u2713 | \u274C |\n";
+        var options = new CompileOptions { PdfA = level, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) };
+
+        // Act
+        using var pdf = Compile(markdown, options, out var result);
+
+        // Assert: no finding of any kind, the symbols are text, and the checker is satisfied
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("\u2713", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("\U0001F389", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Makes one word of the paragraph of the justification test: every fifth word has a check mark glued to it, every
+    ///     seventh other word is a warning sign, and the rest are plain.
+    /// </summary>
+    /// <param name="index">The position of the word.</param>
+    /// <returns>The word.</returns>
+    private static string WordOf(int index)
+    {
+        if (index % 5 == 0)
+        {
+            return $"word{index}\u2713";
+        }
+
+        return index % 7 == 0 ? "\u26A0" : $"alpha{index}";
+    }
+
+    /// <summary>
+    ///     Proves that justified text with kerning and symbols from other faces fills each full line to the right margin:
+    ///     the stretches of the faces are measured and drawn alike, so the extra space of justification lands on the
+    ///     spaces and the lines end where the layout put them.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Fonts_JustifiedKernedParagraphWithSymbols_FillsTheLines()
+    {
+        // Arrange: a paragraph of words (some with symbols glued to them) long enough for several lines
+        var words = string.Join(' ', Enumerable.Range(0, 40).Select(WordOf));
+        var theme = new ThemeSource("kerned", "printmark-theme: 1\ntypography:\n  kerning: true\n");
+        var options = new CompileOptions { Justify = true, Themes = [theme] };
+
+        // Act
+        using var pdf = Compile(words + "\n", options, out var result);
+        var lines = ContentLines(pdf, 0);
+
+        // Assert: nothing reported, no line runs past the right margin, and at least three full lines end at it (a line
+        // may be read as several pieces where the face changes, so the count is of the pieces that reach the margin)
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.All(lines, line => Assert.True(line.Right <= LetterWidth - Margin + Slack, line.Text));
+        Assert.True(lines.Count(line => line.Right >= LetterWidth - Margin - 2) >= 3);
+        Assert.Contains("\u2713", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("\u26A0", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>

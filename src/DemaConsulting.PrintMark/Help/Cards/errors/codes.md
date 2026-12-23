@@ -57,7 +57,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |
-| PM0035 | Warning, Error in strict | No font has a character (such as U+E000), so `?` is drawn. Replace it. |
+| PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
 | PM0038 | Info | A diagram or SVG picture is drawn as pixels, not as vectors; the message says why. |
 

@@ -47,7 +47,8 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
   `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
   laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.
-- `PM0035`: a character that no font has (the `?` takes its place). It is found while the pages are laid out, and the
+- `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point). It is
+  found while the pages are laid out, and the
   compiler makes it an error, so a strict build cannot publish a document with a missing glyph.
 - `PM0034`: a finding of the PDF/A check.
 

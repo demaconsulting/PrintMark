@@ -1,5 +1,6 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -345,6 +346,44 @@ public class PrintMarkLibraryLayoutTests
         // Assert
         Assert.True(project.HasErrors);
         Assert.Contains(project.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+    }
+
+    /// <summary>
+    ///     Proves that body text in a theme font that has no space glyph keeps its word spacing in the PDF file: the
+    ///     words are separated by the space of a chain face, the text of the file has the spaces, and the line is as wide
+    ///     as it was measured, with no diagnostic.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Themes_FontWithoutSpace_KeepsTheWordSpacing()
+    {
+        // Arrange: a theme font with the ASCII letters but no space glyph, used for the body text
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestNoSpace-Regular.otf"), Path.Join(scratch.Path, "assets", "NoSpace.otf"));
+        var theme = new ThemeSource(
+            "nospace",
+            "printmark-theme: 1\nfonts: {nospace: {regular: NoSpace.otf}}\nstyles: {body: {font: nospace}}\n")
+        {
+            BaseFolder = "assets"
+        };
+        Write(scratch, "a.md", "alpha beta gamma delta\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Themes = [theme] })
+            .Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "out.pdf");
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "out.pdf")));
+        var line = pdf.Lines(0).First(l => l.Text.Contains("alpha", StringComparison.Ordinal));
+
+        // Assert: nothing is reported, the words are separated, and the line is wider than the words alone
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("alpha beta gamma delta", PdfReadback.Fold(line.Text));
+        var assets = Scope.Trusted(Path.Join(scratch.Path, "assets"));
+        using (assets)
+        {
+            var face = new FontLibrary(kerning: false, CustomFonts.Load([new FontSpec("nospace", "NoSpace.otf", null, null, null)], assets, [])).Resolve("nospace", false, false);
+            Assert.Equal(face.Measure("alpha beta gamma delta", line.FontSize), line.Right - line.Left, 2);
+        }
     }
 
     /// <summary>
