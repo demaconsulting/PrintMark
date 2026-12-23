@@ -119,36 +119,44 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test that Pandoc defaults use working-folder paths, report their ignored keys, and that --strict makes them fail.
+    ///     Test that Pandoc defaults use working-folder paths, report their ignored keys (the template and the filters) as
+    ///     notes, that --strict builds the same definition, and that --strict still fails on a key that is not a Pandoc key.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_WarnsOrFails()
+    public void PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails()
     {
         // Arrange: the layout of this repository's documentation sets (paths relative to the repository root)
         using var folder = ScratchDirectory.Create("printmark_test_");
-        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: template.html\ntable-of-contents: true\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
+        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
+        Write(folder, "docs/guide/bad.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\nmystery-key: 1\n");
         Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\nauthor: DEMA Consulting\nlang: en-US\n---\n");
         Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
 
         // Act
         var lax = Runner.RunInDirectory(out var laxOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/guide.pdf");
         var strict = Runner.RunInDirectory(out var strictOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/strict.pdf", "--strict");
+        var unknown = Runner.RunInDirectory(out var unknownOutput, folder.Path, "dotnet", _dllPath, "docs/guide/bad.yaml", "-o", "out/bad.pdf", "--strict");
 
-        // Assert: the template warning (PM0014) and the filters note, but a PDF; strict fails and writes nothing
+        // Assert: the template and the filters are notes (PM0014) and never a warning, in both modes, with a PDF
         Assert.Equal(0, lax);
-        Assert.Contains("Warning: docs/guide/definition.yaml", laxOutput, StringComparison.Ordinal);
+        Assert.Contains("Info: docs/guide/definition.yaml", laxOutput, StringComparison.Ordinal);
         Assert.Contains("PM0014", laxOutput, StringComparison.Ordinal);
         Assert.DoesNotContain("PM0017", laxOutput, StringComparison.Ordinal);
-        Assert.Contains("Info:", laxOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning:", laxOutput, StringComparison.Ordinal);
         using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "guide.pdf"))))
         {
             Assert.Equal("Guide", document.Info.Title);
             Assert.Contains("1 Intro", PdfFile.AllText(document), StringComparison.Ordinal);
         }
 
-        Assert.Equal(1, strict);
-        Assert.Contains("Error: docs/guide/definition.yaml", strictOutput, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Join(folder.Path, "out", "strict.pdf")));
+        Assert.Equal(0, strict);
+        Assert.DoesNotContain("Error:", strictOutput, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "out", "strict.pdf")));
+
+        // Assert: an unknown key that no Pandoc schema has still fails a strict build and writes nothing
+        Assert.Equal(1, unknown);
+        Assert.Contains("Error: docs/guide/bad.yaml", unknownOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "bad.pdf")));
     }
 
     /// <summary>

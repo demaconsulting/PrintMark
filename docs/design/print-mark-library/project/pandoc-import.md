@@ -35,7 +35,9 @@ file as the scope knows it, used for the name of the file in diagnostics and for
 Preconditions: the caller has read the file with `YamlReader` and got a map; an empty or non-map file is the caller's
 case. No argument is null.
 
-1. Reports keys: `template` is a warning (`PM0014`: the theme lays pages out); a steering key is an Info (`PM0014`); any
+1. Reports keys: every key of the Pandoc defaults schema that is not mapped (`template`, `filters`, `css`, `pdf-engine`,
+   the includes, and the rest of the list in `IgnoredKeys`) only steers Pandoc or its templates, which the theme
+   replaces, so it is an Info (`PM0014`, never failing a strict build); any
    key that is neither mapped nor steering is an unknown key (`PM0013`) with the nearest key. Each report has the line
    of the key.
 2. Resolves `input-files`, `metadata-files`, and `resource-path` relative to the working folder (the base folder of the

@@ -13,19 +13,20 @@ public class PandocImportTests
     private static readonly string FixtureRoot = Path.Join(AppContext.BaseDirectory, "Fixtures");
 
     /// <summary>
-    ///     The nine documentation sets and the Pandoc keys of their definition that PrintMark reports besides the common ones.
+    ///     The nine documentation sets and the number of Pandoc keys of their definition that PrintMark reports as ignored (the
+    ///     template, the filters, and embed-resources where written); all are information.
     /// </summary>
     public static TheoryData<string, int> DocumentationSets => new()
     {
-        { "build_notes", 1 },
-        { "code_quality", 1 },
-        { "code_review_plan", 1 },
-        { "code_review_report", 1 },
-        { "design", 2 },
-        { "requirements_doc", 1 },
-        { "requirements_report", 1 },
-        { "user_guide", 2 },
-        { "verification", 1 }
+        { "build_notes", 2 },
+        { "code_quality", 2 },
+        { "code_review_plan", 2 },
+        { "code_review_report", 2 },
+        { "design", 3 },
+        { "requirements_doc", 2 },
+        { "requirements_report", 2 },
+        { "user_guide", 3 },
+        { "verification", 2 }
     };
 
     private static (ProjectFile? Model, List<Diagnostic> Diagnostics) Import(string yaml, string path = "defaults.yaml")
@@ -39,7 +40,7 @@ public class PandocImportTests
     ///     Golden test: every documentation definition imports without error, with the expected diagnostics.
     /// </summary>
     /// <param name="set">The name of the documentation set.</param>
-    /// <param name="infoCount">The number of Info diagnostics expected (filters, and embed-resources where written).</param>
+    /// <param name="infoCount">The number of Info diagnostics expected (the template, the filters, and embed-resources where written).</param>
     [Theory]
     [MemberData(nameof(DocumentationSets))]
     public void PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics(string set, int infoCount)
@@ -53,13 +54,13 @@ public class PandocImportTests
         // Act
         var model = PandocImport.Parse(root, path, diagnostics);
 
-        // Assert: imported; one template warning, the rest Info; nothing else (the table of contents is supported now)
+        // Assert: imported; every ignored key (the template included) is Info, nothing else (the table of contents is supported now)
         Assert.NotNull(model);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.Equal(1, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.PandocKeyIgnored }));
+        Assert.Equal(0, diagnostics.Count(d => d.Severity == DiagnosticSeverity.Warning));
         Assert.Equal(0, diagnostics.Count(d => d.Code == DiagnosticCodes.LaterFeature));
         Assert.Equal(infoCount, diagnostics.Count(d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored }));
-        Assert.Equal(1 + infoCount, diagnostics.Count);
+        Assert.Equal(infoCount, diagnostics.Count);
         Assert.All(diagnostics, d => Assert.Equal(path, d.Source));
 
         // Assert: numbering, the toc part in front of the body, and the inputs relative to the working folder (the repository root)
@@ -170,8 +171,50 @@ public class PandocImportTests
     }
 
     /// <summary>
+    ///     Proves that the definition of the issue (a HiArc template, a filter, a contents page, and numbered sections) imports
+    ///     with Info diagnostics only, so that a strict build does not fail, and that every Pandoc-only key of the documented
+    ///     defaults schema (template, filters, css, the PDF engine, the includes, and the like) is Info as well.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_TemplateFiltersAndOtherPandocOnlyKeys_AreInfoOnly()
+    {
+        // Act
+        var (issue, issueDiagnostics) = Import(
+            "input-files: [title.txt, intro.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - canvasnet.lua\n");
+        var (others, otherDiagnostics) = Import(
+            string.Join('\n', "input-files: [a.md]", "template: t.html", "filters: [f.lua]", "lua-filter: g.lua", "css: s.css", "pdf-engine: weasyprint", "pdf-engine-opt: --x", "include-in-header: h.html", "include-before-body: b.html", "include-after-body: a.html", "standalone: true", "embed-resources: true", "variables: {lang: de}", string.Empty));
+
+        // Assert: imported, the template and the filters are notes on their own lines, nothing is a warning or an error
+        Assert.NotNull(issue);
+        Assert.Equal(["template", "filters"], issueDiagnostics.Select(d => d.Message.Split('\'')[1]));
+        Assert.All(issueDiagnostics, d => Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.PandocKeyIgnored), (d.Severity, d.Code)));
+        Assert.Equal([PartKind.Toc, PartKind.Content], issue.Parts.Select(part => part.Kind));
+        Assert.Equal(3, issue.Parts[0].Depth);
+        Assert.True(issue.NumberHeadings);
+        Assert.NotNull(others);
+        Assert.Equal(11, otherDiagnostics.Count);
+        Assert.All(otherDiagnostics, d => Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.PandocKeyIgnored), (d.Severity, d.Code)));
+    }
+
+    /// <summary>
+    ///     Proves that the keys that PrintMark does not know and that are not Pandoc keys keep their severity: a warning, with a
+    ///     suggestion when a known key is close.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_UnknownNonPandocKey_StaysAWarning()
+    {
+        // Act
+        var (model, diagnostics) = Import("input-files: [a.md]\ntemplate: t.html\nmystery-key: 1\n");
+
+        // Assert
+        Assert.NotNull(model);
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
+        Assert.Equal(DiagnosticSeverity.Info, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.PandocKeyIgnored).Severity);
+    }
+
+    /// <summary>
     ///     Proves that every diagnostic of an import names the source line of its key: the ignored and unknown keys, the
-    ///     template warning, and the missing input files (finding PandocImport#8).
+    ///     template note, and the missing input files (finding PandocImport#8).
     /// </summary>
     [Fact]
     public void PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey()
@@ -180,9 +223,10 @@ public class PandocImportTests
         var (_, diagnostics) = Import("input-files: [a.md]\nfrom: markdown\n\ntemplate: t.html\nmystery: 1\n");
         var (missing, missingDiagnostics) = Import("# comment\n\nfrom: markdown\n");
 
-        // Assert: from is on line 2, the template on line 4, the unknown key on line 5
-        Assert.Equal(2, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.PandocKeyIgnored && d.Severity == DiagnosticSeverity.Info).Line);
-        Assert.Equal(4, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.PandocKeyIgnored && d.Severity == DiagnosticSeverity.Warning).Line);
+        // Assert: from is on line 2, the template on line 4, the unknown key on line 5; both ignored keys are Info
+        var ignored = diagnostics.Where(d => d.Code == DiagnosticCodes.PandocKeyIgnored).ToList();
+        Assert.All(ignored, d => Assert.Equal(DiagnosticSeverity.Info, d.Severity));
+        Assert.Equal([2, 4], ignored.Select(d => d.Line).Order());
         Assert.Equal(5, Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Line);
         Assert.Null(missing);
         Assert.Equal(3, Assert.Single(missingDiagnostics, d => d.Severity == DiagnosticSeverity.Error).Line);

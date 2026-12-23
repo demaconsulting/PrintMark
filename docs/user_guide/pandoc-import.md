@@ -42,11 +42,11 @@ metadata:
 The run reports what it does not use, and still writes the PDF file:
 
 ```text
+Info: docs/user_guide/definition.yaml:8: PM0014: The Pandoc key 'template' has no effect in PrintMark and is ignored: the
+theme lays pages out.
 Info: docs/user_guide/definition.yaml:12: PM0014: The Pandoc key 'embed-resources' has no effect in PrintMark and is
 ignored.
 Info: docs/user_guide/definition.yaml:14: PM0014: The Pandoc key 'filters' has no effect in PrintMark and is ignored.
-Warning: docs/user_guide/definition.yaml:8: PM0014: The Pandoc 'template' is ignored: PrintMark lays pages out with its
-theme.
 Wrote out/guide.pdf (2 pages)
 ```
 
@@ -74,13 +74,16 @@ available as a field.
 
 ## What Is Ignored
 
-The Pandoc keys that only steer Pandoc itself have no effect and are reported as a note (`PM0014`, severity Info):
-`filters`, `lua-filter`, `embed-resources`, `self-contained`, `standalone`, `pdf-engine`, `pdf-engine-opt`, `from`,
-`to`, `reader`, `writer`, `css`, `output-file`, `verbosity`, `data-dir`, `defaults`, `shift-heading-level-by`,
-`highlight-style`, `top-level-division`, `columns`, `dpi`, `eol`, `wrap`, `tab-stop`, `preserve-tabs`, and
-`strip-comments`. The `template` key is reported as a warning (`PM0014`), because a Pandoc template decides the look of
-a Pandoc document and PrintMark decides it with a theme. Any other key is an unknown key (`PM0013`), a warning, with a
-suggestion when a known key is close. A defaults file with no `input-files` is an error (`PM0012`).
+The Pandoc keys that only steer Pandoc or its templates have no effect and are reported as a note (`PM0014`, severity
+Info) that never fails a strict build: `template`, `filters`, `lua-filter`, `css`, `pdf-engine`, `pdf-engine-opt`,
+`include-in-header`, `include-before-body`, `include-after-body`, `embed-resources`, `self-contained`, `standalone`,
+`from`, `to`, `reader`, `writer`, `output-file`, `verbosity`, `data-dir`, `defaults`, `shift-heading-level-by`,
+`highlight-style`, `top-level-division`, `columns`, `dpi`, `eol`, `wrap`, `tab-stop`, `preserve-tabs`,
+`strip-comments`, and the other keys of the Pandoc defaults schema (the full list is in `printmark help project
+pandoc`). The `template` key is a note like the others, because a Pandoc template decides the look of a Pandoc document
+and PrintMark decides it with a theme, so a definition written for Pandoc builds strictly without being edited. Any
+other key is an unknown key (`PM0013`), a warning, with a suggestion when a known key is close. A defaults file with no
+`input-files` is an error (`PM0012`).
 
 Diagrams that a Pandoc filter draws, such as a `canvasnet.lua` filter, are drawn by PrintMark itself from the fenced
 blocks of the Markdown, see *Writing Markdown*, so the filter is not needed.

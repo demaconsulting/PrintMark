@@ -57,13 +57,16 @@ the name that Pandoc documents conventionally use.
 | `number-sections` | Numbers the headings, like `heading-numbers`. |
 | `table-of-contents` or `toc` | Adds a contents part with the id `toc` before the body. |
 | `toc-depth` | Depth 1 to 6; read only when the contents page is on. |
-| `template` | Read but ignored: the warning `PM0014`. |
 
 ## Keys that are ignored or unknown
 
-Many keys of Pandoc have no meaning here, for example `filters`, `pdf-engine`, `from`, `to`, `css`, `wrap`,
-`citeproc`, `bibliography`, `highlight-style`, `reference-doc`, `columns`, and `shift-heading-level-by`. Each is
-reported once as `PM0014` information. Any other key is the warning `PM0013`, except keys that start with `x-`. A
+Every other key of the Pandoc defaults schema only steers Pandoc or its templates, and the theme replaces it. That
+includes `template`, `filters`, `lua-filter`, `css`, `pdf-engine`, `pdf-engine-opt`, `include-in-header`,
+`include-before-body`, `include-after-body`, `standalone`, `embed-resources`, `from`, `to`, `wrap`, `citeproc`,
+`bibliography`, `highlight-style`, `reference-doc`, `columns`, and `shift-heading-level-by`. Each is reported once as
+`PM0014` information and never fails a strict build, so a definition written for Pandoc builds strictly without
+being edited, and a theme takes over the look. The entries of `variables` are metadata: a variable that only a Pandoc
+template uses is harmless metadata. Any other key is the warning `PM0013`, except keys that start with `x-`. A
 defaults file cannot set `output`, `theme`, `pdfa`, `language`, `strict`, or `attachments`; a host sets them through
 its options.
 
@@ -76,4 +79,4 @@ its file scope with that folder.
 ## Diagnostics
 
 A defaults file without `input-files` is a `PM0012` error. A file whose root is not a map is a `PM0012` error. In strict
-mode the warnings become errors and the information stays information.
+mode the warnings become errors and the information (every ignored Pandoc key, `template` included) stays information.

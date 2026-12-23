@@ -8,9 +8,11 @@ namespace DemaConsulting.PrintMark.Project;
 ///     <para>
 ///         Mapping: <c>input-files</c> become one content part; <c>metadata-files</c>, <c>metadata</c>, <c>variables</c>
 ///         (below <c>metadata</c>), and <c>resource-path</c> map directly; <c>number-sections</c> enables heading
-///         numbers; <c>table-of-contents</c> adds a <c>toc</c> part before the body (<c>toc-depth</c> sets its depth). <c>template</c> is a Warning and the keys that only
-///         steer Pandoc itself (<c>filters</c>, <c>embed-resources</c>, <c>from</c>, ...) an Info, both
-///         <see cref="DiagnosticCodes.PandocKeyIgnored"/>; any other key is <see cref="DiagnosticCodes.UnknownKey"/>.
+///         numbers; <c>table-of-contents</c> adds a <c>toc</c> part before the body (<c>toc-depth</c> sets its depth). Every
+///         other key of the Pandoc defaults schema (<c>template</c>, <c>filters</c>, <c>css</c>, <c>pdf-engine</c>,
+///         <c>include-in-header</c>, <c>embed-resources</c>, <c>from</c>, ...) only steers Pandoc or its templates, which the
+///         theme replaces: each is an Info, <see cref="DiagnosticCodes.PandocKeyIgnored"/>, and never fails a strict build; any
+///         other key is <see cref="DiagnosticCodes.UnknownKey"/>.
 ///     </para>
 ///     <para>
 ///         As in Pandoc, relative paths are relative to the working folder (the base folder of the scope), not to the
@@ -26,9 +28,11 @@ internal static class PandocImport
     /// </summary>
     private static readonly string[] IgnoredKeys =
     [
-        "filters", "lua-filter", "embed-resources", "self-contained", "standalone", "pdf-engine", "pdf-engine-opt",
-        "from", "to", "reader", "writer", "css", "output-file", "verbosity", "data-dir", "defaults", "shift-heading-level-by",
-        "highlight-style", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments",
+        "template", "filters", "filter", "lua-filter", "lua-filters", "embed-resources", "self-contained", "standalone",
+        "pdf-engine", "pdf-engine-opt", "latex-engine", "latex-engine-opt",
+        "from", "to", "reader", "writer", "css", "output-file", "verbosity", "data-dir", "user-data-dir", "defaults", "shift-heading-level-by",
+        "base-header-level", "track-changes", "html-math-method", "link-images",
+        "highlight-style", "no-highlight", "top-level-division", "columns", "dpi", "eol", "wrap", "tab-stop", "preserve-tabs", "strip-comments",
         "citeproc", "bibliography", "csl", "citation-abbreviations", "cite-method", "natbib", "biblatex",
         "include-in-header", "include-before-body", "include-after-body", "syntax-definitions", "listings",
         "extract-media", "reference-doc", "request-headers", "sandbox", "fail-if-warnings", "log-file", "trace",
@@ -44,7 +48,7 @@ internal static class PandocImport
     private static readonly string[] MappedKeys =
     [
         "input-files", "metadata-files", "metadata", "variables", "resource-path", "table-of-contents", "toc", "toc-depth",
-        "number-sections", "template"
+        "number-sections"
     ];
 
     /// <summary>
@@ -137,24 +141,17 @@ internal static class PandocImport
     /// <param name="binder">The binder that reports.</param>
     private static void ReportOtherKeys(YamlMap root, YamlBinder binder)
     {
-        foreach (var entry in root.Entries)
+        foreach (var entry in root.Entries.Where(entry => Array.IndexOf(IgnoredKeys, entry.Key) >= 0))
         {
-            if (entry.Key == "template")
-            {
-                binder.Report(
-                    DiagnosticSeverity.Warning,
-                    DiagnosticCodes.PandocKeyIgnored,
-                    entry.Value,
-                    "The Pandoc 'template' is ignored: PrintMark lays pages out with its theme.");
-            }
-            else if (Array.IndexOf(IgnoredKeys, entry.Key) >= 0)
-            {
-                binder.Report(
-                    DiagnosticSeverity.Info,
-                    DiagnosticCodes.PandocKeyIgnored,
-                    entry.Value,
-                    $"The Pandoc key '{entry.Key}' has no effect in PrintMark and is ignored.");
-            }
+            // Always an Info, also for 'template': what only means something to Pandoc or its templates is replaced by the
+            // theme, so a definition written for Pandoc builds strictly without being edited
+            binder.Report(
+                DiagnosticSeverity.Info,
+                DiagnosticCodes.PandocKeyIgnored,
+                entry.Value,
+                entry.Key == "template"
+                    ? "The Pandoc key 'template' has no effect in PrintMark and is ignored: the theme lays pages out."
+                    : $"The Pandoc key '{entry.Key}' has no effect in PrintMark and is ignored.");
         }
 
         // Everything that is neither mapped nor deliberately ignored is reported like any unknown key

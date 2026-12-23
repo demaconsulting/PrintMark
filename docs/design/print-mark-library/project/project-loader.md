@@ -98,9 +98,10 @@ says the same.
 #### Strict Mode
 
 Strict mode turns every Warning of the load into an Error and leaves Info as it is: an unknown project key (PM0013),
-the ignored Pandoc `template` (PM0014 as a warning), a pattern that matches nothing, a broken block of front matter, a
+a pattern that matches nothing, a broken block of front matter, a
 metadata override whose list index cannot be applied (PM0037), and
-a missing output field (which the output step reports as a warning in strict mode). It applies to a usable project and
+a missing output field (which the output step reports as a warning in strict mode). The ignored Pandoc keys (PM0014),
+the `template` included, are Info and never fail a strict load. It applies to a usable project and
 to a project file that cannot be used. Warnings that the layout finds later (for example PM0031) are not produced by
 the loader and keep their severity.
 

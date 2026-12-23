@@ -510,14 +510,15 @@ sections:
           - id: PrintMark-Project-DiagnosticsStrict
             title: >-
               The Project subsystem shall, in strict mode (asked for by the project file or by the command line), make
-              every warning of the load an error, including a key that it does not know and the Pandoc template that it
-              ignores, also when the project file cannot be used, and leave a note as it is.
+              every warning of the load an error, including a key that it does not know, also when the project file
+              cannot be used, and leave a note as it is (the Pandoc keys that only steer Pandoc or its templates, the
+              template included, are notes).
             justification: |
               A controlled build must be able to refuse a project that a casual build only warns about; the refusal must
               not depend on whether the rest of the file was usable.
             tests:
               - ProjectSubsystem_Load_Strict_WarningsBecomeErrors
-              - ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors
+              - ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_TemplateStaysInfo
             children:
               - PrintMark-ProjectLoader-Strict
               - PrintMark-ProjectLoader-UnusableFilesStrict

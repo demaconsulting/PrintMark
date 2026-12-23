@@ -66,7 +66,8 @@ white-space `id`; a part with no `id` is named by its position. The `name` of an
 read, so a rooted, drive-relative, empty, or `..` name, or a name with `:` or a control character, is a `PM0012` error
 at its line before any file is touched. Both kinds of project file reach the same model, and the Pandoc importer maps
 `table-of-contents` and `toc` (each is validated whichever order they come in; one table of contents part results when
-either is true) and ignores the keys of the Pandoc defaults schema that steer Pandoc only, as `PM0014`.
+either is true) and ignores the keys of the Pandoc defaults schema that steer Pandoc or its templates only (`template`
+included), as the information `PM0014`.
 
 Reading the files is done with these rules:
 
@@ -123,8 +124,9 @@ line of the YAML; a problem of a value found by a binder has the file and line o
 offset of the block so that the line is the line of the Markdown file.
 
 The last step of loading applies strict mode, which is asked for by `strict: true` in the project file or by the command
-line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a Pandoc key that is ignored
-(`PM0014`), a pattern that matches nothing, and a missing field (`PM0015`, which is a warning first). Info stays Info,
+line. Every warning of the loading stages becomes an error: an unknown key (`PM0013`), a pattern that matches nothing,
+and a missing field (`PM0015`, which is a warning first). Info stays Info (the ignored Pandoc keys, `PM0014`, `template`
+included, are Info and never fail a strict load),
 and the warnings of the layout stage are not seen by the loader and stay warnings (the compiler makes the image problems
 of that stage errors in a strict project, see *Compiler Design*); in strict mode the Markdown parser makes an unresolved
 link (`PM0006`) and a missing link target (`PM0028`) errors, which is described in *MarkdownParser Design*. A project

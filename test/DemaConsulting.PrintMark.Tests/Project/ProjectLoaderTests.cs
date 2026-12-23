@@ -182,12 +182,13 @@ public class ProjectLoaderTests
         // Act
         var project = Load(scratch, "cfg/defaults.yaml");
 
-        // Assert: loaded, with the template warning; numbering is on in the model
+        // Assert: loaded, with the template as a note (never a warning); numbering is on in the model
         Assert.False(project.HasErrors);
         Assert.Equal(["docs/title.txt", "docs/a.md"], project.InputFiles);
         Assert.Equal("Pandoc Title", Scalar(project, "title"));
         Assert.True(project.Model!.NumberHeadings);
-        Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.PandocKeyIgnored });
+        Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored });
+        Assert.DoesNotContain(project.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
     }
 
     /// <summary>
@@ -887,28 +888,31 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
-    ///     Proves that strict mode (from the command line) makes the warning for the ignored Pandoc template an error, as it
-    ///     does for every warning of the load, while Info stays Info and the lax load only warns.
+    ///     Proves that strict mode (from the command line) does not fail on the Pandoc-only keys of a definition written for
+    ///     Pandoc (the template and the filters stay Info, so the definition of the issue builds strictly), while it still
+    ///     makes the warning for a key that no Pandoc schema has an error.
     /// </summary>
     [Fact]
-    public void ProjectLoader_Load_Strict_IgnoredPandocTemplate_BecomesError()
+    public void ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: t.html\nfilters: [x.lua]\n");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters: [x.lua]\n");
+        Write(scratch, "unknown.yaml", "input-files: [a.md]\ntemplate: t.html\nmystery: 1\n");
         Write(scratch, "a.md", "x\n");
 
         // Act
         var lax = Load(scratch, "defaults.yaml");
         var strict = Load(scratch, "defaults.yaml", new ProjectOverrides { Strict = true });
+        var unknownStrict = Load(scratch, "unknown.yaml", new ProjectOverrides { Strict = true });
 
-        // Assert
+        // Assert: nothing but notes, in both modes, so a strict load has no error
         Assert.False(lax.HasErrors);
-        var warning = Assert.Single(lax.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
-        Assert.Equal(DiagnosticCodes.PandocKeyIgnored, warning.Code);
-        Assert.True(strict.HasErrors);
-        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strict.Diagnostics, d => d.Message.Contains("template", StringComparison.Ordinal)).Severity);
-        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info });
+        Assert.False(strict.HasErrors);
+        Assert.Equal(2, strict.Diagnostics.Count(d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info }));
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.True(unknownStrict.HasErrors);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(unknownStrict.Diagnostics, d => d.Code == DiagnosticCodes.UnknownKey).Severity);
     }
 
     /// <summary>

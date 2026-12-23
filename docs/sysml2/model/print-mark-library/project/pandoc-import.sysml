@@ -2,7 +2,7 @@ package PrintMarkLibrary_PandocImport {
     private import SoftwareItemMetadata::*;
 
     part def PandocImport {
-        doc /* Reads a Pandoc defaults file into the project model so that documentation built with Pandoc today builds from the same definition, and reports what PrintMark does not honor (the template, the keys that only steer Pandoc, and unknown keys). The test of the table of contents part is in a second test file. */
+        doc /* Reads a Pandoc defaults file into the project model so that documentation built with Pandoc today builds from the same definition, and reports what PrintMark does not honor (the keys that only steer Pandoc or its templates, the template included, as information that never fails a strict build, and unknown keys as warnings). The test of the table of contents part is in a second test file. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Project/PandocImport.cs");
