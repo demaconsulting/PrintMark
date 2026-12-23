@@ -19,7 +19,9 @@ package PrintMarkLibrary_AnchorSlug {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Navigation/AnchorSlug.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugAttributeTests.cs");
             designFiles = ("docs/design/print-mark-library/navigation/anchor-slug.md");
             verificationFiles = ("docs/verification/print-mark-library/navigation/anchor-slug.md");
             requirementFiles = ("docs/reqstream/print-mark-library/navigation/anchor-slug.yaml");

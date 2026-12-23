@@ -191,11 +191,11 @@ with an independent reader.
 - `PrintMarkLibrary_FrontMatter_Block_NotPrinted` (`PrintMark-Lib-FrontMatter`): Front matter text is absent from the
   output.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
-  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, inline HTML tags (`PM0004` twice), and a
-  footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
+  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, and inline HTML tags (`PM0004` twice) yield
+  warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
   without its tags (`Inline spanned text and comment.`),
-  the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
-  absent without a warning.
+  and a footnote that is placed as a note (the number after `Note`, the note text with its label, and no `PM0005`) are
+  all in the output, and an inline HTML comment is absent without a warning.
 - `PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell`
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
@@ -1026,3 +1026,179 @@ reads the PDF file back.
   codes themselves are internal, so the comparison of the complete set of codes with the card, in both directions, is
   verified by the unit scenarios of the `PrintMarkHelp` unit, which the requirement `PrintMark-PrintMarkHelp-ErrorCodes`
   cites.
+
+### Markdown Extensions: Definition Lists, Scripts, Task Lists, and Captions
+
+These scenarios are in `PrintMarkLibraryMarkdownParityTests.cs`; they use the public API only and read the file back.
+
+- `PrintMarkLibrary_DefinitionList_TermsAndDefinitions_AreExtractedInOrder` and
+  `PrintMarkLibrary_DefinitionList_Structure_IsListWithLabelsAndBodies` (`PrintMark-Lib-DefinitionLists`): a glossary is
+  compiled with no warning, the terms and the definitions are extracted in reading order, the terms are bold and the
+  definitions are indented, and the structure is one list with an item for each definition, the terms in the labels and
+  the definitions in the bodies, with no accessibility finding.
+- `PrintMarkLibrary_TableCaption_ColonSyntax_StillCaptionsTheTable` (`PrintMark-Lib-DefinitionLists`): the colon caption
+  of a pipe table (below it, above it after a paragraph, above it after a heading) and of a grid table, and the `Table:`
+  caption, still number and print the table ("Table 1: Timing") with the definition lists on, without the label text,
+  with no list in the structure and no accessibility finding.
+- `PrintMarkLibrary_TaskList_Boxes_AreDrawnFromFallbackFontsAndLabeled`,
+  `PrintMarkLibrary_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted`, and
+  `PrintMarkLibrary_Scripts_DoubleTildeStrikes_SingleTildeLowers` (`PrintMark-Lib-ScriptsAndTaskLists`): both boxes and
+  the bullet of an ordinary item are extracted (as the labels of the items) with no replacement character and no
+  missing-glyph report; a superscript and a subscript are smaller glyphs above and below the baseline and the text reads
+  as typed; two tildes draw one more line through the text and one tilde draws none and lowers its text.
+- `PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical`, and
+  `PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible` (`PrintMark-Lib-DefinitionLists` and
+  `PrintMark-Lib-ScriptsAndTaskLists`): a document with all three is byte for byte the same when compiled twice, and
+  compiled at PDF/A-3a and 3u it is identified with its level, reports no PDF/A and no accessibility finding, and
+  passes the accessibility checker.
+- `PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-DefinitionLists` and
+  `PrintMark-Lib-ScriptsAndTaskLists`): a strict project whose theme sets the done box, the indent of the definitions,
+  and the script scale compiles with no warning and the file shows the box, the indent, and the smaller script.
+
+### Footnotes
+
+These scenarios are in `PrintMarkLibraryMarkdownParityTests.cs` (and one in `Navigation/SampleProjectTests.cs`); they
+use the public API only and read the file back.
+
+- `PrintMarkLibrary_Footnotes_NotesAreAtTheBottomOfThePageInReadingOrder` (`PrintMark-Lib-Footnotes`): a document with a
+  note of two paragraphs, an inline note, and notes in a table cell, a list item, and an admonition compiles with no
+  warning to one page; the numbers are small lines after the sentences, the six lines of notes are in the order of their
+  references, below the last line of the body and above the footer, smaller than the body text, and no definition text
+  is left in the body.
+- `PrintMarkLibrary_Footnotes_Structure_HasNotesLabelsAndReferences` (`PrintMark-Lib-Footnotes`): the structure has five
+  `Note` elements, each with an `Lbl` that holds a `Link` and then its paragraphs (two for the first), five `Reference`
+  elements numbered 1 to 5 with a `Link` inside (also in a table cell), the notes after the body, and no accessibility
+  finding.
+- `PrintMarkLibrary_Footnotes_LinksGoBothWays` (`PrintMark-Lib-Footnotes`): the page has ten internal links, five to the
+  notes and five back to the references, every destination exists on the page, and every note is linked in both
+  directions.
+- `PrintMarkLibrary_Footnotes_PagesHoldTheNotesOfTheirLines` (`PrintMark-Lib-Footnotes`): in a document of several pages
+  a short note stands on the page of its reference and nowhere else, a note of 400 words that does not fit a page has
+  every word once and in order over the pages that hold it, and the structure passes the accessibility checker.
+- `PrintMarkLibrary_Footnotes_CompileTwice_ByteIdentical` and
+  `PrintMarkLibrary_Footnotes_PdfA3_IsIdentifiedAndAccessible` (`PrintMark-Lib-Footnotes`): the document is byte for
+  byte the same when compiled twice, and compiled at PDF/A-3a, 3u, and 3b it is identified with its level, reports no
+  PDF/A and no accessibility finding, and passes the accessibility checker.
+- `PrintMarkLibrary_Footnotes_NoteElements_HaveUniqueIdentifiers` (`PrintMark-Lib-Footnotes`): a document with three
+  notes, the last too long for a page, writes an identifier for every `Note` element of the structure and no identifier
+  twice.
+- `PrintMarkLibrary_Footnotes_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-Footnotes`): a strict project with two parts
+  and a theme that numbers by part, writes the label as `n.`, and sets the size and indent of the notes compiles with no
+  warning, and each part has its note numbered 1, in the size and at the indent of the theme.
+- `NavigationSubsystem_SampleProject_TechnicalBuildNotes_FootnotesStandOnThePageOfTheirReference`
+  (`PrintMark-Lib-Footnotes`): the three notes of the build notes sample (one of two paragraphs under the fault codes
+  table, one in the units, and an inline note) stand on the page of their references, the structure has three notes and
+  no finding, and each note has its two links.
+
+### Long tokens
+
+The tests are in `PrintMarkLibraryLongTokenTests.cs`.
+
+- `PrintMarkLibrary_LongTokens_TraceMatrix_FitsWithoutWarningAndExtractsUnbroken` (`PrintMark-Lib-LongTokens`): a trace
+  matrix of two long requirement ids and test names that gave `PM0027` before compiles with no warning, no line goes
+  past the right margin, no name stands whole on a line and the names begin with `PrintMarkLibrary_` on their first
+  line, no piece has a hyphen, the extracted text has every name whole in reading order, and the accessibility checker
+  has no finding.
+- `PrintMarkLibrary_LongTokens_TableCell_BreaksAfterUnderscoresAndAtCamelCase` (`PrintMark-Lib-LongTokens`): in every
+  column, a piece of a broken name ends at an underscore or hyphen or the next piece starts with a capital (at least six
+  breaks are checked), and a name that fits its column stays on one line.
+- `PrintMarkLibrary_LongTokens_InlineCode_BreaksInsideTheMarginsAndExtractsUnbroken` (`PrintMark-Lib-LongTokens`): a
+  paragraph with two long file paths in inline code has no line past the margin and extracts as written.
+- `PrintMarkLibrary_LongTokens_WiderThanALine_BreaksAnywhereAsLastResort` (`PrintMark-Lib-LongTokens`): a token of 140
+  capitals without a natural point breaks over more than two lines inside the margins and extracts whole.
+- `PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit` (`PrintMark-Lib-LongTokens`): ten
+  columns of a word of 30 capitals are reported as `PM0027`, and the message names the natural points.
+- `PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText` (`PrintMark-Lib-LongTokens`): with
+  `break-tokens: false` on the table style the matrix is reported again; the default is not reported; ordinary text
+  breaks at a camelCase boundary with the typography switch on and extracts whole.
+- `PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-LongTokens`): the matrix compiled
+  at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no accessibility finding, and
+  passes the PDF/A and accessibility checkers.
+
+The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
+which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text
+with the switch off) is extracted as before, with a space after the hyphen.
+
+#### Lettered appendices
+
+The system tests of lettered appendices are in `PrintMarkLibraryAppendixTests.cs` and use only the public API and the
+readback of the PDF file (`PrintMark-Lib-Appendices`):
+
+- `PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks`: a project with a body part and a part with
+  `appendix: true` prints "1 Purpose" and "1.1 Scope" in the body and "Appendix A Pinned toolchain", "A.1 Compiler",
+  "A.1.1 Archive", "Appendix B Calibration limits", and "B.1 Channel" in the appendices; the contents page lists
+  them with the letters; the outline has the same seven titles in order; the heading elements of the structure carry the
+  lettered text; and there is no report and no accessibility finding.
+- `PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle` and
+  `PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix`: a link written to the title of an appendix
+  is written into the file with no report, and the first table of the appendix is "Table 2" in the text and the list of
+  tables (never "Table A").
+- `PrintMarkLibrary_Appendices_HeadingClass_StartsTheAppendicesInTheFile` and
+  `PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline`: in a compile of one file the class
+  `{.appendix}` (also with an identifier next to it) starts the lettered appendices, the mark is not in the text, the
+  outline has the lettered titles, a link to the title has a link annotation, and a theme with `prefix: 'Annex '`, small
+  letters, and `format: "{1}-{2}-{3}"` gives "Annex a Limits" and "a-1 Channel" in the text and the outline.
+- `PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings`: in a strict project with heading
+  numbers off, an appendix part gives one `PM0042` warning, the project still succeeds, and the headings have no number.
+- `PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant`: the file with appendices compiled twice at
+  PDF/A-3a and 3b is byte for byte the same, has no PDF/A and no accessibility finding, and passes both checkers.
+
+#### Numbered cross-references
+
+The scenarios are in `PrintMarkLibraryCrossReferenceTests.cs` (the library, through a strict project of a body, an
+appendix, a contents page, and the lists of figures and tables) and `CrossReferenceIntegrationTests.cs` (the tool):
+
+- `PrintMarkLibrary_CrossReferences_Text_NumbersAgreeWithCaptionsAndHeadings` (`PrintMark-Lib-CrossReferences`): the
+  project has no report beyond information; the text has "Figure 1, Table 1, Listing 1 and Section 1.1", "Figures 1, 2",
+  "1", "Panel 2", "Table 2 and Appendix A" (both later in the document), "Section A.1", and the captions and headings
+  print the same numbers; there is no "??", and an e-mail address, a lone `@`, and `@smith2020` are as typed.
+- `PrintMarkLibrary_CrossReferences_ListsOfFiguresAndTables_ShowTheSameNumbers` (`PrintMark-Lib-CrossReferences`): the
+  lists of figures and tables print "Figure 1", "Figure 2", and "Table 2" with the captions that the references name.
+- `PrintMarkLibrary_CrossReferences_Links_GoToTheTargetsOnTheirPages` (`PrintMark-Lib-CrossReferences`): the links of
+  the paragraph go to `pm:figure-1`, `pm:table-1`, `pm:listing-1`, `pm:figure-2`, `pm:table-2`, the section, and the
+  appendix, all resolved, on the page of the target (the table and the appendix on later pages).
+- `PrintMarkLibrary_CrossReferences_PageForm_NamesThePageOfTheTarget` (`PrintMark-Lib-CrossReferences`): "Figure 1 on
+  page n" and "Appendix A on page m" with the pages that the file shows for the targets.
+- `PrintMarkLibrary_CrossReferences_Structure_HasReferencesWithLinks` (`PrintMark-Lib-CrossReferences`): the structure
+  has the `Reference` elements of the references, with `Link` elements that hold "Figure 1" and "Table 2", and the
+  accessibility check has no finding.
+- `PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject` and
+  `PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten`
+  (`PrintMark-Lib-CrossReferences`): in a strict project an unknown figure is `PM0039` and a label used twice `PM0040`,
+  both errors with the file and line and the label in the message; without a strict project the same is a warning and
+  the file has "Figure ??", and a reference to a heading without a number is `PM0041` and writes the title.
+- `PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-CrossReferences`): a theme that sets
+  every key (short words, `/`, no ranges, a page template, no links) compiles in a strict project without a warning,
+  the text has the words, the delimiter, and the template, and the paragraph has no link.
+- `PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-CrossReferences`): the file
+  compiled twice at PDF/A-3a, 3b, and 3u is byte for byte the same, has no PDF/A and no accessibility finding, and has
+  the conformance of the level.
+- `PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers` and
+  `PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-CrossReferences`): the
+  tool compiles a document with references with `--strict` (exit code 0) and writes the numbers; an unknown label is a
+  warning with exit code 0 and a file without `--strict`, and an error with exit code 1 and no file with it.
+
+The brace form of diagram fences and the links to headings of other files are in
+`PrintMarkLibraryFenceAndLinkParityTests.cs` (`PrintMark-Lib-BraceDiagrams` and `PrintMark-Lib-DocumentWideLinks`):
+
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreFiguresNotListings` and
+  `PrintMarkLibraryFenceAndLinkParity_BraceDiagram_IsTheSameFileAsThePlainForm`: five diagrams (Mermaid in both forms,
+  PlantUML, `{.puml}`, Vega-Lite) are numbered figures with their captions, no listing and none of the diagram sources
+  are printed, a `{#fig:id}` label is the target of a reference, the Pandoc-only attributes are one note of severity
+  Info with the code PM0014 and the line, and the brace and the plain form give the same bytes.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_StructureAndLinks`: five Figure and five Caption elements, the
+  reference as a Reference element, link destinations that are resolved, and no accessibility finding.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026`: a wrong diagram in the brace form is PM0026, an
+  error in a strict project.
+- `PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading`: two links of a strict project to
+  headings of another file are link annotations whose destinations are resolved, named by the heading, and on the page
+  of that heading, with the link text printed and the links in the structure.
+- `PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028`,
+  `PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles`, and
+  `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile`: with the key off the same links are
+  PM0028 errors; an anchor of two other files is PM0043 and PM0028, with the files named; a Pandoc defaults file gets
+  the links.
+- `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant` and
+  `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
+  bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
+  accessibility finding.

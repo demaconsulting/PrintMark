@@ -36,8 +36,10 @@ internal static class DiagnosticCodes
     public const string UnsupportedInlineHtml = "PM0004";
 
     /// <summary>
-    ///     A footnote reference or definition was found; footnotes are not rendered, so the label is written
-    ///     in square brackets in place of the reference and before the definition text.
+    ///     A footnote was found that cannot be placed as it is written (Warning): a footnote inside a footnote, a definition that
+    ///     no reference uses, or a definition that holds a heading, table, figure, or box. Supported footnotes (the
+    ///     definition of <c>[^label]</c> and the inline note <c>^[text]</c>) report nothing. A nested reference is written as
+    ///     text, an unused definition is left out, and a block that a note cannot hold is written as a paragraph of its text.
     /// </summary>
     public const string UnsupportedFootnote = "PM0005";
 
@@ -92,7 +94,8 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored (Info, also for <c>template</c>, which the
-    ///     theme replaces; it never fails a strict build).
+    ///     theme replaces; it never fails a strict build). A Pandoc-only attribute of a diagram fence
+    ///     (<c>imageClass</c>, <c>format</c>, <c>background</c> of <c>{.mermaid ...}</c>) is reported the same way.
     /// </summary>
     public const string PandocKeyIgnored = "PM0014";
 
@@ -134,11 +137,13 @@ internal static class DiagnosticCodes
     ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) cannot be drawn and its source is shown as code instead: it has an
     ///     error in its source, or names a file (the data file of a chart) that the file scope does not allow to be read or
     ///     that is missing (Warning; an Error in strict mode). Notes of the renderer that do not stop the drawing are Info.
+    ///     A diagram fence in a footnote, which cannot hold a figure, is reported with this code too.
     /// </summary>
     public const string DiagramRenderFailed = "PM0026";
 
     /// <summary>
-    ///     The columns of a table cannot all be given the width their longest word needs, so the columns were squeezed
+    ///     The columns of a table cannot all be given the width their longest word needs even when long words break at
+    ///     their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), so the columns were squeezed
     ///     (Warning); words that do not fit a column are broken between characters.
     /// </summary>
     public const string TableTooNarrow = "PM0027";
@@ -246,4 +251,40 @@ internal static class DiagnosticCodes
     ///     and has the same size and place as a drawing would have, but a vector drawing was lost.
     /// </summary>
     public const string VectorFallback = "PM0038";
+
+    /// <summary>
+    ///     An appendix marker had no effect (Warning): <c>{.appendix}</c> sits on a heading below level 1, or the marker (that
+    ///     one or the part key <c>appendix: true</c>) is set while heading numbering is off, so no letters are printed. The
+    ///     message names the heading or the part; the document is laid out as if the marker was not there.
+    /// </summary>
+    public const string AppendixMarkerIgnored = "PM0042";
+
+    /// <summary>
+    ///     A numbered cross-reference names a label that no figure, table, section, equation, or listing has (Warning;
+    ///     an error in a strict project): <c>@fig:boot</c> with no <c>{#fig:boot}</c>. The reference is written as
+    ///     the prefix with <c>??</c> in place of the number.
+    /// </summary>
+    public const string UnknownReference = "PM0039";
+
+    /// <summary>
+    ///     Two targets have the same cross-reference label (Warning; an error in a strict project): the references go to
+    ///     the first one.
+    /// </summary>
+    public const string DuplicateLabel = "PM0040";
+
+    /// <summary>
+    ///     A cross-reference names a target that has no number (Warning; an error in a strict project): a heading in a part
+    ///     or document with numbering off, or a figure, table, or listing whose caption is not numbered or that has no
+    ///     caption. The reference is written as the title of the target (or <c>??</c> when it has none).
+    /// </summary>
+    public const string LabelWithoutNumber = "PM0041";
+
+    /// <summary>
+    ///     A link <c>#anchor</c> names no heading of its own file, and the headings of two or more other files of the document
+    ///     have the anchor (Warning; an error in a strict project), so the link is not resolved to any of them (it is also
+    ///     reported as <see cref="LinkTargetNotFound"/>, and its text is kept without a link). The message names the files;
+    ///     write the link as <c>file.md#anchor</c> to choose one. A link that exactly one other file can answer resolves to
+    ///     that heading without a message, unless the project key <c>document-wide-links</c> is <c>false</c>.
+    /// </summary>
+    public const string AmbiguousLinkTarget = "PM0043";
 }

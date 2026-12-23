@@ -35,7 +35,8 @@ CanvasNet are the runtime dependencies][architecture]
 PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
-  character styles for spans of text (`[text]` followed by a class in braces)
+  character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists, and
+  superscript and subscript
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
@@ -48,7 +49,9 @@ PrintMark provides:
   SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
   one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
-- 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
+- 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
+  file, as in Pandoc), clickable contents, and a PDF outline; lettered
+  appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on
   installed fonts; the sample documents are validated against PDF/UA-1 with veraPDF in CI
@@ -62,7 +65,15 @@ PrintMark provides:
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
-- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
+- 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
+  with a rule, links in both directions, and continuation on the next page
+- 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,
+  `[@fig:a; @fig:b]`, `[@fig:boot, page]`) prints linked text such as "Figure 3" or "Appendix A" with the numbers of the
+  captions and headings, resolves references to later targets, and reports a label that does not exist (`PM0039`, an
+  error with `--strict`)
+- ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
+  boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)
@@ -141,7 +152,7 @@ files), so they do not depend on the folder in which you build (see [Reproducibl
 Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
 reported.
 
-The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is
+The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or

@@ -891,4 +891,25 @@ public class LineBreakerTests
         Assert.Same(plain, unchanged.Segments[0].Style);
         Assert.Equal(Width("alpha beta"), unchanged.Width, 9);
     }
+
+    /// <summary>
+    ///     Proves that a raised or lowered run is a segment of its own, never merged with plain text of the same face, that
+    ///     two runs with the same rise merge, and that the rise does not change the width of the text.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth()
+    {
+        // Arrange
+        var plain = Style();
+        var raised = plain with { Rise = 3 };
+
+        // Act
+        var mixed = LineBreaker.Break([Run("x", plain), Run("2", raised), Run("3", raised)], 500, false).Single();
+
+        // Assert
+        Assert.NotEqual(plain, raised);
+        Assert.Equal(["x", "23"], mixed.Segments.Select(segment => segment.Text));
+        Assert.Equal([0.0, 3.0], mixed.Segments.Select(segment => segment.Style.Rise));
+        Assert.Equal(raised.Measure("23"), plain.Measure("23"), 9);
+    }
 }

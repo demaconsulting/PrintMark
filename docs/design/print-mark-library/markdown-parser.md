@@ -2,8 +2,9 @@
 
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
-The MarkdownParser unit turns Markdown source text into the document model. Its source file is `MarkdownParser.cs` (the
-parser, the `ParseResult` it returns, and the `FrontMatter` record). The public input type `MarkdownSource` belongs to
+The MarkdownParser unit turns Markdown source text into the document model. Its source files are `MarkdownParser.cs`
+(the parser, the `ParseResult` it returns, and the `FrontMatter` record) and `PandocSyntax.cs` (the Markdig extension
+that lets Pandoc table captions and definition lists live together). The public input type `MarkdownSource` belongs to
 the Compiler unit.
 
 ### Purpose
@@ -24,8 +25,9 @@ diagnostics, as the folder that relative links and pictures start from, and as t
 the `FrontMatter` blocks (source name, YAML text, and the number of lines to add to a line of the text to get the line
 of the source).
 
-The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, bare-URL links, pipe tables, grid
-tables, footnotes, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the
+The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, superscript and subscript, bare-URL
+links, pipe tables, grid tables, footnotes, definition lists (with the caption-aware parser of `PandocSyntax.cs`), task
+lists, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the
 class is stateless and thread-safe. A private converter object holds the state of one call: the diagnostics list, the
 heading identifiers already used (so identifiers are unique across all sources), the anchors of the headings of every
 source (a table per source, found before any link is converted so that links may point forward), the front matter
@@ -39,9 +41,14 @@ Constructs and their treatment:
 | --- | --- | --- |
 | Heading (number signs or underlines) | `Heading` with identifier, anchor, destination | none |
 | Trailing `{#id}` of a heading | the anchor of the heading, not its text | none |
+| Trailing `{.class}` of a heading | the classes of the heading, not its text or anchor | `PM0042` below level 1 |
 | Paragraph and inline formatting | `Paragraph` with inlines | none |
 | `[text]{.class}` | `Span` with the class and the content | none (`PM0036` at layout if undefined) |
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
+| Task item (`- [ ]`, `- [x]`) | `ListItem` with its `Task` state; the box is not text | none |
+| Term lines and colon lines | `DefinitionList` of `DefinitionItem` values | none |
+| `^text^` and `~text~` | `Superscript` and `Subscript` (the markers as typed when the run holds a blank) | none |
+| `~~text~~` | `Strikethrough` | none |
 | Quotation, indented code, rule | `BlockQuote`, `CodeBlock`, `ThematicBreak` | none |
 | Fenced code, with attributes | `CodeBlock` with language and `CodeOptions` | none |
 | Fence of a diagram language | `FigureBlock` plus fallback code | none |
@@ -57,7 +64,11 @@ Constructs and their treatment:
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
 | Inline HTML tag | known element: tag dropped (see below); other name: literal text | `PM0004` |
-| Footnote reference and definition | label in brackets, paragraph | `PM0005` |
+| Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
+| Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
+| `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
+| `{#tbl:id}`, `{#fig:id}` | `Label` of the table, figure, or code block | none |
+| Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
 The severity of a diagnostic is a warning unless stated: `PM0001` is an Info. Strict mode (the `Strict` flag of the
@@ -87,6 +98,21 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   a diagnostic found in inline content (an image, inline HTML, a footnote reference, a link target) records the line of
   the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
   at the right line. A table row uses the line of the row.
+- Task lists: Markdig reports the box of a task as an inline at the start of the first paragraph of a list item, and
+  also (as an inline of the same kind) where `[ ]` or `[x]` appears in the middle of a list item. The converter reads
+  the state of an item from the box at the start of its first paragraph, remembers that box, drops it from the text (and
+  the space after it), and writes any other box as the text `[ ]` or `[x]`, so the words of the item are never lost.
+- Definition lists: Markdig makes one item for each colon line, with the term lines as the leading children of the first
+  item of a term and none in the items of a further definition of that term. The converter groups the items into one
+  `DefinitionItem` for each run of terms, with a `DefinitionBody` for each colon line, and converts the blocks after
+  the terms with the ordinary block conversion (`ConvertChildren` takes the index of the first child to convert).
+- Superscript and subscript: Markdig reports `^x^` and `~x~` as emphasis runs of one delimiter. The converter makes a
+  `Superscript` of a caret run and a `Subscript` of a one-tilde run (a two-tilde run stays `Strikethrough`, so
+  strikethrough is unchanged and a single tilde, which was never specified, changes meaning as in Pandoc). Pandoc allows
+  no white space in the run unless it is escaped by a backslash: a backslash and a blank become a no-break space, and a
+  run that still holds a blank, a soft break, or a hard break is written as the text it was typed as (the markers, then
+  the content), so no word is lost.
+- Table captions and definitions: see *Caption-aware definition lists* below.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
 - Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
   as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
@@ -121,7 +147,10 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   `a------b`). A repeated identifier gets the first free numeric suffix (`intro`, `intro-1`, `intro-2`); a heading
   without anything to keep gets the base identifier `heading`, so every identifier is non-empty and unique across all
   sources. The anchor and destination come from the anchor table of the source (`AnchorSlug`): the GitHub slug made
-  unique within its file, or the identifier written as `{#id}`.
+  unique within its file, or the identifier written as `{#id}`. The same table reads the whole attribute block
+  (`{#id .class}`): the parser removes the block from the last text of the heading when it was found
+  (`SplitAttributes`), stores the classes in `Heading.Classes`, and reports `PM0042` for the class `appendix` on a
+  heading that is not level 1 (the heading keeps the class but `Heading.StartsAppendices` is false).
 - Links: an address that parses as an absolute URI with scheme `http`, `https`, or `mailto` is stored in its normalized
   form (`Uri.AbsoluteUri`, ASCII). Any other target is resolved against the folder of the file that holds the link
   (`ResolveRelative`): a path is made absolute with the rules of the project paths and looked up among the sources
@@ -180,15 +209,108 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.
 
+#### Caption-aware definition lists (`PandocSyntax.cs`)
+
+Pandoc writes the caption of a table as a paragraph that starts with a colon (`: Caption {#tbl:id}`), before or after
+the table, and a definition as a colon line under its term. Markdig's definition list parser takes every colon line that
+follows a paragraph, so with definition lists on, a caption after a pipe table swallowed the table as the term of a
+definition, and a caption above a table that followed a paragraph became a definition of that paragraph. The extension
+`PandocSyntaxExtension` replaces the parser (at its place in the pipeline) by `CaptionAwareDefinitionListParser`, a
+subclass that declines a colon line when it is the caption of a table, so that the paragraph parser reads it, as it did
+before definition lists were enabled, and `TryReadCaption` of the converter is unchanged. The line is a caption when:
+
+- the paragraph before it is a pipe table (its second line is a pipe delimiter row and its first line has a pipe), with
+  or without a blank line between them (with none, the colon line stays part of that paragraph, as it always did); or
+- it is separated from the paragraph above it by a blank line (or follows no paragraph, in which case Markdig would not
+  open a definition anyway) and a table follows it: the caption paragraph is read to its blank line, the blank lines are
+  skipped, and the next line is a grid table border (`+-` or `+=`) or a row with a pipe that is followed by a pipe
+  delimiter row. The lines are read from the text of the current line, which is the whole text of the document, because
+  Markdig opens blocks one line at a time; inside a quotation the lines carry their prefix and a caption there is not
+  recognized.
+
+Every other colon line is a definition, so a glossary entry that has its definition directly under its term is never
+taken for a caption, even with a table below it. A grid table is a block of its own before the colon line is seen, so a
+caption after a grid table needs no rule. `Table:` captions never start with a colon and are unaffected.
+
+#### Footnotes (`MarkdownParser.cs` and `PandocSyntax.cs`)
+
+Markdig resolves `[^label]` through the link reference definitions of the document, so a reference becomes a
+`FootnoteLink` that points to a `Footnote` block (the definition, a container of blocks that ends with an arrow back to
+the reference). Markdig collects the referenced definitions in a group at the end of the document and leaves out those
+that nothing refers to. The converter does not write the group. For each `FootnoteLink` it converts the blocks of the
+definition again (so every reference is a note of its own, as in Pandoc when a label is used twice) into a `FootnoteRef`
+with the label and the blocks, drops the empty paragraph that holds only the arrow, and keeps the blocks that a note can
+hold (paragraphs, lists, quotations, code); a heading, table, figure, or box is written as a paragraph of its text and
+reported (`PM0005`). While the blocks of a note are converted, a reference inside them is not made a note but written as
+its label in brackets and reported. A definition belongs to the source that holds it, as the sources are parsed one by
+one; the definitions that no reference uses are found after the conversion of the source among the link reference
+definitions of its syntax tree (the footnote definitions are in them with no link) and each is reported on its line
+(`PM0005`).
+
+Two extensions of `PandocSyntaxExtension` complete the syntax:
+
+- `InlineNoteParser` (an inline parser for the caret, placed before the emphasis parser so that it sees the caret first)
+  reads `^[` and the text to the bracket that closes it (brackets nest, a backslash hides the next character, and a code
+  span is skipped whole) as an `InlineNote` leaf with the raw text; a caret that is not followed by `[`, and a note
+  that is never closed, are declined and read as before. The converter parses the text again with the same pipeline and,
+  when the result is one paragraph, makes a `FootnoteRef` of its inlines (a note inside it is reported as above); any
+  other result (a list, several paragraphs) is kept as the text of one paragraph, because the Pandoc note is inline
+  content. The line of a diagnostic found in the note is that of the note.
+- `AdjacentFootnoteParser` (an inline parser for the closing bracket, placed before the link parser) handles two
+  references side by side. CommonMark reads `[a][b]` as a reference link with the label `b`, so Markdig made `[^a][^b]`
+  one reference to `b` and lost the first note. When a closing bracket ends `[^label]` for a defined footnote and `[^`
+  follows, the parser gives the bracket to the link parser of the pipeline with the text cut off after it, which closes
+  it as the shortcut reference that it is; any other bracket is left alone, so `[text][label]` and undefined labels keep
+  their meaning.
+
+#### Numbered cross-references (`PandocSyntax.cs`)
+
+`CrossReferenceParser` (an inline parser for `@` and `[`, placed first in the pipeline) reads the syntax of
+pandoc-crossref. A bare reference is `@` and one of the prefixes `fig`, `tbl`, `sec`, `eq`, or `lst` (the first letter
+may be a capital, which sets `Capitalize`), a colon, and a name of letters, digits, and underscores that may hold `-`,
+`:`, `.`, `+`, and `/` inside it; punctuation at the end is not part of the name, so a sentence can end with a
+reference. An at sign after a letter, a digit, or an underscore is part of an address and is declined. A bracket group
+is read up to the closing bracket when no other bracket is inside and no `(`, `[`, or `{` follows it (a link, a
+reference link, or a span stays as it is); its text is split at semicolons and each part must be an optional prefix text
+(`Panel`), an optional minus sign (`SuppressPrefix`), the reference, and an optional suffix `, page` (`Page`), or the
+whole group is declined. `CrossReferenceNode` carries the `ReferenceItem`s and the text as written; the converter makes
+a `CrossReference` of it, except in the text of a link, where it becomes the typed text because a link cannot hold a
+link. Any other `@word`, a citation such as `[@smith2020]`, a prefix without a name, and an escaped at sign are left to
+Markdig and stay text. The labels are read where the construct has them: the trailing `{#id}` of a table caption
+(`TryReadCaption`, before or after the table), the identifier among the attributes of an image or a diagram
+(`ParseAttributes` keeps it under the key `#`), and the identifier of a code fence (`CodeOptions.Label`); a heading's
+identifier is its anchor. The parser does not check that a label exists: that is the work of the layout.
+
+#### Diagram fences in the Pandoc brace form (`TryConvertDiagram`)
+
+A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
+arguments, whose braces are removed): its classes are the keys that start with a dot, and the first class that names a
+diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, in any case) makes the
+block the same `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the
+label (`#`) from the braces and the code block as the fallback. A brace fence with no such class stays code (its
+language is the first class, as before). The keys other than the classes, the label, and `caption`, `alt`, `width`,
+and `height` are the attributes that only a Pandoc filter reads: they are reported once for the block as `Info` with
+`PM0014` (they never fail a strict build). A diagram in a footnote is replaced there by its text (`KeepNoteBlocks`), and
+that is also reported as `PM0026`, a warning, and an error when the targets are strict.
+
+#### Anchors of other files (`ResolveRelative`)
+
+Every source is registered before any is converted, so the anchors of all files are known when a link is
+converted. A link that has no path (`#anchor`) and is not found in the table of its own file is looked up in the tables
+of the other files (in the order of the document) when `LinkTargets.DocumentWide` is set: one table that has the anchor
+(`AnchorTable.TryFind`, so by exact anchor, the automatic anchor of a heading with a custom identifier, then ignoring
+case) gives its destination (the destination names carry the position of the file, so they are unique in the document),
+two or more tables give no destination, `PM0043` with the names of the files, and the `PM0028` that was always reported.
+A link that names a file is never looked up in other files.
+
 ### Error Handling
 
 Markdown has no syntax errors, so the parser reports only argument misuse by exceptions. Markdig itself refuses text
 that nests beyond its own limit with an `ArgumentException`; the parser catches exactly that, keeps the whole source as
 one code block, and reports it (`PM0007`), so one pathological file never stops a document. Every other problem is a
 diagnostic with the severity given in the table above (`Warning` unless stated; `Info` for table content; `Error` for a
-link target that cannot be resolved in strict mode, `PM0006` and `PM0028`) that carries the source name and the
-one-based line; nothing is logged or
-printed by the unit.
+link target that cannot be resolved in strict mode, `PM0006`, `PM0028`, and `PM0043`) that carries the source name and
+the one-based line; nothing is logged or printed by the unit.
 
 ### Dependencies
 

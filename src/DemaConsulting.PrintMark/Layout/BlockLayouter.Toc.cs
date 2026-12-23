@@ -15,6 +15,11 @@ internal sealed partial class BlockLayouter
     private const double NumberGapEm = 0.6;
 
     /// <summary>
+    ///     Added to the level of a level-1 appendix entry to name its own number column (the levels are below this).
+    /// </summary>
+    private const int AppendixColumn = 10;
+
+    /// <summary>
     ///     The least width in points that the title of an entry keeps, however narrow the page is.
     /// </summary>
     private const double LeastTitleWidth = 30;
@@ -108,6 +113,10 @@ internal sealed partial class BlockLayouter
         // Measure what the columns need: the widest page label, and the widest number of each level (a table of contents
         // without page numbers has no label column, and so reserves nothing for it)
         int LevelOf(NavMark entry) => isToc ? Math.Clamp(entry.Depth, 1, Theme.HeadingLevels) : 2;
+
+        // The number column of a level is shared by its entries; the level-1 entries of appendices ("Appendix A") have a
+        // column of their own, so that their long label does not widen the column of the numbers of the body
+        int ColumnOf(NavMark entry) => LevelOf(entry) + (isToc && entry.IsAppendix && entry.Depth == 1 ? AppendixColumn : 0);
         var labelWidth = 0.0;
         var numberWidth = new Dictionary<int, double>();
 
@@ -117,7 +126,8 @@ internal sealed partial class BlockLayouter
         for (var i = 0; i < entries.Count; i++)
         {
             var level = LevelOf(entries[i]);
-            represented.Add(level);
+            var column = ColumnOf(entries[i]);
+            represented.Add(column);
             var style = EntryStyle(isToc, level);
             var face = _fonts.Resolve(style.Text.Family, style.Text.Bold, style.Text.Italic);
             if (toc.PageNumbers)
@@ -129,8 +139,8 @@ internal sealed partial class BlockLayouter
             {
                 var raw = TextMeasure.Width(face, Showable(face, entries[i].Label), style.Text.Size, style.Text.LetterSpacing);
                 var width = raw + (style.Text.Size * NumberGapEm);
-                numberWidth[level] = Math.Max(numberWidth.GetValueOrDefault(level), width);
-                numberNeed[level] = Math.Max(numberNeed.GetValueOrDefault(level), raw + TextMeasure.Width(face, " ", style.Text.Size, style.Text.LetterSpacing));
+                numberWidth[column] = Math.Max(numberWidth.GetValueOrDefault(column), width);
+                numberNeed[column] = Math.Max(numberNeed.GetValueOrDefault(column), raw + TextMeasure.Width(face, " ", style.Text.Size, style.Text.LetterSpacing));
             }
         }
 
@@ -139,9 +149,9 @@ internal sealed partial class BlockLayouter
         // whose entries have no numbers has no floor but keeps the column that was stated for it
         if (isToc && toc.NumberGap is { } numberGaps)
         {
-            foreach (var level in represented)
+            foreach (var column in represented)
             {
-                numberWidth[level] = Math.Max(numberNeed.GetValueOrDefault(level), numberGaps.For(level));
+                numberWidth[column] = Math.Max(numberNeed.GetValueOrDefault(column), numberGaps.For(column % AppendixColumn));
             }
         }
 
@@ -182,7 +192,7 @@ internal sealed partial class BlockLayouter
             // (and reported once) instead of being measured and drawn as a missing glyph
             var entryToc = toc.PageNumbers && toc.Leader != " " ? toc with { Leader = Showable(run.Face, toc.Leader) } : toc;
             var indent = isToc ? style.Indent ?? ((level - 1) * toc.Indent) : 0;
-            var numberColumn = isToc ? numberWidth.GetValueOrDefault(level) : 0;
+            var numberColumn = isToc ? numberWidth.GetValueOrDefault(ColumnOf(entry)) : 0;
             var number = isToc ? Showable(run.Face, entry.Label) : string.Empty;
 
             // The connector goes before the number; the title lines up after both. A glyph (and the space after it) is text;

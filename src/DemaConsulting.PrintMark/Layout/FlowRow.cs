@@ -196,6 +196,131 @@ internal sealed record FlowRow(
     ///     0 by default, which drops the space of <see cref="GapBefore"/> there.
     /// </summary>
     public double TopSpace { get; init; }
+
+    /// <summary>
+    ///     Gets the names of the destinations that start at this row without being listed in the contents (the first row of a
+    ///     footnote), or <see langword="null"/> for none.
+    /// </summary>
+    public IReadOnlyList<string>? Anchors { get; init; }
+}
+
+/// <summary>
+///     A footnote as the layout hands it to the paginator: the rows of the note laid out once at the full width of the
+///     content, and the names of its two destinations.
+/// </summary>
+/// <remarks>
+///     <para>
+///         A note is derived data of the rows that hold its reference: the layout puts the note on the style of the
+///         reference (<see cref="RunStyle.Note"/>), the paginator reserves the room of the notes of a page while it fills
+///         the page, and the placer draws them at the bottom. The first row of the note takes no space above it and the
+///         rows after it keep theirs, so a note is as tall as <see cref="Height"/> says wherever it stands.
+///     </para>
+///     <para>
+///         The object is compared by reference (one object for each reference in the text) and is not changed after
+///         layout, so it is safe to share.
+///     </para>
+/// </remarks>
+internal sealed class FootnoteBody
+{
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="FootnoteBody"/> class.
+    /// </summary>
+    /// <param name="number">The number of the note.</param>
+    /// <param name="destination">The name of the destination at the first row of the note, which the reference goes to.</param>
+    /// <param name="referenceDestination">The name of the destination at the reference, which the label of the note goes back to.</param>
+    /// <param name="rows">The rows of the note; at least one.</param>
+    /// <exception cref="ArgumentNullException">Thrown when a name or the rows are null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="rows"/> is empty.</exception>
+    public FootnoteBody(int number, string destination, string referenceDestination, IReadOnlyList<FlowRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(referenceDestination);
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            throw new ArgumentException("A footnote has at least one row.", nameof(rows));
+        }
+
+        Number = number;
+        Destination = destination;
+        ReferenceDestination = referenceDestination;
+        Rows = rows;
+    }
+
+    /// <summary>
+    ///     Gets the number of the note.
+    /// </summary>
+    public int Number { get; }
+
+    /// <summary>
+    ///     Gets the name of the destination at the first row of the note.
+    /// </summary>
+    public string Destination { get; }
+
+    /// <summary>
+    ///     Gets the name of the destination at the reference in the text.
+    /// </summary>
+    public string ReferenceDestination { get; }
+
+    /// <summary>
+    ///     Gets the rows of the note.
+    /// </summary>
+    public IReadOnlyList<FlowRow> Rows { get; }
+
+    /// <summary>
+    ///     Gets the height of the whole note in points.
+    /// </summary>
+    public double Height => HeightOf(Rows, 0, Rows.Count);
+
+    /// <summary>
+    ///     Computes the height of a stretch of rows of a note: the first row takes no space above it, the others keep theirs.
+    /// </summary>
+    /// <param name="rows">The rows of the note.</param>
+    /// <param name="start">The index of the first row of the stretch.</param>
+    /// <param name="end">The index after the last row of the stretch.</param>
+    /// <returns>The height in points; 0 for an empty stretch.</returns>
+    public static double HeightOf(IReadOnlyList<FlowRow> rows, int start, int end)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var height = 0.0;
+        for (var i = start; i < end; i++)
+        {
+            height += rows[i].Height + (i > start ? rows[i].GapBefore : 0);
+        }
+
+        return height;
+    }
+
+    /// <summary>
+    ///     Finds the notes whose references stand in a row, in reading order, each once.
+    /// </summary>
+    /// <param name="row">The row. Must not be null.</param>
+    /// <returns>The notes; none for a repeated table header (a copy that is only decoration) and for a row without references.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="row"/> is null.</exception>
+    public static IReadOnlyList<FootnoteBody> Of(FlowRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        if (row.Artifact)
+        {
+            return [];
+        }
+
+        List<FootnoteBody>? notes = null;
+        foreach (var text in row.Items.OfType<RowText>())
+        {
+            foreach (var segment in text.Line.Segments)
+            {
+                if (segment.Style.Note is { } note && (notes is null || !notes.Contains(note)))
+                {
+                    (notes ??= []).Add(note);
+                }
+            }
+        }
+
+        return notes ?? [];
+    }
 }
 
 /// <summary>
@@ -229,4 +354,5 @@ internal enum NavKind
 /// <param name="Label">The section number of a heading or the label of a caption (<c>Table 3</c>); empty when there is none.</param>
 /// <param name="Text">The text of the heading or caption.</param>
 /// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
-internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth);
+/// <param name="IsAppendix">Whether the heading is an appendix or part of one, so that its number is a letter.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false);

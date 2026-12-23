@@ -71,3 +71,7 @@ that gives the cover or the table of contents a header or footer, or a body page
   default, body, cover, and toc masters and names body for content parts; a theme adds a landscape master that swaps the
   page size and keeps the header and footer of the default, and an appendix master that inherits body and changes one
   margin.
+- `MarkdownStyle_Defaults_AreTheDocumentedValues` and
+  `MarkdownStyle_BuiltInThemeFile_BindsToTheNewValuesOfTheBuiltInTheme` (`PrintMark-BuiltInTheme-MarkdownStyles`): the
+  built-in theme has bold terms, a 24 point indent, the ballot boxes, and scripts at 0.7 of the size raised by 0.35 and
+  lowered by 0.15, and the built-in theme file binds to the same values.

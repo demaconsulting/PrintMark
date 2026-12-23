@@ -11,12 +11,13 @@ the numbers in.
 
 #### Data Model
 
-- **`CellMeasure`** (`Column`, `Span`, `Min`, `Max`): a measured cell. `Column` is the zero-based index of its first
-  column, `Span` the number of columns (at least 1), `Min` the narrowest width including padding (the longest
-  unbreakable word), and `Max` the widest (the whole text on one line).
-- A column is described by two numbers, its narrowest and widest width, held in parallel arrays by the caller; the
-  widest width is never below the narrowest. The unit has no state. All members are pure functions of their arguments
-  and are safe for concurrent use.
+- **`CellMeasure`** (`Column`, `Span`, `Min`, `Max`, `HardMin`): a measured cell. `Column` is the zero-based index of
+  its first column, `Span` the number of columns (at least 1), `Min` the narrowest width including padding (the longest
+  unbreakable word), `Max` the widest (the whole text on one line), and `HardMin` (optional, `Min` when absent) the
+  narrowest width when long tokens break at their natural points.
+- A column is described by two numbers, its narrowest and widest width, held in parallel arrays by the caller, and
+  optionally a third, its hard minimum (never above the narrowest); the widest width is never below the narrowest. The
+  unit has no state. All members are pure functions of their arguments and are safe for concurrent use.
 - Widths are in points. The result of an allocation has one width per column; the widths add up to the width of the
   table, or to less when the content is narrower and the table is not full width.
 
@@ -32,7 +33,14 @@ changes. Cells outside the columns are ignored and a span that runs past the las
 width of every column is raised to its narrowest if it is below it. Precondition: `cells` is not null. Postcondition:
 two arrays of the length `columns`.
 
-##### TableLayouter.AllocateWidths(min, max, relative, width, fullWidth, out squeezed)
+##### TableLayouter.MeasureColumnsWithBreaks(columns, cells, floor)
+
+The same as `MeasureColumns` with a third array, the hard minimum of each column: it starts at the floor, is decided by
+the hard minimum of the cells of the column (`HardMin`, or `Min` for a cell without one), spreads a spanning cell's hard
+minimum like the others, and is finally cut to the narrowest width of the column if it is above it. `MeasureColumns` is
+this method without the third array.
+
+##### TableLayouter.AllocateWidths(min, max, relative, width, fullWidth, out squeezed, hardMin = null)
 
 Chooses the widths in the first case that applies:
 
@@ -40,13 +48,20 @@ Chooses the widths in the first case that applies:
    values do not add up to the whole. A column that would be narrower than its narrowest width is lifted to it, and the
    room comes from the columns that have more than their narrowest width, each giving in proportion to how much more it
    has. When the missing width is more than the spare width, the narrowest widths are scaled down to the table and
-   `squeezed` is set.
+   `squeezed` is set; when a hard minimum is given, the lifting is first tried again with the hard minimums in place of
+   the narrowest widths, and `squeezed` is set only when those do not fit either.
 2. **Everything fits at the widest widths**: every column gets its widest width. A full-width table scales them all by
    the same factor to fill the width.
-3. **The narrowest widths do not fit**: they are scaled down to the width of the table, and `squeezed` is set when the
-   scaling is more than a rounding tolerance of 0.01 point.
+3. **The narrowest widths do not fit** (by more than the tolerance): when a hard minimum is given and its sum fits,
+   every column gets its hard minimum and the rest of the width is shared in proportion to how much wider each column
+   would like to be than its hard minimum (the same sharing as in case 4, with the hard minimum as the base), and
+   `squeezed` is not set; otherwise the narrowest widths are scaled down to the width of the table, and `squeezed` is
+   set when the scaling is more than a rounding tolerance of 0.01 point.
 4. **In between**: every column gets its narrowest width and the rest of the width is shared in proportion to how much
    wider each column would like to be, so that long text wraps and short columns keep their width.
+
+Without a hard minimum (`null`, which the signer tables pass) the cases are those of the table without tokens, so a
+table that fits with whole words is laid out exactly as before.
 
 A table without columns gets an empty result. Postcondition: the widths add up to `width` in the cases that wrap or
 scale, and `squeezed` tells the caller that words have to be broken between characters.

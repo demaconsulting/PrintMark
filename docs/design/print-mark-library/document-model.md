@@ -31,7 +31,11 @@ file.
 | `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
 | `Paragraph` | Block | `Content` |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
-| `ListItem` | Block | `Blocks` |
+| `ListItem` | Block | `Blocks`, `Task` |
+| `DefinitionList` | Block | `Items` |
+| `DefinitionItem` | Value | `Terms`, `Definitions` |
+| `DefinitionTerm` | Value | `Content` |
+| `DefinitionBody` | Value | `Blocks` |
 | `BlockQuote` | Block | `Blocks` |
 | `CodeBlock` | Block | `Text`, `Language`, `Options` |
 | `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
@@ -42,6 +46,9 @@ file.
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
+| `Superscript`, `Subscript` | Inline | `Content` |
+| `FootnoteRef` | Inline | `Label`, `Blocks` |
+| `CrossReference` | Inline | `Items` (`ReferenceItem`), `Text` |
 | `Span` | Inline | `ClassName`, `Content` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
@@ -50,7 +57,8 @@ What the fields hold:
 
 - `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
 - `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
-  optional (see *Destinations* below).
+  optional (see *Destinations* below). `Classes` are the classes of the attribute block after the heading (empty by
+  default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`.
 - `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
@@ -66,6 +74,25 @@ What the fields hold:
 - `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);
   the model does not know whether the theme defines it. The `Content` of a span is copied and its `PlainText` is the
   plain text of the content, so the words of a document are the same with and without spans.
+- `ListItem.Task` is a `TaskState`: `None` for an ordinary item, `Unchecked` for `- [ ]`, and `Checked` for `- [x]`; a
+  task item shows a box in place of its bullet or number, and its blocks are the text after the box.
+- `DefinitionList.Items` holds one `DefinitionItem` for each term (or run of terms that share their definitions). An
+  item has one `DefinitionTerm` for each line of terms (inline content) and one `DefinitionBody` for each definition (a
+  list of blocks, so a definition may hold several paragraphs, lists, and code). The item and its two parts are plain
+  values and copy their lists like the blocks do.
+- `Superscript` and `Subscript` hold the raised and the lowered inline content; their `PlainText` is the text of the
+  content, so the words of a document are the same with and without them.
+- `FootnoteRef` is the reference to a footnote with its note: `Label` is what the author wrote (empty for an inline
+  note) and `Blocks` the content of the note (a copy, like the lists of the other types). Its `PlainText` is empty,
+  because the number is not the author's text and the note is not part of the sentence, so heading identifiers, titles,
+  and the entries of the table of contents do not include notes. A definition that is used twice is two references with
+  equal content.
+- `CrossReference` is a numbered reference such as `@fig:boot` or `[@fig:a; @fig:b]`: `Items` are the references in the
+  order written (a copy), each a `ReferenceItem` of a `LabelKind` (`Figure`, `Table`, `Section`, `Equation`, `Listing`),
+  the name without its prefix, and the flags of the written form; `Text` is the reference as typed. Its `PlainText` is
+  the typed text, because the model does not know the numbers (the layout writes them); the heading identifier is made
+  from that text. `TableBlock.Label`, `FigureBlock.Label`, and `CodeOptions.Label` hold the identifier as written
+  (`tbl:timing`), or null.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

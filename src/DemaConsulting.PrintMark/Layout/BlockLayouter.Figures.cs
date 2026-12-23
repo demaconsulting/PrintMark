@@ -77,7 +77,7 @@ internal sealed partial class BlockLayouter
         var alt = figure.Alt;
         if (alt.Length == 0 && caption.Count > 0)
         {
-            alt = InlineText.ToPlainText(caption).Trim();
+            alt = PlainOf(caption).Trim();
         }
 
         var decorative = alt.Length == 0;
@@ -88,6 +88,7 @@ internal sealed partial class BlockLayouter
         var captionLabel = string.Empty;
         var captionItems = captionNode is null ? null : BuildCaption(caption, style.Number, style.Label, captionStyle, captionNode, figure, ref _figureNumber, out captionLabel);
         var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel);
+        RegisterCaptionLabel(figure.Label, LabelKind.Figure, captionNode is not null && style.Number ? _figureNumber : 0, captionNav?.Dest, caption, figure);
         var captionAbove = style.CaptionPosition == CaptionPosition.Above;
 
         if (captionItems is not null && captionAbove)

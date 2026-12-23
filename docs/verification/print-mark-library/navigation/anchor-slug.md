@@ -56,3 +56,14 @@ fails for a spelling the unit promises to find, or a destination name that is no
 - `AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile`: destination names join prefix and anchor, differ
   between files for the same anchor, and a file without a heading has no first destination.
 - `AnchorSlug_First_FirstHeadingOrNone`: the first destination is that of the first heading added, whatever its anchor.
+
+The attribute block is in `Navigation/AnchorSlugAttributeTests.cs`:
+
+- `AnchorSlug_SplitAttributes_TrailingBlock_GivesTextIdentifierAndClasses` and
+  `AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException` (`PrintMark-AnchorSlug-Attributes`): `{.appendix}`,
+  `{#id .appendix}`, `{.appendix #id}`, and `{#x .a .b key=value}` give the text without the block, the identifier, and
+  the classes in order; `{width=50%}`, `{#}`, `{note}`, braces inside the text, and a text without braces are unchanged;
+  and a null text is refused.
+- `AnchorSlug_Add_HeadingWithClass_HasTheSlugOfItsTextAndReportsTheClasses` (`PrintMark-AnchorSlug-Attributes`): a
+  heading with a class has the slug of its text, a repeat is numbered as before, an identifier next to a class names the
+  heading, and the classes are reported.

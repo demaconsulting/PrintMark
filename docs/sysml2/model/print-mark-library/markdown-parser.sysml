@@ -5,11 +5,17 @@ package PrintMarkLibrary_MarkdownParser {
         doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs");
+            sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs", "src/DemaConsulting.PrintMark/PandocSyntax.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserSyntaxTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserFootnoteTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserCrossReferenceTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugAttributeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/markdown-parser.md");

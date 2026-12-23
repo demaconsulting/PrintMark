@@ -80,6 +80,57 @@ internal static class AnchorSlug
 
         return (trimmed[..open].TrimEnd(), id);
     }
+
+    /// <summary>
+    ///     Splits the Pandoc attribute block, written as <c>{#id .class1 .class2 key=value}</c>, from the end of a heading
+    ///     text. The identifier and the classes may come in any order; other attributes are dropped with the block.
+    /// </summary>
+    /// <remarks>
+    ///     A block that names neither an identifier nor a class (such as <c>{note}</c>) is text, not attributes, and stays.
+    /// </remarks>
+    /// <param name="text">The plain text of the heading.</param>
+    /// <returns>The text without the block, the identifier or <see langword="null"/>, and the classes (empty when there are none).</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    public static (string Text, string? CustomId, IReadOnlyList<string> Classes) SplitAttributes(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var trimmed = text.TrimEnd();
+        if (!trimmed.EndsWith('}'))
+        {
+            return (text, null, []);
+        }
+
+        var open = trimmed.LastIndexOf('{');
+        if (open < 0)
+        {
+            return (text, null, []);
+        }
+
+        string? id = null;
+        var classes = new List<string>();
+        var recognized = false;
+        foreach (var token in trimmed[(open + 1)..^1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (token.Length > 1 && token[0] == '#')
+            {
+                id ??= token[1..];
+                recognized = true;
+            }
+            else if (token.Length > 1 && token[0] == '.')
+            {
+                classes.Add(token[1..]);
+                recognized = true;
+            }
+            else if (token.Contains('=', StringComparison.Ordinal))
+            {
+                // Another attribute (key=value) is dropped with the block
+                continue;
+            }
+        }
+
+        return recognized ? (trimmed[..open].TrimEnd(), id, classes) : (text, null, []);
+    }
 }
 
 /// <summary>
@@ -139,9 +190,19 @@ internal sealed class AnchorTable
     /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id}</c>.</param>
     /// <returns>The anchor of the heading, its destination name, and the text without the custom identifier.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
-    public (string Anchor, string Destination, string Text) Add(string text)
+    public (string Anchor, string Destination, string Text) Add(string text) => Add(text, out _);
+
+    /// <summary>
+    ///     Adds the next heading of the file and reports the classes of its attribute block.
+    /// </summary>
+    /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id .class}</c> block.</param>
+    /// <param name="classes">Receives the classes written in the block (such as <c>appendix</c>); empty when there are none.</param>
+    /// <returns>The anchor of the heading, its destination name, and the text without the attribute block.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
+    public (string Anchor, string Destination, string Text) Add(string text, out IReadOnlyList<string> classes)
     {
-        var (plain, customId) = AnchorSlug.SplitCustomId(text);
+        var (plain, customId, written) = AnchorSlug.SplitAttributes(text);
+        classes = written;
 
         // The automatic slug is numbered like on GitHub, also when a custom identifier replaces it, so that the
         // numbering of the other headings does not depend on who wrote an identifier

@@ -35,6 +35,20 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     renderer never carry the flag.
 /// </param>
 /// <param name="SmallCapsSize">The size of the small capitals as a multiple of <see cref="Size"/>; only used when <paramref name="SmallCaps"/> is set.</param>
+/// <param name="Rise">
+///     How far in points the text is raised above the baseline (negative to lower it): superscripts and subscripts. The
+///     rise takes part in the equality, so a raised run never merges with a plain one, and it moves the drawing only, not
+///     the width, so measuring ignores it.
+/// </param>
+/// <param name="Note">
+///     The footnote that the text is the reference of, or <see langword="null"/>; the paginator finds the notes of a line
+///     through it, so the note stands at the bottom of the page that holds the line. Compared by reference.
+/// </param>
+/// <param name="BreakTokens">
+///     Whether a word that is wider than a line may break inside, at its natural points (after <c>_ . / \ - :</c> and at
+///     camelCase boundaries) and, when nothing else fits, between any two characters. No hyphen is drawn and text
+///     extraction keeps the original word (see <see cref="TokenFragment"/>). Table cells and inline code switch it on.
+/// </param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -46,7 +60,10 @@ internal sealed record RunStyle(
     TextTransform Transform = TextTransform.None,
     double LetterSpacing = 0,
     bool SmallCaps = false,
-    double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
+    double SmallCapsSize = TextStyle.DefaultSmallCapsSize,
+    double Rise = 0,
+    FootnoteBody? Note = null,
+    bool BreakTokens = false)
 {
     /// <summary>
     ///     Measures a text as it is drawn in this style: the width of the text in the face plus the letter spacing of every
@@ -118,7 +135,28 @@ internal sealed record ForcedBreak : IInlineItem;
 /// <param name="Text">The text of the segment.</param>
 /// <param name="Style">How the text looks.</param>
 /// <param name="Width">The natural width of the text in points, before any justification.</param>
-internal sealed record LineSegment(string Text, RunStyle Style, double Width);
+/// <param name="Fragment">
+///     The word that the text is a piece of when a line broke a long word inside, or <see langword="null"/> for text that
+///     is whole.
+/// </param>
+/// <param name="WordContinues">
+///     Whether the word that the text ends goes on in the next line (the line broke at a hyphen or a zero-width space inside
+///     a word of text that breaks tokens), so that the renderer adds no line-end space.
+/// </param>
+internal sealed record LineSegment(string Text, RunStyle Style, double Width, TokenFragment? Fragment = null, bool WordContinues = false);
+
+/// <summary>
+///     Says that a segment is a piece of a long word that the line breaker broke inside, so that the renderer can keep the
+///     word whole for text extraction and copy-paste.
+/// </summary>
+/// <remarks>
+///     The renderer writes the whole word as the replacement text (<c>/ActualText</c>) of the piece that starts the word
+///     and an empty replacement text for the later pieces, and adds no line-end space after a piece that is not the last.
+/// </remarks>
+/// <param name="Whole">The whole word, as it is written in the document.</param>
+/// <param name="IsFirst">Whether the segment starts the word.</param>
+/// <param name="IsLast">Whether the segment ends the word.</param>
+internal sealed record TokenFragment(string Whole, bool IsFirst, bool IsLast);
 
 /// <summary>
 ///     One line of text produced by the line breaker.
@@ -202,7 +240,24 @@ internal static class LineBreaker
     ///     Whether the line may break after this piece; the pieces up to and including one with this flag form an
     ///     unbreakable chunk.
     /// </param>
-    private sealed record Piece(PieceKind Kind, string Text, RunStyle? Style, double Width, bool BreakAfter);
+    /// <param name="SoftBreaks">
+    ///     For a word of a style that breaks tokens, the offsets in <paramref name="Text"/> (UTF-16 units, each between 1
+    ///     and the length minus 1) where a line may break when the word is wider than a line; <see langword="null"/> for none.
+    /// </param>
+    /// <param name="Fragment">The word that the piece is a piece of after a line broke it inside, or <see langword="null"/>.</param>
+    /// <param name="WordContinues">
+    ///     Whether the word goes on in the next piece (the piece ends at a hyphen or a zero-width space inside a word of text
+    ///     that breaks tokens), so that a line ending here adds no space to the extracted text.
+    /// </param>
+    private sealed record Piece(
+        PieceKind Kind,
+        string Text,
+        RunStyle? Style,
+        double Width,
+        bool BreakAfter,
+        IReadOnlyList<int>? SoftBreaks = null,
+        TokenFragment? Fragment = null,
+        bool WordContinues = false);
 
     /// <summary>
     ///     Breaks text into lines no wider than a width, optionally justifying them.
@@ -307,12 +362,35 @@ internal static class LineBreaker
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
     public static (double Min, double Max) NaturalWidths(IReadOnlyList<IInlineItem> items)
     {
+        var (min, max, _) = NaturalWidthsWithBreaks(items);
+        return (min, max);
+    }
+
+    /// <summary>
+    ///     Measures the narrowest and the widest width that text can take, and the narrowest width when long words of a
+    ///     style that breaks tokens are broken at their natural points.
+    /// </summary>
+    /// <remarks>
+    ///     The hard minimum is the width of the widest stretch that no natural break point splits: for text without such a
+    ///     style it equals the narrowest width. Table layout uses it to tell a table that has to give up words from one
+    ///     that only has to break long tokens at their natural points.
+    /// </remarks>
+    /// <param name="items">The text items and forced breaks in order. Must not be null.</param>
+    /// <returns>
+    ///     The narrowest width, the widest width, and the hard minimum in points (never more than the narrowest width); all 0
+    ///     for input without text.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
+    public static (double Min, double Max, double HardMin) NaturalWidthsWithBreaks(IReadOnlyList<IInlineItem> items)
+    {
         ArgumentNullException.ThrowIfNull(items);
 
         var pieces = Tokenize(items);
         double min = 0;
         double max = 0;
         double chunk = 0;
+        double hardMin = 0;
+        double stretch = 0;
         double line = 0;
         double pendingSpace = 0;
         var lineHasWord = false;
@@ -326,11 +404,13 @@ internal static class LineBreaker
                     pendingSpace = 0;
                     lineHasWord = false;
                     chunk = 0;
+                    stretch = 0;
                     break;
                 case PieceKind.Space:
                     // A space only counts when a word follows on the same line
                     pendingSpace = lineHasWord ? piece.Width : 0;
                     chunk = 0;
+                    stretch = 0;
                     break;
                 default:
                     line += pendingSpace + piece.Width;
@@ -338,18 +418,49 @@ internal static class LineBreaker
                     lineHasWord = true;
                     chunk += piece.Width;
                     min = Math.Max(min, chunk);
+                    stretch = AddStretch(piece, stretch, ref hardMin);
                     if (piece.BreakAfter)
                     {
                         chunk = 0;
+                        stretch = 0;
                     }
 
                     break;
             }
         }
 
-        return (min, Math.Max(max, line));
+        return (min, Math.Max(max, line), Math.Min(hardMin, min));
     }
 
+    /// <summary>
+    ///     Adds a word piece to the stretch that no natural break point splits and keeps the widest stretch seen.
+    /// </summary>
+    /// <param name="piece">The word piece.</param>
+    /// <param name="stretch">The width of the open stretch before the piece.</param>
+    /// <param name="widest">The widest stretch so far; updated.</param>
+    /// <returns>The width of the open stretch after the piece.</returns>
+    private static double AddStretch(Piece piece, double stretch, ref double widest)
+    {
+        if (piece.SoftBreaks is not { } softs)
+        {
+            stretch += piece.Width;
+            widest = Math.Max(widest, stretch);
+            return stretch;
+        }
+
+        var start = 0;
+        foreach (var offset in softs)
+        {
+            stretch += piece.Style!.Measure(piece.Text[start..offset]);
+            widest = Math.Max(widest, stretch);
+            stretch = 0;
+            start = offset;
+        }
+
+        stretch += piece.Style!.Measure(piece.Text[start..]);
+        widest = Math.Max(widest, stretch);
+        return stretch;
+    }
     /// <summary>
     ///     Wraps one line of preformatted text (code) at a width, keeping every character, including spaces.
     /// </summary>
@@ -503,6 +614,7 @@ internal static class LineBreaker
         {
             if (item is ForcedBreak)
             {
+                EndContinuation(pieces);
                 pieces.Add(new Piece(PieceKind.Forced, string.Empty, null, 0, true));
                 afterSpace = true;
                 previous = null;
@@ -541,6 +653,7 @@ internal static class LineBreaker
             {
                 // End the word and emit one space unless the previous character already was one
                 FlushWord(word, style, pieces, breakAfter: true);
+                EndContinuation(pieces);
                 if (!afterSpace)
                 {
                     var spaceStyle = style.SmallCaps ? Layout.SmallCaps.Plain(style) : style;
@@ -557,6 +670,7 @@ internal static class LineBreaker
                 // A zero-width space only marks a place where a line may break (generated reports use it to let long
                 // identifiers wrap); it is not drawn
                 FlushWord(word, style, pieces, breakAfter: true);
+                MarkContinuation(pieces, style);
                 previous = null;
                 continue;
             }
@@ -568,6 +682,7 @@ internal static class LineBreaker
             if (previous is { } before && IsBreakableDash(rune) && Rune.IsLetterOrDigit(before))
             {
                 FlushWord(word, style, pieces, breakAfter: true);
+                MarkContinuation(pieces, style);
                 previous = null;
                 continue;
             }
@@ -579,11 +694,85 @@ internal static class LineBreaker
     }
 
     /// <summary>
+    ///     Marks the last piece as one whose word goes on in the next piece (a break inside a word, at a hyphen or a
+    ///     zero-width space), for text that breaks tokens: a line that ends there adds no space to the extracted text.
+    /// </summary>
+    /// <param name="pieces">The pieces so far.</param>
+    /// <param name="style">The style of the text.</param>
+    private static void MarkContinuation(List<Piece> pieces, RunStyle style)
+    {
+        if (style.BreakTokens && pieces.Count > 0 && pieces[^1].Kind == PieceKind.Word)
+        {
+            pieces[^1] = pieces[^1] with { WordContinues = true };
+        }
+    }
+
+    /// <summary>
+    ///     Takes the mark of <see cref="MarkContinuation"/> back from the last piece, because a space or a forced break
+    ///     follows it and the word ends there.
+    /// </summary>
+    /// <param name="pieces">The pieces so far.</param>
+    private static void EndContinuation(List<Piece> pieces)
+    {
+        if (pieces.Count > 0 && pieces[^1] is { Kind: PieceKind.Word, WordContinues: true })
+        {
+            pieces[^1] = pieces[^1] with { WordContinues = false };
+        }
+    }
+
+    /// <summary>
     ///     Determines whether a line may break after a character, as a hyphen or dash inside a word.
     /// </summary>
     /// <param name="rune">The character.</param>
     /// <returns><see langword="true"/> for the hyphen-minus, the hyphen, and the en and em dashes.</returns>
     private static bool IsBreakableDash(Rune rune) => rune.Value is 0x2D or 0x2010 or 0x2013 or 0x2014;
+
+    /// <summary>
+    ///     Determines whether a character is one that a long word may break after: an underscore, a dot, a slash, a
+    ///     backslash, a colon, or a hyphen or dash.
+    /// </summary>
+    /// <param name="rune">The character.</param>
+    /// <returns><see langword="true"/> for <c>_ . / \ :</c> and the hyphens and dashes.</returns>
+    private static bool IsNaturalBreakCharacter(Rune rune) => rune.Value is 0x5F or 0x2E or 0x2F or 0x5C or 0x3A || IsBreakableDash(rune);
+
+    /// <summary>
+    ///     Finds the natural places inside a word where a line may break when the word is wider than a line: after an
+    ///     underscore, dot, slash, backslash, colon, hyphen or dash that is followed by another character, and at camelCase
+    ///     boundaries (<c>aB</c> breaks between the two, <c>ABc</c> breaks before <c>Bc</c>).
+    /// </summary>
+    /// <remarks>
+    ///     A run of such characters (as in <c>://</c>) breaks only after its last character, and no place is ever inside a
+    ///     text element (a surrogate pair or a base letter with its combining marks).
+    /// </remarks>
+    /// <param name="text">The word. Must not be null.</param>
+    /// <returns>The offsets in UTF-16 units, ascending, each between 1 and the length minus 1; <see langword="null"/> for none.</returns>
+    internal static IReadOnlyList<int>? FindSoftBreaks(string text)
+    {
+        if (text.Length < 2)
+        {
+            return null;
+        }
+
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        List<int>? result = null;
+        for (var e = 1; e < starts.Length; e++)
+        {
+            var previous = Rune.GetRuneAt(text, starts[e - 1]);
+            var current = Rune.GetRuneAt(text, starts[e]);
+            var upperAfterLower = Rune.IsLower(previous) && Rune.IsUpper(current);
+            var acronymEnd = Rune.IsUpper(previous)
+                && Rune.IsUpper(current)
+                && e + 1 < starts.Length
+                && Rune.IsLower(Rune.GetRuneAt(text, starts[e + 1]));
+            var afterPunctuation = IsNaturalBreakCharacter(previous) && !IsNaturalBreakCharacter(current);
+            if (upperAfterLower || acronymEnd || afterPunctuation)
+            {
+                (result ??= []).Add(starts[e]);
+            }
+        }
+
+        return result;
+    }
 
     /// <summary>
     ///     Emits the collected word characters as one piece and clears the buffer.
@@ -609,7 +798,7 @@ internal static class LineBreaker
         word.Clear();
         if (!style.SmallCaps)
         {
-            pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter));
+            pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter, style.BreakTokens ? FindSoftBreaks(text) : null));
             return;
         }
 
@@ -737,6 +926,51 @@ internal static class LineBreaker
         /// <param name="chunk">The pieces of the chunk.</param>
         private void SplitChunk(List<Piece> chunk)
         {
+            // A word of a style that breaks tokens first breaks at its natural points; the others (and a piece of a
+            // natural segment that is still wider than a line) break between characters
+            var breakTokens = chunk.Any(piece => piece.Style!.BreakTokens);
+            var units = breakTokens ? NaturalUnits(chunk) : CharacterUnits(chunk);
+            if (chunk[^1].WordContinues && units.Count > 0)
+            {
+                // The word goes on after the chunk: the last piece of the last unit keeps the mark
+                var lastUnit = units[^1];
+                lastUnit[^1] = lastUnit[^1] with { WordContinues = true };
+            }
+            var whole = breakTokens ? string.Concat(chunk.Select(piece => piece.Text)) : string.Empty;
+            for (var u = 0; u < units.Count; u++)
+            {
+                var unit = units[u];
+                var unitWidth = unit.Sum(piece => piece.Width);
+
+                // Start a new line when the unit does not fit; an empty line takes it regardless
+                if (_current.Count > 0 && _currentWidth + unitWidth > _width + Tolerance)
+                {
+                    EndLine(forced: false);
+                }
+
+                for (var p = 0; p < unit.Count; p++)
+                {
+                    var piece = unit[p];
+                    if (breakTokens)
+                    {
+                        piece = piece with { Fragment = new TokenFragment(whole, u == 0 && p == 0, u == units.Count - 1 && p == unit.Count - 1) };
+                    }
+
+                    _current.Add(piece);
+                    _currentWidth += piece.Width;
+                }
+            }
+        }
+
+        /// <summary>
+        ///     Cuts a chunk into one unit for every text element, the places a word that does not break at natural points
+        ///     may break.
+        /// </summary>
+        /// <param name="chunk">The pieces of the chunk.</param>
+        /// <returns>The units in order; each holds one piece.</returns>
+        private static List<List<Piece>> CharacterUnits(List<Piece> chunk)
+        {
+            var units = new List<List<Piece>>();
             foreach (var piece in chunk)
             {
                 var style = piece.Style!;
@@ -744,18 +978,72 @@ internal static class LineBreaker
                 while (elements.MoveNext())
                 {
                     var element = (string)elements.Current;
-                    var elementWidth = style.Measure(element);
-
-                    // Start a new line when the element does not fit; an empty line takes it regardless
-                    if (_current.Count > 0 && _currentWidth + elementWidth > _width + Tolerance)
-                    {
-                        EndLine(forced: false);
-                    }
-
-                    _current.Add(new Piece(PieceKind.Word, element, style, elementWidth, true));
-                    _currentWidth += elementWidth;
+                    units.Add([new Piece(PieceKind.Word, element, style, style.Measure(element), true)]);
                 }
             }
+
+            return units;
+        }
+
+        /// <summary>
+        ///     Cuts a chunk at the natural break points of its pieces; a piece of a natural segment that is wider than a line
+        ///     is cut between characters.
+        /// </summary>
+        /// <param name="chunk">The pieces of the chunk.</param>
+        /// <returns>The units in order, each a stretch that is placed on one line.</returns>
+        private List<List<Piece>> NaturalUnits(List<Piece> chunk)
+        {
+            var segments = new List<List<Piece>>();
+            var open = new List<Piece>();
+            foreach (var piece in chunk)
+            {
+                var start = 0;
+                if (piece.SoftBreaks is { } softs)
+                {
+                    foreach (var offset in softs)
+                    {
+                        open.Add(Slice(piece, start, offset));
+                        segments.Add(open);
+                        open = [];
+                        start = offset;
+                    }
+                }
+
+                open.Add(start == 0 ? piece : Slice(piece, start, piece.Text.Length));
+            }
+
+            if (open.Count > 0)
+            {
+                segments.Add(open);
+            }
+
+            var units = new List<List<Piece>>();
+            foreach (var segment in segments)
+            {
+                if (segment.Sum(piece => piece.Width) <= _width + Tolerance)
+                {
+                    units.Add(segment);
+                }
+                else
+                {
+                    units.AddRange(CharacterUnits(segment));
+                }
+            }
+
+            return units;
+        }
+
+        /// <summary>
+        ///     Cuts a part out of the text of a piece and measures it.
+        /// </summary>
+        /// <param name="piece">The piece.</param>
+        /// <param name="start">The offset of the first character.</param>
+        /// <param name="end">The offset after the last character.</param>
+        /// <returns>The part as a piece of its own.</returns>
+        private static Piece Slice(Piece piece, int start, int end)
+        {
+            var text = piece.Text[start..end];
+            return new Piece(PieceKind.Word, text, piece.Style, piece.Style!.Measure(text), true);
         }
 
         /// <summary>
@@ -768,19 +1056,38 @@ internal static class LineBreaker
             foreach (var piece in _current)
             {
                 var style = piece.Style!;
-                if (segments.Count > 0 && segments[^1].Style == style)
+
+                // Pieces of one broken word on the same line merge like any neighbors of equal style; a piece of a broken
+                // word never merges with text that is not part of the same word
+                if (segments.Count > 0 && segments[^1].Style == style && CanMerge(segments[^1].Fragment, piece.Fragment))
                 {
                     var last = segments[^1];
-                    segments[^1] = last with { Text = last.Text + piece.Text, Width = last.Width + piece.Width };
+                    segments[^1] = last with
+                    {
+                        Text = last.Text + piece.Text,
+                        Width = last.Width + piece.Width,
+                        Fragment = last.Fragment is null ? null : last.Fragment with { IsLast = piece.Fragment!.IsLast },
+                        WordContinues = piece.WordContinues
+                    };
                 }
                 else
                 {
-                    segments.Add(new LineSegment(piece.Text, style, piece.Width));
+                    segments.Add(new LineSegment(piece.Text, style, piece.Width, piece.Fragment, piece.WordContinues));
                 }
             }
 
             return new TextLine(segments, segments.Sum(segment => segment.Width), 0);
         }
+
+        /// <summary>
+        ///     Determines whether a piece may merge into the segment before it: both are whole text, or the piece continues
+        ///     the broken word that the segment is a piece of.
+        /// </summary>
+        /// <param name="last">The fragment of the segment, or <see langword="null"/>.</param>
+        /// <param name="next">The fragment of the piece, or <see langword="null"/>.</param>
+        /// <returns><see langword="true"/> when the two may be one segment.</returns>
+        private static bool CanMerge(TokenFragment? last, TokenFragment? next) =>
+            last is null ? next is null : next is { IsFirst: false } && !last.IsLast;
     }
 }
 

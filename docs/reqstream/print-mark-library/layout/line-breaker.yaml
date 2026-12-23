@@ -219,3 +219,35 @@ sections:
                   - LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth
                   - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak
                   - LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged
+
+              - id: PrintMark-LineBreaker-Rise
+                title: >-
+                  The LineBreaker shall keep runs that differ in their rise apart in separate segments, and measure and
+                  break the text as it does without a rise.
+                justification: |
+                  The renderer shifts a whole run, so a raised run must never be merged into plain text, and a shift
+                  does not change how wide the text is.
+                tests:
+                  - LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth
+
+              - id: PrintMark-LineBreaker-BreakTokens
+                title: >-
+                  The LineBreaker shall break a word of a style that breaks tokens, when it is wider than a line, at its
+                  natural points (after an underscore, dot, slash, backslash, colon, hyphen or dash, and at camelCase
+                  boundaries, never inside a text element), and between characters when a piece is still too wide,
+                  without a hyphen; keep a word that fits a line whole on the next line; mark the pieces of a broken
+                  word so that the renderer can keep it whole; measure the narrowest width of a word broken at its
+                  natural points; and lay out text without the switch as it did.
+                justification: |
+                  Long identifiers, paths and ids have no spaces; they must wrap at the places a reader expects, and
+                  text
+                  that never overflowed must keep the lines it always had.
+                tests:
+                  - LineBreaker_FindSoftBreaks_Words_BreakAtNaturalPoints
+                  - LineBreaker_Break_TokenWiderThanALine_BreaksAtNaturalPointsAndKeepsFragments
+                  - LineBreaker_Break_TokenThatFitsALine_MovesWholeToTheNextLine
+                  - LineBreaker_Break_PieceWiderThanALine_BreaksAnywhere
+                  - LineBreaker_Break_FlagOff_BreaksBetweenCharactersAsBefore
+                  - LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments
+                  - LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece
+                  - LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues

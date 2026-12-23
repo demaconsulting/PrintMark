@@ -512,3 +512,26 @@ sections:
                   Letter spacing is a visual effect; readers and assistive technology must still receive the words.
                 tests:
                   - PdfRenderer_Render_LetterSpacing_ExtractedTextIsUnchanged
+
+              - id: PrintMark-PdfRenderer-TextRise
+                title: >-
+                  The PdfRenderer shall draw a run with a rise shifted from the baseline by that rise for that run only,
+                  write nothing for a run without a rise, and leave the extracted text and the structure unchanged.
+                justification: |
+                  Superscripts and subscripts are visual shifts; the text that readers and search tools get must be the
+                  text as written, and ordinary text must be exactly as before.
+                tests:
+                  - PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack
+
+              - id: PrintMark-PdfRenderer-TokenReplacementText
+                title: >-
+                  The PdfRenderer shall draw each piece of a broken long token in a replacement-text span that holds the
+                  whole token for the first piece and nothing for the later pieces, draw no line-end space after a piece
+                  or a hyphen break that does not end its word, draw the line-end space of the last piece outside the
+                  span, and write nothing extra for runs without such marks.
+                justification: |
+                  Text extraction and copy-paste must give an identifier back as it was written, however it was wrapped,
+                  and the words around it must stay apart.
+                tests:
+                  - PdfRenderer_Render_BrokenToken_PiecesCarryTheWholeTokenAsReplacementText
+                  - PdfRenderer_Render_WordContinues_AddsNoLineEndSpace

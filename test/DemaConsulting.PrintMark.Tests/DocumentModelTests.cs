@@ -395,4 +395,65 @@ public class DocumentModelTests
         Assert.Throws<ArgumentNullException>(() => new CodeOptions(null, false, 1, null!, null, null));
         Assert.Throws<ArgumentNullException>(() => new Admonition("note", null, null!, "s.md", 1));
     }
+
+    /// <summary>
+    ///     Proves that the definition list types copy the lists they are given, so that a producer that changes its own
+    ///     lists afterwards cannot change the model, and that the new inlines read as the text of their content.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText()
+    {
+        // Arrange
+        var content = new List<IInline> { new TextRun("term") };
+        var blocks = new List<Block> { new ThematicBreak("s.md", 2) };
+        var terms = new List<DefinitionTerm> { new(content) };
+        var bodies = new List<DefinitionBody> { new(blocks) };
+        var item = new DefinitionItem(terms, bodies);
+        var items = new List<DefinitionItem> { item };
+        var list = new DefinitionList(items, "s.md", 1);
+
+        // Act: the producer changes its lists afterwards
+        content.Add(new TextRun("more"));
+        blocks.Clear();
+        terms.Clear();
+        bodies.Clear();
+        items.Clear();
+
+        // Assert: the model still holds what it was given
+        Assert.Single(list.Items);
+        Assert.Single(item.Terms);
+        Assert.Single(item.Terms[0].Content);
+        Assert.Single(item.Definitions);
+        Assert.Single(item.Definitions[0].Blocks);
+        Assert.Equal("s.md", list.SourceName);
+        Assert.Throws<ArgumentNullException>(() => new DefinitionItem(null!, bodies));
+        Assert.Throws<ArgumentNullException>(() => new DefinitionBody(null!));
+        Assert.Equal("x2", InlineText.ToPlainText([new TextRun("x"), new Superscript([new TextRun("2")])]));
+        Assert.Equal("H2", InlineText.ToPlainText([new TextRun("H"), new Subscript([new TextRun("2")])]));
+        Assert.Equal(TaskState.None, new ListItem([], "s.md", 1).Task);
+        Assert.Equal(TaskState.Checked, (new ListItem([], "s.md", 1) with { Task = TaskState.Checked }).Task);
+    }
+
+    /// <summary>
+    ///     Proves that a footnote reference keeps the label and a copy of the blocks of its note, that it reads as no text
+    ///     inside a sentence, and that a null list of blocks is refused.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText()
+    {
+        // Arrange
+        var blocks = new List<Block> { new Paragraph([new TextRun("note")], "s.md", 3) };
+        var reference = new FootnoteRef("a", blocks);
+
+        // Act: the producer changes its list afterwards
+        blocks.Clear();
+
+        // Assert
+        Assert.Equal("a", reference.Label);
+        Assert.Single(reference.Blocks);
+        Assert.Equal(string.Empty, reference.PlainText);
+        Assert.Equal("Text more", InlineText.ToPlainText([new TextRun("Text "), reference, new TextRun("more")]));
+        Assert.Single((reference with { Blocks = [new ThematicBreak("s.md", 1)] }).Blocks);
+        Assert.Throws<ArgumentNullException>(() => new FootnoteRef("a", null!));
+    }
 }

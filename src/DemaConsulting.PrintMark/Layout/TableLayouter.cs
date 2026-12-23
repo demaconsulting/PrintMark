@@ -10,7 +10,10 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         longest cell on a single line, plus padding). A table that fits at the widest widths uses them; a table
 ///         that does not fit gives each column its narrowest width and shares what is left in proportion to how much
 ///         wider the column would like to be, so that long text wraps and short columns stay short. When even the narrowest widths
-///         do not fit, the columns are scaled down and words are broken between characters.
+///         do not fit, the columns are scaled down and words are broken between characters. Where the tokens of the cells may
+///         break at their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), a table whose whole words do
+///         not fit shares the width between the narrowest widths of the broken tokens instead (the hard minimum), and the
+///         columns are squeezed only when even those do not fit.
 ///     </para>
 ///     <para>
 ///         All members are pure functions of their arguments and safe for concurrent use.
@@ -25,7 +28,11 @@ internal static class TableLayouter
     /// <param name="Span">The number of columns of the cell, at least 1.</param>
     /// <param name="Min">The narrowest width of the cell including padding.</param>
     /// <param name="Max">The widest width of the cell including padding.</param>
-    internal readonly record struct CellMeasure(int Column, int Span, double Min, double Max);
+    /// <param name="HardMin">
+    ///     The narrowest width of the cell including padding when its long tokens break at their natural points, or
+    ///     <see langword="null"/> when it is the same as <paramref name="Min"/>.
+    /// </param>
+    internal readonly record struct CellMeasure(int Column, int Span, double Min, double Max, double? HardMin = null);
 
     /// <summary>
     ///     Tolerance in points below which a width difference is not worth reporting.
@@ -46,12 +53,33 @@ internal static class TableLayouter
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="cells"/> is null.</exception>
     public static (double[] Min, double[] Max) MeasureColumns(int columns, IEnumerable<CellMeasure> cells, double floor)
     {
+        var (min, max, _) = MeasureColumnsWithBreaks(columns, cells, floor);
+        return (min, max);
+    }
+
+    /// <summary>
+    ///     Computes the narrowest and widest width of every column from the cells, and the narrowest width when the long
+    ///     tokens of the cells break at their natural points.
+    /// </summary>
+    /// <remarks>
+    ///     Cells of one column decide it; a cell that spans several columns only widens them (evenly) when the columns
+    ///     together are narrower than the cell needs. The hard minimum of a column is never above its narrowest width.
+    /// </remarks>
+    /// <param name="columns">The number of columns.</param>
+    /// <param name="cells">The measured cells of all rows.</param>
+    /// <param name="floor">The smallest width of any column (the padding of a cell).</param>
+    /// <returns>The narrowest width, the widest width, and the hard minimum of each column.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="cells"/> is null.</exception>
+    public static (double[] Min, double[] Max, double[] HardMin) MeasureColumnsWithBreaks(int columns, IEnumerable<CellMeasure> cells, double floor)
+    {
         ArgumentNullException.ThrowIfNull(cells);
 
         var min = new double[columns];
         var max = new double[columns];
+        var hard = new double[columns];
         Array.Fill(min, floor);
         Array.Fill(max, floor);
+        Array.Fill(hard, floor);
         var list = cells.Where(cell => cell.Column >= 0 && cell.Column < columns).ToList();
 
         // Cells of one column first, because they alone decide it
@@ -59,6 +87,7 @@ internal static class TableLayouter
         {
             min[cell.Column] = Math.Max(min[cell.Column], cell.Min);
             max[cell.Column] = Math.Max(max[cell.Column], cell.Max);
+            hard[cell.Column] = Math.Max(hard[cell.Column], Math.Min(cell.HardMin ?? cell.Min, cell.Min));
         }
 
         // A spanning cell widens its columns evenly by what they lack
@@ -68,15 +97,17 @@ internal static class TableLayouter
             var span = last - cell.Column;
             Spread(min, cell.Column, span, cell.Min);
             Spread(max, cell.Column, span, cell.Max);
+            Spread(hard, cell.Column, span, Math.Min(cell.HardMin ?? cell.Min, cell.Min));
         }
 
-        // The widest width is never below the narrowest
+        // The widest width is never below the narrowest, and the hard minimum never above it
         for (var i = 0; i < columns; i++)
         {
             max[i] = Math.Max(max[i], min[i]);
+            hard[i] = Math.Min(hard[i], min[i]);
         }
 
-        return (min, max);
+        return (min, max, hard);
     }
 
     /// <summary>
@@ -91,7 +122,14 @@ internal static class TableLayouter
     /// <param name="width">The width available to the table.</param>
     /// <param name="fullWidth">Whether the table fills <paramref name="width"/> even when its content needs less.</param>
     /// <param name="squeezed">
-    ///     Receives <see langword="true"/> when a column is narrower than its narrowest width, so that words have to be broken.
+    ///     Receives <see langword="true"/> when a column is narrower than its narrowest width, so that words have to be broken;
+    ///     when <paramref name="hardMin"/> is given, only when a column is narrower than its hard minimum.
+    /// </param>
+    /// <param name="hardMin">
+    ///     The narrowest width of each column when long tokens break at their natural points, or <see langword="null"/> when
+    ///     tokens are not broken that way. A table whose columns fit at their narrowest widths is laid out as if this were
+    ///     null; a table that does not fit shares the width between the hard minimums, so that long tokens break at their
+    ///     natural points and the table is not reported as squeezed.
     /// </param>
     /// <returns>The width of each column; they add up to <paramref name="width"/>, or to less when the content is narrower and the table is not full width.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
@@ -101,7 +139,8 @@ internal static class TableLayouter
         IReadOnlyList<double?>? relative,
         double width,
         bool fullWidth,
-        out bool squeezed)
+        out bool squeezed,
+        IReadOnlyList<double>? hardMin = null)
     {
         ArgumentNullException.ThrowIfNull(min);
         ArgumentNullException.ThrowIfNull(max);
@@ -119,12 +158,15 @@ internal static class TableLayouter
         if (relative is not null && relative.Count == count && relative.All(value => value is > 0))
         {
             var total = relative.Sum(value => value!.Value);
-            for (var i = 0; i < count; i++)
+            widths = Relative(relative, total, width);
+            widths = LiftNarrowColumns(widths, min, width, out squeezed);
+            if (squeezed && hardMin is not null)
             {
-                widths[i] = width * relative[i]!.Value / total;
+                // The whole words do not fit: lift the columns only to what their tokens need when broken
+                widths = LiftNarrowColumns(Relative(relative, total, width), hardMin, width, out squeezed);
             }
 
-            return LiftNarrowColumns(widths, min, width, out squeezed);
+            return widths;
         }
 
         var sumMin = min.Sum();
@@ -143,6 +185,13 @@ internal static class TableLayouter
 
         if (sumMin >= width)
         {
+            // The words do not fit; when the tokens can break at natural points and then fit, every column keeps what its
+            // tokens need broken and the rest goes to the columns that want more
+            if (hardMin is not null && sumMin > width + Tolerance && hardMin.Sum() <= width + Tolerance)
+            {
+                return Share(hardMin, max, width);
+            }
+
             // Not even the words fit: scale the narrowest widths down to the table
             squeezed = sumMin > width + Tolerance;
             var scale = width / sumMin;
@@ -155,11 +204,43 @@ internal static class TableLayouter
         }
 
         // In between: every column gets its narrowest width and the rest goes to the columns that want more
-        var extra = width - sumMin;
-        var wanted = sumMax - sumMin;
-        for (var i = 0; i < count; i++)
+        return Share(min, max, width);
+    }
+
+    /// <summary>
+    ///     Gives every column its width fraction of the table.
+    /// </summary>
+    /// <param name="relative">The fractions; all greater than 0.</param>
+    /// <param name="total">The sum of the fractions.</param>
+    /// <param name="width">The width of the table.</param>
+    /// <returns>The widths, which add up to <paramref name="width"/>.</returns>
+    private static double[] Relative(IReadOnlyList<double?> relative, double total, double width)
+    {
+        var widths = new double[relative.Count];
+        for (var i = 0; i < widths.Length; i++)
         {
-            widths[i] = min[i] + (extra * (max[i] - min[i]) / wanted);
+            widths[i] = width * relative[i]!.Value / total;
+        }
+
+        return widths;
+    }
+
+    /// <summary>
+    ///     Gives every column a base width and shares the rest of the table among the columns in proportion to how much
+    ///     wider than the base each would like to be.
+    /// </summary>
+    /// <param name="basis">The width each column gets first; their sum must not exceed <paramref name="width"/>.</param>
+    /// <param name="max">The widest width of each column.</param>
+    /// <param name="width">The width of the table.</param>
+    /// <returns>The widths, which add up to <paramref name="width"/> when the columns want more than the basis.</returns>
+    private static double[] Share(IReadOnlyList<double> basis, IReadOnlyList<double> max, double width)
+    {
+        var widths = new double[basis.Count];
+        var extra = Math.Max(width - basis.Sum(), 0);
+        var wanted = max.Sum() - basis.Sum();
+        for (var i = 0; i < widths.Length; i++)
+        {
+            widths[i] = wanted > 0 ? basis[i] + (extra * (max[i] - basis[i]) / wanted) : basis[i];
         }
 
         return widths;

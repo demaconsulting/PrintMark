@@ -128,6 +128,11 @@ internal static class ThemeKeys
     public const string StyleFigure = "figure";
 
     /// <summary>
+    ///     The name of the definition list style.
+    /// </summary>
+    public const string StyleDefinitions = "definitions";
+
+    /// <summary>
     ///     The name of the style of the table of contents title.
     /// </summary>
     public const string StyleTocTitle = "toc-title";
@@ -188,7 +193,7 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet Root = new(
         string.Empty,
-        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates"]);
+        ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes", "cross-references"]);
 
     /// <summary>
     ///     The keys of one font family: its four faces.
@@ -198,12 +203,19 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the <c>typography</c> section.
     /// </summary>
-    public static readonly ThemeKeySet Typography = new("typography", ["kerning", "justify", "widows", "orphans"]);
+    public static readonly ThemeKeySet Typography = new(
+        "typography",
+        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop", "break-tokens"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
     /// </summary>
-    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap"]);
+    public static readonly ThemeKeySet HeadingNumbers = new("heading-numbers", ["format", "depth", "enabled", "gap", "appendix"]);
+
+    /// <summary>
+    ///     The keys of the <c>heading-numbers.appendix</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet HeadingNumbersAppendix = new("heading-numbers.appendix", ["prefix", "style"]);
 
     /// <summary>
     ///     The keys of the <c>navigation</c> section.
@@ -289,7 +301,7 @@ internal static class ThemeKeys
         Styles,
         [
             StyleBody, StyleCode, StyleQuote, StyleList, StyleRule, StyleLink, StyleTable, StyleCaption, StyleAdmonitions,
-            StyleInlineCode, StyleSpans, StyleFigure, .. HeadingNames, .. TocStyleNames
+            StyleInlineCode, StyleSpans, StyleFigure, StyleDefinitions, .. HeadingNames, .. TocStyleNames
         ],
         Open: true);
 
@@ -316,7 +328,7 @@ internal static class ThemeKeys
             .. TextKeys,
             "header-fill", "header-color", "header-bold", "header-size", "stripe-fill", "border-color", "border-width",
             "outer-border-width", "outer-border-color", "header-rule-width", "header-rule-color", "borders", "padding", "width",
-            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size"
+            "valign", "stripe-start", "space-before", "space-after", "repeat-header", "caption", "number", "label", "text-transform", "letter-spacing", "font-variant", "small-caps-size", "break-tokens"
         ]);
 
     /// <summary>
@@ -372,12 +384,72 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet List = new(
         Styles + ".list",
-        ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height"]);
+        ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height", "task-unchecked", "task-checked", "task-color"]);
+
+    /// <summary>
+    ///     The keys of the definition list style.
+    /// </summary>
+    public static readonly ThemeKeySet Definitions = new(
+        Styles + ".definitions",
+        ["term", "indent", "term-gap", "item-spacing", "space-before", "space-after"]);
+
+    /// <summary>
+    ///     The keys of the style of the terms of a definition list: the text keys of a block style.
+    /// </summary>
+    public static readonly ThemeKeySet DefinitionTerm = new(
+        Styles + ".definitions.term",
+        [.. TextKeys, "letter-spacing", "text-transform", "font-variant", "small-caps-size"]);
+
+    /// <summary>
+    ///     The keys of the <c>footnotes</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet Footnotes = new(
+        "footnotes",
+        ["numbering", "reference", "text", "label", "rule", "gap", "max-height"]);
+
+    /// <summary>
+    ///     The keys of the number of a footnote in the text.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteReference = new("footnotes.reference", ["scale", "rise", "color", "bold", "link"]);
+
+    /// <summary>
+    ///     The keys of the text of the notes: the text keys of a block style and the indent of the notes.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteText = new(
+        "footnotes.text",
+        [.. TextKeys, "letter-spacing", "text-transform", "font-variant", "small-caps-size", "indent"]);
+
+    /// <summary>
+    ///     The keys of the number in front of a note.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteLabel = new("footnotes.label", ["format", "scale", "rise", "gap"]);
+
+    /// <summary>
+    ///     The keys of the rule above the notes of a page.
+    /// </summary>
+    public static readonly ThemeKeySet FootnoteRule = new("footnotes.rule", ["color", "width", "length", "space-before", "space-after"]);
+
+    /// <summary>
+    ///     The keys of the <c>cross-references</c> section.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferences = new(
+        "cross-references",
+        ["prefixes", "link", "ranges", "delimiter", "range-delimiter", "page", "color", "underline"]);
+
+    /// <summary>
+    ///     The keys of the prefixes of cross-references: one for each kind of label.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferencePrefixes = new("cross-references.prefixes", ["fig", "tbl", "sec", "eq", "lst", "app"]);
+
+    /// <summary>
+    ///     The keys of the prefix words of one kind of label.
+    /// </summary>
+    public static readonly ThemeKeySet CrossReferencePrefix = new("cross-references.prefixes.(fig|tbl|sec|eq|lst|app)", ["singular", "plural"]);
 
     /// <summary>
     ///     The keys of the inline code style.
     /// </summary>
-    public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background"]);
+    public static readonly ThemeKeySet InlineCode = new(Styles + ".inline-code", ["font", "size", "scale", "color", "background", "break-tokens"]);
 
     /// <summary>
     ///     The keys of one character style (a span class).
@@ -550,12 +622,14 @@ internal static class ThemeKeys
     [
         Root, Fonts, Typography, HeadingNumbers, Navigation, Bookmarks, Toc, TocLeader, TocConnector,
         Signatories, EmptyText, EmptyTextInset, SignatoryGroup, Columns, SignatoryLine, Anchors, SignatureFields, Revisions,
-        StyleNames, Block, TocBlock, Table, Figure, Caption, Code, CodeTokens, Admonition, Quote, List, InlineCode, Span, Rule, Link,
+        StyleNames, Block, TocBlock, Table, Figure, Caption, Code, CodeTokens, Admonition, Quote, List, InlineCode, Span, Rule, Link, Definitions, DefinitionTerm,
         Defaults, DefaultsParts,
         Template, Size, Margins, Content, Background, BackgroundFocus,
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,
         LayerBox, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
-        LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories
+        LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories,
+        Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule, HeadingNumbersAppendix,
+        CrossReferences, CrossReferencePrefixes, CrossReferencePrefix
     ];
 
     /// <summary>

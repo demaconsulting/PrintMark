@@ -7,6 +7,7 @@ This document describes the unit-level verification strategy for the `MarkdownPa
 The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdown text and assert on the returned
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
+`MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
 and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
 between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
 (fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
@@ -204,8 +205,129 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_HtmlBlockWithQuotedGreaterThan_KeepsOnlyVisibleText`: a `>` inside a quoted attribute value
   (double or single quotes, also in a nested tag) does not end the tag, so only the visible text is kept, and a `>` in
   the text between tags is kept.
-- `MarkdownParser_Parse_Footnote_BecomesTextWithWarnings`: reference and definition as text, `PM0005`.
+- `MarkdownParser_Parse_Footnote_BecomesReferenceWithNote`, `MarkdownParser_Parse_UnsupportedFootnoteForms_AreReported`,
+  and `MarkdownParser_Parse_FootnoteWithUnsupportedBlock_KeepsTheTextAndReports`: a reference is an inline that carries
+  the paragraphs of its definition and nothing is reported; an unused definition is `PM0005` on its own line and is left
+  out, a reference inside a note is written as text and reported, and a heading in a note is a paragraph of its text,
+  reported, while a list and code stay.
 - `MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning`: nesting below and beyond the limit of Markdig is cut off
   with `PM0007` and still returns a document.
 - `MarkdownParser_Parse_OddInput_NeverThrows`: control characters, unbalanced markup, unterminated fences, invalid
   entities, and a lone surrogate never throw.
+
+#### Pandoc Extensions: Definition Lists, Task Lists, Scripts, and Captions
+
+These scenarios are in `MarkdownParserSyntaxTests.cs`.
+
+- `MarkdownParser_DefinitionList_TermsAndDefinitions_AreGroupedByTerm`,
+  `MarkdownParser_DefinitionList_FormattedTermAndBlockContent_KeepsBoth`,
+  `MarkdownParser_DefinitionList_TildeMarker_IsADefinition`, and
+  `MarkdownParser_DefinitionList_InsideAListItem_IsNested` (`PrintMark-MarkdownParser-DefinitionLists`): terms with one
+  or several definitions, several terms with shared definitions, a blank line between a term and its definition, a
+  formatted term, a definition of several blocks, the tilde marker, and a list nested in a list item give the entries
+  and blocks of the model and no diagnostic.
+- `MarkdownParser_Caption_ColonOrTableLine_NextToATable_IsTheCaptionOfTheTable` (a theory of thirteen documents),
+  `MarkdownParser_Caption_TwoCaptionedTables_EachKeepsItsCaption`,
+  `MarkdownParser_Caption_ColonLineWithoutATable_IsADefinition`,
+  `MarkdownParser_Caption_ColonLineDirectlyUnderText_BeforeATable_IsADefinition`, and
+  `MarkdownParser_Caption_ColonLineGluedToAPipeTable_IsNotADefinitionOfTheTable`
+  (`PrintMark-MarkdownParser-TableCaptionColon`): the caption of a pipe or a grid table is its caption after the table,
+  and before it with nothing, a heading, a paragraph, or a list in front, with or without `{#tbl:id}`, in the colon form
+  and the `Table:` form, over several lines, and for two tables in a row, and no definition list or stray paragraph is
+  made of it; a colon line under a line of text stays a definition, also with a table after it, and a colon line with no
+  table next to it is a definition.
+- `MarkdownParser_TaskList_Boxes_AreTheStateOfTheItems` and
+  `MarkdownParser_TaskList_NumberedListAndBoxInTheMiddle_AreRead` (`PrintMark-MarkdownParser-TaskLists`): `[ ]`, `[x]`,
+  and `[X]` at the start of an item are the state of the item and not text, an ordinary item has none, and a box in the
+  middle of an item is written as text.
+- `MarkdownParser_Scripts_CaretAndTilde_MakeSuperscriptAndSubscript`,
+  `MarkdownParser_Scripts_DoubleTilde_IsStillStrikethrough`,
+  `MarkdownParser_Scripts_SingleTilde_IsNoLongerStrikethrough`, `MarkdownParser_Scripts_RunWithBlank_IsWrittenAsTyped`,
+  `MarkdownParser_Scripts_EscapedBlank_BecomesANoBreakSpace`,
+  `MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork`, and
+  `MarkdownParser_Scripts_InCellHeadingAndLink_AreRead` (`PrintMark-MarkdownParser-Scripts`): carets and a single tilde
+  make superscripts and subscripts, two tildes stay strikethrough, a run with white space is written as typed, an
+  escaped blank is a no-break space, a footnote reference still works beside a superscript, and scripts are read in
+  cells, headings (whose identifier ignores the markers), and links.
+
+The scenarios of footnotes are in `MarkdownParserTests.cs` and `MarkdownParserFootnoteTests.cs`:
+
+- `MarkdownParser_Parse_FootnoteUsedTwice_GivesEachReferenceItsOwnNote`,
+  `MarkdownParser_Footnote_AdjacentReferences_AreTwoReferences`,
+  `MarkdownParser_Footnote_AdjacentBracketsThatAreNotReferences_KeepTheirMeaning`,
+  `MarkdownParser_Footnote_DefinitionWithBlocks_KeepsEveryBlock`, and
+  `MarkdownParser_Footnote_DefinitionsBelongToTheirFile` (`PrintMark-MarkdownParser-Footnotes`): a definition used twice
+  is two references with equal content; two and three references side by side are all read, in order; two brackets that
+  are not both references (undefined labels, a `[text][label]` link) keep the meaning that Markdown gives them; a
+  definition holds a paragraph, a list, a quotation, and code in order; and a reference does not see a definition of
+  another file, while the unused definition of that file is reported with its file and line.
+- `MarkdownParser_InlineNote_Text_IsAReferenceWithItsFormattedParagraph`,
+  `MarkdownParser_InlineNote_Brackets_NestAndAreEscaped`, `MarkdownParser_InlineNote_NotANote_IsTextOrSuperscript`, and
+  `MarkdownParser_InlineNote_InBlocks_IsFoundEverywhere` (`PrintMark-MarkdownParser-InlineNotes`): an inline note is a
+  reference with a paragraph that keeps emphasis and code; nested brackets, an escaped bracket, and a code span with a
+  bracket give the whole text; a note that never closes is text and a superscript beside a note still works; and notes
+  in a heading (whose identifier ignores them), a list item, a table cell, and across two lines are found.
+- `MarkdownParser_InlineNote_NestedOrNotInline_IsReportedOrKeptAsText`
+  (`PrintMark-MarkdownParser-UnsupportedFootnotes`): a note inside an inline note is written as text and reported on its
+  line, and a text that is a list is the text of one paragraph.
+
+The attribute block of a heading is in `Navigation/AnchorSlugAttributeTests.cs`:
+
+- `MarkdownParser_Heading_AppendixClass_IsStrippedAndKept` and `Heading_Classes_AreCopiedAndEmptyByDefault`
+  (`PrintMark-MarkdownParser-HeadingClasses`): `{.appendix}` and `{#id .appendix}` give the heading its classes, the
+  text without the block, and the anchor of the text (or the identifier), only the level-1 heading with the class starts
+  the appendices, a link to the title finds the heading, and the classes are a copy.
+- `MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored` (`PrintMark-MarkdownParser-HeadingClasses`):
+  the class on a level-2 heading is one `PM0042` warning with the source and line, does not start the appendices, and is
+  still taken from the text.
+
+The numbered cross-references are in `MarkdownParserCrossReferenceTests.cs`:
+
+- `MarkdownParser_CrossReference_BareForm_ReadsEachPrefix`,
+  `MarkdownParser_CrossReference_CapitalizedPrefix_IsFlaggedAndOtherCapitalsAreText`,
+  `MarkdownParser_CrossReference_BracketGroup_ReadsListsSuppressionCustomPrefixAndPage`, and
+  `MarkdownParser_CrossReference_Name_TakesInnerPunctuationButNotTheEnd` (`PrintMark-MarkdownParser-CrossReferences`):
+  each of the five prefixes is read with the text around it as text and a full stop after the name outside it; a capital
+  first letter is flagged and `FIG` is text; a group has several references, the minus sign, a prefix of its own, and
+  the suffix `, page`; a name keeps hyphens, underscores, dots, colons, and slashes inside and drops the punctuation at
+  its end.
+- `MarkdownParser_CrossReference_LookAlikes_StayLiteral` and
+  `MarkdownParser_CrossReference_OtherConstructs_AreNotDisturbed` (`PrintMark-MarkdownParser-CrossReferences`): an
+  e-mail address, a lone at sign, `@smith2020`, `[@smith2020]`, a prefix without a name, an escaped at sign, and an at
+  sign after an underscore stay text exactly as typed; a reference in a code span is code, a link whose text holds a
+  reference stays one link with the typed text, a reference link, two address links, and a footnote beside a reference
+  are as before.
+- `MarkdownParser_CrossReference_InBlocks_IsFoundEverywhere` (`PrintMark-MarkdownParser-CrossReferences`): a reference
+  in a heading, a list item, emphasis, and a table cell is read.
+- `MarkdownParser_CrossReference_Labels_AreCapturedFromCaptionsAttributesAndFences`
+  (`PrintMark-MarkdownParser-CrossReferences`): the label of a table is read from a caption before and after it, of a
+  figure from an image and a diagram, of a listing from its fence, a fence without one has none, and the heading's
+  identifier is its anchor.
+
+The brace form of diagram fences and the links to headings of other files are in `MarkdownParserBraceDiagramTests.cs`
+and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
+
+- `MarkdownParser_Parse_BraceDiagramFence_IsAFigure`, `MarkdownParser_Parse_BraceDiagramFence_EqualsThePlainForm`, and
+  `MarkdownParser_Parse_BraceDiagramFence_ReadsTheLabel` (`PrintMark-MarkdownParser-BraceDiagrams`): every diagram
+  language in the brace form (also in capitals, with no attribute, with a space or a class before, and `{ .mermaid }`)
+  is a figure with the extension of its renderer, the source, the caption, and the size, equal to the plain form, and
+  the label of the braces is the label of the figure, before or after the class.
+- `MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly` (`PrintMark-MarkdownParser-BraceDiagrams`): `imageClass`,
+  `format`, and `background` are one Info of the code PM0014 with the line and the three names, in both forms, and
+  `caption` and `width` are not named.
+- `MarkdownParser_Parse_BraceFenceOfCode_StaysCode` and `MarkdownParser_Parse_DiagramInFootnote_IsPM0026`
+  (`PrintMark-MarkdownParser-BraceDiagrams`): `{.cs}` is code with its language and no report; a diagram in a footnote
+  is PM0026, a warning, and an error with the strict targets.
+- `MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading` and
+  `MarkdownParser_Parse_CustomIdOfOtherFile_Resolves` (`PrintMark-MarkdownParser-DocumentWideLinks`): the heading of
+  another file that comes before or after, by anchor, custom identifier, or automatic anchor, is the destination, with
+  no report.
+- `MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles` and
+  `MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide` (`PrintMark-MarkdownParser-DocumentWideLinks`): a
+  heading of the file itself wins, and a link that names a file does not look in the others.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates`,
+  `MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028`, and
+  `MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028` (`PrintMark-MarkdownParser-DocumentWideLinks`): two
+  other files with the anchor give no link, PM0028 and PM0043 (a warning, an error when strict) with the file and line
+  and the names of the files; no file with the anchor gives only PM0028; with the setting off an anchor of another file
+  is PM0028 only.

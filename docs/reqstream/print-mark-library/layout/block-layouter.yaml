@@ -1016,3 +1016,150 @@ sections:
                   without a role.
                 tests:
                   - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows
+
+              - id: PrintMark-BlockLayouter-DefinitionLists
+                title: >-
+                  The BlockLayouter shall lay out a definition list with each term in the term style above its
+                  definitions, which are indented by the indent of the style, with the gaps of the style, the term kept
+                  with its definition, and the structure of a list with the terms of an entry as the label of its first
+                  item and each definition as the body of an item.
+                justification: |
+                  A reader sees the terms as headwords of the definitions, and assistive technology needs the list
+                  structure to read them as such; no item may hold two bodies.
+                tests:
+                  - BlockLayouter_DefinitionList_TermAndDefinition_TermBoldAndDefinitionIndented
+                  - BlockLayouter_DefinitionList_Structure_IsListItemsWithLabelAndBody
+                  - BlockLayouter_DefinitionList_SeveralTerms_ShareTheLabelOfTheFirstItem
+                  - BlockLayouter_DefinitionList_ThemeSpacing_SetsTheGapsAndTheIndent
+                  - BlockLayouter_DefinitionList_DefinitionOfSeveralBlocks_KeepsParagraphSpacing
+                  - BlockLayouter_DefinitionList_TermStyle_FollowsTheThemeAndKeepsWhatItLeavesOut
+
+              - id: PrintMark-BlockLayouter-TaskLists
+                title: >-
+                  The BlockLayouter shall show the box of the list style for the state of a task item in place of its
+                  bullet or number, in the color of the style, and keep the content of the item right of the box.
+                justification: |
+                  The box is the marker of the task; a face that has it must draw it, and it must not overlap the text.
+                tests:
+                  - BlockLayouter_TaskList_Items_ShowBoxesInPlaceOfBullets
+                  - BlockLayouter_TaskList_ThemeBoxesAndColor_AreUsed
+                  - BlockLayouter_TaskList_BoxWiderThanABullet_ContentStaysRightOfTheBox
+
+              - id: PrintMark-BlockLayouter-Scripts
+                title: >-
+                  The BlockLayouter shall lay out a superscript and a subscript as text of the size and the rise or drop
+                  of the typography relative to the text around it, without changing the words or the height of the
+                  line.
+                justification: |
+                  Scripts are small and shifted; the shift must follow the size of the text around them (a script in a
+                  heading or a table cell), and raising text must not push the lines apart.
+                tests:
+                  - BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted
+                  - BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop
+                  - BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn
+
+              - id: PrintMark-BlockLayouter-Footnotes
+                title: >-
+                  The BlockLayouter shall lay out a footnote reference as a raised, smaller number that links to its
+                  note, number the notes through the document or again in every part, lay each note out once at the full
+                  width of the content in the note style with its label (a link back to the reference) hanging before
+                  its text, put the note on the text of the reference so that the rows of a table cell, list item,
+                  quotation, admonition, heading, or paragraph carry the notes of their lines, take the note out of the
+                  flow of the part, and give every reference and note a destination that no other has.
+                justification: |
+                  The paginator places a note by the rows that hold its reference, so the layout must hand over each
+                  note
+                  with the row of its reference, laid out once, with the structure and destinations that tie the two
+                  together.
+                tests:
+                  - BlockLayouter_Footnote_Reference_IsRaisedSmallNumberThatLinksToTheNote
+                  - BlockLayouter_Footnote_Note_HasLabelLinkingBackAndHangingText
+                  - BlockLayouter_Footnote_Rows_FirstRowHasDestinationAndNoSpaceAbove
+                  - BlockLayouter_Footnote_InList_NoteUsesFullWidthAndNoteTextSize
+                  - BlockLayouter_Footnote_ThemeStyle_ChangesReferenceLabelAndText
+                  - BlockLayouter_Footnote_Numbering_DocumentRunsOnAndPartRestarts
+                  - BlockLayouter_Footnote_UsedTwice_GivesTwoNotesWithOwnDestinations
+                  - BlockLayouter_Footnote_InBlocks_NotesBelongToTheRowOfTheReference
+                  - BlockLayouter_Footnote_InTableCell_ReferenceIsInsideTheCell
+                  - FootnoteBody_Of_ArtifactRow_HasNoNotes
+                  - BlockLayouter_Footnote_InlineNoteAndBlocks_AreLaidOut
+                  - BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled
+                  - BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart
+                  - FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow
+
+              - id: PrintMark-BlockLayouter-BreakTokens
+                title: >-
+                  The BlockLayouter shall give the text of table cells the `break-tokens` switch of the table style, the
+                  text of inline code that of the `inline-code` style, and other text that of the typography, measure
+                  the cells with the hard minimum of their tokens, and report a table as too narrow (PM0027) only when
+                  the columns do not fit even at those minimums.
+                justification: |
+                  The line breaker and the table layouter only act on what the layouter asks of them; the switches of
+                  the
+                  theme must reach the text, and the report must mean that content truly cannot fit.
+                tests:
+                  - BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff
+                  - BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches
+
+              - id: PrintMark-BlockLayouter-Appendices
+                title: >-
+                  The BlockLayouter shall letter the headings of an appendix part and of the rest of a part after a
+                  level-1 heading with the class appendix (A, B, C, then AA after Z, going on from part to part, with
+                  the sub-levels A.1 and A.1.1 following the heading number format and depth), put the prefix of the
+                  theme before the letter of a level-1 heading and in the label of its navigation mark (which the
+                  contents and the bookmarks read) with the appendix flag, end the appendices with the part, give a part
+                  that begins below the top of its outline the first letter, list every numbered heading with its
+                  anchor, destination, printed number, plain number and flag for the cross-references of a later step,
+                  forget all of it on a reset, and report a marker that has no effect once for each part (PM0042).
+                justification: |
+                  The labels of the headings are made here and read by everything that lists the headings, so the layout
+                  must make the letter, the prefix, and the plain number once and hand all three over.
+                tests:
+                  - BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart
+                  - BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts
+                  - BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa
+                  - BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth
+                  - BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel
+                  - BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag
+                  - BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag
+                  - BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter
+                  - BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber
+                  - BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn
+
+              - id: PrintMark-BlockLayouter-CrossReferences
+                title: >-
+                  The BlockLayouter shall register the label of a figure, table, listing, and heading (a `sec:`
+                  identifier) where its number is made, offer a call that registers the label of another kind of target
+                  (equations), write each cross-reference as the prefix and number of the theme (singular, plural,
+                  capitalized, suppressed, of its own, as a range of three or more consecutive numbers, with the
+                  delimiter, and with the page template), as links that are `Reference` structure elements with a `Link`
+                  inside, resolve a label that is registered later in a second run that keeps the labels, report an
+                  unknown label (PM0039), a duplicate label (PM0040), and a target without a number (PM0041), write the
+                  references in the text of headings and captions as they print for the contents and the lists, and
+                  forget it all on a reset.
+                justification: |
+                  The number of a reference must be the number of the target, so both are made in one place, and the
+                  report of a label that does not exist must name the place.
+                tests:
+                  - LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds
+                  - LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly
+                  - LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly
+                  - CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom
+                  - CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord
+                  - CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers
+                  - CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup
+                  - CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets
+                  - CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne
+                  - CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone
+                  - BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers
+                  - BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption
+                  - BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun
+                  - BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks
+                  - BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins
+                  - BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle
+                  - BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings
+                  - BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks
+                  - BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels
+                  - BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText
+                  - BlockLayouter_Reset_ForgetsLabelsAndPendingReferences
+                  - BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText

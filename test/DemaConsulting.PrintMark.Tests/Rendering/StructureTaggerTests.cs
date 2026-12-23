@@ -37,7 +37,9 @@ public class StructureTaggerTests
             (StructureKind.Caption, PdfStandardStructureType.Caption),
             (StructureKind.Figure, PdfStandardStructureType.Figure),
             (StructureKind.Toc, PdfStandardStructureType.TOC),
-            (StructureKind.TocItem, PdfStandardStructureType.TOCI)
+            (StructureKind.TocItem, PdfStandardStructureType.TOCI),
+            (StructureKind.Note, PdfStandardStructureType.Note),
+            (StructureKind.Reference, PdfStandardStructureType.Reference)
         };
 
         // Act / Assert
@@ -135,6 +137,39 @@ public class StructureTaggerTests
         // Assert
         Assert.Same(first, second);
         Assert.Equal(1, tagger.OpenCount);
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that a note gets an identifier of its own (PDF/UA requires one for every note), that the element begun again
+    ///     for the same node after another element took its place (a note that continues on the next page) gets the
+    ///     identifier with a counter, and that an element without an identifier gets none.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var note = new StructureNode(StructureKind.Note, null, id: "pm-fn-1");
+        var other = new StructureNode(StructureKind.Note, null, id: "pm-fn-2");
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+
+        // Act: the note, a paragraph, the note again, another note, and the first note once more in a row
+        var first = tagger.Enter(note);
+        var again = tagger.Enter(note);
+        tagger.Enter(paragraph);
+        var second = tagger.Enter(note);
+        var third = tagger.Enter(other);
+        var fourth = tagger.Enter(note);
+
+        // Assert
+        Assert.Same(first, again);
+        Assert.Equal("pm-fn-1", first.Id);
+        Assert.Equal("pm-fn-1-2", second.Id);
+        Assert.Equal("pm-fn-2", third.Id);
+        Assert.Equal("pm-fn-1-3", fourth.Id);
+        Assert.Null(tagger.Enter(paragraph).Id);
         tagger.Finish();
     }
 

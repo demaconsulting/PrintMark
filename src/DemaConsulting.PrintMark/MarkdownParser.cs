@@ -7,8 +7,10 @@ using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.TaskLists;
 using Markdig.Extensions.Yaml;
 using Md = Markdig.Syntax;
+using MdDefs = Markdig.Extensions.DefinitionLists;
 using MdInlines = Markdig.Syntax.Inlines;
 
 namespace DemaConsulting.PrintMark;
@@ -44,14 +46,16 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Parsing is delegated to Markdig (CommonMark plus strikethrough, bare-URL links, pipe tables, footnotes,
-///         and YAML front matter, the last so that it can be skipped rather than printed). Markdig's syntax tree is
+///         Parsing is delegated to Markdig (CommonMark plus strikethrough, superscript and subscript, bare-URL links, pipe
+///         tables, definition lists, task lists, footnotes (the definitions of Markdig and the inline notes of Pandoc), and
+///         YAML front matter, the last so that it can be skipped
+///         rather than printed). Markdig's syntax tree is
 ///         converted at once, so no Markdig type leaves this unit and later stages stay independent of the
 ///         parser library.
 ///     </para>
 ///     <para>
 ///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
-///         supported subset (HTML, footnotes, images inside running text, links to anything but an absolute address) are
+///         supported subset (HTML, images inside running text, links to anything but an absolute address) are
 ///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
 ///         on its own and the blocks are concatenated in the order supplied.
 ///     </para>
@@ -77,11 +81,14 @@ internal static class MarkdownParser
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough | EmphasisExtraOptions.Superscript | EmphasisExtraOptions.Subscript)
         .UseAutoLinks()
         .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
         .UseGridTables()
         .UseFootnotes()
+        .UseDefinitionLists()
+        .Use<PandocSyntaxExtension>()
+        .UseTaskLists()
         .UseCustomContainers()
         .UseYamlFrontMatter()
         .Build();
@@ -162,7 +169,7 @@ internal static class MarkdownParser
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
-        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId, IReadOnlyList<string> Classes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
@@ -199,9 +206,24 @@ internal static class MarkdownParser
         private string _text = string.Empty;
 
         /// <summary>
+        ///     The task boxes that start a list item, which are the state of the item and not text.
+        /// </summary>
+        private readonly HashSet<TaskList> _taskBoxes = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
         ///     The caption that was read ahead for the table that follows, or <see langword="null"/>.
         /// </summary>
         private List<IInline>? _pendingCaption;
+
+        /// <summary>
+        ///     The label (<c>tbl:id</c>) of the caption that was read ahead, or <see langword="null"/>.
+        /// </summary>
+        private string? _pendingCaptionLabel;
+
+        /// <summary>
+        ///     The number of footnotes whose content is being converted; a footnote inside a footnote is not supported.
+        /// </summary>
+        private int _noteDepth;
 
         /// <summary>
         ///     Gets the diagnostics collected so far.
@@ -260,8 +282,8 @@ internal static class MarkdownParser
                 var builder = new StringBuilder();
                 AppendPlainText(heading.Inline, builder);
                 var original = builder.ToString().Trim();
-                var (anchor, destination, text) = table.Add(original);
-                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal));
+                var (anchor, destination, text) = table.Add(original, out var classes);
+                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal), classes);
             }
         }
 
@@ -376,6 +398,7 @@ internal static class MarkdownParser
             _source = source.Name;
             _text = source.Text;
             _pendingCaption = null;
+            _pendingCaptionLabel = null;
             _line = 1;
 
             if (syntax is null)
@@ -386,6 +409,27 @@ internal static class MarkdownParser
             }
 
             ConvertChildren(syntax, output, 0);
+            ReportUnusedFootnotes(syntax);
+        }
+
+        /// <summary>
+        ///     Reports the footnote definitions that no reference uses; Markdig leaves them out of the syntax tree, so they are
+        ///     found among its definitions.
+        /// </summary>
+        /// <param name="syntax">The syntax tree of the source.</param>
+        private void ReportUnusedFootnotes(Md.MarkdownDocument syntax)
+        {
+            IEnumerable<Md.LinkReferenceDefinition> definitions = Md.LinkReferenceDefinitionExtensions.GetLinkReferenceDefinitions(syntax, false)?.Links.Values ?? Enumerable.Empty<Md.LinkReferenceDefinition>();
+            var unused = definitions
+                .OfType<FootnoteLinkReferenceDefinition>()
+                .Select(definition => definition.Footnote)
+                .Where(footnote => footnote.Links.Count == 0)
+                .OrderBy(footnote => footnote.Line);
+            foreach (var footnote in unused)
+            {
+                _line = footnote.Line + 1;
+                Report(DiagnosticCodes.UnsupportedFootnote, $"The footnote definition [{LabelOf(footnote.Label)}] is never referenced and was left out.", _line);
+            }
         }
 
         /// <summary>
@@ -394,7 +438,8 @@ internal static class MarkdownParser
         /// <param name="container">The container whose children are converted.</param>
         /// <param name="output">Receives the converted blocks.</param>
         /// <param name="depth">Nesting depth of <paramref name="container"/>; limits recursion.</param>
-        private void ConvertChildren(Md.ContainerBlock container, List<Block> output, int depth)
+        /// <param name="first">The index of the first child to convert; the children before it (the terms of a definition) are skipped.</param>
+        private void ConvertChildren(Md.ContainerBlock container, List<Block> output, int depth, int first = 0)
         {
             // Stop descending at the nesting limit rather than risk the stack; report it once per cut-off
             if (depth > MaxNestingDepth)
@@ -403,22 +448,23 @@ internal static class MarkdownParser
                 return;
             }
 
-            for (var i = 0; i < container.Count; i++)
+            for (var i = first; i < container.Count; i++)
             {
                 var child = container[i];
 
                 // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
-                var attachBack = i > 0 && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
+                var attachBack = i > first && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
                 var attachForward = i + 1 < container.Count && container[i + 1] is Table;
-                if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption))
+                if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption, out var captionLabel))
                 {
                     if (attachBack)
                     {
-                        output[^1] = ((TableBlock)output[^1]) with { Caption = caption };
+                        output[^1] = ((TableBlock)output[^1]) with { Caption = caption, Label = captionLabel };
                     }
                     else
                     {
                         _pendingCaption = caption;
+                        _pendingCaptionLabel = captionLabel;
                     }
 
                     continue;
@@ -433,10 +479,12 @@ internal static class MarkdownParser
         /// </summary>
         /// <param name="paragraph">The paragraph.</param>
         /// <param name="caption">Receives the caption content without the prefix and without a trailing <c>{#id}</c>.</param>
+        /// <param name="label">Receives the identifier of the trailing <c>{#id}</c> (<c>tbl:timing</c>), or <see langword="null"/> when there is none.</param>
         /// <returns><see langword="true"/> when the paragraph is a caption.</returns>
-        private bool TryReadCaption(Md.ParagraphBlock paragraph, out List<IInline> caption)
+        private bool TryReadCaption(Md.ParagraphBlock paragraph, out List<IInline> caption, out string? label)
         {
             caption = [];
+            label = null;
             if (paragraph.Inline?.FirstChild is not MdInlines.LiteralInline first)
             {
                 return false;
@@ -483,6 +531,7 @@ internal static class MarkdownParser
                     var open = trimmed.LastIndexOf("{#", StringComparison.Ordinal);
                     if (open >= 0)
                     {
+                        label = AnchorSlug.SplitAttributes(trimmed[open..]).CustomId;
                         trimmed = trimmed[..open].TrimEnd();
                     }
                 }
@@ -529,8 +578,8 @@ internal static class MarkdownParser
                     _headingAnchors.TryGetValue(heading, out var known);
                     if (known.HasCustomId && content.Count > 0 && content[^1] is TextRun last)
                     {
-                        // The trailing {#id} names the heading; it is not part of the text
-                        var kept = AnchorSlug.SplitCustomId(last.Text).Text;
+                        // The trailing {#id .class} block names the heading; it is not part of the text
+                        var kept = AnchorSlug.SplitAttributes(last.Text).Text;
                         if (kept.Length == 0)
                         {
                             content.RemoveAt(content.Count - 1);
@@ -541,7 +590,16 @@ internal static class MarkdownParser
                         }
                     }
 
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination });
+                    var classes = known.Classes ?? [];
+                    if (classes.Contains(Heading.AppendixClass, StringComparer.Ordinal) && heading.Level != 1)
+                    {
+                        Report(
+                            DiagnosticCodes.AppendixMarkerIgnored,
+                            $"The class '{Heading.AppendixClass}' only starts an appendix on a level-1 heading; on a level-{heading.Level} heading it is ignored.",
+                            line);
+                    }
+
+                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination, Classes = classes });
                     break;
 
                 case Md.ParagraphBlock paragraph:
@@ -554,6 +612,10 @@ internal static class MarkdownParser
 
                 case Md.ListBlock list:
                     output.Add(ConvertList(list, depth));
+                    break;
+
+                case MdDefs.DefinitionList definitions:
+                    output.Add(ConvertDefinitionList(definitions, depth));
                     break;
 
                 case Md.QuoteBlock quote:
@@ -576,12 +638,9 @@ internal static class MarkdownParser
                     ConvertTable(table, output, line);
                     break;
 
-                case FootnoteGroup group:
-                    foreach (var footnote in group.OfType<Footnote>())
-                    {
-                        ConvertFootnote(footnote, output, depth);
-                    }
-
+                case FootnoteGroup:
+                    // The notes travel with their references (see ConvertFootnoteReference), so the group that Markdig
+                    // collects at the end of the document adds nothing
                     break;
 
                 case CustomContainer custom:
@@ -630,7 +689,15 @@ internal static class MarkdownParser
             var items = new List<ListItem>();
             foreach (var child in list.OfType<Md.ListItemBlock>())
             {
-                items.Add(new ListItem(ConvertContainer(child, depth), _source, child.Line + 1));
+                // A task item starts with the box of the task list extension; the box is a state of the item, not text
+                var task = ReadTaskState(child);
+                var blocks = ConvertContainer(child, depth);
+                if (task != TaskState.None && blocks.Count > 0 && blocks[0] is Paragraph first)
+                {
+                    blocks[0] = first with { Content = TrimStart(first.Content) };
+                }
+
+                items.Add(new ListItem(blocks, _source, child.Line + 1) { Task = task });
             }
 
             // A numbered list may start anywhere; an unparsable start falls back to 1
@@ -638,6 +705,89 @@ internal static class MarkdownParser
                 ? parsed
                 : 1;
             return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+        }
+
+        /// <summary>
+        ///     Reads whether a list item is a task: its first paragraph starts with the box of the task list extension.
+        /// </summary>
+        /// <param name="item">The Markdig list item.</param>
+        /// <returns>The state of the task, or <see cref="TaskState.None"/> for an ordinary item.</returns>
+        private TaskState ReadTaskState(Md.ListItemBlock item)
+        {
+            if (item.FirstOrDefault() is not Md.ParagraphBlock { Inline.FirstChild: TaskList box })
+            {
+                return TaskState.None;
+            }
+
+            _taskBoxes.Add(box);
+            return box.Checked ? TaskState.Checked : TaskState.Unchecked;
+        }
+
+        /// <summary>
+        ///     Removes the white space at the start of inline content (the space between the box of a task and its text).
+        /// </summary>
+        /// <param name="content">The inline content.</param>
+        /// <returns>The content without leading white space in its first text.</returns>
+        private static List<IInline> TrimStart(IReadOnlyList<IInline> content)
+        {
+            var result = content.ToList();
+            if (result.Count > 0 && result[0] is TextRun head)
+            {
+                var rest = head.Text.TrimStart();
+                if (rest.Length == 0)
+                {
+                    result.RemoveAt(0);
+                }
+                else
+                {
+                    result[0] = new TextRun(rest);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     Converts a Markdig definition list into a model list: each run of terms with the definitions that follow it.
+        /// </summary>
+        /// <remarks>
+        ///     Markdig makes one item for each colon line; a colon line without terms of its own (a second definition of
+        ///     the same term) belongs to the entry before it, so that the model holds one entry for each term.
+        /// </remarks>
+        /// <param name="list">The Markdig definition list.</param>
+        /// <param name="depth">Nesting depth of the list.</param>
+        /// <returns>The model list.</returns>
+        private DefinitionList ConvertDefinitionList(MdDefs.DefinitionList list, int depth)
+        {
+            var entries = new List<(List<DefinitionTerm> Terms, List<DefinitionBody> Definitions)>();
+            foreach (var item in list.OfType<MdDefs.DefinitionItem>())
+            {
+                // The terms are the leading children of the item; everything after them is the definition
+                var terms = new List<DefinitionTerm>();
+                var first = 0;
+                while (first < item.Count && item[first] is MdDefs.DefinitionTerm term)
+                {
+                    _line = term.Line + 1;
+                    terms.Add(new DefinitionTerm(ConvertInlines(term.Inline)));
+                    first++;
+                }
+
+                var blocks = new List<Block>();
+                ConvertChildren(item, blocks, depth + 1, first);
+                if (terms.Count > 0 || entries.Count == 0)
+                {
+                    entries.Add((terms, [new DefinitionBody(blocks)]));
+                }
+                else
+                {
+                    entries[^1].Definitions.Add(new DefinitionBody(blocks));
+                }
+            }
+
+            return new DefinitionList(
+                entries.Select(entry => new DefinitionItem(entry.Terms, entry.Definitions)).ToList(),
+                _source,
+                list.Line + 1);
         }
 
         /// <summary>
@@ -708,7 +858,7 @@ internal static class MarkdownParser
             }
 
             var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
-            output.Add(new FigureBlock(picture, alt, caption, null, _source, line));
+            output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
         }
 
@@ -717,8 +867,9 @@ internal static class MarkdownParser
         /// </summary>
         /// <remarks>
         ///     The first word of the info string names the language; the rest is read as attributes, with or without
-        ///     braces (<c>mermaid {caption="Flow" width=60%}</c>). The code block is kept as the fallback that is shown
-        ///     when the diagram cannot be drawn.
+        ///     braces (<c>mermaid {caption="Flow" width=60%}</c>). The Pandoc form names the language as a class in the
+        ///     braces (<c>{.mermaid caption="Flow" imageClass=mermaid}</c>) and is the same diagram. The code block is kept
+        ///     as the fallback that is shown when the diagram cannot be drawn.
         /// </remarks>
         /// <param name="code">The Markdig code block.</param>
         /// <param name="line">One-based line where the block starts.</param>
@@ -730,22 +881,45 @@ internal static class MarkdownParser
                 return null;
             }
 
-            var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
-            var (extension, name) = words[0].ToLowerInvariant() switch
+            // Markdig keeps the first word as the info and everything after it as the arguments
+            info = info.Trim();
+            var arguments = fenced.Arguments ?? string.Empty;
+            Dictionary<string, string> attributes;
+            (string Extension, string Name) kind;
+            if (info.StartsWith('{'))
             {
-                "mermaid" => (".mmd", "Mermaid"),
-                "plantuml" or "puml" => (".puml", "PlantUML"),
-                "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
-                _ => (string.Empty, string.Empty)
-            };
-            if (extension.Length == 0)
+                // The Pandoc form: the language is the first class that names a diagram
+                attributes = ParseAttributes(info + " " + arguments);
+                kind = attributes.Keys
+                    .Where(key => key.Length > 1 && key[0] == '.')
+                    .Select(key => DiagramKind(key[1..]))
+                    .FirstOrDefault(found => found.Extension.Length > 0);
+            }
+            else
+            {
+                var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
+                kind = DiagramKind(words[0]);
+                attributes = ParseAttributes(string.Join(" ", words.Length > 1 ? words[1] : string.Empty, arguments));
+            }
+
+            if (string.IsNullOrEmpty(kind.Extension))
             {
                 return null;
             }
 
-            // Markdig keeps the first word as the info and everything after it as the arguments
-            var rest = string.Join(" ", words.Length > 1 ? words[1] : string.Empty, fenced.Arguments ?? string.Empty);
-            var attributes = ParseAttributes(rest);
+            var (extension, name) = kind;
+
+            // The attributes that only a Pandoc filter reads (imageClass, format, background) are not used
+            var ignored = attributes.Keys.Where(key => key.Length > 0 && key[0] != '.' && key[0] != '#' && key is not ("caption" or "alt" or "width" or "height")).ToList();
+            if (ignored.Count > 0)
+            {
+                Report(
+                    DiagnosticCodes.PandocKeyIgnored,
+                    $"The attribute{(ignored.Count > 1 ? "s" : string.Empty)} {string.Join(", ", ignored.Select(key => $"'{key}'"))} of a {name} diagram {(ignored.Count > 1 ? "have" : "has")} no effect in PrintMark and {(ignored.Count > 1 ? "are" : "is")} ignored.",
+                    line,
+                    DiagnosticSeverity.Info);
+            }
+
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
@@ -761,8 +935,21 @@ internal static class MarkdownParser
                 alt = altText;
             }
             var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
-            return new FigureBlock(picture, alt, caption, fallback, _source, line);
+            return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
+
+        /// <summary>
+        ///     Names the diagram language that a fence word or a class stands for.
+        /// </summary>
+        /// <param name="word">The language word or class, without a leading dot, in any case.</param>
+        /// <returns>The file extension that selects the renderer and the display name; empty strings when the word is not a diagram language.</returns>
+        private static (string Extension, string Name) DiagramKind(string word) => word.ToLowerInvariant() switch
+        {
+            "mermaid" => (".mmd", "Mermaid"),
+            "plantuml" or "puml" => (".puml", "PlantUML"),
+            "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
+            _ => (string.Empty, string.Empty)
+        };
 
         /// <summary>
         ///     Reads <c>key=value</c> pairs (a value may be quoted) from attribute text, with or without surrounding braces;
@@ -796,8 +983,13 @@ internal static class MarkdownParser
                 var key = span[keyStart..i];
                 if (i >= span.Length || span[i] != '=')
                 {
-                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is not used
-                    if (key.Length > 0 && !key.StartsWith('#'))
+                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is kept under the key # (it is
+                    // the cross-reference label of a figure or a listing), as written
+                    if (key.Length > 1 && key.StartsWith('#'))
+                    {
+                        result["#"] = key[1..];
+                    }
+                    else if (key.Length > 0 && !key.StartsWith('#'))
                     {
                         result[key.ToLowerInvariant()] = string.Empty;
                     }
@@ -1003,12 +1195,13 @@ internal static class MarkdownParser
             }
 
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Trim().Length > 0 ? captionText.Trim() : null;
-            if (fontSize is null && !numbers && highlight.Count == 0 && wrap is null && caption is null)
+            var label = attributes.GetValueOrDefault("#");
+            if (fontSize is null && !numbers && highlight.Count == 0 && wrap is null && caption is null && label is null)
             {
                 return null;
             }
 
-            return new CodeOptions(fontSize, numbers, first, highlight, wrap, caption);
+            return new CodeOptions(fontSize, numbers, first, highlight, wrap, caption, label);
         }
 
         /// <summary>
@@ -1116,7 +1309,8 @@ internal static class MarkdownParser
         {
             var caption = _pendingCaption;
             _pendingCaption = null;
-
+            var label = _pendingCaptionLabel;
+            _pendingCaptionLabel = null;
             var header = new List<TableRowData>();
             var body = new List<TableRowData>();
             var spanReported = false;
@@ -1168,7 +1362,7 @@ internal static class MarkdownParser
                 columns = columns.Select(column => column with { RelativeWidth = null }).ToList();
             }
 
-            output.Add(new TableBlock(columns, header, body, caption, _source, line));
+            output.Add(new TableBlock(columns, header, body, caption, _source, line) { Label = label });
         }
 
         /// <summary>
@@ -1247,32 +1441,160 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Converts a footnote definition to ordinary blocks led by its bracketed label.
+        ///     Converts a reference to a footnote definition (<c>[^label]</c>) into a model reference that carries the note.
         /// </summary>
-        /// <param name="footnote">The Markdig footnote definition.</param>
-        /// <param name="output">Receives the converted blocks.</param>
-        /// <param name="depth">Nesting depth of the footnote group.</param>
-        private void ConvertFootnote(Footnote footnote, List<Block> output, int depth)
+        /// <remarks>
+        ///     Every reference converts the definition again, so each reference has a note of its own (Pandoc does the same
+        ///     when a label is used twice). A reference inside a note is not supported and is written as text.
+        /// </remarks>
+        /// <param name="footnote">The Markdig footnote definition that the reference points to.</param>
+        /// <param name="output">Receives the model reference.</param>
+        private void ConvertFootnoteReference(Footnote footnote, List<IInline> output)
         {
-            var line = footnote.Line + 1;
-            _line = line;
-            Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the definition of [{LabelOf(footnote.Label)}] was written as a paragraph.", line);
-
-            var blocks = ConvertContainer(footnote, depth);
-
-            // Lead the first paragraph with the label so the reference can still be matched by the reader
-            var label = new TextRun($"[{LabelOf(footnote.Label)}] ");
-            if (blocks.Count > 0 && blocks[0] is Paragraph first)
+            var label = LabelOf(footnote.Label);
+            if (_noteDepth > 0)
             {
-                blocks[0] = first with { Content = [label, .. first.Content] };
-            }
-            else
-            {
-                blocks.Insert(0, new Paragraph([label], _source, line));
+                Report(DiagnosticCodes.UnsupportedFootnote, $"A footnote inside a footnote is not supported; the reference to [{label}] was written as text.", _line);
+                AddText(output, $"[{label}]");
+                return;
             }
 
-            output.AddRange(blocks);
+            var saved = _line;
+            _noteDepth++;
+            List<Block> blocks;
+            try
+            {
+                blocks = ConvertContainer(footnote, 1);
+            }
+            finally
+            {
+                _noteDepth--;
+            }
+
+            _line = saved;
+
+            // When the definition ends in a block that is not a paragraph, Markdig adds a paragraph for the arrow back to the
+            // reference; it is empty once the arrow is dropped
+            if (blocks.Count > 0 && blocks[^1] is Paragraph { Content.Count: 0 })
+            {
+                blocks.RemoveAt(blocks.Count - 1);
+            }
+
+            output.Add(new FootnoteRef(label, KeepNoteBlocks(blocks, label)));
         }
+
+        /// <summary>
+        ///     Converts an inline note (<c>^[text]</c>) into a model reference that carries the note.
+        /// </summary>
+        /// <remarks>
+        ///     The text between the brackets is inline content, so it is parsed again and must come out as one paragraph; a
+        ///     text that does not (it holds a blank line, or a construct that makes another kind of block) is kept as the
+        ///     literal text of one paragraph.
+        /// </remarks>
+        /// <param name="note">The Markdig inline note.</param>
+        /// <param name="output">Receives the model reference.</param>
+        private void ConvertInlineNote(InlineNote note, List<IInline> output)
+        {
+            if (_noteDepth > 0)
+            {
+                Report(DiagnosticCodes.UnsupportedFootnote, "A footnote inside a footnote is not supported; the inner note was written as text.", _line);
+                AddText(output, "^[" + note.Content + "]");
+                return;
+            }
+
+            var saved = _line;
+            var content = new List<IInline>();
+            _noteDepth++;
+            try
+            {
+                var syntax = TryParse(note.Content);
+                if (syntax is { Count: 1 } && syntax[0] is Md.ParagraphBlock paragraph)
+                {
+                    content = ConvertInlines(paragraph.Inline);
+                }
+                else
+                {
+                    AddText(content, note.Content);
+                }
+            }
+            finally
+            {
+                _noteDepth--;
+            }
+
+            _line = saved;
+            output.Add(new FootnoteRef(string.Empty, [new Paragraph(content, _source, saved)]));
+        }
+
+        /// <summary>
+        ///     Keeps the blocks that a footnote can hold; the others are written as a paragraph of their text and reported.
+        /// </summary>
+        /// <remarks>
+        ///     A note holds paragraphs, lists, quotations, and code. A heading would join the outline of the document, and a
+        ///     table, a figure, or a box would not fit in the strip that a page gives to its notes.
+        /// </remarks>
+        /// <param name="blocks">The converted blocks of the note.</param>
+        /// <param name="label">The label of the note, for the message.</param>
+        /// <returns>The blocks of the note.</returns>
+        private List<Block> KeepNoteBlocks(List<Block> blocks, string label)
+        {
+            for (var i = 0; i < blocks.Count; i++)
+            {
+                if (blocks[i] is not (Heading or TableBlock or FigureBlock or Admonition))
+                {
+                    continue;
+                }
+
+                var block = blocks[i];
+                Report(
+                    DiagnosticCodes.UnsupportedFootnote,
+                    $"A footnote cannot hold a {BlockName(block)}; the {BlockName(block)} in the footnote [{label}] was written as a paragraph of its text.",
+                    block.Line);
+                blocks[i] = new Paragraph([new TextRun(ReadableText(block))], block.SourceName, block.Line);
+
+                // A diagram (a figure with source text) that a note cannot draw is a diagram that is not drawn
+                if (block is FigureBlock { Fallback: not null })
+                {
+                    Report(
+                        DiagnosticCodes.DiagramRenderFailed,
+                        $"The diagram in the footnote [{label}] cannot be drawn there and is not shown; put the diagram in the text, and refer to it from the footnote.",
+                        block.Line,
+                        _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
+                }
+            }
+
+            return blocks;
+        }
+
+        /// <summary>
+        ///     Names a kind of block for a message.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns>The name of the kind in lower case.</returns>
+        private static string BlockName(Block block) => block switch
+        {
+            Heading => "heading",
+            TableBlock => "table",
+            FigureBlock => "figure",
+            _ => "box"
+        };
+
+        /// <summary>
+        ///     Gets the text that a reader sees in a block that a footnote cannot hold.
+        /// </summary>
+        /// <param name="block">The block.</param>
+        /// <returns>The text; empty when the block has none.</returns>
+        private static string ReadableText(Block block) => block switch
+        {
+            Heading heading => InlineText.ToPlainText(heading.Content),
+            Paragraph paragraph => InlineText.ToPlainText(paragraph.Content),
+            FigureBlock figure => figure.Caption.Count > 0 ? InlineText.ToPlainText(figure.Caption) : figure.Alt,
+            Admonition box => string.Join(' ', box.Blocks.Select(ReadableText).Where(text => text.Length > 0)),
+            TableBlock table => string.Join(
+                "; ",
+                table.Header.Concat(table.Body).Select(row => string.Join(' ', row.Cells.Select(cell => InlineText.ToPlainText(cell.Content))))),
+            _ => string.Empty
+        };
 
         /// <summary>
         ///     Converts the inline content of a leaf block.
@@ -1626,7 +1948,17 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.EmphasisInline emphasis:
-                    output.Add(ConvertEmphasis(emphasis));
+                    ConvertEmphasis(emphasis, output);
+                    break;
+
+                case TaskList box:
+                    // The box that starts a task item is read from the list item (see ConvertList) and adds no text; the
+                    // task list extension also finds a box in the middle of an item, which is only text
+                    if (!_taskBoxes.Contains(box))
+                    {
+                        AddText(output, box.Checked ? "[x]" : "[ ]");
+                    }
+
                     break;
 
                 case MdInlines.AutolinkInline auto:
@@ -1639,7 +1971,7 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.LinkInline link:
-                    AddLink(output, link.Url ?? string.Empty, ConvertInlines(link));
+                    AddLink(output, link.Url ?? string.Empty, WithoutReferences(ConvertInlines(link)));
                     break;
 
                 case MdInlines.HtmlInline html when html.Tag.StartsWith("<!--", StringComparison.Ordinal):
@@ -1655,8 +1987,15 @@ internal static class MarkdownParser
                     break;
 
                 case FootnoteLink footnoteLink:
-                    Report(DiagnosticCodes.UnsupportedFootnote, $"Footnotes are not rendered; the reference to [{LabelOf(footnoteLink.Footnote.Label)}] was written as text.", _line);
-                    AddText(output, $"[{LabelOf(footnoteLink.Footnote.Label)}]");
+                    ConvertFootnoteReference(footnoteLink.Footnote, output);
+                    break;
+
+                case InlineNote inlineNote:
+                    ConvertInlineNote(inlineNote, output);
+                    break;
+
+                case CrossReferenceNode reference:
+                    output.Add(new CrossReference(reference.Items, reference.Text));
                     break;
 
                 case MdInlines.ContainerInline container:
@@ -1676,26 +2015,119 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Maps a Markdig emphasis run to italic, bold, or strikethrough content.
+        ///     Writes the cross-references among the inlines of a link as the text that was typed, because a link cannot hold
+        ///     a link and the text of a link is the author's.
         /// </summary>
+        /// <param name="content">The converted inlines of the link text.</param>
+        /// <returns>The inlines with each cross-reference (also inside emphasis) replaced by its text.</returns>
+        private static List<IInline> WithoutReferences(List<IInline> content)
+        {
+            for (var i = 0; i < content.Count; i++)
+            {
+                content[i] = content[i] switch
+                {
+                    CrossReference reference => new TextRun(reference.Text),
+                    Emphasis emphasis => new Emphasis(WithoutReferences([.. emphasis.Content])),
+                    Strong strong => new Strong(WithoutReferences([.. strong.Content])),
+                    _ => content[i]
+                };
+            }
+
+            return content;
+        }
+
+        /// <summary>
+        ///     Maps a Markdig emphasis run to italic, bold, strikethrough, superscript, or subscript content.
+        /// </summary>
+        /// <remarks>
+        ///     <para>
+        ///         The tilde marks deleted text when written twice (<c>~~x~~</c>) and a subscript when written once
+        ///         (<c>H~2~O</c>), and the caret marks a superscript (<c>x^2^</c>); star and underscore choose the weight by
+        ///         how many were written. A run of tildes or carets of any other length is read as the nearest kind.
+        ///     </para>
+        ///     <para>
+        ///         Pandoc allows no white space inside a superscript or subscript unless it is escaped with a backslash
+        ///         (<c>P~a\ cat~</c>), so a run that holds a blank is not one: it is written as the text it was typed as,
+        ///         with the markers. An escaped blank becomes a no-break space.
+        ///     </para>
+        /// </remarks>
         /// <param name="emphasis">The Markdig emphasis run.</param>
-        /// <returns>The model inline for the run.</returns>
-        private IInline ConvertEmphasis(MdInlines.EmphasisInline emphasis)
+        /// <param name="output">Receives the model inline for the run (or the text and content of a run that is not one).</param>
+        private void ConvertEmphasis(MdInlines.EmphasisInline emphasis, List<IInline> output)
         {
             var content = ConvertInlines(emphasis);
 
-            // The tilde marks deleted text; star and underscore choose the weight by how many were written
-            if (emphasis.DelimiterChar == '~')
+            if (emphasis.DelimiterChar == '~' && emphasis.DelimiterCount == 1)
             {
-                return new Strikethrough(content);
+                AddScript(content, "~", marked => new Subscript(marked), output);
+                return;
             }
 
-            return emphasis.DelimiterCount switch
+            if (emphasis.DelimiterChar == '^')
+            {
+                AddScript(content, "^", marked => new Superscript(marked), output);
+                return;
+            }
+
+            if (emphasis.DelimiterChar == '~')
+            {
+                output.Add(new Strikethrough(content));
+                return;
+            }
+
+            output.Add(emphasis.DelimiterCount switch
             {
                 1 => new Emphasis(content),
                 2 => new Strong(content),
                 _ => new Strong([new Emphasis(content)])
-            };
+            });
+        }
+
+        /// <summary>
+        ///     Adds the content of a superscript or subscript run, or the text it was written as when it holds white space.
+        /// </summary>
+        /// <param name="content">The converted content of the run.</param>
+        /// <param name="marker">The marker character that delimits the run.</param>
+        /// <param name="create">Makes the inline of the run from its content.</param>
+        /// <param name="output">Receives the inline, or the marker, the content, and the marker.</param>
+        private static void AddScript(List<IInline> content, string marker, Func<List<IInline>, IInline> create, List<IInline> output)
+        {
+            // A backslash before a blank escapes it: the blank is part of the script and does not break the line
+            for (var i = 0; i < content.Count; i++)
+            {
+                if (content[i] is TextRun run && run.Text.Contains("\\ ", StringComparison.Ordinal))
+                {
+                    content[i] = new TextRun(run.Text.Replace("\\ ", "\u00A0", StringComparison.Ordinal));
+                }
+            }
+
+            var hasBlank = content.Any(inline => inline switch
+            {
+                TextRun text => text.Text.Any(c => char.IsWhiteSpace(c) && c != '\u00A0'),
+                SoftBreak or HardBreak => true,
+                _ => false
+            });
+
+            if (!hasBlank && content.Count > 0)
+            {
+                output.Add(create(content));
+                return;
+            }
+
+            AddText(output, marker);
+            foreach (var inline in content)
+            {
+                if (inline is TextRun text)
+                {
+                    AddText(output, text.Text);
+                }
+                else
+                {
+                    output.Add(inline);
+                }
+            }
+
+            AddText(output, marker);
         }
 
         /// <summary>
@@ -1857,6 +2289,35 @@ internal static class MarkdownParser
             {
                 destination = found;
                 return null;
+            }
+
+            // Pandoc makes one document of all the input files, so the identifiers of their headings are one set: a link
+            // that names no heading of its own file may name the one heading of another file that has the anchor
+            if (path.Length == 0 && _links.DocumentWide)
+            {
+                var candidates = new List<(string Source, string Destination)>();
+                foreach (var (name, other) in _anchors)
+                {
+                    if (!string.Equals(name, _source, StringComparison.Ordinal) && other.TryFind(fragment, out var elsewhere))
+                    {
+                        candidates.Add((name, elsewhere));
+                    }
+                }
+
+                if (candidates.Count == 1)
+                {
+                    destination = candidates[0].Destination;
+                    return null;
+                }
+
+                if (candidates.Count > 1)
+                {
+                    Report(
+                        DiagnosticCodes.AmbiguousLinkTarget,
+                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; write the link as '<file>{address}' to choose one.",
+                        _line,
+                        severity);
+                }
             }
 
             return (DiagnosticCodes.LinkTargetNotFound, $"The link target '{address}' does not name a heading of {targetSource}; the link text was written without a link.", severity);

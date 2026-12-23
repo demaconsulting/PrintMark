@@ -92,7 +92,13 @@ internal enum StructureKind
     Toc,
 
     /// <summary>One entry of a table of contents.</summary>
-    TocItem
+    TocItem,
+
+    /// <summary>A footnote at the bottom of a page: its label, then its paragraphs, lists, and code.</summary>
+    Note,
+
+    /// <summary>The reference to a footnote in the running text; it holds the link to the note.</summary>
+    Reference
 }
 
 /// <summary>
@@ -128,6 +134,7 @@ internal sealed class StructureNode
     /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
     /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
     /// <param name="dest">The name of the destination of a <see cref="StructureKind.Link"/> inside the document; <see langword="null"/> otherwise.</param>
+    /// <param name="id">The identifier of the element in the file (a <see cref="StructureKind.Note"/> needs one); <see langword="null"/> for none.</param>
     public StructureNode(
         StructureKind kind,
         StructureNode? parent,
@@ -136,10 +143,12 @@ internal sealed class StructureNode
         int outlineLevel = 0,
         int columnSpan = 1,
         string? alt = null,
-        string? dest = null)
+        string? dest = null,
+        string? id = null)
     {
         Alt = alt;
         Dest = dest;
+        Id = id;
         Kind = kind;
         Parent = parent;
         HeadingLevel = headingLevel;
@@ -153,6 +162,13 @@ internal sealed class StructureNode
     ///     kinds and for a link to an address.
     /// </summary>
     public string? Dest { get; }
+
+    /// <summary>
+    ///     Gets the identifier that the element has in the file (<c>/ID</c>): a note needs one, which is unique in the document
+    ///     (PDF/UA requires it); <see langword="null"/> for every other kind. An element that is begun again for the same node
+    ///     (a note that continues on another page) gets the identifier with a counter.
+    /// </summary>
+    public string? Id { get; }
 
     /// <summary>
     ///     Gets the number of columns a table cell spans; 1 for every other kind.
@@ -269,6 +285,14 @@ internal abstract record PlacedItem(Area Bounds);
 ///     Extra space in points that the renderer adds after every character of the run (it is part of
 ///     <paramref name="Width"/>); 0 for none.
 /// </param>
+/// <param name="Rise">How far in points the run is raised above the baseline (negative: lowered); 0 for none.</param>
+/// <param name="Fragment">
+///     The long word that the run is a piece of when a line broke it inside, or <see langword="null"/>; the renderer keeps
+///     the word whole for text extraction through it.
+/// </param>
+/// <param name="WordContinues">
+///     Whether the word that the run ends goes on in the next line, so that the renderer adds no line-end space.
+/// </param>
 internal sealed record PlacedRun(
     string Text,
     FontFace Face,
@@ -280,7 +304,10 @@ internal sealed record PlacedRun(
     bool Strikethrough,
     Rgb? Background,
     StructureNode? Link,
-    double LetterSpacing = 0);
+    double LetterSpacing = 0,
+    double Rise = 0,
+    TokenFragment? Fragment = null,
+    bool WordContinues = false);
 
 /// <summary>
 ///     One line of text placed on a page.

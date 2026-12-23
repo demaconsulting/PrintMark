@@ -621,4 +621,33 @@ public class ProjectIntegrationTests
         Assert.Contains("outside the allowed roots", output, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Join(folder.Path, "work", "o.pdf")));
     }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a document with footnotes (a definition, an inline note, and a note in a
+    ///     table cell) compiles strictly at PDF/A level a3a without a report, with the notes in the file, and that a footnote
+    ///     that cannot be placed (a definition that no reference uses) is the PM0005 warning, which does not fail a build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Footnotes_Strict_PlacesNotesAndReportsUnusedDefinition()
+    {
+        // Arrange: a document with notes, and one with an unused definition
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "notes.md", "# Report\n\nThe claim.[^c] And an inline note.^[In the text.]\n\n| A | B |\n|---|---|\n| x | y[^t] |\n\n[^c]: The proof.\n[^t]: In a cell.\n");
+        Write(folder, "unused.md", "# Report\n\nText.\n\n[^u]: Nobody refers to me.\n");
+
+        // Act
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "notes.md", "-o", "notes.pdf", "--strict", "--pdfa", "a3a");
+        var unused = Runner.RunSeparately(out _, out var unusedError, folder.Path, "dotnet", _dllPath, "unused.md", "-o", "unused.pdf");
+
+        // Assert: the strict build succeeds with the notes under the text, and the unused definition is a warning
+        Assert.Equal(0, strict);
+        Assert.DoesNotContain("PM0005", strictError, StringComparison.Ordinal);
+        var text = PdfFile.AllText(PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "notes.pdf"))));
+        Assert.Contains("The proof.", text, StringComparison.Ordinal);
+        Assert.Contains("In the text.", text, StringComparison.Ordinal);
+        Assert.Contains("In a cell.", text, StringComparison.Ordinal);
+        Assert.True(text.IndexOf("The claim.", StringComparison.Ordinal) < text.IndexOf("The proof.", StringComparison.Ordinal));
+        Assert.Equal(0, unused);
+        Assert.Contains("Warning: unused.md:5: PM0005", unusedError, StringComparison.Ordinal);
+    }
 }

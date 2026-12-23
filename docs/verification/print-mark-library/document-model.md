@@ -61,3 +61,13 @@ or any list that changes after the producer changed its own is a failure.
   inside strong text and through `ToPlainText`, and a derived span has the new content.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.
+- `DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText` (`PrintMark-DocumentModel-DefinitionLists`): a
+  definition list, its items, terms, and definitions copy the lists they are given (a later change by the producer is
+  not seen) and reject null, a superscript and a subscript read as the text of their content, and a list item has no
+  task state unless one is given.
+- `DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText` (`PrintMark-DocumentModel-Footnotes`): a footnote
+  reference keeps its label and a copy of its blocks (a later change by the producer is not seen), reads as no text
+  inside a sentence, derives a variant with other blocks, and rejects null.
+- `CrossReference_Items_AreCopiedAndCompareByValue` (`PrintMark-DocumentModel-CrossReference`): a numbered
+  cross-reference copies its references (a later change by the producer is not seen), reads as the text that was typed,
+  and a reference compares by value.

@@ -580,3 +580,51 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   "ASK" at the full size and 70% of it, the line starts after the text and is 100 points long, the row with the name
   is the runs "A", "NN", " B", and "ELL" at the same two sizes, each run is as wide as its text at its size, and
   nothing is reported.
+
+#### Definition Lists, Task Lists, and Scripts
+
+These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documents through the paginator.
+
+- `LayoutSubsystem_DefinitionList_LongList_ContinuesOverPagesAndKeepsEachTermWithItsDefinition`
+  (`PrintMark-Layout-DefinitionLists`): sixty entries with long definitions run over several pages with every term
+  before its definition in the order of the source, no page ends with a term, and every line is inside the content area.
+- `LayoutSubsystem_Scripts_LineHeightAndWordsAreUnchangedAndRunsCarryTheShift` and
+  `LayoutSubsystem_TaskList_Boxes_StandInPlaceOfBulletsAndTextStaysAlignedAcrossPages`
+  (`PrintMark-Layout-ScriptsAndTaskLists`): a paragraph with a superscript and a subscript has the words, the line
+  height, and the baseline of the same paragraph without them, exactly the scripts carry a rise and a smaller size; a
+  task list of eighty items runs over pages with one box for each item (half of them done), no bullet, and the text of
+  all items at one left edge, right of the boxes.
+
+#### Footnotes
+
+- `LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue`
+  (`PrintMark-Layout-Footnotes`, in `Layout/LayoutSubsystemTests.Markdown.cs`): forty paragraphs with a note each, the
+  notes of different lengths and one of 900 words, give more pages than the same text without notes, every word of every
+  note once and in the order of the references, the notes below the text of their page, and nothing below the bottom
+  margin. The scenarios `Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder` (24 generated documents of
+  paragraphs, lists, tables, and admonitions with notes of four lengths: every word and label once and in order, no
+  overlap with the text or the footer, the note on the page of its reference unless the reference is the first line of
+  its page, and the same layout when repeated) is cited too.
+
+#### Break tokens
+
+- `LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged` (`PrintMark-Layout-BreakTokens`,
+  in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
+  `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
+  table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.
+
+#### Appendices
+
+- `LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline` (`PrintMark-Layout-Appendices`,
+  in `Layout/LayoutSubsystemTests.Appendices.cs`): a body part, a contents part, an appendix part, and a part whose
+  heading has the class give the outline "1 Purpose", "1.1 Scope", "Appendix A Tools", "A.1 Compiler", "Appendix B
+  Limits", "B.1 Channel", the contents page lists the appendices with the same labels, there is no report, and
+  paginating twice gives the same outline, lines, and bounds.
+
+#### Cross-references
+
+- `LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages`
+  (`PrintMark-Layout-CrossReferences`, in `Layout/LayoutSubsystemTests.CrossReferences.cs`): a body part that refers to
+  a table further down and to a section of the appendix part that follows, and an appendix that refers back, give "Table
+  1", "Appendix A", "Appendix A on page ..." and "Section 1", an unknown figure is "Figure ??" and one `PM0039` warning,
+  there is no `PM0040`, `PM0041`, or `PM0029`, and paginating twice gives the same lines and bounds.

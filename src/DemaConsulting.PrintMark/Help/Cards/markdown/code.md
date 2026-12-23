@@ -6,6 +6,7 @@ tags:
   - markdown
 see-also:
   - markdown
+  - markdown/references
   - errors/codes
 examples:
   - name: listing
@@ -52,7 +53,8 @@ Options follow the language word, inside braces or not:
 - `highlight="2,4-5"` (also `hl_lines`, `hl-lines`, `highlight-lines`): marks lines and ranges, separated by commas,
   spaces, or semicolons.
 - `wrap=false` (or `nowrap`): keeps long lines on one line by shrinking the text, down to {{codeMinSize}} points.
-- `caption="..."`: numbers the block as "Listing 1: ..." and lists it with the other captions.
+- `caption="..."`: numbers the block as "Listing 1: ..." and lists it with the other captions. Add `#lst:name` to the
+  attributes to refer to it with `@lst:name`, see [[markdown/references]].
 
 A bare word switches an option on; `=false`, `=no`, `=off`, and `=0` switch it off.
 

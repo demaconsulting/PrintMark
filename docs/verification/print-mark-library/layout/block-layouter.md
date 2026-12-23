@@ -451,3 +451,129 @@ first of its block or on a style that did not ask for it, and a restated default
   (`PrintMark-BlockLayouter-SignatoryOversizedBlock`): with a page height of 40 points two stacked signers are reported
   once each, with their names, as text overflow warnings and all their rows are laid out, while a page height of 600
   points reports nothing.
+
+The scenarios of definition lists, task lists, and scripts are in `Layout/BlockLayouterDefinitionTests.cs`:
+
+- `BlockLayouter_DefinitionList_TermAndDefinition_TermBoldAndDefinitionIndented`,
+  `BlockLayouter_DefinitionList_Structure_IsListItemsWithLabelAndBody`,
+  `BlockLayouter_DefinitionList_SeveralTerms_ShareTheLabelOfTheFirstItem`,
+  `BlockLayouter_DefinitionList_ThemeSpacing_SetsTheGapsAndTheIndent`,
+  `BlockLayouter_DefinitionList_DefinitionOfSeveralBlocks_KeepsParagraphSpacing`, and
+  `BlockLayouter_DefinitionList_TermStyle_FollowsTheThemeAndKeepsWhatItLeavesOut`
+  (`PrintMark-BlockLayouter-DefinitionLists`): the term is bold at the left edge and keeps with its definition, the
+  definition is indented by the indent of the style, the structure is a list with a label for the terms of an entry in
+  its first item and a body for each definition (so no item has two bodies), several terms share the label, the gaps and
+  the indent of the theme are applied, a definition of several blocks keeps its paragraph spacing and holds a nested
+  list in the indent, and the term style follows the theme and keeps the bold body text for the keys it leaves out.
+- `BlockLayouter_TaskList_Items_ShowBoxesInPlaceOfBullets`, `BlockLayouter_TaskList_ThemeBoxesAndColor_AreUsed`, and
+  `BlockLayouter_TaskList_BoxWiderThanABullet_ContentStaysRightOfTheBox` (`PrintMark-BlockLayouter-TaskLists`): an open
+  and a done task show their boxes and an ordinary item of the same list keeps its bullet, the theme changes the boxes
+  and their color, and the content stays right of the box.
+- `BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted`,
+  `BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop`, and
+  `BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn` (`PrintMark-BlockLayouter-Scripts`): a superscript and a
+  subscript are runs of the scale of the typography, raised and lowered by its rise and drop, the plain text around them
+  has no rise, the theme changes the three numbers, and a raised run is a segment of its own.
+
+The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
+
+- `BlockLayouter_Footnote_Reference_IsRaisedSmallNumberThatLinksToTheNote`,
+  `BlockLayouter_Footnote_ThemeStyle_ChangesReferenceLabelAndText`, and
+  `BlockLayouter_Footnote_Numbering_DocumentRunsOnAndPartRestarts` (`PrintMark-BlockLayouter-Footnotes`): the reference
+  is the number in a smaller size, raised, with the note and a link whose structure is a link in a reference in the
+  paragraph; the theme changes its size, color, boldness, link, and the label and text of the note; and the numbers run
+  on through the document or start again in every part with unique destinations.
+- `BlockLayouter_Footnote_Note_HasLabelLinkingBackAndHangingText`,
+  `BlockLayouter_Footnote_Rows_FirstRowHasDestinationAndNoSpaceAbove`, and
+  `BlockLayouter_Footnote_InList_NoteUsesFullWidthAndNoteTextSize` (`PrintMark-BlockLayouter-Footnotes`): a note has its
+  label first in a label element (a link back to the reference) of the note element, its paragraphs hang after the
+  label, the first row has the destination and no space above it, the second paragraph is a gap below, and a note
+  referenced from a nested list is laid out at the full width and the size of the note text.
+- `BlockLayouter_Footnote_UsedTwice_GivesTwoNotesWithOwnDestinations`,
+  `BlockLayouter_Footnote_InBlocks_NotesBelongToTheRowOfTheReference`,
+  `BlockLayouter_Footnote_InTableCell_ReferenceIsInsideTheCell`, and `FootnoteBody_Of_ArtifactRow_HasNoNotes`
+  (`PrintMark-BlockLayouter-Footnotes`): two references of one definition are two notes, the notes of a heading, a table
+  cell, a list item, an admonition, and a quotation are on the rows of their lines, the reference in a cell is inside
+  the cell, and a repeated header has no notes.
+- `BlockLayouter_Footnote_InlineNoteAndBlocks_AreLaidOut`, `BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled`,
+  `BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart`, and
+  `FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow` (`PrintMark-BlockLayouter-Footnotes`): an inline
+  note, a list, and code are laid out as notes; a note in a note is left out and an empty note has a row for its label;
+  the note is not in the rows of the part; and the height of a stretch of rows leaves out the space above its first row.
+- `BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff` and
+  `BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches` (`PrintMark-BlockLayouter-BreakTokens`): a table of
+  three columns of a 75-character test name is laid out without `PM0027` and with three broken names (each first
+  fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
+  fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
+  default, and the other way round with the three switches set the other way.
+
+The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
+
+- `BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart`,
+  `BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts`, and
+  `BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter` (`PrintMark-BlockLayouter-Appendices`): a level-1 heading
+  with the class starts the appendices at that heading ("Appendix A Annex", "A.1", "A.1.1", then "Appendix B") and the
+  mark is not in the text; a part that is an appendix part is lettered, the letters go on in the next appendix part, and
+  the part after them has the numbers of the body again; a reset starts at A again.
+- `BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa`,
+  `BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth`, and
+  `BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel` (`PrintMark-BlockLayouter-Appendices`): a part that begins
+  with a level-2 heading after a chapter has "A.1"; the 26th appendix is Z and the 27th AA; the theme's prefix, small
+  letters, a format such as `{1}-{2}-{3}`, and a depth of 2 give "Annex a", "a-1" and no number below the depth; an
+  empty prefix gives the letter alone and the decimal style gives "Appendix 1" and "1.1".
+- `BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag` and
+  `BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag` (`PrintMark-BlockLayouter-Appendices`): the
+  navigation marks have the labels "1", "Appendix A", "A.1" with the appendix flag on the last two, the text without the
+  number, and the destination of the custom identifier; `NumberedHeadings` has the plain numbers "1", "A", "A.1", the
+  printed numbers, the flags, the anchors (`body`, `sec:limits`, `channel`), the depths, and a destination each, and is
+  empty after a reset.
+- `BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber` and
+  `BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn` (`PrintMark-BlockLayouter-Appendices`): with
+  heading numbers off, the marker of a part and the marker of a heading are one `PM0042` warning each and no heading has
+  a number; a part with `numbered: false` that is an appendix part is reported once, prints no number, and the next
+  appendix part starts at A.
+
+The scenarios of numbered cross-references are in `Layout/CrossReferenceTests.cs`:
+
+- `LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds`, `LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly`, and
+  `LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly` (`PrintMark-BlockLayouter-CrossReferences`): a label is
+  registered once, the same name of another kind is another label, the labels of the run before are found but not
+  current (so they can be registered again), and only counted targets have an ordinal for ranges.
+- `CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom`,
+  `CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord`,
+  `CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers`, and
+  `CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup`
+  (`PrintMark-BlockLayouter-CrossReferences`): "Figure 1", "Figures 1, 5", "Figure 1, Table 2", "1", "Panel 1"; a
+  lower-case prefix of the theme is capitalized word by word; "Figures 1-3, 5, 7-9", no range for two numbers, with
+  ranges off, or for sections; a single reference is one link over the prefix and number and a group links each number.
+- `CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets`,
+  `CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne`, and
+  `CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone` (`PrintMark-BlockLayouter-CrossReferences`):
+  "Figure ??", "Figures ??, ??", the title of a target without a number and "??" without a title; "Appendix A",
+  "Section A.1", "Appendices A, B", and the words of the theme; "Figure 1 on page 7", "on page ?" when the page is not
+  known, the template of the theme, and a page reference that stands apart from its neighbors.
+- `BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers`,
+  `BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption`, and
+  `BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings` (`PrintMark-BlockLayouter-CrossReferences`):
+  the references write "Table 2", "Listing 1", "Section 1.1", "Figures 2, 1", "Appendix A", "Section A.1", and
+  "Appendices A, B", link to the destinations `pm:table-2`, `pm:listing-1`, the destination of the heading, and
+  `pm:figure-n`, with no report.
+- `BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun` and
+  `BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels` (`PrintMark-BlockLayouter-CrossReferences`): a
+  reference before its target is "Table ??" in the first run, which asks for another run, and "Table 1" in the second;
+  a page reference is "?" until it has the labels, asks for another run when they differ, and settles when they are the
+  same.
+- `BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks`,
+  `BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins`, and
+  `BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle`
+  (`PrintMark-BlockLayouter-CrossReferences`): `PM0039` once for each unknown label with the line of its first use,
+  `PM0040` at the second target naming the first, `PM0041` once for a heading and for a figure without a number, all
+  warnings, and the references written as said.
+- `BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks` (`PrintMark-BlockLayouter-CrossReferences`): the
+  registration seam for equations: a label that is registered by the public call resolves like any other, links to the
+  destination given, is refused with `PM0040` the second time, and an empty name throws.
+- `BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText`,
+  `BlockLayouter_Reset_ForgetsLabelsAndPendingReferences`, and
+  `BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText` (`PrintMark-BlockLayouter-CrossReferences`): the
+  navigation marks of a heading and a caption hold "About Table 1" and "Like Table 1"; a reset forgets the labels, the
+  page references, and the pending references; a reference inside a link is text with no link of its own.

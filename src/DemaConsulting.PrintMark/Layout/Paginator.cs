@@ -62,6 +62,11 @@ internal sealed record PartInput(string Id, int Index, string? Template, bool St
     public bool InToc { get; init; } = true;
 
     /// <summary>
+    ///     Gets a value indicating whether the headings of the part are appendices (lettered A, B, C).
+    /// </summary>
+    public bool Appendix { get; init; }
+
+    /// <summary>
     ///     Gets the static fields of the part (<c>{part.title}</c>, ...), besides <c>id</c> and <c>index</c>.
     /// </summary>
     public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
@@ -141,7 +146,7 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
 ///         they count in the page numbers, the page labels, and the destinations like any other page.
 ///     </para>
 /// </remarks>
-internal static class Paginator
+internal static partial class Paginator
 {
     /// <summary>
     ///     Tolerance in points when testing whether a row still fits, so that rounding cannot push a row that fits
@@ -184,6 +189,11 @@ internal static class Paginator
         ///     Gets the entries (rows with where they belong) placed on the page, including the repeated table header; empty for a blank page.
         /// </summary>
         public List<Entry> Rows { get; init; } = [];
+
+        /// <summary>
+        ///     Gets the stretches of footnotes that stand at the bottom of the page.
+        /// </summary>
+        public IReadOnlyList<NotePiece> Notes { get; init; } = [];
 
         /// <summary>
         ///     Gets the template of the page.
@@ -277,7 +287,46 @@ internal static class Paginator
 
         options ??= LayoutOptions.Default;
         var layouter = new BlockLayouter(theme, fonts, options.Images);
-        layouter.Reset();
+
+        // A reference to a label further down, or to a page, needs the labels of the run before: the layout is repeated
+        // (the same document, so the same numbers) until nothing changes, which for a document without such references
+        // is one run
+        var limit = Math.Max(options.MaxTocPasses, 3);
+        PageLayout layout;
+        var run = 0;
+        do
+        {
+            run++;
+            layout = PaginateRun(parts, theme, fonts, metadata, strict, options, layouter, run >= limit);
+        }
+        while (layouter.NeedsAnotherRun && run < limit);
+
+        return layout;
+    }
+
+    /// <summary>
+    ///     Lays the parts of a document out as pages once, with the labels that the layouter kept from the run before.
+    /// </summary>
+    /// <param name="parts">The content parts in order.</param>
+    /// <param name="theme">The theme.</param>
+    /// <param name="fonts">The fonts to measure with.</param>
+    /// <param name="metadata">The metadata that the static fields of the furniture are filled from.</param>
+    /// <param name="strict">Whether a missing field is a warning instead of a note.</param>
+    /// <param name="options">The page runs, the side of the first page, and whether page labels are written.</param>
+    /// <param name="layouter">The block layouter of the whole layout, which holds the labels of the earlier runs.</param>
+    /// <param name="last">Whether this is the last run that is made, so that a result that has not settled is reported.</param>
+    /// <returns>The pages and the diagnostics found.</returns>
+    private static PageLayout PaginateRun(
+        IReadOnlyList<PartInput> parts,
+        Theme theme,
+        FontLibrary fonts,
+        MetaMap metadata,
+        bool strict,
+        LayoutOptions options,
+        BlockLayouter layouter,
+        bool last)
+    {
+        layouter.Reset(keepLabels: true);
         var diagnostics = new List<Diagnostic>();
         var context = new FurnitureContext(theme, fonts, layouter, diagnostics, options.Images);
         IReadOnlyDictionary<string, PageTemplate> templates = theme.Templates.Count == 0
@@ -334,6 +383,7 @@ internal static class Paginator
             plans.Add(new PartPlan(part, template, firstTemplate, width, rows, isCover));
         }
 
+        layouter.FinishReferences();
         diagnostics.InsertRange(0, layouter.Diagnostics);
         var firstPart = parts.FirstOrDefault(part => !part.Kind.IsGenerated());
 
@@ -479,7 +529,7 @@ internal static class Paginator
         // Pass 1b and 1c: the physical pages and their numbers
         List<PageBuild> BuildPages(List<Entry> entries)
         {
-            var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography);
+            var pageEntries = SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography, theme.Markdown.Footnotes);
 
             // Pass 1b: the physical pages; a start rule that lands on the wrong side gets a blank page in front of it
             var builds = new List<PageBuild>();
@@ -489,8 +539,9 @@ internal static class Paginator
             }
 
             var blankReported = false;
-            foreach (var rows in pageEntries)
+            foreach (var split in pageEntries)
             {
+                var rows = split.Rows;
                 var head = rows[0];
                 if (head.StartSide is { } wanted && SideOf(builds.Count + 1, options.FirstPageSide) != wanted)
                 {
@@ -508,6 +559,7 @@ internal static class Paginator
                 builds.Add(new PageBuild
                 {
                     Rows = rows,
+                    Notes = split.Notes,
                     Template = head.Template,
                     Part = head.Part,
                     Role = head.FirstOfPart ? PageRole.First : PageRole.Body,
@@ -582,6 +634,18 @@ internal static class Paginator
             counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
         }
 
+        // The pages that references name are the pages of this run; when they are not the pages the run used, it is repeated
+        layouter.SetPageLabels(LabelsOf(builds, options));
+        if (last && layouter.NeedsAnotherRun)
+        {
+            diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.TableOfContentsUnstable,
+                "The pages named by cross-references (or the labels they look ahead to) did not settle in the passes that were made; the pages of the last pass are written and some may be off by a page.",
+                null,
+                null));
+        }
+
         // Pass 2: identity, late fields, position, furniture
         var total = builds.Count;
         var section = (Text: string.Empty, Number: string.Empty);
@@ -615,7 +679,15 @@ internal static class Paginator
             var frame = template.Margins.Frame(template.Geometry, identity.Side);
             var area = ContentArea(template, context);
             var contentRows = build.Rows.Select(entry => entry.Row).ToList();
-            var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, area));
+
+            // The notes of the page stand at the bottom of the content area; the content above them is placed in what is left
+            var noteRows = NoteRows(build.Notes, frame.Width, theme.Markdown.Footnotes);
+            var noteHeight = noteRows.Count == 0 ? 0 : NotesHeight(build.Notes, theme.Markdown.Footnotes);
+            var items = PlaceRows(contentRows, frame.X, area.Top + ValignOffset(template, contentRows, (area.Top, area.Bottom - noteHeight)));
+            if (noteRows.Count > 0)
+            {
+                items.AddRange(PlaceRows(noteRows, frame.X, area.Bottom - noteHeight));
+            }
 
             // Headings are the entries of the outline, in document order
             if (theme.Navigation.Bookmarks.Enabled)
@@ -675,9 +747,17 @@ internal static class Paginator
         foreach (var build in builds)
         {
             var label = LabelOf(build, options);
-            foreach (var nav in build.Rows.Select(entry => entry.Row.Nav).OfType<NavMark>())
+            foreach (var row in build.Rows.Select(entry => entry.Row))
             {
-                labels[nav.Dest] = label;
+                if (row.Nav is { } nav)
+                {
+                    labels[nav.Dest] = label;
+                }
+
+                foreach (var anchor in row.Anchors ?? [])
+                {
+                    labels[anchor] = label;
+                }
             }
         }
 
@@ -690,7 +770,7 @@ internal static class Paginator
     private static IReadOnlyList<FlowRow> ContinueWith(BlockLayouter layouter, Theme theme, PartInput part, double width, double contentHeight)
     {
         layouter.UseTheme(theme);
-        return layouter.Continue(part.Document, width, part.Numbered, contentHeight);
+        return layouter.Continue(part.Document, width, part.Numbered, contentHeight, part.Appendix);
     }
 
     /// <summary>
@@ -963,15 +1043,24 @@ internal static class Paginator
     }
 
     /// <summary>
-    ///     Decides which rows go on which page.
+    ///     Decides which rows go on which page, and which footnotes stand at the bottom of each page.
     /// </summary>
-    private static List<List<Entry>> SplitIntoPages(
+    /// <remarks>
+    ///     The notes of a page are derived from the rows that the page ends up with: while the page fills, a row is placed
+    ///     only when it fits together with its notes (see <c>Paginator.Notes.cs</c>), and once the break is chosen the plan
+    ///     that belongs to the last row kept is the plan of the page, so a row that moved to the next page took its notes
+    ///     with it. Notes that did not fit carry to the top of the next page; when the document ends with notes that
+    ///     carried over, pages that hold only those notes are added.
+    /// </remarks>
+    private static List<PageSplit> SplitIntoPages(
         IReadOnlyList<Entry> entries,
         Func<Entry, (double Top, double Bottom)> areaOf,
-        Typography typography)
+        Typography typography,
+        FootnoteStyle notes)
     {
-        var pages = new List<List<Entry>>();
+        var pages = new List<PageSplit>();
         var index = 0;
+        IReadOnlyList<NotePiece> carriedIn = [];
         while (index < entries.Count)
         {
             var (top, bottom) = areaOf(entries[index]);
@@ -984,19 +1073,46 @@ internal static class Paginator
             var used = carry.Sum(entry => entry.Row.GapBefore + entry.Row.Height)
                 + (carry.Count > 0 ? entries[index].Row.GapBefore : entries[index].Row.TopSpace)
                 + entries[index].Row.Height;
+
+            // The notes of the first row and the notes that carried over take the room under the row, as far as the cap allows
+            var cap = notes.MaxHeight * available;
+            var plan = StartNotes(carriedIn, entries[index].Row, Math.Min(cap, Math.Max(available - used, 0)), notes, typography, false);
+            var plans = new List<NotePlan> { plan };
             var next = index + 1;
-            while (next < entries.Count
-                && !entries[next].ForceBreak
-                && used + entries[next].Row.GapBefore + entries[next].Row.Height <= available + Tolerance)
+            while (next < entries.Count && !entries[next].ForceBreak)
             {
-                used += entries[next].Row.GapBefore + entries[next].Row.Height;
+                var usedAfter = used + entries[next].Row.GapBefore + entries[next].Row.Height;
+                if (usedAfter > available + Tolerance || AddNotes(plan, entries[next].Row, usedAfter, available, cap, notes) is not { } grown)
+                {
+                    break;
+                }
+
+                plan = grown;
+                plans.Add(plan);
+                used = usedAfter;
                 next++;
             }
 
             // Rows up to (not including) 'next' fit; move the break earlier if the rules forbid breaking there
             var end = next < entries.Count && !entries[next].ForceBreak ? ChooseBreak(entries, index, next, typography) : next;
-            pages.Add([.. carry, .. entries.Skip(index).Take(end - index)]);
+
+            // The notes of the page are those of the rows it keeps
+            var kept = plans[end - index - 1];
+            pages.Add(new PageSplit([.. carry, .. entries.Skip(index).Take(end - index)], kept.Pieces));
+            carriedIn = kept.Carry;
             index = end;
+        }
+
+        // Notes that carried over from the last page stand on pages of their own, which hold no other content
+        while (carriedIn.Count > 0)
+        {
+            var last = entries[^1];
+            var (top, bottom) = areaOf(last);
+            var available = bottom - top;
+            var plan = StartNotes(carriedIn, new FlowRow(0, 0, [], false, 0, 1), Math.Min(notes.MaxHeight * available, available), notes, typography, true);
+            var empty = new Entry(new FlowRow(0, 0, [], false, 0, 1), last.Part, last.Template, true, false, null);
+            pages.Add(new PageSplit([empty], plan.Pieces));
+            carriedIn = plan.Carry;
         }
 
         return pages;
@@ -1082,6 +1198,20 @@ internal static class Paginator
             if (row.Nav is { } nav && !row.Artifact)
             {
                 items.Add(new PlacedDestination(new Area(left, rowTop, 0, row.Height), nav.Dest));
+            }
+
+            // The first row of a footnote is where its reference goes to, and the reference in a line is where the note goes back to
+            if (!row.Artifact)
+            {
+                foreach (var anchor in row.Anchors ?? [])
+                {
+                    items.Add(new PlacedDestination(new Area(left, rowTop, 0, row.Height), anchor));
+                }
+
+                foreach (var note in FootnoteBody.Of(row))
+                {
+                    items.Add(new PlacedDestination(new Area(left, rowTop, 0, row.Height), note.ReferenceDestination));
+                }
             }
 
             if (!ReferenceEquals(row.RowGroup, pendingGroup))
@@ -1203,7 +1333,10 @@ internal static class Paginator
                 style.Strikethrough,
                 style.Background,
                 style.Link,
-                style.LetterSpacing));
+                style.LetterSpacing,
+                style.Rise,
+                segment.Fragment,
+                segment.WordContinues));
             x += width;
         }
 

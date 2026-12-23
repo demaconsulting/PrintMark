@@ -40,6 +40,16 @@ reference, which is the identity that layout gives them.
 | Figure | `Figure` |
 | Table of contents | `TOC` |
 | Table of contents item | `TOCI` |
+| Note (a footnote) | `Note` |
+| Reference (the number of a footnote in the text) | `Reference` |
+
+A footnote is a `Note` directly in the document element, with a `Lbl` (that holds a `Link` back to the reference) and
+the elements of its blocks; the number in the text is a `Reference` that holds a `Link` to the note, in the element of
+the block that holds the text. The notes of a page are drawn after its body, so they stand at the end of the page in the
+structure. Every `Note` element has an identifier (`/ID`, `pm-fn-N`), as PDF/UA requires; the second and later element
+begun for the same note take it with a counter (`pm-fn-N-2`), so no identifier is used twice. A note that continues on
+the next page is entered again there: when the page that continues it also has body text the element is ended in between
+and a second `Note` element (without label) holds the rest, and a page that holds only the rest keeps the open element.
 
 #### Key Methods
 

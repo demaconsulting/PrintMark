@@ -19,7 +19,8 @@ with values and never with text.
   forward slashes, and tells whether a text is a glob pattern (`*`, `?`, or `[`).
 - **`ProjectFile`** (record): `Path`, `Folder`, `Output` (template), `Language`, `MetadataFiles`, `Metadata`,
   `ThemeFiles`, `Overrides` (node tree), `ResourcePath`, `NumberHeadings`, `Runs`, `FirstPageSide`, `Strict`, and
-  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `LinkRootFolder`, `PdfA`, and
+  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `DocumentWideLinks` (from
+  `document-wide-links`, on by default), `LinkRootFolder`, `PdfA`, and
   `Attachments`. The page runs and the layout are used by the compiler (the page labels and the side of the first
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
@@ -66,7 +67,10 @@ project with nothing to print is refused here once, and the loader does not have
 
 Reads one part: the kind (default content), then every key valid for some kind but not this one is an error that names
 the kind, then unknown keys warn. A generated kind (toc and the lists) reads `start`, `restart`, `title`, `depth`; a
-signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file` and `numbered`.
+signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file`, `numbered`, and
+`appendix` (`true` makes its headings appendices; `false` when it is not written; a value that is not a switch is a
+`PM0012` error, and the key on another kind is the error that names the kind; `PartSpec.Appendix` is kept by
+`ProjectLoader` for each file of an `each-file` part and copied to `PartInput.Appendix`).
 A content, signatories, or revisions part also reads `toc` (`ReadInToc`: `true` or `false`, true when it is not written;
 a value that is not one is a `PM0012` error at the value, and the key on a cover, back cover, table of contents, or list
 is the existing error that names the kind), and `ProjectLoader` keeps it when it expands an `each-file` part.

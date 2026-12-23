@@ -144,3 +144,12 @@ sections:
                   width.
                 tests:
                   - PageLayout_PlacedRun_LetterSpacing_DefaultsToZeroAndIsKept
+
+              - id: PrintMark-PageLayout-RunRise
+                title: >-
+                  The PageLayout shall let a placed run carry a rise (zero unless given), taken from the style of the
+                  text it was made from.
+                justification: |
+                  The renderer needs the shift of each run to draw superscripts and subscripts.
+                tests:
+                  - PageLayout_PlacedRun_Rise_DefaultsToZeroAndTheLayoutCarriesTheRise

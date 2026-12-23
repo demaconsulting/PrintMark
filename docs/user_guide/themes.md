@@ -44,6 +44,8 @@ page-templates:
 | `signatories` | The signature blocks, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The revision history, see *Signatories, Revisions, and Attachments* |
 | `styles` | The style of every kind of block |
+| `footnotes` | The numbers and notes of footnotes and the rule above them, see *Footnotes* |
+| `cross-references` | The words, delimiters, and look of numbered cross-references, see *Cross-References* |
 | `defaults` | The page templates that parts use when they name none |
 | `page-templates` | The pages, see *Page Templates and Numbering* |
 
@@ -222,6 +224,10 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `justify` | `true` stretches the lines of the body text to the full width; default `false`; also `--justify` |
 | `widows` | The fewest lines of a paragraph that may stand alone at the top of a page, 1 to 10; default 2 |
 | `orphans` | The fewest lines of a paragraph that may stand alone at the bottom of a page, 1 to 10; default 2 |
+| `script-scale` | The size of superscripts and subscripts, as a multiple of the text around; 0.3 to 1, default 0.7 |
+| `superscript-rise` | How far a superscript is raised, as a multiple of the size around it; 0 to 1, default 0.35 |
+| `subscript-drop` | How far a subscript is lowered, as a multiple of the size around it; 0 to 1, default 0.15 |
+| `break-tokens` | `true` lets long words of text break at natural points; default `false` (see *Tables*) |
 
 With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
 figure sets one paragraph both ways:
@@ -262,6 +268,27 @@ whatever its written level). The number and the title are still read as one head
 and by a search, and the bookmarks are unchanged. The gap applies to the headings of the text; the table of contents
 has its own key, `number-gap`, see *Links, Contents, and Bookmarks*. A gap of a percentage or in `em`, below 0 or above
 200 points, an empty list, or a list of more than six is an error (`PM0012`) with the file and the line.
+
+### Appendices
+
+Appendices are lettered instead of numbered. A part with `appendix: true`, or a level-1 heading that ends in
+`{.appendix}` (and the rest of the part after it), numbers its headings A, B, C, then A.1, A.1.1, and so on, and the
+level-1 heading starts with a prefix, "Appendix A". The `appendix` key of `heading-numbers` sets the prefix and the
+style of the letters:
+
+```yaml
+heading-numbers:
+  enabled: true
+  format: "{1}.{2}.{3}"
+  appendix: {prefix: "Appendix ", style: upper-alpha}
+```
+
+`prefix` is the text before the letter of a level-1 appendix heading; the default is `Appendix ` (with the space) and an
+empty text leaves the letter alone. `style` is `upper-alpha` (A to Z, then AA; the default), `lower-alpha`, or `decimal`
+(1, 2, 3, a series of its own). The sub-levels have no prefix: they follow `format` with the letter in the place of the
+first counter, so `{1}-{2}` gives `A-1`, and `depth` limits them like the numbers of the body. A style other than
+these three is an error (`PM0012`), and an unknown key is `PM0013`. See *Links, Contents, and Bookmarks* for how the
+contents and the bookmarks follow.
 
 ## Styles
 
@@ -397,7 +424,8 @@ and contents entries, the page labels, the leader, and the markers of lists are 
 | `h1` to `h6` | Headings | Bold, 26, 21, 17, 14, 12, and 11 pt |
 | `code` | Code blocks, and the font of code spans | Liberation Mono 10 pt, panel `#F3F4F6`, padding 6 |
 | `quote` | Block quotations | Bar 3 pt, indent 18 pt, text color `#3F4752` |
-| `list` | Bulleted and numbered lists | Indent 20 pt, bullets for three levels, line height of the body |
+| `list` | Bulleted and numbered lists | Indent 20 pt, three bullet levels, body line height, boxes ☐ and ☑ |
+| `definitions` | Definition lists | Bold terms, definitions indented 24 pt |
 | `rule` | Horizontal rules | 0.75 pt, color `#C9CED6` |
 | `link` | Links | Color `#0B57D0`, underlined |
 | `table` | Tables | See below |
@@ -429,7 +457,8 @@ styles:
     label: "Listing {n}: "
     tokens: {keyword: "#B3262E", type: "#6639BA", string: "#0A3069", comment: "#57606A"}
   quote: {color: "#3F4752", bar-color: "#9CA3AF", bar-width: 3, indent: 18}
-  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8, line-height: 1.3}
+  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8, line-height: 1.3, task-checked: "\u2611"}
+  definitions: {indent: 24, term-gap: 2, item-spacing: 8, term: {bold: true}}
   rule: {color: "#C9CED6", thickness: 0.75, space-before: 10, space-after: 14}
   link: {color: "#0B57D0", underline: true}
   inline-code: {size: 9.5, color: "#1F4D2B", background: "#EDF3EE"}
@@ -439,10 +468,11 @@ styles:
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `code` | `background`, `padding`, spacing, `tokens`, `highlight`, `line-number-color`, `number`, `label` |
 | `quote` | `color`, `bar-color`, `bar-width`, `indent`, `space-before`, `space-after` |
-| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, `space-before`, `space-after`, `line-height` |
+| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, spacing, `line-height`, task keys |
+| `definitions` | `term` (text keys), `indent`, `term-gap`, `item-spacing`, `space-before`, `space-after` |
 | `rule` | `color`, `thickness`, `space-before`, `space-after` |
 | `link` | `color`, `underline` |
-| `inline-code` | `font`, `size`, `scale`, `color`, `background` |
+| `inline-code` | `font`, `size`, `scale`, `color`, `background`, `break-tokens` |
 
 The `tokens` of `code` give the colors of the kinds of token that the highlighter finds: `keyword`, `type`, `string`,
 `comment`, `number`, `preprocessor`, `property`, `tag`, `variable`, and `punctuation`. A kind with no color uses the
@@ -455,15 +485,25 @@ deeper level starts the list again.
 (0.5 to 5); without it the paragraphs of a list have the line height of the body. The marker of an item stands on the
 baseline of its first line, and the space between items stays `item-spacing` and `loose-item-spacing`.
 
-`inline-code` styles the code that is written inside a line of text, with backticks. Without it a code span is in the
-font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel. `font` is a family
-(the family of `code` when not written), `color` is the color of the code, and `background` is the color of the panel
-behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and `none` leaves the
-text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the size of the text
-around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple
-of the size of the text around it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The
-line height of the line is still that of the paragraph or heading, so a code span that is larger than the text around it
-needs a paragraph with room.
+The items of a task list (`- [ ]` and `- [x]`) show `task-unchecked` (`☐` by default) or `task-checked` (`☑`) in place
+of the bullet, in `task-color` (the text color by default); the box is drawn with the fallback fonts. `definitions`
+styles a definition list: `term` holds the text keys of the terms (`font`, `size`, `color`, `line-height`, `bold`,
+`italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`), which start from the body text in
+bold; `indent` (0 to 200, default 24) is how far the definitions are indented, `term-gap` (default 2) is the space
+between a term and its definition, `item-spacing` (default 8) is the space between entries, and `space-before` and
+`space-after` (default 0 and 8) surround an outermost list.
+
+`inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
+lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries, and
+anywhere when a piece is still too wide; `false` breaks such a word only between characters. Without the style a code
+span is in the font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel.
+`font` is a family (the family of `code` when not written), `color` is the color of the code, and `background` is the
+color of the panel behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and
+`none` leaves the text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the
+size of the text around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the
+code a multiple of the size of the text around it, as the default does. A style can state `size` or `scale`, not both
+(`PM0012`). The line height of the line is still that of the paragraph or heading, so a code span that is larger than
+the text around it needs a paragraph with room.
 
 ### Tables
 
@@ -506,6 +546,7 @@ styles:
 | `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
+| `break-tokens` | Lets long words in cells break at natural points | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
@@ -661,6 +702,82 @@ names must exist, or the template is an error.
 styles:
   cover-title: {font: Liberation Sans, size: 34, bold: true, color: $accent, line-height: 1.1, space-after: 10}
 ```
+
+## Footnotes
+
+The `footnotes` section styles the footnotes of *Writing Markdown*: the number in the text, the notes at the bottom of
+the page, the rule above them, and the room that they may take. Every key is optional.
+
+```yaml
+footnotes:
+  numbering: part
+  reference: {scale: 0.7, rise: 0.35, color: "#2F6B3A", bold: false, link: true}
+  text: {size: 8.5, color: "#374151", indent: 0}
+  label: {format: "{n}.", scale: 1, rise: 0, gap: 4}
+  rule: {color: "#2F6B3A", width: 0.75, length: 40%, space-before: 8, space-after: 4}
+  gap: 3
+  max-height: 0.3
+```
+
+- `numbering`: `document` (default) numbers the notes through the whole document; `part` starts again at 1 in every
+  part.
+- `reference`: the number in the text. `scale` (default 0.7) and `rise` (0.35) are multiples of the size of the text
+  around it, `color` defaults to the link color, `bold` is off, and `link` (default `true`) makes it a link to the note.
+- `text`: the style of the notes. The text keys of a style (`font`, `size`, `color`, `line-height`, `bold`, `italic`,
+  `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) change only what they state of the body text at
+  85 percent of its size, and `indent` is the distance of the notes from the left edge of the content.
+- `label`: the number in front of a note. `format` has `{n}` for the number (default `{n}`), `scale` (0.7) and `rise`
+  (0.35) are multiples of the size of the note, and `gap` is the space after the label (default 2 pt).
+- `rule`: the line between the text and the notes of a page. `color`, `width` (default 0.5 pt; 0 draws no rule),
+  `length` (a length, or a percentage of the content width; default 33%), `space-before` (6), and `space-after` (4).
+- `gap`: the space between two notes, and between two paragraphs of one note; default 2 pt.
+- `max-height`: the most of the content area that the notes of one page may take, as a fraction from 0.1 to 0.9;
+  default 0.4.
+
+The text of a note hangs after its label, which links back to the reference. A note that does not fit on a page
+continues on the next page, see *Footnotes* in *Writing Markdown*. The part-by-part numbering is a setting of the whole
+theme, so it applies to every part of the project that uses the theme.
+
+## Cross-References
+
+The `cross-references` section styles the numbered references of *Writing Markdown* (`@fig:boot`, `[@tbl:a; @tbl:b]`):
+the words in front of the number, the separators, the wording of the page form, and the look. Every key is optional;
+the example writes short words and a page wording of its own.
+
+```yaml
+cross-references:
+  prefixes:
+    fig: {singular: Fig., plural: Figs.}
+    tbl: {singular: Tab., plural: Tabs.}
+    sec: {singular: Sec., plural: Secs.}
+    eq: {singular: Eq., plural: Eqs.}
+    lst: {singular: Listing, plural: Listings}
+    app: {singular: Annex, plural: Annexes}
+  link: true
+  ranges: true
+  delimiter: ", "
+  range-delimiter: "-"
+  page: "{reference}, p. {page}"
+  color: "#2F6B3A"
+  underline: false
+```
+
+- `prefixes`: one map for each kind of target: `fig` (figure), `tbl` (table), `sec` (section), `eq` (equation), `lst`
+  (code listing), and `app` (an appendix, a level-1 heading of the appendices; a deeper heading of an appendix is a
+  section). `singular` is used for one reference (defaults Figure, Table, Section, Equation, Listing, Appendix) and
+  `plural` for a group of several (Figures, Tables, Sections, Equations, Listings, Appendices); a map that gives only
+  the singular uses it for both. A reference written `@Fig:boot` capitalizes each word of the prefix.
+- `link`: whether the number is a link to its target; default `true`.
+- `ranges`: whether three or more consecutive numbers are written as a range, "Figures 1-3"; default `true`.
+- `delimiter`: the text between the references of a group and between groups; default `, `. `range-delimiter` is the
+  text between the ends of a range; default an en dash.
+- `page`: the wording of a reference written `[@fig:boot, page]`; `{reference}` is the reference and `{page}` the label
+  of the page; default `{reference} on page {page}`. The template must contain `{reference}`.
+- `color` and `underline`: how a reference is drawn; by default as a link (the `link` style).
+
+The numbers themselves are those of the captions and the headings, so the captions keep their own label (`label` of the
+`table`, `figure`, and `code` styles). A page template cannot restyle the references; the section belongs to the whole
+theme.
 
 ## Default Templates
 

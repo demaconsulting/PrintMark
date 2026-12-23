@@ -93,16 +93,16 @@ folder. Metadata, lowest level first: front matter, metadata files, the project 
 | `--depth <n>` | With `--validate`, the heading level (1 to 6) of the report; default 1. |
 
 **Strict mode.** `--strict` (or `strict: true` in a project) makes these findings errors: a link or anchor without a
-target, a missing or unreadable image (a figure or a page layer), every warning found while the project, its metadata,
-and its themes are loaded (such as an unknown key), a field without a value in the `output` file name, and a PDF/A
-finding. An error exits 1 and writes no PDF file. Other layout warnings (such as a character the fonts lack) stay
-warnings.
+target, a missing or unreadable image (a figure or a page layer), a broken cross-reference, every warning found while
+the project, its metadata, and its themes are loaded (such as an unknown key), a field without a value in the `output`
+file name, and a PDF/A finding. An error exits 1 and writes no PDF file. Other layout warnings (such as a character the
+fonts lack) stay warnings.
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that may
 be used, as [[files]] explains. A refused path is an `Error:` and nothing is written. The output, the log, and the
 results file never replace an input, a project, a theme, or each other.
 
-**Diagnostics.** Markdown that the tool cannot render (HTML, footnotes, an image inside running text) is replaced by
+**Diagnostics.** Markdown that the tool cannot render (HTML, an image inside running text) is replaced by
 readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have their own `PM`
 codes. A warning does not change the exit code. An `Error:` line, such as a
 missing input file or an invalid project, exits 1 and writes no PDF file.

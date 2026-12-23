@@ -379,7 +379,11 @@ internal sealed record AdmonitionStyle(Rgb Fill, Rgb Border, Rgb Bar, string Tit
 ///     the surrounding text by <paramref name="SizeScale"/>.
 /// </param>
 /// <param name="Color">Color of inline code, or <see langword="null"/> for the color of the surrounding text.</param>
-internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background, double? Size = null, Rgb? Color = null);
+/// <param name="BreakTokens">
+///     Whether a long unbroken word of inline code (an identifier, a path) may break at its natural points when it is wider
+///     than a line (a long word breaks after <c>_ . / \ - :</c> and at camelCase boundaries); on by default.
+/// </param>
+internal sealed record InlineCodeStyle(string Family, double SizeScale, Rgb? Background, double? Size = null, Rgb? Color = null, bool BreakTokens = true);
 
 /// <summary>
 ///     A length that is either absolute or relative to a reference that layout knows only when the text is laid out: the
@@ -469,6 +473,9 @@ internal sealed record QuoteStyle(
 ///     Line height of the paragraphs in list items as a multiple of their font size, or <see langword="null"/> for the
 ///     line height of the body style.
 /// </param>
+/// <param name="TaskUnchecked">The box that marks a task that is not done (<c>- [ ]</c>); drawn with the fallback fonts.</param>
+/// <param name="TaskChecked">The box that marks a task that is done (<c>- [x]</c>); drawn with the fallback fonts.</param>
+/// <param name="TaskColor">The color of the boxes of tasks, or <see langword="null"/> for the color of the text.</param>
 /// <exception cref="ArgumentNullException">Thrown when <paramref name="Bullets"/> is null.</exception>
 /// <exception cref="ArgumentException">Thrown when <paramref name="Bullets"/> is empty or contains null.</exception>
 internal sealed record ListStyle(
@@ -478,8 +485,21 @@ internal sealed record ListStyle(
     double LooseItemSpacing,
     double SpaceBefore,
     double SpaceAfter,
-    double? LineHeight = null)
+    double? LineHeight = null,
+    string TaskUnchecked = ListStyle.DefaultTaskUnchecked,
+    string TaskChecked = ListStyle.DefaultTaskChecked,
+    Rgb? TaskColor = null)
 {
+    /// <summary>
+    ///     The default box of a task that is not done: the ballot box.
+    /// </summary>
+    public const string DefaultTaskUnchecked = "\u2610";
+
+    /// <summary>
+    ///     The default box of a task that is done: the ballot box with a check mark.
+    /// </summary>
+    public const string DefaultTaskChecked = "\u2611";
+
     /// <summary>
     ///     The bullet field; assigned from the constructor parameter and from <c>with</c> expressions, always as a
     ///     private read-only snapshot.
@@ -504,7 +524,8 @@ internal sealed record ListStyle(
         other is not null
         && Bullets.SequenceEqual(other.Bullets)
         && (Indent, TightItemSpacing, LooseItemSpacing, SpaceBefore, SpaceAfter, LineHeight).Equals(
-            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter, other.LineHeight));
+            (other.Indent, other.TightItemSpacing, other.LooseItemSpacing, other.SpaceBefore, other.SpaceAfter, other.LineHeight))
+        && (TaskUnchecked, TaskChecked, TaskColor).Equals((other.TaskUnchecked, other.TaskChecked, other.TaskColor));
 
     /// <summary>
     ///     Gets a hash code that is consistent with <see cref="Equals(ListStyle?)"/>.
@@ -524,6 +545,9 @@ internal sealed record ListStyle(
         hash.Add(SpaceBefore);
         hash.Add(SpaceAfter);
         hash.Add(LineHeight);
+        hash.Add(TaskUnchecked);
+        hash.Add(TaskChecked);
+        hash.Add(TaskColor);
         return hash.ToHashCode();
     }
 }
@@ -822,6 +846,24 @@ internal sealed record Theme(
     public RevisionStyle Revisions { get; init; } = RevisionStyle.Default;
 
     /// <summary>
+    ///     Gets the styles of the Markdown constructs beyond the basic blocks (definition lists).
+    /// </summary>
+    public MarkdownStyle Markdown { get; init; } = MarkdownStyle.Default;
+
+    /// <summary>
+    ///     Gets the text style of the terms of a definition list: the one the theme sets, or the body text in bold.
+    /// </summary>
+    /// <returns>The text style of the terms.</returns>
+    public TextStyle GetDefinitionTerm() => Markdown.Definitions.Term ?? Body.Text with { Bold = true };
+
+    /// <summary>
+    ///     Gets the text style of the notes at the bottom of a page: the one the theme sets, or the body text smaller.
+    /// </summary>
+    /// <returns>The text style of the notes.</returns>
+    public TextStyle GetFootnoteText() =>
+        Markdown.Footnotes.Text ?? Body.Text with { Size = Body.Text.Size * FootnoteStyle.DefaultTextScale };
+
+    /// <summary>
     ///     Gets the admonition styles by name (<c>note</c>, <c>warning</c>, and any the theme adds). The theme keeps its
     ///     own read-only copy of the dictionary that was supplied.
     /// </summary>
@@ -1007,6 +1049,7 @@ internal sealed record Theme(
         && Navigation == other.Navigation
         && Signatories.Equals(other.Signatories)
         && Revisions.Equals(other.Revisions)
+        && Markdown == other.Markdown
         && SameEntries(Fonts, other.Fonts)
         && SameEntries(Constants, other.Constants)
         && SameEntries(Styles, other.Styles)
@@ -1052,6 +1095,7 @@ internal sealed record Theme(
         hash.Add(Navigation);
         hash.Add(Signatories);
         hash.Add(Revisions);
+        hash.Add(Markdown);
         hash.Add(ThemeCollections.HashEntries(Templates));
         hash.Add(ThemeCollections.HashEntries(Admonitions));
         hash.Add(ThemeCollections.HashEntries(Spans));

@@ -8,6 +8,7 @@ see-also:
   - markdown
   - project/schema
   - files
+  - markdown/references
   - errors/codes
 examples:
   - name: figures
@@ -49,7 +50,11 @@ it limits the height to 80 percent.
 The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, SVG, `.mmd` (Mermaid), `.puml` (PlantUML), and
 `.vl.json` (Vega-Lite). A fenced block with the language `mermaid`, `plantuml` (or `puml`), or `vega-lite` (`vegalite`,
 `vl`) is a diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and the source stays
-readable as code when the diagram cannot be drawn. A raster file may have at most {{maxRasterPixels}} pixels.
+readable as code when the diagram cannot be drawn. The Pandoc form puts the language in braces as a class,
+```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, and is the same diagram: `{.mermaid}`, `{.plantuml}`,
+`{.puml}`, and `{.vega-lite}` all work, with the label of the figure in the braces. The attributes that only a Pandoc
+filter reads (`imageClass`, `format`, `background`) are ignored and reported as a note (`PM0014`, information that never
+fails a strict build). A raster file may have at most {{maxRasterPixels}} pixels.
 
 ## Vector or pixels
 
@@ -86,6 +91,12 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 - `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
   an error, or the data file of a chart is missing or refused by the file scope (the message names the confinement).
-  Notes of a diagram renderer are information.
+  Notes of a diagram renderer are information. A diagram in a footnote, which cannot hold a figure, is reported with it
+  too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
   names the reason and the picture is complete, but a vector drawing was lost.
+
+## Labels
+
+`{#fig:name}` among the attributes after an image or a diagram (`![Caption](a.png){#fig:name width=50%}`) names the
+figure, so that `@fig:name` can refer to its number, see [[markdown/references]].

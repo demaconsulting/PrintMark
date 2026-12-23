@@ -1204,3 +1204,81 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoriesLayerLayout
               - PrintMark-PageTemplate-SignatoriesLayerLayout
+
+          - id: PrintMark-Theming-MarkdownStyles
+            title: >-
+              The Theming subsystem shall bind the styles of definition lists, the boxes and color of task lists, and
+              the size and shift of superscripts and subscripts from a theme file, have defaults for all of them, and
+              apply them to the document, with a wrong value reported as an error (PM0012) and an unknown key as a
+              warning (PM0013).
+            justification: |
+              These styles are part of the look of a document; a theme must be able to change them like any other style,
+              and a misspelled key must never silently do nothing.
+            tests:
+              - ThemingSubsystem_MarkdownStyles_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-MarkdownStyles
+              - PrintMark-ThemeBinder-MarkdownStyles
+              - PrintMark-BuiltInTheme-MarkdownStyles
+
+          - id: PrintMark-Theming-Footnotes
+            title: >-
+              The Theming subsystem shall bind the footnote section of a theme file (the numbering, the number in the
+              text, the style of the notes, the label, the rule, the gap, and the cap on the share of a page), have
+              defaults for all of them, and apply them to the document, with a wrong value reported as an error (PM0012)
+              and an unknown key as a warning (PM0013).
+            justification: |
+              Footnotes are part of the look of a document; a theme must be able to change them like any other style,
+              and
+              a misspelled key or a value out of range must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Footnotes_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-FootnoteStyle
+              - PrintMark-ThemeBinder-FootnoteStyle
+
+          - id: PrintMark-Theming-BreakTokens
+            title: >-
+              The Theming subsystem shall bind the `break-tokens` switches of a theme file (`typography` for ordinary
+              text, off by default, and the `table` and `inline-code` styles, on by default), apply them to the layout
+              of the document, and report a value that is not a switch as an error (PM0012).
+            justification: |
+              Breaking long tokens is a matter of taste for ordinary text and a necessity for tables and code; a theme
+              must be able to choose, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument
+            children:
+              - PrintMark-ThemeBinder-BreakTokens
+
+          - id: PrintMark-Theming-AppendixNumbering
+            title: >-
+              The Theming subsystem shall bind the `appendix` key of `heading-numbers` (the prefix before the letter of
+              a level-1 appendix heading, default "Appendix ", and the style of the letters, upper-alpha by default, or
+              lower-alpha or decimal), let the format and the depth of the heading numbers apply to the sub-levels,
+              apply it to the labels that the layout gives, and report a style that is not one of the three as an error
+              (PM0012).
+            justification: |
+              The word before the letter and the look of the letters differ between organizations and languages, so a
+              theme must set them, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Appendices_ThemeKeys_ReachTheLabelsOfTheLayout
+            children:
+              - PrintMark-ThemeBinder-AppendixNumbering
+              - PrintMark-Theme-AppendixNumbering
+
+          - id: PrintMark-Theming-CrossReferenceStyle
+            title: >-
+              The Theming subsystem shall bind the `cross-references` section of a theme (the singular and plural words
+              of each kind of label, the link switch, the ranges switch, the delimiters, the page template, the color,
+              and the underline), keep every key that is left out at its default, use the singular word for both when
+              only it is given, report a page template without `{reference}`, a value of the wrong type, and an unknown
+              key, and apply the style to the references that the layout writes.
+            justification: |
+              The words of a reference differ between organizations and languages, so a theme must set them, and a wrong
+              value must never silently leave the default look.
+            tests:
+              - ThemingSubsystem_CrossReferences_ThemeKeys_ReachTheTextOfTheLayout
+              - BlockLayouter_CrossReferences_FollowTheStyleOfTheTheme
+            children:
+              - PrintMark-ThemeBinder-CrossReferences
+              - PrintMark-Theme-CrossReferenceStyle

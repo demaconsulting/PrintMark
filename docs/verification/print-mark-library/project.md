@@ -118,3 +118,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   reaches every part, a part without the key and a part with `toc: true` (also each-file parts, expanded into two parts
   each) are in the contents, and `toc` on a cover and a value of `sometimes` on a content part are two errors with the
   code `PM0012`, the file, and the line (3 and 4).
+
+#### Appendices
+
+- `ProjectSubsystem_Appendices_PartKey_IsReadAndKeptForEachFile` (`PrintMark-Project-PartAppendixKey`, in
+  `Project/ProjectSubsystemAppendixTests.cs`): a project of a body part and an each-file part with `appendix: true`
+  loads without a report, the each-file part becomes two parts (`annex-1` and `annex-2`) that are both appendix parts,
+  and the body part is not.

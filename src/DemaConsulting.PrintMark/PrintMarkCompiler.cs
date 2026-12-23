@@ -23,7 +23,7 @@ namespace DemaConsulting.PrintMark;
 ///         and any finding is reported as a warning.
 ///     </para>
 ///     <para>
-///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, footnotes, images
+///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, images
 ///         inside running text, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
 ///         compilation never fails because of the content of the Markdown. Programming errors are reported with
 ///         exceptions: a null or empty list of sources, a null source, two sources with the same name, and invalid
@@ -340,9 +340,10 @@ public sealed class PrintMarkCompiler
         var baseUrl = options.LinkBaseUrl ?? project?.Model?.LinkBaseUrl;
         var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
         var strictLinks = project?.Spec.Strict ?? false;
+        var documentWide = project?.Model?.DocumentWideLinks ?? true;
         var links = linkScope is null
-            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks)
-            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks);
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide);
         var parsed = MarkdownParser.Parse(sources, links);
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
 
@@ -490,6 +491,7 @@ public sealed class PrintMarkCompiler
                 Restart = part.Restart,
                 Numbered = part.Numbered && !defined,
                 InToc = part.InToc,
+                Appendix = part.Appendix,
                 Title = part.Title,
                 Depth = part.Depth,
                 Fields = fields,
@@ -925,7 +927,8 @@ public sealed class PrintMarkCompiler
     ///     (the picture of a figure), <see cref="DiagnosticCodes.DiagramRenderFailed"/> (a diagram or chart that cannot be
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
     ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
-    ///     replaced by a question mark), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
+    ///     replaced by a question mark), <see cref="DiagnosticCodes.UnknownReference"/>,
+    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
     ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
     ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code (the notes of a
     ///     diagram renderer are information) is not touched.
@@ -938,6 +941,7 @@ public sealed class PrintMarkCompiler
             ? diagnostics
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
+                        or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

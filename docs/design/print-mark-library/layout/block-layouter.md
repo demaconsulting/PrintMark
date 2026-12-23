@@ -5,7 +5,10 @@
 The BlockLayouter unit turns the blocks of a document into rows. It is one class declared as a partial class over
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
-captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks), and
+captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
+`BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes),
+`BlockLayouter.Appendices.cs` (appendix numbering), `BlockLayouter.CrossReferences.cs` (numbered cross-references; the
+registry and formatter types are in `CrossReferences.cs`), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -27,8 +30,15 @@ tested without blocks.
   properties say what else the row is: `Mark` (a heading, for the `{section}` field of the page furniture), `Nav` (a
   destination that links, bookmarks, and lists go to), `StartsPage` and `StartSide` (a heading that starts a page on a
   side), `Table` and `IsTableHeader` and `RowGroup` (the row belongs to a table, to its header, and to which cells),
-  `Artifact` (a repeated header that is drawn but not part of the structure), and `TopSpace` (the space before the row
-  that the paginator keeps above it when it is the first row of a page; 0 unless the style keeps its space at the top).
+  `Artifact` (a repeated header that is drawn but not part of the structure), `TopSpace` (the space before the row that
+  the paginator keeps above it when it is the first row of a page; 0 unless the style keeps its space at the top), and
+  `Anchors` (the names of destinations that start at the row without being listed in the contents: the first row of a
+  footnote).
+- **`FootnoteBody`**: a footnote as the layout hands it over: its number, the destination of its first row, the
+  destination of its reference, and its rows (laid out once at the full width of the part), with the height of the whole
+  note and of a stretch of its rows (the first row takes no space above it). `FootnoteBody.Of(row)` finds the notes
+  whose references stand in the text of a row (through `RunStyle.Note`), in reading order, each once; a repeated header
+  has none.
 - **Row items** (`IRowItem`): `RowText` (a `TextLine` with its horizontal position, top and height of its line box,
   baseline, and structure element; `Decoration` marks text that is not part of the structure, such as line numbers and
   invisible anchors), `RowFill` (a rectangle across the full row height: code panel, quotation bar, table fill;
@@ -41,8 +51,17 @@ tested without blocks.
   signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
-- **`NavMark`** (kind, destination name, label, plain text, depth) and **`HeadingMark`** (level, text, number): the
-  destination and section information that a row carries.
+- **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag) and **`HeadingMark`** (level, text,
+  number): the destination and section information that a row carries; the label of a heading is its printed number, a
+  letter for an appendix.
+- **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
+  number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
+  line).
+- **`LabelRegistry`**, **`LabelEntry`**, **`ReferenceTarget`**, **`ReferencePiece`**, and **`CrossReferenceFormatter`**
+  (`CrossReferences.cs`): the labels of the targets that a numbered reference can name (kind, name, printed number,
+  destination, title, appendix flag, depth, place), the registry that keeps them in two generations (this run, and the
+  run before for the references that look ahead), a reference with what it resolved to, a piece of the written text with
+  the destination it links to, and the pure function that writes the references.
 - **`SignatoryRequest`**: what a signatory block needs (groups with signers, columns, width, whether anchors and
   signature fields are written, whether the surface names its groups, the values for empty texts, an optional title, and
   the layout and row templates of the surface, which are those of the theme when absent).
@@ -59,24 +78,25 @@ An instance holds the state of one run and is not thread safe; one is created pe
 
 #### Key Methods
 
-##### BlockLayouter.Layout(document), Continue(document, width, ...), Reset(), UseTheme(theme)
+##### BlockLayouter.Layout(document), Continue(document, width, ...), Reset(keepLabels), UseTheme(theme)
 
 `Layout` resets the state and lays out the top-level blocks in a frame as wide as the content area. `Continue` lays out
 the blocks of one part after what was laid out before: it keeps the section numbers, the outline, the counters, and the
 diagnostics, but forgets the rows and the space pending from the previous part, and takes the width of the content
-frame, whether headings are numbered in this part, and the height of the content area (which limits the height of a
-figure). `UseTheme` switches to the theme of a page template that has its own styles for the parts that follow, and
-`Reset` forgets everything that belongs to the run: the rows, the diagnostics, the set of reported characters, the
-section counters, the table, figure, and listing numbers, the destination counters, the pending space, the outline, the
-number of headings without an anchor, and the style names and span classes already reported as unknown, so that an
-instance that is used again numbers and reports like a new one. Postcondition: rows in reading order; the diagnostics
-are available from `Diagnostics`. Between two blocks the space is the larger of the space below the first and above the
-second (`GapBefore` of the first row of the second block); lines within a block have no space between them. Nested
-content (lists and quotations) is laid out in a frame moved in from the left by the indent and keeping the right edge of
-the enclosing frame; when the indent would leave less than 36 points of width, the indent is reduced to what leaves 36
-points (to nothing when the enclosing frame is already narrower), so that however deep the nesting, no marker, text,
-bar, or panel lies outside the content area. A list marker that would then start left of its frame is placed at the left
-edge of the frame.
+frame, whether headings are numbered in this part, the height of the content area (which limits the height of a figure),
+and whether the whole part is an appendix part. `UseTheme` switches to the theme of a page template that has its own
+styles for the parts that follow, and `Reset` forgets everything that belongs to the run: the rows, the diagnostics, the
+set of reported characters, the section counters, the table, figure, and listing numbers, the destination counters, the
+pending space, the outline, the number of headings without an anchor, and the style names and span classes already
+reported as unknown, so that an instance that is used again numbers and reports like a new one (with `keepLabels` the
+labels of the cross-references and the page labels are kept as the earlier generation instead). Postcondition: rows in
+reading order; the diagnostics are available from `Diagnostics`. Between two blocks the space is the larger of the space
+below the first and above the second (`GapBefore` of the first row of the second block); lines within a block have no
+space between them. Nested content (lists and quotations) is laid out in a frame moved in from the left by the indent
+and keeping the right edge of the enclosing frame; when the indent would leave less than 36 points of width, the indent
+is reduced to what leaves 36 points (to nothing when the enclosing frame is already narrower), so that however deep the
+nesting, no marker, text, bar, or panel lies outside the content area. A list marker that would then start left of its
+frame is placed at the left edge of the frame.
 
 ##### Text blocks (paragraph, heading)
 
@@ -114,6 +134,30 @@ title, on the first row of the heading, on the same heading structure element, s
 renderer ends a line of running text with a blank glyph, which keeps "1.1 Title" extractable). A heading without a title
 has only the number. The outline, the destinations, and the `{section}` field are made from the same number and text as
 without a gap.
+
+##### Appendix numbering
+
+`BlockLayouter.Appendices.cs` holds the appendix side of heading numbers. `NextHeadingNumber` makes a `HeadingNumber`
+(`Text`, `Plain`, `IsAppendix`) for every numbered heading: the body counters give the ordinary numbers, and in appendix
+mode a second set of counters gives the lettered ones. Appendix mode is on for the whole of a part that `Continue` was
+given `appendix: true` for (the `appendix` key of the part), and from a level-1 heading with the class `appendix`
+(`Heading.StartsAppendices`) to the end of its part, like `\appendix`; `Continue` ends it with the part, so the part
+after an appendix part is numbered as the body again, from the body counters that the appendix did not touch. The first
+appendix counter counts the appendices and goes on from part to part (the letters are A, B, C, then AA after Z, see
+`AppendixNumbering.Letter`); a deeper heading restarts the counters below it, and a part that begins below the top of
+its outline takes the first letter. `HeadingNumbering.FormatNumber(counters, depth, first)` formats the number with the
+letter in place of the first counter, so the sub-levels follow `format` and `depth` of the heading numbers ("A.1",
+"A.1.1"), and a level-1 heading prints `AppendixNumbering.Prefix` and the letter ("Appendix A"). `Text` is what the
+heading prints and what its `NavMark` carries as `Label` (with `NavMark.IsAppendix`), so the contents, the bookmarks
+(`label + " " + text`), and the `{section}` field show the same label without a change of their own; `Plain` is the
+number without the prefix ("A", "A.1"), which a reference such as "Appendix A" or "section A.1" puts its own words
+before. Every numbered heading is also recorded in `NumberedHeadings` (anchor, destination, `HeadingNumber`, depth,
+source and line) in document order; the list is cleared by `Reset`, and a registry of cross-reference labels reads the
+number of a heading from it. When an appendix marker meets headings that take no number (heading numbers off, or
+`numbered: false`) the layout reports `PM0042` once for the part and prints no number. The table of contents gives the
+level-1 entries of appendices a number column of their own, sized by their labels, so the long label ("Appendix A") does
+not widen the column of the numbers of the body. The numbers of tables, figures, and listings are not touched: their
+counters run through the appendices like through any other part.
 
 ##### Letter spacing
 
@@ -188,6 +232,102 @@ right-aligned in the indent (ending 4 points before the content) on the baseline
 own for its marker. Items are separated by the tight or loose item spacing. The structure is a list element, with an
 item element per item holding a label element (the marker) and a body element (the content).
 
+A task item (`ListItem.Task`) uses the box of the list style (`task-unchecked` or `task-checked`) as its marker in place
+of the bullet or number; the boxes take part in the widest-marker measure like any marker, are made showable through
+the fallback chain of the face (the body face has no ballot box, so a face of the chain draws it, as it does for a
+check mark), and take the `task-color` of the list style when it is set. A list may mix tasks and ordinary items.
+
+##### Definition lists
+
+`LayoutDefinitionList` (in `BlockLayouter.Definitions.cs`) lays out a `DefinitionList` with the `definitions` style of
+the theme (`Theme.Markdown.Definitions`). An outermost list is set apart by the style's space before and after (a nested
+list is spaced by the content that holds it), and the entries are separated by `item-spacing`. For each entry the terms
+are laid out one line each, in the text style of the terms (the style's `term`, or the body text in bold) with
+keep-with-next so that a term never ends a page, at the left edge of the list, followed by `term-gap`; then each
+definition is laid out in a frame moved in by `indent`, one nesting level deeper, and a further definition of the same
+term follows after `term-gap`. A definition of one block is laid out like the text of a tight list item (the term gap
+alone separates it from the term and from the next definition), and a definition of several blocks keeps the spacing of
+its blocks. The structure follows the list structure of tagged PDF: one list element, one item element for each
+definition, the terms in the label element of the first item of an entry (one label for all terms of the entry) and each
+definition in the body element of an item, so no item holds two bodies and an item of a further definition has a body
+only.
+
+##### Superscript and subscript
+
+`Flatten` turns `Superscript` and `Subscript` into runs of the style around them with the size multiplied by
+`typography.script-scale` and a `Rise` (points, positive up) of `superscript-rise` times the size of the text around, or
+minus `subscript-drop` times it; a script inside a script adds the rises, and the rise takes part in the equality of
+`RunStyle`, so a raised run never merges with a plain one. The rise does not change the width of the text or the height
+of its line.
+
+##### Footnotes
+
+`Flatten` meets a `FootnoteRef` and calls `AddFootnoteReference` (in `BlockLayouter.Footnotes.cs`). The reference takes
+the next number (one run for the document, or again from 1 in every part when `footnotes.numbering` is `part`;
+`Continue` restarts the count at a part) and a pair of destinations, `pm:fn-N` for the note and `pm:fnref-N` for the
+reference, with N counted over the whole run so that they stay unique when the numbers restart. It is a text item with
+the number, whose style has the size (`reference.scale` times the text around it), the rise (`reference.rise` times that
+size), the color (`reference.color`, else the link color), the face (bold when asked), no underline, the link element,
+and the note (`RunStyle.Note`, compared by reference). The link is a `Link` element (destination `pm:fn-N`) inside a
+`Reference` element in the element of the block that holds the text (a paragraph, a heading, a table cell); with
+`reference.link` false the number is plain raised text.
+
+`LayoutNote` lays the note out at the moment of the reference so that numbers and structure follow reading order, but
+takes its rows out of the flow of the part (the rows added since the start are cut off and the pending space is put
+back). The theme in force is replaced for the duration by a copy whose body is the style of the notes
+(`Theme.GetFootnoteText()`, spacing 0 above and `footnotes.gap` below, left aligned), so paragraphs, lists, quotations,
+and code in a note follow the size of the notes; the content is laid out in a frame of the width of the part from
+`footnotes.text.indent`, indented by the width of the label and `label.gap`, so the label hangs. The structure is `Note`
+(an element directly in the document) with a `Lbl` that holds a `Link` back to the reference (destination `pm:fnref-N`),
+followed by the elements of the blocks. The label is a text row item before the first line, on its baseline, in the
+label style (`label.format` with `{n}`, `label.scale`, `label.rise`), and the first row gets the destination of the
+note, no space above it, and no mark. A note without blocks has one empty row for its label. A note inside a note, which
+the parser never produces, is left out.
+
+`AppendText` and `BuildRowSlices` need no change: the notes of a row are found by `FootnoteBody.Of` from the references
+in its lines, so every kind of block that turns lines into rows (paragraphs, headings, list items, quotations,
+admonitions, captions, and table cells, where the slice of a row takes the notes of its lines) carries its notes.
+
+##### Numbered cross-references
+
+`Flatten` meets a `CrossReference` and calls `AddCrossReference` (in `BlockLayouter.CrossReferences.cs`). The labels are
+registered where the numbers are made, so a reference always shows the number that the target prints: `BuildCaption`'s
+callers register a table, a figure, and a labeled listing right after `CaptionNav` made the destination (`pm:table-n`,
+`pm:figure-n`; a listing, which is in no list, gets the anchor `pm:listing-n` on the first row of its caption through
+the `anchor` argument of `AppendText`), with the counter of the caption as the number (empty when the style does not
+number captions or the target has no caption), and `LayoutHeading` registers a heading whose anchor is `sec:name` with
+the plain number of its `HeadingNumber` (`A` for an appendix, so that a reference writes "Appendix A" and "Section
+A.1"), its destination, its depth, and its title. A target with a label of another prefix than its own (`{#tbl:x}` on a
+figure) is not registered. `RegisterLabel` is the seam through which a later feature registers a new kind of target (the
+numbered equations of TeX math): it takes the kind, the name, the number that a reference writes, the destination (a
+`FlowRow.Anchors` entry or a navigation mark of the row that carries the equation), the title, and the place; a second
+registration of the same kind and name is refused and reported (`PM0040`, a warning that strict mode makes an error), so
+the references go to the first.
+
+`WriteReference` resolves each `ReferenceItem` against the registry (this run first, then the run before) and gives the
+`CrossReferenceFormatter` the targets and the `CrossReferenceStyle` of the theme (`Theme.Markdown.CrossReferences`).
+The formatter groups neighboring references of one kind that are written the same way (a reference that asks for the
+page is a group of its own), writes the singular or plural prefix of the theme (the appendix prefix for a level-1
+appendix heading, the section prefix below it; a capitalized `@Fig` capitalizes each word; a suppressed prefix writes
+the number alone; a prefix of its own replaces the words), joins the numbers with the delimiter, collapses three or more
+consecutive whole numbers of one kind to a range when the theme asks for ranges, and fills the page template. One
+reference is one link over prefix and number; in a group the prefix is plain text and each number links to its own
+target. An unknown label is written with `??` in place of the number; a target without a number is written as its
+title. `AddCrossReference` turns the pieces into text items; each piece with a destination is a `Reference` structure
+element with a `Link` inside (like a footnote number) in the link color and underline of the theme unless
+`cross-references.color` or `underline` say otherwise; inside a link of the text, or with `link: false`, the pieces are
+text. `PlainOf` writes the plain text of inline content with the references as they print, which the navigation marks
+(contents, lists, bookmarks) and the alternative text of figures use.
+
+A reference whose label is not registered yet is written as a placeholder and remembered. `FinishReferences` (called by
+the paginator after the parts are laid out) reports each unregistered name once (`PM0039`) and sets `NeedsAnotherRun`
+when a remembered reference names a label that is registered now, which is a reference that looked ahead. A page
+reference sets `UsesPageReferences`; it writes the page label of its destination from the labels of the run before (`?`
+until it has them), and `SetPageLabels` (called with the page labels of the finished layout) sets `NeedsAnotherRun` when
+they are not the ones the run used. A reference to a target without a number is reported once (`PM0041`).
+`Reset(keepLabels: true)` starts the next run with the labels of the last as the earlier generation, so that a forward
+reference resolves; the numbers cannot change between runs, because a reference changes only the width of a line.
+
 ##### Quotations
 
 The content is laid out in a frame moved in by the quotation indent (reduced at extreme nesting, see `Layout`) with the
@@ -242,34 +382,36 @@ or figure or splits the caption.
 `LayoutTable` lays out a table in these steps. First it plans every row: a structure element for the row and for each
 cell (Table, THead, TBody, TR, TH, TD), the flat inline content of the cells, and empty cells for the columns that a
 short row does not reach, so that the structure is regular. Second it measures every cell with
-`LineBreaker.NaturalWidths` (plus the padding) and asks `TableLayouter` for the narrowest and widest width of every
-column and for the widths that fit the frame (the relative widths of the source when they cover every column; a
-full-width style fills the frame); when the columns are squeezed below their narrowest width a warning (`PM0027`) is
-reported. Third it places the caption above or below as the style says. A style that gives a percentage width makes the
-frame passed to the column allocation that share of the frame width (the table stays at the left edge and its columns
-fill that width); every other style passes the whole frame. Then it builds the rows of every table row: each cell is
-wrapped to its width less the padding on its left and right, the table row gets one row per line of its tallest cell,
-and every line carries the fills (header fill, stripe on every second body row, starting with the second row or, for
-`stripe-start: odd`, with the first), the lines of the border mode (along the rows, frame, grid, or vertical; no
-vertical line across a spanning cell; header rule and outer border of their own widths; the top, bottom, and side lines
-of the frame in the frame color of the style, which is the color of the lines unless the style gives one), and the text
-of every cell on that line aligned in its column inside the padding. The vertical mode draws the lines of the frame and
-a line between every two columns on every row and the lines along the top, under the header, and along the bottom, but
-none between body rows. The padding of a cell is read by side (`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the
-style, which are the vertical and horizontal padding unless the style has four sides of its own): the first line of a
-row adds the top padding and the last line the bottom padding to its height. A cell with fewer lines than its row is
-moved down for the middle and bottom alignment by half or all of the missing lines, counted in half lines (an integer,
-so that no rounding error builds up): the line that starts in a line of the row is found from the shift, and a half line
-is a distance inside that line (`RowText.Top`), because nothing clips the text of a row. The alignment is the same for
-header and body cells, and the text never leaves the table row, which is kept whole. An empty cell gets a
-`RowCellAnchor` on the first line so that it exists in the structure. A table row is kept whole (all lines but the last
-keep with the next, so a page break falls between table rows), the header stays with the first body row, a last row
-stays with a caption below, and the last line of a body row carries the body index and the body row count as its group
-position. When the style repeats the header, an artifact copy of the header rows (no gap, no structure) is stored in the
-`TableFlow` that all rows of the table share, for the paginator to draw at the top of a page that continues the table.
-Every option of the table style that is not written has the value of the old behavior (the same arithmetic, so that the
-output of an unchanged theme is byte for byte the same), which the tests state by comparing the rows of a style that
-states every default with those of a style that states none.
+`LineBreaker.NaturalWidthsWithBreaks` (plus the padding) and asks `TableLayouter` for the narrowest, widest, and hard
+minimum width of every column and for the widths that fit the frame (the relative widths of the source when they cover
+every column; a full-width style fills the frame); when the columns are squeezed below their hard minimum (the narrowest
+width when long tokens break at their natural points; the cell text has the `table.break-tokens` flag) a warning
+(`PM0027`) is reported. The code spans of a cell take the `inline-code.break-tokens` flag, other text of a paragraph,
+heading, or caption the `typography.break-tokens` flag (`CreateRunStyle`). Third it places the caption above or below as
+the style says. A style that gives a percentage width makes the frame passed to the column allocation that share of the
+frame width (the table stays at the left edge and its columns fill that width); every other style passes the whole
+frame. Then it builds the rows of every table row: each cell is wrapped to its width less the padding on its left and
+right, the table row gets one row per line of its tallest cell, and every line carries the fills (header fill, stripe on
+every second body row, starting with the second row or, for `stripe-start: odd`, with the first), the lines of the
+border mode (along the rows, frame, grid, or vertical; no vertical line across a spanning cell; header rule and outer
+border of their own widths; the top, bottom, and side lines of the frame in the frame color of the style, which is the
+color of the lines unless the style gives one), and the text of every cell on that line aligned in its column inside the
+padding. The vertical mode draws the lines of the frame and a line between every two columns on every row and the lines
+along the top, under the header, and along the bottom, but none between body rows. The padding of a cell is read by side
+(`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the
+style has four sides of its own): the first line of a row adds the top padding and the last line the bottom padding to
+its height. A cell with fewer lines than its row is moved down for the middle and bottom alignment by half or all of the
+missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that starts in a line
+of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`), because nothing
+clips the text of a row. The alignment is the same for header and body cells, and the text never leaves the table row,
+which is kept whole. An empty cell gets a `RowCellAnchor` on the first line so that it exists in the structure. A table
+row is kept whole (all lines but the last keep with the next, so a page break falls between table rows), the header
+stays with the first body row, a last row stays with a caption below, and the last line of a body row carries the body
+index and the body row count as its group position. When the style repeats the header, an artifact copy of the header
+rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share, for the paginator to draw at
+the top of a page that continues the table. Every option of the table style that is not written has the value of the old
+behavior (the same arithmetic, so that the output of an unchanged theme is byte for byte the same), which the tests
+state by comparing the rows of a style that states every default with those of a style that states none.
 
 ##### Figures
 

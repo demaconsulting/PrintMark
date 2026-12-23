@@ -25,7 +25,8 @@ class is safe to use from many threads at once.
 The keys that are honored are listed per section of the theme file:
 
 - **Top level**: `printmark-theme`, `extends`, `name`, `palette`, `fonts`, `constants`, `typography`,
-  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, and `page-templates`.
+  `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, `footnotes`, and
+  `cross-references`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
   `italic`, and `bold-italic`.
 - **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
@@ -33,8 +34,12 @@ The keys that are honored are listed per section of the theme file:
   or a list is flattened to dotted names, the way metadata paths are written (`template: {pn: X}` is `template.pn`,
   a list item is its index). The word `none` for the whole map means no constants. Every name, at each level, must start
   with a letter or digit and hold only letters, digits, `-`, and `_`.
-- **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, `depth`,
-  and `gap`.
+- **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`, and the three numbers of
+  superscripts and subscripts, `script-scale` (0.3 to 1), `superscript-rise`, and `subscript-drop` (0 to 1 each, as a
+  multiple of the size of the text around), and `break-tokens` (a switch, default off, for the breaking of long unbroken
+  words of ordinary text; the `table` and `inline-code` styles have their own `break-tokens`, default on); `enabled`,
+  `format`, `depth`,
+  and `gap`, and the map `appendix` (`prefix` and `style`, see below).
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
   map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,
   `glyph`, `width`, `length`, `color`, and `levels`).
@@ -174,6 +179,12 @@ to 200 points, stored as a `LevelGaps` that keeps its own copy and compares by c
 out of range, text, an empty list, a list of more than six, and every wrong member are `PM0012` at the node, and the
 gap that was in effect (none) stays.
 
+`ReadHeadingNumbers` also reads the map `heading-numbers.appendix` with `ReadAppendixNumbering` (in
+`ThemeBinder.Markdown.cs`, the keys of `ThemeKeys.HeadingNumbersAppendix`): `prefix` is any text, an empty one included,
+and `style` is `upper-alpha`, `lower-alpha`, or `decimal`; a style that is none of them is a `PM0012` error at the
+value, and a value that is not a map is reported by the map reader. A key that is not written keeps the baseline, and an
+unknown key is `PM0013` like anywhere else.
+
 The fidelity keys are read by the same helpers and leave the baseline in effect when they are not written or are wrong.
 `ReadTocConnector` first reads the `style` (`ReadConnectorStyle`: `glyph`, the default when the key is missing, or
 `line`; any other word is `PM0012` "'style' of a connector must be glyph or line." at the value, and a value that is not
@@ -215,13 +226,42 @@ these keys need no code of their own in a template.
 keys. `size` (points, from 1 to 400) and `scale` (from 0.3 to 3) exclude each other: both together are `PM0012` at the
 `scale` and both are ignored; a `scale` alone clears an absolute size that an earlier layer wrote. `color` is read like
 every color, and `background` may be `none`, which removes the panel. `ReadList` reads `line-height` (0.5 to 5), unset
-when it is not written. `ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the
-rule of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is
-not written, or that is wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of
-zero is bound as zero. Because the layers of a theme and a template with the template it inherits are merged key by
-key before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree:
-the wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not
-the gap of the lower layer.
+when it is not written, and the task boxes `task-unchecked` and `task-checked` (text, drawn with the fallback fonts) and
+`task-color` (a color, unset for the text color).
+
+The binder is a partial class: `ThemeBinder.Markdown.cs` holds the readers of the styles of the Markdown constructs. The
+`definitions` style is read in `ReadStyles` after the body and the other styles are final (like tables and captions,
+because the terms follow the body text): `ReadDefinitions` reads `indent`, `term-gap`, `item-spacing` (0 to 200),
+`space-before`, and `space-after` (0 to 1000), and `term`, a map of text keys (`font`, `size`, `color`, `line-height`,
+`bold`, `italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) that starts from the terms the
+theme has so far (its own `term`, else the body text in bold) and changes only the keys it states. A `term` that is not
+a map, or a wrong value, is `PM0012` and the default stays; an unknown key is `PM0013`. A style that states no `term`
+leaves the term unset, so the terms follow the body style of the theme and of every page template that restyles it.
+
+The `footnotes` section is read by `ReadFootnotes` (also in `ThemeBinder.Markdown.cs`) once the styles are final,
+because the text of the notes follows the body text: `numbering` is `document` or `part` (anything else is `PM0012`);
+`reference` reads `scale` (0.3 to 1.5), `rise` (-0.5 to 1), `color`, `bold`, and `link`; `text` is a map of the text
+keys of a style plus `indent` (0 to 200) that starts from the text the theme has so far (its own, else the body text at
+85 percent) and changes only the keys it states; `label` reads `format` (must contain `{n}`), `scale`, `rise`, and `gap`
+(0 to 100); `rule` reads `color`, `width` (0 to 20), `length` (a length that is not negative, a percentage at most
+100%), `space-before`, and `space-after` (0 to 200); and the section reads `gap` (0 to 200) and `max-height` (0.1 to
+0.9). A key that the section leaves out keeps the value the theme has so far, a wrong value is `PM0012` at its node and
+leaves that value as it was, and an unknown key is `PM0013`. A page template cannot restyle the footnotes (its `styles`
+do not accept the section), and a template with its own body style gets notes that follow that body; `numbering: part`
+is read from the root. `ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the rule
+of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is not
+written, or that is wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of zero
+is bound as zero. Because the layers of a theme and a template with the template it inherits are merged key by key
+before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree: the
+wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not the gap
+of the lower layer.
+
+The `cross-references` section is read by `ReadCrossReferences` (in `ThemeBinder.Markdown.cs`), which starts from the
+style the theme has so far: `prefixes` holds one map for each kind (`fig`, `tbl`, `sec`, `eq`, `lst`, `app`) with the
+words `singular` and `plural` (a map that gives only the singular uses it for both); `link`, `ranges`, and `underline`
+are booleans; `delimiter`, `range-delimiter` are texts; `page` is the template of the page form and must contain
+`{reference}` (`{page}` stands for the page); and `color` is a color. A key that is left out keeps its value, a wrong
+value is `PM0012` at its node and leaves the value as it was, and an unknown key is `PM0013`.
 
 `ReadStyles` binds `spans` as a style of its own (`ReadSpans`): one map for each class, applied over the classes that
 the theme has so far (so a page template changes a class value by value, and `none` removes it); a class name that is

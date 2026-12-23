@@ -632,15 +632,19 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedFootnotes
             title: >-
-              The MarkdownParser shall write a footnote reference as its label in square brackets and a footnote
-              definition as a paragraph that starts with its label, and shall report each with a diagnostic.
+              The MarkdownParser shall report a footnote that cannot be placed with a diagnostic on the line of the
+              construct: a footnote inside a footnote (the inner reference is written as text), a definition that no
+              reference uses (it is left out), and a heading, table, figure, or box in a note (written as a paragraph of
+              its text), and shall report nothing for a footnote that can be placed.
             justification: |
-              Footnotes are not rendered; keeping the label lets the reader still match a reference with its
-              definition.
+              A note that cannot be placed would otherwise vanish or change silently; the author must be told, and the
+              readable fallback keeps the words. A footnote that is placed needs no report.
             tests:
-              - MarkdownParser_Parse_Footnote_BecomesTextWithWarnings
+              - MarkdownParser_Parse_UnsupportedFootnoteForms_AreReported
+              - MarkdownParser_Parse_FootnoteWithUnsupportedBlock_KeepsTheTextAndReports
+              - MarkdownParser_InlineNote_NestedOrNotInline_IsReportedOrKeptAsText
             children:
-              - PrintMark-OTS-Markdig-Footnotes
+              - PrintMark-OTS-Markdig-FootnoteDefinitions
 
           - id: PrintMark-MarkdownParser-DiagnosticLocations
             title: >-
@@ -675,3 +679,184 @@ sections:
               The author must be told that part of the text was not parsed as Markdown.
             tests:
               - MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning
+
+          - id: PrintMark-MarkdownParser-DefinitionLists
+            title: >-
+              The MarkdownParser shall read a term with the colon (or tilde) lines under it as a definition list, with
+              one entry for each term or run of terms, the terms as inline content and each definition as a list of
+              blocks, also when a blank line separates the term from its definition or the list is nested.
+            justification: |
+              Glossaries are written as definition lists; grouping the definitions with their term in the model is what
+              lets layout set a term above its definitions and tag them as a list.
+            tests:
+              - MarkdownParser_DefinitionList_TermsAndDefinitions_AreGroupedByTerm
+              - MarkdownParser_DefinitionList_FormattedTermAndBlockContent_KeepsBoth
+              - MarkdownParser_DefinitionList_TildeMarker_IsADefinition
+              - MarkdownParser_DefinitionList_InsideAListItem_IsNested
+            children:
+              - PrintMark-OTS-Markdig-DefinitionLists
+
+          - id: PrintMark-MarkdownParser-TableCaptionColon
+            title: >-
+              The MarkdownParser shall read a paragraph that starts with a colon and a space as the caption of the table
+              next to it (below a pipe table or above a pipe or grid table, with or without a label such as
+              `{#tbl:id}`), and shall read every other colon line under a paragraph as a definition.
+            justification: |
+              Pandoc uses the same colon for the caption of a table and for a definition. A document that captioned its
+              tables with the colon before definition lists were supported must keep its captions, and a glossary entry
+              must not be taken for a caption.
+            tests:
+              - MarkdownParser_Caption_ColonOrTableLine_NextToATable_IsTheCaptionOfTheTable
+              - MarkdownParser_Caption_TwoCaptionedTables_EachKeepsItsCaption
+              - MarkdownParser_Caption_ColonLineWithoutATable_IsADefinition
+              - MarkdownParser_Caption_ColonLineDirectlyUnderText_BeforeATable_IsADefinition
+              - MarkdownParser_Caption_ColonLineGluedToAPipeTable_IsNotADefinitionOfTheTable
+            children:
+              - PrintMark-OTS-Markdig-DefinitionLists
+
+          - id: PrintMark-MarkdownParser-TaskLists
+            title: >-
+              The MarkdownParser shall read a box (`[ ]` or `[x]`) at the start of a list item as the state of the item,
+              not as text, and shall keep a box elsewhere in an item as text.
+            justification: |
+              A checklist item is a task with a state; the box is drawn by layout in place of the bullet, so it must not
+              also be printed as text, and a bracket pair in the middle of a sentence must not vanish.
+            tests:
+              - MarkdownParser_TaskList_Boxes_AreTheStateOfTheItems
+              - MarkdownParser_TaskList_NumberedListAndBoxInTheMiddle_AreRead
+            children:
+              - PrintMark-OTS-Markdig-TaskLists
+
+          - id: PrintMark-MarkdownParser-Scripts
+            title: >-
+              The MarkdownParser shall read text between carets as a superscript and text between single tildes as a
+              subscript, keep text between double tildes as strikethrough, write a run that holds white space as it was
+              typed (an escaped blank is a no-break space), and read scripts also in headings, table cells, and links.
+            justification: |
+              This is the Pandoc rule for scripts. Strikethrough must not change, and no word may be lost when a pair of
+              markers was not meant as a script.
+            tests:
+              - MarkdownParser_Scripts_CaretAndTilde_MakeSuperscriptAndSubscript
+              - MarkdownParser_Scripts_DoubleTilde_IsStillStrikethrough
+              - MarkdownParser_Scripts_SingleTilde_IsNoLongerStrikethrough
+              - MarkdownParser_Scripts_RunWithBlank_IsWrittenAsTyped
+              - MarkdownParser_Scripts_EscapedBlank_BecomesANoBreakSpace
+              - MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork
+              - MarkdownParser_Scripts_InCellHeadingAndLink_AreRead
+            children:
+              - PrintMark-OTS-Markdig-SuperSubscript
+
+          - id: PrintMark-MarkdownParser-Footnotes
+            title: >-
+              The MarkdownParser shall convert each reference to a footnote definition (`[^label]`, also several side by
+              side) into a reference that carries the blocks of the definition (paragraphs, lists, quotations, and
+              code), as a note of its own for every reference, resolve a definition within the file that holds it, and
+              read the reference beside a superscript as before.
+            justification: |
+              Pandoc documents use footnotes for sources and clarifications. The layout places a note at the bottom of
+              the
+              page that holds its reference, so the note must travel with the reference through the model, a definition
+              that is used twice is a note for each use (as in Pandoc), and two references side by side must not lose
+              one (Markdig alone reads them as a reference link).
+            tests:
+              - MarkdownParser_Parse_Footnote_BecomesReferenceWithNote
+              - MarkdownParser_Parse_FootnoteUsedTwice_GivesEachReferenceItsOwnNote
+              - MarkdownParser_Footnote_AdjacentReferences_AreTwoReferences
+              - MarkdownParser_Footnote_AdjacentBracketsThatAreNotReferences_KeepTheirMeaning
+              - MarkdownParser_Footnote_DefinitionWithBlocks_KeepsEveryBlock
+              - MarkdownParser_Footnote_DefinitionsBelongToTheirFile
+              - MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork
+            children:
+              - PrintMark-OTS-Markdig-Footnotes
+              - PrintMark-OTS-Markdig-FootnoteDefinitions
+              - PrintMark-OTS-Markdig-FootnoteAdjacency
+
+          - id: PrintMark-MarkdownParser-InlineNotes
+            title: >-
+              The MarkdownParser shall read a Pandoc inline note (`^[text]`) as a reference that carries one paragraph
+              of the formatted text, let brackets nest and let a backslash or a code span hide a bracket, keep a caret
+              that starts no note as it was (a superscript marker or text), and read inline notes in headings, list
+              items, table cells, and over several lines.
+            justification: |
+              Pandoc's inline note is the short form of a footnote and Markdig does not know it. Reading it must not
+              change the superscript syntax that shares the caret, and a bracket that is not closed must not swallow the
+              rest of the paragraph.
+            tests:
+              - MarkdownParser_InlineNote_Text_IsAReferenceWithItsFormattedParagraph
+              - MarkdownParser_InlineNote_Brackets_NestAndAreEscaped
+              - MarkdownParser_InlineNote_NotANote_IsTextOrSuperscript
+              - MarkdownParser_InlineNote_InBlocks_IsFoundEverywhere
+            children:
+              - PrintMark-OTS-Markdig-InlineNoteGap
+
+          - id: PrintMark-MarkdownParser-HeadingClasses
+            title: >-
+              The MarkdownParser shall give a heading the classes of the Pandoc attribute block at its end
+              (`{.appendix}`, `{#id .appendix}`), leave the block out of the text and out of the anchor, mark a level-1
+              heading with the class appendix as the start of the appendices, and report the class on a heading below
+              level 1 (PM0042) and leave it without effect.
+            justification: |
+              The class is how a document marks where its appendices begin, and the reader must neither see the mark nor
+              lose the link to the heading.
+            tests:
+              - MarkdownParser_Heading_AppendixClass_IsStrippedAndKept
+              - MarkdownParser_Heading_AppendixClassBelowLevelOne_IsReportedAndIgnored
+              - Heading_Classes_AreCopiedAndEmptyByDefault
+
+          - id: PrintMark-MarkdownParser-CrossReferences
+            title: >-
+              The MarkdownParser shall read `@fig:id`, `@tbl:id`, `@sec:id`, `@eq:id`, and `@lst:id` (also with a
+              capital first letter), a bracket group of them separated by semicolons with an optional prefix of its own,
+              a minus sign that leaves out the prefix, and the suffix `, page`, as a numbered cross-reference, end a
+              name before punctuation at its end, leave an address, a lone at sign, a name without one of the five
+              prefixes, a citation, a reference in code, a link, and a footnote reference as they are (a reference in
+              the text of a link is the typed text), and read the label at the end of a table caption, in the attributes
+              of an image, a diagram, and a code fence.
+            justification: |
+              The syntax must be the one of the documents that were written for the Pandoc pipeline, and text that only
+              looks like a reference (mail addresses, at signs, citations) must come out as it was typed.
+            tests:
+              - MarkdownParser_CrossReference_BareForm_ReadsEachPrefix
+              - MarkdownParser_CrossReference_CapitalizedPrefix_IsFlaggedAndOtherCapitalsAreText
+              - MarkdownParser_CrossReference_BracketGroup_ReadsListsSuppressionCustomPrefixAndPage
+              - MarkdownParser_CrossReference_LookAlikes_StayLiteral
+              - MarkdownParser_CrossReference_OtherConstructs_AreNotDisturbed
+              - MarkdownParser_CrossReference_Name_TakesInnerPunctuationButNotTheEnd
+              - MarkdownParser_CrossReference_InBlocks_IsFoundEverywhere
+              - MarkdownParser_CrossReference_Labels_AreCapturedFromCaptionsAttributesAndFences
+
+          - id: PrintMark-MarkdownParser-BraceDiagrams
+            title: >-
+              The MarkdownParser shall read a fence whose braces carry a diagram class (`{.mermaid}`, `{.plantuml}`,
+              `{.puml}`, `{.vega-lite}`, in any case and after other classes) as the same figure as the plain form, with
+              the caption, the size, and the label of the braces, leave a brace fence of another class as code, report
+              the attributes that only a Pandoc filter reads once as information (PM0014), and report a diagram in a
+              footnote, which cannot hold a figure, as PM0026.
+            justification: |
+              The brace form is what the diagram filters of the Pandoc pipeline read, and a fence that is shown as code
+              without a report is silent wrong output.
+            tests:
+              - MarkdownParser_Parse_BraceDiagramFence_IsAFigure
+              - MarkdownParser_Parse_BraceDiagramFence_EqualsThePlainForm
+              - MarkdownParser_Parse_BraceDiagramFence_ReadsTheLabel
+              - MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly
+              - MarkdownParser_Parse_BraceFenceOfCode_StaysCode
+              - MarkdownParser_Parse_DiagramInFootnote_IsPM0026
+
+          - id: PrintMark-MarkdownParser-DocumentWideLinks
+            title: >-
+              The MarkdownParser shall resolve a link `#anchor` that is not a heading of its own file to the one heading
+              of another file of the document that has the anchor (by exact anchor, custom identifier, or the automatic
+              anchor of a heading with one), prefer a heading of its own file, report an anchor that several other files
+              have as PM0043 naming the files, besides PM0028 and with no link, never look in other files for a link
+              that names a file, and leave the behavior as it was when the setting is off.
+            justification: |
+              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed.
+            tests:
+              - MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading
+              - MarkdownParser_Parse_CustomIdOfOtherFile_Resolves
+              - MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates
+              - MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028
+              - MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028
+              - MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide

@@ -1588,3 +1588,105 @@ sections:
               - LayoutSubsystem_FidelityPolish_DefaultsRestated_LaysOutAsBefore
             children:
               - PrintMark-BlockLayouter-FidelityPolishDefaults
+
+          - id: PrintMark-Layout-DefinitionLists
+            title: >-
+              The Layout subsystem shall lay out a long definition list over as many pages as it needs, with every term
+              before its definitions in the order of the source, no term at the bottom of a page apart from its
+              definition, and everything inside the content area.
+            justification: |
+              A glossary runs over pages like any other content, and a term left alone at the foot of a page is not
+              readable as the headword of the definition on the next page.
+            tests:
+              - LayoutSubsystem_DefinitionList_LongList_ContinuesOverPagesAndKeepsEachTermWithItsDefinition
+            children:
+              - PrintMark-BlockLayouter-DefinitionLists
+
+          - id: PrintMark-Layout-ScriptsAndTaskLists
+            title: >-
+              The Layout subsystem shall lay out superscripts and subscripts without changing the words, the height, or
+              the baseline of their line, carrying the rise to the placed runs, and shall lay out the boxes of task
+              lists as the markers of their items, also across pages.
+            justification: |
+              Scripts and boxes are inline decoration of lists and paragraphs; they must not move text or lines, and a
+              task list must keep its alignment where a page ends.
+            tests:
+              - LayoutSubsystem_Scripts_LineHeightAndWordsAreUnchangedAndRunsCarryTheShift
+              - LayoutSubsystem_TaskList_Boxes_StandInPlaceOfBulletsAndTextStaysAlignedAcrossPages
+            children:
+              - PrintMark-BlockLayouter-Scripts
+              - PrintMark-BlockLayouter-TaskLists
+              - PrintMark-LineBreaker-Rise
+              - PrintMark-PageLayout-RunRise
+
+          - id: PrintMark-Layout-Footnotes
+            title: >-
+              The Layout subsystem shall lay each footnote out once at the full width of the content and place the notes
+              of a page at the bottom of its content area under a rule, below the text and above the footer, on the page
+              that holds their references (a line whose note does not fit moves to the next page with its reference),
+              split a note that cannot fit even at the top of a page between lines and carry the rest to the notes of
+              the next page, keep the notes of a page within the share of the page that the theme allows, place every
+              word of every note once and in order, and give the same layout for the same input.
+            justification: |
+              Notes are what makes a footnote different from a paragraph at the end: the reader finds them on the page
+              of
+              the reference, and no note may overlap the text, be cut, or be lost, however long the note or however near
+              the bottom the reference is.
+            tests:
+              - LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue
+              - Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder
+            children:
+              - PrintMark-BlockLayouter-Footnotes
+              - PrintMark-Paginator-Footnotes
+              - PrintMark-Paginator-FootnoteContinuation
+
+          - id: PrintMark-Layout-BreakTokens
+            title: >-
+              The Layout subsystem shall let a long unbroken token (an identifier, test name, path, or id) in a table
+              cell or in inline code break at its natural points, after an underscore, dot, slash, backslash, hyphen, or
+              colon and at camelCase boundaries, and anywhere when a piece is still wider than a line, without a hyphen
+              and keeping the whole token for extraction; size the columns of a table so that it is reported as too
+              narrow only when the pieces of its tokens cannot fit; leave the layout of text that does not overflow as
+              it was; and give the same layout for the same input.
+            justification: |
+              Generated reports and trace matrices print long names without spaces. A layout that runs them past the
+              margin, or squeezes a table that would fit with broken names, cannot replace the pipeline that wrapped
+              them.
+            tests:
+              - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
+            children:
+              - PrintMark-LineBreaker-BreakTokens
+              - PrintMark-TableLayouter-BreakTokens
+              - PrintMark-BlockLayouter-BreakTokens
+
+          - id: PrintMark-Layout-Appendices
+            title: >-
+              The Layout subsystem shall number the headings of a part that is an appendix part, and of the rest of a
+              part after a level-1 heading with the class appendix, with letters (A, B, C, then AA after Z) that go on
+              from part to part, with the sub-levels A.1 and A.1.1, put the prefix of the theme before the letter of a
+              level-1 heading, give the table of contents and the bookmarks the same labels, return to the numbers of
+              the body in the part after an appendix part, and give the same layout for the same input.
+            justification: |
+              The contents and the bookmarks are derived from what the layout prints, so one numbering of the whole
+              document must give the labels of all three, and the letters must not depend on how the parts are laid out.
+            tests:
+              - LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline
+            children:
+              - PrintMark-BlockLayouter-Appendices
+
+          - id: PrintMark-Layout-CrossReferences
+            title: >-
+              The Layout subsystem shall write the numbered cross-references of all the parts of a document with the
+              numbers that the captions and the headings print (the appendices included), resolve a reference to a
+              target in a later part or further down by laying the document out again with the labels of the run before,
+              write the page of the target for the page form with the page labels of the pages, stop when the result
+              does not change, report an unknown label, a duplicate label, and a target without a number, and give the
+              same layout for the same input.
+            justification: |
+              A reference can name a target in another part and below the reference, and a page is known only when the
+              pages are made, so the layout of the parts and the pages must work together and must end.
+            tests:
+              - LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages
+            children:
+              - PrintMark-BlockLayouter-CrossReferences
+              - PrintMark-Paginator-CrossReferenceRuns

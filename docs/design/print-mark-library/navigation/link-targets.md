@@ -18,6 +18,9 @@ of the file (so `sub/../b.md`, another case on Windows, and a symbolic link name
 the normalized name with forward slashes. Keys are compared by the path identity rule of the operating system
 (`PathIdentity` of the file scope: ignoring case on Windows and macOS, exactly on Linux), the same rule that the file
 scope uses. The static `None` is the set for a document without file knowledge: no inputs, no base address, not strict.
+A fourth setting, `DocumentWide` (on by default), tells the parser whether a link `#anchor` that names no heading of its
+own file may resolve to the one heading of another file that has the anchor (the Pandoc rule); the factories take it as
+an optional last argument.
 
 #### Key Methods
 

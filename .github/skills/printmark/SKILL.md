@@ -79,13 +79,18 @@ examples before writing a key.
 | Add a document, section, or other part to a project | `project/parts` |
 | Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
+| Definition lists, task lists, superscript and subscript | `markdown/lists` |
+| Footnotes and inline notes | `markdown/footnotes` |
+| Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
+| Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Images and diagrams as figures | `markdown/figures` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |
 | Styles of text, headings, and tables | `theme/typography`, `theme/headings`, `theme/tables` |
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
-| Table of contents, lists, bookmarks, heading numbers | `navigation`, `theme/toc` |
+| Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
+| Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
 | Signature page and signatories | `signatures`, `theme/signatories` |
 | Revision history | `revisions` |
 | Embedded files (sources, data) | `attachments` |
@@ -145,7 +150,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - **Pandoc projects.** Keys of a `definition.yaml` that PrintMark cannot use are reported
   (`PM0014`, `PM0017`), never silently dropped. The keys that only steer Pandoc or its templates
   (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
-  is a warning, an error in strict mode (`help project/pandoc`).
+  is a warning, an error in strict mode (`help project/pandoc`). Pandoc diagram fences in the brace form
+  (`{.mermaid caption="..."}`) are drawn like the plain form, and `[x](#id)` may name a heading of another input file
+  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor).
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).

@@ -608,7 +608,7 @@ public class PrintMarkCompilerTests
             ("see ![alt](image.png) here", "PM0002"),
             ("<div>block</div>", "PM0003"),
             ("text <b>inline</b>", "PM0004"),
-            ("text[^1]\n\n[^1]: note\n", "PM0005"),
+            ("text\n\n[^1]: never referenced\n", "PM0005"),
             ("[text](relative.md)", "PM0006"),
             (new string('>', 100) + " deep", "PM0007"),
             ("check \uE000", "PM0035"),

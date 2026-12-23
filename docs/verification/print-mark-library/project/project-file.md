@@ -41,6 +41,9 @@ that is refused, or a diagnostic with the wrong severity or line is a failure.
   depth out of range, and an unknown key.
 - `ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated`: an absolute web address is accepted with its root folder, a
   relative text is an error.
+- `ProjectFile_Parse_DocumentWideLinks_IsReadAndDefaultsOn` (`PrintMark-ProjectFile-DocumentWideLinks`):
+  `document-wide-links` is on when absent or true, off when false, and a value that is not a switch is an error that
+  names the key.
 - `ProjectFile_Parse_PdfALevel_ReadsLevelsAndRejectsOthers`: the four levels, no level when absent, and an error
   otherwise.
 - `ProjectFile_Parse_Attachments_ReadSwitchesRelationshipAndFiles`: the switches, the default relationship, and the
@@ -82,3 +85,11 @@ that is refused, or a diagnostic with the wrong severity or line is a failure.
 The XML documentation of `DocumentSpec` and `ProjectFile` states what the code does now: the page runs and the layout
 are used by the compiler, and every kind of part, not only the content kind, is laid out and rendered (finding
 ProjectFile#5). This is checked by review of the source comments, as no test can observe a comment.
+
+#### Appendix key
+
+- `ProjectFile_Parse_AppendixKey_IsReadForContentParts` (`PrintMark-ProjectFile-PartAppendix`, in
+  `Project/ProjectFileAppendixTests.cs`): `appendix: true` is read on a content part, a part without the key and a part
+  with `appendix: false` are not appendices, and nothing is reported.
+- `ProjectFile_Parse_AppendixKey_WrongValueAndWrongKind_AreReported` (`PrintMark-ProjectFile-PartAppendix`): a value of
+  `maybe` is reported with the key, the key on a cover is the error that names the kind, and neither gives a project.

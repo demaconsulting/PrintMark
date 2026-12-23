@@ -7,6 +7,7 @@ tags:
 see-also:
   - markdown
   - project/parts
+  - markdown/references
   - errors/codes
 examples:
   - name: tables
@@ -46,6 +47,10 @@ table, is its caption. A trailing `{#tbl:id}` is removed. Captioned tables are n
 order and are listed by a `list-of-tables` part, see [[project/parts]]; a table without a caption is not numbered
 and not listed.
 
+A colon line also starts a definition (see [[markdown/lists]]), so the colon caption is a caption only next to a
+table: below a pipe table after a blank line, or above a pipe or grid table with a blank line above the caption.
+A colon line directly under a line of text is a definition of that text.
+
 ## Styling
 
 The look of tables (fills, borders, padding, width, and the caption) comes from the `table` style of the theme.
@@ -56,5 +61,19 @@ Revision histories and signatory blocks are generated from metadata and not writ
 - `PM0001` (information): a row span is not supported, so the cell is written in one row; a cell with block
   content, such as a list or a code block, is written as plain text. A cell that spans columns works in a grid
   table.
-- `PM0027` (warning): the columns are too narrow for their longest words, so words are broken between characters.
-  Shorten the text, use fewer columns, or use a smaller font.
+- `PM0027` (warning): the columns are too narrow for their longest words, even though long words (test names,
+  identifiers, paths) already break at their natural points, so words are broken between characters. Shorten the
+  text, use fewer columns, or use a smaller font.
+
+## Long words
+
+A word that is wider than its column breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary
+(`aB`, or `ABc` before the `Bc`); when a piece between two such points is still too wide, it breaks anywhere. No
+hyphen is drawn, and copying or extracting the text gives the word back whole. Column widths take this into
+account, so a table of long test names or requirement ids that fits when its words break is not reported.
+`break-tokens: false` in the `table` style switches it off, see [[theme/tables]].
+
+## Labels
+
+`{#tbl:name}` at the end of the caption (`Table: Caption {#tbl:name}`) names the table, so that `@tbl:name` can refer
+to its number, see [[markdown/references]].

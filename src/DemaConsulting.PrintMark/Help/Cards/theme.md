@@ -13,6 +13,8 @@ children:
   - headings
   - inline
   - blocks
+  - footnotes
+  - references
   - code
   - figures
   - tables
@@ -71,24 +73,20 @@ example [[#theme]] is applied by [[#project]] to [[#plan]].
 
 ## Keys
 
-The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name` (unused),
-`palette`, `fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`,
-`defaults`, and `page-templates`. An unknown key is `PM0013`; `x-` keys are free everywhere.
+The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name`, `palette`,
+`fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`,
+`page-templates`, `footnotes`, and `cross-references`. An unknown key is `PM0013`, a wrong value `PM0012`
+([[errors/codes]]); `x-` keys are free.
 
 ## Layers
 
 `extends` is `default` or a path relative to the theme file; a cycle or a chain deeper than {{maxExtendsDepth}} is
 `PM0020`. Maps merge by key, and a scalar, a list, or `none` replaces the lower value; the `layers` of a page
-template merge by `id`. The order of the layers is in [[project/schema]].
+template merge by `id`; see [[project/schema]] for the order.
 
 ## Values
 
 - `palette`: `#RRGGBB` colors, used as `$name`. Built in: `ink`, `muted`, `running`, `link`, `panel`, `hairline`,
   `bar`.
 - `constants`: texts read as `{theme.name}`, see [[metadata/constants]].
-- `defaults`: the page template of each kind of part, see [[theme/page-templates]].
 - Lengths: `pt` (default), `mm`, `cm`, `in`, `em`, `%`.
-
-## Diagnostics
-
-A wrong value is a `PM0012` error that names the key; see [[errors/codes]].

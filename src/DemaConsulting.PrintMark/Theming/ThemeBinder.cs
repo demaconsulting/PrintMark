@@ -34,7 +34,7 @@ namespace DemaConsulting.PrintMark.Theming;
 ///         image, text, rule, and watermark). Ignored with a warning: <c>content.columns</c>.
 ///     </para>
 /// </remarks>
-internal sealed class ThemeBinder
+internal sealed partial class ThemeBinder
 {
     /// <summary>
     ///     The word that makes a page template take the header or footer of the template it inherits, ignoring a
@@ -130,6 +130,7 @@ internal sealed class ThemeBinder
         var styles = root.Find("styles")?.Value is { } stylesNode ? _binder.AsMap(stylesNode, "'styles'") : null;
         var theme = _baseline with { Typography = typography, HeadingNumbers = numbering, NumberHeadings = numbering.Enabled, Navigation = navigation, Signatories = signatories, Revisions = revisions, Constants = constants, Fonts = new Dictionary<string, FontSpec>(_fonts, StringComparer.OrdinalIgnoreCase) };
         theme = ReadStyles(theme, styles);
+        theme = theme with { Markdown = theme.Markdown with { Footnotes = ReadFootnotes(root, theme), CrossReferences = ReadCrossReferences(root, theme.Markdown.CrossReferences) } };
         foreach (var (node, text) in _pendingSpanTexts)
         {
             CheckSpanClasses(text, node, theme.Spans);
@@ -296,7 +297,11 @@ internal sealed class ThemeBinder
             map.Find("kerning") is { } kerning ? _binder.AsBool(kerning.Value, "'kerning'") ?? result.Kerning : result.Kerning,
             map.Find("justify") is { } justify ? _binder.AsBool(justify.Value, "'justify'") ?? result.Justify : result.Justify,
             map.Find("widows") is { } widows ? _binder.AsInt(widows.Value, "'widows'", 1, 10) ?? result.Widows : result.Widows,
-            map.Find("orphans") is { } orphans ? _binder.AsInt(orphans.Value, "'orphans'", 1, 10) ?? result.Orphans : result.Orphans);
+            map.Find("orphans") is { } orphans ? _binder.AsInt(orphans.Value, "'orphans'", 1, 10) ?? result.Orphans : result.Orphans,
+            map.Find("script-scale") is { } scale ? Number(scale.Value, "'script-scale'", 0.3, 1) ?? result.ScriptScale : result.ScriptScale,
+            map.Find("superscript-rise") is { } rise ? Number(rise.Value, "'superscript-rise'", 0, 1) ?? result.SuperscriptRise : result.SuperscriptRise,
+            map.Find("subscript-drop") is { } drop ? Number(drop.Value, "'subscript-drop'", 0, 1) ?? result.SubscriptDrop : result.SubscriptDrop,
+            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? result.BreakTokens : result.BreakTokens);
     }
 
     /// <summary>
@@ -317,7 +322,12 @@ internal sealed class ThemeBinder
             map.Find("enabled") is { } enabled ? _binder.AsBool(enabled.Value, "'enabled'") ?? result.Enabled : result.Enabled,
             map.Find("format") is { } format ? _binder.AsText(format.Value, "'format'") ?? result.Format : result.Format,
             map.Find("depth") is { } depth ? _binder.AsInt(depth.Value, "'depth'", 1, 6) ?? result.Depth : result.Depth,
-            map.Find("gap") is { } gap ? ReadLevelGaps(gap.Value, "'gap' of 'heading-numbers'") ?? result.Gap : result.Gap);
+            map.Find("gap") is { } gap ? ReadLevelGaps(gap.Value, "'gap' of 'heading-numbers'") ?? result.Gap : result.Gap)
+        {
+            Appendix = map.Find("appendix")?.Value is { } appendixNode && _binder.AsMap(appendixNode, "'appendix' of 'heading-numbers'") is { } appendixMap
+                ? ReadAppendixNumbering(appendixMap, result.Appendix)
+                : result.Appendix
+        };
     }
 
     /// <summary>
@@ -1266,6 +1276,7 @@ internal sealed class ThemeBinder
         YamlMap? tableMap = null;
         YamlMap? captionMap = null;
         YamlMap? inlineCodeMap = null;
+        YamlMap? definitionsMap = null;
         var tocMaps = new List<(string Name, YamlMap Map)>();
         foreach (var entry in styles.Entries)
         {
@@ -1312,6 +1323,10 @@ internal sealed class ThemeBinder
                     break;
                 case ThemeKeys.StyleFigure:
                     theme = theme with { Figure = ReadFigure(map, theme.Figure) };
+                    break;
+                case ThemeKeys.StyleDefinitions:
+                    // Read after the loop: the terms follow the body text unless they say otherwise
+                    definitionsMap = map;
                     break;
                 default:
                     var index = ThemeKeys.HeadingNames.IndexOf(entry.Key);
@@ -1362,6 +1377,11 @@ internal sealed class ThemeBinder
         if (captionMap is not null)
         {
             withTables = withTables with { Caption = ReadCaption(captionMap, withTables.EffectiveCaption) };
+        }
+
+        if (definitionsMap is not null)
+        {
+            withTables = withTables with { Markdown = withTables.Markdown with { Definitions = ReadDefinitions(definitionsMap, withTables) } };
         }
 
         return withTables with
@@ -1540,7 +1560,8 @@ internal sealed class ThemeBinder
             RepeatHeader = map.Find("repeat-header") is { } repeat ? _binder.AsBool(repeat.Value, "'repeat-header'") ?? baseline.RepeatHeader : baseline.RepeatHeader,
             CaptionPosition = position,
             Number = map.Find("number") is { } number ? _binder.AsBool(number.Value, "'number'") ?? baseline.Number : baseline.Number,
-            Label = label
+            Label = label,
+            BreakTokens = map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? baseline.BreakTokens : baseline.BreakTokens
         };
     }
 
@@ -2068,7 +2089,12 @@ internal sealed class ThemeBinder
             map.Find("loose-item-spacing") is { } loose ? Number(loose.Value, "'loose-item-spacing'", 0, 200) ?? baseline.LooseItemSpacing : baseline.LooseItemSpacing,
             map.Find("space-before") is { } before ? Number(before.Value, "'space-before'", 0, 1000) ?? baseline.SpaceBefore : baseline.SpaceBefore,
             map.Find("space-after") is { } after ? Number(after.Value, "'space-after'", 0, 1000) ?? baseline.SpaceAfter : baseline.SpaceAfter,
-            map.Find("line-height") is { } lineHeight ? Number(lineHeight.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight);
+            map.Find("line-height") is { } lineHeight ? Number(lineHeight.Value, "'line-height'", 0.5, 5) ?? baseline.LineHeight : baseline.LineHeight)
+        {
+            TaskUnchecked = map.Find("task-unchecked") is { } unchecked_ ? _binder.AsText(unchecked_.Value, "'task-unchecked'") ?? baseline.TaskUnchecked : baseline.TaskUnchecked,
+            TaskChecked = map.Find("task-checked") is { } checked_ ? _binder.AsText(checked_.Value, "'task-checked'") ?? baseline.TaskChecked : baseline.TaskChecked,
+            TaskColor = map.Find("task-color") is { } taskColor ? Color(taskColor.Value, "'task-color'") ?? baseline.TaskColor : baseline.TaskColor
+        };
     }
 
     /// <summary>
@@ -2116,7 +2142,13 @@ internal sealed class ThemeBinder
             background = backgroundEntry.Value is YamlScalar { IsNone: true } ? null : Color(backgroundEntry.Value, "'background'") ?? baseline.Background;
         }
 
-        return new InlineCodeStyle(family, scale, background, size, color);
+        return new InlineCodeStyle(
+            family,
+            scale,
+            background,
+            size,
+            color,
+            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens' of 'inline-code'") ?? baseline.BreakTokens : baseline.BreakTokens);
     }
 
     /// <summary>

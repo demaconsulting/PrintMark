@@ -34,6 +34,7 @@ package PrintMarkLibrary_PdfRenderer {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs",

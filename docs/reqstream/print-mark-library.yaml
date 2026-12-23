@@ -266,7 +266,7 @@ sections:
       - id: PrintMark-Lib-UnsupportedConstructs
         title: >-
           The library shall never fail because of Markdown it cannot render: it shall replace an unsupported
-          construct (raw HTML or a footnote) by readable text and report it.
+          construct (raw HTML or a footnote that cannot be placed) by readable text and report it.
         tags: [system]
         justification: |
           Authors reuse Markdown written for other renderers. Failing on the first unsupported construct would
@@ -2589,3 +2589,222 @@ sections:
         tests:
           - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile
           - PrintMarkLibrary_HelpCards_HostingOperations_MergeListFindSearchRenderAndFilter
+
+      - id: PrintMark-Lib-DefinitionLists
+        title: >-
+          The library shall print a definition list (a term and the definitions under it, in the Pandoc form) with the
+          terms set apart from the indented definitions, in the style of the theme, as a list in the tagged structure,
+          and shall keep the colon caption of a table a caption of that table wherever it stands.
+        tags: [system]
+        justification: |
+          Glossaries and terms-and-abbreviations sections are common in technical documents written for Pandoc, and a
+          document that printed them as running text, or lost the caption of a table because the same colon starts a
+          definition, would not be printable from the Markdown that its authors already have. The structure must be a
+          list so that assistive technology reads a definition list as one: a label for the term and a body for the
+          definition.
+        children:
+          - PrintMark-MarkdownParser-DefinitionLists
+          - PrintMark-MarkdownParser-TableCaptionColon
+          - PrintMark-DocumentModel-DefinitionLists
+          - PrintMark-Layout-DefinitionLists
+          - PrintMark-Theming-MarkdownStyles
+        tests:
+          - PrintMarkLibrary_DefinitionList_TermsAndDefinitions_AreExtractedInOrder
+          - PrintMarkLibrary_DefinitionList_Structure_IsListWithLabelsAndBodies
+          - PrintMarkLibrary_TableCaption_ColonSyntax_StillCaptionsTheTable
+          - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf
+
+      - id: PrintMark-Lib-Footnotes
+        title: >-
+          The library shall print footnotes (`[^label]` with a definition, also of several paragraphs, and the Pandoc
+          inline note `^[text]`) as numbered references in the text and real notes at the bottom of the page that holds
+          the reference, under a rule, with the note continuing on the next page when it does not fit, also for
+          references in tables, lists, and admonitions, with links from the reference to the note and back, numbered for
+          the whole document or again in every part, styled by the theme, tagged as notes and references, and the same
+          for the same input.
+        tags: [system]
+        justification: |
+          Technical and regulated documents written for the Pandoc and WeasyPrint pipeline use footnotes for sources,
+          clarifications, and definitions. A document that printed them as text at the end, or lost a note that does not
+          fit a page, could not replace that pipeline. Readers and assistive technology need the numbers and notes tied
+          together in both directions, and a build must give the same file every time.
+        children:
+          - PrintMark-MarkdownParser-Footnotes
+          - PrintMark-MarkdownParser-InlineNotes
+          - PrintMark-MarkdownParser-UnsupportedFootnotes
+          - PrintMark-DocumentModel-Footnotes
+          - PrintMark-Layout-Footnotes
+          - PrintMark-Rendering-Footnotes
+          - PrintMark-Theming-Footnotes
+        tests:
+          - PrintMarkLibrary_Footnotes_NotesAreAtTheBottomOfThePageInReadingOrder
+          - PrintMarkLibrary_Footnotes_Structure_HasNotesLabelsAndReferences
+          - PrintMarkLibrary_Footnotes_LinksGoBothWays
+          - PrintMarkLibrary_Footnotes_PagesHoldTheNotesOfTheirLines
+          - PrintMarkLibrary_Footnotes_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_Footnotes_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_Footnotes_NoteElements_HaveUniqueIdentifiers
+          - PrintMarkLibrary_Footnotes_ThemeKeys_AreHonoredInThePdf
+          - NavigationSubsystem_SampleProject_TechnicalBuildNotes_FootnotesStandOnThePageOfTheirReference
+
+      - id: PrintMark-Lib-ScriptsAndTaskLists
+        title: >-
+          The library shall print superscript and subscript text (a caret or a single tilde around the text) smaller and
+          raised or lowered from the line, and the items of a task list with a box in place of the bullet, drawn from
+          the fallback fonts, and shall leave strikethrough (two tildes) as it was.
+        tags: [system]
+        justification: |
+          Units, chemical formulas, versions, and review checklists are everyday content of technical documents.
+          Raised and lowered text must still read as the words that were typed (search and assistive technology get the
+          text), the boxes must show in any theme font, and a document that struck text out must not change meaning.
+        children:
+          - PrintMark-MarkdownParser-Scripts
+          - PrintMark-MarkdownParser-TaskLists
+          - PrintMark-DocumentModel-DefinitionLists
+          - PrintMark-Layout-ScriptsAndTaskLists
+          - PrintMark-Rendering-TextRise
+          - PrintMark-Theming-MarkdownStyles
+        tests:
+          - PrintMarkLibrary_TaskList_Boxes_AreDrawnFromFallbackFontsAndLabeled
+          - PrintMarkLibrary_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted
+          - PrintMarkLibrary_Scripts_DoubleTildeStrikes_SingleTildeLowers
+          - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf
+
+      - id: PrintMark-Lib-LongTokens
+        title: >-
+          The library shall break a long unbroken token (an identifier, a test name, a requirement id, a namespace, a
+          path) in a table cell or in inline code at its natural points, after an underscore, dot, slash, backslash,
+          hyphen, or colon and at camelCase boundaries, and anywhere when nothing else fits, without a hyphen, so that
+          the text stays inside the margins, extracted and copied text keeps the original token, a table is reported as
+          too narrow (PM0027) only when its content truly cannot fit, a theme switch controls it (on by default for
+          tables and inline code), and the same input gives the same file, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Generated trace matrices and reports print long names without spaces, and the Pandoc and WeasyPrint pipeline
+          wrapped them. A document that ran them past the margin or reported its tables as too narrow could not replace
+          that pipeline, and a reader who copies a name must get the name that was written.
+        children:
+          - PrintMark-Layout-BreakTokens
+          - PrintMark-Rendering-BreakTokens
+          - PrintMark-Theming-BreakTokens
+        tests:
+          - PrintMarkLibrary_LongTokens_TraceMatrix_FitsWithoutWarningAndExtractsUnbroken
+          - PrintMarkLibrary_LongTokens_TableCell_BreaksAfterUnderscoresAndAtCamelCase
+          - PrintMarkLibrary_LongTokens_InlineCode_BreaksInsideTheMarginsAndExtractsUnbroken
+          - PrintMarkLibrary_LongTokens_WiderThanALine_BreaksAnywhereAsLastResort
+          - PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit
+          - PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText
+          - PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-Appendices
+        title: >-
+          The library shall number the headings of an appendix with letters, A, B, C, with the sub-levels A.1 and A.1.1,
+          when a part of the project says `appendix: true` or a level-1 heading ends in the Pandoc class `{.appendix}`
+          (which counts to the end of its part), print "Appendix A" before the title of a level-1 appendix heading with
+          the prefix and the style of the letters set by the theme, use the same labels in the table of contents and in
+          the bookmarks of the PDF file, leave the anchor of the heading and the links to it as they are, go on counting
+          the figures and tables of the document through the appendices, report a marker that has no effect (PM0042),
+          and give the same file for the same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Regulated and technical documents put appendices after the body, lettered A, B, C with sections A.1 and A.2,
+          and the Pandoc and WeasyPrint pipeline did the same. A document that continued the numbers of the body in its
+          appendices could not replace that pipeline, and the contents, the bookmarks, and the links must agree with the
+          letters that the headings print.
+        children:
+          - PrintMark-MarkdownParser-HeadingClasses
+          - PrintMark-Navigation-HeadingAttributes
+          - PrintMark-Project-PartAppendixKey
+          - PrintMark-Layout-Appendices
+          - PrintMark-Theming-AppendixNumbering
+        tests:
+          - PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks
+          - PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle
+          - PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix
+          - PrintMarkLibrary_Appendices_HeadingClass_StartsTheAppendicesInTheFile
+          - PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline
+          - PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings
+          - PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-CrossReferences
+        title: >-
+          The library shall write numbered cross-references in the syntax of pandoc-crossref (`@fig:id`, `@tbl:id`,
+          `@sec:id`, `@eq:id`, `@lst:id`, the capitalized `@Fig:id`, the group `[@fig:a; @fig:b]`, the suppressed prefix
+          `[-@fig:id]`, a prefix of its own, and the page form `[@fig:id, page]`) as linked text with the prefix and the
+          number that the caption or heading of the target prints (the labels of figures, tables, listings, and
+          sections, appendices included, and of equations through a registration that a later feature makes), resolve a
+          reference to a target further down, use the words, delimiters, and look of the theme, leave addresses, lone at
+          signs, citations, code, and links as they are, report a label that does not exist (PM0039), a label that two
+          targets have (PM0040), and a target without a number (PM0041), as errors in a strict project, and give the
+          same file for the same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Technical documents refer to "Figure 3" and "Section 4.1" in the syntax of the Pandoc pipeline, and a
+          reference that is typed by hand goes wrong when a figure is added. The numbers must be those of the captions
+          and the lists, a missing label must never ship as "Figure ??" from a strict build, and the text that only
+          looks like a reference must not change.
+        children:
+          - PrintMark-MarkdownParser-CrossReferences
+          - PrintMark-DocumentModel-CrossReference
+          - PrintMark-Layout-CrossReferences
+          - PrintMark-Theming-CrossReferenceStyle
+        tests:
+          - PrintMarkLibrary_CrossReferences_Text_NumbersAgreeWithCaptionsAndHeadings
+          - PrintMarkLibrary_CrossReferences_ListsOfFiguresAndTables_ShowTheSameNumbers
+          - PrintMarkLibrary_CrossReferences_Links_GoToTheTargetsOnTheirPages
+          - PrintMarkLibrary_CrossReferences_PageForm_NamesThePageOfTheTarget
+          - PrintMarkLibrary_CrossReferences_Structure_HasReferencesWithLinks
+          - PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject
+          - PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten
+          - PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf
+          - PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant
+          - PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers
+          - PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict
+
+      - id: PrintMark-Lib-BraceDiagrams
+        title: >-
+          The library shall draw a diagram fence that is written in the Pandoc brace form (`{.mermaid ...}`,
+          `{.plantuml}`, `{.puml}`, `{.vega-lite}`, with the caption, the size, and a `{#fig:id}` label in the braces)
+          as the same numbered figure that the plain form gives, report the attributes that only a Pandoc filter reads
+          (`imageClass`, `format`, `background`) as information that never fails a strict build, report a diagram that
+          is not drawn as PM0026 (an error in a strict project), and give the same file for the same input, which stays
+          PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Documents written for the Pandoc pipeline with a diagram filter use the brace form; printing every diagram as
+          source text without a report is silent wrong output.
+        children:
+          - PrintMark-MarkdownParser-BraceDiagrams
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreFiguresNotListings
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_IsTheSameFileAsThePlainForm
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_StructureAndLinks
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026
+          - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-DocumentWideLinks
+        title: >-
+          The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another
+          input file that has the anchor (the Pandoc rule that the identifiers of all the files are one set), also for a
+          Pandoc defaults file, as a link in the PDF file to the page of that heading, report an anchor that several
+          other files have as PM0043 (an error in a strict project) with the files named and keep the link text without
+          a link, turn the rule off with the project key `document-wide-links: false`, and give the same file for the
+          same input, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          In Pandoc, all input files form one document, so chapters of a multi-file document link to each other by the
+          anchor of a heading; without the rule every such link loses its target and fails a strict build.
+        children:
+          - PrintMark-MarkdownParser-DocumentWideLinks
+          - PrintMark-ProjectFile-DocumentWideLinks
+          - PrintMark-LinkTargets-DocumentWide
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading
+          - PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028
+          - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
+          - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
+          - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant

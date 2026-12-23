@@ -963,25 +963,89 @@ public class MarkdownParserTests
         Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)2), found);
         Assert.Contains((DiagnosticCodes.UnsupportedInlineHtml, (int?)3), found);
         Assert.Contains((DiagnosticCodes.UnsupportedLinkTarget, (int?)3), found);
-        Assert.Contains((DiagnosticCodes.UnsupportedFootnote, (int?)6), found);
+        Assert.DoesNotContain(found, d => d.Code == DiagnosticCodes.UnsupportedFootnote);
         Assert.Contains((DiagnosticCodes.UnsupportedImage, (int?)9), found);
         Assert.DoesNotContain(found, d => d.Code == DiagnosticCodes.UnsupportedImage && d.Line == 1);
     }
 
     /// <summary>
-    ///     Proves that a footnote reference and its definition are written as text and reported.
+    ///     Proves that a footnote reference becomes a reference inline that carries the note, and that the definition is
+    ///     not written as a block of its own.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_Footnote_BecomesTextWithWarnings()
+    public void MarkdownParser_Parse_Footnote_BecomesReferenceWithNote()
     {
-        // Act: a paragraph with a footnote reference and the definition
-        var result = Parse("Claim[^1] stands.\n\n[^1]: The proof.\n");
+        // Act: a paragraph with a footnote reference and the definition, which has two paragraphs
+        var result = Parse("Claim[^1] stands.\n\n[^1]: The proof.\n\n    More proof.\n");
 
-        // Assert: the reference shows as [1], the definition leads with [1], and both are reported (PM0005)
-        Assert.Equal(2, result.Document.Blocks.Count);
-        Assert.Equal("Claim[1] stands.", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[0]).Content));
-        Assert.Equal("[1] The proof.", InlineText.ToPlainText(Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content));
-        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedFootnote));
+        // Assert: one paragraph whose reference holds the two paragraphs of the note, and nothing is reported
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
+        Assert.Equal("Claim stands.", InlineText.ToPlainText(paragraph.Content));
+        var note = Assert.Single(paragraph.Content.OfType<FootnoteRef>());
+        Assert.Equal("1", note.Label);
+        Assert.Equal(2, note.Blocks.Count);
+        Assert.Equal("The proof.", InlineText.ToPlainText(Assert.IsType<Paragraph>(note.Blocks[0]).Content));
+        Assert.Equal("More proof.", InlineText.ToPlainText(Assert.IsType<Paragraph>(note.Blocks[1]).Content));
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a definition that two references use is a note for each of them.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FootnoteUsedTwice_GivesEachReferenceItsOwnNote()
+    {
+        // Act
+        var result = Parse("One[^a] and two[^a].\n\n[^a]: Shared.\n");
+
+        // Assert: two references with equal content, and no report
+        var notes = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content.OfType<FootnoteRef>().ToList();
+        Assert.Equal(2, notes.Count);
+        Assert.All(notes, note => Assert.Equal("Shared.", InlineText.ToPlainText(Assert.IsType<Paragraph>(Assert.Single(note.Blocks)).Content)));
+        Assert.NotSame(notes[0].Blocks, notes[1].Blocks);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a definition that no reference uses is left out and reported on its own line, and that a reference
+    ///     inside a note is written as text and reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_UnsupportedFootnoteForms_AreReported()
+    {
+        // Act: an unused definition on line 3, and a note whose text refers to another note
+        var unused = Parse("Text.\n\n[^x]: Nobody refers to me.\n");
+        var nested = Parse("See[^a].\n\n[^a]: Outer[^b].\n\n[^b]: Inner.\n");
+
+        // Assert
+        var orphan = Assert.Single(unused.Diagnostics);
+        Assert.Equal(DiagnosticCodes.UnsupportedFootnote, orphan.Code);
+        Assert.Equal(3, orphan.Line);
+        Assert.Equal("Text.", InlineText.ToPlainText(Assert.IsType<Paragraph>(Assert.Single(unused.Document.Blocks)).Content));
+        var note = Assert.Single(Assert.IsType<Paragraph>(Assert.Single(nested.Document.Blocks)).Content.OfType<FootnoteRef>());
+        Assert.Equal("Outer[b].", InlineText.ToPlainText(Assert.IsType<Paragraph>(Assert.Single(note.Blocks)).Content));
+        Assert.Contains(nested.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedFootnote);
+    }
+
+    /// <summary>
+    ///     Proves that a block a note cannot hold (a table, a heading) is written as a paragraph of its text and reported,
+    ///     while a list and code stay.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_FootnoteWithUnsupportedBlock_KeepsTheTextAndReports()
+    {
+        // Act: a note with a list, a code block, and a heading
+        var result = Parse("Text[^1].\n\n[^1]: Intro.\n\n    - item\n\n    ```\n    code\n    ```\n\n    # Head\n");
+
+        // Assert
+        var note = Assert.Single(Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks)).Content.OfType<FootnoteRef>());
+        Assert.Collection(
+            note.Blocks,
+            block => Assert.IsType<Paragraph>(block),
+            block => Assert.IsType<ListBlock>(block),
+            block => Assert.IsType<CodeBlock>(block),
+            block => Assert.Equal("Head", InlineText.ToPlainText(Assert.IsType<Paragraph>(block).Content)));
+        Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedFootnote);
     }
 
     /// <summary>

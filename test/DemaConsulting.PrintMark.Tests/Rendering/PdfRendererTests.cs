@@ -508,6 +508,43 @@ public class PdfRendererTests
     }
 
     /// <summary>
+    ///     Proves that a raised run sets the text rise for that run only and puts it back, that a lowered run uses a
+    ///     negative rise, that the rise moves the glyphs and not the text of the line, and that a run without a rise writes
+    ///     no rise operator and gives the file of a run that never heard of it.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack()
+    {
+        // Arrange: a line of three runs where the middle one is raised, one where it is lowered, and the plain reference
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var before = Run("before ");
+        var middle = Run("2", before.X + before.Width);
+        var after = Run(" after", middle.X + middle.Width);
+
+        // Act
+        using var raised = Render(Layout([Line(paragraph, 100, 0, before, middle with { Rise = 4 }, after)]), out _);
+        using var lowered = Render(Layout([Line(paragraph, 100, 0, before, middle with { Rise = -2 }, after)]), out _);
+        using var plain = Render(Layout([Line(paragraph, 100, 0, before, middle, after)]), out _);
+        using var explicitZero = Render(Layout([Line(paragraph, 100, 0, before, middle with { Rise = 0 }, after)]), out _);
+
+        // Assert: the rise is set to the value and back to zero once, the glyph of the run is higher or lower, and the
+        // text is the same
+        static List<double> Rises(PdfReadback pdf) => pdf.Document.Pages[0].GetContentOperations()
+            .Where(operation => operation.Operator == "Ts")
+            .Select(operation => ((DemaConsulting.PdfKit.Objects.PdfNumber)Assert.Single(operation.Operands)).ToDouble())
+            .ToList();
+        Assert.Equal([4.0, 0.0], Rises(raised));
+        Assert.Equal([-2.0, 0.0], Rises(lowered));
+        Assert.Contains("before 2 after", raised.FoldedText(0), StringComparison.Ordinal);
+        var plainGlyph = plain.Letters(0).Single(l => l.Text == "2");
+        Assert.Equal(plainGlyph.Bounds.Bottom + 4, raised.Letters(0).Single(l => l.Text == "2").Bounds.Bottom, 0.05);
+        Assert.Equal(plainGlyph.Bounds.Bottom - 2, lowered.Letters(0).Single(l => l.Text == "2").Bounds.Bottom, 0.05);
+        Assert.Equal(plain.Bytes, explicitZero.Bytes);
+        Assert.DoesNotContain("Ts", plain.Operators(0));
+        Assert.Empty(raised.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a justified spaced line still fills the line: the words after each space are the extra space
     ///     further right than in the same line unjustified, on top of the spacing, and the line ends the extra space of
     ///     all its spaces further right.

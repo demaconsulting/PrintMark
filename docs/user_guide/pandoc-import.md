@@ -68,6 +68,17 @@ file whose only content is a YAML block, so it adds its values to the metadata a
 Because the path of every entry is relative to the working folder, write `${.}` where you want a path that starts at the
 folder of the defaults file instead.
 
+Pandoc's heading attributes carry over: a heading that ends in `{#id .appendix}` (or `{.appendix}`) in a source of a
+Pandoc build starts the lettered appendices in PrintMark too, when the headings are numbered (`number-sections`); the
+`appendix: true` key of a native part does the same for a whole part, see *Moving to a Native Project*.
+
+The cross-references of the pandoc-crossref filter work without the filter: `@fig:id`, `@tbl:id`, `@sec:id`, `@eq:id`,
+`@lst:id`, the group `[@fig:a; @fig:b]`, the capitalized `@Fig:id`, and the suppressed prefix `[-@fig:id]`, with the
+labels `{#fig:id}`, `{#tbl:id}`, `{#lst:id}`, and `{#sec:id}` on their targets, see *Cross-References* in *Writing
+Markdown*. The words of the references (`figPrefix`, `tblPrefix`, `secPrefix`, `eqnPrefix`, `lstPrefix` in the metadata
+of a Pandoc defaults file) are not read from the metadata: set them in the `cross-references` section of a theme, see
+*Themes*. The metadata keys stay available as fields and are never an error.
+
 The metadata that PrintMark writes into the PDF file comes from the keys of the combined metadata, see *Metadata and
 Fields*: `title`, `author`, `subject` (else `description`), `keywords`, and `language` (else `lang`). Every other key is
 available as a field.
@@ -86,7 +97,16 @@ other key is an unknown key (`PM0013`), a warning, with a suggestion when a know
 `input-files` is an error (`PM0012`).
 
 Diagrams that a Pandoc filter draws, such as a `canvasnet.lua` filter, are drawn by PrintMark itself from the fenced
-blocks of the Markdown, see *Writing Markdown*, so the filter is not needed.
+blocks of the Markdown, see *Writing Markdown*, so the filter is not needed. This includes the brace form that the
+`mermaid-filter` convention uses (a fence opened with `{.mermaid caption="..." imageClass=mermaid format=svg}`, and
+`{.plantuml}`, `{.puml}`, `{.vega-lite}`): it is the same figure as the plain form, and the attributes that only a
+filter reads (`imageClass`, `format`, `background`) are ignored and reported as a note (`PM0014`) that never fails a
+strict build.
+
+Pandoc makes one document of all the input files, so the identifier of a heading in one file may be the target of a link
+`[text](#id)` in another. PrintMark follows that rule for a defaults file (and for every other document, unless a native
+project sets `document-wide-links: false`): there is no key to import, because Pandoc has no way to turn it off. An
+anchor that several files have is reported (`PM0043`), see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
 
 ## Metadata Precedence Differs from Pandoc
 

@@ -1,9 +1,9 @@
 # Writing Markdown
 
-PrintMark parses CommonMark with strikethrough, autolinks, pipe tables, grid tables, fenced divs, and a YAML front
-matter block. This chapter lists what is rendered and how, and the small extensions for figures, diagrams, code blocks,
-and notes. Anything else falls back to readable text and is reported with a diagnostic, so a build never fails because
-of the content of a Markdown file.
+PrintMark parses CommonMark with strikethrough, superscript and subscript, autolinks, pipe tables, grid tables,
+definition lists, task lists, footnotes, fenced divs, and a YAML front matter block. This chapter lists what is rendered
+and how, and the small extensions for figures, diagrams, code blocks, and notes. Anything else falls back to readable
+text and is reported with a diagnostic, so a build never fails because of the content of a Markdown file.
 
 ## Supported Constructs
 
@@ -12,11 +12,16 @@ of the content of a Markdown file.
 | Headings, `#` to `######` or underlined | The styles `h1` to `h6` of the theme; optional section numbers |
 | Paragraphs | Wrapped at spaces and after hyphens; justified when the theme or `--justify` asks |
 | Emphasis and strong emphasis | The italic and bold faces of the font |
-| Strikethrough | A line through the text |
+| Strikethrough, `~~text~~` | A line through the text |
+| Superscript `x^2^` and subscript `H~2~O` | Smaller text above or below the line, see *Lists and Scripts* |
+| `[^label]` and `^[text]` | A numbered note at the bottom of the page, see *Footnotes* |
+| `@fig:id`, `[@tbl:a; @tbl:b]` | A linked reference such as "Figure 3", see *Cross-References* |
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
 | Bulleted and numbered lists | Nested to 64 levels, with a marker for every item; a numbered list may start anywhere |
+| Task lists, `- [ ]` and `- [x]` | A box in place of the bullet, see *Lists and Scripts* |
+| Definition lists, `Term` and `: text` | The term in bold, the definitions indented, see *Lists and Scripts* |
 | Block quotations | Indented with a bar, and may contain other blocks |
 | Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
 | Horizontal rules | A line across the text width |
@@ -34,15 +39,127 @@ Tabs in code blocks are expanded to four-column tab stops, trailing blank lines 
 every other space and blank line is kept as written. Words in code are never moved from one line to the next; a line
 that is wider than the panel wraps under its own indentation, or shrinks, see *Code Blocks*.
 
+## Lists and Scripts
+
+Three Pandoc extensions go beyond the basic list.
+
+A **definition list** is a term on a line of its own with its definitions under it, each starting with a colon and a
+space (a `~` works too). The term is set in bold and the definitions are indented under it, so a glossary needs no
+table:
+
+```markdown
+PDF/UA
+: The accessibility standard for PDF files (ISO 14289).
+
+Tagged PDF
+: A PDF file whose content has a logical structure.
+: A requirement of PDF/UA.
+```
+
+A term may have several definitions, several lines of terms may share the definitions under them, and a definition may
+hold several paragraphs, lists, or code when they are indented under it. A blank line may separate the term from its
+first definition. In the structure of the PDF file a definition list is a list: the term is the label of its first item
+and each definition is the body of an item. The theme styles it under `styles.definitions`, see *Themes*.
+
+The colon that starts a definition also starts the caption of a table (`: Caption {#tbl:id}`, see *Tables*). A colon
+line is the caption of a table when a table is next to it: directly below a pipe table with a blank line between them,
+or above a pipe or grid table when a blank line comes before it and the table directly after the blank lines that
+follow it. A colon line directly under a line of text is a definition of that text, also when a table follows it.
+
+A **task list** is a list whose items start with `[ ]` or `[x]`. The item shows a box (☐ or ☑) in place of its bullet or
+number, drawn with the fallback fonts so that it appears in any theme font; a list may mix tasks and ordinary items.
+The boxes and their color are the `task-unchecked`, `task-checked`, and `task-color` keys of the `list` style.
+
+**Superscript and subscript** are written `x^2^` and `H~2~O`. The text is set smaller (0.7 of the size around it),
+raised or lowered from the line, without changing the height of the line, the words that a search or a screen reader
+finds, or the structure. White space is not allowed between the markers: to put a space in, escape it with a backslash
+(`P~a\ cat~`), which makes it a no-break space, and a pair of markers around text that has a blank is written as typed.
+The size, the rise, and the drop are the `script-scale`, `superscript-rise`, and `subscript-drop` keys of `typography`.
+
+Strikethrough is written with two tildes (`~~old~~`) and is unchanged. A single tilde is a subscript, as in Pandoc, so a
+document that used `~old~` for strikethrough must change it to `~~old~~`.
+
+## Footnotes
+
+A footnote is a number in the text and a note at the bottom of the page that holds the number, above a short rule.
+Write the number as `[^label]` and the note as a definition, anywhere in the same file:
+
+```markdown
+The unit passed the test.[^test] It was then shipped.^[By road, in one lot.]
+
+[^test]: The test ran for 48 hours at 60 °C.
+
+    The log is kept with the report.
+```
+
+The text that is indented four spaces under a definition is more paragraphs, lists, quotations, or code of the same
+note. `^[text]` is an inline note: the text between the brackets is the note. A reference works in paragraphs, headings,
+lists, quotations, admonitions, table cells, and captions. Each reference is a note of its own, so a definition that is
+used twice gives two notes, and a definition belongs to the file in which it is written (a file cannot use the notes of
+another one). Two references side by side (`[^a][^b]`) are two notes.
+
+The notes are numbered in the order of their references, through the whole document, or again from 1 in every part when
+the theme says `footnotes: {numbering: part}`. The number in the text links to its note and the number in front of the
+note links back, and both are drawn in the styles of the `footnotes` section of the theme, see *Themes*.
+
+Pagination reserves the room of the notes while it fills a page. A line near the bottom of a page whose note does not
+fit moves to the next page together with its reference, as the rules for widows and orphans allow. A note that cannot be
+placed even at the top of a page (the first line of a page cannot move) is split between lines, with at least the orphan
+lines on the page and the widow lines on the next, and the rest is the first note on the next page, which has no label.
+The notes of one page take at most `footnotes.max-height` of the content area (two fifths by default), so a page always
+has room for text, and a document that ends with a long note gets pages that hold only the end of it.
+
+In the tagged structure of the file each note is a `Note` element with its label (a link back to the reference) and its
+paragraphs, and each number in the text is a `Reference` element that holds a link. A footnote that cannot be placed is
+reported as `PM0005`: a note inside a note, a definition that no reference uses, and a heading, table, figure, or box
+inside a note.
+
+## Cross-References
+
+A cross-reference is written where a number is needed and printed as linked text such as "Figure 3": the word comes from
+the theme and the number from the caption or the heading, so the reference never disagrees with the caption, the lists
+of figures and tables, or the section numbers (an appendix prints "Appendix A" or "Section A.1"). The syntax is that of
+pandoc-crossref. A target carries a label, `{#prefix:name}`:
+
+| Prefix | Target | Where the label goes |
+| ------ | ------ | -------------------- |
+| `fig:` | A figure | In the attributes after the image or diagram: `![Boot sequence](boot.png){#fig:boot width=50%}` |
+| `tbl:` | A table | At the end of its caption: `Table: Timing values {#tbl:timing}` |
+| `lst:` | A code listing | In the attributes of the fence with a `caption`: `{#lst:main caption="Main loop"}` |
+| `sec:` | A section or appendix | At the end of the heading: `## Design {#sec:design}` |
+| `eq:` | An equation | On a numbered equation, where equations are supported |
+
+| Written | Printed |
+| ------- | ------- |
+| `@fig:boot` | Figure 3 |
+| `@Fig:boot` | The prefix with a capital letter on each word (for a theme that writes "figure") |
+| `[@fig:a; @fig:b]` | Figures 1, 2 (three or more consecutive numbers collapse to a range, "Figures 1-3") |
+| `[@fig:a; @tbl:b]` | Figure 1, Table 2 |
+| `[-@fig:boot]` | 3, without the word |
+| `[Panel @fig:boot]` | Panel 3, with a word of your own |
+| `[@fig:boot, page]` | Figure 3 on page 7 (PrintMark's own form; pandoc-crossref has none) |
+
+A name ends at its last letter, digit, or underscore, so `see @fig:boot.` ends the sentence normally. A reference may
+come before its target. Only the five prefixes make a reference: an e-mail address, a lone `@`, `@name`, a citation such
+as `[@smith2020]`, a reference in a code span, a link, and a footnote reference stay as written (a reference inside the
+text of a link is the typed text). The words, the delimiters, the page wording, and the look are the `cross-references`
+section of the theme, see *Themes*.
+
+An unknown label is reported as `PM0039` and printed as "Figure ??"; a label that two targets have is `PM0040` (the
+references go to the first); a target without a number (headings that are not numbered, or a caption that is not
+numbered) is `PM0041` and the reference prints its title. All three are warnings, and errors in a strict build, so a
+document with a broken reference is not published. In the tagged structure each reference is a `Reference` element that
+holds a link.
+
 ## What Is Not Rendered
 
-HTML, footnotes, and some uncommon constructs fall back to text, with a diagnostic for each:
+HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 
 | Markdown | Fallback | Code |
 | ----------------------------------- | ------------------------------------------------------------- | -------- |
 | HTML blocks | Only the text content is written | `PM0003` |
 | Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
-| Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
+| A footnote that cannot be placed | A note inside a note is written as text; see *Footnotes* | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |
@@ -67,6 +184,10 @@ A heading may end with a custom identifier in braces. The identifier is not part
 ## Release Checklist {#checklist}
 ```
 
+Pandoc attributes may also carry classes: `# Calibration limits {.appendix}` (or `{#sec:limits .appendix}`) on a level-1
+heading starts the lettered appendices, A, B, C with sections A.1, see *Links, Contents, and Bookmarks*. The class is
+not printed and is not part of the anchor, and on a heading below level 1 it has no effect (`PM0042`).
+
 Section numbers are off unless the project or the command line turns them on, see *Project Files*. A part with
 `numbered: false` leaves its headings unnumbered.
 
@@ -84,10 +205,11 @@ columns:
 Table: Boot timing
 ```
 
-A paragraph that starts with `Table:` or with a colon and a space, directly above or below a table, is its caption.
-The caption is numbered ("Table 1: Boot timing") in the order of the document, and the table is listed in a list of
-tables. A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, borders, padding, stripes, and
-whether the caption goes above or below, see *Themes*.
+A paragraph that starts with `Table:` or with a colon and a space, directly above or below a table, is its caption. The
+caption is numbered ("Table 1: Boot timing") in the order of the document, and the table is listed in a list of tables.
+A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, borders, padding, stripes, and whether the
+caption goes above or below, see *Themes*. A colon line is a caption only next to a table (below a pipe table, or above
+a pipe or grid table, with a blank line before it); under a line of text it is a definition, see *Lists and Scripts*.
 
 Column widths follow the content: every column gets at least the room its longest word needs, and the rest is shared in
 proportion to how much wider each column would like to be. The `width` key of the table style decides whether a table
@@ -97,8 +219,12 @@ table style. When the longest source line of a pipe table is more than 72 charac
 dashes in the separator row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row
 repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans
 columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written as plain
-text, both with a note (`PM0001`). When the columns cannot all be given the width of their longest word, the columns are
-squeezed and the words that do not fit are broken between characters (`PM0027`).
+text, both with a note (`PM0001`). A word that is wider than its column (a test name, a requirement id, a namespace, a
+path) breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary; a piece that is still too wide breaks
+anywhere. No hyphen is drawn, and copying or extracting the text gives the word back whole. The column widths take these
+breaks into account. When the columns cannot all be given even the width that the pieces of the longest words need, the
+columns are squeezed and the words that do not fit are broken between characters (`PM0027`). The `break-tokens` key of
+the table style turns the breaking off.
 
 ## Figures
 
@@ -142,6 +268,21 @@ graph LR
   Commit --> Build --> Test --> Release
 ```
 ````
+
+The Pandoc form, as used by the `mermaid-filter` convention, is the same diagram: the language is a class in braces, and
+the label of the figure, the caption, and the size are in the braces too. `{.mermaid}`, `{.plantuml}`, `{.puml}`, and
+`{.vega-lite}` all work, with or without attributes:
+
+````markdown
+```{.mermaid #fig:flow caption="Build flow" width=70% imageClass="mermaid" format=svg}
+graph LR
+  Commit --> Build --> Test --> Release
+```
+````
+
+The attributes that only a Pandoc filter reads, such as `imageClass`, `format`, and `background`, have no effect and
+are reported as information (`PM0014`) that never fails a strict build. A diagram in a footnote cannot be drawn, because
+a footnote holds no figure: that is `PM0026` too.
 
 A diagram with an error in its source, or a chart whose data file is missing or refused by the file access mode, cannot
 be drawn: the source is shown as a code block instead, with a warning (`PM0026`, an error in a strict build). Notes of

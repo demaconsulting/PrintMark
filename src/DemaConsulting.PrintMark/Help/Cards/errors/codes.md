@@ -9,7 +9,7 @@ see-also:
   - limits
 ---
 Every diagnostic has a code of the form `PM` and four digits, a severity (Info, Warning, or Error), a message, and, when
-a file is involved, the file and line. The message says what to do; this table lists every code. Severities that
+a file is involved, the file and line. This table lists every code. Severities that
 change with strict mode are described in [[errors/strict]].
 
 ## Markdown and links
@@ -20,7 +20,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0002 | Warning | An image in running text, or with an empty or remote address: the alt text is written. |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
 | PM0004 | Warning | Inline HTML: known tags are dropped (`<br>` breaks a line); others, like `<file>`, show. |
-| PM0005 | Warning | A footnote: written as a bracketed label or a paragraph. Move the note into the text. |
+| PM0005 | Warning | A footnote that cannot be placed: a note in a note, an unused definition. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
 | PM0007 | Warning | An unknown construct, or nesting that is too deep: its text is kept. Simplify. |
 | PM0009 | Info | The sources have no content: one blank page. Add content. |
@@ -53,13 +53,18 @@ change with strict mode are described in [[errors/strict]].
 | PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Error in strict, Info | A diagram or chart cannot be drawn, so its source is shown (Info: a note). |
-| PM0027 | Warning | The columns of a table are too narrow, so words are broken. Shorten the text. |
-| PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
+| PM0027 | Warning | Table columns are too narrow even with long words broken, so words are cut. Shorten the text. |
+| PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG picture is drawn as pixels, not as vectors; see the message. |
+| PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
+| PM0040 | Warning, Error in strict | Two targets have the same label such as `{#fig:a}`; references go to the first. |
+| PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
+| PM0042 | Warning | An appendix marker has no effect: on a heading below level 1, or heading numbers are off. |
+| PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 
 ## Output, accessibility, and signatures
 

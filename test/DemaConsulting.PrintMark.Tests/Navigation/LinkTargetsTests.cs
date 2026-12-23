@@ -154,6 +154,23 @@ public class LinkTargetsTests
     }
 
     /// <summary>
+    ///     Proves that the document-wide rule for anchors is on by default, can be turned off, and is on for the targets
+    ///     without file knowledge.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff()
+    {
+        // Act
+        var defaults = LinkTargets.ForNames([], null, string.Empty, false);
+        var off = LinkTargets.ForNames([], null, string.Empty, false, documentWide: false);
+
+        // Assert
+        Assert.True(defaults.DocumentWide);
+        Assert.False(off.DocumentWide);
+        Assert.True(LinkTargets.None.DocumentWide);
+    }
+
+    /// <summary>
     ///     Proves that a path segment of an address is escaped and that a path that is empty or climbs out of the folder
     ///     gets no address.
     /// </summary>

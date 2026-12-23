@@ -92,6 +92,26 @@ package PrintMarkLibrary_BlockLayouter {
         attribute label : String;
         attribute navText : String;
         attribute depth : Integer;
+        // Whether the heading is an appendix or part of one: its label is a letter ("Appendix A", "A.1")
+        attribute isAppendix : Boolean;
+    }
+
+    attribute def HeadingNumber {
+        doc /* The number of a heading as the layout wrote it, which the table of contents, the bookmarks, and a registry of cross-reference labels read: the text the heading prints, the plain number without the appendix prefix, and whether it is an appendix. */
+        attribute text : String;
+        attribute plain : String;
+        attribute isAppendix : Boolean;
+    }
+
+    attribute def LabelEntry {
+        doc /* A target that a numbered cross-reference can name, registered where its number is made (a figure, table, listing, or heading; later equations through the registration call): the kind, the name without its prefix, the number a reference writes (empty when the target printed none), the destination links go to, the title, whether it is an appendix, its depth, and its place in the source. */
+        attribute kind : String;
+        attribute name : String;
+        attribute number : String;
+        attribute destination : String [0..1];
+        attribute title : String;
+        attribute isAppendix : Boolean;
+        attribute depth : Integer;
     }
 
     attribute def FlowRow {
@@ -117,17 +137,27 @@ package PrintMarkLibrary_BlockLayouter {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Appendices.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.CrossReferences.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
+                "src/DemaConsulting.PrintMark/Layout/CrossReferences.cs",
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/CrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/block-layouter.md");

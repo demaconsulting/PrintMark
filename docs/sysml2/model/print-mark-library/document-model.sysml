@@ -50,6 +50,13 @@ package PrintMarkLibrary_DocumentModel {
         doc /* A line break that only wraps the source; it renders as a space. */
     }
 
+    attribute def CrossReference :> Inline {
+        doc /* A numbered cross-reference such as @fig:boot or [@fig:a; @fig:b]: the references in the order written and the text as typed; the layout writes the prefix and the number. Each reference has the kind of the label (figure, table, section, equation, listing), its name, and the flags of the written form (capitalized prefix, suppressed prefix, a prefix of its own, the page). */
+        attribute kinds : String [1..*];
+        attribute names : String [1..*];
+        attribute text : String;
+    }
+
     attribute def HardBreak :> Inline {
         doc /* A line break the author asked for; it ends the line. */
     }
@@ -71,6 +78,8 @@ package PrintMarkLibrary_DocumentModel {
         // The anchor that links use to name the heading, and the name of its destination in the document
         attribute anchor : String [0..1];
         attribute destination : String [0..1];
+        // The classes of the attribute block after the heading ({.appendix}, without the dot); "appendix" on a level-1 heading starts the lettered appendices
+        attribute classes : String [0..*];
     }
 
     attribute def Paragraph :> Block {
