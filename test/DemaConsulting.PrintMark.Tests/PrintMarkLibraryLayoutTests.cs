@@ -1,5 +1,6 @@
 using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Layout;
+using DemaConsulting.PrintMark.Theming;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -302,12 +303,8 @@ public class PrintMarkLibraryLayoutTests
     {
         // Arrange: a copy of a bundled TrueType font under another name stands for a custom font
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        using (var resource = typeof(FontLibrary).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
-        {
-            Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
-            using var file = File.Create(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"));
-            resource.CopyTo(file);
-        }
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "fonts"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "fonts", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
 
         Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.ttf}}\nstyles: {body: {font: body}}\n");
         Write(scratch, "a.md", "Custom font text.\n");
@@ -352,6 +349,44 @@ public class PrintMarkLibraryLayoutTests
     }
 
     /// <summary>
+    ///     Proves that body text in a theme font that has no space glyph keeps its word spacing in the PDF file: the
+    ///     words are separated by the space of a chain face, the text of the file has the spaces, and the line is as wide
+    ///     as it was measured, with no diagnostic.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Themes_FontWithoutSpace_KeepsTheWordSpacing()
+    {
+        // Arrange: a theme font with the ASCII letters but no space glyph, used for the body text
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestNoSpace-Regular.otf"), Path.Join(scratch.Path, "assets", "NoSpace.otf"));
+        var theme = new ThemeSource(
+            "nospace",
+            "printmark-theme: 1\nfonts: {nospace: {regular: NoSpace.otf}}\nstyles: {body: {font: nospace}}\n")
+        {
+            BaseFolder = "assets"
+        };
+        Write(scratch, "a.md", "alpha beta gamma delta\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Themes = [theme] })
+            .Compile([MarkdownSource.FromFile(scope, "a.md")], scope, "out.pdf");
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "out.pdf")));
+        var line = pdf.Lines(0).First(l => l.Text.Contains("alpha", StringComparison.Ordinal));
+
+        // Assert: nothing is reported, the words are separated, and the line is wider than the words alone
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("alpha beta gamma delta", PdfReadback.Fold(line.Text));
+        var assets = Scope.Trusted(Path.Join(scratch.Path, "assets"));
+        using (assets)
+        {
+            var face = new FontLibrary(kerning: false, CustomFonts.Load([new FontSpec("nospace", "NoSpace.otf", null, null, null)], assets, [])).Resolve("nospace", false, false);
+            Assert.Equal(face.Measure("alpha beta gamma delta", line.FontSize), line.Right - line.Left, 2);
+        }
+    }
+
+    /// <summary>
     ///     Proves at the level of the library that one in-memory theme styles a compilation of Markdown sources and a
     ///     project alike: the paper size, a custom font from the base folder, and a header text come out the same, with no
     ///     file written for the theme and the files of the project left untouched.
@@ -362,11 +397,7 @@ public class PrintMarkLibraryLayoutTests
         // Arrange: a theme as text with a paper size, a custom font from the folder "assets", and a running header
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Directory.CreateDirectory(Path.Join(scratch.Path, "assets"));
-        using (var resource = typeof(PrintMarkCompiler).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSerif-Regular.ttf")!)
-        {
-            using var file = File.Create(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"));
-            resource.CopyTo(file);
-        }
+        File.WriteAllBytes(Path.Join(scratch.Path, "assets", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
 
         var theme = new ThemeSource(
             "brand-theme",

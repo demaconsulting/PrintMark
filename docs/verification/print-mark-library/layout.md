@@ -6,26 +6,27 @@ This document describes the subsystem-level verification strategy for the Layout
 
 The subsystem is verified by integration tests in `Layout/LayoutSubsystemTests.cs` that send documents, built directly
 from the document model, through `Paginator.Paginate` with the built-in theme (or a theme made from a small YAML text,
-for the tests of page templates), the bundled fonts, and where a test needs one a custom font, so that every unit of the
-subsystem (fonts, line breaking, block layout, pagination, page numbering, page layers, and the layout types) works
-together the way the renderer consumes them. The tests assert on the boxes that come out: positions against the margins
-and the page geometry, text of lines, sizes, faces, structure elements, link rectangles, page counts, page identities
-and labels, decoration, destinations, outline entries, and diagnostics. Nothing is mocked; the subsystem has no
-dependencies beyond the document model, the theme, the bundled fonts, the file scope for custom fonts and pictures, and
-PdfKit, all of which are used for real. The helpers in `Layout/LayoutTestSupport.cs` build documents and read layouts
-for the subsystem and the unit tests. The subsystem tests are in `Layout/LayoutSubsystemTests.cs` and its parts
-`Layout/LayoutSubsystemTests.Text.cs` (text fidelity: letter spacing, number gaps, inline code, lists, character styles,
-small capitals, the space kept at the top of a page, and the drawn contents connector and leader spacing) and
-`Layout/LayoutSubsystemTests.Signatories.cs` (stacked signatories, their row gap and small capitals, and the empty text
-of a group). The tests that compile whole projects and read the finished PDF files back
+for the tests of page templates), the fonts of the font packages, and where a test needs one a custom font, so that
+every unit of the subsystem (fonts, line breaking, block layout, pagination, page numbering, page layers, and the layout
+types) works together the way the renderer consumes them. The tests assert on the boxes that come out: positions against
+the margins and the page geometry, text of lines, sizes, faces, structure elements, link rectangles, page counts, page
+identities and labels, decoration, destinations, outline entries, and diagnostics. Nothing is mocked; the subsystem has
+no dependencies beyond the document model, the theme, the fonts of the font packages, the file scope for custom fonts
+and pictures, and PdfKit, all of which are used for real. The helpers in `Layout/LayoutTestSupport.cs` build documents
+and read layouts for the subsystem and the unit tests. The subsystem tests are in `Layout/LayoutSubsystemTests.cs` and
+its parts `Layout/LayoutSubsystemTests.Text.cs` (text fidelity: letter spacing, number gaps, inline code, lists,
+character styles, small capitals, the space kept at the top of a page, and the drawn contents connector and leader
+spacing) and `Layout/LayoutSubsystemTests.Signatories.cs` (stacked signatories, their row gap and small capitals, and
+the empty text of a group). The tests that compile whole projects and read the finished PDF files back
 (`PrintMarkLibraryLayoutTests.cs`, with the prefix `PrintMarkLibrary_`) cross the Project, Compiler, and Rendering
 boundaries, so they are system-level evidence for the features that the subsystem tests check on the layout, and are not
 evidence of any requirement of this subsystem.
 
 ### Test Environment
 
-No setup beyond the standard test runner. The tests need no network or installed fonts: the bundled fonts are embedded
-in the library assembly, and the one custom font used is a fixture file that is copied to the output folder of the test
+No setup beyond the standard test runner. The tests need no network or installed fonts: the fonts come from the NuGet
+packages of the Fonts Shared Package, and the one custom font used is a fixture file that is copied to the output folder
+of the test
 project.
 
 ### Acceptance Criteria
@@ -137,9 +138,9 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   inside the margins, the header above the content and the footer below it.
 - `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
   a positive width.
-- `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: unshowable characters in text, code, and a
-  paragraph, and a status symbol, are replaced (by a question mark or a look-alike) and reported once per distinct
-  character as warnings, and a zero-width space is not reported.
+- `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: characters that no face can show, in text,
+  code, and a paragraph, are replaced by a question mark and reported once per distinct character as `PM0035`
+  warnings, and a zero-width space is not reported.
 - `LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported`: the same for the header, the footer, and a
   text layer of the page template.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
@@ -213,7 +214,7 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   `PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote`, and
   `PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced` (`PrintMark-Layout-VectorFallback`, in
   `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a gradient, an image, a
-  character outside the bundled fonts, or a missing marker, a diagram with no scope or a contained scope, and a diagram
+  character that no font face can show, or a missing marker, a diagram with no scope or a contained scope, and a diagram
   whose export is unavailable are each drawn as pixels with exactly one information `PM0038` that names the reason, the
   source, and the line (and never a warning), that an SVG file stays a vector drawing through a contained scope, that
   pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still

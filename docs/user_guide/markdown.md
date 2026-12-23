@@ -162,7 +162,7 @@ pixels:
 - an SVG that uses a gradient, a pattern, a mask, a clip path, or a filter other than a plain background behind a label;
 - an SVG with an embedded image, a style sheet (a `style` element), `use`, or a line join of SVG 2 (`miter-clip` or
   `arcs`);
-- a picture with text in a character that the bundled fonts do not have, for example Japanese;
+- a picture with text in a character that no bundled font has, for example Japanese;
 - a picture with more than 200,000 drawing operations;
 - a diagram that is compiled without a file scope, or with a scope that confines file access (see below).
 
@@ -240,15 +240,17 @@ theme adds or changes a kind under `styles.admonitions`, see *Themes*.
 
 ## Text and Fonts
 
-The text is set in Liberation Sans at 11 points, and code in Liberation Mono, unless the theme says otherwise. PrintMark
-bundles the Liberation Fonts and embeds the characters it uses as subsets in every PDF file, so the output does not
-depend on the fonts that are installed on the machine that compiles it. The fonts cover Latin, Greek, and Cyrillic text,
-the common punctuation, and many symbols. A theme can use other TrueType or CFF fonts, see *Themes*.
+The text is set in Liberation Sans at 11 points, and code in Liberation Mono, unless the theme says otherwise. The
+fonts come from the DemaConsulting.Fonts packages, and PrintMark embeds the characters it uses as subsets in every PDF
+file, so the output does not depend on the fonts that are installed on the machine that compiles it; fonts on the
+machine are never used. A theme can use other TrueType or CFF fonts, see *Themes*.
 
-The status symbols that tools write in reports are not in the Liberation fonts, so PrintMark draws a look-alike: the
-square root sign for a check mark, the multiplication sign for a cross, `!` for the warning sign, and it drops the
-invisible emoji selector. Each replaced symbol is reported once (`PM0035`, a warning). Any other character that the
-fonts do not cover, such as an emoji, is replaced by a question mark and reported once (`PM0008`).
+Every character that the font of the text lacks is drawn with the first face of a fixed fallback chain that has it:
+Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
+Sans Symbols 2, and Noto Emoji. So the status symbols that tools write in reports (✓ ✔ ✅ ☑ ❌ ✗ ⚠), arrows such as
+→, mathematical symbols, and emoji are drawn as written. The emoji are monochrome. Only a character that no font of
+the chain has, such as a private-use code point or Japanese text, is replaced by a question mark and reported once
+(`PM0035`, a warning, and an error in a strict build).
 
 The zero-width space (U+200B) is a place where a long word may break, which is useful for long file names and
 identifiers. Kerning is on by default, and justification is off.

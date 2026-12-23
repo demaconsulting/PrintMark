@@ -477,21 +477,42 @@ sections:
 
       - id: PrintMark-Lib-UnencodableCharacters
         title: >-
-          The library shall replace each character that the bundled fonts cannot show by a question mark, or by a
-          look-alike that the fonts can show where one is known (for example the status symbols of generated reports),
-          and shall report each distinct such character once as a warning, except the zero-width characters that only
-          allow or forbid a line break, which are not reported.
+          The library shall replace each character that no font face of the document can show (neither the face of the
+          text nor any face of the fallback chain) by a question mark, and shall report each distinct such character
+          once as a warning (PM0035), which a strict build escalates to an error, except the zero-width characters that
+          only allow or forbid a line break, which are not reported.
         tags: [system]
         justification: |
           A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
-          and warning the author completes the document without hiding the loss. A zero-width space or word joiner has
-          no glyph by design, so reporting it would only be noise.
+          and warning the author completes the document without hiding the loss, and a build that publishes controlled
+          documents can refuse it in strict mode. A zero-width space or word joiner has no glyph by design, so reporting
+          it would only be noise.
         children:
           - PrintMark-Layout-UnencodableCharacters
+          - PrintMark-Compiler-StrictModeCharacters
         tests:
           - PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported
-          - PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning
+          - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
           - PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported
+
+      - id: PrintMark-Lib-SymbolFallback
+        title: >-
+          The library shall draw each character that the font of the text lacks with the face of the font packages that
+          has it, so that check marks, crosses, warning signs, arrows, mathematical symbols, and monochrome emoji in the
+          text of a document are drawn as written, measured and line-broken with the face that draws them, embedded as
+          subsets of those faces, and reported as nothing.
+        tags: [system]
+        justification: |
+          Generated reports, release notes, and technical documents use status symbols, arrows, and mathematical
+          symbols all the time; replacing them by substitute characters or question marks changes what the author wrote.
+          Drawing
+          them with the face that has them, with the same face for measuring and drawing, keeps the lines exact and the
+          output independent of the machine.
+        children:
+          - PrintMark-Layout-Fonts
+          - PrintMark-Rendering-Fonts
+        tests:
+          - PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces
 
       - id: PrintMark-Lib-TaggedPdf
         title: >-
@@ -544,6 +565,7 @@ sections:
           - PrintMark-Compiler-DeterministicDate
         tests:
           - PrintMarkLibrary_Deterministic_SameInputTwice_GivesIdenticalBytes
+          - PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
       - id: PrintMark-Lib-Metadata
@@ -1222,7 +1244,7 @@ sections:
       - id: PrintMark-Lib-VectorFallback
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
-          feature that a vector drawing cannot show, a character outside the bundled fonts, or too many drawing
+          feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
           operations, or the diagram cannot be drawn as a vector graphic where the caller confined file access or gave
           no file scope) as pixels instead, with an informational diagnostic, PM0038, that states the reason, so that no
           picture is lost, is never drawn in part or wrongly, and never fails a strict build.

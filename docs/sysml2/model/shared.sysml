@@ -13,6 +13,16 @@ package SharedPackages {
         }
     }
 
+    part def Fonts {
+        doc /* Shared Package: DemaConsulting.Fonts and its five data packages (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, and .NotoEmoji), which carry the Liberation Sans, Serif, and Mono fonts and the Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and monochrome Noto Emoji fonts with their license texts and provenance, resolve font family names (also the common names such as Arial) to faces without the fonts of the machine, and split text into runs that each use the face that has the glyphs. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/shared/fonts.md");
+            verificationFiles = ("docs/verification/shared/fonts.md");
+            requirementFiles = ("docs/reqstream/shared/fonts.yaml");
+        }
+    }
+
     part def CanvasNetPackage {
         doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels, and writes diagrams and SVG pictures as SVG text (paths and text elements) through its file-to-file viewer operation. */
 

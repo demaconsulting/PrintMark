@@ -4,8 +4,8 @@
 # These requirements describe what the BuiltInTheme unit must provide: the default appearance for each supported page
 # size, with defaults for every kind of content, and the same appearance as a theme file that other themes extend. Each
 # is a child of the Theming subsystem requirement it helps satisfy, and each states one criterion that one unit test
-# can show. The bundled fonts themselves (runtime OTS) are used by the FontLibrary unit of the Layout subsystem, whose
-# requirements link to the OTS requirements.
+# can show. The bundled fonts themselves (the Fonts Shared Package) are used by the FontLibrary unit of the Layout
+# subsystem, whose requirements link to the Shared Package requirements.
 
 sections:
   - title: PrintMarkLibrary Requirements

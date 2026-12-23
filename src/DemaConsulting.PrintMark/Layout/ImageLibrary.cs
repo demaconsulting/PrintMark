@@ -61,7 +61,7 @@ internal sealed record PictureProblem(string Code, string Message);
 ///         by <see cref="SvgTranslator"/>, and the SVG of a diagram is exported by <see cref="CanvasNetSvgExport"/> (only
 ///         through a trusted file scope) and translated the same way. The drawing has the natural size that the pixel
 ///         drawing has, so the layout is identical. A source that cannot be drawn as vectors (a gradient, a pattern, a
-///         character outside the bundled fonts, too many operations, a scope that does not allow the export) is drawn
+///         character that no bundled font has, too many operations, a scope that does not allow the export) is drawn
 ///         into pixels by CanvasNet as before, and the reason is kept in <see cref="Picture.FallbackReason"/> for the
 ///         caller to report. A mistake in the source is a problem, not a fallback.
 ///     </para>
@@ -106,7 +106,7 @@ internal sealed class ImageLibrary
 
     /// <summary>
     ///     The kinds of diagram sources (by extension) whose SVG is exported by CanvasNet and drawn as vectors. MathML
-    ///     equations are not among them: their glyphs are not in the bundled fonts, so they are always pixels.
+    ///     equations are not among them: their math layout is drawn by CanvasNet, so they are always pixels.
     /// </summary>
     private static readonly HashSet<string> DiagramExtensions = new(StringComparer.Ordinal)
     {

@@ -109,8 +109,9 @@ of FileScope, and the other public types make no further promise.
 
 ## Dependencies
 
-PrintMarkLibrary has six runtime package dependencies (Markdig, HelpCards, YamlDotNet, PdfKit, FileScope, and CanvasNet)
-and one bundled data set (the Liberation Fonts), seven items in all, each described in its own document:
+PrintMarkLibrary has seven runtime package dependencies (Markdig, HelpCards, YamlDotNet, PdfKit, Fonts, FileScope, and
+CanvasNet), each described in its own document (Fonts is the `DemaConsulting.Fonts` package with its five data
+packages, and the library ships no font file of its own):
 
 - **Markdig** (runtime OTS): parses Markdown; see *Markdig Integration Design* (`docs/design/ots/markdig.md`).
 - **HelpCards** (runtime OTS): loads the help cards that are embedded in the assembly and serves them as a source and a
@@ -119,9 +120,10 @@ and one bundled data set (the Liberation Fonts), seven items in all, each descri
   (`docs/design/ots/help-cards.md`).
 - **YamlDotNet** (runtime OTS): parses the YAML of project files, Pandoc defaults, and themes into events that the
   project reader turns into a tree; see *YamlDotNet Integration Design* (`docs/design/ots/yaml-dot-net.md`).
-- **Liberation Fonts** (runtime OTS, the bundled data set): the bundled typefaces that the default theme names, shipped
-  unmodified inside the assembly with their license; see *Liberation Fonts Integration Design*
-  (`docs/design/ots/liberation-fonts.md`).
+- **Fonts** (Shared Package): the Liberation and Noto font files with their license texts, the resolution of font
+  family names (the families that the default theme names, and common names such as Arial), and the fallback from one
+  face to another for each character (check marks, arrows, mathematical symbols, and monochrome emoji); see *Fonts
+  Integration Design* (`docs/design/shared/fonts.md`).
 - **PdfKit** (Shared Package): writes the PDF output, loads and subsets the fonts, and provides outlines, named
   destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
   Integration Design* (`docs/design/shared/pdf-kit.md`).
@@ -195,10 +197,10 @@ destination inside the document.
   encoder.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
   text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
-  and theme files are reported with a file and a line. A character that the bundled fonts cannot show is replaced by a
-  question mark, or by a look-alike where one is known (the status symbols of generated reports), and each distinct
-  such character is reported once as a warning; the zero-width characters that only allow or forbid a line break are
-  not reported.
+  and theme files are reported with a file and a line. A character that none of the fonts has (neither the font of the
+  text nor any face of the fallback chain, so not a check mark, an arrow, a mathematical symbol, or an emoji) is
+  replaced by a question mark, and each distinct such character is reported once as a warning (`PM0035`, an error in a
+  strict project); the zero-width characters that only allow or forbid a line break are not reported.
 - **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
   four-column tab stops, and trailing blank lines at the end of the block are dropped); a line wider than the content
   area is wrapped (at a space under a hanging indent where it has one, otherwise between characters) instead of being
@@ -277,7 +279,7 @@ destination inside the document.
   vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
   done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character
-  outside the bundled fonts, or too many drawing operations) is drawn as pixels, so no picture is lost, and the
+  that no font has, or too many drawing operations) is drawn as pixels, so no picture is lost, and the
   information `PM0038` says why. A diagram needs a private temporary folder to be a vector drawing (the one file access
   that the library makes for itself), so it is a vector drawing only when the caller's file scope does not confine file
   access; with no scope or a contained scope it is drawn as pixels, which keeps the promises of those scopes. An SVG
@@ -304,8 +306,9 @@ The library is supported on the following operating systems:
 
 ### Integration Patterns
 
-- **NuGet Packaging**: standard .NET library packaging with the bundled font licenses packed under
-  `licenses/thirdparty/`
+- **NuGet Packaging**: standard .NET library packaging; the font files and their license texts come from the NuGet
+  packages of the Fonts Shared Package, which the library package depends on, and the tool package ships their license
+  files under `licenses/thirdparty/`
 - **CI/CD Integration**: automated build, test, and quality validation
 - **Requirements Traceability**: all features linked to passing tests
 - **Review Management**: systematic file review using ReviewMark patterns

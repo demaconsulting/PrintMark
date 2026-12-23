@@ -604,38 +604,37 @@ sections:
           - id: PrintMark-Layout-Fonts
             title: >-
               The Layout subsystem shall measure and draw all text with the same font faces, selecting the face by
-              family, weight, and slant, from the bundled faces and from the families that the theme defines itself.
+              family, weight, and slant, from the faces of the font packages and from the families that the theme
+              defines itself, and shall measure and draw each character that the selected face lacks (a symbol, an
+              arrow, a mathematical symbol, or a monochrome emoji) with the face of the fallback chain that has it.
             justification: |
-              Measuring with the same faces that are drawn makes lines fit exactly, and the bundled faces keep the
-              output
-              independent of installed fonts; organizations that set their documents in their own typeface can define it
-              in the theme.
+              Measuring with the same faces that are drawn makes lines fit exactly, and the faces of the font packages
+              keep the output independent of installed fonts; organizations that set their documents in their own
+              typeface can define it in the theme, and a symbol that the typeface lacks must still be drawn.
             tests:
               - LayoutSubsystem_Paginate_AllText_UsesBundledFaces
             children:
               - PrintMark-FontLibrary-BundledFaces
               - PrintMark-FontLibrary-Measurement
               - PrintMark-FontLibrary-Coverage
+              - PrintMark-FontLibrary-GlyphFallback
 
           - id: PrintMark-Layout-UnencodableCharacters
             title: >-
-              The Layout subsystem shall replace each character that the fonts cannot show by a question mark before
-              measuring and drawing it (but a common status symbol, such as a check mark or a cross, by a look-alike
-              that the font has), in the text of the document and in the text of the running header and footer and of
-              the page layers, and shall report each distinct such character once as a warning; a character that only
-              controls where a line may break (a zero-width space) is not an unsupported character and is not
-              reported.
+              The Layout subsystem shall replace each character that no font face can show (neither the face of the text
+              nor any face of the fallback chain) by a question mark before measuring and drawing it, in the text of the
+              document and in the text of the running header and footer and of the page layers, and shall report each
+              distinct such character once as a warning (PM0035); a character that only controls where a line may break
+              (a zero-width space) is not an unsupported character and is not reported.
             justification: |
               A missing glyph is drawn as an empty box and makes the document inaccessible; replacing it and telling the
-              author lets the document be completed without hiding the loss, and a recognizable substitute keeps release
-              notes and status reports meaningful. The running text and the layers are filled from fields the author
-              does not see, so a loss there needs the same warning.
+              author lets the document be completed without hiding the loss. The running text and the layers are filled
+              from fields the author does not see, so a loss there needs the same warning.
             tests:
               - LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce
               - LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported
             children:
               - PrintMark-FontLibrary-Substitution
-              - PrintMark-FontLibrary-SymbolSubstitution
               - PrintMark-BlockLayouter-UnencodableCharacters
               - PrintMark-Paginator-Diagnostics
 

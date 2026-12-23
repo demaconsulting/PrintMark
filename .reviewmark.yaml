@@ -958,15 +958,6 @@ reviews:
       - "docs/verification/ots/yaml-dot-net.md"                     # OTS verification
       - "test/OtsSoftwareTests/YamlDotNetTests.cs"                  # OTS integration tests
 
-  # OTS-LiberationFonts Review (one per OTS item)
-  - id: OTS-LiberationFonts
-    title: Review that LiberationFonts Provides Required Functionality
-    paths:
-      - "docs/reqstream/ots/liberation-fonts.yaml"                  # OTS requirements
-      - "docs/design/ots/liberation-fonts.md"                       # OTS integration design
-      - "docs/verification/ots/liberation-fonts.md"                 # OTS verification
-      - "test/OtsSoftwareTests/LiberationFontsTests.cs"             # OTS integration tests
-
   # OTS-HelpCards Review (one per OTS item)
   - id: OTS-HelpCards
     title: Review that HelpCards Provides Required Functionality
@@ -994,6 +985,15 @@ reviews:
       - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
       - "test/OtsSoftwareTests/PdfKitTests.cs"                      # Shared Package integration tests
       - "test/OtsSoftwareTests/TestPictures.cs"                     # test picture builders
+
+  # Shared-Fonts Review (one per Shared Package)
+  - id: Shared-Fonts
+    title: Review that Fonts Provides Required Features
+    paths:
+      - "docs/reqstream/shared/fonts.yaml"                          # Shared Package requirements
+      - "docs/design/shared/fonts.md"                               # Shared Package integration design
+      - "docs/verification/shared/fonts.md"                         # Shared Package verification
+      - "test/OtsSoftwareTests/FontsTests.cs"                       # Shared Package integration tests
 
   # Shared-CanvasNet Review (one per Shared Package)
   - id: Shared-CanvasNet

@@ -11,12 +11,12 @@ transforms, paint, text, unsupported features, limits, robustness, and determini
 tests assert on the `VectorDrawing` that comes out: the verbs and coordinates of the paths after the transforms are
 applied (to a small tolerance), the colors, opacities, and line settings, the text runs with their face, size, matrix,
 and color, the clips of markers, the size of the drawing, and, for every unsupported or hostile input, that there is no
-drawing and that the reason names the feature. The real `FontLibrary` (the bundled Liberation faces) is used because the
-text strategy is part of the unit; nothing else is mocked, and PdfKit is not involved: the unit knows neither PdfKit nor
-CanvasNet, so the tests need no files and no scratch folder (one scenario calls the public arc converter of CanvasNet
-as the reference for the arcs that the pixel drawing uses, and the table of color names is checked against the table of
-the platform, which the test enumerates itself). The SVG that CanvasNet writes for diagrams is covered by
-tests that feed the unit the text of that shape
+drawing and that the reason names the feature. The real `FontLibrary` (the Liberation faces and the fallback chain of
+the font packages) is used because the text strategy is part of the unit; nothing else is mocked, and PdfKit is not
+involved: the unit knows neither PdfKit nor CanvasNet, so the tests need no files and no scratch folder (one scenario
+calls the public arc converter of CanvasNet as the reference for the arcs that the pixel drawing uses, and the table of
+color names is checked against the table of the platform, which the test enumerates itself). The SVG that CanvasNet
+writes for diagrams is covered by tests that feed the unit the text of that shape
 (`SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`), and the real export of every diagram kind is
 translated in the tests of the `ImageLibrary` unit, which prove that the diagrams the package writes are drawable (see
 *ImageLibrary Verification*).
@@ -129,19 +129,28 @@ hidden root is drawn, and a style sheet in a root that is not displayed is a rea
 **Text** (`PrintMark-SvgTranslator-Text`):
 
 - `SvgTranslator_TryTranslate_Text_SimpleRun_FaceSizeColorAndPosition` and
-  `SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`: a run is text in the bundled face, at the
-  size, color, and position of the SVG, also in the form that CanvasNet writes (a group that places the run).
+  `SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`: a run is text in the face of the font library,
+  at the size, color, and position of the SVG, also in the form that CanvasNet writes (a group that places the run).
 - `SvgTranslator_TryTranslate_Text_AnchorMiddleAndEnd_ShiftByTheMeasuredWidth` and
   `SvgTranslator_TryTranslate_Text_DominantBaseline_MiddleAndCentral`: the anchor shifts the start by the measured
   width, and the dominant baseline moves the run by the ascent and descent of the face (honored, unlike in the pixel
   drawing).
-- `SvgTranslator_TryTranslate_Text_FontChainWeightAndSlant_ChooseTheBundledFace`: the first recognized family of the
-  chain, the weight, and the slant choose the face.
+- `SvgTranslator_TryTranslate_Text_FontChainWeightAndSlant_ChooseTheBundledFace`: the first family of the list that the
+  font resolver finds (also a common name such as Arial or Segoe UI), the weight, and the slant choose the face.
 - `SvgTranslator_TryTranslate_Text_WhiteSpace_CollapsedUnlessPreserved` and
   `SvgTranslator_TryTranslate_Text_Tspan_RunsFollowAndCanBePositioned`: white space is collapsed unless preserved, and
   the runs of `tspan` follow each other or are positioned.
 - `SvgTranslator_TryTranslate_Text_RotatedGroup_MatrixPlacesTheRun`: a rotated group rotates the run.
-- `SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt`: a character that the face cannot show
+- `SvgTranslator_Text_SymbolInDiagramText_RendersWithFallbackFace`: a label with a check mark and an arrow between Latin
+  letters gives a drawing (not a fallback to pixels), the text keeps the symbols as written, its width is the sum of the
+  widths of the stretches of the faces that have the glyphs, and the stretches that the painter draws use a face of the
+  fallback chain for the symbols.
+- `SvgTranslator_Text_EmojiAndJoinerSequences_AreTextOfTheFallbackFaces`: an emoji (a surrogate pair), an emoji
+  sequence with a zero-width joiner, and a check mark give a drawing; every character of every stretch is in the face
+  of its stretch, and the width is the sum of the stretches.
+- `SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance`: a theme family that has the name of an alias
+  is the face of the run, and its missing space is a stretch of a chain face that the width includes.
+- `SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt`: a character that no face can show
   gives no drawing and a reason with its code point.
 
 **Markers** (`PrintMark-SvgTranslator-Markers`): placement at the start, vertices, and end, in the direction of the

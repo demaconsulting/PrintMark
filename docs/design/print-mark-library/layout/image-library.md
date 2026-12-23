@@ -125,7 +125,7 @@ pixels would have and the errors are the ones that the pixel route reports:
   natural size, and the notes of the renderer (these stay: they come from the renderer of the picture that is drawn), a
   problem with the source, or the reason that nothing was exported (no scope, a contained scope, a failing scratch
   folder, a document of more than one page). The SVG is then translated.
-- When the translator gives a reason (a gradient, a pattern, a character outside the bundled fonts, too many operations,
+- When the translator gives a reason (a gradient, a pattern, a character that no font face has, too many operations,
   and so on) there is no drawing and the reason is the fallback reason. MathML is not exported at all, has no reason,
   and is always drawn as pixels, because its glyphs are of a font that PrintMark does not bundle.
 

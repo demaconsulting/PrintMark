@@ -81,7 +81,7 @@ layering raise an exception that says the built-in theme is not valid, and the t
 
 - **Theme**: the value types it constructs and `Rgb.FromHex`.
 - **Compiler**: the public `PageSize` enumeration that selects the paper size; see *Compiler Design*.
-- **Liberation Fonts** (runtime OTS): the family names refer to the bundled fonts; see *Liberation Fonts Integration
+- **Fonts** (Shared Package): the family names refer to the faces of the font packages; see *Fonts Integration
   Design*.
 
 The source of the unit uses nothing else. The theme file is read by *ThemeLayers Design* and typed by *ThemeBinder

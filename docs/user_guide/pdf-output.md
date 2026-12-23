@@ -70,20 +70,25 @@ metadata.
 
 ## Fonts
 
-PrintMark bundles the Liberation Fonts (Sans, Serif, and Mono, each in regular, bold, italic, and bold italic) and
-embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts that are
-installed on the machine that compiles it. Fonts of your own, TrueType or CFF, are subset in the same way, see *Themes*.
-The fonts cover Latin, Greek, and Cyrillic text, the common punctuation, and many symbols. The status symbols that tools
-write in reports are replaced by similar characters (`PM0035`), and any other character that no font has becomes a
-question mark (`PM0008`), see *Writing Markdown*.
+PrintMark takes its fonts from the DemaConsulting.Fonts packages: Liberation Sans, Serif, and Mono (each in regular,
+bold, italic, and bold italic), Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji
+(monochrome). It embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts
+that are installed on the machine that compiles it; fonts on the machine are never used. Fonts of your own, TrueType or
+CFF, are subset in the same way, see *Themes*. They win over a bundled family of the same name.
 
-The Liberation Fonts are licensed under the SIL Open Font License, Version 1.1. Their license text, the author list, and
-a note on their provenance are in the `licenses/thirdparty` folder of both NuGet packages. PrintMark itself is licensed
-under the MIT License.
+Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation,
+Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. Check marks, crosses, warning signs,
+arrows, mathematical symbols, and emoji therefore render, and each face that is used is embedded once as a subset. A
+character that no font of the chain has becomes a question mark and is reported (`PM0035`), see *Writing Markdown*.
 
-The text of a diagram or an SVG picture that is written as vector graphics uses the same bundled fonts and is embedded
-in the same way. A picture with a character that these fonts do not have is drawn as pixels instead, with the note
-`PM0038`, so that no empty glyph is ever written.
+The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto fonts (SIL Open
+Font License 1.1 without one, `OFL-1.1-no-RFN`) come from the DemaConsulting.Fonts packages. Their license texts travel
+in the DemaConsulting.Fonts packages and in the `licenses/thirdparty` folder of the `printmark` tool package. PrintMark
+itself is licensed under the MIT License.
+
+The text of a diagram or an SVG picture that is written as vector graphics uses the same fonts and the same fallback
+chain, and is embedded in the same way. A picture with a character that no font has is drawn as pixels instead, with the
+note `PM0038`, so that no empty glyph is ever written.
 
 ## Reproducible Output
 

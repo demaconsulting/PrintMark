@@ -211,7 +211,7 @@ with an independent reader.
 - `PrintMarkLibrary_DefaultAppearance_NoConfiguration_ProducesStyledDocument` (`PrintMark-Lib-DefaultAppearance`): A
   document compiled without configuration is styled.
 - `PrintMarkLibrary_EmbeddedFonts_CompiledDocument_EmbedsLiberationSubsets` (`PrintMark-Lib-EmbeddedFonts`): The output
-  embeds the bundled fonts as subsets.
+  embeds the Liberation fonts of the font packages as subsets.
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`
@@ -234,15 +234,22 @@ with an independent reader.
   project with a cover and a body, the cover page shows neither the title nor a page number, and the body page shows
   the title and "Page 2 of 2" (the cover counts as page 1).
 - `PrintMarkLibrary_UnencodableCharacters_Text_ReplacedByQuestionMarkAndReported`
-  (`PrintMark-Lib-UnencodableCharacters`): A character that the fonts cannot show is replaced by a question mark and
-  reported once per distinct character as a warning.
-- `PrintMarkLibrary_StatusSymbols_Text_ReplacedByLookAlikesAndReportedAsWarning`
-  (`PrintMark-Lib-UnencodableCharacters`): Status symbols of generated reports are printed as substitute characters of
-  the bundled fonts, no question mark appears, and each of the four distinct substituted characters is reported once as
-  a warning (`PM0035`).
+  (`PrintMark-Lib-UnencodableCharacters`): A character that no font face can show is replaced by a question mark and
+  reported once per distinct character as a warning (`PM0035`).
+- `PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict`
+  (`PrintMark-Lib-UnencodableCharacters`, `PrintMark-Compiler-StrictModeCharacters`): A private-use character (U+E000),
+  which no face of the font packages covers, is replaced by a question mark and reported as one `PM0035` warning in a
+  compilation without a project and in a project that is not strict, and as an error, with an unsuccessful result, in a
+  strict project; the other characters of the text are unchanged.
 - `PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported`
   (`PrintMark-Lib-UnencodableCharacters`): A zero-width space, a word joiner, and a byte-order mark inside text are
   neither replaced nor reported.
+- `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces`
+  (`PrintMark-Lib-SymbolFallback`): A paragraph with Latin text and a check mark, a cross, a warning sign, an arrow, and
+  an emoji compiles without a `PM0035` (and without the retired `PM0008`), the symbols are not replaced by substitute
+  characters or question marks (the text extracts again with the symbols as written), and the saved file embeds subsets
+  of the
+  fallback faces next to the face of the text.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
   language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit
@@ -256,6 +263,10 @@ with an independent reader.
   uncompressed form decodes to the same text and page count as the compressed form. Two runtimes are not compared in
   one test run: the suite runs on every target framework and each run proves identical bytes on its own runtime
   (compressed bytes can differ between .NET 10 and .NET 11 and are not compared across runtimes).
+- `PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical` (`PrintMark-Lib-Deterministic`): Two compilations of a
+  document with Latin text and symbols drawn with fallback faces (a check mark, a cross, an arrow, and an emoji) by
+  separate compilers on the same runtime give identical bytes, so that the choice of the fallback faces and the order of
+  the embedded fonts are the same every time.
 - `PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock` (`PrintMark-Lib-Deterministic`): The one
   exception to "a date only when supplied": a PDF/A file compiled without a date records the fixed date 1970-01-01 and
   reports `PM0033` as an information, two compilations are identical (so no clock value is used), and a file without

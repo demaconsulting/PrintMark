@@ -883,8 +883,18 @@ internal sealed class PdfRenderer
     /// </param>
     private static void DrawRun(PdfContentBuilder content, PlacedRun run, double baseline, double extraSpace, bool endsLine = false)
     {
+        var text = endsLine ? run.Text + " " : run.Text;
+
+        // A text with a character that another face draws (a check mark, an arrow, an emoji) is several stretches of one
+        // face each, the same stretches that measured it; a text of one face is one stretch
+        var stretches = run.Face.Runs(text);
+        if (stretches.Count == 0)
+        {
+            stretches = [new FaceRun(run.Face, text)];
+        }
+
         content.SetFillColor(ToPdfColor(run.Color));
-        content.BeginText().SetFont(run.Face.Font, run.Size);
+        content.BeginText().SetFont(stretches[0].Face.Font, run.Size);
 
         // Letter spacing is graphics state that outlives the text object, so it is set for this run only and put back
         // after it; a run without it writes nothing, which keeps the output of text without letter spacing as it was
@@ -895,20 +905,14 @@ internal sealed class PdfRenderer
 
         content.MoveText(run.X, baseline);
 
-        var text = endsLine ? run.Text + " " : run.Text;
-        var widen = extraSpace > 0 && text.Contains(' ', StringComparison.Ordinal);
-        if (run.Face.Kerning && text.Contains(' ', StringComparison.Ordinal))
+        for (var i = 0; i < stretches.Count; i++)
         {
-            ShowPieces(content, text, run.Face, extraSpace, run.Size);
-        }
-        else if (widen)
-        {
-            content.ShowText(SpacedItems(text, extraSpace, run.Size));
-        }
-        else
-        {
-            // One piece: PdfKit draws it with the kerning that FontFace.Measure asks it to measure with
-            content.ShowText(text, run.Face.Kerning);
+            if (i > 0)
+            {
+                content.SetFont(stretches[i].Face.Font, run.Size);
+            }
+
+            ShowStretch(content, stretches[i], extraSpace, run.Size);
         }
 
         if (run.LetterSpacing != 0)
@@ -917,6 +921,32 @@ internal sealed class PdfRenderer
         }
 
         content.EndText();
+    }
+
+    /// <summary>
+    ///     Shows the text of one stretch of one face, widening its spaces by the extra space of justification.
+    /// </summary>
+    /// <param name="content">The content builder, inside a text object with the font of the stretch set.</param>
+    /// <param name="stretch">The stretch.</param>
+    /// <param name="extraSpace">Points added to each space of the line by justification.</param>
+    /// <param name="size">The font size in points.</param>
+    private static void ShowStretch(PdfContentBuilder content, FaceRun stretch, double extraSpace, double size)
+    {
+        var (face, text) = stretch;
+        var hasSpace = text.Contains(' ', StringComparison.Ordinal);
+        if (face.Kerning && hasSpace)
+        {
+            ShowPieces(content, text, face, extraSpace, size);
+        }
+        else if (extraSpace > 0 && hasSpace)
+        {
+            content.ShowText(SpacedItems(text, extraSpace, size));
+        }
+        else
+        {
+            // One piece: PdfKit draws it with the kerning that FontFace.Measure asks it to measure with
+            content.ShowText(text, face.Kerning);
+        }
     }
 
     /// <summary>

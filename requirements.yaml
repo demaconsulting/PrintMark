@@ -59,10 +59,10 @@ includes:
   - docs/reqstream/print-mark-tool/self-test/validation.yaml
   - docs/reqstream/ots/markdig.yaml
   - docs/reqstream/ots/yaml-dot-net.yaml
-  - docs/reqstream/ots/liberation-fonts.yaml
   - docs/reqstream/ots/help-cards.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/shared/pdf-kit.yaml
+  - docs/reqstream/shared/fonts.yaml
   - docs/reqstream/shared/file-scope.yaml
   - docs/reqstream/shared/canvas-net.yaml
   - docs/reqstream/ots/tools/xunit.yaml

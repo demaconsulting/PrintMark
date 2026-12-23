@@ -99,13 +99,16 @@ public class FontLibraryTests
     }
 
     /// <summary>
-    ///     Proves that the library names exactly the three bundled families.
+    ///     Proves that the library names the families of the standard fallback chain (the Liberation families first), so
+    ///     that a theme can name any of them.
     /// </summary>
     [Fact]
-    public void FontLibrary_BundledFamilies_ListsTheThreeFamilies()
+    public void FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain()
     {
-        // Act / Assert
-        Assert.Equal(Families, FontLibrary.BundledFamilies);
+        // Act / Assert: Liberation first, then the Noto families in the order of the chain
+        Assert.Equal(
+            [.. Families, "Noto Sans", "Noto Sans Math", "Noto Sans Symbols", "Noto Sans Symbols 2", "Noto Emoji"],
+            FontLibrary.BundledFamilies);
     }
 
     /// <summary>
@@ -192,85 +195,94 @@ public class FontLibraryTests
     ///     Proves that text the face can show completely is returned unchanged, as the same string.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_ShowableText_ReturnsSameString()
+    public void FontLibrary_MakeShowable_ShowableText_ReturnsSameString()
     {
         // Arrange
         var face = new FontLibrary().Resolve("Liberation Sans", false, false);
-        var replaced = new List<int>();
+        var missing = new List<int>();
         const string text = "Caf\u00E9 \u2014 \u201C" + "quoted" + "\u201D \u2022";
 
         // Act
-        var result = FontLibrary.Substitute(face, text, replaced);
+        var result = face.MakeShowable(text, missing);
 
         // Assert
         Assert.Same(text, result);
-        Assert.Empty(replaced);
+        Assert.Empty(missing);
     }
 
     /// <summary>
-    ///     Proves that every character the face cannot show (including a character outside the basic plane, which is
-    ///     one character, not two) is replaced by one question mark and reported, while the rest of the text stays.
+    ///     Proves that every character that no face of the chain can show (including a character outside the basic plane,
+    ///     which is one character, not two) is replaced by one question mark and reported, while the rest of the text
+    ///     stays, and that a symbol that another face of the chain has stays and is not reported.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported()
+    public void FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported()
     {
-        // Arrange
+        // Arrange: U+E000 and U+F0000 are private-use characters that no bundled font has; the snowman and the emoji are
+        // in the Noto fonts
         var face = new FontLibrary().Resolve("Liberation Sans", false, false);
-        var replaced = new List<int>();
+        var missing = new List<int>();
 
         // Act
-        var result = FontLibrary.Substitute(face, "ok \u2603 and \U0001F600!", replaced);
+        var result = face.MakeShowable("ok \uE000 and \U000F0000! \u2603 \U0001F600", missing);
 
-        // Assert: one question mark per replaced character, in order
-        Assert.Equal("ok ? and ?!", result);
-        Assert.Equal([0x2603, 0x1F600], replaced);
+        // Assert: one question mark per replaced character, in order; the covered symbols stay
+        Assert.Equal("ok ? and ?! \u2603 \U0001F600", result);
+        Assert.Equal([0xE000, 0xF0000], missing);
     }
 
     /// <summary>
-    ///     Proves that the common status symbols (check marks, crosses, warning sign) are replaced by substitutes that the
-    ///     bundled faces have, are collected as substituted (not as replaced), and that the invisible emoji selector
-    ///     that follows them is dropped without a report.
+    ///     Proves that the common status symbols (check marks, crosses, warning sign) are no longer replaced: another
+    ///     face of the chain has each of them, so they stay in the text and nothing is reported, while the invisible
+    ///     emoji selector that no face of the symbol maps is dropped without a report.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes()
+    public void FontLibrary_MakeShowable_StatusSymbols_AreCoveredByTheChain()
     {
         // Arrange
-        foreach (var family in FontLibrary.BundledFamilies)
+        foreach (var family in Families)
         {
             var face = new FontLibrary().Resolve(family, false, false);
-            var replaced = new List<int>();
-            var substituted = new List<(int CodePoint, string Replacement)>();
+            var missing = new List<int>();
 
             // Act: a check mark, a heavy check mark, a ballot box, a cross, a cross mark, and a warning sign with a selector
-            var result = FontLibrary.Substitute(face, "\u2713\u2714\u2705 \u2717\u274C \u26A0\uFE0F", replaced, substituted);
+            var result = face.MakeShowable("\u2713\u2714\u2705 \u2717\u274C \u26A0\uFE0F", missing);
 
-            // Assert: substitutes in place, nothing replaced by a question mark, the selector dropped and not reported
-            Assert.Equal("\u221A\u221A\u221A \u00D7\u00D7 !", result);
-            Assert.Empty(replaced);
-            Assert.Equal([0x2713, 0x2714, 0x2705, 0x2717, 0x274C, 0x26A0], substituted.Select(entry => entry.CodePoint));
-            Assert.Equal(["\u221A", "\u221A", "\u221A", "\u00D7", "\u00D7", "!"], substituted.Select(entry => entry.Replacement));
+            // Assert: the symbols are kept, nothing is missing, and the selector is dropped if no face maps it
+            Assert.Empty(missing);
+            Assert.StartsWith("\u2713\u2714\u2705 \u2717\u274C \u26A0", result, StringComparison.Ordinal);
+            Assert.All(face.Runs(result), run => Assert.All(run.Text.EnumerateRunes(), rune => Assert.True(run.Face.CanShow(rune.Value), $"U+{rune.Value:X4} in {run.Face.Family}")));
         }
     }
 
     /// <summary>
-    ///     Proves that a symbol whose look-alike the face cannot show falls back to a question mark and is reported as
-    ///     replaced.
+    ///     Proves that a face without the characters the chain has still gets them from the chain: a theme font with
+    ///     printable ASCII only draws a check mark, a cross, and a warning sign with faces of the chain, and nothing is
+    ///     reported.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark()
+    public void FontLibrary_MakeShowable_StatusSymbolsWithAsciiOnlyThemeFont_AreDrawnByTheChain()
     {
-        // Arrange: a symbol with no table entry next to one that has a look-alike
-        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
-        var replaced = new List<int>();
-        var substituted = new List<(int CodePoint, string Replacement)>();
+        // Arrange: the test font has only printable ASCII
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "ascii.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("Ascii", "ascii.otf", null, null, null)], scope, []);
+        var face = new FontLibrary(kerning: false, custom).Resolve("Ascii", false, false);
+        var missing = new List<int>();
 
-        // Act: the snowman has no look-alike in the table
-        var result = FontLibrary.Substitute(face, "\u2603\u2713", replaced, substituted);
+        // Act
+        var result = face.MakeShowable("\u2713 \u274C \u26A0", missing);
+        var runs = face.Runs(result);
 
-        // Assert
-        Assert.Equal("?\u221A", result);
-        Assert.Equal([0x2603], replaced);
-        Assert.Equal([0x2713], substituted.Select(entry => entry.CodePoint));
+        // Assert: nothing is missing, the spaces stay with the theme font, and each symbol has a face of the chain
+        Assert.False(face.CanShow(0x2713));
+        Assert.Equal("\u2713 \u274C \u26A0", result);
+        Assert.Empty(missing);
+        Assert.Equal(["\u2713", " ", "\u274C", " ", "\u26A0"], runs.Select(run => run.Text));
+        Assert.Same(face, runs[1].Face);
+        Assert.Same(face, runs[3].Face);
+        Assert.All(new[] { 0, 2, 4 }, index => Assert.NotSame(face, runs[index].Face));
     }
 
     /// <summary>
@@ -278,14 +290,14 @@ public class FontLibraryTests
     ///     not be collected.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone()
+    public void FontLibrary_MakeShowable_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone()
     {
         // Arrange
         var face = new FontLibrary().Resolve("Liberation Sans", false, false);
 
         // Act
-        var whitespace = FontLibrary.Substitute(face, "a\tb\nc\u2003d", null);
-        var withoutCollection = FontLibrary.Substitute(face, "x\u2603", null);
+        var whitespace = face.MakeShowable("a\tb\nc\u2003d", null);
+        var withoutCollection = face.MakeShowable("x\uE000", null);
 
         // Assert: tabs, line feeds, and wide spaces survive; replacement works without a collection
         Assert.Equal("a\tb\nc\u2003d", whitespace);
@@ -293,17 +305,17 @@ public class FontLibraryTests
     }
 
     /// <summary>
-    ///     Proves that null arguments of the substitution are rejected.
+    ///     Proves that a null text is rejected.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_NullArguments_ThrowArgumentNullException()
+    public void FontLibrary_MakeShowable_NullText_ThrowsArgumentNullException()
     {
         // Arrange
         var face = new FontLibrary().Resolve("Liberation Sans", false, false);
 
         // Act / Assert
-        Assert.Throws<ArgumentNullException>(() => FontLibrary.Substitute(null!, "text"));
-        Assert.Throws<ArgumentNullException>(() => FontLibrary.Substitute(face, null!));
+        Assert.Throws<ArgumentNullException>(() => face.MakeShowable(null!));
+        Assert.Throws<ArgumentNullException>(() => face.Runs(null!));
     }
 
     /// <summary>
@@ -473,14 +485,7 @@ public class FontLibraryTests
     ///     Reads the bytes of the bundled sans-serif regular font, the source of the modified font files of the tests.
     /// </summary>
     /// <returns>The bytes of a valid TrueType font.</returns>
-    private static byte[] LiberationSansBytes()
-    {
-        using var stream = typeof(FontLibrary).Assembly.GetManifestResourceStream("DemaConsulting.PrintMark.Fonts.LiberationSans-Regular.ttf")
-            ?? throw new InvalidOperationException("The bundled font is missing.");
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return buffer.ToArray();
-    }
+    private static byte[] LiberationSansBytes() => DemaConsulting.Fonts.Liberation.LiberationFonts.SansRegular.ReadAllBytes();
 
     /// <summary>
     ///     Finds the offset of a table of a font file.
@@ -679,72 +684,65 @@ public class FontLibraryTests
         Assert.False(families is string[], "the backing array must not be exposed");
         Assert.True(asList.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => asList[0] = "Comic Sans");
-        Assert.Equal(Families, FontLibrary.BundledFamilies);
+        Assert.Equal(Families, FontLibrary.BundledFamilies.Take(Families.Length));
         Assert.Equal("Liberation Sans", FontLibrary.Default.Resolve("Liberation Sans", false, false).Family);
     }
 
     /// <summary>
-    ///     Proves that a look-alike that the face lacks is not used: with a face that has neither the square root sign
-    ///     nor the multiplication sign, a check mark and a cross each become a question mark and are reported as replaced
-    ///     with their own code point, and none is reported as substituted.
+    ///     Proves that a face that a theme font lacks symbols for gets them from the chain (no look-alike substitution is
+    ///     left): see <see cref="FontLibrary_MakeShowable_StatusSymbolsWithAsciiOnlyThemeFont_AreDrawnByTheChain"/>.
+    ///     This test proves the converse for the bundled sans face: its own glyphs are used when it has them.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported()
+    public void FontLibrary_Runs_CharactersOfThePrimaryFace_AreOneStretchOfThatFace()
     {
-        // Arrange: the test font has only printable ASCII, so it lacks U+221A and U+00D7
-        using var scratch = ScratchDirectory.Create("printmark_test_");
-        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "ascii.otf"));
-        using var scope = Scope.Trusted(scratch.Path);
-        var custom = CustomFonts.Load([new FontSpec("Ascii", "ascii.otf", null, null, null)], scope, []);
-        var face = new FontLibrary(kerning: false, custom).Resolve("Ascii", false, false);
-        var replaced = new List<int>();
-        var substituted = new List<(int CodePoint, string Replacement)>();
+        // Arrange
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
 
         // Act
-        var result = FontLibrary.Substitute(face, "\u2713 \u274C \u26A0", replaced, substituted);
+        var runs = face.Runs("Caf\u00E9 \u2014 \u20AC 1.5");
 
-        // Assert: the face lacks the stand-ins for the check and the cross, but has '!' for the warning sign
-        Assert.False(face.CanShow(0x221A));
-        Assert.False(face.CanShow(0x00D7));
-        Assert.Equal("? ? !", result);
-        Assert.Equal([0x2713, 0x274C], replaced);
-        Assert.Equal([0x26A0], substituted.Select(entry => entry.CodePoint));
+        // Assert
+        var run = Assert.Single(runs);
+        Assert.Same(face, run.Face);
+        Assert.Equal("Caf\u00E9 \u2014 \u20AC 1.5", run.Text);
+        Assert.Empty(face.Runs(string.Empty));
     }
 
     /// <summary>
-    ///     Proves the rule for invisible format characters: characters that only control breaking (zero-width space, word
-    ///     joiner, zero-width no-break space) are dropped without a report when the face lacks them, the selector or joiner
-    ///     of a replaced symbol goes with that symbol without a report of its own, and the same character standing alone
-    ///     is an unsupported character that is replaced and reported.
+    ///     Proves the rule for invisible format characters: characters that only control breaking (word joiner, zero-width
+    ///     no-break space) are dropped without a report when no face maps them, the selector or joiner of a replaced
+    ///     character goes with that character without a report of its own, and a selector that stands alone is
+    ///     invisible, so it is dropped without a report too (an invisible character is never a missing glyph).
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol()
+    public void FontLibrary_MakeShowable_InvisibleFormatCharacters_AreDroppedWithoutAReport()
     {
         // Arrange: the bundled sans face has no glyph for U+2060, U+FEFF, U+FE0E, and U+FE0F
         var face = new FontLibrary().Resolve("Liberation Sans", false, false);
-        var replaced = new List<int>();
-        var substituted = new List<(int CodePoint, string Replacement)>();
+        var missing = new List<int>();
 
         // Act
-        var breakOnly = FontLibrary.Substitute(face, "a\u2060b\uFEFFc", replaced, substituted);
-        var withSymbol = FontLibrary.Substitute(face, "\u2603\uFE0F \u2713\uFE0F", replaced, substituted);
-        var standalone = FontLibrary.Substitute(face, "x\uFE0Fy", replaced, substituted);
+        var breakOnly = face.MakeShowable("a\u2060b\uFEFFc", missing);
+        var withSymbol = face.MakeShowable("\uE000\uFE0F \u2713\uFE0F", missing);
+        var standalone = face.MakeShowable("x\uFE0Fy", missing);
 
         // Assert
+        Assert.False(face.CanShow(0x2060));
+        Assert.False(face.CanShow(0xFE0F));
         Assert.Equal("abc", breakOnly);
-        Assert.Equal("? \u221A", withSymbol);
-        Assert.Equal("x?y", standalone);
-        Assert.Equal([0x2603, 0xFE0F], replaced);
-        Assert.Equal([0x2713], substituted.Select(entry => entry.CodePoint));
+        Assert.Equal("? \u2713", withSymbol);
+        Assert.Equal("xy", standalone);
+        Assert.Equal([0xE000], missing);
     }
 
     /// <summary>
-    ///     Proves that the selector or joiner of a replaced symbol goes with that symbol also when the face has a glyph of
-    ///     its own for it (as a custom font may), and that the same characters after a character that was shown, or alone,
-    ///     are still judged by the glyphs of the face.
+    ///     Proves that the selector or joiner of a replaced character goes with that character also when the face has a
+    ///     glyph of its own for it (as a custom font may), and that the same characters after a character that was shown,
+    ///     or alone, are still judged by the glyphs of the face.
     /// </summary>
     [Fact]
-    public void FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph()
+    public void FontLibrary_MakeShowable_SelectorsAfterReplacedCharacter_AreDroppedEvenWhenTheFaceHasAGlyph()
     {
         // Arrange: a custom family whose font has glyphs for the zero-width joiner and non-joiner (the font of the bundled
         // sans face, loaded as a custom font), so that the face can show both
@@ -753,20 +751,175 @@ public class FontLibraryTests
         using var scope = Scope.Trusted(scratch.Path);
         var custom = CustomFonts.Load([new FontSpec("Joiners", "joiners.ttf", null, null, null)], scope, []);
         var face = new FontLibrary(kerning: false, custom).Resolve("Joiners", false, false);
-        var replaced = new List<int>();
+        var missing = new List<int>();
 
         // Act
-        var afterReplaced = FontLibrary.Substitute(face, "\u2603\u200D\u2603\u200C x", replaced);
-        var afterShown = FontLibrary.Substitute(face, "a\u200Db\u200C", replaced);
-        var standalone = FontLibrary.Substitute(face, "\u200D", replaced);
+        var afterReplaced = face.MakeShowable("\uE000\u200D\uE000\u200C x", missing);
+        var afterShown = face.MakeShowable("a\u200Db\u200C", missing);
+        var standalone = face.MakeShowable("\u200D", missing);
 
-        // Assert: the face can show both characters, the ones behind a replaced symbol are dropped without a report, and
+        // Assert: the face can show both characters, the ones behind a replaced character are dropped without a report, and
         // the ones behind a shown character or standing alone are kept because the face has a glyph for them
         Assert.True(face.CanShow(0x200D));
         Assert.True(face.CanShow(0x200C));
         Assert.Equal("?? x", afterReplaced);
         Assert.Equal("a\u200Db\u200C", afterShown);
         Assert.Equal("\u200D", standalone);
-        Assert.Equal([0x2603, 0x2603], replaced);
+        Assert.Equal([0xE000, 0xE000], missing);
+    }
+
+    /// <summary>
+    ///     Proves that text in a theme font that has no space glyph keeps the advance of its spaces: the space is drawn
+    ///     with the first face of the fallback chain that has it, so the stretches measure, break, and draw the text with
+    ///     its spaces, and no space is dropped.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Runs_ThemeFontWithoutSpace_DrawsTheSpaceWithAChainFace()
+    {
+        // Arrange: a theme font with the printable ASCII letters but no space and no no-break space
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestNoSpace-Regular.otf"), Path.Join(scratch.Path, "nospace.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var custom = CustomFonts.Load([new FontSpec("NoSpace", "nospace.otf", null, null, null)], scope, []);
+        var face = new FontLibrary(kerning: false, custom).Resolve("NoSpace", false, false);
+        var style = new RunStyle(face, 11, new Rgb(0, 0, 0), false, false, null, null);
+
+        // Act
+        var runs = face.Runs("ab cd");
+        var shown = face.MakeShowable("ab cd\u00A0ef", null);
+        var lines = LineBreaker.Break([new TextItem("ab cd ef gh", style)], face.Measure("ab cd", 11) + 0.5, false);
+
+        // Assert: the font lacks the space, and the stretches keep it: letters in the theme font, the space in a chain face
+        Assert.False(face.CanShow(' '));
+        Assert.Equal(["ab", " ", "cd"], runs.Select(run => run.Text));
+        Assert.Same(face, runs[0].Face);
+        Assert.NotSame(face, runs[1].Face);
+        Assert.True(runs[1].Face.CanShow(' '));
+        Assert.Same(face, runs[2].Face);
+        Assert.Equal(face.Measure("ab", 11) + runs[1].Face.Measure(" ", 11) + face.Measure("cd", 11), face.Measure("ab cd", 11), 6);
+        Assert.True(face.Measure("ab cd", 11) > face.Measure("abcd", 11));
+
+        // Assert: nothing is replaced, a no-break space is drawn with the chain face too, and the breaker measures the spaces
+        Assert.Equal("ab cd\u00A0ef", shown);
+        Assert.Equal(["ab cd", "ef gh"], lines.Select(line => line.Text));
+        Assert.Equal(face.Measure("ab cd", 11), lines[0].Width, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a combining mark that no face has and that has no character to belong to (at the start of a text,
+    ///     or after white space) is a missing glyph like any other: it becomes a question mark and is reported, while a
+    ///     mark that follows a shown character is dropped with a report, and a mark that follows a replaced character goes
+    ///     with it without a second question mark.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_MakeShowable_StandaloneUncoveredCombiningMark_BecomesQuestionMarkAndIsReported()
+    {
+        // Arrange: U+1AB0 (combining doubled circumflex accent above) is in no bundled font
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var missing = new List<int>();
+
+        // Act
+        var atStart = face.MakeShowable("\u1AB0 start", missing);
+        var afterSpace = face.MakeShowable("a \u1AB0 b", missing);
+        var afterBase = face.MakeShowable("e\u1AB0x", missing);
+        var afterReplaced = face.MakeShowable("\uE000\u1AB0", missing);
+
+        // Assert
+        Assert.Equal("? start", atStart);
+        Assert.Equal("a ? b", afterSpace);
+        Assert.Equal("ex", afterBase);
+        Assert.Equal("?", afterReplaced);
+        Assert.Equal([0x1AB0, 0x1AB0, 0x1AB0, 0xE000], missing);
+    }
+
+    /// <summary>
+    ///     Proves that a custom theme font given as an additional face wins over the bundled family of the same name, that
+    ///     the style slots of the theme (not the file) decide which face is bold or italic, and that the standard
+    ///     fallback chain fills the gaps of the theme font: the symbols the font lacks are drawn by faces of the chain
+    ///     and the Latin text by the theme font.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Resolve_ThemeFontViaAdditionalFaces_WinsAndChainFillsItsGaps()
+    {
+        // Arrange: the ASCII-only test font is the regular and the bold face of the theme family "Liberation Sans" (the
+        // name of a bundled family) and a family "Brand"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(scratch.Path, "theme.otf"));
+        using var scope = Scope.Trusted(scratch.Path);
+        var diagnostics = new List<Diagnostic>();
+        var custom = CustomFonts.Load(
+            [new FontSpec("Liberation Sans", "theme.otf", "theme.otf", null, null), new FontSpec("Brand", "theme.otf", null, null, null)],
+            scope,
+            diagnostics);
+        var library = new FontLibrary(kerning: false, custom);
+        var bundled = new FontLibrary().Resolve("Liberation Sans", false, false);
+
+        // Act
+        var regular = library.Resolve("Liberation Sans", false, false);
+        var bold = library.Resolve("Liberation Sans", true, false);
+        var brand = library.Resolve("Brand", false, false);
+        var runs = regular.Runs("Status \u2713 \u00E9 \u26A0 done");
+
+        // Assert: the theme face wins over the bundled family, and its slots decide the style
+        Assert.Empty(diagnostics);
+        Assert.Equal(3, custom.Faces.Count);
+        Assert.NotSame(bundled, regular);
+        Assert.NotSame(bundled.Font, regular.Font);
+        Assert.NotSame(regular.Font, bold.Font);
+        Assert.Equal(("Liberation Sans", false, false), (regular.Source!.Family, regular.Source.IsBold, regular.Source.IsItalic));
+        Assert.Equal(("Liberation Sans", true, false), (bold.Source!.Family, bold.Source.IsBold, bold.Source.IsItalic));
+        Assert.Equal("Brand", brand.Family);
+
+        // Assert: the chain is never a target of a theme family, but fills the gaps of the theme font: the theme font draws
+        // the ASCII text, the chain draws the check mark, the accented letter (the test font is ASCII only), and the warning sign
+        Assert.Equal("Status \u2713 \u00E9 \u26A0 done", string.Concat(runs.Select(run => run.Text)));
+        Assert.Same(regular, runs[0].Face);
+        Assert.Equal("Status ", runs[0].Text);
+        Assert.NotSame(regular, runs[1].Face);
+        Assert.Same(regular, runs[^1].Face);
+        Assert.All(runs, run => Assert.All(run.Text.EnumerateRunes(), rune => Assert.True(run.Face.CanShow(rune.Value))));
+        Assert.Empty(regular.FindMissing("Status \u2713 \u00E9 \u26A0 done"));
+        Assert.Equal([0xE000], regular.FindMissing("a \uE000"));
+    }
+
+    /// <summary>
+    ///     Proves that text with symbols that another face draws is measured, broken into lines, and justified
+    ///     consistently: the width of a text is the sum of the widths of its stretches, the line breaker treats a word
+    ///     with a symbol in it as one word of one style (it never breaks inside it), every line fits, no words are lost,
+    ///     and the extra space of justification is spread over the spaces so that the lines fill the width exactly.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_Runs_MixedFaces_MeasureAndLineBreakAgree()
+    {
+        // Arrange: a paragraph with symbols from three fallback faces, some glued to words (no space around them)
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var style = new RunStyle(face, 11, new Rgb(0, 0, 0), false, false, null, null);
+        const string text = "Passed \u2713 and failed\u274C twice, careful \u26A0 with the arrow\u2192next and the party \U0001F389 words go on and on until the line must wrap here";
+
+        // Act
+        var runs = face.Runs(text);
+        var measured = face.Measure(text, 11);
+        var lines = LineBreaker.Break([new TextItem(text, style)], 150, false);
+        var justified = LineBreaker.Break([new TextItem(text, style)], 150, true);
+
+        // Assert: the stretches hold every character once, and the width is the sum of the widths of the stretches
+        Assert.Equal(text, string.Concat(runs.Select(run => run.Text)));
+        Assert.Contains(runs, run => !ReferenceEquals(run.Face, face));
+        Assert.Equal(runs.Sum(run => run.Face.Measure(run.Text, 11)), measured, 6);
+        Assert.True(measured > face.Measure("Passed  and failed twice", 11));
+
+        // Assert: the lines fit, hold all the words in order, and a word with a symbol glued to it is never split
+        Assert.True(lines.Count > 2);
+        Assert.All(lines, line => Assert.True(line.Width <= 150.001, line.Text));
+        Assert.All(lines, line => Assert.Equal(line.Width, line.Segments.Sum(segment => segment.Width), 6));
+        Assert.All(lines, line => Assert.Equal(line.Width, face.Measure(line.Text, 11), 6));
+        Assert.Equal(text.Split(' '), string.Join(' ', lines.Select(line => line.Text)).Split(' '));
+        Assert.Contains(lines, line => line.Text.Contains("failed\u274C", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.Contains("arrow\u2192next", StringComparison.Ordinal));
+
+        // Assert: justification widens only the spaces (which stay in the text face), and fills every full line
+        Assert.All(justified.Take(justified.Count - 1), line => Assert.Equal(150, line.JustifiedWidth, 3));
+        Assert.Equal(lines.Select(line => line.Text), justified.Select(line => line.Text));
+        Assert.All(justified.Where(line => line.ExtraSpace > 0), line => Assert.True(line.SpaceCount > 0));
     }
 }

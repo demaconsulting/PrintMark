@@ -688,26 +688,27 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
-    ///     Proves that characters the bundled fonts cannot show are replaced by a question mark in the text and
-    ///     reported once per distinct character.
+    ///     Proves that characters that none of the bundled fonts has are replaced by a question mark in the text and
+    ///     reported once per distinct character, while symbols that a fallback face has stay.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce()
     {
-        // Act: a character with no look-alike (twice), a status symbol, and a zero-width space that only controls breaking
-        var layout = Paginate(Doc(Para("check \u2603 and \u2603 \u2713"), Code("done \u2603"), Para("\U0001F600 break" + "\u200B" + "here")));
+        // Act: a private-use character (twice, plus one in code), a status symbol that the chain draws, and a zero-width space that only controls breaking
+        var layout = Paginate(Doc(Para("check \uE000 and \uE000 \u2713"), Code("done \uE000"), Para("\U000F0000 break" + "\u200B" + "here")));
 
         // Assert: replaced in place, each distinct character reported once as a warning, the break character (consumed by the line breaker) not reported
-        Assert.Equal(["check ? and ? \u221A", "done ?", "? break" + "here"], ContentLines(layout).ToArray());
-        Assert.Equal(3, layout.Diagnostics.Count);
+        Assert.Equal(["check ? and ? \u2713", "done ?", "? break" + "here"], ContentLines(layout).ToArray());
+        Assert.Equal(2, layout.Diagnostics.Count);
         Assert.All(layout.Diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
-        Assert.Equal(["PM0035", "PM0008", "PM0008"], layout.Diagnostics.Select(diagnostic => diagnostic.Code).ToArray());
+        Assert.Equal(["PM0035", "PM0035"], layout.Diagnostics.Select(diagnostic => diagnostic.Code).ToArray());
         Assert.DoesNotContain(layout.Diagnostics, diagnostic => diagnostic.Message.Contains("U+200B", StringComparison.Ordinal));
     }
 
     /// <summary>
-    ///     Proves that characters that the fonts cannot show are reported in the running header and footer and in the text
-    ///     layers of the page templates, which are filled from fields, in the same way as in the text of the document.
+    ///     Proves that characters that no font has are reported in the running header and footer and in the text
+    ///     layers of the page templates, which are filled from fields, in the same way as in the text of the document,
+    ///     and that the symbols of the fallback chain there are kept.
     /// </summary>
     [Fact]
     public void LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported()
@@ -718,10 +719,10 @@ public partial class LayoutSubsystemTests
               default:
                 size: letter
                 margins: {top: 72, bottom: 72, left: 72, right: 72}
-                header: {all: {center: "Snow \u2603"}}
+                header: {all: {center: "Snow \uE000"}}
                 footer: {all: {center: "Passed \u2713"}}
                 layers:
-                  - {id: note, kind: text, text: "Cloud \u2601", box: {left: 72, width: 200, top: 20, height: 20}}
+                  - {id: note, kind: text, text: "Cloud \uE001", box: {left: 72, width: 200, top: 20, height: 20}}
             """);
 
         // Act
@@ -729,11 +730,11 @@ public partial class LayoutSubsystemTests
 
         // Assert
         var codes = layout.Diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Severity)).ToList();
-        Assert.Equal(2, codes.Count(code => code.Code == DiagnosticCodes.UnencodableCharacter && code.Severity == DiagnosticSeverity.Warning));
-        Assert.Single(layout.Diagnostics, diagnostic => diagnostic.Code == DiagnosticCodes.SymbolSubstituted && diagnostic.Severity == DiagnosticSeverity.Warning);
+        Assert.Equal(2, codes.Count(code => code.Code == DiagnosticCodes.MissingGlyph && code.Severity == DiagnosticSeverity.Warning));
+        Assert.Equal(2, layout.Diagnostics.Count);
         var texts = layout.Pages[0].Items.OfType<PlacedText>().Select(text => text.Text).ToList();
         Assert.Contains("Snow ?", texts);
-        Assert.Contains("Passed \u221A", texts);
+        Assert.Contains("Passed \u2713", texts);
         Assert.Contains("Cloud ?", layout.Pages[0].Items.OfType<PlacedTextBlock>().Select(block => block.Lines[0].Text));
     }
 
@@ -1221,7 +1222,7 @@ public partial class LayoutSubsystemTests
                   - {id: mark, kind: watermark, text: DRAFT, rotate: 45, opacity: 0.2, z: over}
             """);
         var runs = new Dictionary<string, RunSpec> { ["main"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count) };
-        var document = Doc(Head(1, "Intro"), Para("text \u2713 " + Words(500)), Head(2, "More"), Para(Words(300)));
+        var document = Doc(Head(1, "Intro"), Para("text \uE000 " + Words(500)), Head(2, "More"), Para(Words(300)));
         return PaginateParts([new PartInput("a", 0, null, false, document)], theme, new LayoutOptions(runs, PageSide.Recto, true));
     }
 

@@ -457,27 +457,27 @@ public class PageLayerPainterTests
     }
 
     /// <summary>
-    ///     Proves that characters that the fonts cannot show in the text of a layer are reported (and replaced): a
-    ///     question mark for a character without look-alike and a warning for the look-alike of a status symbol.
+    ///     Proves that characters that no font has in the text of a layer are reported (and replaced) as PM0035, and that
+    ///     a status symbol that a fallback face has stays and is not reported.
     /// </summary>
     [Fact]
     public void PageLayerPainter_Paint_UnshowableCharactersInTextLayer_AreReported()
     {
         // Arrange
-        var theme = ThemeWithLayers("      - {id: note, kind: text, text: \"Snow \u2603 done \u2713\", box: {left: 72, width: 300, top: 72, height: 50}}\n");
+        var theme = ThemeWithLayers("      - {id: note, kind: text, text: \"Snow \uE000 done \u2713\", box: {left: 72, width: 300, top: 72, height: 50}}\n");
 
         // Act
         var layout = Lay(theme);
 
         // Assert
         var block = layout.Pages[0].Items.OfType<PlacedTextBlock>().Single();
-        Assert.Equal("Snow ? done \u221A", block.Lines[0].Text);
-        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.UnencodableCharacter && d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("U+2603", StringComparison.Ordinal));
-        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.SymbolSubstituted && d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("U+2713", StringComparison.Ordinal));
+        Assert.Equal("Snow ? done \u2713", block.Lines[0].Text);
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph && d.Severity == DiagnosticSeverity.Warning && d.Message.Contains("U+E000", StringComparison.Ordinal));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Message.Contains("U+2713", StringComparison.Ordinal));
     }
 
     /// <summary>
-    ///     Proves that the same reports are made for characters that the fonts cannot show in the header and footer of a
+    ///     Proves that the same reports are made for characters that no font has in the header and footer of a
     ///     page, which come from fields and can hold any character.
     /// </summary>
     [Fact]
@@ -486,7 +486,7 @@ public class PageLayerPainterTests
         // Arrange
         var theme = ThemeWithLayers(
             string.Empty,
-            "    header:\n      all: {left: \"Snow \u2603\"}\n    footer:\n      all: {right: \"Passed \u274C\"}\n");
+            "    header:\n      all: {left: \"Snow \uE000\"}\n    footer:\n      all: {right: \"Passed \u274C\"}\n");
 
         // Act
         var layout = Lay(theme);
@@ -494,9 +494,9 @@ public class PageLayerPainterTests
         // Assert
         var texts = layout.Pages[0].Items.OfType<PlacedText>().Where(text => text.Role is ItemRole.Header or ItemRole.Footer).Select(text => text.Text).ToList();
         Assert.Contains("Snow ?", texts);
-        Assert.Contains("Passed \u00D7", texts);
-        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.UnencodableCharacter && d.Message.Contains("U+2603", StringComparison.Ordinal));
-        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.SymbolSubstituted && d.Message.Contains("U+274C", StringComparison.Ordinal));
+        Assert.Contains("Passed \u274C", texts);
+        Assert.Contains(layout.Diagnostics, d => d.Code == DiagnosticCodes.MissingGlyph && d.Message.Contains("U+E000", StringComparison.Ordinal));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Message.Contains("U+274C", StringComparison.Ordinal));
     }
 
     /// <summary>

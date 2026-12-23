@@ -3,15 +3,21 @@ package PrintMarkLibrary_FontLibrary {
     private import ScalarValues::*;
 
     attribute def FontFace {
-        doc /* One face of a bundled or custom family: the family name, weight, slant, and whether the pair adjustments of the font (kerning) apply. The embedded font data of the face belongs to PdfKit and is not modeled. */
+        doc /* One face of a bundled or custom family: the family name, weight, slant, and whether the pair adjustments of the font (kerning) apply. The face is a primary face: text in it can hold characters that it lacks, which another face of the fallback chain draws. The embedded font data of the face belongs to PdfKit and the Fonts package and is not modeled. */
         attribute family : String;
         attribute bold : Boolean;
         attribute italic : Boolean;
         attribute kerning : Boolean;
     }
 
+    attribute def FaceRun {
+        doc /* A stretch of a text that is measured and drawn with one face: the primary face where it has the glyphs, or the face of the fallback chain that has the glyph of the characters that the primary face lacks. */
+        attribute face : FontFace;
+        attribute text : String;
+    }
+
     part def FontLibrary {
-        doc /* Loads the bundled Liberation fonts and the custom font files of a theme (TrueType or CFF, read through the file scope), gives the face for a family, weight, and slant (the bundled sans-serif face for a family of the theme whose fonts could not be loaded), measures text with it (word by word with kerning when asked), tells which characters it can show, and replaces the characters it cannot show by a look-alike or a question mark. The supporting FontFace type and the custom font set are part of this unit. */
+        doc /* Finds the faces of the font packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji) and the custom font files of a theme (TrueType or CFF, read through the file scope), gives the face for a family, weight, and slant (a family name or a CSS font-family list, with common names such as Arial mapped to a bundled family and never a font of the machine; the bundled sans-serif face for a family of the theme whose fonts could not be loaded), splits a text into the stretches that use the face that has each glyph (the fallback chain of the font packages, with the white space on the primary face), measures text as the sum of its stretches (word by word with kerning when asked), tells which characters a face can show, and replaces the characters that no face can show by a question mark. The supporting FontFace type, the FaceRun type, and the custom font set are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -23,11 +29,11 @@ package PrintMarkLibrary_FontLibrary {
             requirementFiles = ("docs/reqstream/print-mark-library/layout/font-library.yaml");
         }
 
-        // The font files are the Liberation Fonts and are loaded, measured, and mapped to glyphs through PdfKit; the
-        // family names are the constants of the built-in theme, the custom font files of a theme are read through the
-        // file scope, and the font specifications and the diagnostics for unusable fonts come from the theme and the
-        // compiler
-        dependency FontLibrary to OtsDependencies::LiberationFonts;
+        // The faces, the family resolution, and the glyph fallback come from the Fonts Shared Package, the faces are
+        // loaded, measured, and mapped to glyphs through PdfKit; the family names are the constants of the built-in
+        // theme, the custom font files of a theme are read through the file scope, and the font specifications and the
+        // diagnostics for unusable fonts come from the theme and the compiler
+        dependency FontLibrary to SharedPackages::Fonts;
         dependency FontLibrary to SharedPackages::PdfKit;
         dependency FontLibrary to SharedPackages::FileScope;
         dependency FontLibrary to PrintMarkLibrary_BuiltInTheme::BuiltInTheme;

@@ -70,6 +70,7 @@ sections:
                   - ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing
                   - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
                   - ImageLibrary_TryGetPicture_Mermaid_LabelsAreText
+                  - ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans
                   - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
                   - CanvasNetSvgExport_Export_SameSourceTwice_SameText
 
@@ -99,8 +100,8 @@ sections:
               - id: PrintMark-ImageLibrary-VectorFallback
                 title: >-
                   The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
-                  vector drawing exactly (it uses a feature that a vector drawing cannot show, a character outside the
-                  bundled fonts, or too many drawing operations, the diagram cannot be exported, or the picture is a
+                  vector drawing exactly (it uses a feature that a vector drawing cannot show, a character that no font
+                  face can show, or too many drawing operations, the diagram cannot be exported, or the picture is a
                   MathML equation), and shall never give a partly drawn vector picture and never fail a picture for that
                   reason alone.
                 justification: |

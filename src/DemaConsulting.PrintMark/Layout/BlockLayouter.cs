@@ -215,46 +215,36 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Replaces the characters that a face cannot show by a look-alike symbol or a question mark and reports each
+    ///     Replaces the characters that neither a face nor the fallback chain can show by a question mark and reports each
     ///     distinct character once.
     /// </summary>
     /// <remarks>
     ///     The paginator uses the same method for the header and footer text, so that one character is reported once
-    ///     for the whole document.
+    ///     for the whole document. A symbol that only another face of the fallback chain has (a check mark, an arrow, an
+    ///     emoji) stays in the text and is drawn with that face, so it is not reported.
     /// </remarks>
     /// <param name="face">The face the text is drawn with. Must not be null.</param>
     /// <param name="text">The text. Must not be null.</param>
     /// <param name="source">The source the text came from, or <see langword="null"/> when it applies to the document.</param>
     /// <param name="line">The line the text came from, or <see langword="null"/>.</param>
-    /// <returns>The text with unshowable characters replaced.</returns>
+    /// <returns>The text with the characters that no face has replaced.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="face"/> or <paramref name="text"/> is null.</exception>
     public string MakeShowable(FontFace face, string text, string? source, int? line)
     {
-        var replaced = new List<int>();
-        var substituted = new List<(int CodePoint, string Replacement)>();
-        var result = FontLibrary.Substitute(face, text, replaced, substituted);
+        ArgumentNullException.ThrowIfNull(face);
 
-        // Report each distinct symbol replaced by a look-alike once, at the first place it was found (Warning, like a
-        // question mark: the author asked for a different character)
-        foreach (var (codePoint, replacement) in substituted.DistinctBy(entry => entry.CodePoint).Where(entry => !_reported.Contains(entry.CodePoint)).ToList())
+        var missing = new List<int>();
+        var result = face.MakeShowable(text, missing);
+
+        // Report each distinct character once, at the first place it was found (Warning, like any other change of what the
+        // author wrote; a strict build makes it an error)
+        foreach (var codePoint in missing.Distinct().Where(candidate => !_reported.Contains(candidate)).ToList())
         {
             _reported.Add(codePoint);
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
-                DiagnosticCodes.SymbolSubstituted,
-                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in the bundled fonts and was replaced by '{replacement}'.",
-                source,
-                line));
-        }
-
-        // Report each distinct character once, at the first place it was found
-        foreach (var codePoint in replaced.Distinct().Where(candidate => !_reported.Contains(candidate)).ToList())
-        {
-            _reported.Add(codePoint);
-            _diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Warning,
-                DiagnosticCodes.UnencodableCharacter,
-                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} cannot be shown with the bundled fonts and was replaced by '?'.",
+                DiagnosticCodes.MissingGlyph,
+                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in any of the bundled fonts and was replaced by '?'.",
                 source,
                 line));
         }

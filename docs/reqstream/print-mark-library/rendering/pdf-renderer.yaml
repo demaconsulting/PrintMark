@@ -52,16 +52,21 @@ sections:
 
               - id: PrintMark-PdfRenderer-Fonts
                 title: >-
-                  The PdfRenderer shall draw each run with the embedded font face of the run, so that the file holds a
-                  subset of that face and no font that depends on the reader.
+                  The PdfRenderer shall draw each stretch of a run with the embedded font of the face that has its
+                  glyphs (the face of the run, or the face of the fallback chain for a symbol that the face lacks),
+                  embedding one font for each distinct face and a subset of it, so that the file holds no font that
+                  depends on the reader.
                 justification: |
                   Embedding is what makes the document look the same everywhere and satisfy accessibility rules; drawing
-                  with the face that layout measured keeps measured and drawn widths equal.
+                  with the faces that layout measured keeps measured and drawn widths equal, and one embedded font for
+                  each face keeps the file small.
                 tests:
                   - PdfRenderer_Render_EmptyPageAndEmbeddedFont_AreValid
                   - PdfRenderer_Render_EmbeddedFonts_AreSubsetsWithGlyphsForEveryDrawnCharacter
                   - PdfRenderer_Render_FigureVector_Text_SubsetHoldsExactlyTheGlyphsOfTheDrawing
                   - PdfRenderer_Render_FigureVector_Text_MixedWithOrdinaryText_OneSubsetWithTheUnionOfTheGlyphs
+                  - PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces
+                  - PdfRenderer_Render_FigureVector_Text_EmojiJoinerAndSymbols_OneSubsetPerFaceWithTheDrawnGlyphs
 
               - id: PrintMark-PdfRenderer-Justification
                 title: >-

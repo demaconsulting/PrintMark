@@ -23,16 +23,6 @@ package OtsDependencies {
         }
     }
 
-    part def LiberationFonts {
-        doc /* Runtime OTS: the Liberation Fonts (Sans, Serif, and Mono in four styles), bundled unmodified and embedded in the compiled documents. */
-
-        metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/liberation-fonts.md");
-            verificationFiles = ("docs/verification/ots/liberation-fonts.md");
-            requirementFiles = ("docs/reqstream/ots/liberation-fonts.yaml");
-        }
-    }
-
     part def HelpCards {
         doc /* Runtime OTS: DemaConsulting.HelpCards, which serves the help cards of the library and the help command of the tool from the help cards embedded in their assemblies. */
 

@@ -649,7 +649,8 @@ sections:
               PM0025), and an image of a page layer, such as a logo on a cover, that cannot be used (PM0019), as an
               error when the project is strict, so that the result is not successful, and as a warning otherwise, and
               shall write the line that names the missing image in both cases. Without a project it shall report a
-              warning. The other warnings of the layout stage shall stay warnings in strict mode.
+              warning. The other warnings of the layout stage shall stay warnings in strict mode, except the character
+              that no font face can show (PM0035, see the next requirement).
             justification: |
               A build that publishes controlled documents must not publish a document with a missing figure or logo
               just because the placeholder text looks like content. An author who is still writing wants the document
@@ -659,6 +660,18 @@ sections:
               - PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+
+          - id: PrintMark-Compiler-StrictModeCharacters
+            title: >-
+              The Compiler shall report a character that no font face can show (PM0035) as an error when the project is
+              strict, so that the result is not successful, and as a warning otherwise, and shall replace the character
+              by a question mark in both cases. Without a project it shall report a warning.
+            justification: |
+              A build that publishes controlled documents must not publish a document in which a character of the author
+              was replaced by a question mark and the loss went unnoticed. An author who is still writing wants the
+              document with a warning, and strict mode is a property of a project, as it is for links and images.
+            tests:
+              - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
 
           - id: PrintMark-Compiler-StrictModeLinkText
             title: >-

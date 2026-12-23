@@ -13,6 +13,7 @@ the ReqStream trace matrix records the mapping.
 | Shared Package | Verification Approach |
 | --- | --- |
 | PdfKit | Tests that write and re-read fonts, vector content, pictures, navigation, PDF/A-3, and signatures |
+| Fonts | Direct tests of the faces, fallback, and family resolution, and tests of the units that use them |
 | FileScope | Direct tests of the package in a scratch folder, and tests of the library and the tool that use a scope |
 | CanvasNet | Tests that draw SVG and diagrams (pixels and SVG text), decode rasters, and report broken input |
 

@@ -24,7 +24,7 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     attribute def VectorText :> VectorOperation {
-        doc /* One run of real text: the characters, the bundled font face that shows them, the size, the six numbers of the matrix that places it in the drawing, the color, and the opacity. */
+        doc /* One run of real text: the characters, the font face that shows them (a character that the face lacks is shown by a face of the fallback chain), the size, the six numbers of the matrix that places it in the drawing, the color, and the opacity. */
         attribute text : String;
         attribute face : PrintMarkLibrary_FontLibrary::FontFace;
         attribute size : Real;
@@ -51,7 +51,7 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     part def SvgTranslator {
-        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths and real text in the bundled fonts, exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, and the flat label background filter. It gives no drawing and a reason for anything it cannot draw exactly (gradients, patterns, masks, clip paths, images, style sheets, other filters, characters outside the bundled fonts) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types are part of this unit. */
+        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths and real text in the fonts of the font library (a family list resolved as the text of the document, with the fallback face for a symbol), exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, and the flat label background filter. It gives no drawing and a reason for anything it cannot draw exactly (gradients, patterns, masks, clip paths, images, style sheets, other filters, characters that no font face has) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

@@ -69,9 +69,9 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 - **A3**: Attach the SVG to the PDF file. Rejected: An attachment is not page content, so it is not seen, tagged, or
   part of PDF/UA and PDF/A content.
 - **A4**: Draw the text as outlines instead of text. Rejected: Outlines are not selectable or searchable, can only come
-  from fonts that PrintMark does not bundle (CanvasNet reads installed fonts, which would make the output depend on the
-  machine), and every run would need an alternative text. Real text in the embedded subsets of the bundled fonts is
-  better for accessibility, size, and reproducibility.
+  from fonts that PrintMark does not embed (the outlines would have to come from fonts of the machine, which would make
+  the output depend on the machine), and every run would need an alternative text. Real text in the embedded subsets of
+  the fonts of the font packages is better for accessibility, size, and reproducibility.
 
 ##### Problem B: how to get the SVG text of a diagram
 
@@ -97,20 +97,26 @@ error.
 
 ##### Text strategy
 
-Each `text` or `tspan` run becomes one `VectorText`: real text, never outlines. The face is chosen from the first
-recognized family of the `font-family` chain (sans-serif names, including the names of the sans families that CanvasNet
-writes, give Liberation Sans; serif names give Liberation Serif; monospace names give Liberation Mono; an unknown chain
-gives Liberation Sans, as CanvasNet itself falls back), bold from a weight of 600 or more (a relative weight, `bolder`
-or `lighter`, is worked out from the weight of the parent by the table of CSS, so the unit keeps the weight and not only
-whether it is bold), and italic from the style `italic` or `oblique`. The faces are the ones of the `FontLibrary` of the
-compile, which are embedded as subsets, so PDF/UA and PDF/A are satisfied and the text is extractable through the
-ToUnicode map of PdfKit. A run is positioned by its start point and its text anchor, using the width that the face
-measures without kerning (the same metrics as the Liberation fonts that CanvasNet measures with), and is never kerned or
-spaced. The `dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own pixel
-drawing leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture, at
-the place the author intended). If any run has a character that the face cannot show, the whole picture falls back to
-pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and to Chinese,
-Japanese, or Korean labels, so no alternative text for a run is ever needed.
+Each `text` or `tspan` run becomes one `VectorText`: real text, never outlines. The face is chosen by the font library
+(`FontLibrary.ResolveList`) from the `font-family` list: the face of the first family of the list that the font resolver
+finds (a bundled family, a custom family of the theme, or a common name such as Arial, Segoe UI, Times New Roman, or
+Courier New, or a generic keyword, that stands for a Liberation family; sans-serif names, including the names of the
+sans families that CanvasNet writes, give Liberation Sans, serif names give Liberation Serif, and monospace names give
+Liberation Mono), else Liberation Sans, as CanvasNet itself falls back; PrintMark keeps no alias table of its own. The
+weight is bold from a weight of 600 or more (a relative weight, `bolder` or `lighter`, is worked out from the weight of
+the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold), and italic from the style
+`italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
+PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A character that the
+face lacks (a check mark, an arrow, or a mathematical symbol in a label) is drawn with the face of the fallback chain
+that has it: `VectorText` holds the text and the primary face, the measuring (`FontFace.MeasureUnkerned`) and the
+`VectorPainter` both use the stretches of `FontFace.Runs`, so a symbol in a diagram is text like the rest. A run is
+positioned by its start point and its text anchor, using the width that the face measures without kerning (the same
+metrics as CanvasNet measures with, since both resolve the font family through the Fonts packages), and is never kerned
+or spaced. The `dominant-baseline` of a run is honored with the ascent and descent of the face, which CanvasNet's own
+pixel drawing leaves out (so the text of a vector picture can sit a little lower than in the pixels of the same picture,
+at the place the author intended). If any run has a character that no face of the chain can show, the whole picture
+falls back to pixels and the reason names the first character (`U+XXXX`); this is what happens to a MathML equation and
+to Chinese, Japanese, or Korean labels, so no alternative text for a run is ever needed.
 
 ##### Fallbacks
 
@@ -121,9 +127,9 @@ mode, text decoration, group opacity over several children, opacity that cannot 
 the `viewBox` other than the default, the line joins `miter-clip` and `arcs` of SVG 2 (the drawing has the miter, round,
 and bevel joins, and these two differ from the miter), a declaration of a `style` attribute with an exclamation mark
 other than a trailing `!important`, a font weight outside 1 through 1000, a marker used in a way that cannot be drawn
-exactly, a character outside the bundled faces, a dash list of more than 128 entries, numbers that are out of range (see
-*Error Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and is
-reported by `PM0038`.
+exactly, a character that no font face can show, a dash list of more than 128 entries, numbers that are out of range
+(see *Error Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and
+is reported by `PM0038`.
 
 ##### The cascade that is read
 

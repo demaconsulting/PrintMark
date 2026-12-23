@@ -239,6 +239,46 @@ public class FigureVectorRenderingTests
         Assert.Subset(regular.Value.Drawn.ToHashSet(), figureGlyphs.Union(paragraphGlyphs).ToHashSet());
     }
 
+    /// <summary>
+    ///     Proves that the label of a drawing with an emoji, an emoji sequence joined by a zero-width joiner, a check mark,
+    ///     and a warning sign is text in the PDF file: each symbol is in the text of the Figure, each face that draws one is
+    ///     embedded once with exactly the glyphs that are drawn with it, no joiner is drawn as an empty box, and the file
+    ///     is accessible.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_Text_EmojiJoinerAndSymbols_OneSubsetPerFaceWithTheDrawnGlyphs()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("label.svg", SvgWithLabel("Go \U0001F389 \U0001F468\u200D\U0001F469 \u2713 \u26A0"));
+
+        // Act
+        using var pdf = workspace.Pdf("![Label](label.svg)\n");
+        var fonts = EmbeddedFontReadback.ByFont(pdf);
+        var figureText = TextOf(pdf.Letters(0).Where(letter => TagOf(letter) == "Figure"));
+
+        // Assert: the symbols are text, the joiner is not drawn, and the faces are the fallback faces of the symbols
+        Assert.Contains("\U0001F389", figureText, StringComparison.Ordinal);
+        Assert.Contains("\u2713", figureText, StringComparison.Ordinal);
+        Assert.Contains("\u26A0", figureText, StringComparison.Ordinal);
+        Assert.Contains("Go", figureText, StringComparison.Ordinal);
+        Assert.Contains(fonts.Keys, name => name.Contains("NotoEmoji", StringComparison.Ordinal));
+        Assert.Contains(fonts.Keys, name => name.Contains("NotoSansSymbols2", StringComparison.Ordinal));
+        Assert.Contains(fonts.Keys, name => name.Contains("LiberationSans", StringComparison.Ordinal));
+
+        // Assert: one program per face, each with exactly the glyphs drawn with it
+        Assert.Equal(fonts.Count, Regex.Matches(pdf.Raw, "/FontFile2", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.All(fonts.Values, font => Assert.NotEmpty(font.Drawn));
+
+        // Every glyph in a subset is drawn. The emoji face maps the zero-width joiner to an empty glyph (no outline, so it is
+        // not in the set of glyphs with an outline), which is the only glyph drawn without being in that set: nothing is
+        // drawn as an empty box
+        Assert.All(fonts.Values, font => Assert.Subset(font.Drawn.ToHashSet(), font.Embedded.ToHashSet()));
+        Assert.All(fonts.Where(font => !font.Key.Contains("NotoEmoji", StringComparison.Ordinal)), font => Assert.Equal(font.Value.Drawn.Order(), font.Value.Embedded.Order()));
+        Assert.True(fonts.Where(font => font.Key.Contains("NotoEmoji", StringComparison.Ordinal)).All(font => font.Value.Drawn.Count - font.Value.Embedded.Count <= 1));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
     private static string TagOf(PdfLetter letter) => letter.MarkedContent?.Tag?.Value ?? string.Empty;
 
     private static string TextOf(IEnumerable<PdfLetter> glyphs) => PdfReadback.Fold(string.Concat(glyphs.Select(letter => letter.Text)));

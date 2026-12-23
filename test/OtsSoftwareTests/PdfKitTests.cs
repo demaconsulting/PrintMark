@@ -1,4 +1,5 @@
 using System.Text;
+using DemaConsulting.Fonts.Liberation;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PdfKit.Signing;
 
@@ -6,7 +7,7 @@ namespace OtsSoftwareTests;
 
 /// <summary>
 ///     Integration tests that prove the features of the PdfKit Shared Package that PrintMark relies on and that are not
-///     covered by the tests of the bundled fonts: the issue set of the accessibility checker, the refusal to save a
+///     covered by the tests of the fonts: the issue set of the accessibility checker, the refusal to save a
 ///     document with open structure elements, the stream compression, and reproducible output. The tests use PdfKit
 ///     directly (not through the PrintMark library) and read the saved files back with PdfKit.
 /// </summary>
@@ -42,23 +43,9 @@ public class PdfKitTests
         PdfStandardStructureType? SecondHeading = null);
 
     /// <summary>
-    ///     The Sans font that the tests draw with; the file is the one the library ships.
+    ///     The Sans font that the tests draw with; the file is the Liberation Sans of the Fonts Shared Package.
     /// </summary>
-    private static readonly PdfEmbeddedFont Sans = PdfEmbeddedFont.Load(ReadFont("LiberationSans-Regular"));
-
-    /// <summary>
-    ///     Reads the bytes of one embedded font file.
-    /// </summary>
-    /// <param name="name">The file name without extension.</param>
-    /// <returns>The font file bytes.</returns>
-    private static byte[] ReadFont(string name)
-    {
-        using var stream = typeof(PdfKitTests).Assembly.GetManifestResourceStream($"Fonts.{name}.ttf")
-            ?? throw new InvalidOperationException($"The embedded font '{name}' is missing.");
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return buffer.ToArray();
-    }
+    private static readonly PdfEmbeddedFont Sans = PdfEmbeddedFont.Load(LiberationFonts.SansRegular.ReadAllBytes());
 
     /// <summary>
     ///     Builds a one-page tagged document with a heading and a paragraph that holds a link, as described by a spec.

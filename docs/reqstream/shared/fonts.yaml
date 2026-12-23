@@ -1,0 +1,174 @@
+---
+# Fonts Shared Package Requirements
+#
+# Requirements for the DemaConsulting.Fonts package (family resolution and glyph fallback) and its five data packages
+# (DemaConsulting.Fonts.Liberation, .NotoSans, .NotoMath, .NotoSymbols, and .NotoEmoji), which carry the font files with
+# their license texts and provenance. PrintMark bundles no font file of its own; it draws with the faces of these
+# packages. Fonts is produced by another repository of the same program, so these requirements name only the advertised
+# features that PrintMark relies on, never the internal design of the packages. Each one is a child of the
+# PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that use the real
+# packages: directly by the tests in test/OtsSoftwareTests (FontsTests.cs), and additionally by the tests of the
+# FontLibrary unit and of the system, which measure, break, draw, and embed text with the faces.
+
+sections:
+  - title: Shared Package Requirements
+    sections:
+      - title: Fonts Requirements
+        requirements:
+          - id: PrintMark-Shared-Fonts-DataPackages
+            title: >-
+              The Fonts data packages shall provide the faces that PrintMark draws with, each as a face of a collection:
+              Liberation Sans, Serif, and Mono in regular, bold, italic, and bold italic (twelve faces), Noto Sans, Noto
+              Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji (monochrome).
+            justification: |
+              Layout selects a face by family, weight, and slant, and falls back to the faces of the other packages for
+              the characters that the primary face lacks; a missing face would silently draw with the wrong one or leave
+              the characters out. PrintMark bundles no font file, so the packages are the only source.
+            tags: [shared]
+            tests:
+              - Fonts_DataPackages_EachCollection_ExposesItsFaces
+
+          - id: PrintMark-Shared-Fonts-LicenseProvenance
+            title: >-
+              Each Fonts data package shall carry the text of the license of its fonts (the SIL Open Font License 1.1:
+              the variant with a Reserved Font Name, OFL-1.1-RFN, for the Liberation fonts and the variant without one,
+              OFL-1.1-no-RFN, for the Noto fonts) and a provenance document with the fonts, and every face shall report
+              that its license permits embedding.
+            justification: |
+              The SIL Open Font License allows embedding and redistributing the fonts, and subsets of them in a PDF
+              file, provided that the license text and the copyright notice accompany the fonts. The packages carry the
+              text, the library package depends on them, and the tool package ships their license files, so the
+              condition is met without PrintMark holding a copy. The provenance names the source and the checksum of
+              every font file for the controlled use of the fonts.
+            tags: [shared]
+            tests:
+              - Fonts_DataPackages_EachCollection_CarriesLicenseTextProvenanceAndEmbeddableFaces
+
+          - id: PrintMark-Shared-Fonts-FaceStyles
+            title: >-
+              Each Liberation face shall report the weight and slant of its style (bold for the bold and bold italic
+              faces, regular for the others) and whether it is fixed-pitch, which only the Mono faces are.
+            justification: |
+              Layout and PDF readers choose faces by the reported weight and slant, and code is set in the fixed-pitch
+              family so that its columns line up; a mislabeled face would draw bold text in a regular face, or space
+              ordinary text like code.
+            tags: [shared]
+            tests:
+              - Fonts_Liberation_EachFace_ReportsWeightSlantAndPitchOfItsStyle
+
+          - id: PrintMark-Shared-Fonts-LiberationCoverage
+            title: >-
+              Every Liberation face shall cover each printable ASCII character (U+0020 to U+007E), each Latin-1
+              character (U+00A0 to U+00FF), the typographic quotes and dashes (U+2018, U+2019, U+201C, U+201D, U+2013,
+              U+2014), the ellipsis (U+2026), the list bullets (U+2022, U+25E6, U+25AA), the arrow U+2192, the euro sign
+              (U+20AC), each basic Greek letter (U+0391 to U+03A9 and U+03B1 to U+03C9), and each basic Cyrillic letter
+              (U+0410 to U+044F).
+            justification: |
+              Ordinary documents, including the characters that the built-in theme and the typographic conventions of
+              Markdown text produce, and documents in Greek and Cyrillic, must print in the primary face without
+              reaching for a fallback face, so that their widths and look do not depend on the fallback.
+            tags: [shared]
+            tests:
+              - Fonts_Liberation_EachFace_CoversLatinPunctuationGreekAndCyrillic
+
+          - id: PrintMark-Shared-Fonts-Metrics
+            title: >-
+              The Liberation faces shall give widths from which the width of a text is positive and grows in proportion
+              to the font size, bold text shall be wider than regular text of the same proportional family, every Mono
+              face shall give every character the same width, and a measurement shall give the same width again after
+              the face is loaded again.
+            justification: |
+              Layout breaks lines by measured width; size-proportional, style-specific, and repeatable widths are what
+              make the line breaking exact and the pages, and so the output, the same every time, and the columns of
+              code line up only when every character advances by the same width.
+            tags: [shared]
+            tests:
+              - Fonts_Liberation_Metrics_WidthsScaleDifferByStyleAndAreRepeatable
+
+          - id: PrintMark-Shared-Fonts-GlyphFallback
+            title: >-
+              The Fonts package shall split a text into runs that are each covered by one face, giving the primary face
+              where it has the glyphs and the face of the standard fallback chain (Liberation, Noto Sans, Noto Sans
+              Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji) for the characters that it lacks (check
+              marks, crosses, warning signs, arrows, mathematical symbols, and monochrome emoji), and shall mark the run
+              of a character that no face covers as not covered.
+            justification: |
+              Text with symbols must be measured and drawn with the face that has the glyph, and a character that no
+              face has must be found so that it is replaced and reported; this is Fonts functionality that PrintMark
+              does not reimplement.
+            tags: [shared]
+            tests:
+              - Fonts_Fallback_StandardChain_CoversSymbolsAndMarksPrivateUseUncovered
+
+          - id: PrintMark-Shared-Fonts-FallbackWhitespace
+            title: >-
+              The Fonts package shall keep white space in the run of the primary face where the primary face has a glyph
+              for it, and shall give a text that the primary face covers as one run of that face.
+            justification: |
+              The width of a space must not depend on its neighbor, or justification, which widens each space, would
+              change the measured width of a line, and text without symbols must pass through unchanged.
+            tags: [shared]
+            tests:
+              - Fonts_Fallback_Whitespace_StaysOnThePrimaryFace
+
+          - id: PrintMark-Shared-Fonts-FamilyResolution
+            title: >-
+              The Fonts package shall resolve a family name or a list of family names, with a weight and a slant, to a
+              face of the standard chain without consulting the fonts of the machine, mapping the common names (Arial,
+              Segoe UI, Times New Roman, Courier New) and the generic keywords (sans-serif, serif, monospace) to the
+              Liberation families of their design and falling back to the default face for a name that nothing has.
+            justification: |
+              Themes and SVG pictures name families that the author knows from other tools; the output must not depend
+              on the machine that compiles the document, so resolution may not use installed fonts and must never fail.
+            tags: [shared]
+            tests:
+              - Fonts_Resolver_CommonAliasesAndKeywords_ResolveToLiberationFaces
+
+          - id: PrintMark-Shared-Fonts-AdditionalFaces
+            title: >-
+              The Fonts package shall resolve a family of the faces that the caller adds to the face of that family,
+              ahead of a common name and of a bundled family of the same name, shall report that the face is an added
+              face, and shall never use an added face as a fallback face for another face.
+            justification: |
+              A theme supplies its own faces and a face of the theme must win over a bundled family of the same name,
+              while the bundled chain alone decides which face draws a character that the face of the theme lacks.
+            tags: [shared]
+            tests:
+              - Fonts_Resolver_AdditionalFaces_WinOverAliasesAndAreNeverFallback
+
+          - id: PrintMark-Shared-Fonts-FacesFromBytes
+            title: >-
+              The Fonts package shall make a face from the bytes of a font file, under another family name and with
+              another weight and slant, report whether the license of the font permits embedding, and compare and hash
+              faces by their data, family, and style, so that equal faces are one entry of a dictionary.
+            justification: |
+              A theme font file is read through the file scope of the caller and becomes a face of the theme family in
+              the slot that the theme gives it; the library embeds one font for each distinct face, and must refuse to
+              embed a font whose license forbids it.
+            tags: [shared]
+            tests:
+              - Fonts_FaceFromBytes_WithFamilyAndStyle_IsEqualByDataFamilyAndStyleAndReportsEmbedding
+
+          - id: PrintMark-Shared-Fonts-PdfKitInterop
+            title: >-
+              Each face of the Fonts data packages shall load in PdfKit from the stream and the face index that the face
+              gives, as a font that can be embedded and subset, and the coverage that a face reports shall agree with
+              the glyph mapping of the loaded font.
+            justification: |
+              The layout stage decides with the Fonts package which face has a glyph, and the renderer draws with the
+              font that PdfKit loads from the same face; if the two disagreed a character would be drawn as a missing
+              glyph.
+            tags: [shared]
+            tests:
+              - Fonts_Faces_LoadInPdfKitAndCoverageAgreesWithTheGlyphMapping
+
+          - id: PrintMark-Shared-Fonts-Deterministic
+            title: >-
+              The Fonts package shall give the same face for the same request and the same runs for the same text on
+              every call, with any instance of a chain or resolver over the same collections.
+            justification: |
+              Reproducible font selection and fallback are what make the pages, and so the output of the library, the
+              same every time.
+            tags: [shared]
+            tests:
+              - Fonts_SameInputs_GiveSameRunsAndSameResolutions

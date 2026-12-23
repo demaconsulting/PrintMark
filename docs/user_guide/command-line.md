@@ -127,6 +127,7 @@ file and exits with code 1:
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.
+- A character that no font has (`PM0035`), which is replaced by a question mark.
 - The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), the Pandoc `template` key
   (`PM0014`), a file pattern that matches no file (`PM0012`), a `--meta` list index that cannot be applied (`PM0037`),
   and the other loader warnings.
@@ -134,8 +135,8 @@ file and exits with code 1:
 
 A field that has no value (`PM0015`) in the output file name of a project is an error. A field that has no value in a
 page header or footer is reported as a warning instead of a note. The other warnings that are found while the
-pages are laid out stay warnings, because they depend on the content of the pages and not on the input: a character
-that the fonts lack (`PM0008`, `PM0035`), text that does not fit a layer (`PM0022`), raw HTML (`PM0003`, `PM0004`),
+pages are laid out stay warnings, because they depend on the content of the pages and not on the input: text that
+does not fit a layer (`PM0022`), raw HTML (`PM0003`, `PM0004`),
 and the like. Without the flag, the same findings are warnings, the exit code stays 0, and the PDF file is
 written.
 

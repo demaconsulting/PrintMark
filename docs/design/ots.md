@@ -6,18 +6,17 @@ This document describes the overall Off-The-Shelf (OTS) integration strategy for
 
 OTS items fall into two categories:
 
-- **Runtime OTS items** are consumed by a package at run time. PrintMark ships the Liberation Fonts (inside the library
-  assembly, with their license) and the help cards (inside the library and tool assemblies) itself; it does not
-  redistribute the other items, which NuGet restores as dependencies of the PrintMark packages. PrintMarkLibrary has
-  four: **Markdig**, the Markdown parser used by the `MarkdownParser` unit, **YamlDotNet**, the YAML parser used by the
-  `YamlReader` unit, **HelpCards**, which loads and serves the help cards of the `PrintMarkHelp` unit, and **Liberation
-  Fonts**, the bundled typefaces named by the default theme and embedded in the output. Each has an
-  individual design document (`docs/design/ots/{ots-name}.md`) and is verified by a test file in
-  `test/OtsSoftwareTests/`. PrintMarkTool has two: **HelpCards**, which serves the
-  built-in `help` command from the help cards of the library and of the tool, and **TestResults**, which writes the
-  self-validation results. They are verified by their own
-  test files in `test/OtsSoftwareTests/` and by the tests of the tool itself. The package references for analyzers,
-  SourceLink, SBOM generation, and ApiMark are private build-time assets that do not flow to consumers.
+- **Runtime OTS items** are consumed by a package at run time. PrintMark ships the help cards (inside the library and
+  tool assemblies) itself; it does not redistribute the other items, which NuGet restores as dependencies of the
+  PrintMark packages. PrintMarkLibrary has three: **Markdig**, the Markdown parser used by the `MarkdownParser` unit,
+  **YamlDotNet**, the YAML parser used by the `YamlReader` unit, and **HelpCards**, which loads and serves the help
+  cards of the `PrintMarkHelp` unit. The fonts that the output is drawn with are not an OTS item of their own: they come
+  from the Fonts Shared Package (see *Shared Package Integration Design*). Each has an individual design document
+  (`docs/design/ots/{ots-name}.md`) and is verified by a test file in `test/OtsSoftwareTests/`. PrintMarkTool has two:
+  **HelpCards**, which serves the built-in `help` command from the help cards of the library and of the tool, and
+  **TestResults**, which writes the self-validation results. They are verified by their own test files in
+  `test/OtsSoftwareTests/` and by the tests of the tool itself. The package references for analyzers, SourceLink, SBOM
+  generation, and ApiMark are private build-time assets that do not flow to consumers.
 - **OTS tools** build, test, document, and check the library and the tool but never ship. Each one provides a
   stage of the documentation, requirements-traceability, testing, linting, and quality-reporting
   pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml` CI
@@ -31,7 +30,6 @@ OTS items fall into two categories:
 | --- | --- |
 | Markdig | Parses Markdown source text into a typed syntax tree (see *markdig.md*) |
 | YamlDotNet | Parses YAML text into events for the project reader (see *yaml-dot-net.md*) |
-| Liberation Fonts | Bundled typefaces for the default appearance, embedded in the output (see *liberation-fonts.md*) |
 | HelpCards | Serves the help cards of the library and the built-in `help` command of the tool (see *help-cards.md*) |
 | TestResults | Writes the self-validation results of the tool as TRX or JUnit XML (see *test-results.md*) |
 

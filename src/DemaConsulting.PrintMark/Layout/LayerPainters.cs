@@ -76,7 +76,7 @@ internal sealed record FurnitureContext(Theme Theme, FontLibrary Fonts, BlockLay
 {
     /// <summary>
     ///     Makes the text of the page furniture or a layer showable with a face and forwards what the layouter reports
-    ///     about it (a character replaced by a look-alike or a question mark) to the diagnostics of the page, so that
+    ///     about it (a character that no font has, replaced by a question mark) to the diagnostics of the page, so that
     ///     no character is replaced without the warning that the requirement asks for.
     /// </summary>
     /// <param name="face">The face the text is drawn with. Must not be null.</param>

@@ -48,16 +48,17 @@ constituent software items, specifically:
 - **SelfTest (Subsystem)** — Self-validation of the tool, with the **Validation** unit
 
 The following runtime OTS items and Shared Packages are also covered. The library or the tool consumes them at run time;
-PrintMark does not redistribute them, except that the Liberation Fonts are shipped inside the library assembly (with
-their license) and the help cards inside the library and tool assemblies. NuGet restores the other items as dependencies
-of the PrintMark packages:
+PrintMark does not redistribute them, except that the help cards are shipped inside the library and tool assemblies.
+NuGet restores the other items as dependencies of the PrintMark packages (the tool package bundles the library and its
+dependencies and ships the license files of the font packages):
 
 - **Markdig** — Markdown parser (library)
 - **YamlDotNet** — YAML parser (library)
-- **Liberation Fonts** — bundled typefaces, embedded in the output (library)
 - **PdfKit** (Shared Package) — PDF writing, font embedding, vector content, navigation, attachments, PDF/A-3, and
   signature fields
   (library)
+- **Fonts** (Shared Package) — the Liberation and Noto font files with their license texts, the resolution of font
+  families, and the fallback from one face to another for each character (library)
 - **FileScope** (Shared Package) — file and path access with a caller-chosen link policy (library and tool)
 - **CanvasNet** (Shared Package) — drawing of SVG pictures and diagrams, and SVG output of diagrams (library)
 - **HelpCards** — built-in help library (library and tool)
@@ -161,7 +162,7 @@ Runtime OTS items and Shared Packages have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` and `docs/reqstream/shared/{package-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` and `docs/verification/shared/{package-name}.md` (kebab-case)
-- Tests of runtime OTS items (Markdig, YamlDotNet, the Liberation Fonts, TestResults, HelpCards) and of the PdfKit,
+- Tests of runtime OTS items (Markdig, YamlDotNet, TestResults, HelpCards) and of the PdfKit, Fonts,
   FileScope, and CanvasNet shared packages: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - SysML2 model: `docs/sysml2/model/ots.sysml` and `docs/sysml2/model/shared.sysml`
 

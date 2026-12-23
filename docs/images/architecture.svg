@@ -162,8 +162,8 @@
     <text class="s" x="313" y="650" fill="#475569">parses Markdown</text>
     <text class="u" x="313" y="670">used by MarkdownParser</text>
     <rect class="box grey" x="418" y="608" width="172" height="82" rx="8"/>
-    <text class="t" x="504" y="632" fill="#334155">Liberation Fonts</text>
-    <text class="s" x="504" y="650" fill="#475569">bundled typefaces</text>
+    <text class="t" x="504" y="632" fill="#334155">Fonts packages</text>
+    <text class="s" x="504" y="650" fill="#475569">Liberation and Noto fonts</text>
     <text class="u" x="504" y="670">used by Layout and Theming</text>
     <rect class="box grey" x="610" y="608" width="172" height="82" rx="8"/>
     <text class="t" x="696" y="632" fill="#334155">CanvasNet</text>

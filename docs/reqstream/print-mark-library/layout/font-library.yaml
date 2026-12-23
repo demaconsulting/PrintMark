@@ -1,11 +1,12 @@
 ---
 # Software Unit Requirements for FontLibrary
 #
-# These requirements describe what the FontLibrary unit must provide: the bundled font faces and the custom faces of a
-# theme, measurement of text with them (with or without kerning), knowledge of which characters they can show, and
-# substitution of the characters they cannot. Each is a child of
-# the Layout subsystem requirement it helps satisfy. The unit consumes the Liberation Fonts (runtime OTS) through the
-# PdfKit Shared Package, so the requirements of both link below the requirement of the unit that uses them.
+# These requirements describe what the FontLibrary unit must provide: the faces of the font packages and the custom
+# faces of a theme, resolved by family, weight, and slant, measurement of text with them (with or without kerning),
+# the fallback to another face for each character that a face lacks, and the replacement of the characters that no face
+# has. Each is a child of the Layout subsystem requirement it helps satisfy. The unit consumes the Fonts Shared Package
+# (the faces, the family resolution, and the glyph fallback) and the PdfKit Shared Package (loading, measuring, and
+# embedding), so the requirements of both link below the requirement of the unit that uses them.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -16,30 +17,29 @@ sections:
             requirements:
               - id: PrintMark-FontLibrary-BundledFaces
                 title: >-
-                  The FontLibrary shall provide a face for each bundled family (sans-serif, serif, and fixed-pitch) in
-                  regular, bold, italic, and bold italic, matching the family name without regard to case, giving the
-                  same face for the same request every time, and shall reject a family that is not bundled.
+                  The FontLibrary shall provide a face for each bundled family (Liberation Sans, Serif, and Mono in
+                  regular, bold, italic, and bold italic, and the Noto families of the font packages), matching the
+                  family name without regard to case, resolving the common names of the families (such as Arial, Segoe
+                  UI, Times New Roman, and Courier New) to the bundled family of their design, giving the same face for
+                  the same request every time, and shall reject a family that is not bundled.
                 justification: |
-                  Layout selects fonts by family, weight, and slant and must always get the bundled face; sharing one
-                  face per request keeps results the same, and refusing an unknown family surfaces a theme error
-                  instead of drawing with a wrong font.
+                  Layout selects fonts by family, weight, and slant and must always get a bundled face, never one of the
+                  machine; sharing one face per request keeps results the same, and refusing an unknown family surfaces
+                  a theme error instead of drawing with a wrong font.
                 tests:
                   - FontLibrary_Resolve_EachFamilyWeightAndSlant_ReturnsMatchingFace
                   - FontLibrary_Resolve_SameFaceTwice_ReturnsSameInstance
                   - FontLibrary_Resolve_FamilyNameInOtherCase_ReturnsTheBundledFace
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
-                  - FontLibrary_BundledFamilies_ListsTheThreeFamilies
+                  - FontLibrary_BundledFamilies_ListsTheFamiliesOfTheStandardChain
                   - FontLibrary_BundledFamilies_CallerCannotChangeTheSharedList
                 children:
-                  - PrintMark-OTS-LiberationFonts-Faces
-                  - PrintMark-OTS-LiberationFonts-Embedding
-                  - PrintMark-OTS-LiberationFonts-Weights
-                  - PrintMark-OTS-LiberationFonts-FixedPitch
-                  - PrintMark-OTS-LiberationFonts-TextExtraction
+                  - PrintMark-Shared-Fonts-DataPackages
+                  - PrintMark-Shared-Fonts-LicenseProvenance
+                  - PrintMark-Shared-Fonts-FaceStyles
+                  - PrintMark-Shared-Fonts-FamilyResolution
                   - PrintMark-Shared-PdfKit-EmbeddedFonts
                   - PrintMark-Shared-PdfKit-FontSubsets
-                  - PrintMark-Shared-PdfKit-FontCoverage
-                  - PrintMark-Shared-PdfKit-TextWidth
                   - PrintMark-Shared-PdfKit-TextExtraction
 
               - id: PrintMark-FontLibrary-Measurement
@@ -56,59 +56,65 @@ sections:
                   - FontLibrary_Measure_BoldAndMono_DifferByStyleAndPitch
                   - FontLibrary_LineMetrics_AscentDescentAndBaseline_ScaleAndCenter
                 children:
-                  - PrintMark-OTS-LiberationFonts-Metrics
-                  - PrintMark-OTS-LiberationFonts-MonoWidths
-                  - PrintMark-OTS-LiberationFonts-MetricsRepeatable
+                  - PrintMark-Shared-Fonts-Metrics
+                  - PrintMark-Shared-PdfKit-TextWidth
 
               - id: PrintMark-FontLibrary-Coverage
                 title: >-
                   The FontLibrary shall report whether a face can show a given character.
                 justification: |
-                  Characters without a glyph must be found before drawing so that they can be replaced; the answer has
-                  to come from the font that will be used.
+                  Characters without a glyph must be found before drawing so that another face can draw them or, when no
+                  face has them, so that they can be replaced; the answer has to come from the font that will be used.
                 tests:
                   - FontLibrary_CanShow_Characters_ReportsCoverage
                 children:
-                  - PrintMark-OTS-LiberationFonts-Coverage
-                  - PrintMark-OTS-LiberationFonts-GreekCyrillic
-                  - PrintMark-OTS-LiberationFonts-Unmapped
+                  - PrintMark-Shared-Fonts-LiberationCoverage
+                  - PrintMark-Shared-Fonts-PdfKitInterop
+                  - PrintMark-Shared-PdfKit-FontCoverage
+
+              - id: PrintMark-FontLibrary-GlyphFallback
+                title: >-
+                  The FontLibrary shall split a text into the stretches that are each measured and drawn with one face:
+                  the face that was asked for where it has the glyphs, and the first face of the fallback chain
+                  (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji) that
+                  has the glyph for each character that it lacks (check marks, crosses, warning signs, arrows,
+                  mathematical symbols, and monochrome emoji), so that the width of a text is the sum of the widths of
+                  its stretches, the line breaker sees one word of one style for a word with a symbol, and the white
+                  space of a text stays in the face that was asked for.
+                justification: |
+                  Documents use check marks, arrows, and symbols all the time; drawing them with the face that has them,
+                  instead of a look-alike or a question mark, keeps them meaningful. Measuring, line breaking, and
+                  drawing must all use the same stretches, or lines would not fit, and a space that took the face of its
+                  neighbor would change the width that justification widens.
+                tests:
+                  - FontLibrary_Runs_MixedFaces_MeasureAndLineBreakAgree
+                  - FontLibrary_Runs_ThemeFontWithoutSpace_DrawsTheSpaceWithAChainFace
+                  - PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces
+                  - PrintMarkLibrary_Fonts_JustifiedKernedParagraphWithSymbols_FillsTheLines
+                  - PrintMarkLibrary_Fonts_FallbackFaces_PdfAAndAccessibilityPass
+                  - PrintMarkLibrary_Themes_FontWithoutSpace_KeepsTheWordSpacing
+                  - PrintMarkLibrary_Fonts_SameInputTwice_IsByteIdentical
+                children:
+                  - PrintMark-Shared-Fonts-GlyphFallback
+                  - PrintMark-Shared-Fonts-FallbackWhitespace
+                  - PrintMark-Shared-Fonts-Deterministic
 
               - id: PrintMark-FontLibrary-Substitution
                 title: >-
-                  The FontLibrary shall replace every character that a face cannot show and that has no look-alike by a
-                  question mark, report each replaced character, leave text that the face can show unchanged, and leave
-                  white space that layout folds into spaces alone.
+                  The FontLibrary shall replace every character that no face of the fallback chain can show by a
+                  question mark, report each replaced character, leave text that the face or the chain can show
+                  unchanged, and leave white space that layout folds into spaces alone.
                 justification: |
                   An unshowable character would be drawn as an empty box and make the document inaccessible; replacing
                   it and reporting what was replaced lets the caller warn the author. White space is never drawn, so
                   it needs no glyph.
                 tests:
-                  - FontLibrary_Substitute_ShowableText_ReturnsSameString
-                  - FontLibrary_Substitute_UnshowableCharacters_AreReplacedByQuestionMarkAndReported
-                  - FontLibrary_Substitute_BreakingWhitespaceAndNoCollection_LeavesWhitespaceAlone
-                  - FontLibrary_Substitute_NullArguments_ThrowArgumentNullException
+                  - FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported
+                  - FontLibrary_MakeShowable_StandaloneUncoveredCombiningMark_BecomesQuestionMarkAndIsReported
+                  - PrintMarkLibrary_Fonts_StandaloneUncoveredCombiningMark_IsQuestionMarkAndPM0035
                   - FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking
-
-              - id: PrintMark-FontLibrary-SymbolSubstitution
-                title: >-
-                  The FontLibrary shall replace the status symbols that authors commonly write and that the bundled
-                  fonts lack (check marks, crosses, and warning and information signs) by a look-alike that the face can
-                  show and report each such symbol as substituted, fall back to a question mark, reported as a replaced
-                  character, when the face lacks the look-alike, and drop without a report the characters that only
-                  control where a line may break and the selectors and joiners that belong to a symbol that was
-                  replaced.
-                justification: |
-                  Generated reports and release notes use check marks and crosses all the time; showing a recognizable
-                  look-alike keeps them meaningful, where a question mark would suggest an error, and the caller still
-                  learns that the author's character was changed. Invisible characters that only break or join would
-                  otherwise each become a question mark in the middle of a word, but an invisible character standing
-                  alone that the face cannot show is an unsupported character like any other.
-                tests:
-                  - FontLibrary_Substitute_StatusSymbols_AreReplacedByLookAlikes
-                  - FontLibrary_Substitute_LookAlikeMissingInFace_FallsBackToQuestionMark
-                  - FontLibrary_Substitute_StatusSymbolsWithoutLookAlikeInFace_BecomeQuestionMarksAndAreReported
-                  - FontLibrary_Substitute_InvisibleFormatCharacters_AreDroppedOnlyWhenBreakOnlyOrPartOfASymbol
-                  - FontLibrary_Substitute_SelectorsAfterReplacedSymbol_AreDroppedEvenWhenTheFaceHasAGlyph
+                children:
+                  - PrintMark-Shared-Fonts-GlyphFallback
 
               - id: PrintMark-FontLibrary-Kerning
                 title: >-
@@ -129,8 +135,10 @@ sections:
               - id: PrintMark-FontLibrary-CustomFonts
                 title: >-
                   The FontLibrary shall provide the font families that a theme defines (TrueType or CFF outlines) by
-                  family, weight, and slant, let a defined family take the place of a bundled family of the same name,
-                  and give, when a family lacks the face that was asked for, the nearest defined face in this order: the
+                  family, weight, and slant, let a defined family take the place of a bundled family of the same name
+                  (without ever using it as a fallback face for another family, so that the bundled chain fills the
+                  characters that the face of the theme lacks), and give, when a family lacks the face that was asked
+                  for, the nearest defined face in this order: the
                   upright face of the same weight (when an italic face was asked for), the regular weight of the same
                   slant, and the regular face; an upright face is never replaced by an italic one.
                 justification: |
@@ -140,8 +148,11 @@ sections:
                 children:
                   - PrintMark-Shared-PdfKit-CffFontSubsets
                   - PrintMark-Shared-FileScope-TryRead
+                  - PrintMark-Shared-Fonts-AdditionalFaces
+                  - PrintMark-Shared-Fonts-FacesFromBytes
                 tests:
                   - FontLibrary_Resolve_CustomFamily_WinsOverBundledAndFallsBackToNearestFace
+                  - FontLibrary_Resolve_ThemeFontViaAdditionalFaces_WinsAndChainFillsItsGaps
                   - FontLibrary_Resolve_PartialCustomFamily_FallsBackInTheDocumentedOrder
 
               - id: PrintMark-FontLibrary-CustomFontsNoScope

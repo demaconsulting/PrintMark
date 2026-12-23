@@ -60,9 +60,8 @@ of the last segment kept, and a layer line that is wider than its box are failur
 - `PageLayerPainter_Paint_TextInZeroAreaBox_IsReportedAsOverflow`: text in a box without width, and in a box without
   height, gives one `PM0022` warning naming the layer and draws nothing, instead of vanishing silently.
 - `PageLayerPainter_Paint_UnshowableCharactersInTextLayer_AreReported` and
-  `PageLayerPainter_Paint_UnshowableCharactersInHeaderAndFooter_AreReported`: a character that the fonts lack in a text
-  layer, the header, or the footer is replaced by a question mark (`PM0008`) or a look-alike (`PM0035`), each reported
-  once as a warning.
+  `PageLayerPainter_Paint_UnshowableCharactersInHeaderAndFooter_AreReported`: a character that no face has in a text
+  layer, the header, or the footer is replaced by a question mark and reported once as a warning (`PM0035`).
 - `PageLayerPainter_Paint_EmLengthInBox_IsOfTheBodyTextSize`: a box of 2 em from the left and 3 em wide is 22 and 33
   points at the default body size of 11 and 40 and 60 at a body size of 20.
 - `PageLayerPainter_Paint_WatermarkLayer_IsRotatedDecorationText`: the watermark text block is rotated, translucent,

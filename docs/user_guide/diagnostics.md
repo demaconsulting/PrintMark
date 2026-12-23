@@ -19,7 +19,8 @@ released, so scripts can match on them, and a message may be reworded between re
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
 error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
-`PM0025`) and the image of a page layer that cannot be used (`PM0019`) are errors, the warnings that are found while a
+`PM0025`), the image of a page layer that cannot be used (`PM0019`), and a character that no font has (`PM0035`) are
+errors, the warnings that are found while a
 project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
 a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error, and a field
 without a value (`PM0015`) in the output file name of a project is an error. A field without a value in a page header or
@@ -37,7 +38,7 @@ warnings. See *Command-Line Reference*.
 | `PM0005` | Warning | A footnote was found; its label is in square brackets |
 | `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
-| `PM0008` | Warning | A character is not in the fonts and became a question mark |
+| `PM0008` | (retired) | No longer reported; `PM0035` reports a character that no font has |
 | `PM0009` | Info | The sources have no content; the document is one blank page |
 | `PM0010` | Warning | A link could not be written as a clickable area; the text was kept |
 | `PM0011` | Warning | The accessibility check of the finished file found a problem |
@@ -64,7 +65,7 @@ warnings. See *Command-Line Reference*.
 | `PM0032` | Warning (Error with PDF/A) | A signer, a signature field, or an attachment has a problem |
 | `PM0033` | Info | PDF/A or an attachment needs a date and none was given |
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
-| `PM0035` | Warning | A symbol that the fonts lack was replaced by a look-alike |
+| `PM0035` | Warning (Error, strict) | No font has a character; it became a question mark |
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 | `PM0038` | Info | A diagram or SVG picture is drawn as pixels, not as vector graphics; the message says why |
@@ -102,10 +103,14 @@ warnings. See *Command-Line Reference*.
 
 ### Characters and Fonts
 
-- `PM0008` reports once for each character that no font has, such as an emoji. Replace the character, or give a theme a
-  font that has it, see *Themes*.
-- `PM0035` reports once for each distinct status symbol (check mark, cross, warning sign) that was replaced by a
-  look-alike. It is a warning, like `PM0008`, because the symbol that you wrote is not the one on the page.
+- `PM0035` reports once for each distinct character that no font has, with its code point, for example a private-use
+  character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
+  the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
+  drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
+  the character, or give a theme a font that has it, see *Themes*. It is a warning, and an error in a strict build, like
+  `PM0019`, `PM0024`, and `PM0025`.
+- `PM0008` is retired. Before version 0.1.1 it reported a character that became a question mark, and `PM0035` reported a
+  status symbol that was replaced by a look-alike; those symbols are drawn as written now.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported
   feature, or has a license that forbids embedding, and when a style names a font that is neither bundled nor defined.
   As a note it says that a font whose license forbids subsetting is embedded whole, which makes the file larger.
@@ -180,7 +185,7 @@ warnings. See *Command-Line Reference*.
 - `PM0038` is a note, not a warning, and never fails a strict build. It means that a diagram or an SVG picture is drawn
   as pixels instead of vector graphics, and the message gives the reason: the SVG uses a gradient, a pattern, a mask, a
   clip path, a filter, an embedded image, a style sheet, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text
-  in a character that the bundled fonts lack, it has more than 200,000 drawing operations, or it is a diagram that was
+  in a character that no bundled font has, it has more than 200,000 drawing operations, or it is a diagram that was
   compiled with no file scope or with a scope that confines file access. The picture is complete and has the same size
   and place. If you want vector graphics, change the picture (remove the feature that the message names); for a diagram,
   let the tool follow links (the default) or give the library a scope that does not confine file access. See *Vector

@@ -3,9 +3,9 @@
 #
 # These requirements describe what the SvgTranslator unit must do: turn the text of an SVG picture (an SVG file, or a
 # diagram that CanvasNet wrote as SVG) into a drawing of paths and text that the PDF file can hold as vector graphics,
-# exactly as the SVG defines it, with the text as real text in the bundled fonts, and refuse every picture that it
-# cannot draw exactly, with a reason, instead of drawing it wrongly or in part. Each is a child of the Layout subsystem
-# requirement it helps satisfy.
+# exactly as the SVG defines it, with the text as real text in the fonts of the font library, and refuse every picture
+# that it cannot draw exactly, with a reason, instead of drawing it wrongly or in part. Each is a child of the Layout
+# subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -151,15 +151,19 @@ sections:
                   - SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg
               - id: PrintMark-SvgTranslator-Text
                 title: >-
-                  The SvgTranslator shall draw the text of an SVG picture as text, not as outlines, in the bundled font
-                  face that its font family, weight, and style choose, at the position, size, and color that the SVG
-                  gives it (including the anchor and baseline, runs that follow each other, the collapse of white
-                  space, and the placement by groups and rotations), and shall refuse a picture with a character that
-                  the face cannot show, naming the character.
+                  The SvgTranslator shall draw the text of an SVG picture as text, not as outlines, in the face that its
+                  font family list, weight, and style choose (resolved by the font library: a bundled family, a family
+                  of the theme, or a common name such as Arial or Segoe UI that stands for a bundled family), with each
+                  character that the face lacks (a check mark, an arrow, or a mathematical symbol) drawn in the face of
+                  the fallback chain that has it, at the position, size, and color that the SVG gives it (including the
+                  anchor and baseline, runs that follow each other, the collapse of white space, and the placement by
+                  groups and rotations), and shall refuse a picture with a character that no face can show, naming the
+                  character.
                 justification: |
                   Labels that stay text can be selected, searched, and read by assistive technology, and are drawn with
-                  the same embedded fonts as the rest of the document; a character that the font lacks would print as a
-                  missing glyph, so the picture is drawn another way instead.
+                  the same embedded fonts as the rest of the document; a symbol in a label is text like the rest and is
+                  measured with the face that draws it; a character that no font has would print as a missing glyph, so
+                  the picture is drawn another way instead.
                 tests:
                   - SvgTranslator_TryTranslate_Text_SimpleRun_FaceSizeColorAndPosition
                   - SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup
@@ -169,6 +173,9 @@ sections:
                   - SvgTranslator_TryTranslate_Text_Tspan_RunsFollowAndCanBePositioned
                   - SvgTranslator_TryTranslate_Text_DominantBaseline_MiddleAndCentral
                   - SvgTranslator_TryTranslate_Text_RotatedGroup_MatrixPlacesTheRun
+                  - SvgTranslator_Text_SymbolInDiagramText_RendersWithFallbackFace
+                  - SvgTranslator_Text_EmojiAndJoinerSequences_AreTextOfTheFallbackFaces
+                  - SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance
                   - SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt
 
               - id: PrintMark-SvgTranslator-Markers

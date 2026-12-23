@@ -67,5 +67,6 @@ lines, 2 by default. There is no hyphenation: lines break at spaces and after hy
 ## Diagnostics
 
 - `PM0036` (warning, once per class): the class is not defined under `styles.spans`, and the text is drawn without it.
-- `PM0008` (warning): a character is not in the bundled fonts and is replaced by `?`; `PM0035` (warning): it is replaced
-  by a similar-looking symbol.
+- `PM0035` (warning, error in strict; once for each distinct code point): no font of the fallback chain has a character,
+  so it is replaced by `?`. Symbols such as check marks, arrows, and emoji are drawn from the fallback fonts and are not
+  reported.

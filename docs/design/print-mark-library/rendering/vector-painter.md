@@ -59,7 +59,10 @@ even-odd).
 ##### Drawing text (`DrawText`)
 
 A run is drawn inside a text object with the embedded font of its face (`FontFace.Font`, the font that layout measured
-with) at its size, with the text matrix that places it. The matrix of the run maps glyphs (y up) through the drawing (y
+with) at its size, with the text matrix that places it. A run whose text has a character that another face draws (a
+check mark or an arrow in a diagram label) is drawn as the stretches of `FontFace.Runs`, each with the embedded font of
+its own face, one after the other in the same text object, so the stretches follow each other as the translator
+measured them (`FontFace.MeasureUnkerned`). The matrix of the run maps glyphs (y up) through the drawing (y
 down) into the flipped box, so its third and fourth elements change sign; this keeps the text upright and selectable.
 The text is shown without kerning, as the translator measured it. A translucent run is bracketed by a saved state with a
 graphics state that sets the fill opacity. The text is real text in the embedded subsets of the document, so it can be
