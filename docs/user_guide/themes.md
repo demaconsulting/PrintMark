@@ -123,8 +123,9 @@ percentage or an `em`.
 
 ## Fonts
 
-PrintMark bundles three families, `Liberation Sans`, `Liberation Serif`, and `Liberation Mono`, each in regular, bold,
-italic, and bold italic. A style chooses a family with `font`. The `fonts` key adds families of your own:
+PrintMark bundles these families, each in regular, bold, italic, and bold italic: `Liberation Sans`, `Liberation Serif`,
+and `Liberation Mono`, and `Noto Sans`, `Noto Sans Math`, `Noto Sans Symbols`, `Noto Sans Symbols 2`, and `Noto Emoji`
+(monochrome). A style chooses a family with `font`. The `fonts` key adds families of your own:
 
 ```yaml
 fonts:
@@ -142,6 +143,15 @@ The name under `fonts` is the family name for `font`, and it is not case-sensiti
 other faces are optional. When a style asks for a face that the family lacks, PrintMark uses, in order, the other slant
 of the same weight, the regular weight, and the regular face. A custom family replaces a bundled family with the same
 name. A font name that is neither bundled nor defined is an error (`PM0018`).
+
+Whatever font a style uses, each character that the font lacks is drawn with the first face of a fixed fallback chain
+that has it: Liberation (Sans, Serif, or Mono, as the font asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
+Sans Symbols 2, and Noto Emoji. A custom font therefore needs no check marks, arrows, or emoji of its own. Only a
+character that no font of the chain has is replaced by a question mark and reported (`PM0035`). The same chain serves
+the text of diagrams and SVG pictures, where the common names in a `font-family` list map to the Liberation families
+(Arial, Helvetica, Segoe UI, Verdana, and `sans-serif` to Liberation Sans; Times New Roman, Georgia, and `serif` to
+Liberation Serif; Courier New, Consolas, and `monospace` to Liberation Mono). Fonts that are installed on the machine
+are never used.
 
 Face files are TrueType (`.ttf`) or CFF OpenType (`.otf`) files. Their paths are relative to the theme file and are then
 looked up in the `resource-path` of the project, and they are read through the file scope, so the file access policy

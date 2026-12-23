@@ -27,7 +27,7 @@ produces a tagged PDF file, optional PDF/A-3 identification and attachments, and
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
 stages in order, supported by Navigation and Theming, to produce a tagged PDF file, optional PDF/A-3 identification and
-attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Liberation Fonts, PdfKit, FileScope, and
+attachments, the page count, and diagnostics; Markdig, YamlDotNet, the Fonts packages, PdfKit, FileScope, and
 CanvasNet are the runtime dependencies][architecture]
 
 ## Features
@@ -49,7 +49,8 @@ PrintMark provides:
   one with a gradient, falls back to pixels with a note)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
-- 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded Liberation fonts, so the output does not depend on
+- 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
+  draws symbols and emoji), so the output does not depend on
   installed fonts; the sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
@@ -281,8 +282,10 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
-PrintMark bundles the [Liberation Fonts][link-liberation] 2.1.5, which are licensed under the SIL Open Font License,
-Version 1.1. The license text ships in both NuGet packages, and the PDF files embed only subsets of the fonts.
+PrintMark gets its fonts from the DemaConsulting.Fonts packages: the [Liberation Fonts][link-liberation] and the
+[Noto fonts][link-noto], which are licensed under the SIL Open Font License, Version 1.1. Their license texts travel in
+those packages and in the `printmark` tool package under `licenses/thirdparty/`, and the PDF files embed only subsets
+of the fonts.
 
 <!-- Image References -->
 [hero]: https://raw.githubusercontent.com/demaconsulting/PrintMark/main/docs/images/hero.png
@@ -316,6 +319,7 @@ Version 1.1. The license text ships in both NuGet packages, and the PDF files em
 [link-pdfkit]: https://github.com/demaconsulting/PdfKit
 [link-markdig]: https://github.com/xoofx/markdig
 [link-liberation]: https://github.com/liberationfonts/liberation-fonts
+[link-noto]: https://github.com/notofonts
 [link-contributing]: https://github.com/demaconsulting/PrintMark/blob/main/CONTRIBUTING.md
 [link-guide]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/introduction.md
 [link-guide-cli]: https://github.com/demaconsulting/PrintMark/blob/main/docs/user_guide/command-line.md

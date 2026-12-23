@@ -165,6 +165,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   the section that holds the key; the examples show where it belongs.
 - *The build fails only in strict mode*: the finding is a warning without `--strict`. Fix it;
   `help errors/strict` lists what strict mode changes and what it leaves alone.
+- *A `?` appears in the PDF*: no bundled font has that character (`PM0035`). Symbols such as check marks, arrows, and
+  emoji do render through the font fallback chain, so replace the character (for example a private-use code point or
+  CJK text) or give the theme a font that has it (`help theme/typography`).
 - *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`;
   see `help files`.
 - *No PDF appears*: an `Error:` line was printed (a PDF is not written when the compile fails),

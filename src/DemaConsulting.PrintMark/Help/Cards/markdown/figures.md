@@ -58,7 +58,7 @@ any zoom and print resolution and their labels can be selected and searched. The
 text, at the same size and place as pixels would take. A picture is a vector drawing only when all of it can be drawn
 exactly, else the whole picture is drawn as pixels and `PM0038` (information) says why. What falls back: gradients,
 patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets, `use`,
-the SVG 2 line joins `miter-clip` and `arcs`, text with a character that the bundled fonts lack (for example Japanese),
+the SVG 2 line joins `miter-clip` and `arcs`, text with a character that no bundled font has (for example Japanese),
 and a picture of more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
 
 A diagram needs a private temporary folder to be written as vectors, which the library makes only when the

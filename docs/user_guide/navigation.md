@@ -187,7 +187,8 @@ with second-level entries that hang from a thin gray line](gallery-toc-connector
 as is any style but `glyph` and `line`, a `width` or `length` outside its range, or one in `%` or `em`.
 
 The characters of a glyph connector must be in the font of the entry (the font of the `toc-N` style, which is a bundled
-font unless the theme names its own), or PrintMark replaces the glyph and says so (`PM0035`, `PM0008`). A wrong value of
+font unless the theme names its own) or in a face of the fallback chain, or PrintMark replaces the glyph and says so
+(`PM0035`). A wrong value of
 any of these keys, such as a glyph of two characters, an empty list of `levels`, or an indent of 500, is an error
 (`PM0012`) with the file and the line; every wrong key of the connector is reported, and the connector stays as it was
 before (off for the built-in theme).

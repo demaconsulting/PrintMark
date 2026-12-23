@@ -47,7 +47,7 @@ change with strict mode are described in [[errors/strict]].
 
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
-| PM0008 | Warning | A character is not in the bundled fonts and is replaced by `?`. Replace the character. |
+| PM0008 | Not raised | Retired in version 0.1.1: a character that no font has is now `PM0035`. |
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
 | PM0022 | Warning | The text of a layer does not fit its box and is clipped. Enlarge the box or shorten the text. |
 | PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
@@ -57,7 +57,7 @@ change with strict mode are described in [[errors/strict]].
 | PM0029 | Warning | The contents page numbers did not settle in {{maxTocPasses}} passes. Shorten the contents. |
 | PM0030 | Info | A contents page or list is empty: the document has no matching headings, figures, or tables. |
 | PM0031 | Warning | A code block with `wrap=false` is too wide even at the smallest size, so it wraps. |
-| PM0035 | Warning | A character is not in the bundled fonts and is replaced by a similar symbol. |
+| PM0035 | Warning, Error in strict | No font has a character (such as U+E000), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not defined under `styles.spans`; the text is drawn without it. |
 | PM0038 | Info | A diagram or SVG picture is drawn as pixels, not as vectors; the message says why. |
 
