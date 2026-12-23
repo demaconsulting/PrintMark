@@ -504,10 +504,12 @@ internal static class PageLayerPainter
     ///     draws the signers that remain.
     /// </summary>
     /// <remarks>
-    ///     The paginator asks this in pass 1 for every page it makes, with a provisional identity of the page, and adds the
-    ///     pages that carry the rest. The same gate as for painting applies (the side and the <c>when</c> field of the layer),
-    ///     so a layer that is hidden on a page adds no page. The problems are added to <paramref name="diagnostics"/>; pass 2
-    ///     reports them again for the page, and the callers remove duplicates.
+    ///     The paginator asks this in pass 1 for every page it makes, with the identity that the page had in the last pass (a
+    ///     provisional one in the first), and adds the pages that carry the rest; it asks again with the final identity and
+    ///     lays the pages out once more when the answer differs, so what is planned is what is painted. The same gate as for
+    ///     painting applies (the side and the <c>when</c> field of the layer), so a layer that is hidden on a page adds no
+    ///     page. The problems are added to <paramref name="diagnostics"/>; pass 2 reports them again for the page, and the
+    ///     callers remove duplicates.
     /// </remarks>
     /// <param name="template">The template of the page.</param>
     /// <param name="geometry">The size of the page.</param>

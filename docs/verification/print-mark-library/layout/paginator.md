@@ -177,6 +177,36 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   run (the role body, the first starting with "Approvals (continued)"), the names are content once and in order over all
   pages, the labels of the cover and its continuation pages are one range of lower Roman numerals from the first page
   and the body starts at 1 again as a new range, and nothing is reported.
+- `PageLayerPainter_SignatoriesLayer_LateFieldWhen_PlansWhatItPaintsAndNeverDropsASigner`
+  (`PrintMark-Paginator-SignatoryNoDrop`, in `Layout/SignatoriesLayerTests.cs`): three signers in a box of 100 points
+  with a layer shown only by `{page}`, `{pages}`, `{physical-page}`, `{section}`, or `{? {pages}}` are all there, once
+  and in order, on a continuation page, and nothing is reported.
+- `PageLayerPainter_SignatoriesLayer_LateFieldInTitle_IsTheFinalValueAndNothingIsDropped`
+  (`PrintMark-Paginator-SignatoryNoDrop`): a title "Approvals p{page}/{pages}" reads "p1/2" on the page of the layer
+  (the page count includes the continuation page that the layer adds), and six signers are all there, in the table and
+  the stacked layout.
+- `PageLayerPainter_SignatoriesLayer_LateFieldWhenEmpty_HidesTheLayerAndAddsNoPage`
+  (`PrintMark-Paginator-SignatoryNoDrop`): a condition that is empty on every page hides the layer and adds no page.
+- `PageLayerPainter_SignatoriesLayer_ZeroSigners_ShowsTheEmptyGroupsOnceAndDropsNothing`
+  (`PrintMark-Paginator-SignatoryNoDrop`): without signers the empty groups print once, on one page in a tall box and
+  continued (still once each) in a box of 60 points, with no signature column, and a hidden layer adds nothing.
+- `PageLayerPainter_SignatoriesLayer_ExactFitAtTheBoxBoundary_NeverDropsASigner`
+  (`PrintMark-Paginator-SignatoryNoDrop`): at the smallest box height (found by halving to 0.01 point) at which three
+  signers fit they are on one page, and at the height just below it they are on two, each once and in order, in the
+  table and the stacked layout.
+- `PageLayerPainter_SignatoriesLayer_MixedRoleGroups_EverySignerOnceAtEveryCut`
+  (`PrintMark-Paginator-SignatoryNoDrop`): authors, reviewers, and approvers in boxes of 24 to 360 points in steps of 8
+  (a cut at each kind of row) show every signer once and in order, in both layouts, with no error.
+- `PageLayerPainter_SignatoriesLayer_OnAnUnplannedPage_FailsClosedWithAnError`
+  (`PrintMark-Paginator-SignatoryNoDrop`): a signatories layer on the template of an inserted blank page, which is not
+  planned, is reported as the error `PM0032` ("did not settle") and the result is not successful.
+- `PageLayerPainter_SignatoriesLayer_OnTheLastPartOfTheDocument_AppendsTheContinuationPagesAtTheEnd`
+  (`PrintMark-Paginator-SignatoryContinuationPages`): a signatories part at the end whose template has a rolling layer
+  is followed by the pages of the rest, the last page of the file, whose footer reads "Page N of N", each signer once.
+- `PageLayerPainter_SignatoriesLayer_ContinuationPages_ShiftTocBookmarksLinksAndPageCounts`
+  (`PrintMark-Paginator-SignatoryContinuationPages`): with a cover that continues on a second page, the outline entries,
+  the page number in the contents, the target of a link from one file to a heading of another file, and the page count
+  of the footers are each one page later than for the same document whose signers fit the cover.
 - `Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown`
   (`PrintMark-Paginator-SignatoryContinuationTemplate`, in `Layout/PaginatorTests.cs`): the content of the continuation
   page starts at 300 points when the theme names a template with that top margin, at 200 points when the layer names

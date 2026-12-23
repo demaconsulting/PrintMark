@@ -1140,10 +1140,13 @@ sections:
               - PageLayerPainter_SignatoriesLayer_ManySigners_SpreadOverSeveralContinuationPages
               - PageLayerPainter_SignatoriesLayer_ContinuationPage_CarriesAnchorsAndStructure
               - PageLayerPainter_SignatoriesLayer_ContinuationPages_AreDeterministicAndPdfACompliant
+              - PageLayerPainter_SignatoriesLayer_LateFieldWhen_PlansWhatItPaintsAndNeverDropsASigner
+              - PageLayerPainter_SignatoriesLayer_ContinuationPages_ShiftTocBookmarksLinksAndPageCounts
             children:
               - PrintMark-PageLayerPainter-SignatoryRollover
               - PrintMark-PageLayerPainter-SignatoryBoxWithoutHeight
               - PrintMark-Paginator-SignatoryContinuationPages
+              - PrintMark-Paginator-SignatoryNoDrop
               - PrintMark-Paginator-SignatoryContinuationTemplate
               - PrintMark-BlockLayouter-SignatoryRestAfter
               - PrintMark-BlockLayouter-SignatoryAnchorsContinuation

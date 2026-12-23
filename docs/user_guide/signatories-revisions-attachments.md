@@ -174,6 +174,13 @@ of the layer, else the `continuation-template` of the `signatories` of the theme
 out, so a continuation page never continues again. The tags and anchors travel with their signer, so the DocuSign
 anchors of a signer that moved are on the continuation page, and the page is tagged like any page of a part.
 
+The `when` condition, the title, and the row templates of a layer may use the page fields (`{page}`, `{pages}`,
+`{physical-page}`, `{section}`): the layer is planned with the values that its page has in the finished document, and
+the pages are laid out again until the plan and the page agree. The title and the continuation titles also take the
+conditional groups and the character styles of a title, with the fields of the page of the layer. A layer whose
+visibility or height depends on a page number that it changes itself may never settle; that is an error (`PM0032`)
+rather than a silent loss of signers, and so is a signatories layer on an inserted blank page, which cannot continue.
+
 | Key | Where | Meaning | Default |
 | ----------------------- | -------------------- | ------------------------------------------ | ------------------- |
 | `continued-marker` | `signatories` | The text after a heading that continues | `(continued)` |

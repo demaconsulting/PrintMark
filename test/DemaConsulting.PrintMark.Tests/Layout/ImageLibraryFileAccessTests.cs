@@ -403,6 +403,43 @@ public class ImageLibraryFileAccessTests
     }
 
     /// <summary>
+    ///     Proves that two identical fenced charts in Markdown files of different folders, each naming <c>data.csv</c>
+    ///     relative to its own file, each draw the CSV of their own folder (the remembered source, data files, and picture
+    ///     are not shared across folders), and that a folder without the file does not inherit the picture of the other.
+    /// </summary>
+    /// <param name="scope">The kind of scope: <c>trusted</c> or <c>contained</c>.</param>
+    [Theory]
+    [InlineData("trusted")]
+    [InlineData("contained")]
+    public void ImageLibrary_TryGetPicture_IdenticalChartFencesInTwoFolders_EachReadItsOwnData(string scope)
+    {
+        // Arrange: the same fence text, a CSV of its own in two folders, and none in a third
+        using var workspace = new FigureWorkspace(ScopeOf(scope));
+        workspace.WriteText("one/data.csv", "a,b\nAlpha,3\nBeta,5\n");
+        workspace.WriteText("two/data.csv", "a,b\nZulu,3\nYankee,5\n");
+        workspace.WriteText("three/placeholder.txt", "no data here");
+        var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.csv\"");
+
+        // Act
+        var first = workspace.Library.TryGetPicture(Inline(text, ".vl.json"), "one/doc.md", 200, Style, FontLibrary.Default, out var onePicture, out var oneProblem);
+        var second = workspace.Library.TryGetPicture(Inline(text, ".vl.json"), "two/doc.md", 200, Style, FontLibrary.Default, out var twoPicture, out var twoProblem);
+        var third = workspace.Library.TryGetPicture(Inline(text, ".vl.json"), "three/doc.md", 200, Style, FontLibrary.Default, out _, out var threeProblem);
+        var firstAgain = workspace.Library.TryGetPicture(Inline(text, ".vl.json"), "one/doc.md", 200, Style, FontLibrary.Default, out var againPicture, out _);
+
+        // Assert: each folder draws its own labels; the folder without data is a problem; the first folder still draws its own
+        Assert.True(first, oneProblem?.Message);
+        Assert.True(second, twoProblem?.Message);
+        Assert.Contains("Alpha", DrawnText(onePicture), StringComparison.Ordinal);
+        Assert.DoesNotContain("Zulu", DrawnText(onePicture), StringComparison.Ordinal);
+        Assert.Contains("Zulu", DrawnText(twoPicture), StringComparison.Ordinal);
+        Assert.DoesNotContain("Alpha", DrawnText(twoPicture), StringComparison.Ordinal);
+        Assert.False(third);
+        Assert.NotNull(threeProblem);
+        Assert.True(firstAgain);
+        Assert.Contains("Alpha", DrawnText(againPicture), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the data file of a chart outside the roots is refused with a message that names the confinement (not
     ///     "no base directory") under a scope that confines file access and with no scope, and is loaded and drawn under a
     ///     trusted scope (follow), for an absolute path and for a path through <c>..</c>.

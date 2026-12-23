@@ -575,7 +575,9 @@ internal sealed class ImageLibrary
     {
         if (source.Text is { } text)
         {
-            return $"text|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
+            // A fenced chart names its data files relative to the Markdown file, so the same fence in another folder is another source
+            var folder = source.Extension is ".vl" or ".vl.json" ? ProjectPaths.FolderOf(sourceName) : string.Empty;
+            return $"text|{folder}|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
         }
 
         return $"file|{ProjectPaths.FolderOf(sourceName)}|{source.Path}";
