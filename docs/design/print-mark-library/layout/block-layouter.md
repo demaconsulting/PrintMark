@@ -5,10 +5,10 @@
 The BlockLayouter unit turns the blocks of a document into rows. It is one class declared as a partial class over
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
-captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.ListMarkers.cs` (the markers of numbered lists),
-`BlockLayouter.PageBreaks.cs` (page breaks), `BlockLayouter.Signatories.cs` (signatory blocks), and
-`BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
-produces).
+captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.InlineImages.cs` (pictures inside text),
+`BlockLayouter.ListMarkers.cs` (the markers of numbered lists), `BlockLayouter.PageBreaks.cs` (page breaks),
+`BlockLayouter.Signatories.cs` (signatory blocks), and `BlockLayouter.Toc.cs` (the table of contents and the lists of
+figures and tables), plus `FlowRow.cs` (the row types it produces).
 
 #### Purpose
 
@@ -37,9 +37,10 @@ tested without blocks.
   in the row: table lines, admonition border, signature line, the tick of a drawn contents connector), `RowStem` (the
   vertical hairline of a drawn contents connector, from the top of the row, over the space above it when it joins the
   row before, down to its bottom), `RowImage` (a picture with its figure element: the PDF image of a picture drawn as
-  pixels, or the `VectorDrawing` of a vector picture; exactly one of the two),
-  `RowCellAnchor` (an empty table cell that must exist in the structure), and `RowSignatureField` (an empty PDF
-  signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
+  pixels, or the `VectorDrawing` of a vector picture; exactly one of the two; the flag `Inline` marks a picture that
+  stands in a line of text and is drawn in the order of the row, not before it), `RowCellAnchor` (an empty table cell
+  that must exist in the structure), and `RowSignatureField` (an empty PDF signature field with its name). Positions are
+  relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
 - **`NavMark`** (kind, destination name, label, plain text, depth, and whether a table of contents lists it) and
@@ -321,6 +322,28 @@ is laid out first and stays with the picture. The picture is aligned as the styl
 replaced by `FallBack`: a warning with the code of the problem (`PM0024`, `PM0025`, or `PM0026`), source, and line is
 reported and the source of a diagram is laid out as a code block, or a line `[Image: name]` as a paragraph; such a
 figure takes no number.
+
+##### Inline images
+
+A picture inside the text of a paragraph (an `InlineImage`) is placed on the line (`BlockLayouter.InlineImages.cs`).
+`LayoutParagraph` sets the context of the paragraph (its frame and the height of a line of text) while it flattens the
+content, and `Flatten` hands each `InlineImage` to `FlattenImage`; an image anywhere else (a heading, a caption, a table
+cell, which the parser does not produce) is written as its alternative text. `FlattenImage` loads and sizes the picture
+as `LayoutFigure` does (`ImageLibrary.TryGetPicture` twice, `FigureSize`, the same `PM0024`, `PM0025`, `PM0026`, and
+`PM0038` reports with the source and line of the paragraph), with the height of a line of text when the author gave
+neither width nor height, and adds an `InlineImageItem` of the width of the picture to the items; a picture that cannot
+be used is reported and its alternative text, or `[Image: name]`, is written in its place. A described picture gets a
+figure element that is a child of the element of the paragraph; a picture without alternative text has none (an
+artifact). `LineBreaker` breaks the items as it breaks text (the picture is a word), and `AppendText` cuts each line
+that holds a picture segment with `ImageLineItems` into the row items of that line, in the order of the sentence: the
+pieces of text (`RowText` at the x position that the alignment offset, the widths of the segments before it, and the
+extra space of a justified line give) and the pictures (`RowImage` with the flag `Inline`). The bottom of a picture is
+on the baseline; a picture taller than the room above the baseline makes the row grow by the difference
+(`FlowRow.Height` is the line height plus the growth) and the pieces of text are moved down by the same amount
+(`RowText.Top`), so that a row is never drawn over the one above it. The paginator places an inline picture in the order
+of the row (`PlaceRows`), between the text before and after it, so that the structure tree reads text, figure, text; the
+renderer and the structure tagger are not changed (a figure element that is a child of the open paragraph element is
+begun and ended around the picture).
 
 ##### Signatory blocks
 

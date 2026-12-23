@@ -18,11 +18,11 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     attribute def InlineItem {
-        doc /* An element of the flat input of the line breaker: text in a style (a TextItem), or a forced line break (a ForcedBreak). */
+        doc /* An element of the flat input of the line breaker: text in a style (a TextItem), a forced line break (a ForcedBreak), or a picture inside the text (an InlineImageItem). */
     }
 
     attribute def TextItem :> InlineItem {
-        doc /* Text in one style, as it appears in the document, including any white space. */
+        doc /* Text in one style, as it appears in the document, including any white space; a line feed in it is a forced line break. */
         attribute text : String;
         attribute style : RunStyle;
     }
@@ -31,11 +31,19 @@ package PrintMarkLibrary_LineBreaker {
         doc /* A line break that the author asked for; it always ends the current line. */
     }
 
+    attribute def InlineImageItem :> InlineItem {
+        doc /* A picture inside the text: a word of the width of the picture that is never split, with the picture to draw. */
+        attribute width : Real;
+        attribute height : Real;
+        attribute style : RunStyle;
+    }
+
     attribute def LineSegment {
-        doc /* A stretch of text of one style on a line, with its natural width in points. */
+        doc /* A stretch of text of one style on a line, with its natural width in points; an inline picture is a segment of its own that holds the picture. */
         attribute text : String;
         attribute style : RunStyle;
         attribute width : Real;
+        attribute picture : InlineImageItem [0..1];
     }
 
     attribute def TextLine {

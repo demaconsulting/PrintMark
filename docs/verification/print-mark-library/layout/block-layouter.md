@@ -199,6 +199,26 @@ first of its block or on a style that did not ask for it, and a restated default
   decodable and replaced by text.
 - `BlockLayouter_Layout_Figure_InvalidDiagramReportedAndSourceShown`: a diagram that cannot be drawn is reported and its
   source shown as code.
+- `BlockLayouter_Layout_InlineImage_ScaledToLine`, `BlockLayouter_Layout_InlineImage_WidthAttribute`: an inline picture
+  without a size is as high as a line of text with its proportions kept, in the row of its line between the text before
+  and after it; a width, or a width and a height, set the size, and a wide picture is limited to the frame.
+- `BlockLayouter_Layout_InlineImage_MidSentence_XPositionsFollowText` and
+  `BlockLayouter_Layout_InlineImage_Justified_XIncludesExtraSpace`: the picture starts where the text before it ends and
+  the text after it starts where the picture ends, also on a justified line, where the extra space of the spaces is
+  counted and the line ends at the right margin.
+- `BlockLayouter_Layout_InlineImage_TallerThanLine_RowGrows` and
+  `BlockLayouter_Layout_InlineImage_SmallPicture_RowKeepsLineHeight`: a picture taller than the room above the baseline
+  makes the row grow by the difference and moves the text down by it, with the bottom of the picture on the baseline; a
+  small picture leaves the row as high as a line.
+- `BlockLayouter_Layout_InlineImage_WrapsLikeAWord`: twelve pictures in a long paragraph wrap with the words and none
+  passes the right margin.
+- `BlockLayouter_Layout_InlineImage_VectorSvg_StaysVectorWithFigureNode`: a vector picture stays a drawing, a described
+  picture is a figure element that is a child of the paragraph with the alternative text, and one without has none.
+- `BlockLayouter_Layout_InlineImage_Missing_PM0024AndAltText`,
+  `BlockLayouter_Layout_InlineImage_PixelFallback_ReportedOnce`, and
+  `BlockLayouter_Layout_InlineImageInTableCell_StaysAltText`: a missing picture is reported with the code, source and
+  line of a figure (an error when strict) and replaced by text, a picture drawn as pixels is reported once as `PM0038`,
+  and a table cell holds no picture.
 - `BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner`: heading, column header, and one row per
   signer with a signature line and a date line each.
 - `BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups`: a title is printed above the groups.

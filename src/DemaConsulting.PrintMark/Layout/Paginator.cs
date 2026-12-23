@@ -311,7 +311,7 @@ internal static class Paginator
                 if (part.Kind == PartKind.Signatories)
                 {
                     var signatories = partTheme.Signatories;
-                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, metadata, diagnostics), part.Groups);
+                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, FieldTemplate.WithLineBreaks(metadata), diagnostics), part.Groups);
                     rows = layouter.AppendSignatories(new SignatoryRequest(
                         groups,
                         signatories.Columns,
@@ -1010,18 +1010,21 @@ internal static class Paginator
                         var stemTop = bridges ? rowTop - gap : rowTop;
                         items.Add(new PlacedRule(new Area(left + stem.X, stemTop, stem.Width, stem.Bottom + (bridges ? gap : 0)), stem.Color));
                         break;
-                    case RowImage image:
+                    case RowImage image when !image.Inline:
                         items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
                         break;
                 }
             }
 
-            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField))
+            // The text of a row is drawn in the order of the row, with the pictures that stand in the lines between the
+            // pieces of text, so that the reading order follows the sentence
+            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField or RowImage { Inline: true }))
             {
                 var node = item switch
                 {
                     RowText text => text.Node,
                     RowSignatureField field => field.Node,
+                    RowImage image => image.Node,
                     _ => ((RowCellAnchor)item).Node
                 };
                 var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
@@ -1062,6 +1065,9 @@ internal static class Paginator
                     break;
                 case RowSignatureField field:
                     items.Add(new PlacedSignatureField(new Area(left + field.X, at.RowTop + field.Top, field.Width, field.Height), field.Name, field.Node));
+                    break;
+                case RowImage image:
+                    items.Add(new PlacedImage(new Area(left + image.X, at.RowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
                     break;
             }
         }

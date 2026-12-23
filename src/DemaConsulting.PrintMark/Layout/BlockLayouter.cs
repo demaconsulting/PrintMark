@@ -420,7 +420,9 @@ internal sealed partial class BlockLayouter
         var run = CreateRunStyle(style.Text, frame.TextColor);
 
         var items = new List<IInlineItem>();
+        _inline = new InlineContext(frame, style.Text.LineHeight * style.Text.Size);
         Flatten(paragraph.Content, run, node, paragraph, items);
+        _inline = null;
 
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
@@ -623,6 +625,14 @@ internal sealed partial class BlockLayouter
 
             // A numbered heading without a title has only its number on the first row
             IRowItem[] rowItems = column is not null && lines[i].Segments.Count == 0 ? [] : [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+
+            // A line with inline pictures is cut into pieces of text and the pictures; the row grows for a tall picture
+            var grow = 0.0;
+            if (lines[i].Segments.Any(segment => segment.Picture is not null))
+            {
+                rowItems = ImageLineItems(lines[i], x, lineHeight, baseline, node, out grow);
+            }
+
             if (column is not null && i == 0)
             {
                 var numberWidth = column.Run.Measure(column.Text);
@@ -630,7 +640,7 @@ internal sealed partial class BlockLayouter
                 rowItems = [new RowText(frame.X, 0, lineHeight, baseline, numberLine, node), .. rowItems];
             }
 
-            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
+            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight + grow, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
                 Nav = i == 0 ? nav : null,
@@ -721,6 +731,9 @@ internal sealed partial class BlockLayouter
                     break;
                 case SoftBreak:
                     items.Add(new TextItem(" ", style));
+                    break;
+                case InlineImage image:
+                    FlattenImage(image, style, parent, block, items);
                     break;
                 case HardBreak:
                     items.Add(new ForcedBreak());

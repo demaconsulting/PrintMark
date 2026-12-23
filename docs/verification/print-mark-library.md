@@ -223,11 +223,10 @@ with an independent reader.
 - `PrintMarkLibrary_FrontMatter_Block_NotPrinted` (`PrintMark-Lib-FrontMatter`): Front matter text is absent from the
   output.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
-  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, inline HTML tags (`PM0004` twice), and a
-  footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
-  without its tags (`Inline spanned text and comment.`),
-  the footnote reference as `[1]`, and the definition led by `[1]` are all in the output, and an inline HTML comment is
-  absent without a warning.
+  (`PrintMark-Lib-UnsupportedConstructs`): A table, a remote image, an HTML block, inline HTML tags (`PM0004` twice),
+  and a footnote yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline
+  text without its tags (`Inline spanned text and comment.`), the footnote reference as `[1]`, and the definition led by
+  `[1]` are all in the output, and an inline HTML comment is absent without a warning.
 - `PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell`
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
@@ -881,9 +880,25 @@ reads the PDF file back.
   each in a paragraph of its own, give three images in the file (the PNG, the JPEG, and the decorative picture; the SVG
   is a vector drawing with no image object), three figures with their alternative text and the numbered captions "Figure
   1" to "Figure 3", and the fourth picture is decoration without a caption.
-- `PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported`
-  (`PrintMark-Lib-InlineImages`): A picture inside a sentence is replaced by its alternative text, no image is
+- `PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine` (`PrintMark-Lib-InlineImages`): In a strict
+  project, pictures in a sentence, in a list item, and in a quotation are drawn on their lines with no diagnostic: one
+  image object (the raster file used three times) and one vector picture, three `Figure` elements with their
+  alternative text that are children of their paragraphs, and a sentence that reads on around the picture on one line.
+- `PrintMarkLibrary_InlineImages_ReadingOrder_IsTextFigureText` (`PrintMark-Lib-InlineImages`): The content of a
+  paragraph with a picture, read from the file, is a text, the figure element, and the text after it, in that order.
+- `PrintMarkLibrary_InlineImages_AreAccessibleAndDeterministic` (`PrintMark-Lib-InlineImages`): The document with
+  pictures in sentences has no accessibility finding, three figure elements (the picture without alternative text is
+  decoration), and the same bytes when compiled twice.
+- `PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported`
+  (`PrintMark-Lib-InlineImagesNotPlaced`): A picture in a table cell is replaced by its alternative text, no image is
   embedded, and one warning names the file and the line.
+- `PrintMarkLibrary_InlineImagesNotPlaced_AreReportedAndFailStrict` (`PrintMark-Lib-InlineImagesNotPlaced`): A remote
+  picture in a sentence and a picture in a table cell each give `PM0002` as a warning and a successful compilation, and
+  as an error and a failed compilation in a strict project; in both the alternative texts are printed and no figure
+  exists.
+- `PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines` (`PrintMark-Lib-MetadataLineBreaks`): Roles written with
+  `<br>`, with an escaped line feed, and as a block scalar are two lines each in a signatories part, in the table and in
+  the stacked layout, with the first word above the second and no tag printed, and no accessibility finding.
 - `PrintMarkLibrary_PictureProblems_MissingCorruptAndBrokenVector_AreReportedAndReplacedByText`
   (`PrintMark-Lib-PictureProblems`): A picture that is missing, a raster file that is not an image, and a vector file
   that is not valid are three warnings with the file and the lines 3, 5, and 7, each picture is replaced by its

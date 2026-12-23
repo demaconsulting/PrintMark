@@ -68,6 +68,105 @@ public class FieldTemplateTests
     }
 
     /// <summary>
+    ///     Proves that the break tags and the line endings that an author wrote in a value become line feeds, whatever the case
+    ///     and the spacing of the tag, and that a value without a break is unchanged.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_BrVariants_BecomeLineFeed()
+    {
+        // Arrange
+        var meta = Load("a: \"One<br>Two\"\nb: \"One<br/>Two\"\nc: \"One <BR /> Two\"\nd: \"One\\r\\nTwo\"\ne: \"One\\nTwo\"\nf: Plain\n");
+        var context = new FieldContext(meta);
+
+        // Act
+        var result = Expand("{a}|{b}|{c}|{d}|{e}|{f}", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("One\nTwo|One\nTwo|One \n Two|One\nTwo|One\nTwo|Plain", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the template text is never changed (a break tag in a template stays as written), and that the value of
+    ///     a theme constant is literal text that is not changed either.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_TemplateBr_Untouched()
+    {
+        // Arrange
+        var context = new FieldContext(Meta, null, false, new Dictionary<string, string> { ["tag"] = "x<br>y" });
+
+        // Act
+        var result = Expand("a<br>b {title} {theme.tag}", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("a<br>b Guide x<br>y", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the one line feed that a block scalar keeps at its end is dropped, while the line feeds inside stay, and
+    ///     that a list of such values is joined as before.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_BlockScalarTrailingNewline_Dropped()
+    {
+        // Arrange
+        var meta = Load("role: |\n  Head of Design\n  Program Office\nplain: |-\n  Keep\nlist:\n  - |\n    A\n    B\n  - C\n");
+        var context = new FieldContext(meta);
+
+        // Act
+        var result = Expand("[{role}] [{plain}] [{list}]", out var diagnostics, context);
+
+        // Assert
+        Assert.Equal("[Head of Design\nProgram Office] [Keep] [A\nB, C]", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that only the expanded text changes: a reader of the metadata (the title of the PDF file) still sees the
+    ///     value as it was written.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_OtherConsumers_MetadataKeepsTheTextAsWritten()
+    {
+        // Arrange
+        var meta = Load("title: \"Guide<br>Part\"\n");
+
+        // Act
+        var expanded = Expand("{title}", out _, new FieldContext(meta));
+
+        // Assert
+        Assert.Equal("Guide\nPart", expanded);
+        Assert.True(meta.TryGet("title", out var raw));
+        Assert.Equal("Guide<br>Part", Assert.Single(raw.Leaves()).Text);
+    }
+
+    /// <summary>
+    ///     Proves that the copy of a metadata tree has the line breaks of every text turned into line feeds, in maps and
+    ///     lists, and that the original is not changed.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal()
+    {
+        // Arrange
+        var meta = Load("a: \"One<br>Two\"\nlist:\n  - {role: \"X <br/> Y\"}\n  - plain\n");
+
+        // Act
+        var copy = FieldTemplate.WithLineBreaks(meta);
+
+        // Assert
+        Assert.True(copy.TryGet("a", out var a));
+        Assert.Equal("One\nTwo", Assert.Single(a.Leaves()).Text);
+        Assert.True(copy.TryGet("list.0.role", out var role));
+        Assert.Equal("X \n Y", Assert.Single(role.Leaves()).Text);
+        Assert.True(copy.TryGet("list.1", out var plain));
+        Assert.Equal("plain", Assert.Single(plain.Leaves()).Text);
+        Assert.True(meta.TryGet("a", out var original));
+        Assert.Equal("One<br>Two", Assert.Single(original.Leaves()).Text);
+    }
+
+    /// <summary>
     ///     Proves that doubled braces are literal braces.
     /// </summary>
     [Fact]

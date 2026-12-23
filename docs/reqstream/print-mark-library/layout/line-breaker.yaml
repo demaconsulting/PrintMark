@@ -29,9 +29,9 @@ sections:
 
               - id: PrintMark-LineBreaker-WhiteSpace
                 title: >-
-                  The LineBreaker shall fold every run of white space between words (spaces, tabs, and line feeds, also
-                  across the boundaries of differently styled pieces of text) into one space and shall drop white
-                  space at the start and at the end of a line.
+                  The LineBreaker shall fold every run of white space between words (spaces, tabs, and carriage returns,
+                  but not line feeds, also across the boundaries of differently styled pieces of text) into one space
+                  and shall drop white space at the start and at the end of a line.
                 justification: |
                   Folding white space makes the result independent of how the source was wrapped, and a space at the
                   edge of a line would make the text look misaligned.
@@ -99,6 +99,32 @@ sections:
                   - LineBreaker_Break_ForcedBreak_EndsLineAndIsNotJustified
                   - LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine
                   - LineBreaker_Break_NoText_ReturnsNoLines
+
+              - id: PrintMark-LineBreaker-LineFeedBreaks
+                title: >-
+                  The LineBreaker shall treat a line feed inside the text of an item as an explicit line break: it ends
+                  the line, drops the white space on both sides of the break, is never justified, makes no empty line at
+                  the end of the text, and leaves one blank line for each line feed that directly follows another.
+                justification: |
+                  A field value (a signer's role, a title) can carry a line break that the author wrote on purpose
+                  (a block scalar, or a break tag that the field layer turns into a line feed); breaking the line there
+                  gives the author the two lines that were asked for instead of one line of folded text.
+                tests:
+                  - LineBreaker_Break_LineFeedInText_IsForcedBreak
+                  - LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween
+
+              - id: PrintMark-LineBreaker-InlineImage
+                title: >-
+                  The LineBreaker shall treat an inline picture as a word with the width of the picture that is never
+                  split, that sticks to the text next to it until a space or a dash allows a break, that moves to the
+                  next line when it does not fit, that is never merged with a neighbor, and that counts in the natural
+                  widths of the text; a line that holds a picture keeps the picture in its own segment, in order.
+                justification: |
+                  A picture inside a sentence must be placed by the same rules as a word so that lines are broken by the
+                  width that is drawn, and the layout that draws the picture needs it as a segment of its own to know
+                  where to put it.
+                tests:
+                  - LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured
 
               - id: PrintMark-LineBreaker-LongWords
                 title: >-

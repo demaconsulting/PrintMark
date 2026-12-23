@@ -574,6 +574,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs"                        # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs"                   # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.InlineImages.cs"           # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs"            # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs"             # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs"            # unit source
@@ -582,6 +583,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/FlowRow.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests

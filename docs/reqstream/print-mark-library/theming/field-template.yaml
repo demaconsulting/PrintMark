@@ -53,6 +53,25 @@ sections:
                 tests:
                   - FieldTemplate_Expand_DoubledBraces_AreLiteral
 
+              - id: PrintMark-FieldTemplate-LineBreaks
+                title: >-
+                  The FieldTemplate shall turn the break tags (<br>, <br/>, and <br />, in any case) and the line
+                  endings that an author wrote in the text of a metadata value into line feeds when the value is
+                  expanded, shall drop the one line feed that a block scalar keeps at its end, shall change neither the
+                  text of the template nor the value of a theme constant nor the metadata that other readers see, and
+                  shall give the same line feeds for a copy of the metadata made for the places that read values without
+                  a template.
+                justification: |
+                  A role or a title that the author wrote over two lines (a block scalar, or a break tag as in Markdown)
+                  has to print over two lines; folding it into one line changes what the author wrote. Only the expanded
+                  text changes, so the title of the file and the templates mean what they meant.
+                tests:
+                  - FieldTemplate_Expand_BrVariants_BecomeLineFeed
+                  - FieldTemplate_Expand_TemplateBr_Untouched
+                  - FieldTemplate_Expand_BlockScalarTrailingNewline_Dropped
+                  - FieldTemplate_Expand_OtherConsumers_MetadataKeepsTheTextAsWritten
+                  - FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal
+
               - id: PrintMark-FieldTemplate-MissingFields
                 title: >-
                   The FieldTemplate shall expand a field that has no value and no default to nothing and shall report

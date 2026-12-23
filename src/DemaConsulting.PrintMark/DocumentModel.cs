@@ -768,6 +768,17 @@ internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInlin
 }
 
 /// <summary>
+///     A local picture inside running text (<c>text ![x](a.svg) text</c>), drawn on the line.
+/// </summary>
+/// <param name="Picture">The picture and the size the author asked for (<c>{width=.. height=..}</c> after the image).</param>
+/// <param name="Alt">The alternative text for readers who cannot see the picture; empty for a decorative picture.</param>
+internal sealed record InlineImage(PictureRef Picture, string Alt) : IInline
+{
+    /// <inheritdoc/>
+    public string PlainText => Alt;
+}
+
+/// <summary>
 ///     A line break inside a paragraph that the author wrote only to wrap the source; it renders as a space.
 /// </summary>
 internal sealed record SoftBreak : IInline

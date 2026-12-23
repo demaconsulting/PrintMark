@@ -127,6 +127,17 @@ sections:
             tests:
               - DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent
 
+          - id: PrintMark-DocumentModel-InlineImage
+            title: >-
+              The DocumentModel shall represent a picture inside running text as an inline that holds the picture
+              reference (file, kind, title, and the size the author asked for) and the alternative text, whose plain
+              text is the alternative text (nothing for a decorative picture).
+            justification: |
+              A picture in a sentence is drawn by layout, but everything that reads the words (headings, identifiers,
+              fallbacks) must still see the words that describe it.
+            tests:
+              - DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt
+
           - id: PrintMark-DocumentModel-Destinations
             title: >-
               The DocumentModel shall let a heading carry the anchor that links use to name it and the name of its

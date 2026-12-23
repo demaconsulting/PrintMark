@@ -109,12 +109,20 @@ strict mode, or a missing or extra diagnostic is a failure.
   the caption and alternative text of a lone image.
 - `MarkdownParser_Figure_PandocAttributes_ReadWidthAndHeight` and
   `MarkdownParser_Figure_PandocAttributes_BothAndInvalid`: the size attributes, also together and invalid.
-- `MarkdownParser_Figure_NotAlone_StaysParagraph`: two images, or text after an image, make no figure.
-- `MarkdownParser_Figure_RemoteImage_NotFetchedAndReported` and `MarkdownParser_Figure_Extension_LowerCase`: a remote
-  image is text with `PM0002`; the kind of a picture from its extension and a decoded path.
-- `MarkdownParser_Parse_Image_BecomesAltTextWithWarning`, `MarkdownParser_Figure_InlineImage_AltTextAndWarning`, and
-  `MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage`: an image in running text is its alternative text,
-  reported once, with its attributes dropped.
+- `MarkdownParser_Figure_NotAlone_StaysParagraph`: two images, or text around an image, make no figure but a paragraph
+  with inline images.
+- `MarkdownParser_Figure_RemoteImage_NotFetchedAndReported`,
+  `MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict`, and `MarkdownParser_Figure_Extension_LowerCase`: a
+  remote image is text with `PM0002` (an error in a strict project); the kind of a picture from its extension and a
+  decoded path.
+- `MarkdownParser_Figure_InlineImage_IsInlineImageWithoutReport`,
+  `MarkdownParser_Figure_InlineImage_AltFallsBackToTitleThenNothing`,
+  `MarkdownParser_Figure_InlineImageAttributes_ReadWidthAndHeight`, and
+  `MarkdownParser_Parse_Image_BecomesInlineImageOrAltTextWithWarning`: a local image in the text of a paragraph is an
+  inline image with its alternative text (else the title, else none) and the size of its attributes, and is not
+  reported; a remote one is its text with `PM0002`.
+- `MarkdownParser_Figure_InlineImageWhereNotPlaced_AltTextAndWarning`: an image in a table cell, a heading, a link, or
+  with an empty address is written as its alternative text and reported once.
 - `MarkdownParser_Figure_DiagramFence_BecomesFigure`, `MarkdownParser_Figure_DiagramAttributes_CaptionAndWidth`,
   `MarkdownParser_Figure_DiagramAltAttribute_UsedAsAlt`, `MarkdownParser_Parse_DiagramFence_FallbackHasNoCodeOptions`,
   and `MarkdownParser_Figure_OtherCode_Unchanged`: the diagram languages, their attributes and fallback, and the code
@@ -152,7 +160,7 @@ strict mode, or a missing or extra diagnostic is a failure.
   `{version}`, and `{x}` around a span stay text.
 - `MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes`
   (`PrintMark-MarkdownParser-Spans-ImageAttributes`): the attributes after an inline image are still dropped with the
-  image (which is reported as before) in a paragraph that holds a span.
+  image (which is now an inline image and is not reported) in a paragraph that holds a span.
 - `MarkdownParser_Parse_NoSpanMarker_ConvertsAsBefore` (`PrintMark-MarkdownParser-Spans-Compatibility`): a paragraph
   with a bracket, braces, a dot in braces, a link, and a code span that holds a marker gives text, one link, and one
   code span with its text as written, no span, and no diagnostic.

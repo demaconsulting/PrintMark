@@ -1617,26 +1617,27 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a picture inside running text, which cannot be placed, is replaced by its alternative text in the
-    ///     sentence and reported once with the file and the line, so that the author can put it on a line of its own.
+    ///     Proves that a picture inside a table cell, which is not placed, is replaced by its alternative text in the cell
+    ///     and reported once with the file and the line, and that the report is an error when the project is strict.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported()
+    public void PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "docs/guide.md", "# Guide\n\nBefore ![red square](red.png) after.\n");
+        Write(scratch, "docs/guide.md", "# Guide\n\n| Name | Picture |\n| --- | --- |\n| red | ![red square](red.png) |\n");
         File.WriteAllBytes(Path.Join(scratch.Path, "docs", "red.png"), TestImages.Png(20, 20));
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
         using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
 
-        // Assert: the sentence reads on with the alternative text, no image is embedded, and one warning names the line
-        Assert.Matches(@"Before\s+red square\s+after\.", pdf.FoldedText(0));
+        // Assert: the cell reads on with the alternative text, no image is embedded, and one warning names the line
+        Assert.Matches(@"red\s+red square", pdf.FoldedText(0));
         Assert.DoesNotContain("/Subtype /Image", pdf.Raw, StringComparison.Ordinal);
         var warning = Assert.Single(result.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Warning, "docs/guide.md", 3), (warning.Severity, warning.Source?.Replace('\\', '/'), warning.Line));
+        Assert.Equal((DiagnosticSeverity.Warning, "docs/guide.md", 5), (warning.Severity, warning.Source?.Replace('\\', '/'), warning.Line));
+        Assert.True(result.Success);
     }
 
     /// <summary>

@@ -14,13 +14,15 @@ examples:
     kind: source
     language: markdown
     save-as: figures.markdown
-    description: A figure with a size and an alternative text, and a decoration without any text.
+    description: Figures with a size and an alternative text, a decoration without any text, and a picture inside a sentence.
     content: |
       # Figures
 
       ![A blue circle in a frame](images/dot.svg){width=40% alt="A blue circle inside a pale frame"}
 
       ![](images/dot.svg){width=20mm}
+
+      A small ![blue circle](images/dot.svg){height=1em} sits inside this sentence.
   - name: picture
     kind: source
     language: xml
@@ -37,6 +39,16 @@ The caption is the alt text of the image, else its title; the attribute `alt=` c
 not the caption. Captioned figures are numbered "Figure 1: ..." below the picture and listed by a `list-of-figures`
 part. An image with neither alt text nor title is a decoration: it is not tagged and not listed. The document
 [[#figures]] shows both, with the picture [[#picture]].
+
+## Pictures inside a sentence
+
+A local image inside the text of a paragraph (also of a list item or a quotation) is drawn on the line: `text
+![x](logo.svg) text`. Without a size it is as high as a line of text; `{width=.. height=..}` after it (same units as a
+figure) sets the size, and it is never wider than the text. Its bottom stands on the baseline, and a taller picture
+makes its line grow upward. It is a figure inside its paragraph with the alt text (else the title), in the order of the
+sentence, and a decoration with neither; it is not numbered or listed. Problems are reported as for a figure
+(`PM0024`, `PM0025`, `PM0038`). An image in a table cell, a heading, a caption, a line block, or a link, or with an
+empty or remote address, is not drawn: its alt text is written with `PM0002`.
 
 ## Size
 
@@ -79,8 +91,8 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 
 ## Diagnostics
 
-- `PM0002` (warning): the address is empty or remote, or the image is inside running text; the alt text is
-  written instead.
+- `PM0002` (warning; error in strict mode): the image is not drawn (table cell, heading, link, empty or remote
+  address); the alt text is written instead.
 - `PM0024` (warning; error in strict mode): the file is not found or cannot be read, and a line such as
   `[Image: alt text]` takes its place. Fix the path or `resource-path`.
 - `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.

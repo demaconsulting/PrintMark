@@ -17,7 +17,7 @@ change with strict mode are described in [[errors/strict]].
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0001 | Info | A table row span or block content in a cell is written as plain text. Restructure the table. |
-| PM0002 | Warning | An image in running text, or with an empty or remote address: the alt text is written. |
+| PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
 | PM0004 | Warning | Inline HTML: known tags are dropped (`<br>` breaks a line); others, like `<file>`, show. |
 | PM0005 | Warning | A footnote: written as a bracketed label or a paragraph. Move the note into the text. |

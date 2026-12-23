@@ -124,53 +124,125 @@ public class MarkdownParserFigureTests
     }
 
     /// <summary>
-    ///     Proves that an image in running text stays text (its alternative text) and is reported once as not placed.
+    ///     Proves that a local image in running text is an inline image (placed on the line, with its alternative text and
+    ///     path) and is not reported.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Figure_InlineImage_AltTextAndWarning()
+    public void MarkdownParser_Figure_InlineImage_IsInlineImageWithoutReport()
     {
         // Act
-        var result = TableTestSupport.Parse("See ![the cat](cat.png) for details.\n");
+        var result = TableTestSupport.Parse("See ![the cat](img/cat.png \"A title\") for details.\n");
 
         // Assert
         var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
         Assert.Equal("See the cat for details.", InlineText.ToPlainText(paragraph.Content));
-        var diagnostic = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCodes.UnsupportedImage, diagnostic.Code);
-        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
-        Assert.Contains("own", diagnostic.Message, StringComparison.Ordinal);
+        var image = Assert.Single(paragraph.Content.OfType<InlineImage>());
+        Assert.Equal(("the cat", "img/cat.png", ".png", "A title"), (image.Alt, image.Picture.Path, image.Picture.Extension, image.Picture.Title));
+        Assert.Null(image.Picture.Width);
+        Assert.Null(image.Picture.Height);
+        Assert.Empty(result.Diagnostics);
     }
 
     /// <summary>
-    ///     Proves that Pandoc attributes after an image in running text are dropped with the image, not written as text.
+    ///     Proves that an inline image without alternative text uses its title, and has none (decoration) when it has
+    ///     neither.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage()
+    public void MarkdownParser_Figure_InlineImage_AltFallsBackToTitleThenNothing()
     {
         // Act
-        var result = TableTestSupport.Parse("See ![the cat](cat.png){width=50%} for details.\n");
+        var result = TableTestSupport.Parse("A ![](a.png \"Titled\") b ![](b.png) c\n");
+
+        // Assert
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
+        Assert.Equal(["Titled", string.Empty], paragraph.Content.OfType<InlineImage>().Select(image => image.Alt));
+    }
+
+    /// <summary>
+    ///     Proves that Pandoc attributes after an inline image give its size and are not written as text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Figure_InlineImageAttributes_ReadWidthAndHeight()
+    {
+        // Act
+        var result = TableTestSupport.Parse("See ![the cat](cat.png){width=50% height=2em} for details.\n");
 
         // Assert
         var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
         Assert.Equal("See the cat for details.", InlineText.ToPlainText(paragraph.Content));
+        var image = Assert.Single(paragraph.Content.OfType<InlineImage>());
+        Assert.Equal(new Length(50, LengthUnit.Percent), image.Picture.Width);
+        Assert.Equal(new Length(2, LengthUnit.Em), image.Picture.Height);
     }
 
     /// <summary>
-    ///     Proves that two images in one paragraph, and text after an image, make no figure.
+    ///     Proves that two images in one paragraph, and text before, after, or around an image, make no figure but a
+    ///     paragraph with inline images.
     /// </summary>
     [Theory]
-    [InlineData("![a](a.png) ![b](b.png)")]
-    [InlineData("![a](a.png) and more text")]
-    [InlineData("text ![a](a.png)")]
-    [InlineData("![a](a.png)\nnext line")]
-    public void MarkdownParser_Figure_NotAlone_StaysParagraph(string markdown)
+    [InlineData("![a](a.png) ![b](b.png)", 2)]
+    [InlineData("![a](a.png) and more text", 1)]
+    [InlineData("text ![a](a.png)", 1)]
+    [InlineData("![a](a.png)\nnext line", 1)]
+    public void MarkdownParser_Figure_NotAlone_StaysParagraph(string markdown, int images)
     {
         // Act
         var result = TableTestSupport.Parse(markdown);
 
         // Assert
-        Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
-        Assert.NotEmpty(result.Diagnostics);
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
+        Assert.Equal(images, paragraph.Content.OfType<InlineImage>().Count());
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that an image in a table cell, a heading, or a link, or one with an empty address, is written as its
+    ///     alternative text and reported once (a warning).
+    /// </summary>
+    [Theory]
+    [InlineData("| a |\n| --- |\n| x ![cat](cat.png) y |\n", "x cat y")]
+    [InlineData("# Head ![cat](cat.png) tail\n", "Head cat tail")]
+    [InlineData("See [![cat](cat.png)](https://example.org) here\n", "See cat here")]
+    [InlineData("See ![cat]() here\n", "See cat here")]
+    public void MarkdownParser_Figure_InlineImageWhereNotPlaced_AltTextAndWarning(string markdown, string text)
+    {
+        // Act
+        var result = TableTestSupport.Parse(markdown);
+
+        // Assert
+        var report = Assert.Single(result.Diagnostics);
+        Assert.Equal((DiagnosticCodes.UnsupportedImage, DiagnosticSeverity.Warning), (report.Code, report.Severity));
+        var inlines = result.Document.Blocks.Select(block => block switch
+        {
+            Paragraph paragraph => paragraph.Content,
+            Heading heading => heading.Content,
+            TableBlock table => table.Body[0].Cells[0].Content,
+            _ => []
+        }).Single();
+        Assert.Equal(text, InlineText.ToPlainText(inlines));
+        Assert.DoesNotContain(inlines, inline => inline is InlineImage);
+    }
+
+    /// <summary>
+    ///     Proves that a lost picture is an error in a strict project (and a warning otherwise): a remote image, and an image
+    ///     in a table cell.
+    /// </summary>
+    [Theory]
+    [InlineData(false, DiagnosticSeverity.Warning)]
+    [InlineData(true, DiagnosticSeverity.Error)]
+    public void MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict(bool strict, DiagnosticSeverity severity)
+    {
+        // Arrange: a remote image in a sentence, a remote image alone, and a local image in a table cell
+        const string text = "Remote ![a](https://example.org/a.png) here.\n\n![b](https://example.org/b.png)\n\n| x |\n| --- |\n| ![c](c.png) |\n";
+        var sources = new List<MarkdownSource> { new("test.md", text) };
+
+        // Act
+        var result = MarkdownParser.Parse(sources, DemaConsulting.PrintMark.Navigation.LinkTargets.ForNames(sources, null, string.Empty, strict));
+
+        // Assert
+        var reports = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.UnsupportedImage).ToList();
+        Assert.Equal(3, reports.Count);
+        Assert.All(reports, report => Assert.Equal(severity, report.Severity));
     }
 
     /// <summary>

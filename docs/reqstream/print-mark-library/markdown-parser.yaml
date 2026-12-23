@@ -635,24 +635,45 @@ sections:
 
           - id: PrintMark-MarkdownParser-FigureRemote
             title: >-
-              The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic.
+              The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic that
+              is a warning, or an error when the project is strict.
             justification: |
-              Fetching an address while compiling would make the build depend on the network and leak the source.
+              Fetching an address while compiling would make the build depend on the network and leak the source, and a
+              picture that is lost must not pass a strict build unnoticed.
             tests:
               - MarkdownParser_Figure_RemoteImage_NotFetchedAndReported
+              - MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict
 
           - id: PrintMark-MarkdownParser-InlineImages
             title: >-
-              The MarkdownParser shall replace an image inside running text by its alternative text (or a placeholder
-              when there is none), drop the attributes written after it, and report the image once with a diagnostic
-              that says where it was.
+              The MarkdownParser shall read a local image inside the text of a paragraph (a list item and a quotation
+              hold paragraphs) as an inline image that names the picture file and carries the alternative text (else the
+              title, else none for a decorative picture), shall read the width and height of the attributes written
+              after it, and shall report nothing for it.
             justification: |
-              A picture inside a sentence cannot be placed; the alternative text keeps the sentence readable and is
-              also what an assistive technology would announce, and the author is told how to get a figure instead.
+              A picture in a sentence is placed on the line by layout; the attributes after it, which Pandoc documents
+              use, must size it instead of being dropped or printed.
             tests:
-              - MarkdownParser_Parse_Image_BecomesAltTextWithWarning
-              - MarkdownParser_Figure_InlineImage_AltTextAndWarning
-              - MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage
+              - MarkdownParser_Figure_InlineImage_IsInlineImageWithoutReport
+              - MarkdownParser_Figure_InlineImage_AltFallsBackToTitleThenNothing
+              - MarkdownParser_Figure_InlineImageAttributes_ReadWidthAndHeight
+              - MarkdownParser_Figure_NotAlone_StaysParagraph
+              - MarkdownParser_Parse_Image_BecomesInlineImageOrAltTextWithWarning
+              - MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes
+
+          - id: PrintMark-MarkdownParser-InlineImageFallback
+            title: >-
+              The MarkdownParser shall write the alternative text (or a placeholder when there is none) in place of an
+              image that is inside a table cell, a heading, a caption, a line block or a link, or that has an empty
+              address, and shall report each one with PM0002 and the line where it is, as a warning, or as an error when
+              the project is strict.
+            justification: |
+              These places cannot hold a picture that is drawn on the line, so the text keeps the sentence readable; the
+              picture is lost, so a strict build must fail instead of printing a document that lacks it.
+            tests:
+              - MarkdownParser_Figure_InlineImageWhereNotPlaced_AltTextAndWarning
+              - MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict
+              - MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct
 
           - id: PrintMark-MarkdownParser-Diagrams
             title: >-

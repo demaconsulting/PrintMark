@@ -26,8 +26,10 @@ for code.
   that made the run, 0.8 by default) are part of the equality too, so runs that differ in them stay apart; `Measure`
   itself stays the raw width of the text in the face, because the breaker splits small capitals into pieces first (see
   `SmallCaps.Split`) and the pieces it measures and returns never carry the flag.
-- **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style) and `ForcedBreak`.
-- **`LineSegment`**: text of one style on a line with its natural width.
+- **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style), `ForcedBreak`, and
+  `InlineImageItem` (a picture with its width, the `InlinePicture` to draw, and the style of the text around it).
+- **`LineSegment`**: text of one style on a line with its natural width; an inline picture is a segment of its own with
+  no text and the optional `Picture` (neighbors are never merged with it).
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every
   space character). `Text`, `SpaceCount`, and `JustifiedWidth` are derived.
 - **`SmallCaps`** (an internal static class in the same file): the one place that decides which character of a text is
@@ -41,23 +43,27 @@ width and whether a line may break after it.
 
 ##### LineBreaker.Break(items, width, justify)
 
-Algorithm: (1) tokenize: every white space character except non-breaking spaces becomes one space, runs of spaces (also
-across items) collapse, and white space at the start of a paragraph or after a forced break is dropped; a word is cut
-into pieces at style changes; a piece ends with a break opportunity after a hyphen, en or em dash that follows a letter
-or digit. A zero-width space (U+200B) is also a break opportunity; it is not part of any piece, so it is neither drawn
-nor measured (generated reports use it to let long identifiers wrap). The previous character of the current word is
-carried across items, so that a dash at the start of an item follows the last letter or digit of the previous item and
-is a break opportunity; the carried character is cleared by white space, by a forced break, and after a break
-opportunity (so "a--b" breaks only after the first dash). A non-breaking space is an ordinary non-space character of its
-word; (2) fill lines greedily: pieces up to a break opportunity form an unbreakable chunk; a chunk is appended to the
-line (with the space before it) when the line stays within the width, otherwise it starts a new line; (3) a chunk wider
-than a whole line is moved to a line of its own and split between text elements, at least one per line, so that layout
-always ends; the width limit therefore also applies to a group of words joined by non-breaking spaces; (4) lines are
-emitted only when a forced break ends them or text follows, so a forced break at the end of the text starts no line
-after it, but each further consecutive forced break leaves one blank line (n consecutive breaks after text give n - 1
-blank lines); input in which every line is blank gives no lines at all; (5) when justifying, each line except the last
-and except lines that end at a forced break and that has spaces gets `ExtraSpace = (width - natural width) / spaces`.
-Neighboring pieces with equal styles are merged into one segment.
+Algorithm: (1) tokenize: every white space character except non-breaking spaces and the line feed becomes one space,
+runs of spaces (also across items) collapse, and white space at the start of a paragraph or after a forced break is
+dropped; a line feed inside a text is a forced break (the same piece as a `ForcedBreak` item, so the white space before
+it is dropped with the line and the white space after it is dropped at the start of the next one); an inline picture is
+a word piece of its own width and no text that sticks to the text next to it until a space or a dash allows a break, and
+the carried character is cleared after it; a word is cut into pieces at style changes; a piece ends with a break
+opportunity after a hyphen, en or em dash that follows a letter or digit. A zero-width space (U+200B) is also a break
+opportunity; it is not part of any piece, so it is neither drawn nor measured (generated reports use it to let long
+identifiers wrap). The previous character of the current word is carried across items, so that a dash at the start of an
+item follows the last letter or digit of the previous item and is a break opportunity; the carried character is cleared
+by white space, by a forced break, and after a break opportunity (so "a--b" breaks only after the first dash). A
+non-breaking space is an ordinary non-space character of its word; (2) fill lines greedily: pieces up to a break
+opportunity form an unbreakable chunk; a chunk is appended to the line (with the space before it) when the line stays
+within the width, otherwise it starts a new line; (3) a chunk wider than a whole line is moved to a line of its own and
+split between text elements, at least one per line (a picture is never split and starts a new line when it does not fit
+the one it is on), so that layout always ends; the width limit therefore also applies to a group of words joined by
+non-breaking spaces; (4) lines are emitted only when a forced break ends them or text follows, so a forced break at the
+end of the text starts no line after it, but each further consecutive forced break leaves one blank line (n consecutive
+breaks after text give n - 1 blank lines); input in which every line is blank gives no lines at all; (5) when
+justifying, each line except the last and except lines that end at a forced break and that has spaces gets
+`ExtraSpace = (width - natural width) / spaces`. Neighboring pieces with equal styles are merged into one segment.
 
 A word of a run with small capitals is cut into the pieces of `SmallCaps.Split` when it is flushed (at a space, a break
 opportunity, or the end of the item): every piece is measured at its own size, the pieces of one word form one

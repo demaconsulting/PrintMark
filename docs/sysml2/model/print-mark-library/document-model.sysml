@@ -34,6 +34,12 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    attribute def InlineImage :> Inline {
+        doc /* A local picture inside running text, drawn on the line; its plain text is the alternative text (empty for a decorative picture). */
+        attribute picture : PictureRef;
+        attribute alt : String;
+    }
+
     attribute def CodeSpan :> Inline {
         doc /* A short piece of code inside running text. */
         attribute text : String;

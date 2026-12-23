@@ -46,6 +46,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0006` and `PM0028`: a link that cannot be resolved.
 - `PM0050`: text that looks like a Pandoc simple, headerless, or multiline table but fits none of the forms. It is
   written as text, so a strict build must not publish it where a table was meant.
+- `PM0002`: an image that is not drawn and is written as its alt text (a remote or empty address, or an image in a table
+  cell, a heading, a caption, a line block, or a link). The picture is lost, so a strict build must not publish the
+  document without it.
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
   `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
   laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.
@@ -68,7 +71,7 @@ build. Only the `output` file name of a project, which is expanded while the pro
 
 ## What stays as it is
 
-Other warnings found while laying out the pages stay warnings: `PM0002`, `PM0022`, `PM0027`,
+Other warnings found while laying out the pages stay warnings: `PM0022`, `PM0027`,
 `PM0029`, `PM0031`, and `PM0036`. Raw HTML (`PM0003` and `PM0004`) stays a warning too, because its text is
 kept and shown. Information stays information (for example the notes of a diagram renderer, and `PM0051`, a Pandoc
 attribute that PrintMark does not support and drops). A host that must fail on

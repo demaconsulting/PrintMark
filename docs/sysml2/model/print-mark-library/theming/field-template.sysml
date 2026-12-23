@@ -10,7 +10,7 @@ package PrintMarkLibrary_FieldTemplate {
     }
 
     part def FieldTemplate {
-        doc /* Expands text that contains fields in braces, such as {title}, {docnumber}, {version}, {date}, {page}, {pages}, {section}, or any metadata key, with paths, wildcards, defaults, and literal braces; reports missing fields and malformed text as diagnostics. */
+        doc /* Expands text that contains fields in braces, such as {title}, {docnumber}, {version}, {date}, {page}, {pages}, {section}, or any metadata key, with paths, wildcards, defaults, and literal braces; turns the line breaks of a value (break tags and line endings) into line feeds; reports missing fields and malformed text as diagnostics. */
 
         attribute context : FieldContext;
 

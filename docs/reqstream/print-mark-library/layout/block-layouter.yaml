@@ -478,6 +478,52 @@ sections:
                 tests:
                   - BlockLayouter_Layout_Figure_PixelFallbackReportedAsWarningOnce
                   - BlockLayouter_Layout_Figure_VectorDrawingPlacedWithoutNote
+
+              - id: PrintMark-BlockLayouter-InlineImages
+                title: >-
+                  The BlockLayouter shall draw a picture inside the text of a paragraph on the line it stands in, at the
+                  height of a line of text when the author gave no size (or at the width and height the author gave,
+                  never wider than the frame), with its bottom edge on the baseline and the text before and after it at
+                  the positions that the widths of the text and the extra space of a justified line give, and shall make
+                  a row that holds a picture taller than the room above the baseline grow upward, moving the text down
+                  by the same amount.
+                justification: |
+                  A logo or a symbol in a sentence belongs on the line, as in the document the author wrote; the
+                  positions must be exact so that the picture neither overlaps its words nor leaves the margin, and a
+                  tall picture must never be drawn over the row above it.
+                tests:
+                  - BlockLayouter_Layout_InlineImage_ScaledToLine
+                  - BlockLayouter_Layout_InlineImage_WidthAttribute
+                  - BlockLayouter_Layout_InlineImage_MidSentence_XPositionsFollowText
+                  - BlockLayouter_Layout_InlineImage_Justified_XIncludesExtraSpace
+                  - BlockLayouter_Layout_InlineImage_TallerThanLine_RowGrows
+                  - BlockLayouter_Layout_InlineImage_SmallPicture_RowKeepsLineHeight
+                  - BlockLayouter_Layout_InlineImage_WrapsLikeAWord
+
+              - id: PrintMark-BlockLayouter-InlineImageStructure
+                title: >-
+                  The BlockLayouter shall tie an inline picture that has alternative text to a figure element inside the
+                  element of its paragraph, that carries the alternative text, shall leave a picture without alternative
+                  text without an element, as decoration, and shall keep a vector picture a drawing.
+                justification: |
+                  An assistive technology reads the paragraph with the description of the picture where the picture
+                  stands, and decoration is not announced; a vector picture stays sharp at any size.
+                tests:
+                  - BlockLayouter_Layout_InlineImage_VectorSvg_StaysVectorWithFigureNode
+
+              - id: PrintMark-BlockLayouter-InlineImageProblems
+                title: >-
+                  The BlockLayouter shall report an inline picture that cannot be used with the code and the source and
+                  line of the problem a figure has, put its alternative text in its place, report a picture that is
+                  drawn as pixels once as PM0038, and draw no picture inside a table cell.
+                justification: |
+                  A missing or damaged picture must not stop the document, the author needs to see what is missing and
+                  where, and a strict build fails on the same codes as for a figure.
+                tests:
+                  - BlockLayouter_Layout_InlineImage_Missing_PM0024AndAltText
+                  - BlockLayouter_Layout_InlineImage_PixelFallback_ReportedOnce
+                  - BlockLayouter_Layout_InlineImageInTableCell_StaysAltText
+
               - id: PrintMark-BlockLayouter-SignatoryBlocks
                 title: >-
                   The BlockLayouter shall lay out each group of signers as a heading, a column header, and one table row

@@ -1314,16 +1314,57 @@ sections:
 
       - id: PrintMark-Lib-InlineImages
         title: >-
-          The library shall replace a picture that is inside running text by its alternative text and report it once
-          with the source and the line, because such a picture cannot be placed.
+          The library shall draw a local picture inside the text of a paragraph on the line it stands in, at the height
+          of a line of text or at the size written after it, as a figure element with its alternative text inside the
+          paragraph in the order of the sentence (and as decoration when it has none), with the text around it reading
+          on, and shall produce the same file for the same input.
         tags: [system]
         justification: |
-          A picture inside a sentence cannot be placed; the alternative text keeps the sentence readable, and the author
-          is told how to get a figure instead.
+          Documents written for Pandoc put logos and symbols in sentences. A picture that is only its alternative text
+          loses what the author drew, and a picture whose element comes before or after the paragraph would be read to
+          an assistive technology out of place.
         children:
           - PrintMark-MarkdownParser-InlineImages
+          - PrintMark-DocumentModel-InlineImage
+          - PrintMark-LineBreaker-InlineImage
+          - PrintMark-BlockLayouter-InlineImages
+          - PrintMark-BlockLayouter-InlineImageStructure
+          - PrintMark-BlockLayouter-InlineImageProblems
         tests:
-          - PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported
+          - PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine
+          - PrintMarkLibrary_InlineImages_ReadingOrder_IsTextFigureText
+          - PrintMarkLibrary_InlineImages_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-InlineImagesNotPlaced
+        title: >-
+          The library shall write the alternative text in place of a picture that is remote or is in a table cell, a
+          heading, a caption, a line block or a link, and shall report it as PM0002, a warning that is an error in a
+          strict build, so that a lost picture cannot pass a strict build.
+        tags: [system]
+        justification: |
+          These places cannot hold a picture that is drawn on the line, and a remote picture is never fetched. The text
+          keeps the sentence readable, and the author must be told, and a build that must be clean must fail.
+        children:
+          - PrintMark-MarkdownParser-InlineImageFallback
+          - PrintMark-MarkdownParser-FigureRemote
+        tests:
+          - PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported
+          - PrintMarkLibrary_InlineImagesNotPlaced_AreReportedAndFailStrict
+
+      - id: PrintMark-Lib-MetadataLineBreaks
+        title: >-
+          The library shall print a break tag (<br>, <br/>, or <br />) or a line ending written in a metadata value,
+          such as the role of a signer, as a line break where the value is printed, in the table and in the stacked
+          layout of signatories.
+        tags: [system]
+        justification: |
+          Signer roles and titles are often written over two lines (a title and a program). Folded into one line they
+          are wrong, and the break tag that Markdown accepts in the text must also work in the metadata.
+        children:
+          - PrintMark-FieldTemplate-LineBreaks
+          - PrintMark-LineBreaker-LineFeedBreaks
+        tests:
+          - PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines
 
       - id: PrintMark-Lib-Diagrams
         title: >-

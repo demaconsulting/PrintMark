@@ -58,7 +58,8 @@ Constructs and their treatment:
 | Table-like text that is no Pandoc table | the text as Markdown | `PM0050` (Error if strict) |
 | `Table:` or `:` paragraph by a table | the caption of the table | none |
 | Image alone in a paragraph | `FigureBlock` of a file | `PM0002` if remote (text) |
-| Image inside text | its alternative text, or `[image]` | `PM0002` |
+| Local image inside the text of a paragraph | `InlineImage` (alt text, size from attributes) | none |
+| Image in a cell, heading, caption, or link; empty or remote address | its alt text, or `[image]` | `PM0002` |
 | Absolute web or mail link | `Link` with normalized address | none |
 | Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found (error if strict) |
 | Link to a file outside | `Link` with an address under the base | `PM0006` without a base (error if strict) |
@@ -73,7 +74,8 @@ The severity of a diagnostic is a warning unless stated: `PM0001` and `PM0051` a
 of the `LinkTargets` that the caller passes) makes every unresolved link an error, without exception: `PM0006` (a target
 that cannot be linked: an unsafe scheme, an absolute or invalid path, or a file outside the document without a base
 address) as well as `PM0028` (a heading or file of the document that is not found), also for plain Markdown files that
-have no project; it makes `PM0050` (text that looks like a Pandoc table and is none) an error as well. The links that
+have no project; it makes `PM0050` (text that looks like a Pandoc table and is none) and `PM0002` (an image that is lost
+and written as its alternative text) errors as well. The links that
 resolve report nothing in either mode. The parser changes only these diagnostics;
 the other strict rules (unknown and ignored project keys) belong to the project loader, and warnings found later, at
 layout time, stay warnings.
@@ -155,6 +157,16 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   remote image and is never fetched. A fenced block whose first word is a diagram language becomes a figure whose
   picture is the diagram text; the rest of the info string is read as attributes, and the code block (without options)
   is kept as the fallback.
+- Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
+  item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
+  with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,
+  else none: a decorative picture). The attributes in braces after the image are read by `ConvertInlines`
+  (`ApplyImageAttributes`: `width`, `height`, `alt`, the same `ReadSize` as for a figure). A link sets the flag off
+  while its content is converted, because a picture inside a link would need a clickable area of its own. In a table
+  cell, a heading, a caption, a line block, a link, or with an empty or remote address the alternative text (or
+  `[image]`) is written and `PM0002` is reported at the line of the image, a warning, or an error when the project is
+  strict, so that a lost picture fails a strict build. The attributes after an image in a paragraph that also holds a
+  span (the span pass) are still dropped.
 - Tables: Markdig's pipe and grid tables become `TableBlock`: header rows are the rows Markdig marks as header, column
   alignment comes from the separator row, a cell keeps the inlines of its paragraphs (separated by hard breaks), the
   column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span

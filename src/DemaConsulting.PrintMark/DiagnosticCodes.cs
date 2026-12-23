@@ -17,9 +17,10 @@ internal static class DiagnosticCodes
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image that cannot become a figure was replaced by its alternative text (Warning): the image is inside running
-    ///     text and is not placed, or its address is empty or remote (a scheme such as <c>https:</c>) and is never fetched.
-    ///     An image on a line of its own with a local file name becomes a figure; its problems use PM0024 to PM0026.
+    ///     An image that cannot be drawn was replaced by its alternative text (Warning, Error in a strict project): the image
+    ///     is inside a table cell, a heading, a caption, a line block, or a link, or its address is empty or remote (a scheme
+    ///     such as <c>https:</c>) and is never fetched. A local image in the text of a paragraph is drawn on the line, and one
+    ///     on a line of its own becomes a figure; their problems use PM0024 to PM0026.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 

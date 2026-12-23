@@ -241,6 +241,29 @@ public class DocumentModelTests
     }
 
     /// <summary>
+    ///     Proves that an inline image exposes its picture and alternative text, and that its plain text is the alternative
+    ///     text (nothing for a decorative picture), so that headings, identifiers, and fallbacks read the words.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt()
+    {
+        // Arrange
+        var picture = new PictureRef("img/cat.png", null, ".png", "Title", null, null);
+        var described = new InlineImage(picture, "A cat");
+        var decorative = new InlineImage(picture, string.Empty);
+
+        // Act
+        var text = InlineText.ToPlainText([new TextRun("See "), described, new TextRun(" and "), decorative, new TextRun(".")]);
+
+        // Assert
+        Assert.Same(picture, described.Picture);
+        Assert.Equal("A cat", described.Alt);
+        Assert.Equal("A cat", described.PlainText);
+        Assert.Equal(string.Empty, decorative.PlainText);
+        Assert.Equal("See A cat and .", text);
+    }
+
+    /// <summary>
     ///     Proves that both kinds of line break flatten to a single space so that neighboring words stay apart.
     /// </summary>
     [Fact]

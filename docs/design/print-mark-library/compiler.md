@@ -75,27 +75,28 @@ several threads at once raced on them before this).
 
 Diagnostic codes, by stage: parsing `PM0001` (table content simplified, Info: a row span is ignored so that the cell
 stays in its own row, or block content in a cell is written as plain text), `PM0002` (image replaced by its alternative
-text, Warning: inside running text, or with an empty or remote address, which is never fetched), `PM0003` (HTML block),
-`PM0004` (inline HTML, a warning: the tag of a known element is dropped and its text kept, with a line break and bold,
-italic, strikethrough, and code applied; any other tag is written as literal text), `PM0005` (footnote), `PM0006` (link
-target that cannot be linked; a warning, an error in strict mode), `PM0007` (unknown construct or nesting beyond the
-limit), `PM0028` (link to a heading or file that is not found; an error in strict mode); project and theme loading
-`PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014` (Pandoc key ignored), `PM0017` (later feature),
-`PM0020` (theme cycle), `PM0021` (the first-page template of a part has another content width than the template of the
-part, Error), `PM0023` (unknown template), `PM0037` (a metadata override of the command line with a list index that
-cannot be applied, a warning, ignored); layout `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a
-page layer, such as a cover logo, that is missing, cannot be read, or cannot be decoded or embedded; the layer is left
-out; a warning, an error in strict mode) and `PM0022` (page layers), `PM0024` and `PM0025` (the picture of a figure that
-is not found, cannot be read, or is damaged; the line `[Image: ...]` takes its place; a warning, an error in strict
-mode), `PM0026` and `PM0027` (diagrams and table width; `PM0026`, a diagram or chart that cannot be drawn, is a warning,
-an error in strict mode), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as vector graphics, with the
-reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide),
-`PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face can show, replaced by a
-question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does not define, a warning);
-the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be written, a warning),
-`PM0011` (finding of the accessibility check, a warning), `PM0033` (no document date for PDF/A or attachments, a note),
-and `PM0034` (finding of the PDF/A check). Codes are never reused or renumbered; `PM0008` (a character replaced by a
-question mark) is retired and no longer reported, because `PM0035` now reports that case.
+text, Warning, Error in a strict project: in a table cell, a heading, a caption, a line block or a link, or with an
+empty or remote address, which is never fetched), `PM0003` (HTML block), `PM0004` (inline HTML, a warning: the tag of a
+known element is dropped and its text kept, with a line break and bold, italic, strikethrough, and code applied; any
+other tag is written as literal text), `PM0005` (footnote), `PM0006` (link target that cannot be linked; a warning, an
+error in strict mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file
+that is not found; an error in strict mode); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown
+key), `PM0014` (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template
+of a part has another content width than the template of the part, Error), `PM0023` (unknown template), `PM0037` (a
+metadata override of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0015` and
+`PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a page layer, such as a cover logo, that is missing, cannot
+be read, or cannot be decoded or embedded; the layer is left out; a warning, an error in strict mode) and `PM0022` (page
+layers), `PM0024` and `PM0025` (the picture of a figure that is not found, cannot be read, or is damaged; the line
+`[Image: ...]` takes its place; a warning, an error in strict mode), `PM0026` and `PM0027` (diagrams and table width;
+`PM0026`, a diagram or chart that cannot be drawn, is a warning, an error in strict mode), `PM0038` (a diagram or an SVG
+picture drawn as pixels instead of as vector graphics, with the reason; a warning, an error in strict mode), `PM0029`
+and `PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035`
+(a character that no font face can show, replaced by a question mark; a warning, an error in strict mode), `PM0036` (a
+span class that the theme does not define, a warning); the compiler and renderer `PM0009` (no content, a note), `PM0010`
+(a link address that could not be written, a warning), `PM0011` (finding of the accessibility check, a warning),
+`PM0033` (no document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never
+reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no longer reported, because
+`PM0035` now reports that case.
 
 ### Key Methods
 
@@ -368,13 +369,13 @@ the same form.
 The image problems and the missing glyph are the only warnings of the layout stage that strict mode escalates. They are
 escalated in the compiler, not in the layout, because they are findings that the author can fix and that a controlled
 document must not publish (the placeholder looks like content in the PDF file, and a question mark stands where the
-author wrote a character that no font has), while the other layout warnings
-(`PM0022`, `PM0026` and `PM0027`, `PM0029`, `PM0031`, `PM0036`) are decided by the content, and may be chosen
-knowingly. `PM0002` (an image in running text, or with a remote address) is not a missing file
-but a form that is not supported, and stays a warning. `PM0004` and `PM0003` (raw HTML) stay warnings that strict mode
-does not escalate: the text of the author is kept (the tag of a known element is dropped with its text kept, and the
-tag of any other name is written as literal text), so nothing is lost and a strict build across many documents does
-not fail on HTML that a reader can still read.
+author wrote a character that no font has), while the other layout warnings (`PM0022`, `PM0026` and `PM0027`, `PM0029`,
+`PM0031`, `PM0036`) are decided by the content, and may be chosen knowingly. `PM0002` (an image that is not drawn and is
+written as its alternative text) is a parser diagnostic, so the parser makes it an error in a strict project (its
+picture is lost); the layout stage has nothing to escalate for it. `PM0004` and `PM0003` (raw HTML) stay warnings that
+strict mode does not escalate: the text of the author is kept (the tag of a known element is dropped with its text kept,
+and the tag of any other name is written as literal text), so nothing is lost and a strict build across many documents
+does not fail on HTML that a reader can still read.
 
 ### Dependencies
 

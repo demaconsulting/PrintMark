@@ -124,6 +124,9 @@ file and exits with code 1:
 - A link whose target cannot be followed (`PM0006`: a file outside the document without a `link-base-url`, an unsafe
   scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
   a project.
+- An image that is not drawn and is written as its alternative text (`PM0002`): an image in a table cell, a heading, a
+  caption, a line block, or a link, or with an empty or a remote address, so that a lost picture cannot be published by
+  a strict build.
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.

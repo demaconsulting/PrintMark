@@ -72,6 +72,22 @@ default is reported as information (a warning when the context is strict); a val
 deliberate choice and is not reported. A constant that is not defined is reported with the code for a missing field and
 a message that names the constant and tells the author to define it under `constants` or to give a default.
 
+The text of a value that is read from the metadata or from the fields of a part (never the template, never a constant)
+is normalized by `BreakLines` before it is joined or tested for emptiness: `<br>`, `<br/>`, and `<br />` (any case)
+become a line feed, a carriage return and a carriage return with a line feed become a line feed, and the one line feed
+that a block scalar keeps at its end is dropped. `LineBreaker` ends a line at a line feed (and drops the white space
+around it), so a field such as a role runs over several lines in every place that expands it: the stacked signatory
+rows, the cells of the header and footer, and the text layers. No diagnostic is made. A list is joined after each text
+was normalized. The metadata itself is not changed, so other readers of it, such as the title of the PDF file, see the
+text as it was written.
+
+##### FieldTemplate.WithLineBreaks(value)
+
+Gives a copy of a metadata value (a map, a list, or a text) in which every text is normalized as above; the original is
+not changed. It is for the places that read the values of the metadata without a template, such as the signers of the
+table layout of the signatories, which the paginator and the layer painter pass the copy to; they print the line breaks
+of a role as the stacked layout does through `Expand`.
+
 ##### FieldTemplate.SplitSpans(template) and FieldTemplate.IsClassName(name)
 
 `SplitSpans` cuts a template into `TemplateSpan` pieces (the text, still holding its fields, and the class or null) at

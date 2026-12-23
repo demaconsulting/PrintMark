@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -314,5 +315,175 @@ public class PrintMarkLibraryPandocParityTests
         Assert.Equal(strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, report.Severity);
         Assert.Equal(success, result.Success);
         Assert.DoesNotContain(pdf.Elements, element => element.Type is "Table" or "H1" or "H2");
+    }
+
+    /// <summary>
+    ///     Compiles a project from a scratch folder that holds the given files and opens the result.
+    /// </summary>
+    /// <param name="project">The text of <c>printmark.yaml</c>.</param>
+    /// <param name="files">The files to write, by path relative to the folder; a <see cref="string"/> is text and a byte array is binary.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The PDF file read back.</returns>
+    private static PdfReadback CompileProject(string project, IReadOnlyDictionary<string, object> files, out CompileResult result)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), project);
+        foreach (var (path, content) in files)
+        {
+            if (content is byte[] bytes)
+            {
+                File.WriteAllBytes(Path.Join(scratch.Path, path), bytes);
+            }
+            else
+            {
+                File.WriteAllText(Path.Join(scratch.Path, path), (string)content);
+            }
+        }
+
+        using var scope = Scope.Trusted(scratch.Path);
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
+        return PdfReadback.Open(new PrintMarkCompiler().Compile(loaded, out result));
+    }
+
+    /// <summary>
+    ///     The files of the inline image tests: a raster picture, a vector picture, and a document with pictures in a
+    ///     sentence, in a list item, and in a quotation, and one without alternative text.
+    /// </summary>
+    private static Dictionary<string, object> InlineImageFiles() => new()
+    {
+        ["red.png"] = TestImages.Png(40, 20),
+        ["logo.svg"] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/></svg>",
+        ["a.md"] = "# Guide\n\nBefore ![red square](red.png) after, and ![the logo](logo.svg){width=24pt} again.\n\n- Item with ![small red](red.png){height=8pt} inside\n\n> Quote with ![](red.png) decoration\n"
+    };
+
+    /// <summary>
+    ///     Proves that a picture inside a sentence is drawn on the line: it is an image of the file, it is a Figure with its
+    ///     alternative text inside the paragraph, the text around it reads on as one sentence, and the build reports nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine()
+    {
+        // Act
+        using var pdf = CompileProject("printmark: 1\nstrict: true\nfiles: [a.md]\n", InlineImageFiles(), out var result);
+
+        // Assert: no report; the raster pictures are embedded (three uses of one file), the vector one is paths
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+        var figures = pdf.Elements.Where(element => element.Type == "Figure").ToList();
+        Assert.Equal(["red square", "the logo", "small red"], figures.Select(figure => figure.Alt));
+
+        // The figure is a child of its paragraph, and the sentence reads on around it on one line
+        var elements = pdf.Elements;
+        var first = elements.First(element => element.Type == "P" && element.Text.StartsWith("Before", StringComparison.Ordinal));
+        Assert.Equal("Before after, and again.", PdfReadback.Fold(first.Text));
+        var figureIndex = elements.ToList().FindIndex(element => element.Type == "Figure");
+        Assert.Equal(first.Depth + 1, elements[figureIndex].Depth);
+        Assert.Contains(pdf.Lines(0), line => line.Text.StartsWith("Before", StringComparison.Ordinal) && line.Text.Contains("after, and", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the reading order of a paragraph with a picture is text, picture, text (not the picture first), for
+    ///     a picture in the middle of a line and for one that starts a line.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineImages_ReadingOrder_IsTextFigureText()
+    {
+        // Act
+        using var pdf = CompileProject("printmark: 1\nfiles: [a.md]\n", InlineImageFiles(), out _);
+
+        // Assert: the content of the first paragraph is a text, the figure, and the text after it, in that order
+        var structure = PdfLogicalStructure.Read(pdf.Document, null, TestContext.Current.CancellationToken).EnumerateElements().ToList();
+        var paragraph = structure.First(element => element.StandardType?.Value == "P" && element.GetText().TrimStart().StartsWith("Before", StringComparison.Ordinal));
+        var kinds = paragraph.Content.Select(content => content.Kind).ToList();
+        Assert.Equal(PdfLogicalContentKind.Text, kinds[0]);
+        var figureAt = kinds.IndexOf(PdfLogicalContentKind.Element);
+        Assert.True(figureAt > 0, "The figure follows the text before it.");
+        Assert.Contains(PdfLogicalContentKind.Text, kinds.Skip(figureAt + 1));
+    }
+
+    /// <summary>
+    ///     Proves that a document with pictures in sentences has no accessibility finding (the decorative picture is an
+    ///     artifact) and that two compilations give the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineImages_AreAccessibleAndDeterministic()
+    {
+        // Act
+        using var first = CompileProject("printmark: 1\nfiles: [a.md]\n", InlineImageFiles(), out _);
+        using var second = CompileProject("printmark: 1\nfiles: [a.md]\n", InlineImageFiles(), out _);
+
+        // Assert: three described figures; the picture without alternative text is not in the structure
+        Assert.Empty(first.AccessibilityIssues);
+        Assert.Equal(3, first.Elements.Count(element => element.Type == "Figure"));
+        Assert.Equal(first.Bytes, second.Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that a picture that is not placed (a remote picture, and a picture in a table cell) is written as its
+    ///     alternative text and reported (PM0002) as a warning, and as an error that fails a strict build.
+    /// </summary>
+    /// <param name="strict">Whether the project is strict.</param>
+    /// <param name="success">Whether the build is expected to succeed.</param>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void PrintMarkLibrary_InlineImagesNotPlaced_AreReportedAndFailStrict(bool strict, bool success)
+    {
+        // Arrange
+        var files = InlineImageFiles();
+        files["a.md"] = "A remote ![far away](https://example.org/x.png) picture.\n\n| Name | Picture |\n| --- | --- |\n| red | ![in a cell](red.png) |\n";
+
+        // Act
+        using var pdf = CompileProject($"printmark: 1\nstrict: {(strict ? "true" : "false")}\nfiles: [a.md]\n", files, out var result);
+
+        // Assert: two PM0002 reports with the severity of the project, the words printed, and no picture drawn
+        var reports = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.UnsupportedImage).ToList();
+        Assert.Equal(2, reports.Count);
+        Assert.All(reports, report => Assert.Equal(strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, report.Severity));
+        Assert.Equal(success, result.Success);
+        Assert.Contains("far away", PdfReadback.Fold(pdf.AllText), StringComparison.Ordinal);
+        Assert.Contains("in a cell", PdfReadback.Fold(pdf.AllText), StringComparison.Ordinal);
+        Assert.DoesNotContain(pdf.Elements, element => element.Type == "Figure");
+    }
+
+    /// <summary>
+    ///     Proves that a role written with a break tag, or over several lines (a quoted or a block scalar), is printed on
+    ///     several lines in a signatories part, in the table layout and in the stacked layout, and that the tag is not
+    ///     printed.
+    /// </summary>
+    /// <param name="layout">The layout of the signatories: <c>table</c> or <c>stacked</c>.</param>
+    [Theory]
+    [InlineData("table")]
+    [InlineData("stacked")]
+    public void PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines(string layout)
+    {
+        // Arrange: roles with a tag, an escaped line feed, and a block scalar
+        var files = new Dictionary<string, object>
+        {
+            ["a.md"] = "Body.\n",
+            ["theme.yaml"] = $"printmark-theme: 1\nsignatories:\n  layout: {layout}\n  groups: [{{id: approvers, key: approver, heading: Approvers}}]\n  rows: [\"{{name}}\", \"{{role}}\"]\n"
+        };
+        const string project = "printmark: 1\ntheme: [theme.yaml]\nmetadata:\n  title: Guide\n  approver:\n    - {name: Pat, role: \"Lead <br> Ops\"}\n    - {name: Sam, role: \"Chair\\nBoard\"}\n    - name: Lee\n      role: |\n        Head\n        Staff\nparts:\n  - {id: a, files: [a.md]}\n  - {id: sign, kind: signatories, start: next}\n";
+
+        // Act
+        using var pdf = CompileProject(project, files, out var result);
+
+        // Assert: each role is on two lines, one word on each; no tag is printed
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        var text = pdf.AllText;
+        Assert.DoesNotContain("<br", text, StringComparison.Ordinal);
+        var lines = Enumerable.Range(0, pdf.PageCount).SelectMany(pdf.Lines).ToList();
+        foreach (var (first, second) in new[] { ("Lead", "Ops"), ("Chair", "Board"), ("Head", "Staff") })
+        {
+            var upper = lines.First(line => line.Text.Contains(first, StringComparison.Ordinal));
+            var lower = lines.First(line => line.Text.Contains(second, StringComparison.Ordinal));
+            Assert.DoesNotContain(second, upper.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(first, lower.Text, StringComparison.Ordinal);
+            Assert.True(upper.Top < lower.Top, $"'{first}' is above '{second}'.");
+        }
+
+        Assert.Empty(pdf.AccessibilityIssues);
     }
 }

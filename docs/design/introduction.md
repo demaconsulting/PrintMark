@@ -234,6 +234,7 @@ src/DemaConsulting.PrintMark/
 │   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
 │   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)
 │   ├── BlockLayouter.Figures.cs      — Figures and captions (BlockLayouter unit)
+│   ├── BlockLayouter.InlineImages.cs — Pictures inside the text of a paragraph (BlockLayouter unit)
 │   ├── BlockLayouter.ListMarkers.cs  — Markers of numbered lists: digits, letters, roman numerals (BlockLayouter unit)
 │   ├── BlockLayouter.PageBreaks.cs   — Page breaks written in the text (BlockLayouter unit)
 │   ├── BlockLayouter.Signatories.cs  — Signatory blocks (BlockLayouter unit)

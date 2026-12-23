@@ -18,7 +18,8 @@ The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagno
 released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
-error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
+error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its alternative
+text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`,
 `PM0025`), the image of a page layer that cannot be used (`PM0019`), and a character that no font has (`PM0035`) are
 errors, the warnings that are found while a
 project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
@@ -32,7 +33,7 @@ warnings. See *Command-Line Reference*.
 | Code | Severity | Meaning |
 | -------- | ------------------ | ------------------------------------------------------------------------------- |
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
-| `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
+| `PM0002` | Warning (Error, strict) | A remote image, or one in a cell or heading, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
 | `PM0004` | Warning | An inline HTML tag was found; known tags were dropped, other tags were written as text |
 | `PM0005` | Warning | A footnote was found; its label is in square brackets |
@@ -78,8 +79,10 @@ warnings. See *Command-Line Reference*.
 
 - `PM0001` is a note. A row span cannot be drawn, so the cell stays in one row; restructure the table if it matters. A
   list or a code block in a table cell is written as plain text.
-- `PM0002` is reported for an image that is in running text and for an image with a web address. Put the image on a line
-  of its own to get a figure, and use a local file, because PrintMark never fetches anything.
+- `PM0002` is reported for an image that is not drawn: an image in a table cell, a heading, a caption, a line block, or
+  a link, and an image with an empty or a web address. Its alternative text is written instead. Move the image into the
+  text of a paragraph (or onto a line of its own to get a figure), and use a local file, because PrintMark never fetches
+  anything. It is an error in a strict build, so a lost picture fails the build.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
   written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their

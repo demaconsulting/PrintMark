@@ -26,6 +26,7 @@ of the content of a Markdown file.
 | Pipe tables and grid tables | A real table, with a themed header, stripes, borders, and a caption |
 | Simple, headerless, and multiline tables | A real table as well, see *Pandoc Syntax* |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
+| An image inside a sentence | A picture drawn on the line, see *Pictures Inside a Sentence* |
 | A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
 | A fenced div, `::: warning` | An admonition box, see *Admonitions* |
 | Links, autolinks, and bare addresses | Clickable links in the link color, see *Links, Contents, and Bookmarks* |
@@ -47,7 +48,7 @@ HTML, footnotes, and some uncommon constructs fall back to text, with a diagnost
 | HTML blocks | Only the text content is written | `PM0003` |
 | Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
 | Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
-| An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
+| An image in a cell, heading, caption, or link | The alternative text is written; the image is not drawn | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |
 | A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
@@ -137,6 +138,30 @@ pixels by CanvasNet. SVG pictures and diagrams are written as vector graphics wh
 or Pixels* below. A picture that is not found (`PM0024`) or cannot be read
 (`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning. In a strict build the
 warning is an error, so the document is not published with a missing figure.
+
+### Pictures Inside a Sentence
+
+A local image inside the text of a paragraph (also of a list item or a quotation) is drawn on the line it stands in:
+
+```markdown
+Press ![the power button](power.svg) to start, or ![](reset.png){height=10pt} to reset.
+```
+
+Without a size the picture is as high as a line of text, with its proportions kept. The attributes `width` and `height`
+after the image (the same units as for a figure) set another size, and a picture is never wider than the text. The
+bottom edge of the picture stands on the baseline of the line, and a line that holds a picture taller than the room
+above the baseline grows upward so that it never overlaps the line above. The picture is not numbered, captioned, or
+listed.
+
+For assistive technology the picture is a figure inside its paragraph, read in the order of the sentence, with the
+alternative text of the image (else its title); an image with neither is decoration. A picture that is not found
+(`PM0024`), cannot be read (`PM0025`), or is drawn as pixels instead of vectors (`PM0038`) is reported as for a figure,
+and its alternative text is written in its place.
+
+An image is not drawn, and its alternative text is written with `PM0002` instead, when it is inside a table cell, a
+heading, a caption, a line block, or a link, or when its address is empty or remote. `PM0002` is a warning, and an error
+in a strict build, so a picture that is lost cannot pass unnoticed. The attributes after an image in a paragraph that
+also holds a bracketed span are dropped.
 
 ## Diagrams
 

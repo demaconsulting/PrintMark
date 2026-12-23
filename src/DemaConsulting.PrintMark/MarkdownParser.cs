@@ -51,7 +51,7 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 ///     </para>
 ///     <para>
 ///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
-///         supported subset (HTML, footnotes, images inside running text, links to anything but an absolute address) are
+///         supported subset (HTML, footnotes, images in table cells and headings, links to anything but an absolute address) are
 ///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
 ///         on its own and the blocks are concatenated in the order supplied.
 ///     </para>
@@ -196,6 +196,12 @@ internal static partial class MarkdownParser
         ///     The one-based line of the block being converted, used to locate diagnostics found inside inline content.
         /// </summary>
         private int _line = 1;
+
+        /// <summary>
+        ///     Whether the inline content being converted is the text of a paragraph, where a local image is drawn on the
+        ///     line (<see cref="InlineImage"/>) instead of being written as its alternative text.
+        /// </summary>
+        private bool _inlineImages;
 
         /// <summary>
         ///     The text of the source being converted, to measure the lines of a table.
@@ -555,7 +561,11 @@ internal static partial class MarkdownParser
                 case Md.ParagraphBlock paragraph:
                     if (!TryConvertPandocParagraph(paragraph, output, line) && !TryConvertFigure(paragraph, output, line))
                     {
-                        output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
+                        // Only the text of a paragraph can hold a picture that is drawn on the line
+                        _inlineImages = true;
+                        var paragraphContent = ConvertInlines(paragraph.Inline);
+                        _inlineImages = false;
+                        output.Add(new Paragraph(paragraphContent, _source, line));
                     }
 
                     break;
@@ -656,7 +666,7 @@ internal static partial class MarkdownParser
         /// </summary>
         /// <remarks>
         ///     The alternative text of the image is the caption (the Pandoc rule); an image without alternative text uses
-        ///     its title, and an image with neither is decorative. An image in running text stays text (see
+        ///         its title, and an image with neither is decorative. An image in running text is an inline image (see
         ///     <see cref="ConvertImage"/>). A remote image (an address with a scheme) is never fetched: its alternative
         ///     text is written instead and the image is reported.
         /// </remarks>
@@ -713,7 +723,7 @@ internal static partial class MarkdownParser
             // Remote images are never fetched
             if (url.Length == 0 || HasScheme(url))
             {
-                Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is not a local file and is never fetched; its alternative text was written instead.", line);
+                Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is not a local file and is never fetched; its alternative text was written instead.", line, _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
                 output.Add(new Paragraph([new TextRun(alt.Length > 0 ? alt : "[image]")], _source, line));
                 return true;
             }
@@ -1305,14 +1315,14 @@ internal static partial class MarkdownParser
                 return ResolveHtmlTags(result);
             }
 
-            // Pandoc attributes after an image in running text ({width=50%}) belong to the image, which is not placed, so
-            // they are dropped with it instead of being written as text
+            // Pandoc attributes after an image in running text ({width=50%}) belong to the image
             var afterImage = false;
             foreach (var inline in container)
             {
                 if (afterImage && inline is MdInlines.LiteralInline { Content: var content } && content.ToString() is { } text
                     && text.StartsWith('{') && text.IndexOf('}', StringComparison.Ordinal) is var close and > 0)
                 {
+                    ApplyImageAttributes(result, text[..(close + 1)]);
                     AddText(result, text[(close + 1)..]);
                     afterImage = false;
                     continue;
@@ -1652,7 +1662,12 @@ internal static partial class MarkdownParser
                     break;
 
                 case MdInlines.LinkInline link:
-                    AddLink(output, link.Url ?? string.Empty, ConvertInlines(link));
+                    // A picture inside a link would need a clickable area of its own, so it is written as its alternative text
+                    var imagesAllowed = _inlineImages;
+                    _inlineImages = false;
+                    var linkContent = ConvertInlines(link);
+                    _inlineImages = imagesAllowed;
+                    AddLink(output, link.Url ?? string.Empty, linkContent);
                     break;
 
                 case MdInlines.HtmlInline html when html.Tag.StartsWith("<!--", StringComparison.Ordinal):
@@ -1712,26 +1727,74 @@ internal static partial class MarkdownParser
         }
 
         /// <summary>
-        ///     Replaces an image inside running text by its alternative text and reports it.
+        ///     Reads an image inside running text as a picture that is drawn on the line, or as its alternative text.
         /// </summary>
         /// <remarks>
-        ///     Images are placed as figures only when they stand alone in a paragraph; an inline image would need a new kind
-        ///     of item in the line breaker, so it is written as its alternative text instead.
+        ///     A local image in the text of a paragraph (a list item and a quotation hold paragraphs too) is an
+        ///     <see cref="InlineImage"/>. An image in a table cell, a heading, a caption, a line block or a link, with an
+        ///     empty address, or with a remote address (never fetched) is written as its alternative text and reported
+        ///     with <see cref="DiagnosticCodes.UnsupportedImage"/>: a warning, an error when the project is strict, so a
+        ///     picture that is lost cannot go unnoticed in a build that must be clean.
         /// </remarks>
         /// <param name="image">The Markdig image.</param>
-        /// <param name="output">Receives the fallback text.</param>
+        /// <param name="output">Receives the inline image or the fallback text.</param>
         private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
         {
-            Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is inside running text and is not placed; put an image on a line of its own to get a figure. It was replaced by its alternative text.", _line);
+            var url = DecodeUrl(image.Url ?? string.Empty);
+
+            // The alternative text may itself hold an image; it is never drawn
+            var allowed = _inlineImages;
+            _inlineImages = false;
+            var alt = ConvertInlines(image);
+            _inlineImages = allowed;
+
+            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+            if (url.Length > 0 && !HasScheme(url) && allowed)
+            {
+                var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
+                var altText = InlineText.ToPlainText(alt).Trim();
+                output.Add(new InlineImage(new PictureRef(url, null, ExtensionOf(url), title, null, null), altText.Length > 0 ? altText : title ?? string.Empty));
+                return;
+            }
+
+            var reason = url.Length == 0 || HasScheme(url)
+                ? "is not a local file and is never fetched"
+                : "is inside a table cell, a heading, a caption, a line block or a link, where it is not placed";
+            Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' {reason}; it was replaced by its alternative text. Put a local image inside the text of a paragraph to draw it on the line.", _line, severity);
 
             // Keep the alternative text so the sentence still reads; without one, mark where the image was
-            var alt = ConvertInlines(image);
             if (alt.Count == 0)
             {
                 alt.Add(new TextRun("[image]"));
             }
 
             output.AddRange(alt);
+        }
+
+        /// <summary>
+        ///     Applies the Pandoc attributes written after an image (<c>{width=50% height=2em alt=".."}</c>) to the inline
+        ///     image before them; they are dropped when the image was written as text.
+        /// </summary>
+        /// <param name="inlines">The converted inlines; the last one is the image when it has attributes.</param>
+        /// <param name="attributeText">The attribute text with its braces.</param>
+        private static void ApplyImageAttributes(List<IInline> inlines, string attributeText)
+        {
+            if (inlines.Count == 0 || inlines[^1] is not InlineImage image)
+            {
+                return;
+            }
+
+            var attributes = ParseAttributes(attributeText);
+            var picture = image.Picture with
+            {
+                Width = ReadSize(attributes, "width") ?? image.Picture.Width,
+                Height = ReadSize(attributes, "height") ?? image.Picture.Height
+            };
+            inlines[^1] = image with
+            {
+                Picture = picture,
+                Alt = attributes.TryGetValue("alt", out var alt) && alt.Length > 0 ? alt : image.Alt
+            };
         }
 
         /// <summary>

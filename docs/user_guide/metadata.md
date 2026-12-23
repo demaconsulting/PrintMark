@@ -118,6 +118,14 @@ A list or a map expands to all its text values, joined with ", ". A field that i
 nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A
 template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
 
+A value may run over several lines where it is printed. Write `<br>` (or `<br/>`, `<br />`, in any case) in it, or give
+it a line ending, with a `|` block scalar or `\n` in a double-quoted string, and the text is broken there:
+`role: "Head of Design <br> Program Office"` prints two lines in a signatory row or a header cell. The spaces around
+the break are dropped, and the one line ending that a `|` block scalar keeps at its end is ignored. A folded or plain
+value that spans lines is still folded into one line by YAML. This applies to the text of a value only: a `<br>` in a
+template or in the constant of a theme is printed as written, and the title of the PDF file keeps the text as it is
+written.
+
 ### The Constants of a Theme
 
 A name that starts with `theme.` reads a constant of the theme, the fixed texts that the `constants` key of a theme

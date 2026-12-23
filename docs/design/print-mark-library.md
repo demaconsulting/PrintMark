@@ -290,8 +290,8 @@ destination inside the document.
   scope neither consulted nor widened. An SVG file is a vector drawing with any scope. See *SvgTranslator Design* for
   the investigation, the options, and the decisions.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
-  written once, in its own row, and reported with an information), and pictures inside running text (replaced by their
-  alternative text and reported) are not provided.
+  written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
+  paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.
 
 ### Platform Support
 

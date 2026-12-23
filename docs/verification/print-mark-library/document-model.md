@@ -64,5 +64,8 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent` (`PrintMark-DocumentModel-Span`): a span exposes its
   class and content, copies the list it was given (a later change is not seen), has the plain text of its content also
   inside strong text and through `ToPlainText`, and a derived span has the new content.
+- `DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt` (`PrintMark-DocumentModel-InlineImage`): an inline
+  image exposes its picture reference and alternative text, and its plain text is the alternative text (nothing for a
+  decorative picture), also through `ToPlainText`.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.

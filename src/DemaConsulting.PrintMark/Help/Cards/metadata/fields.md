@@ -62,6 +62,16 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 - Write `\{{` for a literal `{` and `}}` for a literal `}`.
 - There is no prefix for metadata and no date format: `{date}` is just the metadata key `date`.
 
+## Line breaks in values
+
+A value may run over several lines where it is printed. Write `<br>` (also `<br/>` or `<br />`, in any case) in it, or
+let it hold a line ending: a `|` block scalar, or `\n` in a double-quoted string. The text is broken there, and the
+spaces around the break are dropped. `role: "Head of Design <br> Program Office"` prints as two lines in a signatory
+row or a header cell. The one line ending that a `|` scalar keeps at its end is dropped, so `role: |` followed by two
+lines gives two lines, and a folded or plain value that spans lines is folded into spaces by YAML as before. Only the
+values are read this way: a `<br>` in the text of a theme or of a constant is printed as written, and the PDF title
+keeps the text of the metadata as it was written.
+
 ## Prefixes and late fields
 
 `{theme.name}` reads a constant of the theme, never metadata; see [[metadata/constants]]. `{part.title}` reads a
