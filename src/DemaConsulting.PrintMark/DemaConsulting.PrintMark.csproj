@@ -37,11 +37,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <FileScopeBannedApis>true</FileScopeBannedApis>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds CycloneDX and SPDX SBOMs on 'dotnet pack'; shared settings are in ..\Directory.Build.props -->
 
     <!-- API Documentation Configuration -->
     <!-- ApiMark turns this project's XML doc comments into gradually-disclosed Markdown API
@@ -148,7 +144,7 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.7.0" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.2.0" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
 

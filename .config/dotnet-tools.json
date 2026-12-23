@@ -50,6 +50,12 @@
         "fileassert"
       ]
     },
+    "demaconsulting.sbommark.tool": {
+      "version": "0.2.0",
+      "commands": [
+        "sbommark"
+      ]
+    },
     "demaconsulting.lintmark": {
       "version": "0.1.2",
       "commands": [

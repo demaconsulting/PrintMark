@@ -41,11 +41,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <FileScopeBannedApis>true</FileScopeBannedApis>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds CycloneDX and SPDX SBOMs on 'dotnet pack'; shared settings are in ..\Directory.Build.props -->
   </PropertyGroup>
 
   <!-- Runtime Dependencies: the library compiles the Markdown; FileScope is the file and path access of every file the
@@ -66,8 +62,14 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.2.0" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Reviewed license conclusion of the package that only the tool ships; the shared ones are in ..\Directory.Build.props -->
+  <ItemGroup Label="Reviewed license conclusions (2026-12-23)">
+    <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text); DEMA Consulting's own library, reviewed 2026-12-23" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

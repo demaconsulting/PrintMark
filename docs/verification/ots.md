@@ -42,6 +42,7 @@ its requirements to those tests.
 | ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
 | ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
 | SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
+| SbomMark | Self-validation CLI suite plus FileAssert assertion on the SBOMs in the packages |
 | SonarMark | Self-validation CLI suite plus pipeline evidence via SonarCloud report |
 | SonarScanner | FileAssert assertion on the `report-task.txt` of the submitted analysis |
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |

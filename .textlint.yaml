@@ -49,6 +49,7 @@ words:
   - Beziers
   - biblatex
   - citeproc
+  - cyclonedx
   - dejavu
   - DEMA
   - demaconsulting
@@ -85,6 +86,8 @@ words:
   - readback
   - rmse
   - SARIF
+  - sbommark
+  - sboms
   - Sensmetry
   - Setext
   - shopt
