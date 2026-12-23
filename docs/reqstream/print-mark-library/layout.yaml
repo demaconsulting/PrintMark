@@ -618,8 +618,6 @@ sections:
               - PrintMark-FontLibrary-Measurement
               - PrintMark-FontLibrary-Coverage
               - PrintMark-FontLibrary-GlyphFallback
-              - PrintMark-FontLibrary-Measurement
-              - PrintMark-FontLibrary-Coverage
 
           - id: PrintMark-Layout-UnencodableCharacters
             title: >-

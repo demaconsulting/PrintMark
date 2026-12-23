@@ -58,6 +58,11 @@ reported or that stops the other faces from loading is a failure.
   private-use code point U+E000) becomes one question mark and is reported, while a check mark, an arrow, and an emoji
   stay in the text and are not reported; showable text comes back as the same string, and white space that layout
   folds into spaces is left alone.
+- `FontLibrary_MakeShowable_StandaloneUncoveredCombiningMark_BecomesQuestionMarkAndIsReported`: a combining mark that no
+  face has becomes `?` and is reported at the start of a text and after a space, is dropped with a report after a shown
+  character, and goes without a second `?` with a character that was replaced.
+- `PrintMarkLibrary_Fonts_StandaloneUncoveredCombiningMark_IsQuestionMarkAndPM0035` (system test): a paragraph with such
+  a mark at its start and after a space shows `?` in the file and reports one `PM0035` warning.
 - `FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking`: spaces, tabs, and wide spaces are
   breaking white space; the non-breaking space and letters are not.
 - `FontLibrary_Measure_Kerning_AppliesPairsInsideWordsButNeverAcrossSpaces`: with kerning a word with real pairs is

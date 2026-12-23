@@ -124,12 +124,13 @@ only report of the unit, and every symbol that the chain draws is kept as writte
 of invisible characters are handled without a report: a zero-width or ignorable character that has nothing to show (the
 zero-width space U+200B, the word joiner U+2060, and the zero-width no-break space U+FEFF) is dropped; a non-breaking
 space that this face lacks stays when a face of the chain has it (it is drawn with that face) and becomes an ordinary
-space otherwise; and a combining mark, emoji modifier, joiner, or selector that
-directly follows a character that was itself replaced belongs to that character and is dropped, whether or not a face
-has a glyph for it (a selector left behind a `?` means nothing). A visible mark that the face of its character lacks
-cannot be drawn and is reported. A text of characters that every face covers is returned as the same string instance.
-Preconditions: `face` and `text` are not null. `BlockLayouter.MakeShowable` reports the `missing` characters as `PM0035`
-(Warning), once per distinct character; the compiler escalates the warning in a strict project.
+space otherwise; and a combining mark, emoji modifier, joiner, or selector that directly follows a character that was
+itself replaced belongs to that character and is dropped, whether or not a face has a glyph for it (a selector left
+behind a `?` means nothing). A visible mark that the face of its character lacks cannot be drawn on that character and
+is reported; a visible mark with no character to belong to (at the start of the text, or after white space) is a missing
+glyph like any other and becomes `?`. A text of characters that every face covers is returned as the same string
+instance. Preconditions: `face` and `text` are not null. `BlockLayouter.MakeShowable` reports the `missing` characters
+as `PM0035` (Warning), once per distinct character; the compiler escalates the warning in a strict project.
 
 #### Error Handling
 

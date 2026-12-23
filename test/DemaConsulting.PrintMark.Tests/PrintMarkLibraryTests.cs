@@ -1265,6 +1265,23 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a paragraph that starts with a combining mark that no font has shows a question mark in its place and
+    ///     reports PM0035 once, instead of dropping the mark silently.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Fonts_StandaloneUncoveredCombiningMark_IsQuestionMarkAndPM0035()
+    {
+        // Act: the mark is at the start of a paragraph, and again after a space
+        using var pdf = Compile("\u1AB0 start and \u1AB0 again\n", null, out var result);
+
+        // Assert
+        Assert.Contains("? start and ? again", pdf.FoldedAllText, StringComparison.Ordinal);
+        var warning = Assert.Single(result.Diagnostics, d => d.Code == "PM0035");
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("U+1AB0", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that the same input gives byte-identical output twice, also for text that needs the fallback faces.
     /// </summary>
     [Fact]

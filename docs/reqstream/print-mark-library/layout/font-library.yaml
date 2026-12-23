@@ -110,6 +110,8 @@ sections:
                   it needs no glyph.
                 tests:
                   - FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported
+                  - FontLibrary_MakeShowable_StandaloneUncoveredCombiningMark_BecomesQuestionMarkAndIsReported
+                  - PrintMarkLibrary_Fonts_StandaloneUncoveredCombiningMark_IsQuestionMarkAndPM0035
                   - FontLibrary_IsBreakingWhitespace_Characters_ClassifiesBreakingAndNonBreaking
                 children:
                   - PrintMark-Shared-Fonts-GlyphFallback

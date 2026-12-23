@@ -623,6 +623,9 @@ internal sealed class FontLibrary
     internal static string MakeShowable(FontFace primary, string text, ICollection<int>? missing)
     {
         var result = new StringBuilder(text.Length);
+
+        // Whether the character before is drawn text that a mark can belong to (not white space, not the start of the text)
+        var afterBase = false;
         foreach (var run in GlyphFallback.SplitRuns(primary.Source!, text, StandardChain))
         {
             var face = run.Face;
@@ -643,6 +646,7 @@ internal sealed class FontLibrary
                     // White space that layout folds into spaces is never drawn, so it needs no glyph of its own
                     result.Append(rune);
                     afterMissing = false;
+                    afterBase = !Rune.IsWhiteSpace(rune);
                 }
                 else if (!GlyphFallback.NeedsGlyph(codePoint))
                 {
@@ -652,18 +656,22 @@ internal sealed class FontLibrary
                     if (Rune.IsWhiteSpace(rune))
                     {
                         result.Append(StandardChain.GetCandidates(primary.Source!).Any(candidate => candidate.Covers(codePoint)) ? rune : new Rune(' '));
+                        afterBase = false;
                     }
                 }
-                else if (IsJoined(codePoint))
+                else if (IsJoined(codePoint) && afterBase)
                 {
-                    // A visible mark that the face of its character lacks cannot be drawn
+                    // A visible mark that the face of its character lacks cannot be drawn on that character
                     missing?.Add(codePoint);
                 }
                 else
                 {
+                    // A character that no face has, or a mark with no character to belong to (at the start of the text or
+                    // after white space): shown as a question mark, like any other missing glyph
                     result.Append('?');
                     missing?.Add(codePoint);
                     afterMissing = true;
+                    afterBase = true;
                 }
             }
         }

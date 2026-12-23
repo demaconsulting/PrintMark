@@ -806,6 +806,33 @@ public class FontLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a combining mark that no face has and that has no character to belong to (at the start of a text,
+    ///     or after white space) is a missing glyph like any other: it becomes a question mark and is reported, while a
+    ///     mark that follows a shown character is dropped with a report, and a mark that follows a replaced character goes
+    ///     with it without a second question mark.
+    /// </summary>
+    [Fact]
+    public void FontLibrary_MakeShowable_StandaloneUncoveredCombiningMark_BecomesQuestionMarkAndIsReported()
+    {
+        // Arrange: U+1AB0 (combining doubled circumflex accent above) is in no bundled font
+        var face = new FontLibrary().Resolve("Liberation Sans", false, false);
+        var missing = new List<int>();
+
+        // Act
+        var atStart = face.MakeShowable("\u1AB0 start", missing);
+        var afterSpace = face.MakeShowable("a \u1AB0 b", missing);
+        var afterBase = face.MakeShowable("e\u1AB0x", missing);
+        var afterReplaced = face.MakeShowable("\uE000\u1AB0", missing);
+
+        // Assert
+        Assert.Equal("? start", atStart);
+        Assert.Equal("a ? b", afterSpace);
+        Assert.Equal("ex", afterBase);
+        Assert.Equal("?", afterReplaced);
+        Assert.Equal([0x1AB0, 0x1AB0, 0x1AB0, 0xE000], missing);
+    }
+
+    /// <summary>
     ///     Proves that a custom theme font given as an additional face wins over the bundled family of the same name, that
     ///     the style slots of the theme (not the file) decide which face is bold or italic, and that the standard
     ///     fallback chain fills the gaps of the theme font: the symbols the font lacks are drawn by faces of the chain
