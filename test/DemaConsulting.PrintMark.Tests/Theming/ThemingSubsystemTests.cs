@@ -9,7 +9,7 @@ namespace DemaConsulting.PrintMark.Tests.Theming;
 ///     Subsystem-level tests for Theming: the typed theme values and the built-in theme working together, as layout
 ///     and rendering consume them.
 /// </summary>
-public class ThemingSubsystemTests
+public partial class ThemingSubsystemTests
 {
     /// <summary>
     ///     A theme that defines the family <c>Brand</c> from the font file <c>Body-Regular.ttf</c> and draws the images

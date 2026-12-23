@@ -24,8 +24,8 @@ internal to the assembly. Lengths are in points (1/72 inch) unless they are `Len
 `Furniture`, and `NumberHeadings`, and the sections that a theme file can add: `Typography`, `HeadingNumbers`, `Fonts`,
 `Constants` (fixed texts by name, without the prefix `theme.`, that field templates read as `{theme.name}`; empty by
 default), `Styles` (custom named styles), `Spans` (the character styles by class name; empty by default), `Templates`,
-`Defaults`, `Table`, `Caption`, `Figure`, `Navigation`, `Signatories`, `Revisions`, and `Admonitions`. Its parts, by
-source file:
+`Defaults`, `Table`, `Caption`, `Figure`, `Navigation`, `Signatories`, `Revisions`, `Markdown` (the styles of the
+Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by source file:
 
 | File | Types and what they describe |
 | --- | --- |
@@ -39,7 +39,8 @@ source file:
 | `Theme.cs` | `AdmonitionStyle` (`Fill`, `Border`, `Bar`, `Title`, `TitleColor`) with the default styles and aliases |
 | `Theme.cs` | `InlineCodeStyle` (`Family`, `SizeScale`, `Background`, `Size`, `Color`) |
 | `Theme.cs` | `SpanStyle` (the character style of a class, every value unset unless stated) and `SizeSpec` |
-| `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (with `Bullets` and `LineHeight`), `RuleStyle` |
+| `Theme.cs` | `LinkStyle`, `QuoteStyle`, `ListStyle` (`Bullets`, `LineHeight`, and the task boxes), `RuleStyle` |
+| `MarkdownStyle.cs` | `MarkdownStyle` (the Markdown construct styles) and `DefinitionStyle` (definition lists) |
 | `Theme.cs` | `PageFurniture` (`Header`, `Footer`, `Text`, distances from the edge) and `RunningText` |
 | `Theme.cs` | `Rgb` (value type) and `TextAlignment` (`Left`, `Center`, `Right`, `Justify`) |
 | `Theme.cs` | `TextTransform` (`None`, `Uppercase`, `Lowercase`) and `TextTransforms.Apply(text, transform)` |
@@ -60,10 +61,12 @@ The values `Typography`, `HeadingNumbering`, `FontSpec`, `ThemeDefaults`, `PageT
 
 Invariants: `Headings` has exactly six entries (level 1 first); `Bullets` is not empty; a `Length` keeps the unit that
 it was written in. `ListStyle.LineHeight` is part of the equality and the hash code of the style with the bullets, which
-compare by content. The unit enforces the two collection invariants when a value is created or changed with `with`, and
-rejects a violation with `ArgumentException` (`ArgumentNullException` for null); the positive lengths and the ranges of
-the other numbers are checked by the code that creates a theme from outside data (see *ThemeBinder Design*), and any
-other code that creates a theme must validate what it reads.
+compare by content, and so are the three task values of the list style. `Theme.Markdown` is a record of records, so it
+compares by value and takes part in the equality and the hash code of the theme. The unit enforces the two collection
+invariants when a value is created or changed with `with`, and rejects a violation with `ArgumentException`
+(`ArgumentNullException` for null); the positive lengths and the ranges of the other numbers are checked by the code
+that creates a theme from outside data (see *ThemeBinder Design*), and any other code that creates a theme must validate
+what it reads.
 
 Defaults. A theme that says nothing has the style that every theme starts from:
 
@@ -76,6 +79,12 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   the vertical padding, `PadLeft` and `PadRight` with the horizontal one), and the table takes the whole width
   (`WidthFraction` is null).
 - **Figure**: centered, at most 80 percent of the content height, caption below, "Figure {n}: ", drawn at 300 dpi.
+- **Markdown styles** (`Theme.Markdown`): the terms of a definition list are the body text in bold (`Definitions.Term`
+  is null, and `GetDefinitionTerm` answers with the body text in bold, so the terms follow the body style), the
+  definitions are indented 24 points, 2 points separate a term from its definition, 8 points separate the entries, and
+  an outermost list has no space above and 8 points below. A task item shows `☐` or `☑` (the ballot boxes, drawn from
+  the fallback fonts) in the color of the text (`ListStyle.TaskColor` is null). Superscripts and subscripts are 0.7 of
+  the size of the text around them, raised by 0.35 of it and lowered by 0.15 of it (`Typography`).
 - **Navigation**: bookmarks for all six levels with the first level expanded, and a table of contents three levels deep
   with a dotted leader, page labels on, no connector, and the entries of a level offset by the step of the level (no
   `Indent` on the `toc-N` styles).

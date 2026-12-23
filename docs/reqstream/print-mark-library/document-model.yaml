@@ -133,3 +133,14 @@ sections:
             tests:
               - DocumentModel_Block_AllKinds_CarrySourceNameAndLine
               - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
+
+          - id: PrintMark-DocumentModel-DefinitionLists
+            title: >-
+              The DocumentModel shall describe a definition list as items of terms and definitions, a list item with
+              the state of a task, and superscript and subscript inlines, each copying the lists it is given and reading
+              as the text of its content.
+            justification: |
+              Layout and rendering consume these constructs without knowing Markdown, so the model must carry them
+              immutably, and the words of a document must be the same with and without scripts.
+            tests:
+              - DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText

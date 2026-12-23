@@ -61,3 +61,7 @@ or any list that changes after the producer changed its own is a failure.
   inside strong text and through `ToPlainText`, and a derived span has the new content.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.
+- `DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText` (`PrintMark-DocumentModel-DefinitionLists`): a
+  definition list, its items, terms, and definitions copy the lists they are given (a later change by the producer is
+  not seen) and reject null, a superscript and a subscript read as the text of their content, and a list item has no
+  task state unless one is given.

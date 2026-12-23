@@ -2553,3 +2553,54 @@ sections:
         tests:
           - PrintMarkCompiler_ApiExamples_XmlDocAndLibraryDescription_Compile
           - PrintMarkLibrary_HelpCards_HostingOperations_MergeListFindSearchRenderAndFilter
+
+      - id: PrintMark-Lib-DefinitionLists
+        title: >-
+          The library shall print a definition list (a term and the definitions under it, in the Pandoc form) with the
+          terms set apart from the indented definitions, in the style of the theme, as a list in the tagged structure,
+          and shall keep the colon caption of a table a caption of that table wherever it stands.
+        tags: [system]
+        justification: |
+          Glossaries and terms-and-abbreviations sections are common in technical documents written for Pandoc, and a
+          document that printed them as running text, or lost the caption of a table because the same colon starts a
+          definition, would not be printable from the Markdown that its authors already have. The structure must be a
+          list so that assistive technology reads a definition list as one: a label for the term and a body for the
+          definition.
+        children:
+          - PrintMark-MarkdownParser-DefinitionLists
+          - PrintMark-MarkdownParser-TableCaptionColon
+          - PrintMark-DocumentModel-DefinitionLists
+          - PrintMark-Layout-DefinitionLists
+          - PrintMark-Theming-MarkdownStyles
+        tests:
+          - PrintMarkLibrary_DefinitionList_TermsAndDefinitions_AreExtractedInOrder
+          - PrintMarkLibrary_DefinitionList_Structure_IsListWithLabelsAndBodies
+          - PrintMarkLibrary_TableCaption_ColonSyntax_StillCaptionsTheTable
+          - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf
+
+      - id: PrintMark-Lib-ScriptsAndTaskLists
+        title: >-
+          The library shall print superscript and subscript text (a caret or a single tilde around the text) smaller and
+          raised or lowered from the line, and the items of a task list with a box in place of the bullet, drawn from
+          the fallback fonts, and shall leave strikethrough (two tildes) as it was.
+        tags: [system]
+        justification: |
+          Units, chemical formulas, versions, and review checklists are everyday content of technical documents.
+          Raised and lowered text must still read as the words that were typed (search and assistive technology get the
+          text), the boxes must show in any theme font, and a document that struck text out must not change meaning.
+        children:
+          - PrintMark-MarkdownParser-Scripts
+          - PrintMark-MarkdownParser-TaskLists
+          - PrintMark-DocumentModel-DefinitionLists
+          - PrintMark-Layout-ScriptsAndTaskLists
+          - PrintMark-Rendering-TextRise
+          - PrintMark-Theming-MarkdownStyles
+        tests:
+          - PrintMarkLibrary_TaskList_Boxes_AreDrawnFromFallbackFontsAndLabeled
+          - PrintMarkLibrary_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted
+          - PrintMarkLibrary_Scripts_DoubleTildeStrikes_SingleTildeLowers
+          - PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical
+          - PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible
+          - PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf

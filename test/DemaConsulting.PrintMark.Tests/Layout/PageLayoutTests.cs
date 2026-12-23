@@ -332,4 +332,35 @@ public class PageLayoutTests
         Assert.Equal("DRAFT", Assert.Single(block.Lines).Text);
         Assert.Equal(("intro", area), (destination.Name, destination.Bounds));
     }
+
+    /// <summary>
+    ///     Proves that a placed run has no rise unless it is given one, and that the paginator carries the rise of a text
+    ///     segment to the placed run.
+    /// </summary>
+    [Fact]
+    public void PageLayout_PlacedRun_Rise_DefaultsToZeroAndTheLayoutCarriesTheRise()
+    {
+        // Arrange
+        var face = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var color = new Rgb(0, 0, 0);
+        var plain = new PlacedRun("abc", face, 11, color, 72, 20, false, false, null, null);
+        var raised = new PlacedRun("abc", face, 11, color, 72, 20, false, false, null, null, 0, 3.5);
+
+        // Act
+        var layout = Paginator.Paginate(
+            new Document(["t.md"], [new Paragraph([new TextRun("m"), new Superscript([new TextRun("2")]), new Subscript([new TextRun("i")])], "t.md", 1)]),
+            BuiltInTheme.Create(PageSize.Letter),
+            FontLibrary.Default,
+            "Test");
+        var runs = layout.Pages[0].Items.OfType<PlacedText>().Where(t => t.Role == ItemRole.Content).SelectMany(t => t.Runs).ToList();
+
+        // Assert
+        Assert.Equal(0, plain.Rise);
+        Assert.Equal(3.5, raised.Rise);
+        Assert.NotEqual(plain, raised);
+        Assert.Equal(["m", "2", "i"], runs.Select(run => run.Text));
+        Assert.Equal(0, runs[0].Rise);
+        Assert.True(runs[1].Rise > 0);
+        Assert.True(runs[2].Rise < 0);
+    }
 }

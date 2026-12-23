@@ -73,3 +73,15 @@ node, a property with a wrong value, or an exception that is not thrown for the 
 - `Markdig_Parse_NestingAtTheBoundary_ParsesJustBelowAndRefusesAtTheLimit` (`PrintMark-OTS-Markdig-NestingLimit`): 127
   nested quotation levels (just below the limit) are parsed with every level kept, and 128 levels raise an
   `ArgumentException`. The boundary is the behavior of Markdig 1.8.0, the version that the library pins.
+- `Markdig_Parse_DefinitionLists_ProducesItemsWithTermsAndDefinitions` (`PrintMark-OTS-Markdig-DefinitionLists`): a term
+  with two colon lines and a term with a definition after a blank line give one list of three items, the first with the
+  term and a definition paragraph, the second with a definition only, and the third with its term.
+- `Markdig_Parse_DefinitionLists_ColonLineAfterPipeTable_SwallowsTheTable` (`PrintMark-OTS-Markdig-DefinitionLists`):
+  the vendor behavior that PrintMark parses colon captions itself: with the extension alone, a colon line after a pipe
+  table makes a definition list and no table.
+- `Markdig_Parse_TaskLists_ProducesBoxInlineWithState` (`PrintMark-OTS-Markdig-TaskLists`): `[ ]` and `[x]` at the start
+  of an item are box inlines with the state, and an item without a box has none.
+- `Markdig_Parse_SuperscriptAndSubscript_ProduceSingleDelimiterEmphasis` and
+  `Markdig_Parse_Strikethrough_ProducesTildeEmphasis` (`PrintMark-OTS-Markdig-SuperSubscript`): a caret run and a single
+  tilde run are emphasis runs of one delimiter, a run with a blank in it is reported as a run too, and two tildes are
+  still the strikethrough run.

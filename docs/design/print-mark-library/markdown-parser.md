@@ -2,8 +2,9 @@
 
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
-The MarkdownParser unit turns Markdown source text into the document model. Its source file is `MarkdownParser.cs` (the
-parser, the `ParseResult` it returns, and the `FrontMatter` record). The public input type `MarkdownSource` belongs to
+The MarkdownParser unit turns Markdown source text into the document model. Its source files are `MarkdownParser.cs`
+(the parser, the `ParseResult` it returns, and the `FrontMatter` record) and `PandocSyntax.cs` (the Markdig extension
+that lets Pandoc table captions and definition lists live together). The public input type `MarkdownSource` belongs to
 the Compiler unit.
 
 ### Purpose
@@ -24,8 +25,9 @@ diagnostics, as the folder that relative links and pictures start from, and as t
 the `FrontMatter` blocks (source name, YAML text, and the number of lines to add to a line of the text to get the line
 of the source).
 
-The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, bare-URL links, pipe tables, grid
-tables, footnotes, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the
+The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, superscript and subscript, bare-URL
+links, pipe tables, grid tables, footnotes, definition lists (with the caption-aware parser of `PandocSyntax.cs`), task
+lists, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the
 class is stateless and thread-safe. A private converter object holds the state of one call: the diagnostics list, the
 heading identifiers already used (so identifiers are unique across all sources), the anchors of the headings of every
 source (a table per source, found before any link is converted so that links may point forward), the front matter
@@ -42,6 +44,10 @@ Constructs and their treatment:
 | Paragraph and inline formatting | `Paragraph` with inlines | none |
 | `[text]{.class}` | `Span` with the class and the content | none (`PM0036` at layout if undefined) |
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
+| Task item (`- [ ]`, `- [x]`) | `ListItem` with its `Task` state; the box is not text | none |
+| Term lines and colon lines | `DefinitionList` of `DefinitionItem` values | none |
+| `^text^` and `~text~` | `Superscript` and `Subscript` (the markers as typed when the run holds a blank) | none |
+| `~~text~~` | `Strikethrough` | none |
 | Quotation, indented code, rule | `BlockQuote`, `CodeBlock`, `ThematicBreak` | none |
 | Fenced code, with attributes | `CodeBlock` with language and `CodeOptions` | none |
 | Fence of a diagram language | `FigureBlock` plus fallback code | none |
@@ -87,6 +93,21 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   a diagnostic found in inline content (an image, inline HTML, a footnote reference, a link target) records the line of
   the inline construct itself, taken from the position that Markdig records for the inline, so a long paragraph points
   at the right line. A table row uses the line of the row.
+- Task lists: Markdig reports the box of a task as an inline at the start of the first paragraph of a list item, and
+  also (as an inline of the same kind) where `[ ]` or `[x]` appears in the middle of a list item. The converter reads
+  the state of an item from the box at the start of its first paragraph, remembers that box, drops it from the text (and
+  the space after it), and writes any other box as the text `[ ]` or `[x]`, so the words of the item are never lost.
+- Definition lists: Markdig makes one item for each colon line, with the term lines as the leading children of the first
+  item of a term and none in the items of a further definition of that term. The converter groups the items into one
+  `DefinitionItem` for each run of terms, with a `DefinitionBody` for each colon line, and converts the blocks after
+  the terms with the ordinary block conversion (`ConvertChildren` takes the index of the first child to convert).
+- Superscript and subscript: Markdig reports `^x^` and `~x~` as emphasis runs of one delimiter. The converter makes a
+  `Superscript` of a caret run and a `Subscript` of a one-tilde run (a two-tilde run stays `Strikethrough`, so
+  strikethrough is unchanged and a single tilde, which was never specified, changes meaning as in Pandoc). Pandoc allows
+  no white space in the run unless it is escaped by a backslash: a backslash and a blank become a no-break space, and a
+  run that still holds a blank, a soft break, or a hard break is written as the text it was typed as (the markers, then
+  the content), so no word is lost.
+- Table captions and definitions: see *Caption-aware definition lists* below.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
 - Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
   as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
@@ -179,6 +200,29 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   where the theme is known (layout, `PM0036`).
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.
+
+#### Caption-aware definition lists (`PandocSyntax.cs`)
+
+Pandoc writes the caption of a table as a paragraph that starts with a colon (`: Caption {#tbl:id}`), before or after
+the table, and a definition as a colon line under its term. Markdig's definition list parser takes every colon line that
+follows a paragraph, so with definition lists on, a caption after a pipe table swallowed the table as the term of a
+definition, and a caption above a table that followed a paragraph became a definition of that paragraph. The extension
+`PandocSyntaxExtension` replaces the parser (at its place in the pipeline) by `CaptionAwareDefinitionListParser`, a
+subclass that declines a colon line when it is the caption of a table, so that the paragraph parser reads it, as it did
+before definition lists were enabled, and `TryReadCaption` of the converter is unchanged. The line is a caption when:
+
+- the paragraph before it is a pipe table (its second line is a pipe delimiter row and its first line has a pipe), with
+  or without a blank line between them (with none, the colon line stays part of that paragraph, as it always did); or
+- it is separated from the paragraph above it by a blank line (or follows no paragraph, in which case Markdig would not
+  open a definition anyway) and a table follows it: the caption paragraph is read to its blank line, the blank lines are
+  skipped, and the next line is a grid table border (`+-` or `+=`) or a row with a pipe that is followed by a pipe
+  delimiter row. The lines are read from the text of the current line, which is the whole text of the document, because
+  Markdig opens blocks one line at a time; inside a quotation the lines carry their prefix and a caption there is not
+  recognized.
+
+Every other colon line is a definition, so a glossary entry that has its definition directly under its term is never
+taken for a caption, even with a table below it. A grid table is a block of its own before the colon line is seen, so a
+caption after a grid table needs no rule. `Table:` captions never start with a colon and are unaffected.
 
 ### Error Handling
 

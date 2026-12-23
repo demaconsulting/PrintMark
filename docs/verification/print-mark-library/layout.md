@@ -558,3 +558,17 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   "ASK" at the full size and 70% of it, the line starts after the text and is 100 points long, the row with the name
   is the runs "A", "NN", " B", and "ELL" at the same two sizes, each run is as wide as its text at its size, and
   nothing is reported.
+
+#### Definition Lists, Task Lists, and Scripts
+
+These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documents through the paginator.
+
+- `LayoutSubsystem_DefinitionList_LongList_ContinuesOverPagesAndKeepsEachTermWithItsDefinition`
+  (`PrintMark-Layout-DefinitionLists`): sixty entries with long definitions run over several pages with every term
+  before its definition in the order of the source, no page ends with a term, and every line is inside the content area.
+- `LayoutSubsystem_Scripts_LineHeightAndWordsAreUnchangedAndRunsCarryTheShift` and
+  `LayoutSubsystem_TaskList_Boxes_StandInPlaceOfBulletsAndTextStaysAlignedAcrossPages`
+  (`PrintMark-Layout-ScriptsAndTaskLists`): a paragraph with a superscript and a subscript has the words, the line
+  height, and the baseline of the same paragraph without them, exactly the scripts carry a rise and a smaller size; a
+  task list of eighty items runs over pages with one box for each item (half of them done), no bullet, and the text of
+  all items at one left edge, right of the boxes.

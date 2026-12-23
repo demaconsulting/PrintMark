@@ -197,6 +197,21 @@ internal sealed record ListBlock(
 }
 
 /// <summary>
+///     Whether a list item is a task of a task list (<c>- [ ]</c> and <c>- [x]</c>), and if so whether it is done.
+/// </summary>
+internal enum TaskState
+{
+    /// <summary>The item is an ordinary list item.</summary>
+    None,
+
+    /// <summary>The item is a task that is not done (<c>[ ]</c>).</summary>
+    Unchecked,
+
+    /// <summary>The item is a task that is done (<c>[x]</c>).</summary>
+    Checked
+}
+
+/// <summary>
 ///     One item of a <see cref="ListBlock"/>, holding blocks of its own (so items may contain paragraphs, nested lists,
 ///     and code).
 /// </summary>
@@ -209,12 +224,125 @@ internal sealed record ListItem(
     int Line) : Block(SourceName, Line)
 {
     /// <summary>
+    ///     Gets whether the item is a task and whether it is done; <see cref="TaskState.None"/> for an ordinary item. A
+    ///     task item shows a box in place of its bullet or number.
+    /// </summary>
+    public TaskState Task { get; init; } = TaskState.None;
+
+    /// <summary>
     ///     The copied blocks.
     /// </summary>
     private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
 
     /// <summary>
     ///     Gets the blocks of the item, in order.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A definition list: terms, each with one or more definitions (the Pandoc <c>Term</c> and <c>: Definition</c> form).
+/// </summary>
+/// <param name="Items">The items of the list, in order; each holds the term or terms and the definitions that belong to them.</param>
+/// <param name="SourceName">Name of the source the list came from.</param>
+/// <param name="Line">One-based line number where the list starts.</param>
+internal sealed record DefinitionList(
+    IReadOnlyList<DefinitionItem> Items,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied items.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionItem> _items = ReadOnlyCopy.Of(Items);
+
+    /// <summary>
+    ///     Gets the items of the list, in order.
+    /// </summary>
+    public IReadOnlyList<DefinitionItem> Items
+    {
+        get => _items;
+        init => _items = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One entry of a <see cref="DefinitionList"/>: the term or terms (several terms share their definitions) and the
+///     definitions of them.
+/// </summary>
+/// <param name="Terms">The terms, one for each line of terms in the source; at least one for an item the parser creates.</param>
+/// <param name="Definitions">The definitions, in order; each holds blocks, so a definition may have several paragraphs, lists, and code.</param>
+internal sealed record DefinitionItem(
+    IReadOnlyList<DefinitionTerm> Terms,
+    IReadOnlyList<DefinitionBody> Definitions)
+{
+    /// <summary>
+    ///     The copied terms.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionTerm> _terms = ReadOnlyCopy.Of(Terms);
+
+    /// <summary>
+    ///     The copied definitions.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionBody> _definitions = ReadOnlyCopy.Of(Definitions);
+
+    /// <summary>
+    ///     Gets the terms of the item.
+    /// </summary>
+    public IReadOnlyList<DefinitionTerm> Terms
+    {
+        get => _terms;
+        init => _terms = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the definitions of the item.
+    /// </summary>
+    public IReadOnlyList<DefinitionBody> Definitions
+    {
+        get => _definitions;
+        init => _definitions = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A term of a definition list: one line of inline content.
+/// </summary>
+/// <param name="Content">The inline content of the term.</param>
+internal sealed record DefinitionTerm(IReadOnlyList<IInline> Content)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the term.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One definition of a term: a sequence of blocks.
+/// </summary>
+/// <param name="Blocks">The blocks of the definition, in order.</param>
+internal sealed record DefinitionBody(IReadOnlyList<Block> Blocks)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the blocks of the definition, in order.
     /// </summary>
     public IReadOnlyList<Block> Blocks
     {
@@ -619,6 +747,54 @@ internal sealed record Strikethrough(IReadOnlyList<IInline> Content) : IInline
 
     /// <summary>
     ///     Gets the struck-through inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
+    /// <inheritdoc/>
+    public string PlainText => InlineText.ToPlainText(Content);
+}
+
+/// <summary>
+///     Content raised above the baseline in a smaller size (a superscript, written <c>x^2^</c> in Markdown).
+/// </summary>
+/// <param name="Content">The raised inline content.</param>
+internal sealed record Superscript(IReadOnlyList<IInline> Content) : IInline
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the raised inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
+    /// <inheritdoc/>
+    public string PlainText => InlineText.ToPlainText(Content);
+}
+
+/// <summary>
+///     Content lowered below the baseline in a smaller size (a subscript, written <c>H~2~O</c> in Markdown).
+/// </summary>
+/// <param name="Content">The lowered inline content.</param>
+internal sealed record Subscript(IReadOnlyList<IInline> Content) : IInline
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the lowered inline content.
     /// </summary>
     public IReadOnlyList<IInline> Content
     {

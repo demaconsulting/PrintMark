@@ -79,6 +79,7 @@ examples before writing a key.
 | Add a document, section, or other part to a project | `project/parts` |
 | Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
+| Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Images and diagrams as figures | `markdown/figures` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |

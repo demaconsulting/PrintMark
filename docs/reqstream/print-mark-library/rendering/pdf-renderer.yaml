@@ -512,3 +512,13 @@ sections:
                   Letter spacing is a visual effect; readers and assistive technology must still receive the words.
                 tests:
                   - PdfRenderer_Render_LetterSpacing_ExtractedTextIsUnchanged
+
+              - id: PrintMark-PdfRenderer-TextRise
+                title: >-
+                  The PdfRenderer shall draw a run with a rise shifted from the baseline by that rise for that run only,
+                  write nothing for a run without a rise, and leave the extracted text and the structure unchanged.
+                justification: |
+                  Superscripts and subscripts are visual shifts; the text that readers and search tools get must be the
+                  text as written, and ordinary text must be exactly as before.
+                tests:
+                  - PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack

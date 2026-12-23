@@ -7,8 +7,10 @@ using Markdig.Extensions.CustomContainers;
 using Markdig.Extensions.EmphasisExtras;
 using Markdig.Extensions.Footnotes;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.TaskLists;
 using Markdig.Extensions.Yaml;
 using Md = Markdig.Syntax;
+using MdDefs = Markdig.Extensions.DefinitionLists;
 using MdInlines = Markdig.Syntax.Inlines;
 
 namespace DemaConsulting.PrintMark;
@@ -44,8 +46,9 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Parsing is delegated to Markdig (CommonMark plus strikethrough, bare-URL links, pipe tables, footnotes,
-///         and YAML front matter, the last so that it can be skipped rather than printed). Markdig's syntax tree is
+///         Parsing is delegated to Markdig (CommonMark plus strikethrough, superscript and subscript, bare-URL links, pipe
+///         tables, definition lists, task lists, footnotes, and YAML front matter, the last so that it can be skipped
+///         rather than printed). Markdig's syntax tree is
 ///         converted at once, so no Markdig type leaves this unit and later stages stay independent of the
 ///         parser library.
 ///     </para>
@@ -77,11 +80,14 @@ internal static class MarkdownParser
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough | EmphasisExtraOptions.Superscript | EmphasisExtraOptions.Subscript)
         .UseAutoLinks()
         .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
         .UseGridTables()
         .UseFootnotes()
+        .UseDefinitionLists()
+        .Use<PandocSyntaxExtension>()
+        .UseTaskLists()
         .UseCustomContainers()
         .UseYamlFrontMatter()
         .Build();
@@ -197,6 +203,11 @@ internal static class MarkdownParser
         ///     The text of the source being converted, to measure the lines of a table.
         /// </summary>
         private string _text = string.Empty;
+
+        /// <summary>
+        ///     The task boxes that start a list item, which are the state of the item and not text.
+        /// </summary>
+        private readonly HashSet<TaskList> _taskBoxes = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     The caption that was read ahead for the table that follows, or <see langword="null"/>.
@@ -394,7 +405,8 @@ internal static class MarkdownParser
         /// <param name="container">The container whose children are converted.</param>
         /// <param name="output">Receives the converted blocks.</param>
         /// <param name="depth">Nesting depth of <paramref name="container"/>; limits recursion.</param>
-        private void ConvertChildren(Md.ContainerBlock container, List<Block> output, int depth)
+        /// <param name="first">The index of the first child to convert; the children before it (the terms of a definition) are skipped.</param>
+        private void ConvertChildren(Md.ContainerBlock container, List<Block> output, int depth, int first = 0)
         {
             // Stop descending at the nesting limit rather than risk the stack; report it once per cut-off
             if (depth > MaxNestingDepth)
@@ -403,12 +415,12 @@ internal static class MarkdownParser
                 return;
             }
 
-            for (var i = 0; i < container.Count; i++)
+            for (var i = first; i < container.Count; i++)
             {
                 var child = container[i];
 
                 // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
-                var attachBack = i > 0 && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
+                var attachBack = i > first && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
                 var attachForward = i + 1 < container.Count && container[i + 1] is Table;
                 if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption))
                 {
@@ -556,6 +568,10 @@ internal static class MarkdownParser
                     output.Add(ConvertList(list, depth));
                     break;
 
+                case MdDefs.DefinitionList definitions:
+                    output.Add(ConvertDefinitionList(definitions, depth));
+                    break;
+
                 case Md.QuoteBlock quote:
                     output.Add(new BlockQuote(ConvertContainer(quote, depth), _source, line));
                     break;
@@ -630,7 +646,15 @@ internal static class MarkdownParser
             var items = new List<ListItem>();
             foreach (var child in list.OfType<Md.ListItemBlock>())
             {
-                items.Add(new ListItem(ConvertContainer(child, depth), _source, child.Line + 1));
+                // A task item starts with the box of the task list extension; the box is a state of the item, not text
+                var task = ReadTaskState(child);
+                var blocks = ConvertContainer(child, depth);
+                if (task != TaskState.None && blocks.Count > 0 && blocks[0] is Paragraph first)
+                {
+                    blocks[0] = first with { Content = TrimStart(first.Content) };
+                }
+
+                items.Add(new ListItem(blocks, _source, child.Line + 1) { Task = task });
             }
 
             // A numbered list may start anywhere; an unparsable start falls back to 1
@@ -638,6 +662,89 @@ internal static class MarkdownParser
                 ? parsed
                 : 1;
             return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+        }
+
+        /// <summary>
+        ///     Reads whether a list item is a task: its first paragraph starts with the box of the task list extension.
+        /// </summary>
+        /// <param name="item">The Markdig list item.</param>
+        /// <returns>The state of the task, or <see cref="TaskState.None"/> for an ordinary item.</returns>
+        private TaskState ReadTaskState(Md.ListItemBlock item)
+        {
+            if (item.FirstOrDefault() is not Md.ParagraphBlock { Inline.FirstChild: TaskList box })
+            {
+                return TaskState.None;
+            }
+
+            _taskBoxes.Add(box);
+            return box.Checked ? TaskState.Checked : TaskState.Unchecked;
+        }
+
+        /// <summary>
+        ///     Removes the white space at the start of inline content (the space between the box of a task and its text).
+        /// </summary>
+        /// <param name="content">The inline content.</param>
+        /// <returns>The content without leading white space in its first text.</returns>
+        private static List<IInline> TrimStart(IReadOnlyList<IInline> content)
+        {
+            var result = content.ToList();
+            if (result.Count > 0 && result[0] is TextRun head)
+            {
+                var rest = head.Text.TrimStart();
+                if (rest.Length == 0)
+                {
+                    result.RemoveAt(0);
+                }
+                else
+                {
+                    result[0] = new TextRun(rest);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     Converts a Markdig definition list into a model list: each run of terms with the definitions that follow it.
+        /// </summary>
+        /// <remarks>
+        ///     Markdig makes one item for each colon line; a colon line without terms of its own (a second definition of
+        ///     the same term) belongs to the entry before it, so that the model holds one entry for each term.
+        /// </remarks>
+        /// <param name="list">The Markdig definition list.</param>
+        /// <param name="depth">Nesting depth of the list.</param>
+        /// <returns>The model list.</returns>
+        private DefinitionList ConvertDefinitionList(MdDefs.DefinitionList list, int depth)
+        {
+            var entries = new List<(List<DefinitionTerm> Terms, List<DefinitionBody> Definitions)>();
+            foreach (var item in list.OfType<MdDefs.DefinitionItem>())
+            {
+                // The terms are the leading children of the item; everything after them is the definition
+                var terms = new List<DefinitionTerm>();
+                var first = 0;
+                while (first < item.Count && item[first] is MdDefs.DefinitionTerm term)
+                {
+                    _line = term.Line + 1;
+                    terms.Add(new DefinitionTerm(ConvertInlines(term.Inline)));
+                    first++;
+                }
+
+                var blocks = new List<Block>();
+                ConvertChildren(item, blocks, depth + 1, first);
+                if (terms.Count > 0 || entries.Count == 0)
+                {
+                    entries.Add((terms, [new DefinitionBody(blocks)]));
+                }
+                else
+                {
+                    entries[^1].Definitions.Add(new DefinitionBody(blocks));
+                }
+            }
+
+            return new DefinitionList(
+                entries.Select(entry => new DefinitionItem(entry.Terms, entry.Definitions)).ToList(),
+                _source,
+                list.Line + 1);
         }
 
         /// <summary>
@@ -1626,7 +1733,17 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.EmphasisInline emphasis:
-                    output.Add(ConvertEmphasis(emphasis));
+                    ConvertEmphasis(emphasis, output);
+                    break;
+
+                case TaskList box:
+                    // The box that starts a task item is read from the list item (see ConvertList) and adds no text; the
+                    // task list extension also finds a box in the middle of an item, which is only text
+                    if (!_taskBoxes.Contains(box))
+                    {
+                        AddText(output, box.Checked ? "[x]" : "[ ]");
+                    }
+
                     break;
 
                 case MdInlines.AutolinkInline auto:
@@ -1676,26 +1793,97 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Maps a Markdig emphasis run to italic, bold, or strikethrough content.
+        ///     Maps a Markdig emphasis run to italic, bold, strikethrough, superscript, or subscript content.
         /// </summary>
+        /// <remarks>
+        ///     <para>
+        ///         The tilde marks deleted text when written twice (<c>~~x~~</c>) and a subscript when written once
+        ///         (<c>H~2~O</c>), and the caret marks a superscript (<c>x^2^</c>); star and underscore choose the weight by
+        ///         how many were written. A run of tildes or carets of any other length is read as the nearest kind.
+        ///     </para>
+        ///     <para>
+        ///         Pandoc allows no white space inside a superscript or subscript unless it is escaped with a backslash
+        ///         (<c>P~a\ cat~</c>), so a run that holds a blank is not one: it is written as the text it was typed as,
+        ///         with the markers. An escaped blank becomes a no-break space.
+        ///     </para>
+        /// </remarks>
         /// <param name="emphasis">The Markdig emphasis run.</param>
-        /// <returns>The model inline for the run.</returns>
-        private IInline ConvertEmphasis(MdInlines.EmphasisInline emphasis)
+        /// <param name="output">Receives the model inline for the run (or the text and content of a run that is not one).</param>
+        private void ConvertEmphasis(MdInlines.EmphasisInline emphasis, List<IInline> output)
         {
             var content = ConvertInlines(emphasis);
 
-            // The tilde marks deleted text; star and underscore choose the weight by how many were written
-            if (emphasis.DelimiterChar == '~')
+            if (emphasis.DelimiterChar == '~' && emphasis.DelimiterCount == 1)
             {
-                return new Strikethrough(content);
+                AddScript(content, "~", marked => new Subscript(marked), output);
+                return;
             }
 
-            return emphasis.DelimiterCount switch
+            if (emphasis.DelimiterChar == '^')
+            {
+                AddScript(content, "^", marked => new Superscript(marked), output);
+                return;
+            }
+
+            if (emphasis.DelimiterChar == '~')
+            {
+                output.Add(new Strikethrough(content));
+                return;
+            }
+
+            output.Add(emphasis.DelimiterCount switch
             {
                 1 => new Emphasis(content),
                 2 => new Strong(content),
                 _ => new Strong([new Emphasis(content)])
-            };
+            });
+        }
+
+        /// <summary>
+        ///     Adds the content of a superscript or subscript run, or the text it was written as when it holds white space.
+        /// </summary>
+        /// <param name="content">The converted content of the run.</param>
+        /// <param name="marker">The marker character that delimits the run.</param>
+        /// <param name="create">Makes the inline of the run from its content.</param>
+        /// <param name="output">Receives the inline, or the marker, the content, and the marker.</param>
+        private static void AddScript(List<IInline> content, string marker, Func<List<IInline>, IInline> create, List<IInline> output)
+        {
+            // A backslash before a blank escapes it: the blank is part of the script and does not break the line
+            for (var i = 0; i < content.Count; i++)
+            {
+                if (content[i] is TextRun run && run.Text.Contains("\\ ", StringComparison.Ordinal))
+                {
+                    content[i] = new TextRun(run.Text.Replace("\\ ", "\u00A0", StringComparison.Ordinal));
+                }
+            }
+
+            var hasBlank = content.Any(inline => inline switch
+            {
+                TextRun text => text.Text.Any(c => char.IsWhiteSpace(c) && c != '\u00A0'),
+                SoftBreak or HardBreak => true,
+                _ => false
+            });
+
+            if (!hasBlank && content.Count > 0)
+            {
+                output.Add(create(content));
+                return;
+            }
+
+            AddText(output, marker);
+            foreach (var inline in content)
+            {
+                if (inline is TextRun text)
+                {
+                    AddText(output, text.Text);
+                }
+                else
+                {
+                    output.Add(inline);
+                }
+            }
+
+            AddText(output, marker);
         }
 
         /// <summary>

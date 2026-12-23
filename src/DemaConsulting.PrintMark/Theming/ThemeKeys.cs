@@ -128,6 +128,11 @@ internal static class ThemeKeys
     public const string StyleFigure = "figure";
 
     /// <summary>
+    ///     The name of the definition list style.
+    /// </summary>
+    public const string StyleDefinitions = "definitions";
+
+    /// <summary>
     ///     The name of the style of the table of contents title.
     /// </summary>
     public const string StyleTocTitle = "toc-title";
@@ -198,7 +203,9 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of the <c>typography</c> section.
     /// </summary>
-    public static readonly ThemeKeySet Typography = new("typography", ["kerning", "justify", "widows", "orphans"]);
+    public static readonly ThemeKeySet Typography = new(
+        "typography",
+        ["kerning", "justify", "widows", "orphans", "script-scale", "superscript-rise", "subscript-drop"]);
 
     /// <summary>
     ///     The keys of the <c>heading-numbers</c> section.
@@ -289,7 +296,7 @@ internal static class ThemeKeys
         Styles,
         [
             StyleBody, StyleCode, StyleQuote, StyleList, StyleRule, StyleLink, StyleTable, StyleCaption, StyleAdmonitions,
-            StyleInlineCode, StyleSpans, StyleFigure, .. HeadingNames, .. TocStyleNames
+            StyleInlineCode, StyleSpans, StyleFigure, StyleDefinitions, .. HeadingNames, .. TocStyleNames
         ],
         Open: true);
 
@@ -372,7 +379,21 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet List = new(
         Styles + ".list",
-        ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height"]);
+        ["indent", "bullets", "item-spacing", "loose-item-spacing", "space-before", "space-after", "line-height", "task-unchecked", "task-checked", "task-color"]);
+
+    /// <summary>
+    ///     The keys of the definition list style.
+    /// </summary>
+    public static readonly ThemeKeySet Definitions = new(
+        Styles + ".definitions",
+        ["term", "indent", "term-gap", "item-spacing", "space-before", "space-after"]);
+
+    /// <summary>
+    ///     The keys of the style of the terms of a definition list: the text keys of a block style.
+    /// </summary>
+    public static readonly ThemeKeySet DefinitionTerm = new(
+        Styles + ".definitions.term",
+        [.. TextKeys, "letter-spacing", "text-transform", "font-variant", "small-caps-size"]);
 
     /// <summary>
     ///     The keys of the inline code style.
@@ -550,7 +571,7 @@ internal static class ThemeKeys
     [
         Root, Fonts, Typography, HeadingNumbers, Navigation, Bookmarks, Toc, TocLeader, TocConnector,
         Signatories, EmptyText, EmptyTextInset, SignatoryGroup, Columns, SignatoryLine, Anchors, SignatureFields, Revisions,
-        StyleNames, Block, TocBlock, Table, Figure, Caption, Code, CodeTokens, Admonition, Quote, List, InlineCode, Span, Rule, Link,
+        StyleNames, Block, TocBlock, Table, Figure, Caption, Code, CodeTokens, Admonition, Quote, List, InlineCode, Span, Rule, Link, Definitions, DefinitionTerm,
         Defaults, DefaultsParts,
         Template, Size, Margins, Content, Background, BackgroundFocus,
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,

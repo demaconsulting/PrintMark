@@ -1,9 +1,9 @@
 # Writing Markdown
 
-PrintMark parses CommonMark with strikethrough, autolinks, pipe tables, grid tables, fenced divs, and a YAML front
-matter block. This chapter lists what is rendered and how, and the small extensions for figures, diagrams, code blocks,
-and notes. Anything else falls back to readable text and is reported with a diagnostic, so a build never fails because
-of the content of a Markdown file.
+PrintMark parses CommonMark with strikethrough, superscript and subscript, autolinks, pipe tables, grid tables,
+definition lists, task lists, fenced divs, and a YAML front matter block. This chapter lists what is rendered and how,
+and the small extensions for figures, diagrams, code blocks, and notes. Anything else falls back to readable text and is
+reported with a diagnostic, so a build never fails because of the content of a Markdown file.
 
 ## Supported Constructs
 
@@ -12,11 +12,14 @@ of the content of a Markdown file.
 | Headings, `#` to `######` or underlined | The styles `h1` to `h6` of the theme; optional section numbers |
 | Paragraphs | Wrapped at spaces and after hyphens; justified when the theme or `--justify` asks |
 | Emphasis and strong emphasis | The italic and bold faces of the font |
-| Strikethrough | A line through the text |
+| Strikethrough, `~~text~~` | A line through the text |
+| Superscript `x^2^` and subscript `H~2~O` | Smaller text above or below the line, see *Lists and Scripts* |
 | Code spans | The fixed-pitch font of the `code` style, slightly smaller than the text |
 | `[text]` followed by `{.class}` | A span: the text in a character style of the theme, see *Character Styles* |
 | Hard and soft line breaks | A hard break starts a new line; a soft break is a space |
 | Bulleted and numbered lists | Nested to 64 levels, with a marker for every item; a numbered list may start anywhere |
+| Task lists, `- [ ]` and `- [x]` | A box in place of the bullet, see *Lists and Scripts* |
+| Definition lists, `Term` and `: text` | The term in bold, the definitions indented, see *Lists and Scripts* |
 | Block quotations | Indented with a bar, and may contain other blocks |
 | Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
 | Horizontal rules | A line across the text width |
@@ -33,6 +36,46 @@ compiled into one blank page, and a note says so (`PM0009`).
 Tabs in code blocks are expanded to four-column tab stops, trailing blank lines at the end of a block are dropped, and
 every other space and blank line is kept as written. Words in code are never moved from one line to the next; a line
 that is wider than the panel wraps under its own indentation, or shrinks, see *Code Blocks*.
+
+## Lists and Scripts
+
+Three Pandoc extensions go beyond the basic list.
+
+A **definition list** is a term on a line of its own with its definitions under it, each starting with a colon and a
+space (a `~` works too). The term is set in bold and the definitions are indented under it, so a glossary needs no
+table:
+
+```markdown
+PDF/UA
+: The accessibility standard for PDF files (ISO 14289).
+
+Tagged PDF
+: A PDF file whose content has a logical structure.
+: A requirement of PDF/UA.
+```
+
+A term may have several definitions, several lines of terms may share the definitions under them, and a definition may
+hold several paragraphs, lists, or code when they are indented under it. A blank line may separate the term from its
+first definition. In the structure of the PDF file a definition list is a list: the term is the label of its first item
+and each definition is the body of an item. The theme styles it under `styles.definitions`, see *Themes*.
+
+The colon that starts a definition also starts the caption of a table (`: Caption {#tbl:id}`, see *Tables*). A colon
+line is the caption of a table when a table is next to it: directly below a pipe table with a blank line between them,
+or above a pipe or grid table when a blank line comes before it and the table directly after the blank lines that
+follow it. A colon line directly under a line of text is a definition of that text, also when a table follows it.
+
+A **task list** is a list whose items start with `[ ]` or `[x]`. The item shows a box (☐ or ☑) in place of its bullet or
+number, drawn with the fallback fonts so that it appears in any theme font; a list may mix tasks and ordinary items.
+The boxes and their color are the `task-unchecked`, `task-checked`, and `task-color` keys of the `list` style.
+
+**Superscript and subscript** are written `x^2^` and `H~2~O`. The text is set smaller (0.7 of the size around it),
+raised or lowered from the line, without changing the height of the line, the words that a search or a screen reader
+finds, or the structure. White space is not allowed between the markers: to put a space in, escape it with a backslash
+(`P~a\ cat~`), which makes it a no-break space, and a pair of markers around text that has a blank is written as typed.
+The size, the rise, and the drop are the `script-scale`, `superscript-rise`, and `subscript-drop` keys of `typography`.
+
+Strikethrough is written with two tildes (`~~old~~`) and is unchanged. A single tilde is a subscript, as in Pandoc, so a
+document that used `~old~` for strikethrough must change it to `~~old~~`.
 
 ## What Is Not Rendered
 
@@ -84,10 +127,11 @@ columns:
 Table: Boot timing
 ```
 
-A paragraph that starts with `Table:` or with a colon and a space, directly above or below a table, is its caption.
-The caption is numbered ("Table 1: Boot timing") in the order of the document, and the table is listed in a list of
-tables. A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, borders, padding, stripes, and
-whether the caption goes above or below, see *Themes*.
+A paragraph that starts with `Table:` or with a colon and a space, directly above or below a table, is its caption. The
+caption is numbered ("Table 1: Boot timing") in the order of the document, and the table is listed in a list of tables.
+A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, borders, padding, stripes, and whether the
+caption goes above or below, see *Themes*. A colon line is a caption only next to a table (below a pipe table, or above
+a pipe or grid table, with a blank line before it); under a line of text it is a definition, see *Lists and Scripts*.
 
 Column widths follow the content: every column gets at least the room its longest word needs, and the rest is shared in
 proportion to how much wider each column would like to be. The `width` key of the table style decides whether a table

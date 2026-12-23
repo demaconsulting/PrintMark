@@ -905,6 +905,13 @@ internal sealed class PdfRenderer
 
         content.MoveText(run.X, baseline);
 
+        // A superscript or subscript is drawn shifted from the baseline; the rise is graphics state, so it is put back
+        // after the run, and a run without one writes nothing, which keeps the output of ordinary text as it was
+        if (run.Rise != 0)
+        {
+            content.SetTextRise(run.Rise);
+        }
+
         for (var i = 0; i < stretches.Count; i++)
         {
             if (i > 0)
@@ -913,6 +920,11 @@ internal sealed class PdfRenderer
             }
 
             ShowStretch(content, stretches[i], extraSpace, run.Size);
+        }
+
+        if (run.Rise != 0)
+        {
+            content.SetTextRise(0);
         }
 
         if (run.LetterSpacing != 0)
@@ -1097,6 +1109,9 @@ internal sealed class PdfRenderer
         }
 
         var metrics = run.Face.Font.Metrics;
+
+        // The decorations follow the raised or lowered text (layout coordinates run downward, so a rise moves them up)
+        var textBaseline = baseline - run.Rise;
         var thickness = metrics.UnderlineThickness > 0
             ? metrics.UnderlineThickness * run.Size / 1000.0
             : run.Size * DefaultDecorationThickness;
@@ -1104,7 +1119,7 @@ internal sealed class PdfRenderer
         if (run.Underline)
         {
             // The metrics give the center of the underline below the baseline (a negative number)
-            var center = baseline - (metrics.UnderlinePosition * run.Size / 1000.0);
+            var center = textBaseline - (metrics.UnderlinePosition * run.Size / 1000.0);
             DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
 
@@ -1112,7 +1127,7 @@ internal sealed class PdfRenderer
         {
             // Strike through the middle of the lowercase letters
             var xHeight = metrics.XHeight > 0 ? metrics.XHeight * run.Size / 1000.0 : run.Size * 0.5;
-            var center = baseline - (xHeight / 2);
+            var center = textBaseline - (xHeight / 2);
             DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
     }

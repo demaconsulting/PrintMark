@@ -222,6 +222,9 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `justify` | `true` stretches the lines of the body text to the full width; default `false`; also `--justify` |
 | `widows` | The fewest lines of a paragraph that may stand alone at the top of a page, 1 to 10; default 2 |
 | `orphans` | The fewest lines of a paragraph that may stand alone at the bottom of a page, 1 to 10; default 2 |
+| `script-scale` | The size of superscripts and subscripts, as a multiple of the text around; 0.3 to 1, default 0.7 |
+| `superscript-rise` | How far a superscript is raised, as a multiple of the size around it; 0 to 1, default 0.35 |
+| `subscript-drop` | How far a subscript is lowered, as a multiple of the size around it; 0 to 1, default 0.15 |
 
 With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
 figure sets one paragraph both ways:
@@ -397,7 +400,8 @@ and contents entries, the page labels, the leader, and the markers of lists are 
 | `h1` to `h6` | Headings | Bold, 26, 21, 17, 14, 12, and 11 pt |
 | `code` | Code blocks, and the font of code spans | Liberation Mono 10 pt, panel `#F3F4F6`, padding 6 |
 | `quote` | Block quotations | Bar 3 pt, indent 18 pt, text color `#3F4752` |
-| `list` | Bulleted and numbered lists | Indent 20 pt, bullets for three levels, line height of the body |
+| `list` | Bulleted and numbered lists | Indent 20 pt, three bullet levels, body line height, boxes ☐ and ☑ |
+| `definitions` | Definition lists | Bold terms, definitions indented 24 pt |
 | `rule` | Horizontal rules | 0.75 pt, color `#C9CED6` |
 | `link` | Links | Color `#0B57D0`, underlined |
 | `table` | Tables | See below |
@@ -429,7 +433,8 @@ styles:
     label: "Listing {n}: "
     tokens: {keyword: "#B3262E", type: "#6639BA", string: "#0A3069", comment: "#57606A"}
   quote: {color: "#3F4752", bar-color: "#9CA3AF", bar-width: 3, indent: 18}
-  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8, line-height: 1.3}
+  list: {indent: 20, bullets: ["\u2022", "\u25E6", "\u25AA"], item-spacing: 2, loose-item-spacing: 8, line-height: 1.3, task-checked: "\u2611"}
+  definitions: {indent: 24, term-gap: 2, item-spacing: 8, term: {bold: true}}
   rule: {color: "#C9CED6", thickness: 0.75, space-before: 10, space-after: 14}
   link: {color: "#0B57D0", underline: true}
   inline-code: {size: 9.5, color: "#1F4D2B", background: "#EDF3EE"}
@@ -439,7 +444,8 @@ styles:
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `code` | `background`, `padding`, spacing, `tokens`, `highlight`, `line-number-color`, `number`, `label` |
 | `quote` | `color`, `bar-color`, `bar-width`, `indent`, `space-before`, `space-after` |
-| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, `space-before`, `space-after`, `line-height` |
+| `list` | `indent`, `bullets`, `item-spacing`, `loose-item-spacing`, spacing, `line-height`, task keys |
+| `definitions` | `term` (text keys), `indent`, `term-gap`, `item-spacing`, `space-before`, `space-after` |
 | `rule` | `color`, `thickness`, `space-before`, `space-after` |
 | `link` | `color`, `underline` |
 | `inline-code` | `font`, `size`, `scale`, `color`, `background` |
@@ -454,6 +460,14 @@ deeper level starts the list again.
 `line-height` of `list` is the distance between baselines of the paragraphs of the items, as a multiple of their size
 (0.5 to 5); without it the paragraphs of a list have the line height of the body. The marker of an item stands on the
 baseline of its first line, and the space between items stays `item-spacing` and `loose-item-spacing`.
+
+The items of a task list (`- [ ]` and `- [x]`) show `task-unchecked` (`☐` by default) or `task-checked` (`☑`) in place
+of the bullet, in `task-color` (the text color by default); the box is drawn with the fallback fonts. `definitions`
+styles a definition list: `term` holds the text keys of the terms (`font`, `size`, `color`, `line-height`, `bold`,
+`italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`), which start from the body text in
+bold; `indent` (0 to 200, default 24) is how far the definitions are indented, `term-gap` (default 2) is the space
+between a term and its definition, `item-spacing` (default 8) is the space between entries, and `space-before` and
+`space-after` (default 0 and 8) surround an outermost list.
 
 `inline-code` styles the code that is written inside a line of text, with backticks. Without it a code span is in the
 font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel. `font` is a family

@@ -5,7 +5,8 @@
 The BlockLayouter unit turns the blocks of a document into rows. It is one class declared as a partial class over
 several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings, lists, quotations, rules, and the
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
-captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks), and
+captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
+`BlockLayouter.Definitions.cs` (definition lists), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
@@ -187,6 +188,34 @@ right-aligned in the indent (ending 4 points before the content) on the baseline
 ''s first row, so it is read before the content. An item without content gets a row of its
 own for its marker. Items are separated by the tight or loose item spacing. The structure is a list element, with an
 item element per item holding a label element (the marker) and a body element (the content).
+
+A task item (`ListItem.Task`) uses the box of the list style (`task-unchecked` or `task-checked`) as its marker in place
+of the bullet or number; the boxes take part in the widest-marker measure like any marker, are made showable through
+the fallback chain of the face (the body face has no ballot box, so a face of the chain draws it, as it does for a
+check mark), and take the `task-color` of the list style when it is set. A list may mix tasks and ordinary items.
+
+##### Definition lists
+
+`LayoutDefinitionList` (in `BlockLayouter.Definitions.cs`) lays out a `DefinitionList` with the `definitions` style of
+the theme (`Theme.Markdown.Definitions`). An outermost list is set apart by the style's space before and after (a nested
+list is spaced by the content that holds it), and the entries are separated by `item-spacing`. For each entry the terms
+are laid out one line each, in the text style of the terms (the style's `term`, or the body text in bold) with
+keep-with-next so that a term never ends a page, at the left edge of the list, followed by `term-gap`; then each
+definition is laid out in a frame moved in by `indent`, one nesting level deeper, and a further definition of the same
+term follows after `term-gap`. A definition of one block is laid out like the text of a tight list item (the term gap
+alone separates it from the term and from the next definition), and a definition of several blocks keeps the spacing of
+its blocks. The structure follows the list structure of tagged PDF: one list element, one item element for each
+definition, the terms in the label element of the first item of an entry (one label for all terms of the entry) and each
+definition in the body element of an item, so no item holds two bodies and an item of a further definition has a body
+only.
+
+##### Superscript and subscript
+
+`Flatten` turns `Superscript` and `Subscript` into runs of the style around them with the size multiplied by
+`typography.script-scale` and a `Rise` (points, positive up) of `superscript-rise` times the size of the text around, or
+minus `subscript-drop` times it; a script inside a script adds the rises, and the rise takes part in the equality of
+`RunStyle`, so a raised run never merges with a plain one. The rise does not change the width of the text or the height
+of its line.
 
 ##### Quotations
 

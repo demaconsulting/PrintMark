@@ -201,3 +201,7 @@ failure.
   run give exactly two panels, each a layout artifact at the left edge, the width of its run, and the top and height of
   its line, painted before the first text of the page, and the text of the header and the layer is still an artifact in
   no structure element.
+- `PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack` (`PrintMark-PdfRenderer-TextRise`): a raised run and a lowered run
+  set the text rise to their value once and back to zero, their glyphs are higher and lower by that rise, the text of
+  the line is read in order, the file has no accessibility finding, and a run with a rise of zero gives exactly the file
+  of a run that never had one and writes no rise operator.

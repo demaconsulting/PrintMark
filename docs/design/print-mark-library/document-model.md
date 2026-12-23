@@ -31,7 +31,11 @@ file.
 | `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
 | `Paragraph` | Block | `Content` |
 | `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
-| `ListItem` | Block | `Blocks` |
+| `ListItem` | Block | `Blocks`, `Task` |
+| `DefinitionList` | Block | `Items` |
+| `DefinitionItem` | Value | `Terms`, `Definitions` |
+| `DefinitionTerm` | Value | `Content` |
+| `DefinitionBody` | Value | `Blocks` |
 | `BlockQuote` | Block | `Blocks` |
 | `CodeBlock` | Block | `Text`, `Language`, `Options` |
 | `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
@@ -42,6 +46,7 @@ file.
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
+| `Superscript`, `Subscript` | Inline | `Content` |
 | `Span` | Inline | `ClassName`, `Content` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
@@ -66,6 +71,14 @@ What the fields hold:
 - `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);
   the model does not know whether the theme defines it. The `Content` of a span is copied and its `PlainText` is the
   plain text of the content, so the words of a document are the same with and without spans.
+- `ListItem.Task` is a `TaskState`: `None` for an ordinary item, `Unchecked` for `- [ ]`, and `Checked` for `- [x]`; a
+  task item shows a box in place of its bullet or number, and its blocks are the text after the box.
+- `DefinitionList.Items` holds one `DefinitionItem` for each term (or run of terms that share their definitions). An
+  item has one `DefinitionTerm` for each line of terms (inline content) and one `DefinitionBody` for each definition (a
+  list of blocks, so a definition may hold several paragraphs, lists, and code). The item and its two parts are plain
+  values and copy their lists like the blocks do.
+- `Superscript` and `Subscript` hold the raised and the lowered inline content; their `PlainText` is the text of the
+  content, so the words of a document are the same with and without them.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

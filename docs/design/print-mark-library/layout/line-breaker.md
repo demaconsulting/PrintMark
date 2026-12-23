@@ -25,7 +25,10 @@ for code.
   width. The `SmallCaps` flag and `SmallCapsSize` of the style (the `font-variant` and `small-caps-size` of the style
   that made the run, 0.8 by default) are part of the equality too, so runs that differ in them stay apart; `Measure`
   itself stays the raw width of the text in the face, because the breaker splits small capitals into pieces first (see
-  `SmallCaps.Split`) and the pieces it measures and returns never carry the flag.
+  `SmallCaps.Split`) and the pieces it measures and returns never carry the flag. The `Rise` of the style (points above
+  the baseline, negative below it, 0 by default: a superscript or subscript) is part of the equality too, so a raised
+  run is never merged with plain text; it moves the drawing only, so `Measure` and every width the breaker computes
+  ignore it.
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style) and `ForcedBreak`.
 - **`LineSegment`**: text of one style on a line with its natural width.
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every

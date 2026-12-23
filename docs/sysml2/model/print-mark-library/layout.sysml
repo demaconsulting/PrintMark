@@ -20,6 +20,7 @@ package PrintMarkLibrary_LayoutSubsystem {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Text.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Markdown.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",

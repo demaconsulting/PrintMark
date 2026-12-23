@@ -7,6 +7,7 @@ This document describes the unit-level verification strategy for the `MarkdownPa
 The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdown text and assert on the returned
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
+`MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
 and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
 between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
 (fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
@@ -209,3 +210,38 @@ strict mode, or a missing or extra diagnostic is a failure.
   with `PM0007` and still returns a document.
 - `MarkdownParser_Parse_OddInput_NeverThrows`: control characters, unbalanced markup, unterminated fences, invalid
   entities, and a lone surrogate never throw.
+
+#### Pandoc Extensions: Definition Lists, Task Lists, Scripts, and Captions
+
+These scenarios are in `MarkdownParserSyntaxTests.cs`.
+
+- `MarkdownParser_DefinitionList_TermsAndDefinitions_AreGroupedByTerm`,
+  `MarkdownParser_DefinitionList_FormattedTermAndBlockContent_KeepsBoth`,
+  `MarkdownParser_DefinitionList_TildeMarker_IsADefinition`, and
+  `MarkdownParser_DefinitionList_InsideAListItem_IsNested` (`PrintMark-MarkdownParser-DefinitionLists`): terms with one
+  or several definitions, several terms with shared definitions, a blank line between a term and its definition, a
+  formatted term, a definition of several blocks, the tilde marker, and a list nested in a list item give the entries
+  and blocks of the model and no diagnostic.
+- `MarkdownParser_Caption_ColonOrTableLine_NextToATable_IsTheCaptionOfTheTable` (a theory of thirteen documents),
+  `MarkdownParser_Caption_TwoCaptionedTables_EachKeepsItsCaption`,
+  `MarkdownParser_Caption_ColonLineWithoutATable_IsADefinition`,
+  `MarkdownParser_Caption_ColonLineDirectlyUnderText_BeforeATable_IsADefinition`, and
+  `MarkdownParser_Caption_ColonLineGluedToAPipeTable_IsNotADefinitionOfTheTable`
+  (`PrintMark-MarkdownParser-TableCaptionColon`): the caption of a pipe or a grid table is its caption after the table,
+  and before it with nothing, a heading, a paragraph, or a list in front, with or without `{#tbl:id}`, in the colon form
+  and the `Table:` form, over several lines, and for two tables in a row, and no definition list or stray paragraph is
+  made of it; a colon line under a line of text stays a definition, also with a table after it, and a colon line with no
+  table next to it is a definition.
+- `MarkdownParser_TaskList_Boxes_AreTheStateOfTheItems` and
+  `MarkdownParser_TaskList_NumberedListAndBoxInTheMiddle_AreRead` (`PrintMark-MarkdownParser-TaskLists`): `[ ]`, `[x]`,
+  and `[X]` at the start of an item are the state of the item and not text, an ordinary item has none, and a box in the
+  middle of an item is written as text.
+- `MarkdownParser_Scripts_CaretAndTilde_MakeSuperscriptAndSubscript`,
+  `MarkdownParser_Scripts_DoubleTilde_IsStillStrikethrough`,
+  `MarkdownParser_Scripts_SingleTilde_IsNoLongerStrikethrough`, `MarkdownParser_Scripts_RunWithBlank_IsWrittenAsTyped`,
+  `MarkdownParser_Scripts_EscapedBlank_BecomesANoBreakSpace`,
+  `MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork`, and
+  `MarkdownParser_Scripts_InCellHeadingAndLink_AreRead` (`PrintMark-MarkdownParser-Scripts`): carets and a single tilde
+  make superscripts and subscripts, two tildes stay strikethrough, a run with white space is written as typed, an
+  escaped blank is a no-break space, a footnote reference still works beside a superscript, and scripts are read in
+  cells, headings (whose identifier ignores the markers), and links.

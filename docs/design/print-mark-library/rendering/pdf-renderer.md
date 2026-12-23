@@ -147,6 +147,16 @@ shown, the blank space glyph that ends a line of running text included (it is no
 adjustments of a justified line are not changed by it. Layout measured the run as the face plus the spacing of each
 character, so a spaced run ends where layout said it would.
 
+##### Text rise
+
+A run with a rise other than zero (a superscript or a subscript) sets the text rise operator (`Ts`) to the rise right
+after the position of the run is set, and sets it back to zero after the text of the run, before the text object ends.
+The rise is graphics state like the character spacing, so the reset keeps the next run on the baseline; a run without a
+rise writes no operator, so the file of text without scripts is exactly the file as before. The rise is the one of the
+placed run (layout coordinates run downward, but the operator takes the rise upward, as the run carries it). The
+underline and strike-through lines of a raised run are drawn at its raised baseline. The rise moves the glyphs only, so
+the text that a reader extracts and the structure of the page do not change.
+
 ##### Destinations, bookmarks, and page labels
 
 After the last page the renderer sets one named destination for every `PlacedDestination` of the pages, in the order of

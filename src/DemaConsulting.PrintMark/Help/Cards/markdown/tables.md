@@ -46,6 +46,10 @@ table, is its caption. A trailing `{#tbl:id}` is removed. Captioned tables are n
 order and are listed by a `list-of-tables` part, see [[project/parts]]; a table without a caption is not numbered
 and not listed.
 
+A colon line also starts a definition (see [[markdown/lists]]), so the colon caption is a caption only next to a
+table: below a pipe table after a blank line, or above a pipe or grid table with a blank line above the caption.
+A colon line directly under a line of text is a definition of that text.
+
 ## Styling
 
 The look of tables (fills, borders, padding, width, and the caption) comes from the `table` style of the theme.

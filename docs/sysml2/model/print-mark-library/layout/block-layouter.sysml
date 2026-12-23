@@ -118,6 +118,7 @@ package PrintMarkLibrary_BlockLayouter {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
@@ -126,6 +127,7 @@ package PrintMarkLibrary_BlockLayouter {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",

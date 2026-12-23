@@ -77,7 +77,8 @@ with white text, striped rows, horizontal rules), `styles.caption` and `styles.f
 caption, and a fenced `mermaid` diagram (drawn as vector graphics with real text). The "Release automation" chapter
 shows code blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
 `wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
-theme keys `styles.code` (`tokens`) and `styles.admonitions`.
+theme keys `styles.code` (`tokens`) and `styles.admonitions`. It also shows a glossary as a definition list, a release
+checklist as a task list (☐ and ☑ boxes), and superscript and subscript in the units of a data sheet paragraph.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.
 A `kind: revisions` part prints the revision history as a table, and a `kind: signatories` part prints one table per

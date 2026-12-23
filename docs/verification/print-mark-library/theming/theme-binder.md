@@ -504,3 +504,14 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoriesLayerLayout`): a signatories layer reads its layout and its rows (checked against
   the classes of its template) and a layer without them has none; a layout of `rows`, a line token of 0 characters, an
   undefined class, and an empty row in a layer are errors at their lines.
+
+The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
+
+- `MarkdownStyle_Binder_DefinitionKeys_AreRead`, `MarkdownStyle_Binder_TermsFollowTheBodyWhateverTheOrderOfTheStyles`,
+  `MarkdownStyle_Binder_NoTermMap_TermsAreTheBoldBody`, `MarkdownStyle_Binder_TaskAndScriptKeys_AreRead`,
+  `MarkdownStyle_Binder_WrongValue_IsReportedAndTheDefaultStays`, `MarkdownStyle_Binder_UnknownKey_IsReported`, and
+  `MarkdownStyle_Binder_TemplateStyles_AcceptDefinitions` (`PrintMark-ThemeBinder-MarkdownStyles`): every key of
+  `styles.definitions` and its `term`, of the task keys of `styles.list`, and of the three script keys of `typography`
+  is read; the terms follow the body style whatever the order of the styles and whatever the term map states; a wrong
+  value (out of range, not a number, not a color, not a map) is one `PM0012` and the default stays; an unknown key is
+  `PM0013`; and a page template may restyle the definitions.

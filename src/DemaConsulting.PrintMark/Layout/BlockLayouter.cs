@@ -307,6 +307,9 @@ internal sealed partial class BlockLayouter
                 case ListBlock list:
                     LayoutList(list, frame, parent);
                     break;
+                case DefinitionList definitions:
+                    LayoutDefinitionList(definitions, frame, parent);
+                    break;
                 case BlockQuote quote:
                     LayoutQuote(quote, frame, parent);
                     break;
@@ -442,13 +445,19 @@ internal sealed partial class BlockLayouter
             _pending = Math.Max(_pending, style.SpaceBefore);
         }
 
-        // Prepare all markers first: the widest one decides how far the content is indented
+        // Prepare all markers first: the widest one decides how far the content is indented. A task shows its box in place
+        // of the bullet or number; the box is drawn with whichever bundled face has it (the body face has none)
         var markers = new string[list.Items.Count];
         for (var i = 0; i < markers.Length; i++)
         {
-            var marker = list.Ordered
-                ? (list.StartNumber + i).ToString(CultureInfo.InvariantCulture) + "."
-                : style.Bullets[frame.ListDepth % style.Bullets.Count];
+            var marker = list.Items[i].Task switch
+            {
+                TaskState.Checked => style.TaskChecked,
+                TaskState.Unchecked => style.TaskUnchecked,
+                _ => list.Ordered
+                    ? (list.StartNumber + i).ToString(CultureInfo.InvariantCulture) + "."
+                    : style.Bullets[frame.ListDepth % style.Bullets.Count]
+            };
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
         }
 
@@ -462,7 +471,11 @@ internal sealed partial class BlockLayouter
                 _pending = Math.Max(_pending, list.Tight ? style.TightItemSpacing : style.LooseItemSpacing);
             }
 
-            LayoutListItem(list.Items[i], markers[i], listNode, frame, indent, list.Tight, markerStyle);
+            // The boxes of tasks may have a color of their own
+            var itemMarker = list.Items[i].Task != TaskState.None && style.TaskColor is { } taskColor
+                ? markerStyle with { Color = taskColor }
+                : markerStyle;
+            LayoutListItem(list.Items[i], markers[i], listNode, frame, indent, list.Tight, itemMarker);
         }
 
         if (frame.ListDepth == 0)
@@ -678,6 +691,31 @@ internal sealed partial class BlockLayouter
                     break;
                 case Strikethrough strike:
                     Flatten(strike.Content, style with { Strikethrough = true }, parent, block, items);
+                    break;
+                case Superscript superscript:
+                    // Smaller text raised from the baseline; the rise follows the size of the text around it
+                    Flatten(
+                        superscript.Content,
+                        style with
+                        {
+                            Size = style.Size * _theme.Typography.ScriptScale,
+                            Rise = style.Rise + (style.Size * _theme.Typography.SuperscriptRise)
+                        },
+                        parent,
+                        block,
+                        items);
+                    break;
+                case Subscript subscript:
+                    Flatten(
+                        subscript.Content,
+                        style with
+                        {
+                            Size = style.Size * _theme.Typography.ScriptScale,
+                            Rise = style.Rise - (style.Size * _theme.Typography.SubscriptDrop)
+                        },
+                        parent,
+                        block,
+                        items);
                     break;
                 case Span span:
                     // A class the theme does not define is reported once and the content is drawn as it is

@@ -204,3 +204,9 @@ failure.
   points, centimeters, and inches converted to points; `name`, `signature`, and `name:44ch` are not line tokens; and
   lengths of 0 or 201 characters, 1.5 characters, 0 or 3000 points, a percentage, an `em`, a word, and nothing are
   problems that quote the length and give no token; a null expression is rejected.
+
+The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
+
+- `MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame` (`PrintMark-Theme-MarkdownStyles`): two themes that
+  differ in one of the definition style values, the three task values of the list style, or the three numbers of scripts
+  are not equal, equal themes have the same hash code, and a theme without them has the documented defaults.

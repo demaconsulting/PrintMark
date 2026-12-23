@@ -13,6 +13,7 @@ package PrintMarkLibrary_ThemingSubsystem {
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Markdown.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs");
             designFiles = ("docs/design/print-mark-library/theming.md");
             verificationFiles = ("docs/verification/print-mark-library/theming.md");

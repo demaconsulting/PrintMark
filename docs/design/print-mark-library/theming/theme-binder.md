@@ -33,7 +33,9 @@ The keys that are honored are listed per section of the theme file:
   or a list is flattened to dotted names, the way metadata paths are written (`template: {pn: X}` is `template.pn`,
   a list item is its index). The word `none` for the whole map means no constants. Every name, at each level, must start
   with a letter or digit and hold only letters, digits, `-`, and `_`.
-- **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`; `enabled`, `format`, `depth`,
+- **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`, and the three numbers of
+  superscripts and subscripts, `script-scale` (0.3 to 1), `superscript-rise`, and `subscript-drop` (0 to 1 each, as a
+  multiple of the size of the text around); `enabled`, `format`, `depth`,
   and `gap`.
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
   map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,
@@ -215,13 +217,23 @@ these keys need no code of their own in a template.
 keys. `size` (points, from 1 to 400) and `scale` (from 0.3 to 3) exclude each other: both together are `PM0012` at the
 `scale` and both are ignored; a `scale` alone clears an absolute size that an earlier layer wrote. `color` is read like
 every color, and `background` may be `none`, which removes the panel. `ReadList` reads `line-height` (0.5 to 5), unset
-when it is not written. `ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the
-rule of a header or footer passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is
-not written, or that is wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of
-zero is bound as zero. Because the layers of a theme and a template with the template it inherits are merged key by
-key before the binder reads one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree:
-the wrong value is reported at the file and line of the layer that wrote it, and the gap is unset (the default), not
-the gap of the lower layer.
+when it is not written, and the task boxes `task-unchecked` and `task-checked` (text, drawn with the fallback fonts) and
+`task-color` (a color, unset for the text color).
+
+The binder is a partial class: `ThemeBinder.Markdown.cs` holds the readers of the styles of the Markdown constructs. The
+`definitions` style is read in `ReadStyles` after the body and the other styles are final (like tables and captions,
+because the terms follow the body text): `ReadDefinitions` reads `indent`, `term-gap`, `item-spacing` (0 to 200),
+`space-before`, and `space-after` (0 to 1000), and `term`, a map of text keys (`font`, `size`, `color`, `line-height`,
+`bold`, `italic`, `letter-spacing`, `text-transform`, `font-variant`, `small-caps-size`) that starts from the terms the
+theme has so far (its own `term`, else the body text in bold) and changes only the keys it states. A `term` that is not
+a map, or a wrong value, is `PM0012` and the default stays; an unknown key is `PM0013`. A style that states no `term`
+leaves the term unset, so the terms follow the body style of the theme and of every page template that restyles it.
+`ReadSlotRule` takes a flag that allows `content-gap` (0 to 200 points, absolute): only the rule of a header or footer
+passes it, so the rule of a cell and the rule layer report the key as unknown. A gap that is not written, or that is
+wrong, is bound as unset (null), so that the layout default of 3 points applies, and a gap of zero is bound as zero.
+Because the layers of a theme and a template with the template it inherits are merged key by key before the binder reads
+one tree, a wrong value of a higher layer replaces the gap of the lower layer in that tree: the wrong value is reported
+at the file and line of the layer that wrote it, and the gap is unset (the default), not the gap of the lower layer.
 
 `ReadStyles` binds `spans` as a style of its own (`ReadSpans`): one map for each class, applied over the classes that
 the theme has so far (so a page template changes a class value by value, and `none` removes it); a class name that is

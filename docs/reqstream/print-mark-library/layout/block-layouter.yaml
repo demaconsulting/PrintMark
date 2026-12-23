@@ -954,3 +954,44 @@ sections:
                 tests:
                   - BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
                   - BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
+
+              - id: PrintMark-BlockLayouter-DefinitionLists
+                title: >-
+                  The BlockLayouter shall lay out a definition list with each term in the term style above its
+                  definitions, which are indented by the indent of the style, with the gaps of the style, the term kept
+                  with its definition, and the structure of a list with the terms of an entry as the label of its first
+                  item and each definition as the body of an item.
+                justification: |
+                  A reader sees the terms as headwords of the definitions, and assistive technology needs the list
+                  structure to read them as such; no item may hold two bodies.
+                tests:
+                  - BlockLayouter_DefinitionList_TermAndDefinition_TermBoldAndDefinitionIndented
+                  - BlockLayouter_DefinitionList_Structure_IsListItemsWithLabelAndBody
+                  - BlockLayouter_DefinitionList_SeveralTerms_ShareTheLabelOfTheFirstItem
+                  - BlockLayouter_DefinitionList_ThemeSpacing_SetsTheGapsAndTheIndent
+                  - BlockLayouter_DefinitionList_DefinitionOfSeveralBlocks_KeepsParagraphSpacing
+                  - BlockLayouter_DefinitionList_TermStyle_FollowsTheThemeAndKeepsWhatItLeavesOut
+
+              - id: PrintMark-BlockLayouter-TaskLists
+                title: >-
+                  The BlockLayouter shall show the box of the list style for the state of a task item in place of its
+                  bullet or number, in the color of the style, and keep the content of the item right of the box.
+                justification: |
+                  The box is the marker of the task; a face that has it must draw it, and it must not overlap the text.
+                tests:
+                  - BlockLayouter_TaskList_Items_ShowBoxesInPlaceOfBullets
+                  - BlockLayouter_TaskList_ThemeBoxesAndColor_AreUsed
+                  - BlockLayouter_TaskList_BoxWiderThanABullet_ContentStaysRightOfTheBox
+
+              - id: PrintMark-BlockLayouter-Scripts
+                title: >-
+                  The BlockLayouter shall lay out a superscript and a subscript as text of the size and the rise or drop
+                  of the typography relative to the text around it, without changing the words or the height of the
+                  line.
+                justification: |
+                  Scripts are small and shifted; the shift must follow the size of the text around them (a script in a
+                  heading or a table cell), and raising text must not push the lines apart.
+                tests:
+                  - BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted
+                  - BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop
+                  - BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn

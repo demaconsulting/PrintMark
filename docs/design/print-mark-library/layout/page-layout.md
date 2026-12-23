@@ -49,8 +49,8 @@ parameters sets the property directly and does not copy again; the producers do 
   header, footer, or decoration), and the structure element (null for everything but content). `Text` joins the runs and
   `SpaceCount` counts the space characters.
 - **`PlacedRun`**: text, face, size, color, left edge, width (including added space), underline, strikethrough,
-  background, link element, and letter spacing (points added after every character, included in the width; 0 by
-  default).
+  background, link element, letter spacing (points added after every character, included in the width; 0 by
+  default), and rise (points above the baseline, negative below it, copied from the style of the segment; 0 by default).
 - **`StructureNode`**: the role of an element (`StructureKind`: heading, paragraph, list, list item, label, list body,
   block quotation, code block, division (a note box), link, table, table head, table body, table row, table header cell,
   table cell, caption, figure, table of contents, and table of contents item), its enclosing element, for headings the

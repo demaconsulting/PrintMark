@@ -200,3 +200,15 @@ sections:
                   every other page of a printed document needs them; parts must find a template without being told.
                 tests:
                   - BuiltInTheme_ThemeFile_PageTemplates_PutFurnitureOnBodyPagesOnly
+
+              - id: PrintMark-BuiltInTheme-MarkdownStyles
+                title: >-
+                  The BuiltInTheme shall have bold terms indented 24 points for definition lists, the ballot boxes for
+                  tasks, and scripts at 0.7 of the size raised by 0.35 and lowered by 0.15, in the theme object and in
+                  the theme file, which shall bind to the same values.
+                justification: |
+                  The default document must have a style for everything, and the two sources of the default must not
+                  differ.
+                tests:
+                  - MarkdownStyle_Defaults_AreTheDocumentedValues
+                  - MarkdownStyle_BuiltInThemeFile_BindsToTheNewValuesOfTheBuiltInTheme

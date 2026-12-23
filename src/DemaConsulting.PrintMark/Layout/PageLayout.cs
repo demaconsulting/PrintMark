@@ -269,6 +269,7 @@ internal abstract record PlacedItem(Area Bounds);
 ///     Extra space in points that the renderer adds after every character of the run (it is part of
 ///     <paramref name="Width"/>); 0 for none.
 /// </param>
+/// <param name="Rise">How far in points the run is raised above the baseline (negative: lowered); 0 for none.</param>
 internal sealed record PlacedRun(
     string Text,
     FontFace Face,
@@ -280,7 +281,8 @@ internal sealed record PlacedRun(
     bool Strikethrough,
     Rgb? Background,
     StructureNode? Link,
-    double LetterSpacing = 0);
+    double LetterSpacing = 0,
+    double Rise = 0);
 
 /// <summary>
 ///     One line of text placed on a page.

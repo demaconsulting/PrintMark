@@ -555,3 +555,14 @@ sections:
                   - Theme_SignatoryLineToken_TryParse_ReadsNameAndLength
                   - Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines
                   - Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem
+
+              - id: PrintMark-Theme-MarkdownStyles
+                title: >-
+                  The Theme shall hold the style of definition lists, the boxes and their color for task lists, and the
+                  size, rise, and drop of superscripts and subscripts, with the documented defaults, and shall compare
+                  and hash by all of them.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be
+                  taken for the same theme (the theme is a cache key and a comparison subject).
+                tests:
+                  - MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame

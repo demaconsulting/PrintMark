@@ -1533,3 +1533,33 @@ sections:
               - LayoutSubsystem_FidelityPolish_DefaultsRestated_LaysOutAsBefore
             children:
               - PrintMark-BlockLayouter-FidelityPolishDefaults
+
+          - id: PrintMark-Layout-DefinitionLists
+            title: >-
+              The Layout subsystem shall lay out a long definition list over as many pages as it needs, with every term
+              before its definitions in the order of the source, no term at the bottom of a page apart from its
+              definition, and everything inside the content area.
+            justification: |
+              A glossary runs over pages like any other content, and a term left alone at the foot of a page is not
+              readable as the headword of the definition on the next page.
+            tests:
+              - LayoutSubsystem_DefinitionList_LongList_ContinuesOverPagesAndKeepsEachTermWithItsDefinition
+            children:
+              - PrintMark-BlockLayouter-DefinitionLists
+
+          - id: PrintMark-Layout-ScriptsAndTaskLists
+            title: >-
+              The Layout subsystem shall lay out superscripts and subscripts without changing the words, the height, or
+              the baseline of their line, carrying the rise to the placed runs, and shall lay out the boxes of task
+              lists as the markers of their items, also across pages.
+            justification: |
+              Scripts and boxes are inline decoration of lists and paragraphs; they must not move text or lines, and a
+              task list must keep its alignment where a page ends.
+            tests:
+              - LayoutSubsystem_Scripts_LineHeightAndWordsAreUnchangedAndRunsCarryTheShift
+              - LayoutSubsystem_TaskList_Boxes_StandInPlaceOfBulletsAndTextStaysAlignedAcrossPages
+            children:
+              - PrintMark-BlockLayouter-Scripts
+              - PrintMark-BlockLayouter-TaskLists
+              - PrintMark-LineBreaker-Rise
+              - PrintMark-PageLayout-RunRise

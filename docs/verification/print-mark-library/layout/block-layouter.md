@@ -435,3 +435,26 @@ first of its block or on a style that did not ask for it, and a restated default
   (`PrintMark-BlockLayouter-FidelityPolishDefaults`): a theme that writes the variant normal at 80% (and no kept space
   where it is accepted) for the body, headings, table, caption, and a class gives the same rows as a theme that writes
   none for headings, paragraphs, lists, a table with its caption, and code, and a heading that keeps its space does not.
+
+The scenarios of definition lists, task lists, and scripts are in `Layout/BlockLayouterDefinitionTests.cs`:
+
+- `BlockLayouter_DefinitionList_TermAndDefinition_TermBoldAndDefinitionIndented`,
+  `BlockLayouter_DefinitionList_Structure_IsListItemsWithLabelAndBody`,
+  `BlockLayouter_DefinitionList_SeveralTerms_ShareTheLabelOfTheFirstItem`,
+  `BlockLayouter_DefinitionList_ThemeSpacing_SetsTheGapsAndTheIndent`,
+  `BlockLayouter_DefinitionList_DefinitionOfSeveralBlocks_KeepsParagraphSpacing`, and
+  `BlockLayouter_DefinitionList_TermStyle_FollowsTheThemeAndKeepsWhatItLeavesOut`
+  (`PrintMark-BlockLayouter-DefinitionLists`): the term is bold at the left edge and keeps with its definition, the
+  definition is indented by the indent of the style, the structure is a list with a label for the terms of an entry in
+  its first item and a body for each definition (so no item has two bodies), several terms share the label, the gaps and
+  the indent of the theme are applied, a definition of several blocks keeps its paragraph spacing and holds a nested
+  list in the indent, and the term style follows the theme and keeps the bold body text for the keys it leaves out.
+- `BlockLayouter_TaskList_Items_ShowBoxesInPlaceOfBullets`, `BlockLayouter_TaskList_ThemeBoxesAndColor_AreUsed`, and
+  `BlockLayouter_TaskList_BoxWiderThanABullet_ContentStaysRightOfTheBox` (`PrintMark-BlockLayouter-TaskLists`): an open
+  and a done task show their boxes and an ordinary item of the same list keeps its bullet, the theme changes the boxes
+  and their color, and the content stays right of the box.
+- `BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted`,
+  `BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop`, and
+  `BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn` (`PrintMark-BlockLayouter-Scripts`): a superscript and a
+  subscript are runs of the scale of the typography, raised and lowered by its rise and drop, the plain text around them
+  has no rise, the theme changes the three numbers, and a raised run is a segment of its own.

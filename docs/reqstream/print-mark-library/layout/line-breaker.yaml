@@ -219,3 +219,13 @@ sections:
                   - LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth
                   - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak
                   - LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged
+
+              - id: PrintMark-LineBreaker-Rise
+                title: >-
+                  The LineBreaker shall keep runs that differ in their rise apart in separate segments, and measure and
+                  break the text as it does without a rise.
+                justification: |
+                  The renderer shifts a whole run, so a raised run must never be merged into plain text, and a shift
+                  does not change how wide the text is.
+                tests:
+                  - LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth

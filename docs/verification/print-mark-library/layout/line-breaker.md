@@ -121,3 +121,6 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   (`PrintMark-LineBreaker-SmallCaps`): a plain run and a run of capitals give two segments in their styles with the
   measured width, capitals of two sizes give two segments and of one size one, and a run without small capitals is one
   segment of its own style as wide as the font says.
+- `LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth` (`PrintMark-LineBreaker-Rise`): a raised run is never
+  merged with plain text of the same face, two runs with the same rise are one segment, and the rise does not change the
+  measured width.

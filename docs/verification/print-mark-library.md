@@ -1016,3 +1016,31 @@ reads the PDF file back.
   codes themselves are internal, so the comparison of the complete set of codes with the card, in both directions, is
   verified by the unit scenarios of the `PrintMarkHelp` unit, which the requirement `PrintMark-PrintMarkHelp-ErrorCodes`
   cites.
+
+### Markdown Extensions: Definition Lists, Scripts, Task Lists, and Captions
+
+These scenarios are in `PrintMarkLibraryMarkdownParityTests.cs`; they use the public API only and read the file back.
+
+- `PrintMarkLibrary_DefinitionList_TermsAndDefinitions_AreExtractedInOrder` and
+  `PrintMarkLibrary_DefinitionList_Structure_IsListWithLabelsAndBodies` (`PrintMark-Lib-DefinitionLists`): a glossary is
+  compiled with no warning, the terms and the definitions are extracted in reading order, the terms are bold and the
+  definitions are indented, and the structure is one list with an item for each definition, the terms in the labels and
+  the definitions in the bodies, with no accessibility finding.
+- `PrintMarkLibrary_TableCaption_ColonSyntax_StillCaptionsTheTable` (`PrintMark-Lib-DefinitionLists`): the colon caption
+  of a pipe table (below it, above it after a paragraph, above it after a heading) and of a grid table, and the `Table:`
+  caption, still number and print the table ("Table 1: Timing") with the definition lists on, without the label text,
+  with no list in the structure and no accessibility finding.
+- `PrintMarkLibrary_TaskList_Boxes_AreDrawnFromFallbackFontsAndLabeled`,
+  `PrintMarkLibrary_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted`, and
+  `PrintMarkLibrary_Scripts_DoubleTildeStrikes_SingleTildeLowers` (`PrintMark-Lib-ScriptsAndTaskLists`): both boxes and
+  the bullet of an ordinary item are extracted (as the labels of the items) with no replacement character and no
+  missing-glyph report; a superscript and a subscript are smaller glyphs above and below the baseline and the text reads
+  as typed; two tildes draw one more line through the text and one tilde draws none and lowers its text.
+- `PrintMarkLibrary_MarkdownExtensions_CompileTwice_ByteIdentical`, and
+  `PrintMarkLibrary_MarkdownExtensions_PdfA3_IsIdentifiedAndAccessible` (`PrintMark-Lib-DefinitionLists` and
+  `PrintMark-Lib-ScriptsAndTaskLists`): a document with all three is byte for byte the same when compiled twice, and
+  compiled at PDF/A-3a and 3u it is identified with its level, reports no PDF/A and no accessibility finding, and
+  passes the accessibility checker.
+- `PrintMarkLibrary_MarkdownExtensions_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-DefinitionLists` and
+  `PrintMark-Lib-ScriptsAndTaskLists`): a strict project whose theme sets the done box, the indent of the definitions,
+  and the script scale compiles with no warning and the file shows the box, the indent, and the smaller script.

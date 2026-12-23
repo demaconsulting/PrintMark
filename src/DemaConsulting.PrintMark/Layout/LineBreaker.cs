@@ -35,6 +35,11 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     renderer never carry the flag.
 /// </param>
 /// <param name="SmallCapsSize">The size of the small capitals as a multiple of <see cref="Size"/>; only used when <paramref name="SmallCaps"/> is set.</param>
+/// <param name="Rise">
+///     How far in points the text is raised above the baseline (negative to lower it): superscripts and subscripts. The
+///     rise takes part in the equality, so a raised run never merges with a plain one, and it moves the drawing only, not
+///     the width, so measuring ignores it.
+/// </param>
 internal sealed record RunStyle(
     FontFace Face,
     double Size,
@@ -46,7 +51,8 @@ internal sealed record RunStyle(
     TextTransform Transform = TextTransform.None,
     double LetterSpacing = 0,
     bool SmallCaps = false,
-    double SmallCapsSize = TextStyle.DefaultSmallCapsSize)
+    double SmallCapsSize = TextStyle.DefaultSmallCapsSize,
+    double Rise = 0)
 {
     /// <summary>
     ///     Measures a text as it is drawn in this style: the width of the text in the face plus the letter spacing of every

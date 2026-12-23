@@ -455,8 +455,11 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/TableStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/NavigationStyle.cs",
-                "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs");
+                "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme.yaml");

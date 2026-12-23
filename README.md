@@ -35,7 +35,8 @@ CanvasNet are the runtime dependencies][architecture]
 PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
-  character styles for spans of text (`[text]` followed by a class in braces)
+  character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists, and
+  superscript and subscript
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and

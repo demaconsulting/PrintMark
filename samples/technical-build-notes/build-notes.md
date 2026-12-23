@@ -306,6 +306,26 @@ Table: Fault codes shown on the service console
 | E181 | Safety | Interlock open | Close the cover |
 | E190 | Factory | Test mode left on | Switch the test mode off |
 
+# Terms and units
+
+## Terms and abbreviations
+
+CCB
+: The change control board, which approves every release.
+
+OCU
+: The Orchid control unit, the product that the firmware runs on.
+
+Toolchain
+: The compiler, linker, and image tools that are pinned for a release.
+: A change to any of them needs a new build record.
+
+## Units and values
+
+The standard board has 1024 KiB of flash and 256 KiB of RAM. The unit draws at most 12 W from a 24 V supply, and the
+board measures 85 cm^2^. The extended-temperature board runs from -40 to 85 °C, and its sensor is calibrated against
+H~2~O at 0 °C and CO~2~ at 400 ppm. A checksum is a SHA-256 value, which can take 2^256^ different values.
+
 # Review history
 
 Revision A was the first issue for review. Revision B incorporates the comments of the change control board and adds

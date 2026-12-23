@@ -652,8 +652,33 @@ internal sealed record PageTemplate(
 /// <param name="Justify">Whether body text is justified.</param>
 /// <param name="Widows">The fewest lines of a paragraph that may move to the top of the next page.</param>
 /// <param name="Orphans">The fewest lines of a paragraph that may stay at the bottom of a page.</param>
-internal sealed record Typography(bool Kerning, bool Justify, int Widows, int Orphans)
+/// <param name="ScriptScale">The size of superscript and subscript text as a multiple of the size of the text around it.</param>
+/// <param name="SuperscriptRise">How far superscript text is raised above the baseline, as a multiple of the size of the text around it.</param>
+/// <param name="SubscriptDrop">How far subscript text is lowered below the baseline, as a multiple of the size of the text around it.</param>
+internal sealed record Typography(
+    bool Kerning,
+    bool Justify,
+    int Widows,
+    int Orphans,
+    double ScriptScale = Typography.DefaultScriptScale,
+    double SuperscriptRise = Typography.DefaultSuperscriptRise,
+    double SubscriptDrop = Typography.DefaultSubscriptDrop)
 {
+    /// <summary>
+    ///     The default size of superscripts and subscripts: seven tenths of the text around them.
+    /// </summary>
+    public const double DefaultScriptScale = 0.7;
+
+    /// <summary>
+    ///     The default rise of a superscript: a little over a third of the size of the text around it.
+    /// </summary>
+    public const double DefaultSuperscriptRise = 0.35;
+
+    /// <summary>
+    ///     The default drop of a subscript: about a seventh of the size of the text around it.
+    /// </summary>
+    public const double DefaultSubscriptDrop = 0.15;
+
     /// <summary>
     ///     Gets the defaults: kerning on, ragged right, two widow and two orphan lines.
     /// </summary>

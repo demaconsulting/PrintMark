@@ -16,15 +16,19 @@ namespace OtsSoftwareTests;
 public class MarkdigTests
 {
     /// <summary>
-    ///     The Markdig configuration PrintMark uses: CommonMark plus strikethrough, bare-URL links, pipe tables (with the
-    ///     column widths inferred from the separator), grid tables, footnotes, custom containers, and YAML front matter.
+    ///     The Markdig configuration PrintMark uses: CommonMark plus strikethrough, superscript and subscript, bare-URL
+    ///     links, pipe tables (with the column widths inferred from the separator), grid tables, footnotes, definition
+    ///     lists, task lists, custom containers, and YAML front matter. (PrintMark adds a parser of its own that keeps the
+    ///     colon caption of a table from becoming a definition; it is PrintMark code and is tested with the library.)
     /// </summary>
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough | EmphasisExtraOptions.Superscript | EmphasisExtraOptions.Subscript)
         .UseAutoLinks()
         .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
         .UseGridTables()
         .UseFootnotes()
+        .UseDefinitionLists()
+        .UseTaskLists()
         .UseCustomContainers()
         .UseYamlFrontMatter()
         .Build();
@@ -179,7 +183,7 @@ public class MarkdigTests
 
     /// <summary>
     ///     Proves that the emphasis extras option turns double tildes into a strikethrough run, and that a single
-    ///     tilde is not one.
+    ///     tilde is not one (it is a subscript).
     /// </summary>
     [Fact]
     public void Markdig_Parse_Strikethrough_ProducesTildeEmphasis()
@@ -192,10 +196,82 @@ public class MarkdigTests
         var doubleTilde = AllInlines(Markdown.Parse(doubleText, Pipeline));
         var singleTilde = AllInlines(Markdown.Parse(singleText, Pipeline));
 
-        // Assert: an emphasis run delimited by two tildes; one tilde is plain text
+        // Assert: an emphasis run delimited by two tildes; one tilde is a run of its own (the subscript)
         Assert.Contains(doubleTilde, i => i is EmphasisInline { DelimiterChar: '~', DelimiterCount: 2 });
         Assert.DoesNotContain(singleTilde, i => i is EmphasisInline { DelimiterCount: 2 });
-        Assert.Contains(singleTilde, i => i is LiteralInline);
+        Assert.Contains(singleTilde, i => i is EmphasisInline { DelimiterChar: '~', DelimiterCount: 1 });
+    }
+
+    /// <summary>
+    ///     Proves that the emphasis extras options give a caret run as a superscript and a single tilde run as a
+    ///     subscript (an emphasis run of one delimiter that Markdig reports with the delimiter character), and that a run
+    ///     with a blank in it is also reported as a run, which is why PrintMark checks for white space itself.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_SuperscriptAndSubscript_ProduceSingleDelimiterEmphasis()
+    {
+        // Act
+        var inlines = AllInlines(Markdown.Parse("m^2^ H~2~O a^b c^", Pipeline));
+
+        // Assert
+        Assert.Equal(2, inlines.Count(i => i is EmphasisInline { DelimiterChar: '^', DelimiterCount: 1 }));
+        Assert.Single(inlines, i => i is EmphasisInline { DelimiterChar: '~', DelimiterCount: 1 });
+        Assert.Single(inlines, i => i is EmphasisInline { DelimiterChar: '^' } e && e.FirstChild is LiteralInline { Content: var c } && c.ToString() == "b c");
+    }
+
+    /// <summary>
+    ///     Proves that the definition list extension groups a term with its definitions, one item for each colon line, with
+    ///     the terms as leading children of the first item and the definitions as paragraphs.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_DefinitionLists_ProducesItemsWithTermsAndDefinitions()
+    {
+        // Act
+        var document = Markdown.Parse("Term\n: First\n: Second\n\nOther\n\n: Third\n", Pipeline);
+
+        // Assert: one list of three items; the first holds the term, the second only a definition
+        var list = Assert.IsType<Markdig.Extensions.DefinitionLists.DefinitionList>(Assert.Single(document));
+        var items = list.OfType<Markdig.Extensions.DefinitionLists.DefinitionItem>().ToList();
+        Assert.Equal(3, items.Count);
+        Assert.IsType<Markdig.Extensions.DefinitionLists.DefinitionTerm>(items[0][0]);
+        Assert.IsType<ParagraphBlock>(items[0][1]);
+        Assert.IsType<ParagraphBlock>(Assert.Single(items[1]));
+        Assert.IsType<Markdig.Extensions.DefinitionLists.DefinitionTerm>(items[2][0]);
+    }
+
+    /// <summary>
+    ///     Proves the vendor behavior that makes PrintMark parse colon captions itself: with the definition list extension
+    ///     alone, a colon line after a pipe table is a definition and the lines of the table are its term, so no table is
+    ///     made.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_DefinitionLists_ColonLineAfterPipeTable_SwallowsTheTable()
+    {
+        // Act
+        var document = Markdown.Parse("| a | b |\n|---|---|\n| 1 | 2 |\n\n: Caption\n", Pipeline);
+
+        // Assert
+        Assert.IsType<Markdig.Extensions.DefinitionLists.DefinitionList>(Assert.Single(document));
+        Assert.Empty(document.Descendants<Table>());
+    }
+
+    /// <summary>
+    ///     Proves that the task list extension gives the box of a task item as an inline with its state, in front of the
+    ///     text of the item, and that an item without a box has none.
+    /// </summary>
+    [Fact]
+    public void Markdig_Parse_TaskLists_ProducesBoxInlineWithState()
+    {
+        // Act
+        var document = Markdown.Parse("- [ ] open\n- [x] done\n- plain\n", Pipeline);
+        var items = Assert.IsType<ListBlock>(Assert.Single(document)).OfType<ListItemBlock>().ToList();
+        static Markdig.Extensions.TaskLists.TaskList? Box(ListItemBlock item) =>
+            (item[0] as ParagraphBlock)?.Inline?.FirstChild as Markdig.Extensions.TaskLists.TaskList;
+
+        // Assert
+        Assert.False(Box(items[0])!.Checked);
+        Assert.True(Box(items[1])!.Checked);
+        Assert.Null(Box(items[2]));
     }
 
     /// <summary>

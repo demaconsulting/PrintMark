@@ -675,3 +675,69 @@ sections:
               The author must be told that part of the text was not parsed as Markdown.
             tests:
               - MarkdownParser_Parse_ExcessiveNesting_IsCutOffWithWarning
+
+          - id: PrintMark-MarkdownParser-DefinitionLists
+            title: >-
+              The MarkdownParser shall read a term with the colon (or tilde) lines under it as a definition list, with
+              one entry for each term or run of terms, the terms as inline content and each definition as a list of
+              blocks, also when a blank line separates the term from its definition or the list is nested.
+            justification: |
+              Glossaries are written as definition lists; grouping the definitions with their term in the model is what
+              lets layout set a term above its definitions and tag them as a list.
+            tests:
+              - MarkdownParser_DefinitionList_TermsAndDefinitions_AreGroupedByTerm
+              - MarkdownParser_DefinitionList_FormattedTermAndBlockContent_KeepsBoth
+              - MarkdownParser_DefinitionList_TildeMarker_IsADefinition
+              - MarkdownParser_DefinitionList_InsideAListItem_IsNested
+            children:
+              - PrintMark-OTS-Markdig-DefinitionLists
+
+          - id: PrintMark-MarkdownParser-TableCaptionColon
+            title: >-
+              The MarkdownParser shall read a paragraph that starts with a colon and a space as the caption of the table
+              next to it (below a pipe table or above a pipe or grid table, with or without a label such as
+              `{#tbl:id}`), and shall read every other colon line under a paragraph as a definition.
+            justification: |
+              Pandoc uses the same colon for the caption of a table and for a definition. A document that captioned its
+              tables with the colon before definition lists were supported must keep its captions, and a glossary entry
+              must not be taken for a caption.
+            tests:
+              - MarkdownParser_Caption_ColonOrTableLine_NextToATable_IsTheCaptionOfTheTable
+              - MarkdownParser_Caption_TwoCaptionedTables_EachKeepsItsCaption
+              - MarkdownParser_Caption_ColonLineWithoutATable_IsADefinition
+              - MarkdownParser_Caption_ColonLineDirectlyUnderText_BeforeATable_IsADefinition
+              - MarkdownParser_Caption_ColonLineGluedToAPipeTable_IsNotADefinitionOfTheTable
+            children:
+              - PrintMark-OTS-Markdig-DefinitionLists
+
+          - id: PrintMark-MarkdownParser-TaskLists
+            title: >-
+              The MarkdownParser shall read a box (`[ ]` or `[x]`) at the start of a list item as the state of the item,
+              not as text, and shall keep a box elsewhere in an item as text.
+            justification: |
+              A checklist item is a task with a state; the box is drawn by layout in place of the bullet, so it must not
+              also be printed as text, and a bracket pair in the middle of a sentence must not vanish.
+            tests:
+              - MarkdownParser_TaskList_Boxes_AreTheStateOfTheItems
+              - MarkdownParser_TaskList_NumberedListAndBoxInTheMiddle_AreRead
+            children:
+              - PrintMark-OTS-Markdig-TaskLists
+
+          - id: PrintMark-MarkdownParser-Scripts
+            title: >-
+              The MarkdownParser shall read text between carets as a superscript and text between single tildes as a
+              subscript, keep text between double tildes as strikethrough, write a run that holds white space as it was
+              typed (an escaped blank is a no-break space), and read scripts also in headings, table cells, and links.
+            justification: |
+              This is the Pandoc rule for scripts. Strikethrough must not change, and no word may be lost when a pair of
+              markers was not meant as a script.
+            tests:
+              - MarkdownParser_Scripts_CaretAndTilde_MakeSuperscriptAndSubscript
+              - MarkdownParser_Scripts_DoubleTilde_IsStillStrikethrough
+              - MarkdownParser_Scripts_SingleTilde_IsNoLongerStrikethrough
+              - MarkdownParser_Scripts_RunWithBlank_IsWrittenAsTyped
+              - MarkdownParser_Scripts_EscapedBlank_BecomesANoBreakSpace
+              - MarkdownParser_Scripts_FootnoteReferenceAndSuperscript_BothWork
+              - MarkdownParser_Scripts_InCellHeadingAndLink_AreRead
+            children:
+              - PrintMark-OTS-Markdig-SuperSubscript

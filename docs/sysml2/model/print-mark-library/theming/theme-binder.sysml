@@ -7,9 +7,11 @@ package PrintMarkLibrary_ThemeBinder {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Theming/ThemeBinder.cs",
+                "src/DemaConsulting.PrintMark/Theming/ThemeBinder.Markdown.cs",
                 "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaselineTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeKeysBaseline.cs",

@@ -31,10 +31,11 @@ of 72 points and the half-inch distance of the running header and footer from th
 | Header and footer | `{title}` at the left, `Page {page} of {pages}` centered, Sans 9 points, 36 points from the edge |
 | Options | headings unnumbered; justification is not set here |
 
-The values of the other kinds of content (tables and captions, figures, navigation, signatories, revisions,
-admonitions, code token colors, and typography) are not set by `Create`: the theme has the defaults that the *Theme
-Design* describes, so that the default document has a style for everything and the two sources of the default cannot
-differ. The theme made by `Create` has no page templates; they exist in the theme file.
+The values of the other kinds of content (tables and captions, figures, navigation, signatories, revisions, admonitions,
+code token colors, typography, the definition list style, and the task boxes of lists) are not set by `Create`: the
+theme has the defaults that the *Theme Design* describes, so that the default document has a style for everything and
+the two sources of the default cannot differ. The theme made by `Create` has no page templates; they exist in the theme
+file.
 
 `BuiltInThemeYaml` is a static class with two public constants: `Name`, the name `default` that a theme file writes in
 `extends` to start from the built-in theme, and `Text`, the built-in theme written as a theme file. The file has a

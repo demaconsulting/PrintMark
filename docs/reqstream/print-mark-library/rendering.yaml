@@ -506,3 +506,16 @@ sections:
               - RenderingSubsystem_CharacterSpacing_KeepsTheWordsAsWritten
             children:
               - PrintMark-PdfRenderer-CharacterSpacing-Extraction
+
+          - id: PrintMark-Rendering-TextRise
+            title: >-
+              The Rendering subsystem shall draw superscripts and subscripts shifted from the line they are on, keep the
+              text of the line as written in extraction and the structure of the page free of accessibility findings,
+              and write no rise for text without scripts.
+            justification: |
+              A shift is a visual effect; readers, searches, and assistive technology must still get the words, and a
+              document without scripts must not change.
+            tests:
+              - RenderingSubsystem_TextRise_ScriptsAreShiftedFromTheLineAndTheTextReadsInOrder
+            children:
+              - PrintMark-PdfRenderer-TextRise

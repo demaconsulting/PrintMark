@@ -1172,3 +1172,19 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoriesLayerLayout
               - PrintMark-PageTemplate-SignatoriesLayerLayout
+
+          - id: PrintMark-Theming-MarkdownStyles
+            title: >-
+              The Theming subsystem shall bind the styles of definition lists, the boxes and color of task lists, and
+              the size and shift of superscripts and subscripts from a theme file, have defaults for all of them, and
+              apply them to the document, with a wrong value reported as an error (PM0012) and an unknown key as a
+              warning (PM0013).
+            justification: |
+              These styles are part of the look of a document; a theme must be able to change them like any other style,
+              and a misspelled key must never silently do nothing.
+            tests:
+              - ThemingSubsystem_MarkdownStyles_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-MarkdownStyles
+              - PrintMark-ThemeBinder-MarkdownStyles
+              - PrintMark-BuiltInTheme-MarkdownStyles

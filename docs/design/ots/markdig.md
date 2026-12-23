@@ -13,11 +13,18 @@ hand-written parser, would have to reproduce the CommonMark rules, which are lon
   indented code, thematic breaks, HTML blocks) and inlines (emphasis, code spans, links, images, line breaks, entities,
   inline HTML), including whether a list is loose and the start number of a numbered list, soft and hard line breaks,
   and the character an entity stands for.
-- **Emphasis extras** for strikethrough, **auto links** for bare web addresses, **pipe tables** (with the column widths
-  inferred from the separator row) and **grid tables**, **custom containers** for admonitions and styled blocks,
-  **footnotes**, and
-  **YAML front matter**, each enabled on the shared pipeline so that the construct is recognized (and, where PrintMark
-  does not render it, reported) instead of being misread as text.
+- **Emphasis extras** for strikethrough (two tildes), **superscript** (carets) and **subscript** (one tilde), reported
+  as emphasis runs of one delimiter character and count; **auto links** for bare web addresses, **pipe tables** (with
+  the column widths inferred from the separator row) and **grid tables**, **definition lists** (a term and its colon
+  lines, one item for each colon line, the terms as the leading children of an item), **task lists** (the box as an
+  inline that carries its state, found at the start of a list item and, as Markdig also reports it, in the middle of
+  one), **custom containers** for admonitions and styled blocks, **footnotes**, and **YAML front matter**, each enabled
+  on the shared pipeline so that the construct is recognized (and, where PrintMark does not render it, reported) instead
+  of being misread as text.
+- **Extension point**: the definition list parser takes every colon line that follows a paragraph, so with the extension
+  alone the colon caption of a Pandoc pipe table would turn the table into a definition. Markdig lets a pipeline replace
+  a parser, and PrintMark replaces the definition list parser by a subclass that declines a caption (see *MarkdownParser
+  Design*).
 - **Source positions**: the zero-based line of each block, nested blocks and the blocks of the extensions included.
 - **Depth limit**: block quotes nested up to 127 levels are parsed, and input nested to 128 levels or deeper is refused
   with an `ArgumentException` (the boundary of the pinned Markdig 1.8.0).

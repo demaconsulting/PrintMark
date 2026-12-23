@@ -384,3 +384,11 @@ valid value, because the layers are merged before the values are read).
   a class that its template defines binds those values over a stacked theme, and a layer that says nothing has none (the
   theme applies); a layer with a layout of `rows`, a token of `0ch`, an empty row, and an undefined class gives four
   errors at the lines of the layer.
+
+#### Markdown Styles
+
+- `ThemingSubsystem_MarkdownStyles_BindFromAThemeFileAndStyleTheDocument` (`PrintMark-Theming-MarkdownStyles`): a theme
+  file that states the color and italic of the terms, the indent of the definitions, the done box and its color, and the
+  scale of scripts binds without a report, and the paginated document shows the term in that color and style, the
+  definition at that indent (where the built-in theme indents it less), the box and its color, and the script at that
+  size.

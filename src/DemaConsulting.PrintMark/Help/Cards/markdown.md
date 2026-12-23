@@ -10,6 +10,7 @@ children:
   - code
   - spans
   - links
+  - lists
 see-also:
   - project
   - errors
@@ -45,21 +46,24 @@ examples:
       Press the reset button twice.
       :::
 ---
-PrintMark reads CommonMark with a small set of extensions: strikethrough, autolinks, pipe tables, grid tables,
-footnotes (only to report them), custom containers, and YAML front matter. Nothing else is enabled, so there are no
-smart quotes or dashes (type the characters you want) and no generic attributes (PrintMark reads the `{...}` after
-an image, a heading, a fence, or a caption itself). The document [[#document]] uses the common constructs.
+PrintMark reads CommonMark with a small set of extensions: strikethrough, superscript and subscript, autolinks, pipe
+tables, grid tables, definition lists, task lists, footnotes (only to report them), custom containers, and YAML front
+matter. Nothing else is enabled, so there are no smart quotes or dashes and no
+generic attributes (PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself). The document
+[[#document]] uses the common constructs.
 
 ## Constructs
 
 - Headings 1 to 6. A custom anchor is written `## Title {#custom-id}` and is not printed; see [[markdown/links]].
   Numbering is a setting of the project or theme (`heading-numbers`), not Markdown.
-- Paragraphs, soft line breaks (a space) and hard line breaks, emphasis, strong text, strikethrough, and inline code.
+- Paragraphs, soft line breaks (a space) and hard line breaks, emphasis, strong text, strikethrough (`~~text~~`), and
+  inline code.
 - Bulleted and numbered lists, nested up to {{nestingDepth}} levels (see [[limits]]); a numbered list may start at any
   number.
 - Block quotations that hold other blocks, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].
+- Task lists, definition lists, superscript and subscript: [[markdown/lists]].
 
 ## Admonitions
 
