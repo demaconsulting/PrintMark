@@ -523,7 +523,7 @@ public class PrintMarkLibraryPandocParityTests
     }
 
     /// <summary>
-    ///     Proves that the DocTemplates convention (bare names beside the defaults file) compiles from the folder above, when
+    ///     Proves that bare names beside the defaults file compiles from the folder above, when
     ///     the host chooses the folder of the defaults file, and that the PDF file is the same as when the key asks for it.
     /// </summary>
     [Fact]

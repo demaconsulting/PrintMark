@@ -160,7 +160,7 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test that a definition written with bare names (the DocTemplates convention) fails from the folder above with a
+    ///     Test that a definition written with bare names (bare names beside the defaults file) fails from the folder above with a
     ///     hint, builds with <c>--pandoc-base defaults-file</c> and with the key <c>x-printmark: {base: defaults-file}</c>,
     ///     and that one defaults file with an <c>x-printmark</c> frame builds a document with cover and signatories.
     /// </summary>

@@ -199,7 +199,7 @@ public class ProjectLoaderTests
     [Fact]
     public void ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint()
     {
-        // Arrange: the DocTemplates convention, run from the working folder
+        // Arrange: bare names beside the defaults file, run from the working folder
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, nowhere.md]\n");
         Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n\nText\n");

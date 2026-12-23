@@ -200,7 +200,7 @@ internal static class ProjectLoader
 
     /// <summary>
     ///     Makes the hint for an input file of a Pandoc defaults file that was not found against the working folder but
-    ///     exists beside the defaults file, where the DocTemplates convention puts it.
+    ///     exists beside the defaults file, where bare names put it.
     /// </summary>
     /// <param name="scope">The file scope.</param>
     /// <param name="model">The project.</param>
