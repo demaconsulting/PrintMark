@@ -349,4 +349,98 @@ public class PandocImportTests
         Assert.Null(empty);
         Assert.Contains(emptyDiagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("input-files", StringComparison.Ordinal));
     }
+
+    private static (ProjectFile? Model, List<Diagnostic> Diagnostics) ImportWithBase(string yaml, bool? defaultsFileBase)
+    {
+        var diagnostics = new List<Diagnostic>();
+        var root = Assert.IsType<YamlMap>(YamlReader.Read(yaml, "docs/x/definition.yaml", diagnostics));
+        return (PandocImport.Parse(root, "docs/x/definition.yaml", diagnostics, defaultsFileBase), diagnostics);
+    }
+
+    private const string BaseYaml = "input-files: [a.md, \"${.}/b.md\"]\nmetadata-files: [m.yaml]\nresource-path: [res, \"${.}/own\"]\nx-printmark: {base: BASE}\n";
+
+    /// <summary>
+    ///     Proves that the base <c>defaults-file</c> resolves the input files, the metadata files, and the resource path
+    ///     against the folder of the defaults file.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_BaseDefaultsFile_ResolvesInputsMetadataFilesAndResourcePath()
+    {
+        // Act
+        var (model, diagnostics) = ImportWithBase(BaseYaml.Replace("BASE", "defaults-file", StringComparison.Ordinal), null);
+
+        // Assert: also the folder that links are made relative to
+        Assert.NotNull(model);
+        Assert.Empty(diagnostics);
+        Assert.Equal(["docs/x/a.md", "docs/x/b.md"], model.Parts[0].Sources);
+        Assert.Equal(["docs/x/m.yaml"], model.MetadataFiles);
+        Assert.Equal(["docs/x/res", "docs/x/own"], model.ResourcePath);
+        Assert.Equal("docs/x", model.LinkRootFolder);
+    }
+
+    /// <summary>
+    ///     Proves that the working folder is the base without the key, and with the key <c>working</c>.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_BaseWorking_IsTheDefault()
+    {
+        // Act
+        var (none, _) = ImportWithBase(BaseYaml.Replace("x-printmark: {base: BASE}\n", string.Empty, StringComparison.Ordinal), null);
+        var (working, _) = ImportWithBase(BaseYaml.Replace("BASE", "working", StringComparison.Ordinal), null);
+
+        // Assert: the same model; Pandoc semantics keep the folder out of the paths
+        Assert.NotNull(none);
+        Assert.NotNull(working);
+        Assert.Equal(["a.md", "docs/x/b.md"], none.Parts[0].Sources);
+        Assert.Equal(none.Parts[0].Sources, working.Parts[0].Sources);
+        Assert.Equal(none.ResourcePath, working.ResourcePath);
+        Assert.Equal(string.Empty, working.LinkRootFolder);
+        Assert.Equal("docs/x", working.PandocHintFolder);
+    }
+
+    /// <summary>
+    ///     Proves that a value other than <c>working</c> and <c>defaults-file</c> is an error.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_BaseInvalidValue_Error()
+    {
+        // Act
+        var (model, diagnostics) = ImportWithBase(BaseYaml.Replace("BASE", "project", StringComparison.Ordinal), null);
+
+        // Assert
+        Assert.Null(model);
+        Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("working or defaults-file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the choice of the host beats the key of the file, in both directions.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_HostOverrideBeatsTheKey()
+    {
+        // Act
+        var (forced, _) = ImportWithBase(BaseYaml.Replace("BASE", "working", StringComparison.Ordinal), true);
+        var (relaxed, _) = ImportWithBase(BaseYaml.Replace("BASE", "defaults-file", StringComparison.Ordinal), false);
+
+        // Assert
+        Assert.Equal("docs/x/a.md", forced!.Parts[0].Sources[0]);
+        Assert.Equal("a.md", relaxed!.Parts[0].Sources[0]);
+    }
+
+    /// <summary>
+    ///     Proves that <c>${.}</c> names the folder of the defaults file whatever the base is.
+    /// </summary>
+    [Fact]
+    public void PandocImport_Parse_DollarDot_StillWorksWithEitherBase()
+    {
+        // Act
+        var (working, _) = ImportWithBase(BaseYaml, false);
+        var (defaults, _) = ImportWithBase(BaseYaml, true);
+
+        // Assert
+        Assert.Equal("docs/x/b.md", working!.Parts[0].Sources[1]);
+        Assert.Equal("docs/x/b.md", defaults!.Parts[0].Sources[1]);
+        Assert.Equal("docs/x/own", working.ResourcePath[1]);
+        Assert.Equal("docs/x/own", defaults.ResourcePath[1]);
+    }
 }

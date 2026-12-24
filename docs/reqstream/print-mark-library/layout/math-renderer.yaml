@@ -1,0 +1,95 @@
+---
+# Software Unit Requirements for MathRenderer
+#
+# These requirements describe what the MathRenderer unit must do: draw TeX math with CanvasNet as vector graphics of
+# paths and text of the bundled math font (never as an image), tell the layout the width and the heights above and below
+# the baseline of the equation, keep the result for the same input, and report what cannot be drawn, and why, instead of
+# failing, so that the layout can show the TeX source in its place. Each is a child of the library requirement it helps
+# satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: MathRenderer Requirements
+            requirements:
+              - id: PrintMark-MathRenderer-Vector
+                title: >-
+                  The MathRenderer shall draw TeX math, as inline or as display math, at the font size of the text
+                  around it, in the color of that text, as a vector drawing of paths and text of the math font that the
+                  library bundles, never as an image.
+                justification: |
+                  An equation must stay sharp at any zoom and print, select, and search like the text around it.
+                children:
+                  - PrintMark-Shared-CanvasNet-TexMath
+                tests:
+                  - MathRenderer_Render_SupportedTex_IsVectorGraphicsWithNoProblems
+                  - MathRenderer_Render_Letters_AreTextInTheBundledMathFont
+                  - MathRenderer_Render_Color_IsTheColorOfTheText
+                  - MathRenderer_Render_SeveralSizes_AreEachDrawnOnceAndGrowWithTheSize
+
+              - id: PrintMark-MathRenderer-VectorMetrics
+                title: >-
+                  The MathRenderer shall give the width, the height above the baseline, and the height below the
+                  baseline of the equation in points, with the baseline that CanvasNet reports, so that an equation can
+                  stand on the baseline of a line of text.
+                justification: |
+                  The layout decides how tall a line is and where the words after the equation stand from these
+                  measures; a wrong baseline puts the equation off its line.
+                tests:
+                  - MathRenderer_Render_Baseline_IsTheBaselineOfCanvasNet
+                  - MathRenderer_Render_TallMath_HasAscentAndDescentBeyondALetter
+
+              - id: PrintMark-MathRenderer-VectorTransparent
+                title: >-
+                  The MathRenderer shall mark the drawing of an equation transparent, with no background of its own.
+                justification: |
+                  An equation stands on the color of its place (a table header, a box, a panel); a white box behind it
+                  would show.
+                tests:
+                  - MathRenderer_Render_Drawing_IsTransparent
+
+              - id: PrintMark-MathRenderer-VectorCached
+                title: >-
+                  The MathRenderer shall give the same drawing for the same TeX, mode, size, and color, and draw an
+                  equation that is used again once, also when the same TeX is used in places of different text sizes
+                  (each size is drawn once).
+                justification: |
+                  Identical input gives an identical document, and a document with the same equation many times must not
+                  pay for it many times.
+                tests:
+                  - MathRenderer_Render_SameInput_GivesTheSameDrawingAndIsCached
+                  - MathRenderer_Render_SeveralSizes_AreEachDrawnOnceAndGrowWithTheSize
+
+              - id: PrintMark-MathRenderer-Problems
+                title: >-
+                  The MathRenderer shall give no drawing, and the reasons, for TeX that cannot be drawn exactly (an
+                  empty text, a text longer than 20,000 characters, a syntax error, a command or environment that
+                  CanvasNet does not support, named with its column, a character that no bundled font has, an equation
+                  that is too large or too complex for the limits it sets, and a drawing that the translator refuses).
+                justification: |
+                  An equation that is drawn wrongly is worse than one that is shown as source; the layout needs the
+                  reasons to tell the author what to change.
+                tests:
+                  - MathRenderer_Render_UnsupportedCommand_IsAProblemThatNamesIt
+                  - MathRenderer_Render_MalformedOrMissingGlyph_IsAProblemWithNoDrawing
+
+              - id: PrintMark-MathRenderer-ProblemsNeverFail
+                title: >-
+                  The MathRenderer shall never fail or hang for any TeX text, and shall not report an exception that
+                  CanvasNet does not document as an error of the TeX text as a problem of the equation.
+                justification: |
+                  A document may hold any text between dollar signs; one hostile or unlucky equation must not stop the
+                  build, and a defect must not be hidden as a problem of the author's TeX.
+                tests:
+                  - MathRenderer_Render_HostileTex_OnlyProducesProblemsAndDrawings
+
+              - id: PrintMark-MathRenderer-ProblemsArguments
+                title: >-
+                  The MathRenderer shall refuse a missing text and a size that is not a finite number more than 0 with
+                  an exception.
+                justification: |
+                  These are programming errors of the caller, not problems of a document; they must surface at once.
+                tests:
+                  - MathRenderer_Render_BadArguments_Throw

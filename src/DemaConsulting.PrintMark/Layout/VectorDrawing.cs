@@ -51,8 +51,63 @@ internal enum VectorJoin : byte
 }
 
 /// <summary>
+///     The shape of a <see cref="VectorGradient"/>.
+/// </summary>
+internal enum VectorGradientKind : byte
+{
+    /// <summary>The colors change along a line (an SVG <c>linearGradient</c>).</summary>
+    Axial,
+
+    /// <summary>The colors change from a start circle to an end circle (an SVG <c>radialGradient</c>).</summary>
+    Radial
+}
+
+/// <summary>
+///     One color stop of a <see cref="VectorGradient"/>.
+/// </summary>
+/// <param name="Offset">The position along the gradient, 0 through 1; the offsets of a gradient never decrease.</param>
+/// <param name="Color">The color at the position.</param>
+/// <param name="Opacity">The opacity at the position, 0 through 1 (the opacity of the stop color, the opacity of the stop, and the opacity of the filled shape together).</param>
+internal sealed record VectorGradientStop(double Offset, Rgb Color, double Opacity);
+
+/// <summary>
+///     A gradient that fills a path: two points or two circles in a coordinate system of its own, the transform from that
+///     system into the drawing, and the stops. The gradient continues with the color of its first and last stop beyond its
+///     ends (the SVG spread method <c>pad</c>, the only one that is drawn).
+/// </summary>
+/// <param name="Kind">Whether the gradient is axial or radial.</param>
+/// <param name="X1">The x coordinate where the first stop applies: the start point of an axial gradient, the center of the start circle (the focal point) of a radial one.</param>
+/// <param name="Y1">The y coordinate where the first stop applies.</param>
+/// <param name="R1">The radius of the start circle; 0 for an axial gradient.</param>
+/// <param name="X2">The x coordinate where the last stop applies: the end point of an axial gradient, the center of the end circle of a radial one.</param>
+/// <param name="Y2">The y coordinate where the last stop applies.</param>
+/// <param name="R2">The radius of the end circle, more than 0; 0 for an axial gradient.</param>
+/// <param name="A">The first element of the transform from the system of the gradient into the drawing.</param>
+/// <param name="B">The second element of the transform.</param>
+/// <param name="C">The third element of the transform.</param>
+/// <param name="D">The fourth element of the transform.</param>
+/// <param name="E">The fifth element of the transform.</param>
+/// <param name="F">The sixth element of the transform.</param>
+/// <param name="Stops">At least two stops, with offsets that never decrease.</param>
+internal sealed record VectorGradient(
+    VectorGradientKind Kind,
+    double X1,
+    double Y1,
+    double R1,
+    double X2,
+    double Y2,
+    double R2,
+    double A,
+    double B,
+    double C,
+    double D,
+    double E,
+    double F,
+    IReadOnlyList<VectorGradientStop> Stops);
+
+/// <summary>
 ///     One thing a <see cref="VectorDrawing"/> draws, in drawing order: a <see cref="VectorPath"/>, a <see cref="VectorText"/>,
-///     or the start or end of a clip (<see cref="VectorClipStart"/> and <see cref="VectorClipEnd"/>).
+///     a <see cref="VectorImage"/>, or the start or end of a clip (<see cref="VectorClipStart"/> and <see cref="VectorClipEnd"/>).
 /// </summary>
 internal interface IVectorOp
 {
@@ -75,6 +130,7 @@ internal interface IVectorOp
 /// <param name="MiterLimit">The miter limit of the stroke, at least 1.</param>
 /// <param name="Dash">The dash pattern of the stroke (lengths of dashes and gaps alternating), or an empty list for a solid line.</param>
 /// <param name="DashPhase">The distance into the dash pattern where the stroke starts.</param>
+/// <param name="FillGradient">A gradient that fills the path instead of a color, or <see langword="null"/>; when it is set <paramref name="Fill"/> is <see langword="null"/>, and the gradient carries its own opacity in its stops.</param>
 internal sealed record VectorPath(
     IReadOnlyList<PathVerb> Verbs,
     IReadOnlyList<double> Coordinates,
@@ -88,7 +144,8 @@ internal sealed record VectorPath(
     VectorJoin Join,
     double MiterLimit,
     IReadOnlyList<double> Dash,
-    double DashPhase) : IVectorOp;
+    double DashPhase,
+    VectorGradient? FillGradient = null) : IVectorOp;
 
 /// <summary>
 ///     One run of text that is drawn with a bundled face: real text, not outlines.
@@ -123,7 +180,8 @@ internal sealed record VectorText(
 /// </summary>
 /// <param name="Verbs">The segments of the clip path in order.</param>
 /// <param name="Coordinates">The coordinate pairs of the segments, as in <see cref="VectorPath.Coordinates"/>, in the coordinates of the drawing.</param>
-internal sealed record VectorClipStart(IReadOnlyList<PathVerb> Verbs, IReadOnlyList<double> Coordinates) : IVectorOp;
+/// <param name="EvenOdd">Whether the inside of the clip path follows the even-odd rule (otherwise non-zero winding), the <c>clip-rule</c> of the SVG.</param>
+internal sealed record VectorClipStart(IReadOnlyList<PathVerb> Verbs, IReadOnlyList<double> Coordinates, bool EvenOdd = false) : IVectorOp;
 
 /// <summary>
 ///     Ends the innermost clip that <see cref="VectorClipStart"/> began.
@@ -131,15 +189,29 @@ internal sealed record VectorClipStart(IReadOnlyList<PathVerb> Verbs, IReadOnlyL
 internal sealed record VectorClipEnd : IVectorOp;
 
 /// <summary>
-///     A picture as drawing operations: paths, text, and clips, with no PDF and no CanvasNet types, so that layout can hold it
-///     and the renderer can replay it.
+///     A picture that the SVG embeds (a PNG or a JPEG file in a data address), placed by a transform.
+/// </summary>
+/// <param name="Image">The image, ready for the PDF file (the decoded and checked form that the figures use).</param>
+/// <param name="A">The first element of the transform from the unit square of the image (the top-left corner is (0, 0), the bottom-right corner is (1, 1), y grows downward) into the drawing.</param>
+/// <param name="B">The second element of the transform.</param>
+/// <param name="C">The third element of the transform.</param>
+/// <param name="D">The fourth element of the transform.</param>
+/// <param name="E">The fifth element of the transform.</param>
+/// <param name="F">The sixth element of the transform.</param>
+/// <param name="Opacity">The opacity of the image, 0 through 1.</param>
+internal sealed record VectorImage(DemaConsulting.PdfKit.PdfImage Image, double A, double B, double C, double D, double E, double F, double Opacity) : IVectorOp;
+
+/// <summary>
+///     A picture as drawing operations: paths, text, embedded images, and clips, with no CanvasNet types, so that layout can
+///     hold it and the renderer can replay it.
 /// </summary>
 /// <remarks>
 ///     The coordinates are in the units of the natural size of the picture (pixels of 1/96 inch; y grows downward), and the
-///     picture is white where nothing is drawn, like the pixels it replaces. The renderer scales the whole drawing to the
-///     size the picture is placed at.
+///     picture is white where nothing is drawn, like the pixels it replaces, unless it is transparent (an equation stands in
+///     text on whatever color the text has). The renderer scales the whole drawing to the size the picture is placed at.
 /// </remarks>
 /// <param name="Width">The natural width in drawing units, more than 0.</param>
 /// <param name="Height">The natural height in drawing units, more than 0.</param>
 /// <param name="Ops">The operations in drawing order.</param>
-internal sealed record VectorDrawing(double Width, double Height, IReadOnlyList<IVectorOp> Ops);
+/// <param name="Transparent">Whether nothing is drawn where the picture draws nothing, instead of an opaque white background.</param>
+internal sealed record VectorDrawing(double Width, double Height, IReadOnlyList<IVectorOp> Ops, bool Transparent = false);

@@ -4,10 +4,13 @@
 
 The Project subsystem describes one document as a project: the Markdown files in order, grouped into parts, with
 metadata, theme files, page runs, an output name, and the files to embed. It reads this description from a native
-`printmark.yaml` project file or from a Pandoc defaults file, reads every file it names through the file scope of the
-caller, and reports every mistake as a diagnostic with a file and a line. Its source folder is `Project/`; the value
-types of the metadata (`MetaValue.cs`) and the public face of a loaded project (`PrintMarkProject.cs`,
-`ProjectOverrides.cs`) are described in *DocumentMetadata Design* and *Compiler Design*.
+`printmark.yaml` project file or from a Pandoc defaults file, reads every file it names through the (content) file scope
+of the caller, and reports every mistake as a diagnostic with a file and a line. The root project file itself may be
+read through a separate host scope (`PrintMarkProject.Load(hostScope, contentScope, ...)`), because it is chosen by
+whoever runs the build and is not content: that is the one deliberate relaxation of confinement of the subsystem, and a
+project file cannot widen what it may read, because everything it names still goes through the content scope. Its source
+folder is `Project/`; the value types of the metadata (`MetaValue.cs`) and the public face of a loaded project
+(`PrintMarkProject.cs`, `ProjectOverrides.cs`) are described in *DocumentMetadata Design* and *Compiler Design*.
 
 ### Overview
 
@@ -40,9 +43,10 @@ text).
 ### Interfaces
 
 Exposed publicly (through the Compiler unit): `PrintMarkProject.Load` and `LoadFiles`, `ProjectOverrides`, and on the
-project `Diagnostics`, `HasErrors`, `Metadata`, `ResolvedOutputPath`, and `InputFiles`. Exposed internally: the
-specification (`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the PDF
-information, the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
+project `Diagnostics`, `HasErrors`, `Metadata`, `ResolvedOutputPath`, `InputFiles`, and `ConfigurationFiles` (the
+project files, theme files, and files that themes extend, which the load read). Exposed internally: the specification
+(`DocumentSpec` with its parts, runs, theme, output, and strictness), the sources that were read, the PDF information,
+the layered theme tree, the loaded fonts, the images of the page layers, and the attachments.
 
 Consumed: the file scope (FileScope), YamlDotNet (through the reader only), `MarkdownParser` (to obtain the front matter
 of the sources), the theme layering and binding of the Theming subsystem, `FieldTemplate` (to expand the output name),
@@ -53,7 +57,8 @@ to the layout in `PartInput.InToc`), described under *The part key toc* below.
 
 ### Design
 
-`ProjectLoader.Load(scope, path, overrides)` reads the project file as text, hands it to `YamlReader`, and looks at the
+`ProjectLoader.Load(hostScope, contentScope, path, overrides)` (with one scope for both when the caller gives one) reads
+the project file as text through the host scope, hands it to `YamlReader`, and looks at the
 root: a map with the key `printmark` goes to `ProjectFile.Parse`, any other map goes to `PandocImport.Parse`; both give
 the same `ProjectFile` model or null after an error. The loader then reads the Markdown files part by part (expanding
 patterns), layers the four levels of metadata (front matter through `MarkdownParser`, then metadata files read with

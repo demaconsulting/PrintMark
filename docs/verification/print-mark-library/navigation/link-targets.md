@@ -52,4 +52,6 @@ lost is a failure.
   other schemes, relative text, addresses with a query or fragment, and null are not.
 - `LinkTargets_ForNames_Settings_AreKept`: the base address, root folder, and strict setting are read back, and the
   targets without file knowledge have none of them.
+- `LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff` (`PrintMark-LinkTargets-DocumentWide`): the
+  document-wide anchor rule is on unless the factory is told otherwise, and on for the targets without file knowledge.
 - `LinkTargets_ForNames_NullSources_ThrowsArgumentNullException`: a missing list of inputs is rejected.

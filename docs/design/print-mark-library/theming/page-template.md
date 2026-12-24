@@ -83,10 +83,11 @@ the page or in the content frame (`BoxReference`). The cases are:
 | `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, layout, rows, continuation) |
 | `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
 
-Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans), `HeadingNumbering`
-(`Enabled`, `Format`, `Depth`, and `Gap`), `LevelGaps` (a distance for each level, see below), `FontSpec` (family and
-the file of each face of a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and
-back cover parts, and an optional master for inserted blank pages).
+Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans, and the scale, rise,
+and drop of superscripts and subscripts, 0.7, 0.35, and 0.15 by default), `HeadingNumbering` (`Enabled`, `Format`,
+`Depth`, and `Gap`), `LevelGaps` (a distance for each level, see below), `FontSpec` (family and the file of each face of
+a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and back cover parts, and an
+optional master for inserted blank pages).
 
 `LevelGaps` holds one to six distances in points (`LevelGaps.MaxLevels` is six: a document has six heading levels), one
 for each level in order; a level beyond the list takes the last distance (`For(level)`). The constructor rejects an

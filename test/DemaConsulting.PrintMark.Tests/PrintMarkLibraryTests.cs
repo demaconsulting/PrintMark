@@ -736,14 +736,14 @@ public class PrintMarkLibraryTests
 
     /// <summary>
     ///     Proves that a document with an image, an HTML block, inline HTML, and a footnote still compiles to a PDF file, with
-    ///     a warning for each construct and its text kept (the tag of a known HTML element is dropped), and that a table next
-    ///     to them compiles without a warning.
+    ///     a warning for each construct that falls back (not the footnote, which is placed as a note) and its text kept (the
+    ///     tag of a known HTML element is dropped), and that a table next to them compiles without a warning.
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf()
     {
         // Arrange
-        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\nA picture ![Alternative text](pic.png) in text.\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
+        const string markdown = "| Name | Value |\n| --- | --- |\n| a | 1 |\n\nA picture ![Alternative text](https://example.org/pic.png) in text.\n\n<div>Raw html</div>\n\nInline <span>spanned</span> text and <!-- hidden --> comment.\n\nNote[^1].\n\n[^1]: Footnote text.\n";
 
         // Act
         using var pdf = Compile(markdown, null, out var result);
@@ -756,9 +756,9 @@ public class PrintMarkLibraryTests
         Assert.Contains("PM0002", codes);
         Assert.Contains("PM0003", codes);
         Assert.Equal(2, codes.Count(code => code == "PM0004"));
-        Assert.Contains("PM0005", codes);
+        Assert.DoesNotContain("PM0005", codes);
         var text = pdf.FoldedAllText;
-        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note[1].", "[1] Footnote text." })
+        foreach (var expected in new[] { "Name Value", "a 1", "Alternative text", "Raw html", "Inline spanned text and comment.", "Note1.", "1 Footnote text." })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
         }
@@ -826,7 +826,7 @@ public class PrintMarkLibraryTests
         MarkdownSource[] sources =
         [
             new("one.md", "# One\n\nClean text.\n"),
-            new("two.md", "# Two\n\n<div>block</div>\n\nsee ![alt](x.png)\nand <b>bold</b>\n")
+            new("two.md", "# Two\n\n<div>block</div>\n\nsee ![alt](https://example.org/x.png)\nand <b>bold</b>\n")
         ];
 
         // Act
@@ -1279,6 +1279,80 @@ public class PrintMarkLibraryTests
         var warning = Assert.Single(result.Diagnostics, d => d.Code == "PM0035");
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
         Assert.Contains("U+1AB0", warning.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves through the public API that installed fonts are off by default: a CJK character is replaced by a question
+    ///     mark and reported as PM0035 (a warning) with the suggestion of the option, a character of no script of installed
+    ///     fonts without it, and the result stays successful.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion()
+    {
+        // Act: the options are the defaults
+        using var pdf = Compile("Text \u4E2D and \uE000 end.\n", new CompileOptions(), out var result);
+
+        // Assert
+        Assert.False(new CompileOptions().UseSystemFonts);
+        Assert.Contains("Text ? and ? end.", pdf.FoldedAllText, StringComparison.Ordinal);
+        var warnings = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingGlyph).ToList();
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, w => Assert.Equal(DiagnosticSeverity.Warning, w.Severity));
+        Assert.Contains("--system-fonts", warnings.Single(w => w.Message.Contains("U+4E2D", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("--system-fonts", warnings.Single(w => w.Message.Contains("U+E000", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.SystemFontUsed);
+        Assert.True(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves through the public API, whatever fonts the machine has, what the option guarantees: text that the bundled
+    ///     fonts cover is the same file with and without it, an installed font that draws a CJK character is reported once
+    ///     as information (and never fails the result), a machine without such a font keeps PM0035 without the suggestion,
+    ///     and a PDF/A-3 file that uses an installed font has no PDF/A and no accessibility finding.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SystemFonts_On_BundledTextUnchangedAndInstalledFontReportedOrStillMissing()
+    {
+        // Arrange
+        var date = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+        var off = new CompileOptions { CreationDate = date };
+        var on = new CompileOptions { CreationDate = date, UseSystemFonts = true };
+        var offPdfA = new CompileOptions { CreationDate = date, PdfA = PdfALevel.A3u };
+        var onPdfA = new CompileOptions { CreationDate = date, PdfA = PdfALevel.A3u, UseSystemFonts = true };
+        const string bundled = "# Status \u2713\n\nPassed \u2713, **failed \u274C**, `code \u2192`, and \u221E.\n";
+        const string cjk = "# Status\n\nText \u4E2D end.\n";
+
+        // Act
+        var bundledOff = new PrintMarkCompiler(off).Compile([new MarkdownSource("doc.md", bundled)], out _);
+        var bundledOn = new PrintMarkCompiler(on).Compile([new MarkdownSource("doc.md", bundled)], out var bundledResult);
+        using var cjkOn = Compile(cjk, on, out var cjkResult);
+        using var cjkPdfA = Compile(cjk, onPdfA, out var pdfAResult);
+        _ = new PrintMarkCompiler(offPdfA).Compile([new MarkdownSource("doc.md", cjk)], out var pdfAOffResult);
+
+        // Assert: the bundled text is the same bytes and reports no installed font
+        Assert.Equal(bundledOff, bundledOn);
+        Assert.DoesNotContain(bundledResult.Diagnostics, d => d.Code == DiagnosticCodes.SystemFontUsed);
+
+        // Assert: the CJK character is drawn with an installed font (one information note) or is still missing (no suggestion)
+        Assert.True(cjkResult.Success);
+        var notes = cjkResult.Diagnostics.Where(d => d.Code == DiagnosticCodes.SystemFontUsed).ToList();
+        var missing = cjkResult.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingGlyph).ToList();
+        if (notes.Count > 0)
+        {
+            Assert.Empty(missing);
+            Assert.All(notes, n => Assert.Equal(DiagnosticSeverity.Info, n.Severity));
+            Assert.Contains("\u4E2D", cjkOn.FoldedAllText, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Single(missing);
+            Assert.DoesNotContain("--system-fonts", missing[0].Message, StringComparison.Ordinal);
+        }
+
+        // Assert: PDF/A and the accessibility checker find nothing either way, as without the option
+        Assert.DoesNotContain(pdfAResult.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.DoesNotContain(pdfAOffResult.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Empty(cjkPdfA.AccessibilityIssues);
     }
 
     /// <summary>

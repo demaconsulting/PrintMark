@@ -163,6 +163,7 @@ namespace DemaConsulting.PrintMark.Help;
 ///         What the cards cover. The API reference describes the code a host calls and deliberately does not repeat the
 ///         cards. The theme keys and styles are in the card <c>theme</c> and its children (<c>theme/page-templates</c>,
 ///         <c>theme/header-footer</c>, <c>theme/layers</c>, <c>theme/backgrounds</c>, <c>theme/typography</c>,
+///         <c>theme/fonts</c>,
 ///         <c>theme/headings</c>, <c>theme/inline</c>, <c>theme/blocks</c>, <c>theme/code</c>, <c>theme/figures</c>,
 ///         <c>theme/tables</c>, <c>theme/toc</c>, <c>theme/signatories</c>, <c>theme/signatories-details</c>); every key
 ///         that a theme accepts is shown at its

@@ -14,7 +14,7 @@ namespace DemaConsulting.PrintMark.Tests.Rendering;
 ///     and the resulting PDF files are read back with the PDF library the way a consumer or an accessibility checker
 ///     would read them. The layout that was rendered is kept, so that the file can be compared with what layout decided.
 /// </summary>
-public class RenderingSubsystemTests
+public partial class RenderingSubsystemTests
 {
     /// <summary>
     ///     One run of text of the layout together with the glyphs that the file holds for it.

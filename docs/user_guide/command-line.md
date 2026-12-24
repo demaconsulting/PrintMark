@@ -35,9 +35,9 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
 no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
-leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file or the
-project file: an output path that names one of them is an error, also when the two paths differ only in case, or reach
-the same file through a link.
+leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file, the
+project file, or a theme file (a file that a theme extends too): an output path that names one of them is an error,
+also when the two paths differ only in case, or reach the same file through a link.
 
 To compile a project instead, name its project file. The project lists its own files, so Markdown files cannot be
 listed next to it, and only one project file can be given:
@@ -59,13 +59,18 @@ The `--output` option is optional for a project that sets `output`. A project fi
 | `--project <file>` | The same, with an explicit option |
 | `-o`, `--output <file>` | The PDF file to write; required unless the project sets `output` |
 | `--theme <file>` | A theme file, applied after the theme files of the project; repeatable |
+| `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
-braces. The `output` key of a project is a template that is written relative to the project folder instead, see
-*Project Files*. One or more `--theme` files turn a list of Markdown files into a project of one content part, so the
-theme layering applies to them as well. The themes layer in the order given, and the last one wins key by key, see
-*Themes*; a theme file that cannot be read or is not valid is an error, and a key that PrintMark does not know is a
-warning that names the file and the line (an error with `--strict`).
+braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
+Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
+only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
+`--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
+as well. The themes layer in the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your
+choice, so `--file-access` and `--allow-root` do not apply to it, and the fonts and images that it names are read from
+its own folder only, see *Host Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is
+not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
+line (an error with `--strict`).
 
 ## Options That Set Document Values
 
@@ -124,13 +129,21 @@ file and exits with code 1:
 - A link whose target cannot be followed (`PM0006`: a file outside the document without a `link-base-url`, an unsafe
   scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
   a project.
+- An image that is not drawn and is written as its alternative text (`PM0002`): an image in a table cell, a heading, a
+  caption, a line block, or a link, or with an empty or a remote address, so that a lost picture cannot be published by
+  a strict build.
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.
-- A character that no font has (`PM0035`), which is replaced by a question mark.
+- An option of a picture that does nothing (`PM0044`): an attribute that nothing reads, or one that the kind of picture
+  does not use, so that a picture never differs silently from what was asked for.
+- A character that no font has (`PM0035`), which is replaced by a question mark. A note about an installed font that
+  was used (`PM0046`, with `--system-fonts`) is information and never fails a strict build.
+- A TeX equation that is shown as its source instead of being drawn (`PM0045`).
 - Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
   data file the file access mode refuses.
+- A file that an SVG or a picture links to and the file access mode refuses (`PM0024`).
 - A diagram or an SVG picture that is drawn as pixels instead of vector graphics (`PM0038`), because a vector drawing
   was lost.
 - The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), a file pattern that matches no
@@ -155,6 +168,34 @@ written.
 Without `--pdfa`, the file follows the `pdfa` key of the project, and has no PDF/A identification when the project says
 nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, Revisions, and Attachments*.
 
+## Option That Uses Installed Fonts
+
+| Option | Meaning |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `--system-fonts` | Draws a character that no bundled or theme font has with a font installed on this machine |
+
+The bundled fonts have no CJK ideographs, kana, Hangul, Thai, and some other scripts, so such a character is written as
+a question mark and reported as `PM0035`; the message names the script and suggests `--system-fonts`. The option is off
+by default, so a default build gives the same file on every machine. With it:
+
+- Installed fonts are only the last resort. The bundled fonts and the fonts of the theme decide everything they have,
+  so text that they cover is the same file with and without the option. An installed font draws only a character that
+  nothing else has.
+- Only a font whose license allows embedding in a PDF file is used, and the file embeds the characters it uses as a
+  subset, so PDF/A stays valid. A font that forbids embedding, or that cannot be loaded, is skipped.
+- Each installed font that was used is reported once as information (`PM0046`), with the family, the file name, and the
+  characters it drew. `--strict` accepts it, because the choice of the option was yours. The document now depends on the
+  machine that builds it: the same input on a machine without that font writes question marks and reports `PM0035`.
+- A character that no installed font has stays `PM0035`, without the suggestion.
+- The same machine gives the same fonts for the same input: of several installed fonts, the first family in alphabetical
+  order that has the character wins, and in it the face that is closest in weight and slant to the text.
+- Text is drawn character by character, without shaping or right-to-left reordering, so the option suits an occasional
+  CJK ideograph, kana, or Hangul syllable in an example better than Arabic, Thai, or Indic text, whose letters change
+  shape in context.
+- It works for Markdown files and for a project alike. A project has no key for it, because the machine that builds the
+  document is the business of whoever runs the build, as for `--strict`. The font folders of the operating system are
+  read directly, not through the file scope, so `--file-access` and `--allow-root` do not apply to them.
+
 ## General Options
 
 | Option | Meaning |
@@ -163,14 +204,15 @@ nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, R
 | `-?`, `-h`, `--help` | Prints the usage text |
 | `--silent` | Suppresses console output; errors still set exit code 1 |
 | `--log <file>` | Writes the output to a log file; an existing log file is replaced |
-| `--file-access <mode>` | How links are treated: `follow` (default), `within`, or `block` |
-| `--allow-root <folder>` | A folder that files may be in; repeatable, implies `within` |
+| `--file-access <mode>` | How links in the content are treated: `follow` (default), `within`, or `block` |
+| `--allow-root <folder>` | A folder that the content may be in; repeatable, implies `within` |
 | `--validate` | Runs the self-tests |
 | `--results <file>` | Writes the self-test results as `.trx` (TRX) or `.xml` (JUnit); `--result` also works |
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
-`--file-access` and `--allow-root` are described in *Paths and File Access*; they do not change how diagrams are drawn
-(vector graphics in every mode). The order of the actions is
+`--file-access` and `--allow-root` are described in *Paths and File Access*; they confine the content of a document and
+not the files that you chose for the run (`--theme`, `--project`, `--output`, `--log`, and `--results`), and they do not
+change how diagrams are drawn (vector graphics in every mode). The order of the actions is
 fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the
 tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 
@@ -289,10 +331,10 @@ stable name:
 ## Logging and Silent Mode
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file and creates its folder when needed.
-The log file must not be an input file, the project file, a file that the project names, or the output file: the tool
-then reports an error and exits with code 1 before it replaces the file. Opening a log file replaces it, so for a
-project the tool first loads the project, which tells it what the project names, and opens the log file after that;
-the messages of the loading are kept and written to the log file first. They combine:
+The log file must not be an input file, the project file, a theme file (a file that a theme extends too), a file that
+the project names, or the output file: the tool then reports an error and exits with code 1 before it replaces the file.
+Opening a log file replaces it, so for a project or a theme the tool first loads them, which tells it what they name,
+and opens the log file after that; the messages of the loading are kept and written to the log file first. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log

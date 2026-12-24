@@ -162,6 +162,31 @@ sections:
                   - Context_Create_NoArguments_ProjectOptionsAreUnset
                   - Context_Create_AttachSourcesFlag_SetsTrue
 
+              - id: PrintMark-Context-SystemFonts
+                title: >-
+                  The Context class shall set the system-fonts choice when `--system-fonts` is present and leave it off
+                  when it is absent, and shall take no value for the option.
+                justification: |
+                  Using the fonts of the machine makes a document depend on it, so it must be a switch that the invoker
+                  turns on for a build and never a default or a key of a project.
+                tests:
+                  - Context_Create_SystemFontsFlag_SetsTrue
+                  - Program_Run_WithHelpFlag_ListsEveryCompileOption
+
+              - id: PrintMark-Context-PandocBase
+                title: >-
+                  The Context class shall take the base of the paths of a Pandoc defaults file from the
+                  `--pandoc-base` option, accept `working` and `defaults-file` in any letter case, reject any other
+                  value or a missing one with a message that names the choices, and leave the choice unset when the
+                  option is absent so that the defaults file decides.
+                justification: |
+                  An absent option is not a choice of the working folder, so it must not override a defaults file that
+                  asks for the folder of the defaults file, and a mistyped value must fail before any file is read.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_PandocBaseFlag_KnownBase_SetsChoice
+                  - Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException
+
               - id: PrintMark-Context-WriteWarning
                 title: >-
                   The Context class shall write a warning to standard error and to the log file, without
@@ -287,21 +312,22 @@ sections:
 
               - id: PrintMark-Context-Dispose
                 title: >-
-                  The Context class shall close the log file when it is disposed, release its file scope, never throw
-                  from the disposal, and allow the disposal to be repeated.
+                  The Context class shall close the log file when it is disposed, release its file scopes (the content
+                  scope and the host scope), never throw from the disposal, and allow the disposal to be repeated.
                 justification: |
                   Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
-                  close must not hide the real result of the run, and must not keep the scope open.
+                  close must not hide the real result of the run, and must not keep a scope open.
                 tests:
                   - Context_Dispose_CalledTwice_DoesNotThrow
                   - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
                   - Context_Dispose_ReleasesFileScope
+                  - Context_Dispose_ReleasesTheContentScopeAndTheHostScope
 
               - id: PrintMark-Context-LogFailure
                 title: >-
                   The Context class shall report an error, as an `InvalidOperationException` that names the log file and
                   keeps the cause as its inner exception, when the specified log file cannot be opened (a malformed
-                  path, a folder, a folder that cannot be created, or a path that the file scope refuses).
+                  path, a folder, a folder that cannot be created, or a path that the host scope refuses).
                 justification: |
                   Failure to open a log file must be surfaced immediately so that users know their
                   log output will not be captured, preventing silent data loss in audit or
@@ -341,17 +367,20 @@ sections:
 
               - id: PrintMark-Context-LogProtectedProject
                 title: >-
-                  The Context class shall, for a run with a project file, open the log file only after the files of the
-                  project are known, refuse it (nothing created or replaced) when it is the project file, an input file
-                  that the project lists, or the output file, keep the entries written meanwhile as the first entries
-                  of the log, and open a pending log when it is disposed so that no entry is lost.
+                  The Context class shall, for a run with a project file or a theme file, open the log file only after
+                  the files of the project and of the themes are known, refuse it (nothing created or replaced) when it
+                  is the project file, an input file that the project lists, a file that the load found, or the output
+                  file, keep the entries written meanwhile as the first entries of the log, and open a pending log when
+                  it is disposed so that no entry is lost.
                 justification: |
-                  A project lists its inputs itself, so they are known only after it is loaded, and opening the log
-                  replaces whatever is at its path: `--log chapter.md` would erase a chapter that the project lists.
-                  The banner and the first messages of the run are written before the project is loaded, and an
-                  early failure (a missing project file) must still reach the log.
+                  A project lists its inputs itself, and a theme names the files it extends, so they are known only
+                  after they are loaded, and opening the log replaces whatever is at its path: `--log chapter.md` would
+                  erase a chapter that the project lists. The banner and the first messages of the run are written
+                  before the
+                  project is loaded, and an early failure (a missing project file) must still reach the log.
                 tests:
                   - Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries
+                  - Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend
                   - Context_Dispose_PendingLog_OpensLogWithEntries
 
               - id: PrintMark-Context-LogReplace
@@ -371,19 +400,14 @@ sections:
 
               - id: PrintMark-Context-FileAccess
                 title: >-
-                  The Context class shall let the `--file-access` and `--allow-root` options decide, for every file of
-                  the run, how links are treated and which folders files may be in: links are followed and no root is
-                  enforced by default; `within` follows a link only when its target is inside an allowed root and
-                  requires every path to be inside a root; `block` refuses every link and requires every path to be
-                  inside a root; `--allow-root` alone implies `within`; the default root is the working directory; it
-                  shall accept the values in any letter case, let the last `--file-access` win, and reject an unknown
-                  value, a missing value, `--allow-root` with `follow`, and a root that does not exist, before any input
-                  is read.
+                  The Context class shall let the `--file-access` option decide, for every file that a document names
+                  and every Markdown file of the command line (the content), how links are treated: links are followed
+                  by default; `within` follows a link only when its target is inside an allowed root and requires every
+                  path to be inside a root; `block` refuses every link and requires every path to be inside a root; the
+                  values are accepted in any letter case, and the last `--file-access` wins.
                 justification: |
-                  The user chooses how links are treated, and the choice must be the same for every file of the run. The
-                  options, values, default, and messages are the shared command-line contract of FileScope, so every
-                  tool of DEMA Consulting behaves alike. How the context builds the one scope that every other unit uses
-                  is a matter of the design (the Context design document).
+                  The user, not the document, decides how much of the file system a document may reach; the default
+                  keeps ordinary builds working, and the stricter modes are for trees that cannot be trusted.
                 children:
                   - PrintMark-Shared-FileScope-TrustedScope
                   - PrintMark-Shared-FileScope-BaseFolder
@@ -393,11 +417,65 @@ sections:
                 tests:
                   - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
                   - Context_Create_FileAccessFlag_SelectsLinkMode
+
+              - id: PrintMark-Context-FileAccessRoots
+                title: >-
+                  The Context class shall let `--allow-root` name the folders that files may be in, imply `within` when
+                  it is given alone, and use the working directory as the default root of `within` and `block`.
+                justification: |
+                  A confined build needs a stated set of folders; naming them is the natural way to ask for confinement,
+                  and the working directory is the least surprising default.
+                tests:
                   - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
                   - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+
+              - id: PrintMark-Context-FileAccessInvalid
+                title: >-
+                  The Context class shall reject an unknown `--file-access` value, a missing value, `--allow-root` with
+                  `follow`, and a root that does not exist, before any input is read.
+                justification: |
+                  A mistyped confinement option must stop the build at once; a build that goes on without the
+                  confinement the user asked for is worse than no build.
+                tests:
                   - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
+
+              - id: PrintMark-Context-ContentConfinement
+                title: >-
+                  The Context class shall keep the file scope of the content (`Files`) exactly as the `--file-access`
+                  and `--allow-root` options describe it, whatever host scope it also holds: a contained scope over the
+                  allowed roots with the chosen link mode, or a trusted scope by default, with the base folder of the
+                  working directory at the time the context was created.
+                justification: |
+                  Adding a scope for the files that the invoker chose must not loosen what the content may read: the
+                  content scope has to stay the one that the options configure, so that a document cannot reach a file
+                  that it could not reach before.
+                tests:
+                  - Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope
+                  - Context_Create_FileAccessFlag_SelectsLinkMode
+                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+
+              - id: PrintMark-Context-HostInputs
+                title: >-
+                  The Context class shall provide a trusted file scope for the host inputs and outputs (`Host`) next to
+                  the content scope, with the same base folder, that follows links and enforces no root whatever
+                  `--file-access` and `--allow-root` say.
+                justification: |
+                  The log, the results, and the theme are chosen by the user, not by the document; confining them with
+                  the content only moves them into the content folder.
+                tests:
+                  - Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope
+
+              - id: PrintMark-Context-HostInputsUse
+                title: >-
+                  The Context class shall open the log file through the host scope, write the results file through it,
+                  and decide which paths name the same file through it.
+                justification: |
+                  The files of the user must be read and written the way the user chose, wherever they are.
+                tests:
+                  - Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope
+                  - Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope
 
               - id: PrintMark-Context-SameFile
                 title: >-

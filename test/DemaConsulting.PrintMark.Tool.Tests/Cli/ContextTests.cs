@@ -1242,6 +1242,38 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the log of a run with a theme file is deferred like the log of a run with a project file (the files that
+    ///     a theme extends are known only when it is loaded): nothing is created before the opening, a file that the load
+    ///     found is refused, and otherwise the log is opened with the entries written so far.
+    /// </summary>
+    [Fact]
+    public void Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend()
+    {
+        // Arrange: a run with a theme file and a log; an early entry is written
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "text\n");
+        var theme = folder.WriteText("top.yaml", "printmark-theme: 1\nextends: base.yaml\n");
+        var parent = folder.WriteText("base.yaml", "printmark-theme: 1\n");
+        var log = folder.PathOf("run.log");
+        using var context = Context.Create(["--silent", input, "--theme", theme, "--log", log]);
+        context.WriteLine("early entry");
+        var createdBefore = File.Exists(log);
+
+        // Act: a log that is the parent of the theme is a collision once the load found it; the first log is not
+        using var other = Context.Create(["--silent", input, "--theme", theme, "--log", parent]);
+        var collision = other.OpenPendingLog([parent]);
+        var opened = context.OpenPendingLog([parent]);
+        context.Dispose();
+
+        // Assert
+        Assert.False(createdBefore);
+        Assert.Equal("the file is also a file of the project", collision);
+        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(parent));
+        Assert.Null(opened);
+        Assert.Equal("early entry", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
     ///     Test that a deferred log that was never opened by the command is opened by Dispose, so that no entry is lost.
     /// </summary>
     [Fact]
@@ -1391,6 +1423,91 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the host scope is a trusted scope over the same base folder as the content scope, by default and
+    ///     whatever the file access options make of the content scope.
+    /// </summary>
+    [Fact]
+    public void Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+
+        // Act
+        using var byDefault = Context.Create([]);
+        using var confined = Context.Create(["--file-access", "block", "--allow-root", folder.PathOf("root")]);
+
+        // Assert: the host scope follows links and enforces no root, with the base folder of the content scope
+        foreach (var context in new[] { byDefault, confined })
+        {
+            Assert.NotSame(context.Files, context.Host);
+            Assert.Equal(LinkMode.Follow, context.Host.LinkMode);
+            Assert.Empty(context.Host.Roots);
+            Assert.Equal(context.Files.BaseDirectory, context.Host.BaseDirectory, PathIdentity.Comparer);
+        }
+
+        Assert.Equal(LinkMode.Block, confined.Files.LinkMode);
+        Assert.Single(confined.Files.Roots);
+    }
+
+    /// <summary>
+    ///     Test that Dispose releases both scopes, so that a later use of either is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_ReleasesTheContentScopeAndTheHostScope()
+    {
+        // Arrange
+        var context = Context.Create([]);
+
+        // Act
+        context.Dispose();
+        context.Dispose();
+
+        // Assert: both scopes refuse every operation after the disposal
+        Assert.Throws<ObjectDisposedException>(() => context.Files.Resolve("a.md"));
+        Assert.Throws<ObjectDisposedException>(() => context.Host.Resolve("a.md"));
+    }
+
+    /// <summary>
+    ///     Test that the log file is a host output: it is opened outside the allowed roots, which confine the content only.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope()
+    {
+        // Arrange: a root, and a log file outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+        var log = folder.PathOf("outside/run.log");
+
+        // Act
+        using (var context = Context.Create(["--silent", "--allow-root", folder.PathOf("root"), "--log", log]))
+        {
+            context.WriteLine("kept");
+        }
+
+        // Assert
+        Assert.Equal("kept", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
+    ///     Test that two paths are compared through the host scope, so that the same file is recognized also outside the
+    ///     allowed roots, where the content scope would refuse the question.
+    /// </summary>
+    [Fact]
+    public void Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope()
+    {
+        // Arrange: a file outside the only root, spelled in two ways
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+        var file = folder.WriteText("outside/a.pdf", "x");
+        using var context = Context.Create(["--allow-root", folder.PathOf("root")]);
+
+        // Act & Assert
+        Assert.True(context.IsSameFile(file, folder.PathOf("outside/../outside/a.pdf")));
+        Assert.False(context.IsSameFile(file, folder.PathOf("outside/b.pdf")));
+    }
+
+    /// <summary>
     ///     Test that the project, strict, theme, PDF/A, and attachment settings are unset or empty by default.
     /// </summary>
     [Fact]
@@ -1406,6 +1523,7 @@ public class ContextTests
         Assert.Empty(context.ThemeFiles);
         Assert.Null(context.PdfA);
         Assert.Null(context.AttachSources);
+        Assert.Null(context.PandocBaseDefaultsFile);
     }
 
     /// <summary>
@@ -1538,6 +1656,56 @@ public class ContextTests
         // Assert
         Assert.True(given.AttachSources);
         Assert.Null(absent.AttachSources);
+    }
+
+    /// <summary>
+    ///     Test that --system-fonts sets the flag and that it is off otherwise.
+    /// </summary>
+    [Fact]
+    public void Context_Create_SystemFontsFlag_SetsTrue()
+    {
+        // Act
+        using var given = Context.Create(["--system-fonts"]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.True(given.SystemFonts);
+        Assert.False(absent.SystemFonts);
+    }
+
+    /// <summary>
+    ///     Test that --pandoc-base takes working and defaults-file in any letter case and is unset otherwise.
+    /// </summary>
+    [Theory]
+    [InlineData("working", false)]
+    [InlineData("Defaults-File", true)]
+    public void Context_Create_PandocBaseFlag_KnownBase_SetsChoice(string value, bool expected)
+    {
+        // Act
+        using var given = Context.Create(["--pandoc-base", value]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.Equal(expected, given.PandocBaseDefaultsFile);
+        Assert.Null(absent.PandocBaseDefaultsFile);
+    }
+
+    /// <summary>
+    ///     Test that an unknown base, a missing one, and another option in its place are rejected with a message that
+    ///     names the choices; the last value wins when the option is repeated.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base", "project"]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base"]));
+        var swallowed = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base", "--strict"]));
+        Assert.Equal("--pandoc-base requires 'working' or 'defaults-file', not 'project'", unknown.Message);
+        Assert.Equal("--pandoc-base requires a base argument", missing.Message);
+        Assert.Equal("--pandoc-base requires a base argument", swallowed.Message);
+        using var repeated = Context.Create(["--pandoc-base", "working", "--pandoc-base", "defaults-file"]);
+        Assert.True(repeated.PandocBaseDefaultsFile);
     }
 }
 

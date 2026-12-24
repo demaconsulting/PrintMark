@@ -160,6 +160,57 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a definition written with bare names (bare names beside the defaults file) fails from the folder above with a
+    ///     hint, builds with <c>--pandoc-base defaults-file</c> and with the key <c>x-printmark: {base: defaults-file}</c>,
+    ///     and that one defaults file with an <c>x-printmark</c> frame builds a document with cover and signatories.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder()
+    {
+        // Arrange: the layout of a documentation set, run from the repository root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/guide/definition.yaml", "input-files: [title.txt, intro.md]\n");
+        Write(folder, "docs/guide/keyed.yaml", "input-files: [title.txt, intro.md]\nx-printmark:\n  base: defaults-file\n  metadata: {approver: [{name: Pat Lead, role: Lead}]}\n  parts:\n    - {id: cover, kind: cover}\n    - {id: body, files: [\"${input-files}\"], start: next}\n    - {id: sign, kind: signatories, start: next}\n");
+        Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\n---\n");
+        Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
+
+        // Act
+        var plain = Runner.RunInDirectory(out var plainOutput, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "-o", "out/plain.pdf");
+        var flagged = Runner.RunInDirectory(out _, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--pandoc-base", "defaults-file", "-o", "out/flag.pdf", "--strict");
+        var keyed = Runner.RunInDirectory(out var keyedOutput, folder.Path, "dotnet", _dllPath, "docs/guide/keyed.yaml", "-o", "out/key.pdf", "--strict");
+        var keyedBack = Runner.RunInDirectory(out var backOutput, folder.Path, "dotnet", _dllPath, "docs/guide/keyed.yaml", "--pandoc-base", "working", "-o", "out/back.pdf");
+        var bad = Runner.RunSeparately(out _, out var badError, folder.Path, "dotnet", _dllPath, "docs/guide/definition.yaml", "--pandoc-base", "project");
+
+        // Assert: Pandoc semantics are the default and the error says what to do
+        Assert.Equal(1, plain);
+        Assert.Contains("found beside the defaults file as 'docs/guide/title.txt'", plainOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "plain.pdf")));
+
+        // Assert: the flag and the key give the same document, and the frame adds the cover and the signatories
+        Assert.Equal(0, flagged);
+        Assert.Equal(0, keyed);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "flag.pdf"))))
+        {
+            Assert.Contains("Hello.", PdfFile.AllText(document), StringComparison.Ordinal);
+        }
+
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out", "key.pdf"))))
+        {
+            var text = PdfFile.AllText(document);
+            Assert.Contains("Hello.", text, StringComparison.Ordinal);
+            Assert.Contains("Pat Lead", text, StringComparison.Ordinal);
+            Assert.True(document.PageCount >= 3);
+        }
+
+        // Assert: the flag beats the key, and a bad value is a usage error that names the choices
+        Assert.Equal(1, keyedBack);
+        Assert.Contains("'title.txt' was not found", backOutput, StringComparison.Ordinal);
+        Assert.Equal(1, bad);
+        Assert.Contains("--pandoc-base requires 'working' or 'defaults-file', not 'project'", badError, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error:", keyedOutput, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a contained file scope refuses a project input outside its root, with an error and no output.
     /// </summary>
     [Fact]
@@ -602,23 +653,250 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
-    ///     Test that a theme file outside the allowed roots is refused with an error and no output.
+    ///     A one-pixel PNG picture, for the tests of what a document may reach.
+    /// </summary>
+    private static readonly byte[] OnePixelPng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    /// <summary>
+    ///     Copies the test font (a small OpenType font) to a path below the scratch folder, creating the folders.
+    /// </summary>
+    /// <param name="folder">The scratch folder.</param>
+    /// <param name="relative">The path of the copy below the scratch folder.</param>
+    private static void WriteFont(ScratchDirectory folder, string relative)
+    {
+        var path = Path.Join(folder.Path, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), path, overwrite: true);
+    }
+
+    /// <summary>
+    ///     Counts the custom fonts that a PDF file embeds (the test font is embedded as <c>EmbeddedFont</c>).
+    /// </summary>
+    /// <param name="path">The path of the PDF file.</param>
+    /// <returns>The number of embedded custom fonts.</returns>
+    private static int CustomFontCount(string path) =>
+        Regex.Matches(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(path)), @"/FontName\s*/[A-Z]{6}\+EmbeddedFont").Count;
+
+    /// <summary>
+    ///     Test that a theme file outside the allowed roots is a host input: it is applied, with the roots still holding
+    ///     for the document.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused()
+    public void PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsAHostInputAndIsApplied()
     {
-        // Arrange: the working folder is the only root; the theme is in its parent
+        // Arrange: the working folder is the only root; the theme, which sets A4, is in its parent
         using var folder = ScratchDirectory.Create("printmark_test_");
         Write(folder, "work/a.md", "# One\n\ntext\n");
-        Write(folder, "outside.theme.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(folder, "outside.theme.yaml", "printmark-theme: 1\nextends: default\npage-templates:\n  default:\n    size: a4\n");
 
         // Act
         var exit = Runner.RunInDirectory(
             out var output, Path.Join(folder.Path, "work"), "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--theme", "../outside.theme.yaml", "--file-access", "within");
 
+        // Assert: the document was compiled with the theme
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("Error", output, StringComparison.Ordinal);
+        using var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "work", "o.pdf")));
+        Assert.Equal(595.28, document.Pages[0].MediaBox.Width, 0.01);
+    }
+
+    /// <summary>
+    ///     Test the command of the issue: a project in <c>docs</c> confined with <c>--allow-root docs</c>, a theme with a
+    ///     font beside it, and an output, a log file, all outside the root, are compiled, and the font of the theme is
+    ///     embedded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HostInputs_ThemeFontAndOutputOutsideTheRoots_ProjectCompilesWithTheFont()
+    {
+        // Arrange: the project and its content in docs; the theme with its font, and the output folder, are outside docs
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/a.md", "# One\n\nabc text\n");
+        Write(folder, "docs/p.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(folder, "themes/t.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.otf}\nstyles:\n  body: {font: Brand}\npage-templates:\n  default:\n    size: a4\n");
+        WriteFont(folder, "themes/brand.otf");
+
+        // Act
+        var exit = Runner.RunInDirectory(
+            out var output, folder.Path, "dotnet", _dllPath, "--project", "docs/p.yaml", "--allow-root", "docs", "--theme", "themes/t.yaml", "-o", "out/x.pdf", "--log", "out/run.log");
+
+        // Assert: written outside the roots, with the A4 size and the font of the theme
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("Error", output, StringComparison.Ordinal);
+        var pdf = Path.Join(folder.Path, "out", "x.pdf");
+        using (var document = PdfDocument.Open(File.ReadAllBytes(pdf)))
+        {
+            Assert.Equal(595.28, document.Pages[0].MediaBox.Width, 0.01);
+        }
+
+        Assert.Equal(1, CustomFontCount(pdf));
+        Assert.Contains("Wrote out/x.pdf", File.ReadAllText(Path.Join(folder.Path, "out", "run.log")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that a theme reads its fonts only from its own folder: a path that leaves the folder of the theme with
+    ///     <c>..</c> is refused and reported as a font problem, also when the file is inside the allowed roots, and no file
+    ///     is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HostInputs_ThemeAssetOutsideItsFolder_IsRefused()
+    {
+        // Arrange: a font inside the roots and a font beside the project; the themes name them through '..'
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/a.md", "# One\n\nabc text\n");
+        Write(folder, "docs/p.yaml", "printmark: 1\nfiles: [a.md]\n");
+        WriteFont(folder, "docs/inside.otf");
+        WriteFont(folder, "outside.otf");
+        Write(folder, "themes/up.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: ../docs/inside.otf}\nstyles:\n  body: {font: Brand}\n");
+        Write(folder, "themes/sibling.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: ../outside.otf}\nstyles:\n  body: {font: Brand}\n");
+
+        // Act
+        var up = Runner.RunInDirectory(out var upOutput, folder.Path, "dotnet", _dllPath, "--project", "docs/p.yaml", "--allow-root", "docs", "--theme", "themes/up.yaml", "-o", "out/up.pdf");
+        var sibling = Runner.RunInDirectory(out var siblingOutput, folder.Path, "dotnet", _dllPath, "--project", "docs/p.yaml", "--allow-root", "docs", "--theme", "themes/sibling.yaml", "-o", "out/sibling.pdf");
+
+        // Assert: both are font problems that say why, and nothing was written
+        Assert.Equal(1, up);
+        Assert.Equal(1, sibling);
+        Assert.Contains("PM0018", upOutput, StringComparison.Ordinal);
+        Assert.Contains("outside the folder of the theme", upOutput, StringComparison.Ordinal);
+        Assert.Contains("PM0018", siblingOutput, StringComparison.Ordinal);
+        Assert.Contains("outside the folder of the theme", siblingOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "up.pdf")));
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "sibling.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a theme that extends another theme reads the assets of each file from the folder of that file: the
+    ///     parent and the child each name a font beside them, and both are embedded.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HostInputs_ThemeExtendsChain_EachThemeReadsItsOwnFolder()
+    {
+        // Arrange: a base theme and a child in different folders, each with its own font, outside the roots
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/a.md", "# One\n\nabc text\n");
+        Write(folder, "docs/p.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(folder, "themes/base/base.yaml", "printmark-theme: 1\nfonts:\n  Base: {regular: base.otf}\nstyles:\n  body: {font: Base}\n");
+        WriteFont(folder, "themes/base/base.otf");
+        Write(folder, "themes/child/child.yaml", "printmark-theme: 1\nextends: ../base/base.yaml\nfonts:\n  Child: {regular: child.otf}\nstyles:\n  h1: {font: Child}\n");
+        WriteFont(folder, "themes/child/child.otf");
+
+        // Act
+        var exit = Runner.RunInDirectory(
+            out var output, folder.Path, "dotnet", _dllPath, "--project", "docs/p.yaml", "--allow-root", "docs", "--theme", "themes/child/child.yaml", "-o", "out/x.pdf");
+
+        // Assert: both fonts were found, each beside the theme that names it
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("Error", output, StringComparison.Ordinal);
+        Assert.Equal(2, CustomFontCount(Path.Join(folder.Path, "out", "x.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that the content of a document stays confined when the theme is a host input: a picture and a Markdown file
+    ///     outside the roots are refused, also a picture inside the folder of the theme, and the theme itself is read.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_HostInputs_ContentOutsideTheRootsOrInTheThemeFolder_IsStillRefused()
+    {
+        // Arrange: a document that names a picture outside the roots, a picture in the folder of the theme (which the
+        // theme draws as a layer), and a project that names a Markdown file outside the roots
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/a.md", "# One\n\n![outside](../secret/pic.png)\n\n![theme](../themes/logo.png)\n");
+        Write(folder, "docs/p.yaml", "printmark: 1\nfiles: [a.md]\n");
+        Write(folder, "docs/q.yaml", "printmark: 1\nfiles: [../secret/b.md]\n");
+        Write(folder, "docs/c.yaml", "printmark: 1\nfiles: [c.md]\n");
+        Write(folder, "docs/c.md", "# One\n");
+        Write(folder, "secret/b.md", "# Secret\n");
+        Directory.CreateDirectory(Path.Join(folder.Path, "secret"));
+        File.WriteAllBytes(Path.Join(folder.Path, "secret", "pic.png"), OnePixelPng);
+        Directory.CreateDirectory(Path.Join(folder.Path, "themes"));
+        File.WriteAllBytes(Path.Join(folder.Path, "themes", "logo.png"), OnePixelPng);
+        Write(folder, "themes/t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+
+        // Act
+        var pictures = Runner.RunInDirectory(
+            out var picturesOutput, folder.Path, "dotnet", _dllPath, "--project", "docs/p.yaml", "--allow-root", "docs", "--theme", "themes/t.yaml", "-o", "out/pictures.pdf");
+        var markdown = Runner.RunInDirectory(
+            out var markdownOutput, folder.Path, "dotnet", _dllPath, "--project", "docs/q.yaml", "--allow-root", "docs", "--theme", "themes/t.yaml", "-o", "out/markdown.pdf");
+        var control = Runner.RunInDirectory(
+            out _, folder.Path, "dotnet", _dllPath, "--project", "docs/c.yaml", "--allow-root", "docs", "--theme", "themes/t.yaml", "-o", "out/control.pdf");
+
+        // Assert: the layer of the theme is drawn (as many image objects as for a document without pictures), the two
+        // pictures of the document are refused with a warning each, and the Markdown file outside the roots is an error
+        // that writes nothing
+        Assert.Equal(0, pictures);
+        Assert.Equal(2, Regex.Matches(picturesOutput, "PM0024", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(0, control);
+        Assert.Contains("/Subtype /Image", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Join(folder.Path, "out", "pictures.pdf"))), StringComparison.Ordinal);
+        Assert.Equal(
+            Regex.Matches(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Join(folder.Path, "out", "control.pdf"))), @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count,
+            Regex.Matches(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Join(folder.Path, "out", "pictures.pdf"))), @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(1, markdown);
+        Assert.Contains("b.md", markdownOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "out", "markdown.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--file-access block</c> still blocks the links of the content but not the host inputs: a theme and
+    ///     an output reached through a linked folder are used, and a Markdown file reached through it is refused.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked()
+    {
+        // Arrange: a linked folder with a theme in it, a real folder for the output, and a Markdown file behind a link
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/a.md", "# One\n\ntext\n");
+        Write(folder, "real-themes/t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        Write(folder, "real-out/keep.txt", "x");
+        Write(folder, "real-docs/b.md", "# Two\n");
+        var themes = LinkGate.Create(folder, LinkGate.FolderKind, "themes", "real-themes");
+        var output = LinkGate.Create(folder, LinkGate.FolderKind, "out", "real-out");
+        var linkedDocs = LinkGate.Create(folder, LinkGate.FolderKind, "docs/linked", "real-docs");
+        var block = new[] { "--file-access", "block", "--allow-root", Path.Join(folder.Path, "docs") };
+
+        // Act: the host inputs go through links, the content does not
+        var host = Runner.RunInDirectory(out var hostOutput, folder.Path, "dotnet", [_dllPath, "docs/a.md", "-o", Path.Join(output, "x.pdf"), "--theme", Path.Join(themes, "t.yaml"), .. block]);
+        var content = Runner.RunInDirectory(out var contentOutput, folder.Path, "dotnet", [_dllPath, Path.Join(linkedDocs, "b.md"), "-o", "content.pdf", .. block]);
+
         // Assert
-        Assert.Equal(1, exit);
-        Assert.Contains("outside the allowed roots", output, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Join(folder.Path, "work", "o.pdf")));
+        Assert.Equal(0, host);
+        Assert.DoesNotContain("Error", hostOutput, StringComparison.Ordinal);
+        using (var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "real-out", "x.pdf"))))
+        {
+            Assert.Equal(595.28, document.Pages[0].MediaBox.Width, 0.01);
+        }
+
+        Assert.Equal(1, content);
+        Assert.Contains("Error:", contentOutput, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "content.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a document with footnotes (a definition, an inline note, and a note in a
+    ///     table cell) compiles strictly at PDF/A level a3a without a report, with the notes in the file, and that a footnote
+    ///     that cannot be placed (a definition that no reference uses) is the PM0005 warning, which does not fail a build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Footnotes_Strict_PlacesNotesAndReportsUnusedDefinition()
+    {
+        // Arrange: a document with notes, and one with an unused definition
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "notes.md", "# Report\n\nThe claim.[^c] And an inline note.^[In the text.]\n\n| A | B |\n|---|---|\n| x | y[^t] |\n\n[^c]: The proof.\n[^t]: In a cell.\n");
+        Write(folder, "unused.md", "# Report\n\nText.\n\n[^u]: Nobody refers to me.\n");
+
+        // Act
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "notes.md", "-o", "notes.pdf", "--strict", "--pdfa", "a3a");
+        var unused = Runner.RunSeparately(out _, out var unusedError, folder.Path, "dotnet", _dllPath, "unused.md", "-o", "unused.pdf");
+
+        // Assert: the strict build succeeds with the notes under the text, and the unused definition is a warning
+        Assert.Equal(0, strict);
+        Assert.DoesNotContain("PM0005", strictError, StringComparison.Ordinal);
+        var text = PdfFile.AllText(PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "notes.pdf"))));
+        Assert.Contains("The proof.", text, StringComparison.Ordinal);
+        Assert.Contains("In the text.", text, StringComparison.Ordinal);
+        Assert.Contains("In a cell.", text, StringComparison.Ordinal);
+        Assert.True(text.IndexOf("The claim.", StringComparison.Ordinal) < text.IndexOf("The proof.", StringComparison.Ordinal));
+        Assert.Equal(0, unused);
+        Assert.Contains("Warning: unused.md:5: PM0005", unusedError, StringComparison.Ordinal);
     }
 }

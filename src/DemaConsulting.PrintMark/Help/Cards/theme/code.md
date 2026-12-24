@@ -98,7 +98,8 @@ The `code` style under `styles` controls every code block; how to write a fence 
 
 `tokens` has one color for each of these kinds: `keyword`, `type`, `string`, `comment`, `number`, `preprocessor`,
 `property`, `tag`, `variable`, and `punctuation`. A kind that you leave out keeps its color. A language that is not
-highlighted is shown in the `color` of the block.
+highlighted is shown in the `color` of the block. Every language that is highlighted shares these ten colors;
+there are no keys for a single language (the languages are listed in [[markdown/code]]).
 
 ## Diagnostics
 

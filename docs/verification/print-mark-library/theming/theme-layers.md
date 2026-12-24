@@ -4,11 +4,13 @@ This document describes the unit-level verification strategy for the `ThemeLayer
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Theming/ThemeLayersTests.cs`. The tests read theme text and theme files into
-trees and inspect the trees as they are (the keys and their text values), so that no theme is bound and the unit is
-verified without the `ThemeBinder` unit. Theme files are written to a scratch folder and opened through a trusted file
-scope; the YAML reader, the path helpers of the project file, the theme file of `BuiltInTheme`, `Diagnostic`, and the
-file scope are documented dependencies and are used for real. Nothing is mocked.
+The unit is verified by unit tests in `Theming/ThemeLayersTests.cs` and `Theming/ThemeAssetsTests.cs` (`ThemeAssets`,
+the resolver of the assets of host themes, is a part of this unit and not a unit of its own, see the *Unit boundary* of
+the design). The tests read theme text and theme files into trees and inspect the trees as they are (the keys and their
+text values), so that no theme is bound and the unit is verified without the `ThemeBinder` unit. Theme files are written
+to a scratch folder and opened through a trusted file scope; the YAML reader, the path helpers of the project file, the
+theme file of `BuiltInTheme`, `Diagnostic`, and the file scope are documented dependencies and are used for real.
+Nothing is mocked.
 
 The tests of `Theming/ThemeFileTests.cs` are not tests of this unit: they bind the merged trees with `ThemeBinder` and
 lay out pages, so they exercise `ThemeLayers` together with `ThemeBinder`, `FontLibrary`, `Paginator`, and
@@ -20,7 +22,9 @@ nested theme) and check the path that each tree names, which is exactly what lat
 #### Test Environment
 
 The file tests create a scratch folder through the file scope package, which deletes it when the test ends. No other
-setup is needed.
+setup is needed. The host theme tests use two scopes over the scratch folder, a trusted one as the host scope and (for
+the layering) a contained one as the content scope, and the tests of `Theming/ThemeAssetsTests.cs` verify the resolver
+of the assets of host themes (`ThemeAssets`) directly, with files held in memory as the second content resolver.
 
 #### Acceptance Criteria
 
@@ -34,7 +38,10 @@ theme file or in the resource folders, that loses its origin after merging, that
 another theme although the theme folder holds it, or a path with a field that loses its field or is not anchored to the
 folder that holds its static part; and a path of the overrides of a project that is not resolved as the path of a theme
 file, a constant of a higher layer that does not win over the same name of a lower layer, or a constant that a lower
-layer loses although no higher layer names it, is a failure.
+layer loses although no higher layer names it, is a failure. A host theme whose asset is read from the resource folder,
+from another theme, or from outside the folder of its own file; a reference that a theme did not name that the assets
+open; a theme file that cannot be read and is thrown or is not reported by name; or a file of a host theme chain that is
+read through anything but the host scope, is a failure too.
 
 #### Test Scenarios
 
@@ -62,9 +69,13 @@ layer loses although no higher layer names it, is a failure.
   `extends` other than `default` is the error of `FromText` at its line, text that holds only a comment gives no tree
   and one `PM0012` error that names the source and says it is empty, and `FromText` itself stays silent about empty
   text.
-- `ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope`: with a scope a font beside the base
-  folder, a font on the resource path, and an image that is nowhere are rewritten as for a theme file; without a scope
-  nothing is rewritten; `FromSources` gives one entry per source with null for the one that cannot be used.
+- `ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope` (also
+  `PrintMark-ThemeLayers-ThemeResources`): with a scope (which is a resolver) a font beside the base folder, a font on
+  the resource path, and an image that is nowhere are rewritten as for a theme file; without a scope nothing is
+  rewritten; `FromSources` gives one entry per source with null for the one that cannot be used. That a resolver that
+  holds files in memory, or that a theme brings with it (`ThemeSource.Resources`), is used the same way is proved
+  through the compiler by `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed` and
+  `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed` (see *Compiler Verification*).
 - `ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem`: a good file gives its keys, and a missing file, a file
   without the header, and a file with a null value give no tree and a problem.
 - `ThemeLayers_LoadFile_Extends_StartsFromTheParentTheme`: a file that extends `default` has the built-in values under
@@ -99,3 +110,38 @@ layer loses although no higher layer names it, is a failure.
   `layers` (at the top of the constants and nested) is replaced by the higher list, while the `layers` of a page
   template are still merged by `id` (the higher entry with the id of a lower one is merged over it and a new one is
   appended).
+- `ThemeLayers_FromSource_HostSource_RewritesAssetsRelativeToItsFolderAndRegistersThem`: a host theme that names a font,
+  a layer image, a background image, and an image with a field has each rewritten to a reference that starts in the
+  folder of the theme file (although a resource folder holds a font of the same name), registered with the assets, and
+  the assets open the logo and refuse a file of the resource folder.
+- `ThemeLayers_FromSource_HostSourceExtendsChain_EachFileKeepsItsOwnFolder`: a host child theme that extends a base in
+  another folder names the font of each beside its own file, the assets open both, and two host themes that extend each
+  other are a theme cycle (PM0020) with no tree.
+- `ThemeLayers_FromSource_HostSourceOfAMissingFile_ReportsPm0012AndGivesNoLayer`: a host theme source of a file that is
+  missing and one that a narrow host scope refuses are made without an exception, and give no layer and a PM0012 error
+  that names the file (and says "was not found" for the missing one).
+- `ThemeLayers_FromSource_HostSourceWithParentSegment_KeepsItSoTheAssetsRefuseIt`: a font named `../up.ttf` from a theme
+  in `themes` is the reference `themes/../up.ttf`, and the assets refuse it as a denial although the file exists in the
+  base folder.
+- `ThemeAssets_Add_JoinsFolderAndTextWithoutResolvingParentSegments`: the reference joins the folder and the text,
+  keeping a parent segment, `${.}` stands for the folder, a field is kept, and a folder outside the base folder is
+  written fully qualified.
+- `ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss`: a registered reference is opened, a
+  registered file that is absent is a refusal (`PathFault.Denied`, not a miss) whose reason names the file and the
+  folder of the theme, and an unregistered file in the same folder is a miss.
+- `ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent` (a theory over a content scope and resources
+  held in memory): a font that a theme names under the base folder and under a theme folder, and that the theme folder
+  lacks while the content holds the same relative path, is refused with a reason that names the file and the folder, and
+  the content file is never read (the recording of the memory resolver shows no access); a reference that no theme named
+  is still read from the content.
+- `ThemeAssets_TryOpen_ParentSegmentLeavingTheFolder_IsDeniedNotAMiss`: a reference that leaves the folder of the theme
+  (to the base folder or to a sibling folder) is a denial with the reason and not a miss, and one that goes up and comes
+  back into the folder is opened.
+- `ThemeAssets_TryOpen_ReferenceWithAField_MatchesOneNamePartOnly`: a reference with a field matches a file name at the
+  place of the field, and not another extension or a name with a folder separator.
+- `ThemeAssets_In_OverAContentScope_ReadsThemeReferencesAndLeavesTheRestToTheContentScope`: layered over a contained
+  scope, the assets read a registered file from a folder outside its roots, the scope reads its own file, and an
+  unregistered file in the theme folder is refused by the scope; with nothing registered the layered resolver is the
+  content scope itself.
+- `ThemeAssets_In_OverMemoryResources_ReadsThemeReferencesFromTheFolderAndTheRestFromMemory`: layered over files held in
+  memory, the registered reference comes from the folder and the rest from memory.

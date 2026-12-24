@@ -28,12 +28,13 @@ package PrintMarkLibrary_PdfRenderer {
     }
 
     part def PdfRenderer {
-        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas, layer decoration, pictures as images or as vector drawings, signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
+        doc /* The entry point of the rendering subsystem: creates the PDF document with its metadata (and the PDF/A-3 identification when asked), draws every page of the layout (text, justified and kerned text, panels, rules, underlines, link areas (also over an equation in link text), layer decoration, pictures as images or as vector drawings (a formula as a span with the TeX as replacement text), signature fields) with the embedded fonts, writes bookmarks, named destinations, page labels, and attachments, marks header, footer, and decoration as artifacts, and saves the bytes. The supporting RenderSettings and RenderedPdf types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/PdfRenderer.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfRendererKerningTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureRenderingTests.cs",

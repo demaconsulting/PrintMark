@@ -21,11 +21,26 @@ layers, the attachments, and the diagnostics. A set of reserved Windows device n
 
 #### Key Methods
 
-##### ProjectLoader.Load(scope, path, overrides) and LoadFiles(scope, files, overrides)
+##### ProjectLoader.Load(scope, path, overrides), Load(hostScope, contentScope, path, overrides), and LoadFiles(scope, files, overrides)
+
+`Load(scope, ...)` is `Load(scope, scope, ...)`. With two scopes the unit reads the root project file (and nothing else,
+and in the same way as before) through the *host* scope, which is a host input chosen by whoever runs the build, and
+every file that the project names (the Markdown files, metadata files, the theme files of the project, attachments, the
+frame project of a Pandoc defaults file, the files for the glob, the fonts and the layer images of the overrides, and
+the files that the compilation reads for the document) through the *content* scope with exactly its confinement, so a
+project file cannot widen what it may read. The public `PrintMarkProject.Load(hostScope, contentScope, ...)` checks that
+both scopes share the base folder (the paths of the project are relative to it) and throws `ArgumentException`
+otherwise.
 
 `Load` reads the project file (a missing, refused, or empty file, or a root that is not a map, gives an error and a
 project with no content), calls `ProjectFile.Parse` when the root has the key `printmark` and `PandocImport.Parse`
-otherwise, and continues with `Build`. `LoadFiles` builds a model of one content part without a project file.
+otherwise (with the `DefaultsFileBase` of the overrides and a reader for the native project file that the `x-printmark`
+frame of the defaults may name, which goes through the content scope like every other file that a document names and is
+reported as an error when it is missing or has no `printmark` key), and continues with `Build`. `LoadFiles` builds a
+model of one content part without a project file. When an input file of a Pandoc defaults file is not found against the
+working folder but exists beside the defaults file, the error adds that path and the two ways to resolve paths against
+the defaults file (the key `x-printmark: {base: defaults-file}` and the option `--pandoc-base defaults-file`); a file
+that is nowhere gets no hint, and nothing is guessed.
 
 ##### Build (private)
 
@@ -60,14 +75,21 @@ before:
    and the language must be a language tag.
 5. `BuildTheme`: the layers built-in, theme files of the project, theme files of the command line, the theme sources of
    the command line (`ProjectOverrides.Themes`, read by `ThemeLayers.FromSources` with the scope and the resource path
-   of the project), heading numbering of the project, and the overrides are merged by `ThemeLayers.Layer` and typed by
-   `ThemeBinder.Bind`. A theme source that cannot be used adds a `PM0012` error that names it, so the project has
-   errors; the sources are not added to the files that `LoadAttachments` embeds, because they have no path in the
-   project. The `overrides` first pass through `ThemeLayers.ResolveResources` with the project folder and the resource
-   path, the resolver that theme files use, so that a font or image path written in the project is found beside the
-   project file, then on the resource path, and a field path keeps the project folder. Custom fonts are loaded through
-   the scope (`CustomFonts.Load`), and the images that page layers name are read once so that a problem is reported when
-   the layer is used.
+   of the project and a `ThemeAssets` that collects the references that host themes name), heading numbering of the
+   project, and the overrides are merged by `ThemeLayers.Layer` and typed by `ThemeBinder.Bind`. A theme source that
+   cannot be used adds a `PM0012` error that names it, so the project has errors; a source that has no file (text or a
+   stream) is not added to the files that `LoadAttachments` embeds, because it has no path in the project, while a host
+   file (`ThemeSource.FromHostFile`) is (see step 7). A host theme is read through its own host scope with its assets
+   confined to the folder of its file (see *ThemeLayers Design*). The `overrides` first pass through
+   `ThemeLayers.ResolveResources` with the project folder and the resource path, the resolver that theme files use, so
+   that a font or image path written in the project is found beside the project file, then on the resource path, and a
+   field path keeps the project folder. Custom fonts are loaded through the scope (`CustomFonts.Load`, through
+   `ThemeAssets.In(scope)`, so the fonts of a host theme come from the folder of its file), and the images that page
+   layers name are read once (the `ImageLibrary` of the project is given the same layered resolver for the images of the
+   layers only) so that a problem is reported when the layer is used. The path of every theme file that was read, with
+   the files of its `extends` chain, is collected on the way (the project file and the native project file of a Pandoc
+   defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, so that a host can refuse to
+   write over one of them; a host theme that cannot be read is listed too, and a theme given as text is not.
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`
@@ -75,7 +97,10 @@ before:
    becomes `-`, trailing dots and spaces are removed, and a reserved device name is prefixed with `_`); a late field is
    an error; the path is joined to the folder of the project and may not be an input file (compared by `IdentityKey`,
    so a link or hard link to an input counts).
-7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. A name is
+7. `LoadAttachments`: the project file and applied theme files (when `project-files`), then the extra files. The root
+   project file is read through the host scope when it is a host input, and so is a theme source made by
+   `ThemeSource.FromHostFile` (through the scope that it carries); every other file, including the frame project of a
+   Pandoc defaults file, is read through the content scope. A name is
    the name written (used as written, with forward slashes) or else made by `AttachmentFile.NameIn(scope, folder, path)`
    from the folder of the project file and the path, both made full paths first: the path below the project folder with
    forward slashes, or only the file name for a file outside it (a path that leaves the folder with `..` and comes back

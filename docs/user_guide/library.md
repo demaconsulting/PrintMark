@@ -5,8 +5,9 @@ starting a process. The tool is a thin command line over the same types.
 
 ## Compile a File
 
-Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, which the library reads and writes
-every file through), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
+Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, through which the library reads and
+writes the files of this example; the content of a document can also come from a resolver that you provide, see
+*Compile Text in Memory*), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
 sources, the scope, and the PDF file to write:
 
 ```csharp
@@ -78,9 +79,10 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, and `Themes` (themes given as
-text, see *Style a Document from Text*). The project also offers
-`Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, `Themes` (themes given as
+text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file,
+`false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
+offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
 
@@ -132,10 +134,12 @@ after `Meta`.
 
 ## Choose What the Library May Touch
 
-The library never reads or writes a file except through the `Scope` that you pass in, with one exception that is
-described under *Compile Text in Memory* (the private temporary folder of a diagram that is drawn as vector graphics,
-which it makes only for a scope that does not confine file access), and never uses the working directory of the
-process. The scope holds three choices, which govern every file the library touches through it:
+The library never reads or writes a file except through the `Scope` that you pass in, or the resolver that you give as
+`CompileOptions.Resources` for the files that the content names (see *Compile Text in Memory*), and never uses the
+working directory of the process. When a compilation has both, the resolver reads the content (the pictures, the files
+that they name, and the fonts and images of themes) and the scope of the overload that writes a file is used only to
+write the PDF destination. Drawing a diagram makes no temporary file or folder. The scope holds three choices, which
+govern every file the library touches through it:
 
 - the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
   `Scope.Trusted(folder)` takes a folder that you name);
@@ -186,25 +190,41 @@ compiler.Compile(sources, stream);
 ```
 
 The sources are compiled as one document in the order of the list, and each source needs a distinct name. The overloads
-that take a stream or return bytes write no file. They read a file only through the scope in `CompileOptions.ImageScope`
-(the pictures that the Markdown names, and the fonts and images that the `Themes` name), so they need no scope for text
-and diagrams: with `ImageScope` left at its default of none they access no file at all, and a figure whose picture is a
-file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are still drawn. A
-diagram is written as vector graphics (paths and real text) through every scope, or with no scope: CanvasNet needs a
-private temporary folder to write its SVG, the library creates the folder inside the call, lets CanvasNet work only
-there, and deletes it. The folder is part of the library, not content of the document, so it is available whatever the
-scope confines (the `within` and `block` link modes included), and the scope is neither consulted nor widened. A folder
-that cannot be made gives pixels and the warning `PM0038`. An SVG file is a vector graphic through any scope, because it
-is read through the scope. A
-picture can never make the library read another file: an SVG that links to an image or uses another file, and the file
-that a PlantUML diagram includes, are not loaded, with no scope, with a scope that
-confines file access, and with a trusted scope alike (the file is not drawn, and a diagram that needs it is reported as
-`PM0026`). The one exception is the data file of a Vega-Lite chart: a relative address starts at the folder of the
-chart (the folder of the Markdown file for a fence) and the file is read through the policy of your scope, so a trusted
-scope loads it, a scope that confines file access loads it only inside its roots, and no scope refuses it, with a
-`PM0026` that names the confinement (an error in a strict project). The library gives CanvasNet the bytes of the
-picture only, so everything else that a picture shows has to be in the picture itself. To read the pictures beside your
-Markdown files, set the option to your scope:
+that take a stream or return bytes write no file. They read a file only through the resolver in
+`CompileOptions.Resources` (the pictures that the Markdown names, the data file of a chart, the files that an SVG links
+to or a diagram includes, the files that the Markdown links to, and the fonts and images that the `Themes` name), so
+they need no scope for text and diagrams: with `Resources` left at its default of none they access no file at all, and a
+figure whose picture is a file is replaced by text and reported (`PM0024`), while diagrams that are written in the
+Markdown are still drawn. A diagram is written as vector graphics (paths and real text) with every resolver or with
+none, in memory: no temporary folder and no file is made. An SVG file is a vector graphic too.
+
+### The content resolver
+
+The resolver is the whole file policy of the content. A `Scope` is a resolver (its roots and link mode decide), and
+`MemoryResources` of DemaConsulting.FileScope is one that holds files in memory, so a document can be compiled with no
+file on disk. The Markdown is given as `MarkdownSource` values
+(`MarkdownSource.FromResource(resources, "docs/guide.md")` reads one through a resolver, and its `Name` is then the
+location of the file, so the pictures that it names are looked for next to it), the pictures are in the resolver, and
+the PDF is bytes or a stream:
+
+```csharp
+using System;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+// Everything the document names is held in memory; no file is read or written
+var svg = """<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#369"/></svg>""";
+var resources = new MemoryResources()
+    .Add("docs/guide.md", "# Guide\n\n![A blue bar](images/bar.svg){width=40%}\n")
+    .Add("docs/images/bar.svg", svg);
+
+var options = new CompileOptions { Resources = resources, ResourceLimits = new ResourceLimits(1024 * 1024) };
+var source = MarkdownSource.FromResource(resources, "docs/guide.md");
+byte[] pdf = new PrintMarkCompiler(options).Compile([source], out CompileResult result);
+Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+```
+
+To read the pictures beside your Markdown files, give a scope instead (a scope is a resolver):
 
 ```csharp
 using System.IO;
@@ -212,12 +232,42 @@ using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark;
 
 using var scope = Scope.Trusted();
-var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+var compiler = new PrintMarkCompiler(new CompileOptions { Resources = scope });
 
 // The picture of ![Pipeline](pic.png) in docs/guide.md is read from docs/pic.png through the scope
 using var stream = new MemoryStream();
 compiler.Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], stream);
 ```
+
+These rules apply to the resolver:
+
+- **Priority.** `Resources` wins over the scope of the `Compile(sources, scope, path)` overload (that scope then only
+  writes the PDF file), and that scope wins over `ImageScope`, which is superseded by `Resources` and still works
+  (it is not obsolete). A project reads through its own scope, so these options apply to compilations without a
+  project.
+- **Overlay order.** To serve some files from memory and the rest from a scope, put the memory first:
+  `memory.Overlay(scope)`. A `MemoryResources` layer on top passes an absolute path, or a path that leaves its folder
+  with `..`, on to the scope below. `scope.Overlay(memory)` does not: the refusal of a scope is final, and the memory is
+  never asked. PrintMark never builds an overlay for you.
+- **Limits.** `ResourceLimits` bounds every resource that is read through the resolver: 16 MiB for each resource and no
+  limit on the number by default. A resource over the limit is refused and reported with that reason, and a negative
+  value throws an `ArgumentOutOfRangeException` when the compiler is created.
+- **What a picture may read.** A reference that a picture makes starts at the folder of that picture (the folder of the
+  Markdown file for a diagram in a fence): the data file of a Vega-Lite chart, the file that a PlantUML or OpenSCAD
+  diagram includes, and the file that an SVG links to (`<image href>`, a nested SVG). They are read through the same
+  resolver, so the resolver is the policy. A file inside the roots of a confined scope is read, and a file outside them,
+  or behind a link that the mode refuses, is refused. A trusted scope has no roots and follows everything, so it reads
+  any file that an SVG or a diagram names, as it reads `![](/absolute/file.png)`. A confined scope is how you keep a
+  document from reading what it should not.
+- **Refusals.** A refused picture, or a refused link of a picture or SVG, is `PM0024` with the reason of the resolver;
+  a refused data file or include of a diagram is `PM0026` with the reason (an error in a strict project). The picture
+  is drawn without a file that it links to. The search for a picture (next to the Markdown file, then the resource
+  folders, then as written) goes on past a file that is missing, and stops at the first refusal.
+- **Pixels.** An SVG that links to a picture is one vector drawing that holds the picture as an image when the file is
+  read (nothing is reported); a link that is refused or missing is `PM0024`, and the SVG is then drawn as pixels
+  (`PM0038`).
+- **Projects.** `PrintMarkProject.Load` takes a `Scope` and has no resolver overload: a project reads every file through
+  its own scope, so only the compilation of plain sources is fully in memory.
 
 ## Style a Document from Text
 
@@ -264,17 +314,61 @@ project. A theme source follows the rules of a theme file:
   between two of them. Among the `Themes` themselves, and for plain Markdown, the list order decides.
 - **Resources.** The fonts and the images of the page templates that a theme names are looked for in its `BaseFolder`
   (`new ThemeSource(name, text) { BaseFolder = "assets" }`; the base folder of the scope by default, and the folder of
-  the file for `FromFile`), then on the resource path of a project. Every read goes through the scope of the
-  compilation: the scope of the `Compile(sources, scope, path)` call, else `CompileOptions.ImageScope`, and for a
-  project the scope that it was loaded with. A file that the scope refuses or that is not found is reported as `PM0018`
-  (font) or `PM0019` (image), and the document is still produced. With no scope at all a font or an image file cannot
+  the file for `FromFile`), then on the resource path of a project. Every read goes through the resolver of the
+  compilation: `CompileOptions.Resources`, else the scope of the `Compile(sources, scope, path)` call, else
+  `CompileOptions.ImageScope`, and for a project the scope that it was loaded with. A theme that brings its own assets
+  (for example in a `MemoryResources`) sets `ThemeSource.Resources`; its `BaseFolder` is then a location in that
+  resolver, and the font files and images are read from there, with the resolver of the compilation below it. A resolver
+  that is not a `Scope` cannot list folders, so a template image with a field in its path (`{part.hero}`) is looked for
+  in `BaseFolder` only. A file that the resolver refuses or that is not found is reported as `PM0018`
+  (font) or `PM0019` (image), and the document is still produced. With no resolver at all a font or an image file cannot
   be read, which is reported the same way.
 - **Problems.** A theme that is invalid YAML, lacks the header, is not a map, is empty, or extends anything but
   `default` is a `PM0012` error that names the theme; that theme is skipped and the others still apply. An unknown key
   is a warning with the line. In a project an error makes `HasErrors` true. To use a theme that extends another file,
   give that file in `ProjectOverrides.ThemeFiles`.
-- **Attachments.** A project that sets `attachments.project-files` embeds its theme files by path, so a theme source,
-  which has no path, is not embedded.
+- **Attachments.** A project that sets `attachments.project-files` embeds its theme files by path, so a theme source
+  that has no file (made from text or from a stream) is not embedded; one made with `ThemeSource.FromHostFile` is.
+
+## Host Inputs: a Theme and a Project outside the Content Folders
+
+The scope that you pass in decides what the content of a document may read. The theme and the project file are often
+chosen by whoever runs the build, and a document cannot name them, so they need not lie in the folders that confine the
+content. Give them a second, host scope. This is the one deliberate relaxation of confinement in the library, and it is
+safe because a document cannot name a host input and a theme can read only the folder of its own file:
+
+```csharp
+using System;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var host = Scope.Trusted();
+using var content = Scope.Contained(host.BaseDirectory, ["docs"]);
+
+// The theme, with the fonts and images beside it, is read through the host scope; the project too
+var overrides = new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/company.theme.yaml")] };
+PrintMarkProject project = PrintMarkProject.Load(host, content, "build/printmark.yaml", overrides);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, out CompileResult result);
+    Console.WriteLine($"{result.PageCount} pages");
+}
+```
+
+- **Which scope reads what.** `PrintMarkProject.Load(host, content, path, overrides)` reads the project file through the
+  host scope and everything that it names (the Markdown files, the metadata files, the `theme` list, the attachments,
+  and the pictures) through the content scope, so a project file cannot widen what a build may read. Both scopes must
+  have the same base folder (an `ArgumentException` otherwise). `Load(scope, path, overrides)` is
+  `Load(scope, scope, ...)`.
+- **A host theme.** `ThemeSource.FromHostFile(host, path)` reads the theme file through the host scope, and a file that
+  cannot be read is a `PM0012` error when the theme is applied, not an exception. The theme may `extends` other theme
+  files, read through the host scope too. The fonts, the images of the page layers, and the background images that it
+  names are read from the folder of the theme file that names them, and from nowhere else: not the `resource-path`, and
+  not through a `..` or a link that leaves the folder (`PM0018` for a font, `PM0019` for an image). The pictures of the
+  document never use them, so a Markdown file that names a file in the theme folder is still refused by the content
+  scope.
+- **Lifetime.** Keep the host scope open for as long as the project or the compilation that uses the theme runs: the
+  fonts and images of a theme are read while the pages are laid out.
 
 A project given as text is not offered: the project is tied to its folder (the output name, the link root, and the files
 that it names). A host that builds a project from generated YAML writes it into the folder of its scope.
@@ -296,11 +390,14 @@ readable document:
 | `NumberHeadings` | the project and theme (off) | `true` or `false` overrides them |
 | `CreationDate` | none | Creation date to record; none keeps the output identical |
 | `CompressStreams` | `true` | Compress the streams; `false` gives a larger file |
-| `ImageScope` | none | The scope for picture files, and for fonts and images of `Themes` |
+| `Resources` | none | The resolver (a `Scope` or `MemoryResources`) for the files that the content names |
+| `ResourceLimits` | 16 MiB for each resource | Limits for every resource read through `Resources` |
+| `ImageScope` | none | Superseded by `Resources`: the scope for picture files |
 | `Themes` | empty | Themes given as text, layered above the built-in theme; plain Markdown only |
 | `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
+| `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 
 Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
 heading, then the name of the first source without its
@@ -311,6 +408,36 @@ their YAML front matter, read the same way (a broken block is a warning, and a l
 error). The options are set when
 the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
 change later has no effect.
+
+### Installed Fonts
+
+`UseSystemFonts` is off by default: no installed font is consulted, and the output is the same on every machine. A
+character that no bundled and no theme font has (a CJK ideograph, a Hangul syllable, a Thai letter) is then replaced by
+a question mark and reported as `PM0035`, whose message suggests the option. With `UseSystemFonts = true`, an installed
+font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts and the
+fonts of the theme still decide everything they have, so a document that they cover gives the same bytes with and
+without the option. Each installed font that was used is reported once as `DiagnosticCodes.SystemFontUsed` (`PM0046`,
+severity `Info`, never an error in a strict project), with the family, the file name, and the characters, because the
+document now depends on the machine that builds it. A character that no installed font has stays `PM0035`.
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var compiler = new PrintMarkCompiler(new CompileOptions { UseSystemFonts = true });
+var pdf = compiler.Compile([new MarkdownSource("note.md", "Example: \u4E2D\u6587\n")], out var result);
+foreach (var note in result.Diagnostics.Where(d => d.Code == DiagnosticCodes.SystemFontUsed))
+{
+    Console.WriteLine(note.Message);
+}
+```
+
+The option is a choice of the compilation and not of a project, so `ProjectOverrides` has no counterpart: it applies to
+a compiler that compiles Markdown sources and one that compiles a loaded project alike, because the machine that builds
+the document is the business of whoever runs the build (as for `Strict` and the PDF/A level of a host). The font folders
+of the operating system are read directly, not through the `Scope` or `Resources` of the compilation. Text is drawn
+character by character without shaping or right-to-left reordering, so the option suits an occasional CJK, kana, or
+Hangul character better than Arabic, Thai, or Indic text. The previous plan of a bundled CJK font package (the issue
+demaconsulting/Fonts#5) is superseded by this opt-in route.
 
 ## The Result and Diagnostics
 

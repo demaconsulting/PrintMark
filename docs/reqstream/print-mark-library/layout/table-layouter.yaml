@@ -72,3 +72,33 @@ sections:
                   break words between characters.
                 tests:
                   - TableLayouter_AllocateWidths_NarrowestDoNotFit_ScaledAndSqueezed
+
+              - id: PrintMark-TableLayouter-BreakTokens
+                title: >-
+                  The TableLayouter shall, when the whole words of a table do not fit but the pieces of its long tokens
+                  broken at their natural points do, give every column at least the width of its pieces and share the
+                  rest of the width in proportion to what the columns want, without reporting the table as squeezed, and
+                  lift columns of relative width to the pieces before reporting.
+                justification: |
+                  A table of long identifiers should be readable with broken names, not reported as too narrow.
+                tests:
+                  - TableLayouter_MeasureColumnsWithBreaks_HardMinimum_FollowsTheCellsAndNeverExceedsTheNarrowest
+                  - TableLayouter_AllocateWidths_HardMinimumFits_SharesTheWidthAndIsNotSqueezed
+                  - TableLayouter_AllocateWidths_RelativeWidths_LiftToTheHardMinimumBeforeSqueezing
+
+              - id: PrintMark-TableLayouter-BreakTokensSqueezed
+                title: >-
+                  The TableLayouter shall report a table as squeezed only when even the widths of the pieces of its
+                  tokens do not fit.
+                justification: |
+                  A table that cannot be made to fit must still be reported, so that the author can change it.
+                tests:
+                  - TableLayouter_AllocateWidths_HardMinimumDoesNotFit_IsSqueezed
+
+              - id: PrintMark-TableLayouter-BreakTokensUnchanged
+                title: >-
+                  The TableLayouter shall lay out a table that fits with whole words, or has no hard minimum, as it did.
+                justification: |
+                  Tables without long tokens must not change.
+                tests:
+                  - TableLayouter_AllocateWidths_WholeWordsFit_AreUnchangedByTheHardMinimum

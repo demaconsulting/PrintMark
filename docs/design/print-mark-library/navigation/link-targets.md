@@ -18,6 +18,9 @@ of the file (so `sub/../b.md`, another case on Windows, and a symbolic link name
 the normalized name with forward slashes. Keys are compared by the path identity rule of the operating system
 (`PathIdentity` of the file scope: ignoring case on Windows and macOS, exactly on Linux), the same rule that the file
 scope uses. The static `None` is the set for a document without file knowledge: no inputs, no base address, not strict.
+A fourth setting, `DocumentWide` (on by default), tells the parser whether a link `#anchor` that names no heading of its
+own file may resolve to the one heading of another file that has the anchor (the Pandoc rule); the factories take it as
+an optional last argument.
 
 #### Key Methods
 
@@ -26,7 +29,9 @@ scope uses. The static `None` is the set for a document without file knowledge: 
 Create the targets from the sources, the base address, the root folder, and the strict setting (and the scope for
 `ForScope`). `ForScope` keys by real path through the scope and falls back to the lexical name when the scope cannot
 make sense of a path; `ForNames` keys by normalized name. The first source with a key wins when two sources have the
-same key. Preconditions: the sources (and the scope) are not null.
+same key. Preconditions: the sources (and the scope) are not null. When the content resolver of a compilation is not a
+scope (files held in memory, or a resolver of the caller), the compiler uses `ForNames`, so the names of the inputs are
+compared lexically: a resolver has no real paths to compare.
 
 ##### LinkTargets.TryFindSource(path, out sourceName)
 

@@ -161,6 +161,18 @@ sections:
                 tests:
                   - HelpCommand_TryRun_CommandLineTopic_StatesStrictScope
 
+              - id: PrintMark-HelpCommand-StrictCodes
+                title: >-
+                  The HelpCommand class shall name in the topic `command-line` every code that the strict card of the
+                  library lists as an error in strict mode, except the warnings of loading a project, which it states as
+                  a group, and shall keep an installed font that was used (PM0046) as information.
+                justification: |
+                  The topic of the tool is the reference that a release engineer reads for `--strict`; it must say
+                  that a missing glyph, a lost vector drawing, a picture option that does nothing, and an equation
+                  shown as source fail the build, and that a note about an installed font does not.
+                tests:
+                  - HelpCommand_TryRun_CommandLineTopic_NamesEveryCodeThatStrictModeMakesAnError
+
               - id: PrintMark-HelpCommand-OptionInventory
                 title: >-
                   The HelpCommand class shall list in the topic `command-line` every option that the tool accepts,

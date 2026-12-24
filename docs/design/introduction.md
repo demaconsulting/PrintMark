@@ -27,8 +27,11 @@ software items, specifically:
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **PandocPreprocessor (Unit)** — Rewrites Pandoc list markers (`(a)`, `iv.`, `#.`) into ordinary ones of the same width
+  and records the list styles, and stands in a placeholder for Pandoc tables, before the parser reads a source
 - **DocumentModel (Unit)** — The format-independent document description
-- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
@@ -37,7 +40,8 @@ software items, specifically:
 - **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
   **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SvgTranslator**, **SignatoryModel**,
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **MathRenderer**, **SvgTranslator**,
+  **SignatoryModel**,
   **Paginator**, **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer**,
   **VectorPainter**, and **StructureTagger** units
@@ -115,13 +119,14 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 ![Software Structure](SoftwareStructureView.svg)
 
 The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
-consists of five units directly under it (`Compiler`, `MarkdownParser`, `DocumentModel`, `CodeHighlighter`, and
-`PrintMarkHelp`), the
+consists of six units directly under it (`Compiler`, `MarkdownParser`, `PandocPreprocessor`, `DocumentModel`,
+`CodeHighlighter`, and `PrintMarkHelp`), the
 `Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
 `DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
 subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
-`FieldTemplate`), the `Layout` subsystem with its twelve units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
-`TableLayouter`, `ImageLibrary`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`,
+`FieldTemplate`), the `Layout` subsystem with its thirteen units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
+`TableLayouter`, `ImageLibrary`, `MathRenderer`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`,
+`PageLayerPainter`,
 `BoxMath`, and `PageLayout`), and the `Rendering` subsystem with its three units (`PdfRenderer`, `VectorPainter`, and
 `StructureTagger`). Its runtime OTS
 items (Markdig, YamlDotNet, and HelpCards) and its Shared Packages (PdfKit, Fonts, FileScope, and
@@ -131,6 +136,14 @@ with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `
 `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared Package is FileScope. The tool uses
 the library only through its public API: the `Compiler` unit and the help of the `PrintMarkHelp` unit.
 
+A unit is a class or a tightly coupled set of types that is specified, tested, and reviewed as one, and it has its own
+requirements, design, verification design, and review set. Helper types that no requirement specifies apart from their
+unit are parts of that unit: `LabelRegistry` and the other types of `Layout/CrossReferences.cs` are parts of
+`BlockLayouter`, `ThemeAssets` is a part of `ThemeLayers`, and the style sheet code of `SvgTranslator.Styles.cs` is a
+partial file of `SvgTranslator`. Each of those design documents states this in its *Unit boundary* paragraph.
+`MathRenderer`, which has requirements, a design, a verification design, and a review set of its own and is called
+through a narrow contract, is a unit.
+
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
 an application calls the public entry point of the library (`Compiler`) with Markdown files, a project file or Pandoc
 defaults, theme files, and options. The `Compiler` runs four stages in order: the `Project` subsystem loads the document
@@ -139,11 +152,10 @@ the `DocumentModel`, the `Layout` subsystem turns the model into pages, and the 
 PDF file, with PDF/A-3 identification and attachments when asked for, and reports the diagnostics. The `Theming`
 subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
 link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, PdfKit, the
-Fonts packages, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
-caller, with one exception: when the scope does not confine file access, a diagram is exported to vector graphics
-through a private, short-lived scratch folder that holds nothing but that diagram and is confined to itself, and a
-compilation with no scope or with a scope that confines file access never creates it). The SysML2 model remains the
-authority when the diagram and the model disagree.
+Fonts packages, FileScope, and CanvasNet (every file that it reads or writes goes through the scope or the content
+resolver of the caller: a file scope, files held in memory, or a resolver of the caller's own; the library has no file
+access of its own, a diagram is drawn in memory, and a compilation from files in memory creates no file at all). The
+SysML2 model remains the authority when the diagram and the model disagree.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
@@ -173,6 +185,11 @@ src/DemaConsulting.PrintMark/
 ├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
 ├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
+├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page
+│                                 breaks, line blocks (MarkdownParser unit)
+├── TexMathSyntax.cs            — The rules and the inline parser of TeX math between dollar signs (MarkdownParser unit)
+├── PandocPreprocessor.cs       — Rewriting of Pandoc list markers before parsing (PandocPreprocessor unit)
+├── PandocPreprocessor.Tables.cs — Pandoc simple, headerless, and multiline tables (PandocPreprocessor unit)
 ├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
 ├── Help/
@@ -184,8 +201,13 @@ src/DemaConsulting.PrintMark/
 ├── Highlighting/
 │   ├── CodeHighlighter.cs      — Entry point: language lookup and token scanning, code tokens (CodeHighlighter unit)
 │   ├── CodeToken.cs            — Token kinds, which decide the color (CodeHighlighter unit)
-│   ├── GenericScanner.cs       — Scanner for C-like and PowerShell-like code, and JSON (CodeHighlighter unit)
+│   ├── ConfigScanner.cs        — INI and TOML scanner (CodeHighlighter unit)
+│   ├── DiffScanner.cs          — Unified diff scanner (CodeHighlighter unit)
+│   ├── GenericScanner.cs       — Scanner for C-like, PowerShell-like, scripting code, and JSON (CodeHighlighter unit)
+│   ├── GenericScanner.Dialects.cs — Dialect rules of shell, Python, Dockerfile, nginx (CodeHighlighter unit)
 │   ├── Languages.cs            — Language definitions and keyword tables (CodeHighlighter unit)
+│   ├── Languages.Scripting.cs  — Definitions of the scripting languages (CodeHighlighter unit)
+│   ├── MarkdownScanner.cs      — Markdown scanner (CodeHighlighter unit)
 │   ├── XmlScanner.cs           — XML scanner (CodeHighlighter unit)
 │   └── YamlScanner.cs          — YAML scanner (CodeHighlighter unit)
 ├── Project/
@@ -211,6 +233,7 @@ src/DemaConsulting.PrintMark/
 │   ├── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
 │   ├── BuiltInThemeYaml.cs     — The built-in theme as YAML text (BuiltInTheme unit)
 │   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
+│   ├── ThemeAssets.cs          — Resolver of the fonts and images of host themes, by the folder of each theme (ThemeLayers unit)
 │   ├── ThemeBinder.cs          — YAML nodes to theme values with diagnostics (ThemeBinder unit)
 │   ├── ThemeKeys.cs            — The keys that a theme file accepts, by place (ThemeBinder unit)
 │   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)
@@ -218,18 +241,25 @@ src/DemaConsulting.PrintMark/
 ├── Layout/
 │   ├── FontLibrary.cs          — Font faces, fallback faces, measuring, and character replacement (FontLibrary unit)
 │   ├── CustomFonts.cs          — Fonts that a theme names (FontLibrary unit)
+│   ├── SystemFonts.cs          — Installed fonts as the opt-in last resort, and the scripts they cover (FontLibrary unit)
 │   ├── LineBreaker.cs          — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
 │   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
 │   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)
 │   ├── BlockLayouter.Figures.cs      — Figures and captions (BlockLayouter unit)
+│   ├── BlockLayouter.InlineImages.cs — Pictures inside the text of a paragraph (BlockLayouter unit)
+│   ├── BlockLayouter.Math.cs         — TeX math: equations in every place of text, display equations and numbers (BlockLayouter unit)
+│   ├── BlockLayouter.ListMarkers.cs  — Markers of numbered lists: digits, letters, roman numerals (BlockLayouter unit)
+│   ├── BlockLayouter.PageBreaks.cs   — Page breaks written in the text (BlockLayouter unit)
 │   ├── BlockLayouter.Signatories.cs  — Signatory blocks (BlockLayouter unit)
 │   ├── BlockLayouter.Tables.cs — Tables (BlockLayouter unit)
 │   ├── BlockLayouter.Toc.cs    — Table of contents and lists of figures and tables (BlockLayouter unit)
 │   ├── FlowRow.cs              — Row types produced by the block layouter (BlockLayouter unit)
 │   ├── TableLayouter.cs        — Column widths of tables (TableLayouter unit)
 │   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams as vector drawings or pixels (ImageLibrary unit)
-│   ├── CanvasNetSvgExport.cs   — SVG text of a diagram through a private scratch folder, under every file scope (ImageLibrary unit)
+│   ├── PictureRenderer.cs      — The one call of CanvasNet: SVG text and pixels in memory through a resolver (ImageLibrary unit)
+│   ├── PictureOptions.cs       — The scale, size, and background of a picture, and the placement of an SVG drawing (ImageLibrary unit)
 │   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
+│   ├── MathRenderer.cs         — TeX math drawn by CanvasNet as a vector drawing with its baseline (MathRenderer unit)
 │   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
 │   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)
 │   ├── SignatoryModel.cs       — Signers, groups, and signature fields (SignatoryModel unit)

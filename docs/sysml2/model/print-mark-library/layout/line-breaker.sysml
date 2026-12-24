@@ -15,14 +15,17 @@ package PrintMarkLibrary_LineBreaker {
         // of the text (0.8 by default, from 0.5 to 1 when a theme states it)
         attribute smallCaps : Boolean;
         attribute smallCapsSize : Real;
+        // Whether a word wider than a line may break at its natural points (after _ . / \ - : and at camelCase
+        // boundaries) and anywhere when nothing else fits; on for table cells and inline code by default
+        attribute breakTokens : Boolean;
     }
 
     attribute def InlineItem {
-        doc /* An element of the flat input of the line breaker: text in a style (a TextItem), or a forced line break (a ForcedBreak). */
+        doc /* An element of the flat input of the line breaker: text in a style (a TextItem), a forced line break (a ForcedBreak), or a picture inside the text (an InlineImageItem). */
     }
 
     attribute def TextItem :> InlineItem {
-        doc /* Text in one style, as it appears in the document, including any white space. */
+        doc /* Text in one style, as it appears in the document, including any white space; a line feed in it is a forced line break. */
         attribute text : String;
         attribute style : RunStyle;
     }
@@ -31,11 +34,27 @@ package PrintMarkLibrary_LineBreaker {
         doc /* A line break that the author asked for; it always ends the current line. */
     }
 
+    attribute def InlineImageItem :> InlineItem {
+        doc /* A picture or equation inside the text: a word of the width of the picture that is never split, with the picture to draw; it stands on the baseline of the line, with its height above the baseline, and an equation also hangs under the baseline by its descent (0 for an image); in a table it counts for half of its width in the narrowest width that does not break a word. */
+        attribute width : Real;
+        attribute height : Real;
+        attribute descent : Real;
+        attribute style : RunStyle;
+    }
+
     attribute def LineSegment {
-        doc /* A stretch of text of one style on a line, with its natural width in points. */
+        doc /* A stretch of text of one style on a line, with its natural width in points; an inline picture or equation is a segment of its own that holds the picture. */
         attribute text : String;
         attribute style : RunStyle;
         attribute width : Real;
+        attribute picture : InlineImageItem [0..1];
+    }
+
+    attribute def TokenFragment {
+        doc /* Says that a segment is a piece of a long word that a line broke inside: the whole word, and whether the segment starts and ends it, so that the renderer keeps the word whole for text extraction. */
+        attribute whole : String;
+        attribute isFirst : Boolean;
+        attribute isLast : Boolean;
     }
 
     attribute def TextLine {
@@ -47,11 +66,13 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     part def LineBreaker {
-        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after hyphens, and at zero-width spaces, splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take, and wraps lines of preformatted and highlighted text. The input, run style, and line types are part of this unit. */
+        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after hyphens, and at zero-width spaces, splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The input, run style, and line types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/LineBreaker.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTokenTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/line-breaker.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/line-breaker.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/line-breaker.yaml");

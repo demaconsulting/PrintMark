@@ -37,7 +37,10 @@ public class StructureTaggerTests
             (StructureKind.Caption, PdfStandardStructureType.Caption),
             (StructureKind.Figure, PdfStandardStructureType.Figure),
             (StructureKind.Toc, PdfStandardStructureType.TOC),
-            (StructureKind.TocItem, PdfStandardStructureType.TOCI)
+            (StructureKind.TocItem, PdfStandardStructureType.TOCI),
+            (StructureKind.Note, PdfStandardStructureType.Note),
+            (StructureKind.Reference, PdfStandardStructureType.Reference),
+            (StructureKind.Formula, PdfStandardStructureType.Formula)
         };
 
         // Act / Assert
@@ -117,6 +120,38 @@ public class StructureTaggerTests
     }
 
     /// <summary>
+    ///     Proves that the formula of an equation in link text is a child of the element of the link: the link stays one element
+    ///     and stays open while the equation is entered, so that its clickable areas can be added after it; and that the link text
+    ///     after the equation continues the same element. The formula carries the TeX as its alternative text and replacement text.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_FormulaInsideALink_IsAChildOfTheLinkElement()
+    {
+        // Arrange: a paragraph with link text, an equation in the link, and link text again
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, 0, "https://example.com/");
+        var formula = new StructureNode(StructureKind.Formula, link, alt: "x^2");
+
+        // Act
+        var first = tagger.Enter(link);
+        var math = tagger.Enter(formula);
+        var addedWhileInside = tagger.AddLinkArea(document.AddPage(new PdfRectangle(0, 0, 100, 100)), link, new PdfRectangle(1, 1, 20, 20), "https://example.com/", "x^2");
+        var second = tagger.Enter(link);
+
+        // Assert
+        Assert.Equal(PdfStandardStructureType.Formula, math.StandardType);
+        Assert.Same(first, math.Parent);
+        Assert.Equal("x^2", math.AlternateDescription);
+        Assert.Equal("x^2", math.ActualText);
+        Assert.True(addedWhileInside);
+        Assert.Same(first, second);
+        Assert.Equal(2, tagger.OpenCount);
+        tagger.Finish();
+    }
+
+    /// <summary>
     ///     Proves that entering the same node again keeps its element open and creates no new one, so that content on
     ///     several lines (and pages) belongs to one element.
     /// </summary>
@@ -135,6 +170,39 @@ public class StructureTaggerTests
         // Assert
         Assert.Same(first, second);
         Assert.Equal(1, tagger.OpenCount);
+        tagger.Finish();
+    }
+
+    /// <summary>
+    ///     Proves that a note gets an identifier of its own (PDF/UA requires one for every note), that the element begun again
+    ///     for the same node after another element took its place (a note that continues on the next page) gets the
+    ///     identifier with a counter, and that an element without an identifier gets none.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var note = new StructureNode(StructureKind.Note, null, id: "pm-fn-1");
+        var other = new StructureNode(StructureKind.Note, null, id: "pm-fn-2");
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+
+        // Act: the note, a paragraph, the note again, another note, and the first note once more in a row
+        var first = tagger.Enter(note);
+        var again = tagger.Enter(note);
+        tagger.Enter(paragraph);
+        var second = tagger.Enter(note);
+        var third = tagger.Enter(other);
+        var fourth = tagger.Enter(note);
+
+        // Assert
+        Assert.Same(first, again);
+        Assert.Equal("pm-fn-1", first.Id);
+        Assert.Equal("pm-fn-1-2", second.Id);
+        Assert.Equal("pm-fn-2", third.Id);
+        Assert.Equal("pm-fn-1-3", fourth.Id);
+        Assert.Null(tagger.Enter(paragraph).Id);
         tagger.Finish();
     }
 
@@ -273,6 +341,35 @@ public class StructureTaggerTests
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"/Scope\s*/Column", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"/ColSpan\s+2", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
         Assert.Contains("Sales by quarter", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a formula node becomes a Formula element with the TeX as its alternate description and its replacement
+    ///     text, inside the paragraph that holds it.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_FormulaNode_CarriesTheTexAsAlternativeAndReplacementText()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Title");
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var formula = new StructureNode(StructureKind.Formula, paragraph, alt: "E = mc^2");
+
+        // Act
+        var element = tagger.Enter(formula);
+        tagger.Finish();
+        using var pdf = PdfReadback.Open(document.ToArray());
+
+        // Assert
+        Assert.Equal("E = mc^2", element.AlternateDescription);
+        Assert.Equal("E = mc^2", element.ActualText);
+        Assert.Contains("/S /Formula", pdf.Raw, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, read => read is { Type: "Formula", Alt: "E = mc^2" });
+        Assert.Contains("/ActualText (E = mc^2)", pdf.Raw, StringComparison.Ordinal);
     }
 
     /// <summary>

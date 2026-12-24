@@ -308,6 +308,34 @@ sections:
             tests:
               - CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources
 
+          - id: PrintMark-Cli-SystemFonts
+            title: >-
+              The Cli subsystem shall use the fonts installed on the machine as the last resort for a character that no
+              bundled or theme font has when `--system-fonts` is given, for Markdown files and projects alike, and
+              otherwise never consult them, so that a default build is the same on every machine.
+            justification: |
+              An example in CJK or Thai needs a font that the bundled set lacks, but the document then depends on the
+              machine; the invoker chooses that for a build with one switch, and the report of the library says which
+              fonts were used.
+            children:
+              - PrintMark-Context-SystemFonts
+              - PrintMark-CompileCommand-SystemFonts
+            tests:
+              - CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler
+
+          - id: PrintMark-Cli-PandocBase
+            title: >-
+              The Cli subsystem shall apply the base of the paths of a Pandoc defaults file of the command line
+              (`--pandoc-base working|defaults-file`) to the project, above the choice of the defaults file.
+            justification: |
+              A documentation build runs many defaults files from one folder; one option on the command line makes
+              them all resolve their files beside themselves without editing any.
+            children:
+              - PrintMark-Context-PandocBase
+              - PrintMark-CompileCommand-PandocBase
+            tests:
+              - CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder
+
           - id: PrintMark-Cli-Diagnostics
             title: >-
               The Cli subsystem shall report the warnings of a compilation on the error channel without changing
@@ -379,16 +407,33 @@ sections:
             tests:
               - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
 
+          - id: PrintMark-Cli-ThemeProtected
+            title: >-
+              The Cli subsystem shall refuse an output file that is the same file as a theme file, as a file that a
+              theme extends, or as a project file that the project names, and shall leave that file unchanged, deciding
+              by the file system that two names reach one file, before anything is written.
+            justification: |
+              A theme file, the file that it extends, and a project file are inputs that the run has read; writing the
+              PDF file over one of them destroys the settings of the next run. The files that a theme extends are known
+              only after the themes are loaded, so the check follows the load and precedes the write, and it uses the
+              one decision of the subsystem about whether two names reach one file.
+            children:
+              - PrintMark-CompileCommand-OutputNotConfiguration
+              - PrintMark-Context-SameFile
+            tests:
+              - CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles
+
           - id: PrintMark-Cli-LogProtected
             title: >-
               The Cli subsystem shall refuse a log file that is the same file as an input file, a project file, a theme
-              file, or the output file (also one that a project names), with an error and exit code 1, before the log
-              file is opened, and shall leave those files unchanged.
+              file or a file that a theme extends, or the output file (also one that a project names), with an error and
+              exit code 1, before the log file is opened, and shall leave those files unchanged.
             justification: |
               Opening the log file replaces whatever is at its path. Without the check, `--log input.md` erases the
               source, `--log printmark.yaml` the project, and `--log out.pdf` collides with the PDF file. The files that
-              a project lists are known only after it is loaded, so the log of a run with a project is opened after the
-              comparison. The same file identity as for the output file is used.
+              a project lists, and the files that a theme extends, are known only after they are loaded, so the log of a
+              run with a project or a theme is opened after the comparison. The same file identity as for the output
+              file is used.
             children:
               - PrintMark-Context-LogProtected
               - PrintMark-Context-LogProtectedProject
@@ -401,19 +446,53 @@ sections:
           - id: PrintMark-Cli-FileAccess
             title: >-
               The Cli subsystem shall take the link mode and the roots from the `--file-access` and `--allow-root`
-              options (follow by default), report a mistake in them before any input is read, and read and write every
-              file through the one file scope that they describe.
+              options (follow by default), report a mistake in them before any input is read, and read every file that a
+              document names, and every Markdown file of the command line, through the one content file scope that they
+              describe.
             justification: |
-              The user decides whether a link may be followed, and the decision must govern every file that the tool
-              touches: the Markdown inputs, the project files, the PDF file, the log file, and the results file. One
-              scope, created once from the options, makes that true without any file access of the tool that
-              bypasses it.
+              The user decides whether a link may be followed, and the decision must govern every file that the content
+              of a document can reach: the Markdown inputs, the files of a project, the attachments, the pictures, and
+              the files that a picture names. One scope, created once from the options, makes that true without any
+              file access of the tool that bypasses it. The files that the user chose for the run are host inputs and
+              outputs (see PrintMark-Cli-HostInputs).
             children:
               - PrintMark-Context-FileAccess
+              - PrintMark-Context-FileAccessRoots
+              - PrintMark-Context-FileAccessInvalid
+              - PrintMark-Context-ContentConfinement
               - PrintMark-CompileCommand-FileAccess
+              - PrintMark-CompileCommand-FileAccessOutput
             tests:
               - CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput
-              - CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot
+              - CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot
+
+          - id: PrintMark-Cli-HostInputs
+            title: >-
+              The Cli subsystem shall read the `--theme` files (with the fonts and images next to them) and the root
+              project file, and write the `--output`, `--log`, and `--results` files, through a trusted host scope that
+              `--file-access` and `--allow-root` do not confine.
+            justification: |
+              The files of the invoker must be usable wherever the invoker keeps them.
+            children:
+              - PrintMark-Context-HostInputs
+              - PrintMark-Context-HostInputsUse
+              - PrintMark-Context-Dispose
+              - PrintMark-CompileCommand-HostInputs
+              - PrintMark-CompileCommand-HostOutput
+              - PrintMark-CompileCommand-ProjectContentConfined
+            tests:
+              - CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot
+              - CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined
+
+          - id: PrintMark-Cli-HostInputsContentConfined
+            title: >-
+              The Cli subsystem shall keep every file that a document names confined by `--file-access` and
+              `--allow-root`: a Markdown file, a picture, or a file named by a project outside the roots is refused
+              whatever the host inputs are.
+            justification: |
+              The relaxation for the files of the invoker must not widen what a document may read.
+            tests:
+              - CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined
 
           - id: PrintMark-Cli-ArgumentParsing
             title: >-
@@ -578,6 +657,7 @@ sections:
               - PrintMark-HelpCommand-LocalToolInvocation
               - PrintMark-HelpCommand-DeterminismContract
               - PrintMark-HelpCommand-StrictScope
+              - PrintMark-HelpCommand-StrictCodes
               - PrintMark-HelpCommand-OptionInventory
               - PrintMark-HelpCommand-LibraryCards
               - PrintMark-HelpCommand-LibraryTopic

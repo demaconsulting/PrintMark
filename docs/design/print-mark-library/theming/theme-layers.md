@@ -3,8 +3,19 @@
 ![Theming Structure](ThemingView.svg)
 
 The ThemeLayers unit reads theme files and theme text into trees of keys and merges those trees in layers: the first
-half of building a theme, which works on YAML trees before any value is typed. Its source file is
-`Theming/ThemeLayers.cs`.
+half of building a theme, which works on YAML trees before any value is typed. Its source files are
+`Theming/ThemeLayers.cs` and `Theming/ThemeAssets.cs` (the resolver of the assets of host themes).
+
+**Unit boundary.** `ThemeAssets` is a part of this unit, not a unit of its own, unlike `MathRenderer`. A unit is a class
+or a tightly coupled set of types that is specified, tested, and reviewed as one. `ThemeAssets` has no behavior that is
+specified apart from the host theme behavior of ThemeLayers: its rules (references that start in the folder of the
+theme file, a refusal for a path that leaves the folder, a miss for a reference that no host theme named, and the
+layering over the content resolver) are the requirements `PrintMark-ThemeLayers-HostThemeAssets`,
+`-HostThemeAssetConfinement`, `-HostThemeAssetScope`, and `-HostThemeAssetMissing` of this unit. The class is internal
+and exists only to hold what `ThemeLayers` registers while it reads a host theme: the project loader and the compiler
+create one object for each load or compilation, hand it to `ThemeLayers`, and call only `In` and `IsEmpty` to obtain the
+layered resolver, so the behavior they rely on is the one that this unit specifies. Its source and its tests
+(`Theming/ThemeAssetsTests.cs`) are in the review set of this unit.
 
 #### Purpose
 
@@ -71,21 +82,67 @@ parent is loaded first and the tree of the file is merged over it, so the file c
 extends itself, themes that extend each other, and a chain that has reached `MaxExtendsDepth` files are errors
 (`ThemeCycle`, `PM0020`), and no tree is returned for the file that started the chain.
 
-##### ThemeLayers.FromSource(source, scope, resourcePaths, diagnostics) and FromSources(sources, scope, resourcePaths, diagnostics)
+##### ThemeLayers.FromSource(source, resolver, resourcePaths, diagnostics) and FromSources(sources, resolver, resourcePaths, diagnostics)
 
 `FromSource` reads a theme that the caller holds as a `ThemeSource` (see *Compiler Design*) and makes it a layer like a
 theme file that lies in the `BaseFolder` of the source. It calls `FromText` with the text and the name of the source, so
 the header, the shape, and the `extends` rules are those of `FromText` (which is not changed). `FromText` stays silent
 about text that holds nothing (empty, white space, or only comments: the YAML reader reads no node and has nothing to
-report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds
-a `ProjectFileProblem` (`PM0012`) error, "the theme '{name}' is empty", when the tree is missing and nothing was
-reported. With a scope the tree then goes through `ResolveResources` with the base folder of the source and the
-resource paths; without a scope (a compilation that has none) the paths stay as written and the later stages report
-the files that cannot be read (`CustomFonts.Load` with a null scope, and the `ImageLibrary` without a scope).
-`FromSources` applies `FromSource` to a list in order and returns one entry per source, null for a source that cannot be
-used, so the result can go to `Layer` as it is.
+report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds a
+`ProjectFileProblem` (`PM0012`) error, "the theme '{name}' is empty", when the tree is missing and nothing was reported.
+The resolver of the resources is the `Resources` of the source when it has one, else the resolver that the caller passes
+(the content resolver of the compilation): any `IResourceResolver` of FileScope, so a theme that holds its fonts and
+images in memory finds them without a folder, and a `Scope` works as before. With a resolver the tree then goes through
+`ResolveResources` with the base folder of the source (a location in the resolver) and the resource paths; without one
+(a compilation that has none) the paths stay as written and the later stages report the files that cannot be read
+(`CustomFonts.Load` with a null resolver, and the `ImageLibrary` without a resolver). `FromSources` applies `FromSource`
+to a list in order and returns one entry per source, null for a source that cannot be used, so the result can go to
+`Layer` as it is. The theme files themselves (`Load` and `LoadFile`, with their `extends` chain) are read through a
+`Scope`, as before; a host source takes the path of the previous section.
 
-##### ThemeLayers.ResolveResources(tree, scope, folder, resourcePaths)
+##### Host themes: FromSource for a source made by ThemeSource.FromHostFile
+
+A theme that the person or program that runs the build chose (`ThemeSource.FromHostFile(hostScope, path)`; the `--theme`
+option of the tool) is a host input, not content, so it is not read through the scope that confines the content. This is
+the one deliberate relaxation of confinement, and the unit keeps it as small as the theme itself. A source made from a
+host file carries the host `Scope` (internal) and the problems that reading its file met (the file is read when the
+source is made, but a file that cannot be read is not thrown: it is a `ProjectFileProblem` (`PM0012`) error that names
+the file, reported here, and no layer). `FromSource` reads such a source with `Load` (the same loader as for a theme
+file, with its cycle and depth rules) through the host scope, using the text that was read for the file itself and
+reading each theme that it extends through the host scope relative to the file that names it, so a chain may lie in
+several folders anywhere the host can read.
+
+The assets of every file of the chain are handled per file, and never with the resource folders of the project or the
+content resolver. Instead of `ResolveResources` the unit rewrites the font paths, the `src` of the layers, and the
+`image` of the backgrounds to *references*: the folder of the theme file and the path as written, joined without
+resolving a parent segment (`themes/fonts/a.ttf`; `themes/../b.ttf` for `../b.ttf`), relative to the base folder of
+the host scope when the folder lies in it and fully qualified when it does not, with `${.}` standing for the folder.
+Each reference is registered with a `ThemeAssets` object that the caller passes (`hostAssets`) together with the host
+scope and the folder; a path with a field (`img/{part.hero}.png`) is registered as a pattern in which the field stands
+for one name part and never for a folder separator.
+
+`ThemeAssets` (internal) is an `IResourceResolver` that the loader of a project and the compiler create for one load or
+compilation (it is safe for concurrent reads and is never shared between loads). It opens only a registered reference
+(an exact match, or a match of a pattern), through the host scope that registered it, and only when the file that was
+opened (the real path of its handle) lies in the folder of the theme file that named it, so a `..` or a link that leaves
+the folder is refused with `PathFault.Denied` and the reason "lies outside the folder of the theme that names it"
+(reported as `PM0018` or `PM0019` by the stage that reads the font or the image). A registered reference whose file is
+not in the folder of any theme file that names it is refused too, with `PathFault.Denied` and a reason that names the
+file and the folder of the theme ("is not in the folder of the theme ('themes')"), not answered as a miss: a miss is
+passed on to the content resolver, which could then read a file of the same name from the document. For a reference that
+no theme named it answers `PathFault.NotFound`, which a layered resolver passes on. `In(content)` layers it over the
+content resolver (it
+is the content resolver itself when nothing was registered), and only the fonts and the layer images of the theme are
+read through the result: the pictures of the document and the files that they name never are (see the *ImageLibrary
+Design*), which keeps the folder of a theme out of reach of a document even when it lies inside the content roots. A
+reference that a document names with the same text as one of the theme is served the same file that the theme names, and
+nothing more.
+
+The files that were read (the theme file and every file of its chain, by the path used to read it) are reported through
+an optional collection that the caller passes to `LoadFile`, `FromSource`, and `FromSources` (`files`); the project
+loader keeps them as the configuration files of the project (see *ProjectLoader Design*).
+
+##### ThemeLayers.ResolveResources(tree, resolver, folder, resourcePaths)
 
 While a file is read, `LoadFile` passes its tree to `ResolveResources`, the one resolver for every tree that names a
 resource. It rewrites the font files named under `fonts` and the images named by the `src` of the layers and the
@@ -101,8 +158,12 @@ resource. It rewrites the font files named under `fonts` and the images named by
   holds the static part wins. A path with no static folder part, or one that no folder holds, is anchored to the folder
   of the theme file. The origin of a nested theme therefore survives, and a theme finds its own images before those of
   another theme or of a resource folder that has the same relative path.
-- The folder is a path of the file scope (empty for the base folder); a path that is not valid for the scope is left as
-  written.
+- The folder is a path of the resolver (empty for the base folder); a path that is not valid for the resolver is left as
+  written. Whether a file exists is asked of a scope with `TryFileExists`, and of any other resolver by opening the file
+  (`TryOpen`) and closing it again: a miss and a refusal both count as not found here (the stage that reads the file
+  reports the reason). A folder can be tested only on a `Scope`
+  (`FolderExists`), which a resolver of another kind cannot answer, so a template image whose path has a field in it is
+  anchored to the base folder alone when the resolver is not a scope.
 
 The rewriting is done per file, before the merge, so each path stays relative to the file that named it. The project
 loader calls `ResolveResources` for the `overrides` of a project with the folder of the project file and the resource
@@ -136,15 +197,17 @@ never fails: access that is not allowed counts as not found.
 - **YamlReader**: `YamlReader.Read` and the node types; see *YamlReader Design*.
 - **ProjectFile**: the path helpers (`ProjectPaths`) that resolve a path against a folder and normalize it.
 - **BuiltInTheme**: `BuiltInThemeYaml.Text`, the lowest layer, and `BuiltInThemeYaml.Name`, the name `default`.
-- **FileScope** (Shared Package): the scope through which files are checked and read; see *FileScope Integration
-  Design*.
+- **FileScope** (Shared Package): the resolver (`IResourceResolver`; a `Scope` is one, so are files held in memory)
+  through which the resources are checked and read, the scope through which theme files are read, the host scope, and
+  `Scope.TryGetRealPath`, `PathDecision`, `PathIdentity`, and the `Overlay` decorator for the assets of host themes; see
+  *FileScope Integration Design*.
 - **Compiler**: `Diagnostic`, `DiagnosticCodes`, `PageSize`, and `ThemeSource`; see *Compiler Design*.
 
 #### Callers
 
 The project loader (`ProjectLoader`) builds levels 1 to 4 of the precedence for a project: the built-in layer, each
 theme file, the theme sources of the overrides, the heading numbering, and the overrides (whose resource paths it
-resolves with `ResolveResources`); the
-compiler adds level 5 from the options of the compilation and
-layers all of them. Without a project the compiler layers the built-in theme, the theme sources of its options
-(`FromSources`), and level 5. The binder calls `Merge` to resolve the inheritance of page templates.
+resolves with `ResolveResources`); the compiler adds level 5 from the options of the compilation and layers all of them.
+Without a project the compiler layers the built-in theme, the theme sources of its options (`FromSources`), and level 5.
+The binder calls `Merge` to resolve the inheritance of page templates. `ThemeSource.FromHostFile` calls `TryRead` to
+read the file of a host theme.

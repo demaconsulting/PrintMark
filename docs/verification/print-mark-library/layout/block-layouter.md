@@ -8,14 +8,22 @@ The unit is verified by unit tests that lay out small documents, built directly 
 helpers of `Layout/LayoutTestSupport.cs`) or parsed from short Markdown text, with the built-in theme or a variant of
 it, and assert on the rows: positions inside the content area, line texts, styles, spacing, group information for page
 breaks, structure elements, and diagnostics. The tests are in `Layout/BlockLayouterTests.cs` (text, headings, lists,
-quotations, rules, spacing, characters that cannot be shown), `CodeBlockTests.cs` (code options, wrapping, highlighting,
+quotations, rules, spacing, characters that cannot be shown), `Layout/BlockLayouterPandocTests.cs` (the markers of fancy
+lists, unnumbered and unlisted headings, and page breaks), `CodeBlockTests.cs` (code options, wrapping, highlighting,
 captions, and admonitions; the same file also holds tests of the parser, the theme binder, and the compiler, which are
 verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/BlockLayouterFigureTests.cs` (figures; the
-files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`), and
-`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers resolved by `SignatoryModel`).
-`LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `CodeHighlighter`, the theme, and the
-document model are documented dependencies and are used for real; a private block type that the unit does not know is
-defined in the tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
+files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`),
+`Layout/BlockLayouterPictureOptionsTests.cs` (the size of a picture that has a scale or a size, and the report of an
+option that the picture does not use), `Layout/BlockLayouterMathTests.cs` (TeX math: inline equations on the baseline of
+their line, display equations, equation numbers and labels, and the equations that are written as their source),
+`Layout/BlockLayouterMathContextTests.cs` (TeX math in a heading, a table, a caption, a term, link text, and the
+contents, and the plain texts of math), and `Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
+resolved by `SignatoryModel`), and `Layout/CrossReferenceTests.cs` (the label registry, the label entry, and the
+reference formatter of `Layout/CrossReferences.cs`, which are parts of this unit and not units of their own, see the
+*Unit boundary* of the design, tested directly because they are pure types). `LineBreaker`, `FontLibrary`,
+`TableLayouter`, `ImageLibrary`, `MathRenderer`, `SignatoryModel`, `CodeHighlighter`, the theme, and the document model
+are documented dependencies and are used for real; a private block type that the unit does not know is defined in the
+tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
 (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`, `Layout/FigureLayoutTests.cs`, and
 `Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
 
@@ -46,6 +54,18 @@ first of its block or on a style that did not ask for it, and a restated default
 (`PrintMark-BlockLayouter-TocConnectorLine`, `-TocLeaderPitch`, `-TocLeaderGlyph`, `-TocNumberGap`,
 `-TocNumberGap-Unnumbered`, `-StackedRowGap`, `-SmallCaps`, `-TopSpace`, and `-FidelityPolishDefaults`).
 
+The criteria of TeX math are failures too: an inline equation that does not stand on the baseline of its text, a row
+that does not hold an equation above and below its baseline or that is drawn over another row, a line without math that
+changed, a display equation that is not on a row of its own, not centered, or split, a number that is not at the right
+edge on the baseline of the equation or that runs into it, a label that is not counted, registered, or resolved (also
+ahead of the equation), a duplicate label that is not reported, an equation that cannot be drawn and is lost or not
+reported, and math in a place that is drawn (a heading, a table cell, a caption, a term, a link, or the contents) that
+is lost, written as its source, or reported, a row of a table that is drawn over another, text of cells that is not on
+one baseline, a column that an equation squeezes, a plain text that is reported or has no TeX source
+(`PrintMark-BlockLayouter-InlineMath`, `-InlineMathRowGrowth`, `-InlineMathScaled`, `-InlineMathUnchanged`, and
+`-InlineMathDeterministic`, `-DisplayMath`, `-EquationNumbers`, `-MathProblems`, `-MathInHeadings`, `-MathInTables`,
+`-MathInCaptionsAndTerms`, `-MathInContents`, `-MathPlainText`, and `-MathDisplayInline`).
+
 #### Test Scenarios
 
 - `BlockLayouter_Layout_Paragraph_BecomesRowsOfBodyLinesInsideContentWidth`: a long paragraph gives one row per line in
@@ -60,6 +80,27 @@ first of its block or on a style that did not ask for it, and a restated default
   starts at level 2 and levels that are skipped.
 - `BlockLayouter_Layout_HeadingsWithoutNumbering_HaveNoNumber`: no numbers without the option.
 - `BlockLayouter_Layout_Headings_OutlineLevelsNeverSkipALevel`: outline depths never skip a level.
+- `BlockLayouter_Layout_UnnumberedHeading_NoNumberAndCountersDoNotAdvance`: with numbering on, an unnumbered heading
+  (also one level below another) has no number and the headings after it continue the numbers as if it was not there.
+- `BlockLayouter_Layout_UnnumberedHeading_KeepsOutlineDepth`: an unnumbered heading below a heading has the next outline
+  depth.
+- `BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks` (through the paginator): a contents part lists
+  the two listed headings and the outline holds all three.
+- `BlockLayouter_FormatListMarker_Numbering_FormatsNumberAndDelimiter` (a theory): digits, letters (`z.`, `aa.`, `az.`,
+  `AB.`), and roman numerals (`iv)`, `(ix)`, `IV.`, `MMMCMXCIX.`) with the three delimiters, and digits for a number the
+  numbering cannot express (4000 as roman, 0 and a negative number).
+- `BlockLayouter_Layout_FancyList_MarkersFormatted` and `BlockLayouter_Layout_FancyList_WideMarkerPushesTextRight`: a
+  lettered list that starts at 3, a roman list, and an ordinary list show `(c) (d) (e)`, `I. II. III. IV.`, and `1. 2.`
+  in the label elements; a wide marker moves the text of the items to the right and ends before it.
+- `BlockLayouter_Layout_PageBreak_StartsNewPage`, `BlockLayouter_Layout_TwoPageBreaks_OnePage`,
+  `BlockLayouter_Layout_PageBreakAtEnd_NoBlankPage`, and `BlockLayouter_Layout_PageBreakFirstInPart_NoBlankPage`
+  (through the paginator): one line on each of two pages for one break and for two in a row; one page for a break at the
+  end and a break before the first block.
+- `BlockLayouter_Layout_PageBreak_MarksTheNextRowOnly`: with and without a break the rows have the same heights and
+  gaps, and only the row after the break starts a page.
+- `BlockLayouter_Layout_PageBreakInsideItemAndQuote_BreaksThere` and
+  `BlockLayouter_Layout_PageBreaks_DoNotLeakBetweenRuns`: a break inside a list item and a quotation marks the row after
+  it, and a second layout of the same instance has no breaks of the first.
 - `BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles`: italic, bold, struck, code, and link text get the
   matching styles and the link element with the target address and the paragraph as parent.
 - `BlockLayouter_Layout_NestedEmphasis_CombinesAndTogglesSlant`: emphasis in bold is bold italic and emphasis in
@@ -111,6 +152,13 @@ first of its block or on a style that did not ask for it, and a restated default
 - `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: two characters that no face
   has, a symbol that another face of the chain has (not reported and not replaced), and a zero-width space give two
   warnings (none for the symbol and none for the break character), each once, at the first place, over two calls.
+- `BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff`
+  (`PrintMark-BlockLayouter-MissingGlyphHint`): with installed fonts off, a CJK ideograph, a Thai letter, and a Hangul
+  syllable are reported with the script and the suggestion `--system-fonts` (`CompileOptions.UseSystemFonts`) and the
+  warning that the output depends on the installed fonts, a private-use character is reported without the suggestion,
+  and all four keep the code `PM0035` and the severity Warning; with installed fonts on (the fixture fonts), the
+  ideograph that an installed font has is not reported, and the character that only the face that forbids embedding has
+  and the private-use character are reported without the suggestion.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.
@@ -177,6 +225,37 @@ first of its block or on a style that did not ask for it, and a restated default
   decodable and replaced by text.
 - `BlockLayouter_Layout_Figure_InvalidDiagramReportedAndSourceShown`: a diagram that cannot be drawn is reported and its
   source shown as code.
+- `BlockLayouter_Layout_InlineImage_ScaledToLine`, `BlockLayouter_Layout_InlineImage_WidthAttribute`: an inline picture
+  without a size is as high as a line of text with its proportions kept, in the row of its line between the text before
+  and after it; a width, or a width and a height, set the size, and a wide picture is limited to the frame.
+- `BlockLayouter_Layout_InlineImage_MidSentence_XPositionsFollowText` and
+  `BlockLayouter_Layout_InlineImage_Justified_XIncludesExtraSpace`: the picture starts where the text before it ends and
+  the text after it starts where the picture ends, also on a justified line, where the extra space of the spaces is
+  counted and the line ends at the right margin.
+- `BlockLayouter_Layout_InlineImage_TallerThanLine_RowGrows` and
+  `BlockLayouter_Layout_InlineImage_SmallPicture_RowKeepsLineHeight`: a picture taller than the room above the baseline
+  makes the row grow by the difference and moves the text down by it, with the bottom of the picture on the baseline; a
+  small picture leaves the row as high as a line.
+- `BlockLayouter_Layout_InlineImage_WrapsLikeAWord`: twelve pictures in a long paragraph wrap with the words and none
+  passes the right margin.
+- `BlockLayouter_Layout_InlineImage_VectorSvg_StaysVectorWithFigureNode`: a vector picture stays a drawing, a described
+  picture is a figure element that is a child of the paragraph with the alternative text, and one without has none.
+- The size and the report of the options of a picture (`PrintMark-BlockLayouter-PictureOptionSizes`,
+  `-PictureOptionSizesInline`, and `-PictureOptionsUnused`, in `Layout/BlockLayouterPictureOptionsTests.cs`):
+  `BlockLayouter_Layout_FigureWithScale_IsPlacedAtTheScaledNaturalSize` (a PNG file of 40 by 20 pixels is 30 by 15
+  points, and 60 by 30 with a scale of 2; a diagram with a scale of 0.5 is half the size of the same diagram, under a
+  trusted scope and a contained scope in each link mode, with nothing reported),
+  `BlockLayouter_Layout_FigureWithSize_IsPlacedAtThatSize` (`size=200x100` is 150 by 75 points, and a `width` still
+  wins), `BlockLayouter_Layout_InlineImageWithScaleOrSize_KeepsItsOwnSize` (a picture in a line of text with a scale or
+  a size has that size and not the height of a line, and without them it has the height of a line), and
+  `BlockLayouter_Layout_ParameterThatThePictureDoesNotUse_IsPM0044WithTheLine` (a `theme` on a PNG file is one PM0044
+  warning with the line of the figure and the name of the option, for a figure and for a picture in a line of text, and
+  the picture is placed).
+- `BlockLayouter_Layout_InlineImage_Missing_PM0024AndAltText`,
+  `BlockLayouter_Layout_InlineImage_PixelFallback_ReportedOnce`, and
+  `BlockLayouter_Layout_InlineImageInTableCell_StaysAltText`: a missing picture is reported with the code, source and
+  line of a figure (an error when strict) and replaced by text, a picture drawn as pixels is reported once as `PM0038`,
+  and a table cell holds no picture.
 - `BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner`: heading, column header, and one row per
   signer with a signature line and a date line each.
 - `BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups`: a title is printed above the groups.
@@ -451,3 +530,230 @@ first of its block or on a style that did not ask for it, and a restated default
   (`PrintMark-BlockLayouter-SignatoryOversizedBlock`): with a page height of 40 points two stacked signers are reported
   once each, with their names, as text overflow warnings and all their rows are laid out, while a page height of 600
   points reports nothing.
+
+The scenarios of definition lists, task lists, and scripts are in `Layout/BlockLayouterDefinitionTests.cs`:
+
+- `BlockLayouter_DefinitionList_TermAndDefinition_TermBoldAndDefinitionIndented`,
+  `BlockLayouter_DefinitionList_Structure_IsListItemsWithLabelAndBody`,
+  `BlockLayouter_DefinitionList_SeveralTerms_ShareTheLabelOfTheFirstItem`,
+  `BlockLayouter_DefinitionList_ThemeSpacing_SetsTheGapsAndTheIndent`,
+  `BlockLayouter_DefinitionList_DefinitionOfSeveralBlocks_KeepsParagraphSpacing`, and
+  `BlockLayouter_DefinitionList_TermStyle_FollowsTheThemeAndKeepsWhatItLeavesOut`
+  (`PrintMark-BlockLayouter-DefinitionLists`): the term is bold at the left edge and keeps with its definition, the
+  definition is indented by the indent of the style, the structure is a list with a label for the terms of an entry in
+  its first item and a body for each definition (so no item has two bodies), several terms share the label, the gaps and
+  the indent of the theme are applied, a definition of several blocks keeps its paragraph spacing and holds a nested
+  list in the indent, and the term style follows the theme and keeps the bold body text for the keys it leaves out.
+- `BlockLayouter_TaskList_Items_ShowBoxesInPlaceOfBullets`, `BlockLayouter_TaskList_ThemeBoxesAndColor_AreUsed`, and
+  `BlockLayouter_TaskList_BoxWiderThanABullet_ContentStaysRightOfTheBox` (`PrintMark-BlockLayouter-TaskLists`): an open
+  and a done task show their boxes and an ordinary item of the same list keeps its bullet, the theme changes the boxes
+  and their color, and the content stays right of the box.
+- `BlockLayouter_Scripts_SuperscriptAndSubscript_AreSmallerAndShifted`,
+  `BlockLayouter_Scripts_ThemeTypography_ChangesScaleRiseAndDrop`, and
+  `BlockLayouter_Scripts_RaisedRun_IsASegmentOfItsOwn` (`PrintMark-BlockLayouter-Scripts`): a superscript and a
+  subscript are runs of the scale of the typography, raised and lowered by its rise and drop, the plain text around them
+  has no rise, the theme changes the three numbers, and a raised run is a segment of its own.
+
+The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
+
+- `BlockLayouter_Footnote_Reference_IsRaisedSmallNumberThatLinksToTheNote`,
+  `BlockLayouter_Footnote_ThemeStyle_ChangesReferenceLabelAndText`, and
+  `BlockLayouter_Footnote_Numbering_DocumentRunsOnAndPartRestarts` (`PrintMark-BlockLayouter-Footnotes`): the reference
+  is the number in a smaller size, raised, with the note and a link whose structure is a link in a reference in the
+  paragraph; the theme changes its size, color, boldness, link, and the label and text of the note; and the numbers run
+  on through the document or start again in every part with unique destinations.
+- `BlockLayouter_Footnote_Note_HasLabelLinkingBackAndHangingText`,
+  `BlockLayouter_Footnote_Rows_FirstRowHasDestinationAndNoSpaceAbove`, and
+  `BlockLayouter_Footnote_InList_NoteUsesFullWidthAndNoteTextSize` (`PrintMark-BlockLayouter-Footnotes`): a note has its
+  label first in a label element (a link back to the reference) of the note element, its paragraphs hang after the
+  label, the first row has the destination and no space above it, the second paragraph is a gap below, and a note
+  referenced from a nested list is laid out at the full width and the size of the note text.
+- `BlockLayouter_Footnote_UsedTwice_GivesTwoNotesWithOwnDestinations`,
+  `BlockLayouter_Footnote_InBlocks_NotesBelongToTheRowOfTheReference`,
+  `BlockLayouter_Footnote_InTableCell_ReferenceIsInsideTheCell`, and `FootnoteBody_Of_ArtifactRow_HasNoNotes`
+  (`PrintMark-BlockLayouter-Footnotes`): two references of one definition are two notes, the notes of a heading, a table
+  cell, a list item, an admonition, and a quotation are on the rows of their lines, the reference in a cell is inside
+  the cell, and a repeated header has no notes.
+- `BlockLayouter_Footnote_InlineNoteAndBlocks_AreLaidOut`, `BlockLayouter_Footnote_NestedAndEmptyNotes_AreHandled`,
+  `BlockLayouter_Footnote_Note_IsNotPartOfTheRowsOfThePart`, and
+  `FootnoteBody_HeightOf_Stretch_LeavesOutTheSpaceAboveTheFirstRow` (`PrintMark-BlockLayouter-Footnotes`): an inline
+  note, a list, and code are laid out as notes; a note in a note is left out and an empty note has a row for its label;
+  the note is not in the rows of the part; and the height of a stretch of rows leaves out the space above its first row.
+- `BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff` and
+  `BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches` (`PrintMark-BlockLayouter-BreakTokens`): a table of
+  three columns of a 75-character test name is laid out without `PM0027` and with three broken names (each first
+  fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
+  fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
+  default, and the other way round with the three switches set the other way.
+
+The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
+
+- `BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart`,
+  `BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts`, and
+  `BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter` (`PrintMark-BlockLayouter-AppendicesReset`): a level-1
+  heading with the class starts the appendices at that heading ("Appendix A Annex", "A.1", "A.1.1", then "Appendix B")
+  and the mark is not in the text; a part that is an appendix part is lettered, the letters go on in the next appendix
+  part, and the part after them has the numbers of the body again; a reset starts at A again.
+- `BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa`,
+  `BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth`, and
+  `BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel` (`PrintMark-BlockLayouter-AppendicesPrefix`): a part that
+  begins with a level-2 heading after a chapter has "A.1"; the 26th appendix is Z and the 27th AA; the theme's prefix,
+  small letters, a format such as `{1}-{2}-{3}`, and a depth of 2 give "Annex a", "a-1" and no number below the depth;
+  an empty prefix gives the letter alone and the decimal style gives "Appendix 1" and "1.1".
+- `BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag` and
+  `BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag`
+  (`PrintMark-BlockLayouter-AppendicesNumberedHeadings`): the navigation marks have the labels "1", "Appendix A", "A.1"
+  with the appendix flag on the last two, the text without the number, and the destination of the custom identifier;
+  `NumberedHeadings` has the plain numbers "1", "A", "A.1", the printed numbers, the flags, the anchors (`body`,
+  `sec:limits`, `channel`), the depths, and a destination each, and is empty after a reset.
+- `BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber` and
+  `BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn` (`PrintMark-BlockLayouter-AppendicesIgnored`):
+  with heading numbers off, the marker of a part and the marker of a heading are one `PM0042` warning each and no
+  heading has a number; a part with `numbered: false` that is an appendix part is reported once, prints no number, and
+  the next appendix part starts at A.
+
+The scenarios of numbered cross-references are in `Layout/CrossReferenceTests.cs`:
+
+- `LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds`, `LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly`, and
+  `LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly` (`PrintMark-BlockLayouter-CrossReferences`): a label is
+  registered once, the same name of another kind is another label, the labels of the run before are found but not
+  current (so they can be registered again), and only counted targets have an ordinal for ranges.
+- `CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom`,
+  `CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord`,
+  `CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers`, and
+  `CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup`
+  (`PrintMark-BlockLayouter-CrossReferencesLinks`):
+  "Figure 1", "Figures 1, 5", "Figure 1, Table 2", "1", "Panel 1"; a lower-case prefix of the theme is capitalized word
+  by word; "Figures 1-3, 5, 7-9", no range for two numbers, with ranges off, or for sections; a single reference is one
+  link over the prefix and number and a group links each number.
+- `CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets`,
+  `CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne`, and
+  `CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone`
+  (`PrintMark-BlockLayouter-CrossReferencesFormat`): "Figure ??", "Figures ??, ??", the title of a target without a
+  number and "??" without a title; "Appendix A", "Section A.1", "Appendices A, B", and the words of the theme; "Figure 1
+  on page 7", "on page ?" when the page is not known, the template of the theme, and a page reference that stands apart
+  from its neighbors.
+- `BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers`,
+  `BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption`, and
+  `BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings` (`PrintMark-BlockLayouter-CrossReferences`): the
+  references write "Table 2", "Listing 1", "Section 1.1", "Figures 2, 1", "Appendix A", "Section A.1", and "Appendices
+  A, B", link to the destinations `pm:table-2`, `pm:listing-1`, the destination of the heading, and `pm:figure-n`, with
+  no report.
+- `BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun` and
+  `BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels`
+  (`PrintMark-BlockLayouter-CrossReferencesFormat`): a reference before its target is "Table ??" in the first run, which
+  asks for another run, and "Table 1" in the second; a page reference is "?" until it has the labels, asks for another
+  run when they differ, and settles when they are the same.
+- `BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks`,
+  `BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins`, and
+  `BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle`
+  (`PrintMark-BlockLayouter-CrossReferencesReported`):
+  `PM0039` once for each unknown label with the line of its first use, `PM0040` at the second target naming the first,
+  `PM0041` once for a heading and for a figure without a number, all warnings, and the references written as said.
+- `BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks` (`PrintMark-BlockLayouter-CrossReferences`): the
+  registration seam for equations: a label that is registered by the public call resolves like any other, links to the
+  destination given, is refused with `PM0040` the second time, and an empty name throws.
+- `BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText`,
+  `BlockLayouter_Reset_ForgetsLabelsAndPendingReferences`, and
+  `BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText` (`PrintMark-BlockLayouter-CrossReferencesInTitles`): the
+  navigation marks of a heading and a caption hold "About Table 1" and "Like Table 1"; a reset forgets the labels, the
+  page references, and the pending references; a reference inside a link is text with no link of its own.
+
+#### TeX Math
+
+These scenarios are in `Layout/BlockLayouterMathTests.cs`. The expectations are computed with a `MathRenderer` of the
+same font library, which is a documented dependency used for real, so that the positions are exact.
+
+- `BlockLayouter_Layout_InlineMath_StandsOnTheBaselineOfTheText`, `BlockLayouter_Layout_LinesWithoutMath_AreUnchanged`,
+  `BlockLayouter_Layout_TallInlineMath_GrowsTheRowUpAndDownWithoutOverlap`,
+  `BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines`,
+  `BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine`,
+  `BlockLayouter_Layout_MathInListQuoteAndEmphasis_IsDrawn`, and `BlockLayouter_Layout_Math_IsDeterministic`
+  (`PrintMark-BlockLayouter-InlineMathDeterministic`): an inline equation is a vector drawing (no image) that comes
+  between the text before and after it, with its baseline at the baseline of the text, the size that the renderer gives,
+  and no diagnostic, in a row as high as a line; a paragraph of many lines with one small equation, and one without,
+  have rows of the height of a line; a fraction of fractions makes the row as high as a line plus the growth above the
+  baseline (the text moved down by it) plus the growth below, with the equation inside the row and every other row at a
+  line; a tall equation in a paragraph of several lines lies inside its own row; an equation of sixty terms is no wider
+  than the content width; equations in a list item, a quotation, emphasis, and strong text are all drawn; and the same
+  text laid out twice gives rows of the same heights and the same picture positions.
+- `BlockLayouter_Layout_DisplayMath_IsCenteredOnItsOwnRow`,
+  `BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight`, and
+  `BlockLayouter_Layout_WideNumberedMath_MakesRoomForTheNumber` (`PrintMark-BlockLayouter-DisplayMath`): a display
+  equation between two paragraphs is one row of its own with no text, centered on the content width, at least a line
+  high, with the size that the renderer gives, as a formula element of a paragraph element with the TeX as its
+  alternative text, with no label registered and nothing reported; a labeled narrow equation is still centered; and an
+  equation of forty terms with a label ends before the number starts.
+- `BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight`,
+  `BlockLayouter_Layout_NumberedMath_CountsAndRegistersTheLabels`,
+  `BlockLayouter_Layout_DuplicateEquationLabel_IsReported`,
+  `BlockLayouter_Layout_ReferenceToLaterEquation_ResolvesInTheSecondRun`, and
+  `BlockLayouter_Paginate_ForwardReferenceToEquation_IsALinkedNumber` (`PrintMark-BlockLayouter-EquationNumbers`): the
+  number `(1)` is the text of the row, ends at the right edge of the content, stands on the baseline of the equation in
+  the size of the body text, and is in the same paragraph element as the formula; of three equations the two with a
+  label are `(1)` and `(2)` and the one without has none and no anchor, each label is an equation of the registry with
+  its number, the destination `pm:equation-n` that is the anchor of its row, and the TeX as its title; two equations
+  with one label are both numbered and are one `PM0040`; a reference before its equation is `Equation ??` and asks for
+  another run in the first run, is `Equation 1` in the second, and a reference to a label that does not exist is one
+  `PM0039`; and in a paginated document both references (the bare and the bracket form) read "Equation 1" with a link to
+  `pm:equation-1`, and nothing is reported.
+- `BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported` and
+  `BlockLayouter_Layout_MathProblemInAnyPlace_IsItsSourceAndPM0045` (`PrintMark-BlockLayouter-MathProblems`): an
+  unsupported command, a syntax error, and a character that no font has, inline and display, are written as their
+  source, each is one `PM0045` of the source that names the reason, the source name is the one of the document, and a
+  labeled display equation that is not drawn is written with its number after the source and is still registered under
+  that number; the same unsupported command in a heading, a pipe table cell, a caption, a definition term, a definition,
+  and link text is written as its source with the dollar signs, no picture is made, and each is one `PM0045` warning
+  that names the command, with the source name of the document.
+
+The places other than a paragraph are in `Layout/BlockLayouterMathContextTests.cs`, with a `MathRenderer` of the same
+font library for the expected sizes. A heading, a cell, a caption, a term, and the entries of the contents are laid out
+with the real fonts, themes, and paginator, and nothing is mocked.
+
+- `BlockLayouter_Layout_HeadingMath_IsDrawnAtHeadingSizeOnTheBaseline`,
+  `BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow`,
+  `BlockLayouter_Layout_NumberedHeadingWithTallMath_KeepsTheNumberOnTheBaseline`, and
+  `BlockLayouter_Layout_MathInHeadingCellTermAndLink_IsDrawn` (`PrintMark-BlockLayouter-MathInHeadings`): the equation
+  of a heading is a picture of the size that the renderer gives at the heading size (bigger than the same equation at
+  the body size), a formula element inside the heading element with the TeX as its alternative text, on the baseline of
+  the heading text, and nothing is reported and no dollar sign is written; a heading with a long text and a fraction of
+  fractions wraps, keeps with the next block on every row, and has one row that is as high as the line plus the growth
+  while its other rows are as high as a line, and the picture is inside its row; a numbered heading whose number stands
+  in a column of its own has the number and the text on one baseline although the equation moved the text down.
+- `BlockLayouter_Layout_PipeTableMath_IsDrawnInHeaderAndBodyCells`,
+  `BlockLayouter_Layout_TallMathInATableCell_GrowsTheRowWithoutOverlap`,
+  `BlockLayouter_Layout_MathInATableCell_CountsForTheColumnWidth`,
+  `BlockLayouter_Layout_GridAndMultilineTableMath_IsDrawnInTheCells`, and
+  `BlockLayouter_Layout_MathInAMiddleAlignedTable_StaysInsideItsSlices` (`PrintMark-BlockLayouter-MathInTablesRows`):
+  the equations of the cells of a header and of the body are formulas inside `TH` and `TD` at the size of the table text
+  and on one baseline with the text of their row; a fraction of fractions in one cell makes its row as high as the line
+  plus the growth, with the text of the other cell on the same baseline, the picture inside the row, and every other row
+  as high as before; an equation of twelve terms in a column of its own is not scaled while the table has room, and one
+  that is wider than the table is scaled to it without `PM0027`; grid and multi-line tables draw their equations in
+  `TD`; and a middle aligned row keeps every picture and every line inside its own slice.
+- `BlockLayouter_Layout_TableCaptionMath_IsDrawnAndItsLabelTitleIsPlain`,
+  `BlockLayouter_Layout_DefinitionListMath_IsDrawnInTermAndDefinition`, and
+  `BlockLayouter_Layout_LinkMath_IsInsideTheLinkElement` (`PrintMark-BlockLayouter-MathInCaptionsAndTerms`): the
+  equation of a caption is a formula inside the caption element at the size of the caption, with the label `Table 1:`
+  kept; the term has its formula inside the label element at the size of the term style and the definition inside its
+  paragraph; the equation in link text (also in a heading) is a child of the link element, its picture has the link, and
+  the text before and after it has the same link while the text outside the link has none.
+- `BlockLayouter_Paginate_TocEntryMath_IsDrawnAndTheOutlineIsPlain` and
+  `BlockLayouter_Paginate_ListOfTablesMath_IsDrawnAndAProblemIsReportedOnce`
+  (`PrintMark-BlockLayouter-MathInContentsReported`): the entry of a heading with an equation in the contents has the
+  picture inside the link of the `TOCI` entry (the heading without math has none), no run of the lines of the entries
+  holds a dollar sign, the outline has the plain titles with the TeX as typed, the entry of a list of tables draws the
+  equation of the caption, and a caption with an equation that has a problem shows its source in the list and is one
+  `PM0045`, where the caption is.
+- `BlockLayouter_Layout_HeadingMathPlainTexts_AreTheTexSourceWithoutADiagnostic`
+  (`PrintMark-BlockLayouter-MathPlainText`, with the caption and contents tests above): the mark of the heading, the
+  text of its destination, and the title of its label are `Head $x^2$ end` with the dollar signs, a heading without math
+  has no content for the contents, and nothing is reported; the title of the label of a table is its caption as typed.
+- `BlockLayouter_Layout_DisplayMathInAHeadingOrCell_IsSetAsInlineMath` (`PrintMark-BlockLayouter-MathDisplayInline`): a
+  `$$...$$` equation in a heading and in a cell has the size and the height of the same equation in inline style (not
+  those of display style, which are different), and nothing is reported.
+- `BlockLayouter_Layout_ListQuoteAdmonitionAndSpans_DrawTheirMath` and
+  `BlockLayouter_Layout_MathAfterAFootnoteReference_IsStillDrawn` (`PrintMark-BlockLayouter-InlineMath`): ordered,
+  unordered, task, and nested list items, a quotation, an admonition, emphasis, strong, and struck text have a formula
+  in a paragraph element each, and an equation after a footnote reference in the same paragraph is drawn although the
+  note was laid out in the middle of the paragraph.

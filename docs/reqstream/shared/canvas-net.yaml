@@ -2,7 +2,8 @@
 # CanvasNet Shared Package Requirements
 #
 # Requirements for the DemaConsulting.CanvasNet.Viewer package, with which PrintMark draws pictures and diagrams into
-# pixels (the fallback and the raster pictures) and writes diagrams as SVG text (for the vector drawing). CanvasNet is
+# pixels (the fallback and the raster pictures) and writes diagrams as SVG text in memory (for the vector drawing),
+# reading every file that a picture names through the resolver of the caller. CanvasNet is
 # produced by another repository of the same program, so these requirements name only the
 # advertised features that PrintMark relies on, never the internal design of the package. Each one is a child of the
 # PrintMarkLibrary requirement that uses the feature, and is verified by tests of this repository that exercise the
@@ -137,55 +138,191 @@ sections:
 
           - id: PrintMark-Shared-CanvasNet-SvgOutput
             title: >-
-              CanvasNet shall write a Mermaid, a PlantUML, or a Vega-Lite diagram, and an SVG picture, as SVG text in
-              which the shapes are paths and the text is text elements, with no raster picture embedded, at the same
-              natural size in pixels that it draws the picture at, and with the same text for the same source.
+              CanvasNet shall write a Mermaid, a PlantUML, or a Vega-Lite diagram, and an SVG picture, that it is given
+              as a stream with a location, as SVG text in memory, in which the shapes are paths and the text is text
+              elements, with no raster picture embedded, at the same natural size in pixels that it draws the picture
+              at, and with the same text for the same source.
             justification: |
               PrintMark draws diagrams as vector graphics from the SVG that CanvasNet writes, because CanvasNet alone
               knows how to lay out the diagram kinds; the paths and the text elements are what a vector drawing is made
               from, the natural size keeps the layout of the document the same as with pixels, and the same text for
-              the same source keeps the output reproducible. The package offers this only as an operation that reads a
-              file and writes a file, which PrintMark uses in a private temporary folder.
+              the same source keeps the output reproducible. The package gives the SVG text in memory, so no file or
+              folder of the tool is needed to draw a diagram.
             tags: [shared]
             tests:
-              - CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg
-              - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
+              - CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize
+              - PictureRenderer_Vector_Diagram_SvgWithTextAndPathsAndTheNaturalSize
               - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
               - PdfRenderer_Render_FigureVector_MermaidFlowchart_PathsAndTextNoImage
               - PdfRenderer_Render_FigureVector_PlantUmlSequence_PathsAndTextNoImage
               - PdfRenderer_Render_FigureVector_VegaLiteBar_PathsAndTextNoImage
 
+          - id: PrintMark-Shared-CanvasNet-RenderPicture
+            title: >-
+              CanvasNet shall draw a picture of any of the kinds that PrintMark uses (SVG, Mermaid, PlantUML, Vega-Lite,
+              and the raster formats) that it is given as bytes with a logical location, as SVG text for a vector source
+              or as pixels for a raster source, with the natural size of the picture in either case.
+            tags: [shared]
+            justification: |
+              A drawing from the bytes and the place of a picture lets PrintMark draw every picture from memory,
+              whichever way the file was provided, and decide on the kind of the answer instead of on the kind of the
+              file.
+            tests:
+              - CanvasNet_RenderPicture_VectorAndRasterSources_SvgTextOrPixelsWithTheNaturalSize
+              - CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize
+              - ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile
+
+          - id: PrintMark-Shared-CanvasNet-Formats
+            title: >-
+              CanvasNet shall draw, from a stream with a location, a page of a PDF file, a slide of a PowerPoint
+              presentation, a page of a Visio drawing (vsdx and vsdm files), and an OpenSCAD model as pixels of the
+              natural size of the page, slide, or view.
+            tags: [shared]
+            justification: |
+              PrintMark accepts every kind of file that CanvasNet draws, so the kinds, their sizes, and whether each is
+              vector or pixels are CanvasNet functionality that PrintMark does not reimplement.
+            tests:
+              - CanvasNet_RenderPicture_PagedAndModelFormats_DrawPdfPptxVisioAndOpenScadAsPixels
+              - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess
+
+          - id: PrintMark-Shared-CanvasNet-FormatsMathMl
+            title: >-
+              CanvasNet shall draw a MathML equation as SVG text.
+            tags: [shared]
+            justification: |
+              An equation is a vector drawing; PrintMark draws it as such.
+            tests:
+              - ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason
+
+          - id: PrintMark-Shared-CanvasNet-FormatsExtensions
+            title: >-
+              CanvasNet shall report the file extensions that it draws.
+            tags: [shared]
+            justification: |
+              PrintMark decides by the extensions that CanvasNet reports and keeps no list of kinds of its own.
+            tests:
+              - CanvasNet_Extensions_NameEveryKindThatPrintMarkAccepts
+
+          - id: PrintMark-Shared-CanvasNet-Fragments
+            title: >-
+              CanvasNet shall choose the page, slide, or view of a picture by the fragment of its link or by Pandoc
+              attributes (the fragment wins over an attribute of the same name).
+            tags: [shared]
+            justification: |
+              The pages of a data sheet and the views of a model are chosen in the address of the picture, so PrintMark
+              passes the fragment on; the grammar and the rules are CanvasNet functionality that PrintMark does not
+              reimplement.
+            tests:
+              - CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed
+              - ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage
+
+          - id: PrintMark-Shared-CanvasNet-FragmentsRefused
+            title: >-
+              CanvasNet shall refuse a page that does not exist with the error code `page-out-of-range`, and a value
+              that cannot be used with `image-fragment-invalid`.
+            tags: [shared]
+            justification: |
+              PrintMark maps the codes to its own diagnostics; a page that is not there must be refused, not replaced by
+              another page.
+            tests:
+              - CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed
+              - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
+
+          - id: PrintMark-Shared-CanvasNet-FragmentsUnused
+            title: >-
+              CanvasNet shall list a parameter that the kind of picture does not use as a warning note with a code that
+              starts with `image-fragment-`, while drawing the picture.
+            tags: [shared]
+            justification: |
+              PrintMark maps the note to its own diagnostic; the picture is still worth drawing.
+            tests:
+              - CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed
+              - ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn
+
+          - id: PrintMark-Shared-CanvasNet-PictureOptions
+            title: >-
+              CanvasNet shall apply the options of a picture that are given as attributes or as the parameters of its
+              fragment (the parameter of a chart, the theme of a diagram, the scale, the size, and the background) to
+              the SVG text it writes for a chart, a diagram, an equation, and an SVG file, including the natural size
+              that the scale and the size give, and shall leave the background of an SVG file to the caller.
+            tags: [shared]
+            justification: |
+              The options of a picture are written in the attributes of the Pandoc filter of CanvasNet, which existing
+              documents use; PrintMark passes them on and completes only what CanvasNet leaves to the caller (the size
+              and the background of an SVG file), so the rules are CanvasNet functionality that PrintMark does not
+              reimplement.
+            tests:
+              - CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts
+              - ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess
+
+          - id: PrintMark-Shared-CanvasNet-PictureOptionsRefused
+            title: >-
+              CanvasNet shall refuse a size together with a scale with the error code `usage-error`, and a value that
+              cannot be used with `usage-error` or `image-fragment-invalid`.
+            tags: [shared]
+            justification: |
+              PrintMark maps the codes to its own diagnostics; an option that cannot be honored must be refused with a
+              code, not replaced by a guess.
+            tests:
+              - CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts
+              - ImageLibrary_TryGetPicture_UnusableValues_ArePM0025
+
+          - id: PrintMark-Shared-CanvasNet-PictureOptionsUnused
+            title: >-
+              CanvasNet shall list a parameter that the kind of picture does not use as a warning note, while drawing
+              the picture.
+            tags: [shared]
+            justification: |
+              PrintMark reports the note as a diagnostic of the picture, so that an option that does nothing is found by
+              the author.
+            tests:
+              - CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts
+
           - id: PrintMark-Shared-CanvasNet-SvgOutputFileAccess
             title: >-
-              CanvasNet shall read, while it writes SVG text, only the files that the caller allows (those inside the
-              folders of the file access policy), so that a diagram whose data file or included file lies outside them,
-              whether named by an absolute path, a `file:` reference, or a path through `..`, is refused with the error
-              code `file-access-denied` and shows nothing of the file, while the same reference to a file inside them is
-              read.
+              CanvasNet shall read, while it writes SVG text for a picture that it is given with a resolver, only the
+              files that the resolver allows, relative to the location of the picture, so that a diagram whose data file
+              or included file the resolver refuses is refused with the error code `file-access-denied` and shows
+              nothing of the file, while the same reference to a file that the resolver allows is read.
             justification: |
-              The text of a diagram comes from the author and may name any file; PrintMark confines CanvasNet to its
-              private temporary folder, and the confinement is what keeps an untrusted document from making the
-              compilation read a file of the machine. The reading of a file inside the folder shows that the refusal is
-              the policy and not a failure of the feature.
+              The text of a diagram comes from the author and may name any file; PrintMark gives CanvasNet only the
+              resolver of the caller, and the resolver is what keeps an untrusted document from making the compilation
+              read a file of the machine. The reading of a file that the resolver allows shows that the refusal is the
+              policy and not a failure of the feature.
             tags: [shared]
             tests:
-              - CanvasNet_ImageRenderer_SvgOutput_FileAccessPolicy_ReadsInsideAndDeniesOutsideFiles
-              - CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg
+              - CanvasNet_RenderPicture_FileAccessThroughTheResolver_ReadsInsideAndDeniesOutsideFiles
+              - CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize
 
           - id: PrintMark-Shared-CanvasNet-RenderFileAccess
             title: >-
               CanvasNet shall load, when it draws a picture that it is given as a stream, no file that the picture names
-              (the image of an SVG, the data file of a chart, the file that a diagram includes) when the file access
-              policy of the render denies it, also when the render is given a folder to look in, and shall load none
-              when it is given no folder.
+              (the image of an SVG, the data file of a chart, the file that a diagram includes) other than the files
+              that the resolver it is given allows, and shall load none when it is given no resolver, with no folder
+              and no file access policy of its own.
             justification: |
-              PrintMark gives CanvasNet the bytes of a picture and never a folder, and states a policy that denies every
-              file, so that what a picture names is never read by the renderer, whatever default a version of the
-              package has. The same render under the default policy that allows every file shows that the denial is
-              the policy.
+              PrintMark gives CanvasNet the bytes of a picture and the resolver of the caller, never a folder and never
+              a policy that could widen it, so that what a picture names is read only where the caller allows, whatever
+              default a version of the package has.
             tags: [shared]
             tests:
-              - CanvasNet_Render_DenyAllFileAccessPolicy_LoadsNoFileThatThePictureNames
+              - CanvasNet_RenderPicture_NoFolderNoPolicy_LoadsOnlyWhatTheResolverAllows
+
+          - id: PrintMark-Shared-CanvasNet-ResourceLinks
+            title: >-
+              CanvasNet shall read the files that an SVG picture links to (an image, a nested SVG) through the resolver
+              it is given, relative to the location of the picture, draw the picture with the files that it read, and
+              list for each link that the resolver refused or that is missing a note with a code and a message that
+              names the file, while drawing the rest.
+            justification: |
+              An SVG picture next to its images must be drawn complete wherever the folder is and whichever way the
+              files are provided, and an SVG that links to a file that the caller does not allow must still be drawn,
+              without it, with a note that tells the author what is missing.
+            tags: [shared]
+            tests:
+              - CanvasNet_RenderPicture_SvgLinks_ReadThroughTheResolverRelativeToThePicture
+              - ImageLibrary_DiagramFiles_SvgInMemory_LinksAreReadRelativeToTheSvg
+              - ImageLibrary_DiagramFiles_SvgLinkRefused_IsALinkProblemAndThePictureIsDrawn
 
           - id: PrintMark-Shared-CanvasNet-SvgOutputErrors
             title: >-
@@ -198,6 +335,22 @@ sections:
               whichever way the diagram is drawn.
             tags: [shared]
             tests:
-              - CanvasNet_ImageRenderer_SvgOutput_SyntaxError_CarriesLocation
-              - CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder
-              - ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt
+              - CanvasNet_RenderPicture_SyntaxError_CarriesLocation
+              - PictureRenderer_ProblemOf_MistakeInTheDiagram_ProblemWithLocation
+              - ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt
+
+          - id: PrintMark-Shared-CanvasNet-TexMath
+            title: >-
+              CanvasNet shall draw TeX math, given as inline or as display math, as vector graphics (paths and text of
+              its math font) at the font size, scale, and color it is given, and give the width, the height, and the
+              baseline, ascent, and descent of the drawing, the same drawing for the same input, and shall report TeX
+              that is unsupported, malformed, or beyond the limits it is given with a diagnostic or an error that names
+              the command or the place, instead of dropping it, drawing it wrongly, or failing silently.
+            tags: [shared]
+            justification: |
+              PrintMark does not lay out mathematics: it needs the drawing, the baseline that an equation stands on in a
+              line of text, and the reasons when an equation cannot be drawn, so that it can show the TeX source and
+              report it. The rules of TeX, the math font, and the layout are CanvasNet functionality that PrintMark does
+              not reimplement, and the limits keep a hostile equation from using the time or the memory of the build.
+            tests:
+              - CanvasNet_ParseTex_RenderSvg_DrawsMathWithBaselineAndReportsProblems

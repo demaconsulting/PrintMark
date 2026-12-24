@@ -35,7 +35,11 @@ CanvasNet are the runtime dependencies][architecture]
 PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
-  character styles for spans of text (`[text]` followed by a class in braces)
+  character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists,
+  superscript and subscript, and the Pandoc constructs that older
+  documents use: lists with letters and roman numerals, `{-}` and `{.unnumbered}` headings, page breaks, line blocks,
+  simple, headerless, and multiline tables, and pictures inside a sentence; a `<br>` or a line ending in a metadata
+  value breaks the line
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
@@ -44,25 +48,54 @@ PrintMark provides:
   column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
-  side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
-  SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
-  one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
-- 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
-- 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
+  side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
+  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be
+  vector, such as one with a pattern, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error);
+  every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
+  Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link
+  to them; the options `theme`, `scale`, `size`, `background`, and `param-NAME` (`{scale=0.5}`, `flow.mmd#theme=dark`)
+  change how a picture is drawn, and an option that does nothing is reported (`PM0044`, an error with `--strict`); a
+  picture is judged by the size it is placed at, so an SVG that is tens of thousands of units wide is drawn, never
+  dropped, and every figure that has a problem is reported at its own line
+- 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
+  captions
+- 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
+  file, as in Pandoc), clickable contents, and a PDF outline; lettered
+  appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on
-  installed fonts; the sample documents are validated against PDF/UA-1 with veraPDF in CI
+  installed fonts unless you ask for them: `--system-fonts` lets an installed font that may be embedded draw a
+  character that no bundled font has (CJK, Hangul, Thai), as the last resort, with a note for each font used; the
+  sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
   documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
   signers that do not fit a box on a cover continue on the next page, so every signer always appears
-- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
+- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use; paths can
+  start at the defaults file (`--pandoc-base`), and an `x-printmark` key can carry a cover, signatories, revisions, and
+  a theme
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
-- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML and footnotes fall back to readable text
+- ⚠️ **Diagnostics, Not Failures**: Stable `PM` codes for every problem; HTML falls back to readable text
+- 📝 **Footnotes**: Pandoc `[^label]` and `^[inline]` notes stand at the bottom of the page that holds the reference,
+  with a rule, links in both directions, and continuation on the next page
+- 🔢 **Numbered Cross-References**: pandoc-crossref syntax (`@fig:boot`, `@tbl:timing`, `@sec:design`,
+  `[@fig:a; @fig:b]`, `[@fig:boot, page]`) prints linked text such as "Figure 3" or "Appendix A" with the numbers of the
+  captions and headings, resolves references to later targets, and reports a label that does not exist (`PM0039`, an
+  error with `--strict`)
+- ➗ **TeX Math**: `$x^2$` inline and `$$...$$` display equations (Pandoc rules, so `costs $5 and $6` stays text) are
+  drawn as vector graphics with real text, wherever text is laid out (paragraphs, headings, table cells, captions,
+  lists, footnotes, definition lists, links, and the table of contents), at the size of the text around them, and
+  tagged as formulas with their TeX as alternative text; a display equation
+  with `{#eq:name}` is numbered "(1)" and `@eq:name` prints "Equation 1"; an equation that cannot be drawn is shown as
+  its TeX and reported (`PM0045`, an error with `--strict`), the bookmarks and the title keep the TeX as plain text,
+  and `canvasnet-math: false` leaves the dollar signs as text
+- ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
+  boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)
@@ -139,29 +172,46 @@ attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent 
 byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
 files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
 Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
-reported.
+reported. Its paths are relative to the working folder as in Pandoc, or to the defaults file with `--pandoc-base
+defaults-file`, and its `x-printmark` key can hold the project settings of a full document.
 
-The tool prints diagnostics for Markdown it cannot render, such as HTML and footnotes, and exits `0` unless there is
+The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or
-`block`) and the folders that files may be in with `--allow-root`, for example when you compile a tree that you do not
-fully trust:
+`block`) and the folders that the content of a document may be in with `--allow-root`, for example when you compile a
+tree that you do not fully trust:
 
 ```bash
-# Read and write only below the working folder, and follow only links that stay inside it
+# Read the content only below the working folder, and follow only links that stay inside it
 printmark guide.md -o guide.pdf --file-access within
 
 # Allow two folders, and refuse every link
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-Diagrams are written as vector graphics through a private temporary folder of the tool, which is open under every file
-access mode (`follow`, `within`, `block`, and `--allow-root` alike).
+These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data).
+The files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with
+the fonts and images beside them, the project file of `--project`, and the `--output`, `--log`, and `--results` files.
+A theme reads only the folder of its own file. This is the one deliberate relaxation of the policy:
+
+```bash
+# The project, the theme, and the output may be outside the one folder that the content may use
+printmark --project docs/printmark.yaml --allow-root docs --theme themes/brand.theme.yaml -o build/guide.pdf
+```
+
+Diagrams are written as vector graphics in memory (no temporary folder), under every file access mode (`follow`,
+`within`, `block`, and `--allow-root` alike). The files that a picture names (the data file of a chart, an include, a
+link of an SVG) are read through the same scope, so a confined mode refuses one outside the allowed roots.
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create (apart from the private temporary folder of a vector diagram, which it always has access to), so you choose the
-base folder, the link mode, and the roots for every file it touches:
+create, or, for the content of a document, through a resolver that you provide: the resolver of
+`CompileOptions.Resources` (a `Scope`, a `MemoryResources` that holds files in memory, or a resolver of your own) reads
+the pictures, the files that they name, and the fonts and images of themes, and the optional scope of the overload that
+writes a file is used only to write the PDF destination. So you choose the base folder, the link mode, and the roots of
+every file it touches, or you serve the content yourself. A theme and a project
+file that the invoker chose can be read through a second, host scope (`ThemeSource.FromHostFile`,
+`PrintMarkProject.Load(host, content, ...)`), with a theme's assets limited to its own folder:
 
 ```csharp
 using DemaConsulting.FileScope;
@@ -177,6 +227,9 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
 }
 ```
+
+To compile with no file at all, give the Markdown as `MarkdownSource` text and the pictures as a `MemoryResources` (or
+any resolver) in `CompileOptions.Resources`; the PDF file comes back as bytes or a stream.
 
 To compile a project (the library takes the files, the metadata, and the themes from the project file), load it first
 and check it for errors:

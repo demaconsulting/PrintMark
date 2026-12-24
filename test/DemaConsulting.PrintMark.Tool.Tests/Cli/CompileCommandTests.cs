@@ -272,6 +272,81 @@ public class CompileCommandTests
     }
 
     /// <summary>
+    ///     Test that --system-fonts reaches the compile options as <see cref="CompileOptions.UseSystemFonts"/>, and that
+    ///     the option is off without it.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions()
+    {
+        // Arrange: a compile function that records the options it is given
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", Guide);
+        var seen = new List<bool>();
+        byte[] Record(IReadOnlyList<MarkdownSource> sources, CompileOptions options, out CompileResult result)
+        {
+            seen.Add(options.UseSystemFonts);
+            result = new CompileResult([], 1);
+            return [1, 2, 3];
+        }
+
+        // Act: compile without and with the option
+        var without = RunWith(Record, input, "-o", folder.PathOf("without.pdf"));
+        var with = RunWith(Record, input, "-o", folder.PathOf("with.pdf"), "--system-fonts");
+
+        // Assert
+        Assert.Equal(0, without.ExitCode);
+        Assert.Equal(0, with.ExitCode);
+        Assert.Equal([false, true], seen);
+    }
+
+    /// <summary>
+    ///     Test that --system-fonts reaches the compiler for plain files, for a project, and for plain files that go through
+    ///     a project (<c>--strict</c>), whichever fonts the machine has: without it a CJK character is a PM0035 warning
+    ///     that suggests the option; with it the character is drawn with an installed font (PM0046 information) or, when
+    ///     the machine has no such font, stays PM0035 without the suggestion. Text that the bundled fonts cover gives the
+    ///     same file with and without the option.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects()
+    {
+        // Arrange: a CJK character in a plain file and in a project, and a text that the bundled fonts cover
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var cjk = folder.WriteText("cjk.md", "Text \u4E2D end.\n");
+        var bundled = folder.WriteText("bundled.md", "Passed \u2713 and \u2192 text.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [cjk.md]\n");
+
+        // Act
+        var offFiles = Run(cjk, "-o", folder.PathOf("off-files.pdf"));
+        var onFiles = Run(cjk, "-o", folder.PathOf("on-files.pdf"), "--system-fonts");
+        var offProject = Run(project, "-o", folder.PathOf("off-project.pdf"));
+        var onProject = Run(project, "-o", folder.PathOf("on-project.pdf"), "--system-fonts");
+        var onThemed = Run(cjk, "-o", folder.PathOf("on-themed.pdf"), "--system-fonts", "--meta", "title=T");
+        var bundledOff = Run(bundled, "-o", folder.PathOf("bundled-off.pdf"));
+        var bundledOn = Run(bundled, "-o", folder.PathOf("bundled-on.pdf"), "--system-fonts");
+
+        // Assert: the option is suggested without the option, and never with it; with it, the character is drawn
+        // (note) or still missing (warning), depending on the machine
+        foreach (var off in new[] { offFiles, offProject })
+        {
+            Assert.Equal(0, off.ExitCode);
+            Assert.Contains("--system-fonts", off.Error, StringComparison.Ordinal);
+            Assert.Contains("PM0035", off.Error, StringComparison.Ordinal);
+        }
+
+        foreach (var on in new[] { onFiles, onProject, onThemed })
+        {
+            var text = on.Output + on.Error;
+            Assert.DoesNotContain("--system-fonts", text, StringComparison.Ordinal);
+            Assert.True(text.Contains("PM0046", StringComparison.Ordinal) || text.Contains("PM0035", StringComparison.Ordinal), text);
+        }
+
+        Assert.Equal(0, bundledOff.ExitCode);
+        Assert.Equal(0, bundledOn.ExitCode);
+        Assert.DoesNotContain("PM0046", bundledOn.Output + bundledOn.Error, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(folder.PathOf("bundled-off.pdf")), File.ReadAllBytes(folder.PathOf("bundled-on.pdf")));
+    }
+
+    /// <summary>
     ///     Test that the A4 page size option gives A4 pages, and that the default is Letter.
     /// </summary>
     [Fact]
@@ -1046,24 +1121,27 @@ public class CompileCommandTests
     }
 
     /// <summary>
-    ///     Test that --allow-root alone implies the within mode, which refuses an output outside every root before any
-    ///     file is written.
+    ///     Test that --allow-root alone implies the within mode for the content, but not for the output: the output file is
+    ///     a host output and is written outside every root, while an input outside the root is refused.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused()
+    public void CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten()
     {
-        // Arrange: a Markdown file inside the root, and an output outside it
+        // Arrange: a Markdown file inside the root, an output outside it, and a Markdown file outside the root
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("inside/guide.md", Guide);
+        var outsideInput = folder.WriteText("elsewhere/guide.md", Guide);
         var output = folder.PathOf("outside/out.pdf");
 
         // Act: compile with only the inside folder allowed
-        var exception = Record.Exception(() => Run(input, "-o", output, "--allow-root", folder.PathOf("inside")));
+        var written = Run(input, "-o", output, "--allow-root", folder.PathOf("inside"));
+        var refused = Run(outsideInput, "-o", folder.PathOf("inside/refused.pdf"), "--allow-root", folder.PathOf("inside"));
 
-        // Assert: the scope refuses the output (an access refusal that the program reports as an error), and no file
-        // or folder was created
-        Assert.IsAssignableFrom<UnauthorizedAccessException>(exception);
-        Assert.False(File.Exists(output));
-        Assert.False(Directory.Exists(folder.PathOf("outside")));
+        // Assert: the output outside the roots was written, and the input outside the roots was refused
+        Assert.Equal(0, written.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+        Assert.Equal(1, refused.ExitCode);
+        Assert.Contains("outside the allowed roots", refused.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(folder.PathOf("inside/refused.pdf")));
     }
 }

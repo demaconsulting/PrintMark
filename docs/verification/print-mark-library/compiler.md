@@ -6,12 +6,21 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
 `PrintMarkCompilerProjectTests.cs`, `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
-files of unique content in a folder outside the folder of the scope), and `PrintMarkCompilerVectorScopeTests.cs`
-(whether a diagram is a vector drawing or pixels for each kind of scope, by every way that compiles) that use the public
-API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`,
-`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files
-back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and
-the embedded files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
+files of unique content in a folder outside the folder of the scope), `PrintMarkCompilerVectorScopeTests.cs` (whether a
+diagram is a vector drawing or pixels for each kind of scope, by every way that compiles), and
+`PrintMarkCompilerResourcesTests.cs` (the content resolver of the options, through every way of giving the compiler its
+files: none, a trusted scope, a scope that confines file access with each link mode, files held in memory, memory over a
+scope, and memory alone through the overload that returns bytes; the resolver doubles of `Layout/ResolverDoubles.cs` and
+a recording resolver prove which files were asked for), `PrintMarkCompilerFormatTests.cs` (every kind of picture that
+CanvasNet draws), and `PrintMarkCompilerPictureOptionsTests.cs` (the options of a picture, through every way of giving
+the compiler its files, in PDF/A, and in a strict project), `PrintMarkCompilerMathTests.cs` (TeX math: the
+structure, the text, and the replacement text of the equations, PDF/A and accessibility, the report of an equation that
+cannot be drawn, strict mode, and the switch that turns math off), and `PrintMarkCompilerMathContextTests.cs` (TeX math
+in every place that lays text out, and the plain places) that use the public API (`PrintMarkCompiler`,
+`CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`,
+`ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files back with PdfKit
+(page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and the embedded
+files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
 (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that the build copies next to the
 tests, and the project file of the library, which the test project copies as a `Content` link, as the source of the
 library description. The stages behind the compiler (parser, theme, layout, renderer) are documented dependencies and
@@ -118,6 +127,39 @@ others, or a diagnostic out of the order of the stages is a failure.
   outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is
   an `ArgumentException` (a `PathException` of the file scope, as for a Markdown file), and null and empty
   arguments are rejected.
+- `PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied`
+  (`PrintMark-Compiler-ThemeSourceHost` and `-ThemeSourceHostProblems`): the name is the path, the text the file, the
+  base folder the folder of the file, and the source has no resolver of its own; a file that is missing and a file that
+  a narrow host scope refuses make a source without an exception, and each compiles to a document with a PM0012 error
+  that names the theme; a null scope, a null path, and a blank path are rejected.
+- `PrintMarkCompiler_Compile_HostThemeSource_FontAndImageBesideTheTheme_AreReadWhileTheContentScopeIsConfined`
+  (`PrintMark-Compiler-ThemeSourceHostAssets`): with a content scope confined to `docs` and a theme with a font and a
+  logo in `themes`, the host theme draws the text in the font and draws the logo with no diagnostic, while the same
+  theme read as a content theme (`FromFile`) has both refused by the content scope (PM0018 and PM0019).
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope`
+  (`PrintMark-Compiler-ThemeSourceHostAssetConfinement`): fonts named through `..` (one inside the content roots, one
+  beside the base folder) and an image named through `..` are refused as PM0018 and PM0019 whose message says they lie
+  outside the folder of the theme, with a confined and with a trusted content scope, and the text is not drawn in those
+  fonts.
+- `PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder`
+  (`PrintMark-Compiler-ThemeSourceHostAssets`): a host theme in one folder that extends a host theme in another folder
+  finds the font beside the base and the image beside the child, with no diagnostic.
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent`: a host theme
+  names a font and a layer image that its folder lacks, while the resources held in memory hold a font and an image
+  under the very references that the theme makes; PM0018 and PM0019 name the missing files and the folder of the theme,
+  the memory copies are never opened (the recording of the resolver shows it), the files of the theme folder that exist
+  are read, and the picture of the document is still the memory resolver's.
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed`: the same with a
+  content scope that holds a font of the same name in its own folder: the PM0018 message is the theme's (the file and
+  the folder of the theme), not a message about a file of the content.
+- `PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined`
+  (`PrintMark-Compiler-ThemeSourceHostContentConfined`): a document that names a picture of the theme folder and a
+  picture outside the content roots has both refused (PM0024) while the logo that the theme draws is the only image of
+  the file.
+- `PrintMarkCompiler_Compile_HostThemeSource_IsDeterministicAndKeepsPdfAAndAccessibilityChecks`
+  (`PrintMark-Compiler-ThemeSourceHostSameOutput`): compiled twice, and as a content theme from a trusted scope, the
+  same PDF/A-3 options give identical bytes; the compilation succeeds with no diagnostic above Info, the file has no
+  accessibility issue, and it names the PDF/A identification.
 - `PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput`: a theme that sets A4 changes the media box for the byte, the
   stream, and the file overload, with no file scope for the first two.
 - `PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions`: of two themes the later wins for a key
@@ -130,7 +172,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource`: an unknown key is `PM0013` (Warning)
   with the theme name and the line.
 - `PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope`: a font and a layer image in
-  the base folder are used through the scope of the call and through `ImageScope`, with no diagnostic; with another base
+  the base folder are used through the scope of the call and through `ImageScope` (and so through the content resolver
+  of the options, which the older option behaves like), with no diagnostic; with another base
   folder the same files are not found and are reported as `PM0018` and `PM0019`, and the text falls back to the bundled
   font.
 - `PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems`: a scope whose roots exclude the
@@ -213,12 +256,103 @@ others, or a diagnostic out of the order of the stages is a failure.
   strict project stays a warning and the result is successful, so only the image problems, the diagram or chart that
   cannot be drawn (`PM0026`), the lost vector drawing (`PM0038`), the missing glyph (`PM0035`), and the text overflow
   (`PM0022`) of the layout stage are made errors.
-- `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
-  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
-  not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and
-  the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`
-  (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a forced export failure: `ApplyStrictToLayout` keeps
-  the warning without strict and makes it an error with strict.
+- `PrintMarkCompiler_Compile_ParameterTheKindDoesNotUse_IsPM0044AndStrictMakesItAnError`,
+  `PrintMarkCompiler_Compile_UnknownAttribute_IsPM0044InMemory`,
+  `PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild`, and
+  `PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError` (in
+  `PrintMarkCompilerPictureOptionsTests.cs` and `PrintMarkCompilerFormatTests.cs`,
+  `PrintMark-Compiler-StrictModePictureOptions`): a theme on a page of a PDF file, a PNG file, a page on a diagram, a
+  chart parameter that the chart does not declare, a fragment parameter that the kind does not use (under every way of
+  giving the compiler its files), and an attribute that nothing reads (for a figure, a picture in a line of text, and a
+  fence, compiled in memory) are one `PM0044` warning that names the option, with the picture drawn and the result
+  successful; `ApplyStrictToLayout` makes the layout ones errors, and a strict project loaded from files fails on the
+  attribute of the parser and on the option of the layout, while the same project that is not strict succeeds with the
+  warning. `PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025`: a size together with a scale and a theme that does
+  not exist are the warning `PM0025` and the text of the image is written.
+- `PrintMarkCompiler_Compile_MathProblem_IsShownAsSourceAndReportedAsPM0045` (a theory of an unsupported command, a
+  syntax error, and a character that no font has), `PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild` (a
+  theory of an inline equation, a labeled display equation, a heading, a table cell, and link text, each with a
+  problem), `PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsDrawnAndNotReported`,
+  `PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict`, and
+  `PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel` (in `PrintMarkCompilerMathTests.cs` and
+  `PrintMarkCompilerMathContextTests.cs`, `PrintMark-Compiler-StrictModeMath`): an equation that cannot be drawn is one
+  `PM0045` warning of the source and the line, with the reason (`\foo`, `syntax error`, or `no glyph`) in the message,
+  the result is successful, and the text of the PDF file holds the TeX as typed and no formula element; a strict project
+  loaded from files fails with `PM0045` as an error for each of the documents while the same project that is not strict
+  succeeds with the warning, and this holds in a heading, a pipe table cell, a caption, a list item, a term, a
+  definition, link text, a footnote, and an admonition (a theory of nine places, each with one warning and one error and
+  no formula); math that can be drawn in a heading, a table cell, and the text of a link is no warning, the equations
+  are the four formula elements of the structure, no dollar sign is in the text of the body, and the file has no finding
+  of the accessibility checker; and a strict project of two files with inline, display, and numbered math, with
+  references both ways, compiles with no diagnostic at each PDF/A level, with three formula elements, the numbers read
+  as "Equation 2" and "Equation 1", and no finding of the accessibility checker.
+- `PrintMarkCompiler_Compile_HeadingMath_BookmarksAndTitleArePlainTexWithoutADiagnostic`,
+  `PrintMarkCompiler_Compile_MetadataTitleWithDollarSigns_IsKeptAsTyped`, and
+  `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible`
+  (`PrintMark-Compiler-MathPlainText`): the headings `The $x^2$ law` and `Sub $\alpha$ part` are the titles of the
+  bookmarks with the TeX as typed, the title of the file is the first heading as typed (`The $x^2$ law`), a title of the
+  metadata with dollar signs is kept as typed, nothing is reported (also in a strict project with a table of contents
+  and the lists), and the headings still draw their equations as formula elements.
+- `PrintMarkCompiler_Compile_FrontMatterMathOff_LeavesTheDollarSignsAsText`,
+  `PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText`,
+  `PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText`, and
+  `PrintMarkCompiler_Compile_Currency_IsNotMath` (`PrintMark-Compiler-MathSwitch`): a document whose front matter says
+  `canvasnet-math: false` shows TeX that would be a problem, a display equation, and its label as the text that was
+  typed, with no diagnostic and no formula, while the same text with `true` reports `PM0045` and gives another file; a
+  document with math in every place (a heading, a table, a caption, a term, a link, a list, and a footnote) shows the
+  dollar signs of each of them as text, with no formula and no diagnostic; a
+  project with the metadata `canvasnet-math: false`, and the same project with the override of the metadata, give the
+  same bytes with no diagnostic, also when strict, and the project without either fails with `PM0045` as an error;
+  prices (`$5 and $6`, `$20,000 and $30,000`), an escaped dollar sign, and a spaced `$ b $` are text with no diagnostic
+  and no formula, with math on.
+- `PrintMarkCompiler_Compile_MathInEveryPlace_IsAFormulaInTheElementOfItsPlace`,
+  `PrintMarkCompiler_Compile_MathInEveryPlace_KeepsTheReadingOrderOfTheStructure`,
+  `PrintMarkCompiler_Compile_MathInEveryPlace_IsDrawnWithOperationsInTheContentStream`,
+  `PrintMarkCompiler_Compile_MathOnAColoredBackground_DrawsNoWhiteBox`,
+  `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible` (a theory of PDF/A-3a, 3b, and
+  3u), `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsDeterministic`,
+  `PrintMarkCompiler_Compile_InMemoryMathInEveryPlace_IsPdfAAndAccessible` (a theory of the same three levels),
+  `PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation`,
+  `PrintMarkCompiler_Compile_FootnoteDefinitionAndAdmonitionMath_AreFormulasInTheirElements`, and
+  `PrintMarkCompiler_Compile_HeadingMathProblem_IsReportedOnceAlsoWithATableOfContents` (in
+  `PrintMarkCompilerMathContextTests.cs`, `PrintMark-Lib-TexMathEveryPlace`, `-TexMathTableRows`, `-TexMathLinks`,
+  `-TexMathBackground`, and `-TexMathEveryPlaceOutput` and `PrintMark-Lib-TexMathReported` and `-TexMathSwitch`): a
+  document with math in a heading, the header and a body cell of a table, a caption, an ordered, an unordered, and a
+  task list item, a quotation, an admonition, a term and a definition, emphasis and strong text, a link, and a footnote
+  compiles with no diagnostic, and its sixteen equations are formula elements with the TeX as alternative text inside
+  `H1`, `Link`, `TH`, `TD`, `Caption`, `P`, `Lbl`, and `P` of the note as listed, with no figure and no finding of the
+  accessibility checker, and its elements other than the formulas are the same, in the same order and depth, as those of
+  the document with a letter in place of each equation; a document with fractions in a heading, a cell, and a caption
+  has three more filled paths than the one with letters in their place, no image, and no text of the TeX outside the
+  replacement text; the equation in a table header adds only the clip rectangle of its box to the page, so that no white
+  box is painted over the color of the header; a project with a table of contents and lists of tables and figures, a
+  figure whose caption has an equation (its alternative text is the caption as typed), and math in every place is strict
+  clean at each PDF/A level, valid, accessible, with the formulas inside the links of the entries of the contents and
+  the lists and inside the caption of the figure and a bookmark `1 Heading $E$ title`, and gives the same bytes on a
+  second compile and other bytes than the project with letters; a link with an equation has three clickable areas that
+  cover the link text without a gap wider than a space, one of them described by the TeX, in one link element that holds
+  the formula; a footnote, a definition list, and an admonition have their formulas inside the `Note`, the `Lbl` of the
+  term, and the paragraphs of the box; and a heading with an equation that has a problem is one `PM0045`, not one more
+  for its entry in the contents, whose text shows the source.
+- `PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible` (a theory of PDF/A-3a, 3b, and 3u),
+  `PrintMarkCompiler_Compile_Math_IsDeterministic`,
+  `PrintMarkCompiler_Compile_Math_IsFormulaStructureWithTheTexAsAlternativeText`,
+  `PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText`, and
+  `PrintMarkCompiler_Compile_Math_IsDrawnAsVectorsNotImages` (same file, the system behavior of TeX math, which the
+  requirements `PrintMark-Lib-TexMath`, `-TexMathNumbered`, `-TexMathFormula`, and `-TexMathOutput`,
+  `PrintMark-StructureTagger-Formula`, and `PrintMark-PdfRenderer-FormulaText` trace to): a document with inline,
+  display, and numbered equations compiles with no diagnostic and no finding of the accessibility checker, at each PDF/A
+  level, the equations are the formula elements of the structure in reading order with the TeX as their alternative text
+  and there is no figure, the page text holds the numbers `(1)` and `(2)` and "Equation 1" and "Equation 2" with the TeX
+  as the replacement text of the drawings, a display equation is drawn with path and text operators and no image object,
+  and two compilations give the same bytes, which differ from those of the document without the dollar signs.
+- `PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails` (system test in
+  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`, `-StrictModeImagesPlain`, and
+  `-StrictModeOthersStay`): an SVG with a pattern in a project that is not strict gives one `PM0038` warning and a
+  successful result; in a strict project the same diagnostic is an error and the result is not successful.
+  `PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038` (in
+  `Layout/FigureVectorRenderingTests.cs`) shows the same for a diagram whose SVG the translator cannot draw exactly:
+  `ApplyStrictToLayout` keeps the warning without strict and makes it an error with strict.
 - `PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning`
   (`PrintMark-Compiler-StrictModeOverflow`): the text of a layer that is longer than its box is the error `PM0022` and
   the result is not successful in a strict project, and a warning that leaves the result successful otherwise.
@@ -242,34 +376,44 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile` (in
   `PrintMarkCompilerFileAccessTests.cs`): an SVG file that names a real, readable PNG or SVG file outside the folder of
   the scope (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is compiled with a scope
-  that confines file access and with a trusted scope by the overload that writes through the scope, the byte overload
+  that confines file access (within and block) by the overload that writes through the scope, the byte overload
   with an image scope, the stream overload, and a loaded project, and none of the four PDF files has a pixel of the
-  unique color of the file.
-- `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot`: the positive control: a picture
-  file and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a
-  file that is drawn), and an SVG that names a file inside the folder does not load it.
+  unique color of the file; the refusal is reported as a warning of the file access.
+- `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndSoAreTheirLinks`: the positive control: a picture file
+  and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a file
+  that is drawn), and an SVG that names a file inside the folder has it read through the resolver of the compile and
+  drawn, in a scope that confines file access and in a trusted one.
+- `PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheBase_TrustedScopeReadsIt`: a trusted scope, which follows whatever
+  it is asked for, reads the file that an SVG names outside its base folder (by absolute path, `xlink:href`, `file:`
+  reference, or `..`) by every way of compiling, because the resolver is the whole policy; the same SVG files are
+  refused by the confined scopes (the test above).
+- `PrintMarkCompiler_Compile_PlantUmlIncludeOutsideTheBase_TrustedScopeReadsIt`: a trusted scope reads the included file
+  of a PlantUML diagram outside its base folder (by absolute path or `..`) and draws the diagram with no report; the
+  confined scopes refuse the same diagram.
 - `PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay` and
   `PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow` (in
-  `PrintMarkCompilerFileAccessTests.cs`, `PrintMark-Compiler-PictureFileAccess`): by the four ways of compiling, a chart
-  (a fence and a file) with its CSV beside it is drawn with the labels of the file and no diagnostic under a trusted
-  scope and under a scope that confines file access (within and block); a chart whose data file lies outside the roots
-  is a `PM0026` warning that names the confinement under the confined scope, with none of the file in the document, and
-  is drawn with the text of the file under the trusted scope.
+  `PrintMarkCompilerFileAccessTests.cs`, `PrintMark-Compiler-PictureFileAccess`, `-PictureFileRefusal`,
+  `-PictureFileRefusalStrict`, and `-PictureWithoutFiles`): by the four ways of compiling, a chart (a fence and a file)
+  with its CSV beside it is drawn with the labels of the file and no diagnostic under a trusted scope and under a scope
+  that confines file access (within and block); a chart whose data file lies outside the roots is a `PM0026` warning
+  that names the confinement under the confined scope, with none of the file in the document, and is drawn with the text
+  of the file under the trusted scope.
 - `PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails` (in `IntegrationTests.cs`,
-  `PrintMark-Compiler-PictureFileAccess`): the tool draws the data beside a chart with `--strict` under the default and
-  under `--allow-root docs`; a chart whose data file is outside the root is drawn from the file by default, and under
+  `PrintMark-Compiler-PictureFileAccess`, `-PictureFileRefusal`, `-PictureFileRefusalStrict`, and
+  `-PictureWithoutFiles`): the tool draws the data beside a chart with `--strict` under the default and under
+  `--allow-root docs`; a chart whose data file is outside the root is drawn from the file by default, and under
   `--allow-root` is a `Warning:` with `PM0026` that names the confinement (exit code 0) and, with `--strict`, an
   `Error:` with exit code 1 and no PDF file.
 - `PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead`: a Vega-Lite chart whose data
-  file (with no scope or a confining scope), and a PlantUML diagram whose included file (with every scope), is a real,
-  readable file outside the folder (by absolute path or
+  file (with no scope or a confining scope), and a PlantUML diagram whose included file (with no scope or a confining
+  scope), is a real, readable file outside the folder (by absolute path or
   `..`), written in the Markdown, is reported once as `PM0026` and shows nothing of the file (no unique text, no pixel
   of its color).
 - `PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload` (`PrintMark-Compiler-VectorScope` and
   `PrintMark-Compiler-PictureFilesNoScope`, in `PrintMarkCompilerVectorScopeTests.cs`): a Mermaid diagram compiled by
   the byte overload and by the stream overload with no image scope has no image object in the file, its labels as text,
-  the same bytes from both overloads, and no warning, error, or `PM0038`, because the private scratch folder of the
-  export is open whatever the scope.
+  the same bytes from both overloads, and no warning, error, or `PM0038`, because the diagram is drawn in memory,
+  whatever the file access.
 - `PrintMarkCompiler_Compile_DiagramWithContainedScope_IsVectorOnEveryWay` (same file): with a scope that confines file
   access (the link modes within and block, two cases of one scenario, one root) the diagram and an SVG file of the same
   folder are drawn as paths and text with no image object and no note, by the overload that writes through the scope,
@@ -277,12 +421,63 @@ others, or a diagnostic out of the order of the stages is a failure.
   wrote.
 - `PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay` (same file): with a trusted scope the
   same four ways draw the diagram with no image object, with its labels as text, with no diagnostic, and the byte
-  overload and the stream overload give the same bytes; the folder holds only the Markdown file (the private temporary
-  folder of the export is not in the folder of the scope).
+  overload and the stream overload give the same bytes; the folder holds only the Markdown file (no temporary folder or
+  file of the library is made).
 - `PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough` (same file, with a confining and a trusted
   scope): an SVG file read through the scope is paths and text with no image object and no diagnostic by every way.
 - `PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError`: the same diagrams with their data inline
   compile with no error by each of those scopes, so that the report above is the file access.
+
+#### Content resolver (`PrintMarkCompilerResourcesTests.cs`)
+
+- `PrintMarkCompiler_Compile_Resources_EveryWayOfProvidingFiles_DrawsTheWholeDocument` for
+  `PrintMark-Compiler-Resources` (a theory over the ways: a trusted scope, a scope with the link mode within, a scope
+  with block, memory, memory over a scope, and memory alone through the byte overload, called `resources-only`; the case
+  with no resolver is the next scenario): a document with a picture, a chart with its data file, an SVG with a link, and
+  a theme with a font and an image is compiled with every file found: the picture and the file that the SVG links to are
+  in the PDF file, the chart is a vector drawing with the labels of its data file, and nothing is reported.
+- `PrintMarkCompiler_Compile_Resources_None_ReportsEveryFileThatTheDocumentNames` (`PrintMark-Compiler-ResourcesNone`):
+  with no resolver the picture and the SVG file are not found, the data file of the chart is refused, every file that
+  the document names is reported, and the document is still produced.
+- `PrintMarkCompiler_Compile_Resources_SameBytesEveryRun` for `PrintMark-Compiler-ResourcesSameBytes` (a theory over the
+  ways): the output of every way is the same on every run, and from several threads at once.
+- `PrintMarkCompiler_Compile_Resources_MemoryAndFiles_SameBytes` (`PrintMark-Compiler-ResourcesSameBytes`): the same
+  document from memory and from files gives the same bytes, so the resolver is where the files come from and never a
+  part of the output.
+- `PrintMarkCompiler_Compile_Resources_InMemory_PdfAAndAccessibilityPass` for `PrintMark-Compiler-ResourcesPdfAChecks`
+  (a theory over the PDF/A levels A, B, and U): the PDF file of a compilation from memory is a valid PDF/A-3 file, the
+  accessibility check finds nothing, and nothing is reported.
+- `PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument`
+  (`PrintMark-Compiler-ResourcesOnlyNamedFiles`): a compilation entirely in memory asks only for the files of the
+  document, as locations in the resolver relative to the Markdown source, never for a file system path, and reads each
+  of them.
+- `PrintMarkCompiler_Compile_Resources_DocumentWithoutFiles_NeverAsksTheResolver`
+  (`PrintMark-Compiler-ResourcesOnlyNamedFiles`): a resolver that throws for everything is never asked when the document
+  names no file (a diagram written in the Markdown included).
+- `PrintMarkCompiler_Compile_Resources_WithAScopeThatWrites_ResolverReadsAndScopeWrites`
+  (`PrintMark-Compiler-ResourcesScopeWrites`): the overload that writes a file, given a resolver and a scope, reads the
+  content through the resolver and writes only the PDF file through the scope: the folder of the scope holds nothing but
+  the output.
+- `PrintMarkCompiler_Compile_Resources_ImageScopeStillWorksAndTheResolverWinsOverIt`
+  (`PrintMark-Compiler-ResourcesImageScope`): the older image scope reads the content when no resolver is set, and the
+  resolver wins when both are set.
+- `PrintMarkCompiler_Compile_ResourceLimits_PictureOverTheLimit_IsReported` (`PrintMark-Compiler-ResourceLimits`): a
+  picture over the size limit of the options is reported with its reason and the document is still produced.
+- `PrintMarkCompiler_Constructor_NegativeResourceLimit_Throws`: a negative limit is a mistake of the caller that is
+  reported when the compiler is created.
+- `PrintMarkCompiler_Compile_Resources_Overlay_AbsolutePathReachesTheLowerScopeOnlyFromMemoryOnTop`
+  (`PrintMark-Compiler-ResourceOverlay`): with memory over a scope a picture named by its absolute path outside the
+  folder of a trusted scope is read, and one outside the roots of a contained scope is reported with the reason of the
+  roots; with the scope on top the same absolute path is refused by a contained scope and memory is never asked.
+- `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed`
+  (`PrintMark-Compiler-ResourcesThemeAssets`): the font and the image of a theme are read from the content resolver,
+  from memory: the custom font is used for the text, the image is drawn, and nothing is reported, with no file.
+- `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed`
+  (`PrintMark-Compiler-ResourcesThemeAssets`): a theme with a resolver of its own has its font and image read through it
+  when the content resolver does not have them, so a theme can ship its assets apart from the content.
+- `PrintMarkCompiler_Compile_Resources_MarkdownSourceFromResource_PicturesAreNextToIt` (`PrintMark-Compiler-Resources`):
+  a source read with `MarkdownSource.FromResource` is named by its location, so the pictures that it names are looked
+  for next to it.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
 - `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a
@@ -290,6 +485,28 @@ others, or a diagnostic out of the order of the stages is a failure.
   this is the one exception to the rule that a date is recorded only when it is supplied.
 - `PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin`: `pdfa` and `date` of a project give the
   identification and the date, and an option of none wins.
+- `PrintMarkCompiler_SystemFonts_*` (`PrintMark-Compiler-SystemFonts`, `-SystemFontsOff`, `-SystemFontsBundledFirst`,
+  and `-SystemFontsReported`, in `PrintMarkCompilerSystemFontTests.cs`): the option `UseSystemFonts` and the installed
+  fonts, which are the fixture fonts that the test gives through the internal face source of the options and never the
+  fonts of the machine. `_Off_NeverConsultsTheInstalledFonts`: with the option off, a face source that fails when asked
+  is never asked, the bytes equal those of a compilation without the source, and the ideograph is `?` with one `PM0035`
+  and no note. `_On_InstalledFontDrawsTheCharacterOnlyItHas`: the ideograph is in the text of the file (the text mapping
+  is right), in another font than the surrounding bundled text, with no `PM0035` and one information note that names the
+  file. `_On_UsedManyTimes_IsReportedOnce`: a heading, body text, bold text, a list, and a table that use the faces give
+  one note for the regular face and one for the bold face. `_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest`: a
+  strict project succeeds with the note, and a character that only the face that forbids embedding has is an error
+  `PM0035` without the suggestion. `_Project_OptionOfTheCompilerApplies`: the option of the compiler reaches a loaded
+  project, which has no key for it. `_On_PdfAAndAccessibilityPass` (a theory over the PDF/A levels A, B, and U): no
+  warning or error, the characters in the text, no accessibility issue, and every embedded font holds the glyphs that
+  the pages draw. `_On_OutputIsDeterministicAndBundledTextIsUnchanged`: the same input with the option twice gives the
+  same bytes, and text that the bundled fonts cover gives exactly the bytes of a compilation without the option and no
+  note. `_On_BundledFontWinsForACharacterBothHave`: the letter A that the fixture has too is drawn with the bundled
+  font. `_On_ThemeFontStillWins`: a project with a custom body font draws the text in it and only the ideograph in the
+  installed face. `_Off_MissingCharacterOfACommonScript_SuggestsTheOption` (a theory over CJK, kana, Hangul, Thai,
+  Devanagari, and Arabic characters that no bundled font has) and
+  `_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff`: the message names the script, the option, and the
+  dependence on the machine only with the option off and only for such a script; the code, the severity, and the success
+  of the result do not change.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
 - `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level
@@ -322,10 +539,10 @@ others, or a diagnostic out of the order of the stages is a failure.
   or white-space source, and a line below 1 are rejected when the diagnostic is created and when a property is changed
   with a `with` expression; a null source and a null line are valid.
 - `PrintMarkCompiler_DiagnosticCodes_AllCodes_AreWellFormedAndUnique`: one document for each kind of problem that a
-  caller can cause (table, image, HTML block, inline HTML, footnote, unsupported link, nesting beyond the limit, an
-  unencodable character, and no content) is compiled; each reports exactly its own code, every code has the shape `PM`
-  and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused through the public
-  API; the renderer's and the accessibility check's own tests cover them.)
+  caller can cause (table, image, HTML block, inline HTML, an unused footnote definition, unsupported link, nesting
+  beyond the limit, an unencodable character, and no content) is compiled; each reports exactly its own code, every code
+  has the shape `PM` and four digits, and no two kinds share a code. (The codes `PM0010` and `PM0011` cannot be caused
+  through the public API; the renderer's and the accessibility check's own tests cover them.)
 - `PrintMarkCompiler_CompileResult_Success_IsFalseOnlyForErrors`: notes and warnings do not fail a compilation, an error
   does.
 - `PrintMarkCompiler_CompileResult_Construction_ValidatesAndCopiesDiagnostics`: a result keeps its own copy of the

@@ -19,8 +19,9 @@ examples:
 
 Name a project as the argument that ends in `.yaml` or `.yml`, or with `--project <file>`; give Markdown files or one
 project file, never both. `-o` or `--output <file>` replaces the `output` of the project (used as written) and is
-required when the project has none. Native paths are relative to the project folder, Pandoc paths to the working
-folder. A project with an error exits 1 and writes no PDF file. See [[command-line]].
+required when the project has none. Native paths are relative to the project folder, Pandoc paths to the working folder
+(or to the defaults file with `--pandoc-base defaults-file`). A project with an error exits 1 and writes no PDF file.
+See [[command-line]].
 
 `--meta` keys may name a list index, counted from 0: `--meta revisions.1.version=2.0` sets a field of an item, and an
 index equal to the length appends an item, so add it before you set its other fields; the options apply in the order

@@ -1,10 +1,11 @@
 # Paths and File Access
 
-Every file that PrintMark reads or writes goes through one file scope, with one exception that this chapter describes
-under *File Access Policy*: the private temporary folder that a vector diagram uses, which exists only when the policy
-allows it. This chapter explains where each kind of path
-starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
-tree that you do not fully trust.
+Every file that PrintMark reads or writes goes through a file scope. The files that a document names (Markdown files,
+the files of a project, pictures, the data file of a chart, the files that an SVG links to or a diagram includes) go
+through the content scope, which is the whole policy for them: no file is read or made behind it. The few files that you
+choose for the run (the theme, the project file, and the output, log, and results files) go through a second, trusted
+scope that the policy does not confine. This chapter explains where each kind of path starts, how patterns match
+files, and how to limit what a build may touch, which matters most when you compile a tree that you do not fully trust.
 
 ## Where a Path Starts
 
@@ -18,8 +19,8 @@ the path, decides whether it may be used.
 | `theme`, `resource-path` | A native project | The folder of the project file |
 | `attachments.files[].path` | A native project | The folder of the project file |
 | `output` | A native project | The folder of the project file |
-| `input-files`, `metadata-files` | Pandoc defaults | The working folder |
-| `resource-path` | Pandoc defaults | The working folder |
+| `input-files`, `metadata-files` | Pandoc defaults | The working folder, or the defaults file by choice |
+| `resource-path` | Pandoc defaults | The working folder, or the defaults file by choice |
 | `extends` | A theme file | The folder of the theme file |
 | `fonts` faces | A theme file | The theme folder, then `resource-path` |
 | `src` and `image` of layers | A theme file | The theme folder, then `resource-path` |
@@ -28,6 +29,7 @@ the path, decides whether it may be used.
 | Links to other files | A Markdown file | The Markdown file that holds the link |
 | `--output`, `--theme`, `--log` | The command line | The working folder |
 | Markdown files and `--project` | The command line | The working folder |
+| `fonts` faces, `src` and `image` of layers | A `--theme` file | Only the folder of that theme file |
 
 The *working folder* is the folder in which the tool was started. The tool reads it once, at the start, and resolves
 every relative path of the command line against it.
@@ -54,6 +56,12 @@ a font or an image that it names is found next to the project file, or in the `r
 folder in which you run the tool. Keep the fonts and images of a design in a theme file, and use `overrides` for the few
 values that a build changes.
 
+The theme files that you give with `--theme` are the exception: a font or an image that such a theme writes is read from
+the folder of that theme file only (and the same for each theme that it extends, from the folder of that file), and
+never from a `resource-path` folder. A path that leaves the folder, such as `../fonts/brand.ttf`, is refused (`PM0018`
+for a font, `PM0019` for an image), so a theme keeps its fonts and images in or below its own folder. See *Host Inputs
+and Content* below.
+
 ## Patterns
 
 An entry of `files` that contains `*`, `?`, or `[` is a pattern that is matched against the files below the folder that
@@ -76,9 +84,10 @@ file that more than one entry names is an error: every input file may appear onc
 By default the tool acts with the permissions of the person who runs it, follows symbolic links and junctions wherever
 they lead, and enforces no folder. That is right for your own repository. When you compile a tree that you do not fully
 trust, such as a pull request from a fork, a link inside it could make the tool read a file outside the tree, or write
-the PDF file or the log over a file elsewhere. `--file-access` lets you decide, for every file that the tool reads or
-writes: the Markdown files, the project, theme, and font files, the images, the attachments, the PDF file, the log
-file, and the results file.
+the PDF file or the log over a file elsewhere. `--file-access` lets you decide, for every file that the content of a
+document can reach: the Markdown files, the files that a project names (its parts, metadata files, theme files, and
+attachments), and the pictures and the files that they name. The files that you choose for the run are not confined;
+see *Host Inputs and Content* below.
 
 | Value | Meaning |
 | ---------- | --------------------------------------------------------------------------------------- |
@@ -86,7 +95,7 @@ file, and the results file.
 | `within` | A link is followed only when its final target is inside an allowed root; every path must be in a root |
 | `block` | Every link is refused; every path must be in a root |
 
-`--allow-root <folder>` names a folder that files may be in. Repeat it for several folders. These rules apply:
+`--allow-root <folder>` names a folder that the content may be in. Repeat it for several folders. These rules apply:
 
 - A relative root is relative to the working folder, and a root must exist.
 - `--allow-root` alone implies `within`. It cannot be combined with `--file-access follow`.
@@ -94,17 +103,16 @@ file, and the results file.
 - The values are not case-sensitive, and if you give `--file-access` twice, the last value wins.
 
 ```bash
-# Read and write only below the working folder, and follow only links that stay inside it
+# Read the content only below the working folder, and follow only links that stay inside it
 printmark docs/guide.md -o build/guide.pdf --file-access within
 
 # Allow two folders, and refuse every link
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-A path that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written: this holds for the PDF
-file, the log file, and the results file as well as for the inputs, and a refused log file stops the run before the PDF
-file is written. A mistake in the options
-(an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input is read:
+A path of the content that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written. A mistake
+in the options (an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input
+is read:
 
 ```text
 Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
@@ -115,22 +123,62 @@ the same file as an input file, the project file, or a theme file, also through 
 file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
 
-The one file that the tool makes for itself is a private temporary folder for each diagram (Mermaid, PlantUML, or
-Vega-Lite): PrintMark writes diagrams into the PDF file as vector graphics, and CanvasNet needs the folder to write the
-SVG of a diagram. The folder is made and deleted inside the compile, and CanvasNet is allowed to read nothing outside
-it. The folder is part of the tool, not content of your document, so PrintMark always has access to it, whatever the
-mode: with `follow`, `within`, `block`, and `--allow-root` alike, diagrams are vector graphics, and so are SVG files,
-which are read through the rules above. Only a folder that cannot be made or written gives pixels, with the warning
-`PM0038` that says so.
+## Host Inputs and Content
 
-A picture can never make PrintMark read a file that you did not name: an SVG that links to an image or uses another
-file, and the file that a PlantUML diagram includes, are not loaded in any mode (also not when the file is inside an
-allowed root), and a diagram that needs such a file is reported as `PM0026`. The one file that a picture may name is
-the data file of a Vega-Lite chart (`"data": {"url": "data.csv"}`): a relative address starts at the folder of the
-chart (the folder of the Markdown file for a chart written in the Markdown), and the file is loaded when the file access
-mode allows it: anywhere with `follow`, inside the allowed roots with `within` or `--allow-root`, and not through a link
-with `block`. A data file that the mode refuses is reported as `PM0026` with a message that names the confinement, and
-`PM0026` fails a `--strict` build. Everything else that a picture shows has to be in the picture itself.
+The policy protects you from the content of a document, not from yourself. Some files are chosen by whoever runs the
+tool, and a document cannot name them, so the policy does not confine them. This is the one deliberate relaxation of
+the policy:
+
+| Kind | Files | Confined? |
+| ------------ | ---------------------------------------------------------------------- | --------- |
+| Content | Markdown files, files that a project names, pictures, diagram data | Yes |
+| Host input | `--theme` files with their fonts and images, the `--project` file | No |
+| Host output | The `--output`, `--log`, and `--results` files | No |
+
+It is safe because only the person who runs the tool can name a host file, so a document cannot reach it: a picture,
+a link, or a `files` entry that names the folder of a theme is still content, and is refused outside the roots. A theme
+can read only the folder of its own file, so a `--theme` file does not open any other folder to the build. Under `block`
+a host file is even used through a link, because you chose it. The project is still a project: the files it names (its
+Markdown files, metadata files, `theme` list, and the `output` key of the project) are content and stay confined,
+so a project file cannot widen what the build may read.
+
+```bash
+# The project, the theme, and the output are outside the one folder that the content may use
+printmark --project docs/printmark.yaml --allow-root docs --theme themes/brand.theme.yaml -o build/guide.pdf
+```
+
+The theme in this example may keep its fonts and images in `themes/`, and the document may not read from there. A
+`--theme` that cannot be read is an error (`PM0012`) like any other theme.
+
+## What a Picture May Read
+
+A diagram (Mermaid, PlantUML, or Vega-Lite) is drawn in memory, as vector graphics, so no temporary folder or file is
+made, and the file access mode does not change whether a diagram is vector graphics. A picture reads another file only
+through the same scope as every other file, and a reference in a picture starts at the folder of the picture (the folder
+of the Markdown file for a diagram written in the Markdown): the data file of a Vega-Lite chart
+(`"data": {"url": "data.csv"}`), the file that a PlantUML diagram or an OpenSCAD model includes, and the file that an
+SVG links to (`<image href>`, a nested SVG). An SVG that links to a page of a PDF file, a slide, a Visio page, or a
+model (`<image href="spec.pdf#page=2"/>`, a composition) reads that file through the scope too, as the Markdown
+reads `![](spec.pdf#page=2)`: the file is looked for without its fragment, and the mode below decides. The mode
+decides, as for an image in the Markdown:
+
+- With `follow` (a trusted scope, which has no roots), any readable file that a picture names is read, as
+  `![](/absolute/file.png)` is. Use it for your own files.
+- With `within` or `--allow-root`, a file inside the allowed roots is read, and a file outside them, or behind a link
+  whose target is outside, is refused.
+- With `block`, a file inside the roots is read, but not through a link.
+
+A refusal is not a failure of the whole document. A chart or diagram whose data file or include is refused is reported
+as `PM0026` with the reason of the scope (an error with `--strict`), and its source is shown as code. A link of an SVG
+or picture that is refused is reported as `PM0024`, and the picture is drawn without it. A diagram that cannot be drawn
+as vector graphics is drawn as pixels, with the warning `PM0038` that says why; an SVG that links to a picture is one
+vector drawing that holds the picture as an image when the linked file is read, and is drawn as pixels, with `PM0038`
+and the refusal `PM0024`, when it is not. A page, a slide, a Visio page, or a model that the Markdown names
+is pixels by nature and is never `PM0038`. The search for a picture (next to the Markdown file, then the
+`resource-path` folders, then as written) goes on past a file that is missing, and stops at the first file that the
+scope refuses, so the message names the reason. A file larger than 16 MiB is refused as too large.
 
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
-are made with the `Scope` that you pass in, see *Library Usage*.
+are made with the `Scope` that you pass in, see *Library Usage*. A library host can also give the content resolver
+separately (`CompileOptions.Resources`), for example files held in memory, and a project still reads through its own
+scope.

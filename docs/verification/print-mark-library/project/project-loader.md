@@ -30,6 +30,11 @@ diagnostic is a failure.
   order, not in sorted order, with the pattern's matches in ordinal order.
 - `ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative`: a defaults file in a subfolder is detected, its
   paths are relative to the working folder, its title file is read, and the template gets a note, not a warning.
+- `ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint` and
+  `ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder`: a missing input that exists beside the defaults file
+  gets the hint with the path found and both ways to fix it (one that exists nowhere gets none); the key and the
+  override of the host load the same file from the parent folder, and the host can switch the key back to the working
+  folder.
 - `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`: a pattern without match is a warning; a
   missing literal file and a missing metadata file are errors.
 - `ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning` and
@@ -123,7 +128,25 @@ diagnostic is a failure.
   folder and a source whose base folder is outside it, the project loads without an exception or an error, the
   compilation reports the image as `PM0019` naming the file, and nothing is drawn.
 - `ProjectLoader_Load_ThemeSources_AreNotAttached`: a project that attaches its project files embeds the project file
-  and its theme file, and the same names with and without a theme source.
+  and its theme file, and the same names with and without a theme source that has no file.
+- `ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent`
+  (`PrintMark-ProjectLoader-HostAndContentScopes` and `-ContentScopeReads`): a native project and a Pandoc defaults file
+  outside the content root load through the host scope; a project that names a Markdown file outside the root, and one
+  that names a theme file outside it, are refused (the sentinel text is never read); one scope for both gives the same
+  result as the older overload, and a confined scope alone refuses the project file.
+- `ProjectLoader_Load_HostAndContentScopes_ValidatesArgumentsAndSharedBaseFolder`
+  (`PrintMark-ProjectLoader-HostScopeArguments`): a null host scope, a null content scope, and a blank path are
+  rejected, and two scopes with different base folders are an `ArgumentException` for `contentScope` that names the
+  shared base folder.
+- `ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached`
+  (`PrintMark-ProjectLoader-HostThemeAssets` and `-HostFilesAttached`): a host theme source in the overrides has its
+  font loaded and its layer image read from its own folder with a confined content scope, and the project file (a host
+  input) and the theme file are embedded with names relative to the project; a theme whose font path leaves its folder
+  is a PM0018 error of the load.
+- `ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains`: the root project file, the theme file
+  of the project and the file it extends, and a host theme source and its chain (one file that both chains extend counts
+  once) are listed in the order they were read; a project with no theme lists its project file only; a host theme that
+  cannot be read is listed and a theme given as text is not.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

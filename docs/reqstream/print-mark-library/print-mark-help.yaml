@@ -139,6 +139,21 @@ sections:
               - PrintMarkHelp_ErrorCodes_CheckFindsAMissingCode
               - PrintMarkHelp_ErrorCodes_NoCardNamesAnUnknownCode
 
+          - id: PrintMark-PrintMarkHelp-StrictSeverity
+            title: >-
+              The PrintMarkHelp unit shall name in the card `errors/strict`, under what becomes an error, every code
+              that the compiler makes an error in strict mode in the stage of the layout, and give each of those codes
+              the severity "Error in strict" in the card `errors/codes`, and shall keep an installed font that was used
+              (PM0046) as information, stated as such in both cards.
+            justification: |
+              A build that must be clean relies on the cards to say what strict mode fails on; a card that omits a code
+              that the compiler escalates (or lists one that it does not) misleads the reader. Taking the escalated
+              codes from the compiler, instead of copying them, keeps the cards true when a code is added.
+            tests:
+              - PrintMarkHelp_StrictCard_NamesEveryCodeThatStrictModeMakesAnError
+              - PrintMarkHelp_StrictCard_InformationStaysInformation
+              - PrintMarkHelp_StrictCard_CheckFindsACodeThatTheCardLeavesOut
+
           - id: PrintMark-PrintMarkHelp-Examples
             title: >-
               The PrintMarkHelp unit shall show the complete files of its examples (projects, themes, and Markdown) in a

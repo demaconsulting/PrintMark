@@ -207,3 +207,31 @@ failure.
 - `Theme_SignatoryStyle_Continuation_DefaultsToTheMarkerAndNoTemplate` (`PrintMark-Theme-SignatoryContinuation`): the
   default style has the marker `(continued)` and no continuation template, and a style can have an empty marker and a
   template; `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` also covers both members.
+
+The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
+
+- `MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame` (`PrintMark-Theme-MarkdownStyles`): two themes that
+  differ in one of the definition style values, the three task values of the list style, or the three numbers of scripts
+  are not equal, equal themes have the same hash code, and a theme without them has the documented defaults.
+
+- `FootnoteStyle_Defaults_AreTheDocumentedValues`, `FootnoteStyle_BuiltInThemeFile_BindsToTheDefaults`, and
+  `FootnoteStyle_Equality_DiffersInEveryValueAndHashesTheSame` (`PrintMark-Theme-FootnoteStyle`): the built-in theme and
+  the built-in theme file have the documented footnote values (one run of numbers, a raised number in the link color,
+  the notes at 85 percent of the body size, the label, a third-width rule of half a point, 2 points between notes, and
+  0.4 of a page), and two themes that differ in one of the fourteen values are not equal, with equal themes hashing the
+  same.
+
+The numbering of appendices is in `Theming/AppendixNumberingTests.cs`:
+
+- `AppendixNumbering_Letter_Style_WritesTheCount` and `HeadingNumbering_FormatNumber_WithFirst_ReplacesTheFirstCounter`
+  (`PrintMark-Theme-AppendixNumbering`): the letters are A, Z, AA, AZ, BA, AAA, small letters, and numbers, a count of 0
+  is the first letter, and the letter takes the place of the first counter of the format ("B.3.4", "B"), also below a
+  depth that is not numbered (no number) and for a format that does not name the depth ("B.3").
+
+The style of cross-references is in `Theming/CrossReferenceStyleTests.cs`:
+
+- `CrossReferenceStyle_Defaults_AreTheDocumentedValues`, `CrossReferenceStyle_PrefixOf_ChoosesByKind`, and
+  `CrossReferenceStyle_Equality_DiffersInEveryValueAndHashesTheSame` (`PrintMark-Theme-CrossReferenceStyle`): the
+  defaults are Figure/Figures to Appendix/Appendices, links, ranges, `, `, an en dash, `{reference} on page {page}`, and
+  no color or underline, a theme without the section has them; each kind has its words and the appendix words only for
+  an appendix; and styles that differ in any of the thirteen values are not equal.

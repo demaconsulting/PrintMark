@@ -241,6 +241,29 @@ public class DocumentModelTests
     }
 
     /// <summary>
+    ///     Proves that an inline image exposes its picture and alternative text, and that its plain text is the alternative
+    ///     text (nothing for a decorative picture), so that headings, identifiers, and fallbacks read the words.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt()
+    {
+        // Arrange
+        var picture = new PictureRef("img/cat.png", null, ".png", "Title", null, null);
+        var described = new InlineImage(picture, "A cat");
+        var decorative = new InlineImage(picture, string.Empty);
+
+        // Act
+        var text = InlineText.ToPlainText([new TextRun("See "), described, new TextRun(" and "), decorative, new TextRun(".")]);
+
+        // Assert
+        Assert.Same(picture, described.Picture);
+        Assert.Equal("A cat", described.Alt);
+        Assert.Equal("A cat", described.PlainText);
+        Assert.Equal(string.Empty, decorative.PlainText);
+        Assert.Equal("See A cat and .", text);
+    }
+
+    /// <summary>
     ///     Proves that both kinds of line break flatten to a single space so that neighboring words stay apart.
     /// </summary>
     [Fact]
@@ -394,5 +417,169 @@ public class DocumentModelTests
         Assert.Single(derivedNote.Blocks);
         Assert.Throws<ArgumentNullException>(() => new CodeOptions(null, false, 1, null!, null, null));
         Assert.Throws<ArgumentNullException>(() => new Admonition("note", null, null!, "s.md", 1));
+    }
+
+    /// <summary>
+    ///     Proves that the definition list types copy the lists they are given, so that a producer that changes its own
+    ///     lists afterwards cannot change the model, and that the new inlines read as the text of their content.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText()
+    {
+        // Arrange
+        var content = new List<IInline> { new TextRun("term") };
+        var blocks = new List<Block> { new ThematicBreak("s.md", 2) };
+        var terms = new List<DefinitionTerm> { new(content) };
+        var bodies = new List<DefinitionBody> { new(blocks) };
+        var item = new DefinitionItem(terms, bodies);
+        var items = new List<DefinitionItem> { item };
+        var list = new DefinitionList(items, "s.md", 1);
+
+        // Act: the producer changes its lists afterwards
+        content.Add(new TextRun("more"));
+        blocks.Clear();
+        terms.Clear();
+        bodies.Clear();
+        items.Clear();
+
+        // Assert: the model still holds what it was given
+        Assert.Single(list.Items);
+        Assert.Single(item.Terms);
+        Assert.Single(item.Terms[0].Content);
+        Assert.Single(item.Definitions);
+        Assert.Single(item.Definitions[0].Blocks);
+        Assert.Equal("s.md", list.SourceName);
+        Assert.Throws<ArgumentNullException>(() => new DefinitionItem(null!, bodies));
+        Assert.Throws<ArgumentNullException>(() => new DefinitionBody(null!));
+        Assert.Equal("x2", InlineText.ToPlainText([new TextRun("x"), new Superscript([new TextRun("2")])]));
+        Assert.Equal("H2", InlineText.ToPlainText([new TextRun("H"), new Subscript([new TextRun("2")])]));
+        Assert.Equal(TaskState.None, new ListItem([], "s.md", 1).Task);
+        Assert.Equal(TaskState.Checked, (new ListItem([], "s.md", 1) with { Task = TaskState.Checked }).Task);
+    }
+
+    /// <summary>
+    ///     Proves that a footnote reference keeps the label and a copy of the blocks of its note, that it reads as no text
+    ///     inside a sentence, and that a null list of blocks is refused.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText()
+    {
+        // Arrange
+        var blocks = new List<Block> { new Paragraph([new TextRun("note")], "s.md", 3) };
+        var reference = new FootnoteRef("a", blocks);
+
+        // Act: the producer changes its list afterwards
+        blocks.Clear();
+
+        // Assert
+        Assert.Equal("a", reference.Label);
+        Assert.Single(reference.Blocks);
+        Assert.Equal(string.Empty, reference.PlainText);
+        Assert.Equal("Text more", InlineText.ToPlainText([new TextRun("Text "), reference, new TextRun("more")]));
+        Assert.Single((reference with { Blocks = [new ThematicBreak("s.md", 1)] }).Blocks);
+        Assert.Throws<ArgumentNullException>(() => new FootnoteRef("a", null!));
+    }
+
+    /// <summary>
+    ///     Proves that a list is an ordinary decimal list with a period unless it says otherwise, and that a heading is numbered
+    ///     and listed unless it says otherwise.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants()
+    {
+        // Arrange / Act
+        var list = new ListBlock(true, 1, true, [], "s.md", 1);
+        var fancy = list with { Numbering = ListNumbering.LowerRoman, Delimiter = ListDelimiter.TwoParens, StartNumber = 4 };
+        var heading = new Heading(1, [new TextRun("h")], "h", "s.md", 1);
+        var plain = heading with { Numbered = false, Listed = false };
+
+        // Assert
+        Assert.Equal((ListNumbering.Decimal, ListDelimiter.Period), (list.Numbering, list.Delimiter));
+        Assert.Equal((ListNumbering.LowerRoman, ListDelimiter.TwoParens, 4), (fancy.Numbering, fancy.Delimiter, fancy.StartNumber));
+        Assert.True(heading.Numbered && heading.Listed);
+        Assert.False(plain.Numbered);
+        Assert.False(plain.Listed);
+    }
+
+    /// <summary>
+    ///     Proves that a page break is a block that carries its source and line.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_PageBreak_IsABlockWithSourceAndLine()
+    {
+        // Act
+        Block block = new PageBreak("s.md", 12);
+
+        // Assert
+        Assert.Equal(("s.md", 12), (block.SourceName, block.Line));
+        Assert.Equal(new PageBreak("s.md", 12), block);
+    }
+
+    /// <summary>
+    ///     Proves that inline math keeps the TeX, the display flag, the math as typed (which is its plain text), the label, and
+    ///     the line, and that two equal equations are equal.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineMath_CarriesTexSourceLabelAndLine()
+    {
+        // Act
+        IInline math = new InlineMath("E = mc^2", true, "$$E = mc^2$$ {#eq:e}") { Label = "eq:e", Line = 7 };
+
+        // Assert
+        var typed = Assert.IsType<InlineMath>(math);
+        Assert.Equal(("E = mc^2", true, "eq:e", 7), (typed.Tex, typed.Display, typed.Label, typed.Line));
+        Assert.Equal("$$E = mc^2$$ {#eq:e}", math.PlainText);
+        Assert.Equal(new InlineMath("x", false, "$x$"), new InlineMath("x", false, "$x$"));
+        Assert.Null(new InlineMath("x", false, "$x$").Label);
+        Assert.Equal("a $x$ b", InlineText.ToPlainText([new TextRun("a "), new InlineMath("x", false, "$x$"), new TextRun(" b")]));
+    }
+
+    /// <summary>
+    ///     Proves that a display equation is a block that carries its TeX, the math as typed, the source and line, and the label
+    ///     of a numbered equation, and none for an equation without a number.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel()
+    {
+        // Act
+        Block block = new MathBlock("a=b", "$$a=b$$", "s.md", 4) { Label = "eq:ab" };
+        var unnumbered = new MathBlock("a=b", "$$a=b$$", "s.md", 4);
+
+        // Assert
+        var math = Assert.IsType<MathBlock>(block);
+        Assert.Equal(("a=b", "$$a=b$$", "s.md", 4, "eq:ab"), (math.Tex, math.Source, math.SourceName, math.Line, math.Label));
+        Assert.Null(unnumbered.Label);
+        Assert.NotEqual(math, unnumbered);
+        Assert.Empty(unnumbered.Attributes);
+    }
+
+    /// <summary>
+    ///     Proves that inline content is asked whether it holds math at any depth (inside emphasis, strong, strike-through,
+    ///     superscript, subscript, a span, and a link), that text, code, and a typed note do not count, and that the plain text of
+    ///     the content keeps the math as typed.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText()
+    {
+        // Arrange
+        var math = new InlineMath("x", false, "$x$");
+        IInline[] wrappers =
+        [
+            new Emphasis([math]),
+            new Strong([new TextRun("a"), math]),
+            new Strikethrough([math]),
+            new Superscript([math]),
+            new Subscript([math]),
+            new Span("c", [math]),
+            new Link("https://example.com/", [new Emphasis([math])])
+        ];
+
+        // Act / Assert
+        Assert.All(wrappers, wrapper => Assert.True(InlineText.ContainsMath([new TextRun("t"), wrapper])));
+        Assert.True(InlineText.ContainsMath([math]));
+        Assert.False(InlineText.ContainsMath([]));
+        Assert.False(InlineText.ContainsMath([new TextRun("$x$"), new CodeSpan("$x$"), new Emphasis([new TextRun("e")]), new Link("https://example.com/", [new TextRun("l")])]));
+        Assert.Equal("a $x$", InlineText.ToPlainText([new TextRun("a "), new Link("https://example.com/", [math])]));
+        Assert.Throws<ArgumentNullException>(() => InlineText.ContainsMath(null!));
     }
 }

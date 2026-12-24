@@ -5,23 +5,26 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Rendering;
 
 /// <summary>
-///     Replays a <see cref="VectorDrawing"/> onto the content of a PDF page as paths and real text: the vector counterpart of
-///     drawing an image.
+///     Replays a <see cref="VectorDrawing"/> onto the content of a PDF page as paths, gradients, embedded images, and real
+///     text: the vector counterpart of drawing an image.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         The painter knows how to write the operations of a drawing and nothing else: it draws no structure and decides no
 ///         tagging (the caller wraps the call in the figure's marked content or in an artifact), it reads no layout, and it
 ///         touches no file. The picture is clipped to the box it is placed in and starts with an opaque white rectangle, which
-///         is what the pixels it replaces have, so that a picture looks the same on any page color.
+///         is what the pixels it replaces have, so that a picture looks the same on any page color; a drawing that is marked
+///         transparent (an equation, which stands in text on the background of the text) has no such rectangle.
 ///     </para>
 ///     <para>
 ///         One transform maps the drawing (units of 1/96 inch, y growing downward) to the box, so every coordinate of the
 ///         drawing is written as it is; text is written with the embedded font of its face and a text matrix that undoes the
 ///         flip of that transform, which keeps it upright and selectable. Opacity uses a graphics state that is set and
 ///         restored around the one operation it belongs to; the stroke settings are written only when they change. A clip of
-///         the drawing (the box of a marker) is a saved graphics state with the clip path, restored at its end, with the
-///         remembered settings restored with it.
+///         the drawing (the box of a marker, the clip path of an element) is a saved graphics state with the clip path by the
+///         rule that the clip states, restored at its end, with the remembered settings restored with it. A gradient fills its
+///         path as a shading painted over the path as a clip, with the transform of the gradient, inside one saved state; an
+///         image is drawn into the unit square under its own transform, in a saved state of its own.
 ///     </para>
 ///     <para>
 ///         Output is deterministic: operations are written in the order of the drawing with numbers that PdfKit formats
@@ -48,9 +51,13 @@ internal static class VectorPainter
         var bottom = pageHeight - yTop - height;
         content.SaveState();
 
-        // Nothing is drawn outside the box, and the box is white where the picture draws nothing
+        // Nothing is drawn outside the box, and the box is white where the picture draws nothing (not for an equation, which
+        // stands in text on the color of the text's background)
         content.Rectangle(x, bottom, width, height).Clip().EndPath();
-        content.SetFillColor(PdfColor.White).Rectangle(x, bottom, width, height).Fill();
+        if (!drawing.Transparent)
+        {
+            content.SetFillColor(PdfColor.White).Rectangle(x, bottom, width, height).Fill();
+        }
 
         // The drawing has y growing downward from its top-left corner: scale it to the box and flip it
         content.Transform(new PdfMatrix(width / drawing.Width, 0, 0, -height / drawing.Height, x, pageHeight - yTop));
@@ -67,12 +74,15 @@ internal static class VectorPainter
                 case VectorText text:
                     DrawText(content, text, ref state);
                     break;
+                case VectorImage image:
+                    DrawImage(content, image);
+                    break;
                 case VectorClipStart clip:
                     // The settings that are known now are the ones that come back at the end of the clip
                     saved.Push(state);
                     content.SaveState();
                     AppendSegments(content, clip.Verbs, clip.Coordinates);
-                    content.Clip().EndPath();
+                    content.Clip(clip.EvenOdd ? PdfFillRule.EvenOdd : PdfFillRule.NonZeroWinding).EndPath();
                     break;
                 case VectorClipEnd when saved.Count > 0:
                     content.RestoreState();
@@ -88,6 +98,66 @@ internal static class VectorPainter
             saved.Pop();
         }
 
+        content.RestoreState();
+    }
+
+    /// <summary>
+    ///     Fills the inside of a path with a gradient: the path is the clip, the transform of the gradient makes the system the
+    ///     shading is written in, and the shading paints over the clip. Everything is inside one saved graphics state, so
+    ///     nothing it sets outlives the fill.
+    /// </summary>
+    /// <remarks>
+    ///     A shading that has stops with an opacity below one is written by PdfKit with a luminosity soft mask, which PDF/A-1
+    ///     forbids and PDF/A-2 and later (so the PDF/A-3 that the library writes) allows; the opacity of the filled shape is
+    ///     already in the stops, so no other opacity is set.
+    /// </remarks>
+    /// <param name="content">The content builder.</param>
+    /// <param name="path">The path that the gradient fills.</param>
+    /// <param name="gradient">The gradient.</param>
+    private static void DrawGradientFill(PdfContentBuilder content, VectorPath path, VectorGradient gradient)
+    {
+        content.SaveState();
+        AppendSegments(content, path);
+        content.Clip(path.EvenOdd ? PdfFillRule.EvenOdd : PdfFillRule.NonZeroWinding).EndPath();
+        content.Transform(new PdfMatrix(gradient.A, gradient.B, gradient.C, gradient.D, gradient.E, gradient.F));
+        content.PaintShading(ToShading(gradient));
+        content.RestoreState();
+    }
+
+    /// <summary>
+    ///     Makes the shading of a gradient: the gradient continues with its end colors beyond its ends.
+    /// </summary>
+    /// <param name="gradient">The gradient, with at least two stops, two different points (or a start circle that differs from the end circle).</param>
+    /// <returns>The shading.</returns>
+    private static PdfShading ToShading(VectorGradient gradient)
+    {
+        var stops = gradient.Stops
+            .Select(stop => new PdfGradientStop(stop.Offset, ToPdfColor(stop.Color), stop.Opacity))
+            .ToArray();
+        return gradient.Kind == VectorGradientKind.Axial
+            ? PdfShading.Axial(new PdfPoint(gradient.X1, gradient.Y1), new PdfPoint(gradient.X2, gradient.Y2), stops)
+            : PdfShading.Radial(new PdfPoint(gradient.X1, gradient.Y1), gradient.R1, new PdfPoint(gradient.X2, gradient.Y2), gradient.R2, stops);
+    }
+
+    /// <summary>
+    ///     Draws an embedded image: the transform of the image, a turn that makes its top edge the top of the unit square of
+    ///     the page content, and the image, all inside one saved graphics state.
+    /// </summary>
+    /// <param name="content">The content builder.</param>
+    /// <param name="image">The image and its place.</param>
+    private static void DrawImage(PdfContentBuilder content, VectorImage image)
+    {
+        content.SaveState();
+        if (image.Opacity < 1)
+        {
+            content.SetGraphicsState(new PdfExtGState { FillAlpha = image.Opacity });
+        }
+
+        // The transform maps the unit square with y growing downward into the drawing; an image of the page content fills the
+        // unit square with y growing upward, so it is turned over first
+        content.Transform(new PdfMatrix(image.A, image.B, image.C, image.D, image.E, image.F));
+        content.Transform(new PdfMatrix(1, 0, 0, -1, 0, 1));
+        content.DrawImage(image.Image);
         content.RestoreState();
     }
 
@@ -146,6 +216,19 @@ internal static class VectorPainter
         if (!path.Verbs.Any(verb => verb is PathVerb.LineTo or PathVerb.CurveTo))
         {
             return;
+        }
+
+        // A gradient fill is painted first, through the shape of the path as a clip; whatever else the path has (its stroke)
+        // is then drawn like any other path
+        if (path.FillGradient is { } gradient)
+        {
+            DrawGradientFill(content, path, gradient);
+            if (path.Stroke is null)
+            {
+                return;
+            }
+
+            path = path with { FillGradient = null };
         }
 
         var fillAlpha = path.Fill is null ? 1 : path.FillAlpha;

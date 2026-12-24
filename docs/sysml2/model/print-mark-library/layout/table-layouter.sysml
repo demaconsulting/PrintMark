@@ -8,6 +8,8 @@ package PrintMarkLibrary_TableLayouter {
         attribute span : Integer;
         attribute min : Real;
         attribute max : Real;
+        // The narrowest width when long tokens break at their natural points; the narrowest width when it is not given
+        attribute hardMin : Real [0..1];
     }
 
     part def TableLayouter {
@@ -15,7 +17,9 @@ package PrintMarkLibrary_TableLayouter {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/TableLayouter.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/table-layouter.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/table-layouter.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/table-layouter.yaml");

@@ -934,7 +934,7 @@ public class PrintMarkCompilerProjectTests
             "# Figures",
             "![A photo](photo.png)",
             "![A vector picture](shapes.svg)",
-            "![A pixel picture](gradient.svg)",
+            "![A pixel picture](pattern.svg)",
             "```mermaid {caption=\"Flow\"}\nflowchart LR\n  A[Start] --> B{Check}\n  B -->|yes| C(Done)\n```",
             "```vega-lite {caption=\"Sales\"}\n" + chart + "\n```",
             "```plantuml {caption=\"Talk\"}\n@start" + "uml\nAlice -> Bob: Hello\n@end" + "uml\n```",
@@ -943,7 +943,7 @@ public class PrintMarkCompilerProjectTests
         scratch.Write("logo.png", TestImages.Png(10, 10));
         scratch.Write("tall.png", TestImages.Png(20, 40));
         Write(scratch, "shapes.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>");
-        Write(scratch, "gradient.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        Write(scratch, "pattern.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
         Write(
             scratch,
             "t.yaml",

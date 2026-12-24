@@ -246,22 +246,59 @@ sections:
           - id: PrintMark-Shared-PdfKit-VectorContent
             title: >-
               PdfKit shall write the vector content of a page (paths of lines, curves, rectangles, and circles, filled
-              or stroked with a fill rule, a line width, caps, joins, and dash patterns, clip paths, transformations of
-              the coordinate system, and graphics states with an opacity) and text with an embedded font at a text
-              matrix, inside the marked content of a structure element or an artifact, such that the saved document
-              holds the operators that were written, the text can be extracted again, and the PDF/A-3 checker finds
-              nothing.
-            justification: |
-              PrintMark draws diagrams and SVG pictures as vector graphics with real text; writing the content operators
-              and keeping them inside the tagged structure is PdfKit functionality that PrintMark does not reimplement,
-              and the accessibility and archival claims of the document rest on it.
+              or stroked with a fill rule, a line width, caps, joins, and dash patterns, clip paths with either fill
+              rule, transformations of the coordinate system, and graphics states with an opacity) inside the marked
+              content of a structure element or an artifact, such that the saved document holds the operators that were
+              written.
             tags: [shared]
+            justification: |
+              A vector drawing is only as good as the operators that reach the file; the drawing of a diagram depends on
+              every one of them.
             tests:
               - PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText
               - VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule
               - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
+
+          - id: PrintMark-Shared-PdfKit-VectorShadings
+            title: >-
+              PdfKit shall write gradients as axial and radial shadings (with the opacity of their stops) that a page
+              can paint through a clip path and a transformation.
+            tags: [shared]
+            justification: |
+              Charts and diagrams paint with gradients; a shading that is flattened or lost changes the picture.
+            tests:
+              - VectorPainter_Draw_GradientFill_PathClipTransformAndShadingInOneSavedState
+              - VectorPainter_Draw_GradientFill_FileHasTheAxialAndTheRadialShadingExtendedAndAMaskForOpacity
+
+          - id: PrintMark-Shared-PdfKit-VectorImages
+            title: >-
+              PdfKit shall write images of a page under a transformation of the coordinate system and a graphics state
+              with an opacity.
+            tags: [shared]
+            justification: |
+              An image of a vector picture is placed and faded like a path.
+            tests:
+              - VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity
+
+          - id: PrintMark-Shared-PdfKit-VectorText
+            title: >-
+              PdfKit shall write text with an embedded font at a text matrix, such that the text can be extracted again.
+            tags: [shared]
+            justification: |
+              The labels of a diagram must stay text that can be selected, searched, and read aloud.
+            tests:
+              - PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText
               - VectorPainter_Draw_Text_FontSizeMatrixAndText
+
+          - id: PrintMark-Shared-PdfKit-VectorPdfA
+            title: >-
+              PdfKit shall write the vector content of a page such that the PDF/A-3 checker finds nothing.
+            tags: [shared]
+            justification: |
+              A vector figure must not make an archival file non-conforming.
+            tests:
               - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+              - PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings
 
           - id: PrintMark-Shared-PdfKit-NamedDestinations
             title: >-

@@ -38,8 +38,19 @@ reference, which is the identity that layout gives them.
 | Table data cell | `TD` |
 | Caption | `Caption` |
 | Figure | `Figure` |
+| Formula (an equation) | `Formula` |
 | Table of contents | `TOC` |
 | Table of contents item | `TOCI` |
+| Note (a footnote) | `Note` |
+| Reference (the number of a footnote in the text) | `Reference` |
+
+A footnote is a `Note` directly in the document element, with a `Lbl` (that holds a `Link` back to the reference) and
+the elements of its blocks; the number in the text is a `Reference` that holds a `Link` to the note, in the element of
+the block that holds the text. The notes of a page are drawn after its body, so they stand at the end of the page in the
+structure. Every `Note` element has an identifier (`/ID`, `pm-fn-N`), as PDF/UA requires; the second and later element
+begun for the same note take it with a counter (`pm-fn-N-2`), so no identifier is used twice. A note that continues on
+the next page is entered again there: when the page that continues it also has body text the element is ended in between
+and a second `Note` element (without label) holds the rest, and a page that holds only the rest keeps the open element.
 
 #### Key Methods
 
@@ -50,8 +61,16 @@ compared with the open elements from the outside in; the open elements after the
 the missing elements of the path are begun from the outermost inwards, each as a child of the previous one (the first as
 a child of the document element). Each element that is begun gets the details of its node: a table header cell is marked
 as the head of its column (scope column), a cell whose node spans more than one column records the number of columns it
-spans, and a figure gets the alternative text of its node. Returns the element of the node, to tag the content with.
-Entering the node that is already innermost creates nothing.
+spans, a figure gets the alternative text of its node, and a formula gets the TeX text of its node (the `Alt` of the
+node) as its alternate description and as its replacement text (`ActualText`), because an equation is drawn as glyphs of
+a math font that cannot be read back as the text that the author wrote, and PDF/UA requires an alternate description for
+a formula. An inline equation is a `Formula` inside the element of its text: the paragraph, the heading, the table cell
+(`TH` or `TD`), the caption, the label (`Lbl`) of a definition term, or the link (`Link`) when it is in link text; a
+display equation is a `Paragraph` element that holds the `Formula` and the text of its number. A formula whose parent is
+a link is entered while the link is open (the open path is shared), so the link stays one element when its text goes on
+after the equation, and the clickable area of the link that the renderer adds for the equation (`AddLinkArea`) finds the
+element open. Returns the element of the node, to tag the content with. Entering the node that is already innermost
+creates nothing.
 
 ##### StructureTagger.TypeOf(node)
 

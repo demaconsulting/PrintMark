@@ -155,9 +155,27 @@ a link to a folder inside the root is compiled. This scenario is tested by
 folder as the root, an input reached through a link to a folder outside the root is refused, the exit code is 1, and
 nothing is written. This scenario is tested by `CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`.
 
-**CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused**: With `--allow-root` alone (which implies `within`) and
-an output outside the root, the scope refuses the output with an access error before any file or folder is created. This
-scenario is tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`.
+**CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten**: With `--allow-root` alone (which
+implies `within`) and an output outside the root, the output is written (the `--output` file is a host output), and an
+input outside the root is refused with the error about the allowed roots, exit code 1, and no output. This scenario is
+tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten`.
+
+**CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput**: A project outside the only allowed root names a
+Markdown file inside it; the project is read through the host scope, the exit code is 0, and the output outside the root
+is written. This scenario is tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput`.
+
+**CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent**: A project outside the root names
+an input outside the root: the run exits with 1, names the input, and writes nothing. Another project names its own
+output outside the root: the content scope refuses it with an access error and nothing is written. This scenario is
+tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent`.
+
+**CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder**: Two `--theme` files in two folders
+outside the root each name a font beside them; plain Markdown inside the root compile with both fonts embedded and no
+`PM0018`. This scenario is tested by `CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder`.
+
+**CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded**: A project that attaches its
+project files, with the project file and the `--theme` file outside the root, embeds both files. This scenario is tested
+by `CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded`.
 
 **CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError**: The input file lies in a real folder, and the output
 path names the same file through a symbolic link to that folder; the run is refused with the error that the output file
@@ -299,6 +317,42 @@ reports `is also the project file`, exits with 1, and the project file keeps its
 the context is refused with an `InvalidOperationException` that names the project file, and the project file keeps its
 content. This scenario is tested by `CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject`.
 
+**CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme**: The output option names the
+theme file of `--theme`, for Markdown files and for a project; each run reports `is also a theme file or a project
+file`, exits with 1, writes no PDF file, and the theme keeps its text. These scenarios are tested by
+`CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme` and
+`CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme`.
+
+**CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes**: A theme extends a theme that extends a
+third; the output names the file at the bottom of the chain and then the one in the middle; both runs are refused as
+above and all three files keep their text. This scenario is tested by
+`CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes`.
+
+**CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme**,
+**CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme**, and
+**CompileCommand_Run_OutputIsThemeFileThroughALinkedFolder_IsRefusedAndKeepsTheme**: The output reaches the theme file
+through a path that goes down a folder and up again, through a hard link, and through a link to its folder; each is
+refused as above and the theme keeps its text. The linked folder case is skipped where links cannot be created, and
+failed in CI, which requires them; it is supplementary evidence and no requirement links it. These scenarios are tested
+by the three tests named.
+
+**CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject**: The output names a theme
+file that the project lists in its `theme` key, and the project file when a theme is given too; each is refused and the
+file keeps its text. These scenarios are tested by the two tests named.
+
+**CompileCommand_Run_ThemeChain_OtherOutput_IsWritten**: With a theme that extends another, an output that is none of
+the files is written and the run exits with 0. This scenario is tested by
+`CompileCommand_Run_ThemeChain_OtherOutput_IsWritten`.
+
+**CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme**: The `--log` option names the theme file of
+`--theme`, and a file that the theme extends; the first is refused when the context is created, with an
+`InvalidOperationException` that names the theme file, the second after the themes are loaded, with the error that the
+log file cannot be used, before the log is opened and with no PDF file written; the theme files keep their text. These
+scenarios are tested by the two tests named.
+
 **CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput**: The `--log` option names an input file that the
 project lists; after the project is loaded the run reports that the log file cannot be used, exits with 1, writes no PDF
 file, and the input keeps its content, because the log was never opened. This scenario is tested by
@@ -408,6 +462,23 @@ the second has no PDF/A identification, and the third identifies itself as PDF/A
 `--pdfa a3u --attach-sources`, and the project also without them; the files from the options embed the Markdown source
 and the file without the option embeds nothing. This scenario is tested by
 `CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources`.
+
+**CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions**: A compile function that records the
+options is run without and with `--system-fonts`; `UseSystemFonts` is false and then true. This scenario is tested by
+`CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions`.
+
+**CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects**: A Markdown file with a CJK character is
+compiled as plain files, as a project, and as files that go through a project (`--meta`), without and with
+`--system-fonts`, with the real library and the fonts of the machine, whatever they are; without the option the warning
+`PM0035` suggests the option; with it the output never suggests the option and has either the note `PM0046` (a font was
+found) or the warning without the suggestion; text that the bundled fonts cover gives the same file with and without the
+option and no note. This scenario is tested by
+`CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects`.
+
+**CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile**: A Pandoc defaults file that names its
+input by a bare name is compiled without the option, which reports the file as missing with exit code 1, and with
+`--pandoc-base defaults-file`, which writes the PDF file. This scenario is tested by
+`CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile`.
 
 **CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused**: A project inside the root names an input file
 outside the root, and the run has `--allow-root` for the folder of the project; the input is reported, the exit code is

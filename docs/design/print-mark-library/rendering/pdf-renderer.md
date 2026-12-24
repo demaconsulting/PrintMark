@@ -119,6 +119,17 @@ of its own geometry when it has one and the size of the layout otherwise.
   with no image written for it. The tagging, alternative text, and bounding box code is the same for both, so a vector
   figure has the same structure and the same place in the reading order as a figure of pixels, all its text is in
   embedded fonts, and the accessibility and PDF/A checks that the compiler runs on the finished file find nothing in it.
+  A picture whose element is a `Formula` (an equation, see *StructureTagger Design*) is drawn inside a span of marked
+  content `/Span <</ActualText (tex)>> BDC ... EMC` that lies within the marked content of the formula element and holds
+  the drawing, where `tex` is the TeX text that is also the alternate description of the element: the glyphs of an
+  equation are those of a math font (the mathematical italic letters of Unicode), which text extraction cannot map back
+  to what the author wrote, so a reader or a search tool that copies the equation gets the TeX (the same mechanism as
+  the *Replacement text of broken tokens*). Every other picture is drawn as before. A picture that has a link
+  (`PlacedImage.Link`: an equation in link text, whose formula element is a child of the link element) gets a clickable
+  area of that link over its bounds, added right after it is drawn while the link element is open (`AddLinkArea` with
+  the TeX as the description of the area, shared with the areas of the text of the link), so the whole text of a link
+  with an equation in it can be clicked; a picture without a link gets none. The picture of an equation is a transparent
+  drawing, so no white box is painted behind it (see *VectorPainter Design*).
 - **Empty table cells** (`PlacedCellAnchor`) draw nothing but enter their element, so that every row of a table has all
   its cells.
 - **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty
@@ -147,6 +158,16 @@ shown, the blank space glyph that ends a line of running text included (it is no
 adjustments of a justified line are not changed by it. Layout measured the run as the face plus the spacing of each
 character, so a spaced run ends where layout said it would.
 
+##### Text rise
+
+A run with a rise other than zero (a superscript or a subscript) sets the text rise operator (`Ts`) to the rise right
+after the position of the run is set, and sets it back to zero after the text of the run, before the text object ends.
+The rise is graphics state like the character spacing, so the reset keeps the next run on the baseline; a run without a
+rise writes no operator, so the file of text without scripts is exactly the file as before. The rise is the one of the
+placed run (layout coordinates run downward, but the operator takes the rise upward, as the run carries it). The
+underline and strike-through lines of a raised run are drawn at its raised baseline. The rise moves the glyphs only, so
+the text that a reader extracts and the structure of the page do not change.
+
 ##### Destinations, bookmarks, and page labels
 
 After the last page the renderer sets one named destination for every `PlacedDestination` of the pages, in the order of
@@ -161,7 +182,21 @@ numbering style (decimal, Roman, or letters), prefix, and first number; a layout
 A line of running text ends with a blank space glyph (code lines do not), drawn after the measured text and not counted
 in any width. Text extraction sees only glyphs in drawing order, so without it the last word of a line and the first
 word of the next would read as one word, and a list marker would be joined to its text. The space is drawn inside the
-element of the last stretch, so it is part of the element's text.
+element of the last stretch, so it is part of the element's text. No space is drawn after a run that does not end its
+word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a zero-width space inside a
+word (`WordContinues`), so that the word reads unbroken.
+
+##### Replacement text of broken tokens
+
+A run that is a piece of a long token that a line broke inside (`PlacedRun.Fragment`) is drawn inside a marked-content
+sequence `/Span <</ActualText (...)>> BDC ... EMC` (ISO 32000-2, 14.9.4), within the marked content of the element of
+the line. The piece that starts the token carries the whole token as its replacement text and every later piece an empty
+one, so text extraction and copy-paste give the token back whole, in reading order, even over several lines or cells.
+The sequence encloses the text object of the run only; the line-end space of the last piece is drawn after it as a run
+of its own, so that it still separates words. The sequence is not written for runs without a fragment, so the file of
+text without broken tokens is exactly the file as before. Spike result: the text extractor of the PDF library applies
+the replacement text once for the whole span and the empty one of the later pieces adds nothing; the structure of the
+page and the PDF/A and PDF/UA checks are unchanged.
 
 ##### Justified lines
 

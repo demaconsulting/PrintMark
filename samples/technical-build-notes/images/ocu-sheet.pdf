@@ -1,0 +1,94 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 215] /Contents 4 0 R /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 492 >>
+stream
+0.97 0.97 0.95 rg 0 0 360 215 re f
+0.2 0.25 0.35 rg 0 155 360 60 re f
+1 1 1 rg
+BT /F2 20 Tf 20 187 Td (Orchid Control Unit) Tj ET
+0.85 0.88 0.95 rg
+BT /F1 11 Tf 20 167 Td (Data sheet OCU-DS-0042, revision C) Tj ET
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 20 120 Td (Supply: 24 V DC, 12 W maximum) Tj ET
+BT /F1 11 Tf 20 98 Td (Flash: 1024 KiB, RAM: 256 KiB) Tj ET
+BT /F1 11 Tf 20 76 Td (Temperature: -40 to 85 degrees C \(extended board\)) Tj ET
+BT /F1 11 Tf 20 54 Td (Service connector: see page 2) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 215] /Contents 6 0 R /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 1153 >>
+stream
+1 1 1 rg 0 0 360 215 re f
+0.1 0.1 0.1 rg
+BT /F2 15 Tf 20 187 Td (Service connector pinout) Tj ET
+0.2 0.25 0.35 rg 20 145 40 24 re f
+1 1 1 rg
+BT /F2 11 Tf 37 153 Td (1) Tj ET
+0.93 0.95 0.98 rg 60 145 220 24 re f
+0.2 0.25 0.35 RG 0.75 w 60 145 220 24 re S
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 70 153 Td (24 V supply) Tj ET
+0.2 0.25 0.35 rg 20 113 40 24 re f
+1 1 1 rg
+BT /F2 11 Tf 37 121 Td (2) Tj ET
+0.93 0.95 0.98 rg 60 113 220 24 re f
+0.2 0.25 0.35 RG 0.75 w 60 113 220 24 re S
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 70 121 Td (Ground) Tj ET
+0.2 0.25 0.35 rg 20 81 40 24 re f
+1 1 1 rg
+BT /F2 11 Tf 37 89 Td (3) Tj ET
+0.93 0.95 0.98 rg 60 81 220 24 re f
+0.2 0.25 0.35 RG 0.75 w 60 81 220 24 re S
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 70 89 Td (Serial transmit) Tj ET
+0.2 0.25 0.35 rg 20 49 40 24 re f
+1 1 1 rg
+BT /F2 11 Tf 37 57 Td (4) Tj ET
+0.93 0.95 0.98 rg 60 49 220 24 re f
+0.2 0.25 0.35 RG 0.75 w 60 49 220 24 re S
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 70 57 Td (Serial receive) Tj ET
+0.2 0.25 0.35 rg 20 17 40 24 re f
+1 1 1 rg
+BT /F2 11 Tf 37 25 Td (5) Tj ET
+0.93 0.95 0.98 rg 60 17 220 24 re f
+0.2 0.25 0.35 RG 0.75 w 60 17 220 24 re S
+0.1 0.1 0.1 rg
+BT /F1 11 Tf 70 25 Td (Reset) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000799 00000 n 
+0000000935 00000 n 
+0000002139 00000 n 
+0000002209 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+2284
+%%EOF

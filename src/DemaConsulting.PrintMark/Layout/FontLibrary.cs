@@ -290,7 +290,7 @@ internal sealed class FontFace
             return text;
         }
 
-        return _library is null ? ShowableAlone(text, missing) : FontLibrary.MakeShowable(this, text, missing);
+        return _library is null ? ShowableAlone(text, missing) : _library.MakeShowable(this, text, missing);
     }
 
     /// <summary>
@@ -400,7 +400,8 @@ internal sealed class FontFace
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The library exists so that the output never depends on fonts installed on the machine that compiles it and so
+///         The library exists so that the output never depends on fonts installed on the machine that compiles it (unless
+///         the caller opts in, see below) and so
 ///         that nothing but this class knows where the font files live. Faces load on first use and are then shared, so
 ///         a document pays only for the faces it uses and repeated requests give the same instance. A family is found
 ///         by a <see cref="FontResolver"/> over the standard fallback chain, with the custom faces of the theme as
@@ -412,6 +413,17 @@ internal sealed class FontFace
 ///         A character that no face of the chain has would be drawn as an empty box and make the PDF file inaccessible,
 ///         so <see cref="FontFace.MakeShowable"/> replaces it with a question mark before the text is measured or drawn,
 ///         and reports what it replaced so that the caller can warn the author.
+///     </para>
+///     <para>
+///         <b>Installed fonts are opt-in.</b> A library made with a <see cref="SystemFonts"/> (the compiler does that only
+///         for <see cref="CompileOptions.UseSystemFonts"/>) uses an installed face as the last resort for a character that
+///         no face of the chain has: the faces of the chain (and the custom faces of the theme, which are primary faces)
+///         decide everything they cover, and an installed face is asked only for the rest, so the output for text that
+///         the bundled fonts cover is the same with and without the option. Only a face that may be embedded and that
+///         PdfKit can load is used; the choice (the first family in a stable order that has the character, and in it the
+///         face of the weight and slant that match the text best) is the same for the same machine. Each installed face
+///         that was used is reported by <see cref="SystemFontReport"/>. A library without a <see cref="SystemFonts"/>
+///         never looks at an installed font.
 ///     </para>
 ///     <para>
 ///         Thread safety: all members are safe for concurrent use. <see cref="Default"/> is a process-wide instance;
@@ -475,17 +487,49 @@ internal sealed class FontLibrary
     private readonly bool _kerning;
 
     /// <summary>
+    ///     The installed fonts that draw a character that no other face has, or <see langword="null"/> when the library
+    ///     never uses an installed font.
+    /// </summary>
+    private readonly SystemFonts? _systemFonts;
+
+    /// <summary>
+    ///     The installed face chosen for a character, by the weight and slant of the text and the character; the value is
+    ///     <see langword="null"/> when no usable installed face has the character.
+    /// </summary>
+    private readonly ConcurrentDictionary<(bool Bold, bool Italic, int CodePoint), SourceFace?> _systemChoices = new();
+
+    /// <summary>
+    ///     The installed faces that PdfKit could not load (a format or a license that it refuses); they are skipped.
+    /// </summary>
+    private readonly ConcurrentDictionary<SourceFace, byte> _unusableSystemFaces = new();
+
+    /// <summary>
+    ///     The installed faces that were used, each with the characters it was used for.
+    /// </summary>
+    private readonly ConcurrentDictionary<SourceFace, ConcurrentDictionary<int, byte>> _usedSystemFaces = new();
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all faces registered but none loaded
     ///     yet.
     /// </summary>
     /// <param name="kerning">Whether the faces apply the kerning pairs of the font when measuring and drawing.</param>
     /// <param name="custom">The custom font families of the theme, or <see langword="null"/> for none.</param>
-    public FontLibrary(bool kerning = false, CustomFonts? custom = null)
+    /// <param name="systemFonts">
+    ///     The installed fonts to use as the last resort for a character that no other face has, or <see langword="null"/>
+    ///     (the default) to never use an installed font.
+    /// </param>
+    public FontLibrary(bool kerning = false, CustomFonts? custom = null, SystemFonts? systemFonts = null)
     {
         _kerning = kerning;
         _customFonts = custom ?? CustomFonts.None;
+        _systemFonts = systemFonts;
         _resolver = _customFonts.Faces.Count == 0 ? BundledResolver : CreateResolver(_customFonts.Faces);
     }
+
+    /// <summary>
+    ///     Gets a value indicating whether this library uses installed fonts as the last resort.
+    /// </summary>
+    public bool UsesSystemFonts => _systemFonts is not null;
 
     /// <summary>
     ///     Gets the process-wide library, which keeps the loaded faces for the life of the process.
@@ -572,8 +616,9 @@ internal sealed class FontLibrary
             {
                 // A character that the face has no glyph for is left out (nothing is drawn as an empty box), except white
                 // space: its advance is part of the text, so a space that the face lacks (a theme font may) is drawn with the
-                // first face of the chain that has it, in the same stretch structure that measured it
-                var drawn = face.CanShow(rune.Value) ? face : SpaceFace(primary, rune);
+                // first face of the chain that has it, in the same stretch structure that measured it. When installed fonts
+                // are on, a character that nothing else has is drawn with the installed face chosen for it (the last resort)
+                var drawn = face.CanShow(rune.Value) ? face : SpaceFace(primary, rune) ?? SystemFace(primary, rune);
                 if (drawn is null)
                 {
                     continue;
@@ -590,6 +635,119 @@ internal sealed class FontLibrary
         }
 
         return [.. stretches.Select(stretch => new FaceRun(stretch.Face, stretch.Text.ToString()))];
+    }
+
+    /// <summary>
+    ///     Gets the face that draws a character that neither the face of its stretch nor the chain has, when installed fonts
+    ///     are on, and records that the installed face was used.
+    /// </summary>
+    /// <param name="primary">The primary face of the text.</param>
+    /// <param name="rune">The character.</param>
+    /// <returns>
+    ///     The face of an installed font that has the character; <see langword="null"/> when installed fonts are off, the
+    ///     character needs no glyph (white space, an invisible character), or no usable installed font has it.
+    /// </returns>
+    private FontFace? SystemFace(FontFace primary, Rune rune)
+    {
+        if (ChooseSystemFace(primary, rune.Value) is not { } source)
+        {
+            return null;
+        }
+
+        _usedSystemFaces.GetOrAdd(source, _ => new ConcurrentDictionary<int, byte>())[rune.Value] = 0;
+        return FallbackFace(source);
+    }
+
+    /// <summary>
+    ///     Chooses the installed face that draws a character that nothing else has.
+    /// </summary>
+    /// <remarks>
+    ///     The families are tried in the stable order of <see cref="SystemFonts.Faces"/>; the first family with a usable face
+    ///     that has the character wins, and in it the face whose weight and slant differ least from those of the text (a
+    ///     bold request prefers a bold face, an upright request an upright face; the first of equals wins). A face that
+    ///     PdfKit cannot load (an outline format or an embedding license that it refuses) is skipped, so a character that
+    ///     only such a face has stays missing instead of failing the compilation.
+    /// </remarks>
+    /// <param name="primary">The primary face of the text, whose weight and slant the installed face should match.</param>
+    /// <param name="codePoint">The Unicode scalar value of the character.</param>
+    /// <returns>The face; <see langword="null"/> when installed fonts are off, the character needs no glyph, or no usable face has it.</returns>
+    private SourceFace? ChooseSystemFace(FontFace primary, int codePoint)
+    {
+        if (_systemFonts is null || !GlyphFallback.NeedsGlyph(codePoint))
+        {
+            return null;
+        }
+
+        return _systemChoices.GetOrAdd((primary.Bold, primary.Italic, codePoint), key =>
+            _systemFonts.Faces
+
+                // GroupBy keeps the families in the order of their first face, and the faces of a family in order; the
+                // character is looked up lazily, so the faces of the families after the winning one are never read
+                .GroupBy(face => face.Family, StringComparer.OrdinalIgnoreCase)
+
+                // OrderBy is stable, so of two faces that match equally well the earlier one in the stable order wins
+                .SelectMany(family => family
+                    .Where(face => !_unusableSystemFaces.ContainsKey(face) && face.Covers(key.CodePoint))
+                    .OrderBy(face => (face.IsBold == key.Bold ? 0 : 2) + (face.IsItalic == key.Italic ? 0 : 1)))
+                .FirstOrDefault(face => CanLoadSystemFace(face, key.CodePoint)));
+    }
+
+    /// <summary>
+    ///     Determines whether an installed face loads in PdfKit and has a glyph for a character.
+    /// </summary>
+    /// <param name="face">The installed face.</param>
+    /// <param name="codePoint">The character.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the face is usable for the character; a face that fails to load is remembered as
+    ///     unusable and gives <see langword="false"/> for every character.
+    /// </returns>
+    private bool CanLoadSystemFace(SourceFace face, int codePoint)
+    {
+        try
+        {
+            return PdfFontOf(face).TryGetGlyphId(codePoint, out var glyph) && glyph != 0;
+        }
+        catch (Exception ex) when (ex is PdfFormatException or PdfUnsupportedFeatureException or PdfFontLicenseException or InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            _unusableSystemFaces[face] = 0;
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Reports the installed fonts that were used, one note for each, so that a document whose output depends on the
+    ///     machine says so.
+    /// </summary>
+    /// <remarks>
+    ///     Call it after the layout and the rendering, when every face that is used has been asked for. The notes are in
+    ///     the order of the family, the file name, and the index in the file, and the characters of a note are in order of
+    ///     their code points, so the same input on the same machine gives the same notes.
+    /// </remarks>
+    /// <returns>One <see cref="DiagnosticCodes.SystemFontUsed"/> (Info) for each used installed face; empty when none was used.</returns>
+    public IReadOnlyList<Diagnostic> SystemFontReport()
+    {
+        const int Shown = 8;
+        var notes = new List<Diagnostic>();
+        foreach (var used in _usedSystemFaces
+            .OrderBy(entry => entry.Key.Family, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(entry => entry.Key.Family, StringComparer.Ordinal)
+            .ThenBy(entry => entry.Key.FileName, StringComparer.Ordinal)
+            .ThenBy(entry => entry.Key.FaceIndex))
+        {
+            var characters = used.Value.Keys.Order().ToList();
+            var named = string.Join(", ", characters.Take(Shown).Select(codePoint => $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)}"));
+            var more = characters.Count > Shown ? $" and {characters.Count - Shown} more" : string.Empty;
+            var file = used.Key.FaceIndex > 0 ? $"{used.Key.FileName}, face {used.Key.FaceIndex}" : used.Key.FileName;
+            notes.Add(new Diagnostic(
+                DiagnosticSeverity.Info,
+                DiagnosticCodes.SystemFontUsed,
+                $"The installed font '{used.Key.Family}' (file '{file}') draws {characters.Count} character(s) that no bundled or theme font has: {named}{more}. "
+                    + "The document now depends on the fonts installed on this machine; a machine without this font shows these characters as '?' (PM0035).",
+                null,
+                null));
+        }
+
+        return notes;
     }
 
     /// <summary>
@@ -620,7 +778,7 @@ internal sealed class FontLibrary
     /// <param name="text">The text.</param>
     /// <param name="missing">Receives the characters that were replaced, or is <see langword="null"/>.</param>
     /// <returns>The text that can be drawn.</returns>
-    internal static string MakeShowable(FontFace primary, string text, ICollection<int>? missing)
+    internal string MakeShowable(FontFace primary, string text, ICollection<int>? missing)
     {
         var result = new StringBuilder(text.Length);
 
@@ -647,6 +805,13 @@ internal sealed class FontLibrary
                     result.Append(rune);
                     afterMissing = false;
                     afterBase = !Rune.IsWhiteSpace(rune);
+                }
+                else if (ChooseSystemFace(primary, codePoint) is not null)
+                {
+                    // The last resort: an installed font has the character (only when installed fonts are on)
+                    result.Append(rune);
+                    afterMissing = false;
+                    afterBase = true;
                 }
                 else if (!GlyphFallback.NeedsGlyph(codePoint))
                 {

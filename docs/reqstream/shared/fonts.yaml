@@ -149,6 +149,21 @@ sections:
             tests:
               - Fonts_FaceFromBytes_WithFamilyAndStyle_IsEqualByDataFamilyAndStyleAndReportsEmbedding
 
+          - id: PrintMark-Shared-Fonts-SystemFonts
+            title: >-
+              The Fonts package shall make a face from a font file and list the fonts installed on the host only when
+              the caller asks, and each such face shall report the file it was read from, its family, whether the
+              license flag of the font permits embedding, and whether it covers a given code point, without ever
+              throwing for the coverage.
+            justification: |
+              The opt-in use of installed fonts for the characters that no bundled font has must find the faces that
+              cover a character, skip a face whose license forbids embedding it in a PDF file, and name the file of the
+              face that was used; installed fonts must never be consulted unless the caller asks, so that the default
+              output does not depend on the machine.
+            tags: [shared]
+            tests:
+              - Fonts_SystemFonts_FaceFromFileAndInstalledCatalog_ReportFileEmbeddingAndCoverage
+
           - id: PrintMark-Shared-Fonts-PdfKitInterop
             title: >-
               Each face of the Fonts data packages shall load in PdfKit from the stream and the face index that the face

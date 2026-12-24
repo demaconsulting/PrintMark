@@ -553,7 +553,7 @@ internal static class Validation
 
             // The scope creates the folder of the results file when it does not exist and writes the file atomically,
             // replacing a link or hard link at its path instead of writing through it
-            context.Files.WriteAllText(context.ResultsFile, content);
+            context.Host.WriteAllText(context.ResultsFile, content);
             context.WriteLine($"Results written to {context.ResultsFile}");
         }
         // Only the exceptions that the scope and the write document are reported as an 'Error:' line with exit code 1:

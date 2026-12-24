@@ -329,6 +329,11 @@ internal sealed partial class SvgTranslator
     private void EmitText(TextRun run, double x, double y, Matrix matrix, double opacity)
     {
         var style = run.Style;
+        if (style.Visible && run.Text.Length > 0 && style.FillPaintId is not null && style.FillOpacity * opacity > 0)
+        {
+            throw new SvgUnsupportedException("the SVG fills text with a gradient, which cannot be drawn as vectors");
+        }
+
         if (!style.Visible || run.Text.Length == 0 || style.Fill is not { } color)
         {
             return;

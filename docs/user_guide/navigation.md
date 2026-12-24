@@ -61,9 +61,24 @@ A link to a heading that does not exist, to a file that has no headings, or to a
 reported (`PM0028`) and its text is written without a link. It is a warning, and an error with `--strict` or `strict:
 true`, in plain Markdown files as well as in a project, so a build can refuse a document with a broken link.
 
+### Anchors in Other Files
+
+In Pandoc, all the input files become one document and the identifiers of their headings are one set, so
+`[the setup chapter](#setup-steps)` may name a heading that is written in another file. PrintMark follows that rule:
+when the link names no heading of its own file and exactly one heading of the other files of the document has the anchor
+(the automatic anchor, a custom identifier, or the automatic anchor of a heading with a custom identifier), the link
+jumps to that heading, with no message. A heading of the file itself always wins. When two or more other files have the
+anchor, the link is not resolved: its text is written without a link (`PM0028`, as before), and a second report
+(`PM0043`, a warning, and an error with `--strict`) names the files, so write `b.md#setup-steps` to choose one. A link
+that names a file (`b.md#anchor`) never looks in other files.
+
+The rule is on by default, also for Pandoc defaults files and for plain files. Set `document-wide-links: false` in a
+native project to turn it off, so that `#anchor` names only the headings of its own file, as in a repository viewer.
+
 ### Destinations in the PDF File
 
-Every heading, and every figure or table that has a caption, is a named destination of the PDF file. The name is built
+Every heading, and every figure, table, or numbered equation that has a caption or a number, is a named destination of
+the PDF file. The name is built
 from the position of the file in the document and the anchor, not from the name of the file, so the same content gives
 the same PDF file wherever the project is stored. The links, the table of contents, and the bookmarks all use these
 destinations.
@@ -264,7 +279,9 @@ a note (`PM0030`).
 ## Bookmarks
 
 The PDF file gets a bookmark outline, which a viewer shows as a navigation pane, built from the headings in document
-order. The `navigation.bookmarks` key of the theme controls it:
+order. A bookmark is plain text, so a heading with TeX math has its math as typed, such as `The $x^2$ law`; the table of
+contents and the lists draw the math of a heading or caption like the heading does. The `navigation.bookmarks` key of
+the theme controls it:
 
 | Key | Meaning |
 | ------------- | ----------------------------------------------------------------------------------- |
@@ -278,7 +295,37 @@ navigation:
 ```
 
 The heading of a table of contents or a list is not a bookmark, and a bookmark shows the section number of its heading
-when headings are numbered.
+when headings are numbered. The bookmark of an appendix shows its label, such as "Appendix A Pinned toolchain" or
+"A.1 Compiler".
+
+## Appendices
+
+Regulated and technical documents put appendices after the body, lettered A, B, C with sections A.1 and A.2. Two ways
+start them, and both need heading numbers (`heading-numbers: {enabled: true}`, see *Project Files*):
+
+- A part with `appendix: true` makes every heading of the part an appendix heading. A project can hold several appendix
+  parts; the letters go on from one to the next.
+- A level-1 heading that ends in `{.appendix}` (or `{#id .appendix}` with an identifier) starts the appendices there and
+  stays in effect to the end of its part, like `\appendix` in LaTeX. The class is only for level-1 headings; on another
+  level it has no effect and is reported (`PM0042`).
+
+```yaml
+parts:
+  - {id: contents, kind: toc}
+  - {id: body, files: [guide.md], start: next}
+  - {id: annex, files: [limits.md, tools.md], start: next, appendix: true}
+```
+
+Each level-1 heading of an appendix part is the next appendix ("Appendix A", "Appendix B"), its sections are A.1 and
+A.2, and below them A.1.1. The contents lists the appendices after the body with the same labels, the bookmarks have the
+same titles, a running header that shows the section number shows the label, and a screen reader and a search read
+"Appendix A Title" as the heading. The prefix and the style of the letters are theme settings, see *Themes*.
+
+The mark is not part of the heading text, and it does not change the anchor of the heading: `# Limits {.appendix}` is
+reached with `[limits](#limits)` like any other heading. The numbers of tables and figures do not change in an appendix:
+the counters of the document go on, so the first table of an appendix after three tables in the body is "Table 4", not
+"Table A.1". With heading numbers off, or in a part with `numbered: false`, the marker has no effect and `PM0042` says
+so (a warning, also in a strict project).
 
 ## Page Labels
 

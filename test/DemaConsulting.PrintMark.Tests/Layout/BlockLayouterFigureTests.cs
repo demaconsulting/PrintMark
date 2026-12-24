@@ -168,7 +168,7 @@ public class BlockLayouterFigureTests
     }
 
     /// <summary>
-    ///     Proves that a picture that cannot be a vector drawing (an SVG with a gradient) is placed as pixels at the size it
+    ///     Proves that a picture that cannot be a vector drawing (an SVG with a pattern) is placed as pixels at the size it
     ///     has, and reported once as a warning with the code PM0038, the reason, the source, and the line, and never as an
     ///     error (strict mode makes it one later), and that the figure still gets its number.
     /// </summary>
@@ -177,7 +177,7 @@ public class BlockLayouterFigureTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("fade.svg", FigureWorkspace.GradientSvg);
+        workspace.WriteText("fade.svg", FigureWorkspace.PatternSvg);
 
         // Act
         var (rows, layouter) = Run(workspace, "Intro.\n\n![Fade](fade.svg)\n");
@@ -191,7 +191,7 @@ public class BlockLayouterFigureTests
         Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
         Assert.Equal((FigureWorkspace.Source, 3), (note.Source, note.Line));
         Assert.Contains("is drawn as pixels, not as vectors", note.Message, StringComparison.Ordinal);
-        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+        Assert.Contains("pattern", note.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -20,6 +20,19 @@ package PrintMarkLibrary_Theme {
         enum Em;
     }
 
+    enum def AppendixNumberStyle {
+        doc /* The style of the first level of the number of an appendix: capital letters (A, B, ..., Z, AA), small letters, or numbers. */
+        enum UpperAlpha;
+        enum LowerAlpha;
+        enum Decimal;
+    }
+
+    attribute def AppendixNumbering {
+        doc /* How appendices are numbered when heading numbering is on (heading-numbers.appendix): the text before the letter of a level-1 appendix heading ("Appendix A") and the style of the letters; the sub-levels follow the format of the heading numbers with the letter in place of the first counter. */
+        attribute prefix : String;
+        attribute style : AppendixNumberStyle;
+    }
+
     enum def TableBorders {
         doc /* Which lines a table draws. */
         enum Horizontal;
@@ -177,6 +190,19 @@ package PrintMarkLibrary_Theme {
         doc /* How hyperlinks look. */
         attribute color : Rgb;
         attribute underline : Boolean;
+    }
+
+    attribute def CrossReferenceStyle {
+        doc /* How numbered cross-references are written (the cross-references section of a theme): the singular and plural words of the six kinds of label (figure, table, section, equation, listing, appendix), whether the numbers are links, whether three or more consecutive numbers collapse to a range, the delimiter between references and between the ends of a range, the template of the page form with {reference} and {page}, and the color and underline of a reference (unset: those of links). */
+        attribute singularWords : String [6];
+        attribute pluralWords : String [6];
+        attribute link : Boolean;
+        attribute ranges : Boolean;
+        attribute delimiter : String;
+        attribute rangeDelimiter : String;
+        attribute page : String;
+        attribute color : Rgb [0..1];
+        attribute underline : Boolean [0..1];
     }
 
     attribute def QuoteStyle {
@@ -459,8 +485,15 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/TableStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/NavigationStyle.cs",
-                "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs");
+                "src/DemaConsulting.PrintMark/Theming/SignatoryStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs",
+                "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme.yaml");

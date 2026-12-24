@@ -29,16 +29,24 @@ action: `CompileCommand` reads the input files, calls the public API of PrintMar
 through the `Context`, and writes the PDF file. `Validation` calls `Program.Run` and `CompileCommand.Run` to exercise
 the tool during self-testing and records the outcomes with `TestResults`.
 
-Every file access of the tool goes through one FileScope scope, which the `Context` creates from the command line (see
-*FileScope*, the Shared Package integration design): `Context` opens the log file with it, `CompileCommand` reads the
-inputs and writes the PDF file with it, `Validation` writes the results file with it and creates its scratch folders
-with its `ScratchDirectory`, and `Context` also decides with it whether two file names reach one file, so that no
-output, log, or results file replaces an input. The tool has no file access of its own: the banned-API list of FileScope
-makes the build fail when a unit uses a `System.IO` file API that bypasses the scope. The one file access that is not
-a path of the user is made inside the library, not by the tool: the private scratch folder of a diagram exported to
-vector graphics, which the library creates under every scope that the tool made (`--file-access follow`, `within`,
-`block`, or `--allow-root`; it is part of the tool, not content of the document; see *PrintMarkLibrary System Design*,
-*Dependencies*, and the *Compiler* unit design), so diagrams are vector graphics in a confined run as well.
+Every file access of the tool goes through one of two FileScope scopes, which the `Context` creates (see *FileScope*,
+the Shared Package integration design). The **content scope** (`Context.Files`) is built from the command line
+(`--file-access` and `--allow-root`) and reads everything that a document names: `CompileCommand` reads the Markdown
+inputs with it, and the library reads the files of a project, the attachments, the pictures, and the files that pictures
+name through it. The **host scope** (`Context.Host`) is a trusted scope with the same base folder that the options do
+not confine, and it reads and writes what the person who runs the tool chose: `CompileCommand` reads the `--theme` files
+(with the fonts and images next to them) and the root project file and writes the `--output` file with it, `Context`
+opens the log file with it, `Validation` writes the results file with it, and `Context` decides with it whether two file
+names reach one file, so that no output, log, or results file replaces an input. This split is the one deliberate
+relaxation of confinement: the invoker, not the content of a document, chooses these files, so a document cannot reach
+them, a theme can read only the folder of its own file (a path that leaves it is refused), and the content scope is not
+changed. `Validation` also creates its scratch folders with its `ScratchDirectory`. The tool has no file access of its
+own: the banned-API list of FileScope makes the build fail when a unit uses a `System.IO` file API that bypasses the
+scope, and the library, which receives the content scope as the content resolver of the compile
+(`CompileOptions.Resources`), has none either: a diagram is drawn to vector graphics in memory, under every scope that
+the tool made (`--file-access follow`, `within`, `block`, or `--allow-root`), and the files that a picture names are
+read through that scope and judged by its roots and links (see *PrintMarkLibrary System Design*, *Dependencies*, and the
+*Compiler* unit design).
 
 The tool contains no PDF, Markdown, project, or layout code of its own. Everything that the document looks like and
 everything that a project says is decided by PrintMarkLibrary; the tool only turns command-line arguments into library
@@ -55,7 +63,9 @@ options and project overrides and library diagnostics into messages.
   an argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` and the options
   `--title <text>`, `--author <text>`, `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta
   <key=value>` (repeatable), `--theme <file>` (repeatable), `--page-size letter|a4`, `--justify`,
-  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, and `--strict`; and the general options
+  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, `--system-fonts`, `--strict`, and `--pandoc-base
+  working|defaults-file` (the folder that the relative paths of a Pandoc defaults file are relative to; the default is
+  the file's `x-printmark: {base: ...}`, else the working folder); and the general options
   `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias
   for `--results`), `--depth <n>`, and `--log <file>`; and the file access options `--file-access
   follow|within|block` (default `follow`) and `--allow-root <folder>` (repeatable; implies `within`), which are the
@@ -88,17 +98,17 @@ options and project overrides and library diagnostics into messages.
 - *Contract*: UTF-8 Markdown text, joined in the order of the command line into one document, or a project file that
   lists the files (see the user guide). With a project, the options of the command line win over the project.
 - *Constraints*: Every file must exist; a file listed twice, or equal to the output file or to the project file, is an
-  error. Two names are the
-  same file when their real paths are equal (FileScope resolves every link on the path, in the file name and in every
-  folder, and the spelling that the file system stores, so names that differ only in letter case on a file system that
-  ignores case are equal too), or when both exist and have the same file identity (two hard links of one file). The log
-  file and the results file must not be an input file, the project file, or a theme file either (opening or writing them
-  would replace it), and the results file must not be the output file or the log file. The link
+  error. Two names are the same file when their real paths are equal (FileScope resolves every link on the path, in the
+  file name and in every folder, and the spelling that the file system stores, so names that differ only in letter case
+  on a file system that ignores case are equal too), or when both exist and have the same file identity (two hard links
+  of one file). The log file and the results file must not be an input file, the project file, or a theme file either
+  (opening or writing them would replace it), and the results file must not be the output file or the log file. The link
   mode of the run decides which paths may be read or written: `follow` (the default) uses any link, `within` only links
-  whose target is inside an allowed root, and `block` no link; a path that the scope refuses, for any class of file (an
-  input, a project or theme file, the PDF file, the log file, or the results file), is reported as an error and nothing
-  is written. Markdown has no syntax errors, so a file is never rejected for its content:
-  constructs that cannot be rendered are replaced by readable text and reported as warnings.
+  whose target is inside an allowed root, and `block` no link; a path of the content that the scope refuses (an input,
+  or a file that a project names) is reported as an error and nothing is written. The theme files, the project file, the
+  PDF file, the log file, and the results file are host inputs and outputs that the link mode and the roots do not apply
+  to. Markdown has no syntax errors, so a file is never rejected for its content: constructs that cannot be rendered are
+  replaced by readable text and reported as warnings.
 
 **PDF File** (outbound): the output file named with `--output`.
 
@@ -111,9 +121,9 @@ options and project overrides and library diagnostics into messages.
   output file that existed before is left untouched and the temporary file is removed. A link or hard link at the output
   path is replaced and never written through, so the file it points to keeps its content. A reader of the folder
   therefore never sees a half-written file.
-- *Constraints*: The path must be writable and, in the `within` and `block` modes, inside an allowed root; a folder that
-  cannot be created, a file that cannot be written or replaced (for example a path that is an existing folder), or a
-  path that the scope refuses, is reported as an `Error:` with exit code 1.
+- *Constraints*: The path must be writable (it is a host output, so `--file-access` and `--allow-root` do not apply to
+  it); a folder that cannot be created, a file that cannot be written or replaced (for example a path that is an
+  existing folder), or a path that the scope refuses, is reported as an `Error:` with exit code 1.
 
 **SOURCE_DATE_EPOCH** (inbound): the environment variable of the Reproducible Builds project.
 
@@ -224,9 +234,9 @@ an error, and produces the same bytes for the same inputs on the same runtime.
    first argument returns at once without building the catalog.
 3. `Program.Main` calls `Context.Create(args)`, which parses the arguments (input files, project files, output file,
    document options, metadata values, theme files, page size, layout flags, PDF/A level, and the general options),
-   creates the file scope from `--file-access` and `--allow-root`, and opens the log file if `--log` was specified. An
-   `ArgumentException` or `InvalidOperationException` at this point is caught, written to stderr, and causes exit
-   code 1.
+   creates the content scope from `--file-access` and `--allow-root` and the trusted host scope, and opens the log file
+   if `--log` was specified. An `ArgumentException` or `InvalidOperationException` at this point is caught, written to
+   stderr, and causes exit code 1.
 4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
    - `--version` flag → `context.WriteLine(Version)`, then return.
    - Otherwise, `PrintBanner` is called first; then:
@@ -235,9 +245,9 @@ an error, and produces the same bytes for the same inputs on the same runtime.
      - No such flag → `CompileCommand.Run(context)`.
 5. `CompileCommand.Run` checks the input and output files (or the project and its output), reads `SOURCE_DATE_EPOCH`,
    loads a project through the library with the overrides of the command line, or reads every input file as UTF-8 text
-   through the scope, compiles with the library, reports each diagnostic through the context, and, when there is no
-   error, has the scope write the PDF file (the scope creates the missing folders and replaces the output file in one
-   step).
+   through the content scope, compiles with the library (the theme files and the project file through the host scope),
+   reports each diagnostic through the context, and, when there is no error, has the host scope write the PDF file (the
+   scope creates the missing folders and replaces the output file in one step).
 6. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise). An expected failure that
    escapes to `Program.Main` (an argument, operation, file-system, or bad-data exception) is written to stderr as
    `Error: {message}` and causes exit code 1; any other exception is written as `Unexpected error: {message}` and
@@ -253,21 +263,23 @@ an error, and produces the same bytes for the same inputs on the same runtime.
 - Immutability: `Context` properties are set once at construction via `init` accessors and are read-only thereafter;
   the lists of input files and keywords are copies of the parsed lists, exposed as read-only lists.
 - Resource lifecycle: `Context` implements `IDisposable`; callers must dispose it to close any open log file handle and
-  to release the file scope, which holds the handles of its roots in the `within` and `block` modes.
-- Path safety: every path goes through the file scope of the `Context`, which resolves a relative path against the
-  working directory that it took once, when it was created, never against hidden process state. The tool never
-  overwrites an input: the output file is compared with every input file, and the log file and the results file with
-  every input file and with the output file, by real path and by file identity (see *Markdown Files and Project Files*
-  above). The
-  comparison is `Context.IsSameFile`, shared by `CompileCommand` and `Validation`, and uses nothing but the real-path
-  and file-identity decisions of FileScope.
+  to release the file scopes, the content scope of which holds the handles of its roots in the `within` and `block`
+  modes.
+- Path safety: every path goes through one of the two file scopes of the `Context`, which resolve a relative path
+  against the working directory that it took once, when it was created, never against hidden process state. The tool
+  never overwrites an input: the output file is compared with every input file, and the log file and the results file
+  with every input file and with the output file, by real path and by file identity (see *Markdown Files and Project
+  Files* above). The comparison is `Context.IsSameFile`, shared by `CompileCommand` and `Validation`, and uses nothing
+  but the real-path and file-identity decisions of FileScope.
 - File access policy: the user chooses with `--file-access` how links are treated and with `--allow-root` which folders
-  files may be in; the tool offers the choice and the scope enforces it for every read and write, so no unit of the tool
-  decides about a link. The default (`follow`) is how the tool always behaved.
-- Output folders and commit: the scope creates the missing folder of every output (the PDF file, the log file, the
-  results file) and writes the PDF file and the results file atomically, so a failure never leaves a partial file and
-  never destroys an earlier good file. Each caller reports the failures of the write (`IOException`,
-  `UnauthorizedAccessException` for a path that the scope refuses, and `ArgumentException` for a malformed path, such as
-  one with a NUL character) as an expected `Error:` with exit code 1.
+  files may be in; the tool offers the choice and the content scope enforces it for every read of the content of a
+  document, so no unit of the tool decides about a link. The files that the user chose for the run (the theme, the
+  project file, and the output, log, and results files) are read and written through the trusted host scope, which the
+  choice does not apply to. The default (`follow`) is how the tool always behaved.
+- Output folders and commit: the scope (the host scope for the `--output` file) creates the missing folder of every
+  output (the PDF file, the log file, the results file) and writes the PDF file and the results file atomically, so a
+  failure never leaves a partial file and never destroys an earlier good file. Each caller reports the failures of the
+  write (`IOException`, `UnauthorizedAccessException` for a path that the scope refuses, and `ArgumentException` for a
+  malformed path, such as one with a NUL character) as an expected `Error:` with exit code 1.
 - Packaging: the tool is a .NET tool package whose command is `printmark`; it needs the .NET runtime of one of the
   supported target frameworks and no other program.

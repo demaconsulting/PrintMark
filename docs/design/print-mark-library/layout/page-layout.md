@@ -38,9 +38,10 @@ parameters sets the property directly and does not copy again; the producers do 
 - **`PlacedItem`** (abstract, with `Bounds`): `PlacedText` (one line of text), `PlacedRule` (a horizontal rule),
   `PlacedFill` (a panel or bar), `PlacedLink` (the clickable rectangle of a link on one line), `PlacedDestination` (a
   named place that links and bookmarks jump to; it draws nothing), `PlacedCellAnchor` (an empty table cell that belongs
-  to the structure), `PlacedImage` (the picture of a figure: the PDF image of a picture drawn as pixels or the
-  `VectorDrawing` of a vector picture, with its figure element or none for a decorative picture), `PlacedSignatureField`
-  (an empty signature field with its name and table cell), and the decoration of page layers.
+  to the structure), `PlacedImage` (the picture of a figure or an equation: the PDF image of a picture drawn as pixels
+  or the `VectorDrawing` of a vector picture, with its figure or formula element or none for a decorative picture, and
+  the link that an equation in link text is the text of), `PlacedSignatureField` (an empty signature field with its name
+  and table cell), and the decoration of page layers.
 - **`PlacedDecoration`** (abstract, with whether it is drawn in front of the content, its opacity, and its rotation in
   degrees about the center of its box): `PlacedShape` (a filled and outlined rounded rectangle), `PlacedPicture` (a
   picture drawn into a rectangle that may be larger than the box that clips it), and `PlacedTextBlock` (the lines of a
@@ -49,15 +50,19 @@ parameters sets the property directly and does not copy again; the producers do 
   header, footer, or decoration), and the structure element (null for everything but content). `Text` joins the runs and
   `SpaceCount` counts the space characters.
 - **`PlacedRun`**: text, face, size, color, left edge, width (including added space), underline, strikethrough,
-  background, link element, and letter spacing (points added after every character, included in the width; 0 by
-  default).
+  background, link element, letter spacing (points added after every character, included in the width; 0 by
+  default), and rise (points above the baseline, negative below it, copied from the style of the segment; 0 by default).
 - **`StructureNode`**: the role of an element (`StructureKind`: heading, paragraph, list, list item, label, list body,
   block quotation, code block, division (a note box), link, table, table head, table body, table row, table header cell,
-  table cell, caption, figure, table of contents, and table of contents item), its enclosing element, for headings the
+  table cell, caption, figure, formula (an equation), table of contents, table of contents item, note (a footnote), and
+  reference (the number
+  of a footnote in the text)), its enclosing element, for headings the
   level as written (`HeadingLevel`) and the depth in the outline (`OutlineLevel`, never skipping a level), for links the
   target address (`Uri`) or the name of a destination inside the document (`Dest`), for table cells the number of
-  columns they span (`ColumnSpan`, 1 otherwise), and for figures the alternative text (`Alt`). Elements are identified
-  by reference: all lines of one paragraph point to the same object.
+  columns they span (`ColumnSpan`, 1 otherwise), and for figures and formulas the alternative text (`Alt`, the TeX text
+  of a formula). Elements are identified
+  by reference: all lines of one paragraph point to the same object. A node may carry an identifier (`Id`), which a note
+  needs.
 
 ##### Contract for the renderer
 

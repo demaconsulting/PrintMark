@@ -559,16 +559,16 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that an SVG file that a vector drawing cannot show exactly (a gradient) is drawn as pixels with one Warning
+    ///     Proves that an SVG file that a vector drawing cannot show exactly (a pattern) is drawn as pixels with one Warning
     ///     PM0038 that names the reason, which a strict project makes an error (no PDF), while the same file in a project
     ///     that is not strict still builds.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails()
+    public void PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        Write(scratch, "fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
         Write(scratch, "a.md", "# Alpha\n\n![A fade](fade.svg)\n");
 
         // Act
@@ -579,7 +579,7 @@ public class PrintMarkLibraryFeatureTests
         Assert.True(laxResult.Success, string.Join("; ", laxResult.Diagnostics.Select(d => d.Message)));
         var note = Assert.Single(laxResult.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
-        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+        Assert.Contains("pattern", note.Message, StringComparison.Ordinal);
         Assert.Equal(3, note.Line);
         Assert.Equal(1, ImageObjectCount(lax));
         Assert.Equal("A fade", Assert.Single(lax.Elements, e => e.Type == "Figure").Alt);
@@ -1648,26 +1648,56 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a picture inside running text, which cannot be placed, is replaced by its alternative text in the
-    ///     sentence and reported once with the file and the line, so that the author can put it on a line of its own.
+    ///     Proves that a page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD model, each chosen by the
+    ///     fragment of its address, are numbered figures that are drawn as images with their alternative text, with no
+    ///     diagnostic, in a document that passes the accessibility check.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported()
+    public void PrintMarkLibrary_Images_PageSlideAndModelFigures_AreDrawnTaggedAndNothingIsReported()
+    {
+        // Arrange: one picture of each kind that CanvasNet draws as pixels, each in a paragraph of its own
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\n![Spec page](spec.pdf#page=2)\n\n![Slide](deck.pptx#slide=2)\n\n![Flow](flow.vsdx#page=2)\n\n![Bracket](part.scad#view=top)\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "spec.pdf"), TestFormats.Pdf());
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "deck.pptx"), TestFormats.Pptx());
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "flow.vsdx"), TestFormats.Vsdx());
+        Write(scratch, "docs/part.scad", TestFormats.Scad());
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { Resources = scope }, out var result);
+
+        // Assert: four images in the file, four figures with their alternative text and numbered captions, and nothing reported
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(4, Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(["Spec page", "Slide", "Flow", "Bracket"], pdf.Elements.Where(e => e.Type == "Figure").Select(e => e.Alt));
+        Assert.Contains("Figure 4: Bracket", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a picture inside a table cell, which is not placed, is replaced by its alternative text in the cell
+    ///     and reported once with the file and the line, and that the report is an error when the project is strict.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "docs/guide.md", "# Guide\n\nBefore ![red square](red.png) after.\n");
+        Write(scratch, "docs/guide.md", "# Guide\n\n| Name | Picture |\n| --- | --- |\n| red | ![red square](red.png) |\n");
         File.WriteAllBytes(Path.Join(scratch.Path, "docs", "red.png"), TestImages.Png(20, 20));
         using var scope = Scope.Trusted(scratch.Path);
 
         // Act
         using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { ImageScope = scope }, out var result);
 
-        // Assert: the sentence reads on with the alternative text, no image is embedded, and one warning names the line
-        Assert.Matches(@"Before\s+red square\s+after\.", pdf.FoldedText(0));
+        // Assert: the cell reads on with the alternative text, no image is embedded, and one warning names the line
+        Assert.Matches(@"red\s+red square", pdf.FoldedText(0));
         Assert.DoesNotContain("/Subtype /Image", pdf.Raw, StringComparison.Ordinal);
         var warning = Assert.Single(result.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Warning, "docs/guide.md", 3), (warning.Severity, warning.Source?.Replace('\\', '/'), warning.Line));
+        Assert.Equal((DiagnosticSeverity.Warning, "docs/guide.md", 5), (warning.Severity, warning.Source?.Replace('\\', '/'), warning.Line));
+        Assert.True(result.Success);
     }
 
     /// <summary>
@@ -1705,8 +1735,8 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a code fence in each of the five languages is highlighted with colors that a plain fence of the same
-    ///     code does not have, and that the characters of the code are the same with and without highlighting.
+    ///     Proves that a code fence in each of the supported languages is highlighted with colors that a plain fence of the
+    ///     same code does not have, and that the characters of the code are the same with and without highlighting.
     /// </summary>
     /// <param name="language">The language that the fence names.</param>
     /// <param name="code">The code, with at least one token of every highlighted kind of its language.</param>
@@ -1716,6 +1746,19 @@ public class PrintMarkLibraryFeatureTests
     [InlineData("json", "{\"name\": \"value\", \"count\": 42, \"ok\": true, \"none\": null}")]
     [InlineData("yaml", "# comment\nname: value\ncount: 42\nlist: [a, b]\nflag: true")]
     [InlineData("xml", "<root attr=\"v\">text<!-- note --><![CDATA[raw]]></root>")]
+    [InlineData("bash", "#!/bin/bash\nset -e\necho \"hello $USER\" # greet")]
+    [InlineData("toml", "# comment\n[table]\nname = \"x\"\ncount = 42\nok = true")]
+    [InlineData("ini", "; comment\n[section]\nkey = value\ncount = 42")]
+    [InlineData("markdown", "# Title\nSome *emphasis* and `code`.\n- item")]
+    [InlineData("python", "@decorator\ndef f(x):\n    return \"s\"  # comment")]
+    [InlineData("js", "const a = 1; // comment\nreturn `text`;")]
+    [InlineData("ts", "interface A { n: number } // comment\nconst s = 'x';")]
+    [InlineData("sql", "SELECT id FROM users WHERE name = 'x' -- comment")]
+    [InlineData("dockerfile", "# comment\nFROM node:20 AS build\nENV A=1")]
+    [InlineData("diff", "--- a\n+++ b\n@@ -1 +1 @@\n-old\n+new")]
+    [InlineData("groovy", "def x = 'a' // comment\npipeline { agent any }")]
+    [InlineData("nginx", "# comment\nserver { listen 80; }")]
+    [InlineData("jsonl", "{\"a\": \"x\", \"n\": 1, \"ok\": true}\n{\"a\": \"y\", \"none\": null}")]
     public void PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode(string language, string code)
     {
         // Act
@@ -1728,6 +1771,27 @@ public class PrintMarkLibraryFeatureTests
         Assert.Equal(codeLines, highlighted.Lines(0).Where(l => l.FontName.Contains("Mono", StringComparison.Ordinal)).Select(l => l.Text));
         Assert.Equal(plain.FoldedText(0), highlighted.FoldedText(0));
         Assert.True(FillColors(highlighted) >= FillColors(plain) + 2, $"{language}: {FillColors(highlighted)} colors against {FillColors(plain)} without highlighting");
+    }
+
+    /// <summary>
+    ///     Proves that a bash fence and a TOML fence in one document compile with no diagnostic and keep the file accessible.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible()
+    {
+        // Arrange
+        const string Markdown = "```bash\n#!/bin/bash\nset -e\necho \"hi $USER\"\n```\n\n```toml\n[server]\nport = 8080\nname = \"x\"\n```\n";
+
+        // Act
+        using var pdf = Compile(Markdown, out var result);
+
+        // Assert: no diagnostics, the code is on the page, and the file has no accessibility issue
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(pdf.AccessibilityIssues);
+        var text = pdf.FoldedText(0);
+        Assert.Matches(@"set\s*-e", text);
+        Assert.Matches(@"port\s*=\s*8080", text);
     }
 
     /// <summary>
@@ -4100,5 +4164,41 @@ public class PrintMarkLibraryFeatureTests
         Assert.Contains("Publishing", publishing, StringComparison.Ordinal);
         Assert.NotNull(merged.Find("project"));
         Assert.Contains("other", mergedQualified.Roots.Select(root => root.Id));
+    }
+
+    /// <summary>
+    ///     Proves, through the public API only, that a project, a theme with its font, and a figure of the theme that lie
+    ///     outside the folders the content is confined to compile into one document (the host inputs), while a picture of
+    ///     the document outside those folders is refused and the file that the theme named stays out of reach of the
+    ///     document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined()
+    {
+        // Arrange: the content in "docs", and the project, the theme with its font and logo, and a picture in other folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# Handbook\n\nCustom font text.\n\n![outside](../secret/pic.png)\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata: {title: Handbook}\n");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "logo.png"), TestImages.Png(8, 8));
+        Directory.CreateDirectory(Path.Join(scratch.Path, "secret"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "secret", "pic.png"), TestImages.Png(8, 8));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
+        var bytes = new PrintMarkCompiler(Uncompressed).Compile(project, out var result);
+
+        // Assert: the project loaded and compiled with the theme's font and logo
+        Assert.Empty(project.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(pdf.Raw, "/Subtype /Image"));
+
+        // Assert: the picture outside the content roots was refused, and nothing else
+        Assert.Single(result.Diagnostics, d => d.Code == "PM0024");
+        Assert.True(result.Success);
     }
 }

@@ -38,6 +38,8 @@ fails it when `FILESCOPE_REQUIRE_LINKS=1` (CI).
 - `--strict` turns the warnings of a project into errors (exit code 1, no PDF file), and the same project without the
   flag succeeds with a warning.
 - `--pdfa` makes the file identify itself with the level, and `--attach-sources` embeds the Markdown sources.
+- `--pandoc-base defaults-file` resolves the bare input names of a Pandoc defaults file beside it, and `working` leaves
+  them relative to the working folder.
 - Failures of the `help` command are covered by the `HelpCommand` unit tests and by the system tests, which run the
   tool as a process.
 - A log file that is an input file, a project file, an input that a project lists, or the output file, and an output
@@ -171,6 +173,18 @@ file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown s
 reach the compilation. This scenario is tested by
 `CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.
 
+**CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler**: A Markdown file and a project with a CJK
+character are compiled without and with `--system-fonts` through `Context` and `CompileCommand`; without the option the
+output suggests the option, with it it never does, and the two ways of compiling agree about whether a font was used,
+confirming that the option reaches the compiler for files and projects. This scenario is tested by
+`CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler`.
+
+**CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder**: A Pandoc defaults file with a
+bare input name is compiled with `--pandoc-base defaults-file`, which writes the PDF file, and with `--pandoc-base
+working`, which reports the missing file, exits with 1, and writes nothing, confirming that the option reaches the
+loader across `Context` and `CompileCommand`. This scenario is tested by
+`CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder`.
+
 **CliSubsystem_CompileFlow_TwoFilesAndNewOutputFolder_JoinsInOrderCreatesFolderAndReplacesOutput**: `Program.Main` is
 run with two Markdown files named in the reverse of their alphabetical order and an output below folders that do not
 exist; the folders are created and the file is written, then a stale file is put at the output path and the run is
@@ -241,10 +255,17 @@ alone, with one extra A4 theme, and with an A4 theme and a Letter theme in both 
 and A4, so the themes layer in the order given, the last wins, and they beat the theme of the project. This scenario is
 tested by `CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme`.
 
-**CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot**: With `--allow-root` for the folder of the input, an
-output inside the root is written; an output outside the root, and a log file outside the root, are refused with exit
-code 1 and nothing is created; `--file-access follow` together with `--allow-root` is an error that names
-`--allow-root`. This scenario is tested by `CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot`.
+**CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot**: With `--allow-root` for the folder of
+the input, an output inside the root and an output and a log file outside the root are all written (host outputs; exit
+code 0), an input outside the root is refused (exit code 1), and `--file-access follow` together with `--allow-root` is
+an error that names `--allow-root`. This scenario is tested by
+`CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot`.
+
+**CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined**: `Program.Main` is run with a
+project, a theme, an output, and a log file outside the only allowed root, the project naming a Markdown file inside it:
+the PDF file and the log file are written and the exit code is 0; the same run with a project that names a Markdown file
+outside the root exits with 1 and writes nothing. This scenario is tested by
+`CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined`.
 
 **CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project
@@ -252,3 +273,10 @@ file, as the input that the project lists, and as the output that the project na
 project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
 the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
 `CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.
+
+**CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles**:
+`Program.Main` is run with a Markdown file and a `--theme` that extends another theme, with the output named as the
+theme, as the theme that it extends, and with the `--log` file named as the theme that it extends; each exits with 1,
+the error for the output says `is also a theme file or a project file` and the one for the log says log file, no PDF
+file is written, and both theme files keep their text. This scenario is tested by
+`CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.

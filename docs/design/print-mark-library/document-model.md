@@ -28,21 +28,32 @@ file.
 | --- | --- | --- |
 | `Document` | Root | `SourceNames`, `Blocks` |
 | `Block` | Abstract base | `SourceName`, `Line`, `Attributes` |
-| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
+| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination`, `Classes`, `Numbered`, `Listed` |
 | `Paragraph` | Block | `Content` |
-| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
-| `ListItem` | Block | `Blocks` |
+| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items`, `Numbering`, `Delimiter` |
+| `ListItem` | Block | `Blocks`, `Task` |
+| `DefinitionList` | Block | `Items` |
+| `DefinitionItem` | Value | `Terms`, `Definitions` |
+| `DefinitionTerm` | Value | `Content` |
+| `DefinitionBody` | Value | `Blocks` |
 | `BlockQuote` | Block | `Blocks` |
 | `CodeBlock` | Block | `Text`, `Language`, `Options` |
 | `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
 | `Admonition` | Block | `Kind`, `Title`, `Blocks` |
 | `ThematicBreak` | Block | none |
+| `PageBreak` | Block | none |
 | `TableBlock` | Block | `Columns`, `Header`, `Body`, `Caption` |
 | `FigureBlock` | Block | `Picture`, `Alt`, `Caption`, `Fallback` |
 | `IInline` | Interface | `PlainText` |
 | `TextRun`, `CodeSpan` | Inline | `Text` |
 | `Emphasis`, `Strong`, `Strikethrough` | Inline | `Content` |
+| `Superscript`, `Subscript` | Inline | `Content` |
+| `FootnoteRef` | Inline | `Label`, `Blocks` |
+| `CrossReference` | Inline | `Items` (`ReferenceItem`), `Text` |
 | `Span` | Inline | `ClassName`, `Content` |
+| `InlineImage` | Inline | `Picture`, `Alt` |
+| `InlineMath` | Inline | `Tex`, `Display`, `Source`, `Label`, `Line` |
+| `MathBlock` | Block | `Tex`, `Source`, `Label` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
@@ -50,7 +61,15 @@ What the fields hold:
 
 - `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
 - `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
-  optional (see *Destinations* below).
+  optional (see *Destinations* below). `Classes` are the classes of the attribute block after the heading (empty by
+  default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`. `Numbered` is
+  true unless the heading was written with `{-}` or `{.unnumbered}`
+  (it then takes no section number and does not advance the numbers), and `Listed` is true unless it was written with
+  `{.unlisted}` (the table of contents then leaves it out; the outline and the bookmarks keep it).
+- `ListBlock.Numbering` (`Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, `UpperRoman`) and `Delimiter` (`Period`,
+  `OneParen`, `TwoParens`) say how the markers of a numbered list are written; the defaults, `Decimal` and `Period`,
+  are those of an ordinary Markdown list, and `StartNumber` is the value of the first item whatever the numbering.
+- `PageBreak` has no content: the block that follows it starts a new page.
 - `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
@@ -58,14 +77,52 @@ What the fields hold:
 - `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column;
   `Header` and `Body` are lists of `TableRowData`, each a list of `TableCellData` (inline
   content and a `ColumnSpan` of at least one); `Caption` is a list of inlines, or null.
-- `FigureBlock.Picture` is a `PictureRef` (a file `Path`, or the inline diagram `Text`; the `Extension` that gives the
-  kind; the `Title`; the requested `Width` and `Height`); `Caption` is empty for a figure without a caption; `Fallback`
-  is the code block of a diagram that cannot be drawn, else null.
+- `FigureBlock.Picture` is a `PictureRef` (a file `Path` without its fragment, or the inline diagram `Text`; the
+  `Extension` that gives the kind; the `Title`; the requested `Width` and `Height`; the `Fragment` after the first `#`
+  of the address, as written; the `Options`, the picture parameters written after the image; `DisplayPath`, the address
+  for messages); `Caption` is empty for a figure without a caption; `Fallback` is the code block of a diagram that
+  cannot be drawn, else null.
 - `Link.Uri` is the normalized absolute address, empty for an internal link; `Destination` names the destination of a
   heading of the document and is null for a link to an address.
 - `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);
   the model does not know whether the theme defines it. The `Content` of a span is copied and its `PlainText` is the
   plain text of the content, so the words of a document are the same with and without spans.
+- `ListItem.Task` is a `TaskState`: `None` for an ordinary item, `Unchecked` for `- [ ]`, and `Checked` for `- [x]`; a
+  task item shows a box in place of its bullet or number, and its blocks are the text after the box.
+- `DefinitionList.Items` holds one `DefinitionItem` for each term (or run of terms that share their definitions). An
+  item has one `DefinitionTerm` for each line of terms (inline content) and one `DefinitionBody` for each definition (a
+  list of blocks, so a definition may hold several paragraphs, lists, and code). The item and its two parts are plain
+  values and copy their lists like the blocks do.
+- `Superscript` and `Subscript` hold the raised and the lowered inline content; their `PlainText` is the text of the
+  content, so the words of a document are the same with and without them.
+- `FootnoteRef` is the reference to a footnote with its note: `Label` is what the author wrote (empty for an inline
+  note) and `Blocks` the content of the note (a copy, like the lists of the other types). Its `PlainText` is empty,
+  because the number is not the author's text and the note is not part of the sentence, so heading identifiers, titles,
+  and the entries of the table of contents do not include notes. A definition that is used twice is two references with
+  equal content.
+- `CrossReference` is a numbered reference such as `@fig:boot` or `[@fig:a; @fig:b]`: `Items` are the references in the
+  order written (a copy), each a `ReferenceItem` of a `LabelKind` (`Figure`, `Table`, `Section`, `Equation`, `Listing`),
+  the name without its prefix, and the flags of the written form; `Text` is the reference as typed. Its `PlainText` is
+  the typed text, because the model does not know the numbers (the layout writes them); the heading identifier is made
+  from that text. `TableBlock.Label`, `FigureBlock.Label`, and `CodeOptions.Label` hold the identifier as written
+  (`tbl:timing`), or null.
+- `InlineImage.Picture` is a `PictureRef` of a local file (its `Width` and `Height` are the size of the attributes
+  written after the image, or null) and `Alt` is the alternative text, empty for a decorative picture; its `PlainText`
+  is the alternative text, so the words of a sentence are the same whether the picture is drawn or written as text.
+- `InlineMath` is TeX math inside running text as the Pandoc rules of `tex_math_dollars` read it: `Tex` is the text
+  between the dollar signs (trimmed), `Display` tells whether it was written with two dollar signs on each side, and
+  `Source` is the math as typed, with its dollar signs; the `PlainText` is `Source`, so where only plain text is held
+  (the bookmarks, the title of the document, the alternative text of an element, the running header and footer, the
+  title of a label, an anchor) the text is what the author typed, and the identifier of a heading is made from it; the
+  layout draws the math wherever it lays inline content out as text (a heading, a table cell, a caption, a term, a link,
+  and the table of contents). `Label` (`eq:energy`, or null) and `Line` (one-based, 0 when unknown) belong to a display
+  equation that stays an inline, which is one in a heading, a cell, a caption, a term, a link, or inside emphasis.
+  `InlineText.ContainsMath(content)` tells whether content holds math at any depth, so that a place can keep to its
+  plain text when it has none.
+- `MathBlock` is a display equation on a row of its own (the parser splits the paragraph around it): `Tex`, `Source`
+  (the math as typed with its double dollar signs, which stands where the equation cannot be drawn), and `Label`, the
+  identifier as written (`eq:energy`) of a numbered equation or null for an equation without a number. Its `SourceName`
+  and `Line` are those of every block.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

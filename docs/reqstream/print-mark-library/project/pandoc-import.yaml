@@ -100,6 +100,98 @@ sections:
                 tests:
                   - PandocImport_Parse_Paths_AreWorkingFolderRelativeWithFileFolderToken
 
+              - id: PrintMark-PandocImport-PathBase
+                title: >-
+                  The PandocImport shall resolve the relative input files, metadata files, and resource path of Pandoc
+                  defaults against the folder of the defaults file instead of the working folder when the base
+                  defaults-file is chosen, with the choice of the host above the base key of x-printmark and the working
+                  folder as the default.
+                justification: |
+                  Pandoc reads its paths from the working folder, while a project moves with its defaults file; the
+                  author or the host must be able to choose.
+                tests:
+                  - PandocImport_Parse_BaseDefaultsFile_ResolvesInputsMetadataFilesAndResourcePath
+                  - PandocImport_Parse_BaseWorking_IsTheDefault
+                  - PandocImport_Parse_HostOverrideBeatsTheKey
+                  - PandocFrame_BaseOnly_IsNotAFrame
+
+              - id: PrintMark-PandocImport-PathBaseInvalid
+                title: >-
+                  The PandocImport shall refuse any other base value.
+                justification: |
+                  A mistyped base must not silently resolve paths against the wrong folder.
+                tests:
+                  - PandocImport_Parse_BaseInvalidValue_Error
+
+              - id: PrintMark-PandocImport-PathBaseDollarDot
+                title: >-
+                  The PandocImport shall keep ${.} as the folder of the defaults file under either base.
+                justification: |
+                  Defaults that name their own folder must keep working whichever base is chosen.
+                tests:
+                  - PandocImport_Parse_DollarDot_StillWorksWithEitherBase
+
+              - id: PrintMark-PandocImport-Frame
+                title: >-
+                  The PandocImport shall read the keys of x-printmark other than base and project as the keys of a
+                  native project file, with their paths relative to the folder of the defaults file and the problems of
+                  the usual schema.
+                justification: |
+                  One defaults file can carry a cover, signatories, revisions, and a theme, in the schema that authors
+                  already know.
+                tests:
+                  - PandocFrame_InlineFrame_ThemeCoverSignatoriesRevisions
+                  - PandocFrame_UnknownFrameKey_PM0013
+
+              - id: PrintMark-PandocImport-FrameProject
+                title: >-
+                  The PandocImport shall read the project file that the key project names instead of inline keys, and
+                  refuse to combine project with native keys.
+                justification: |
+                  A defaults file that points at a project must not also carry a second description of it.
+                tests:
+                  - PandocFrame_ProjectPointer_LoadsNativeProject
+                  - PandocFrame_ProjectAndInlineKeys_Error
+
+              - id: PrintMark-PandocImport-FrameBody
+                title: >-
+                  The PandocImport shall give a frame without files and parts one body part.
+                justification: |
+                  A frame that only adds a cover or a theme must still produce a document from the input files.
+                tests:
+                  - PandocFrame_NoPartsInFrame_ImplicitBody
+
+              - id: PrintMark-PandocImport-FrameInput
+                title: >-
+                  The PandocImport shall place the input files of Pandoc defaults at the text ${input-files} in the
+                  files of one content part of the frame, in the order written, shall report an error for input files
+                  that the token needs and the defaults do not have and for a token that is used more than once, and
+                  shall report input files that no part uses as a warning, which strict mode makes an error.
+                justification: |
+                  The author decides where the Pandoc input goes in a longer document. Input that would be dropped
+                  without a word changes the document, so it is reported, and a token that cannot be satisfied is
+                  refused.
+                tests:
+                  - PandocFrame_InputFilesToken_ReplacedByInputFiles
+                  - PandocFrame_FrameWithoutToken_InputFilesUnused_WarningErrorInStrict
+                  - PandocFrame_TokenWithoutInputFilesOrUsedTwice_Error
+
+              - id: PrintMark-PandocImport-FrameMerge
+                title: >-
+                  The PandocImport shall merge the Pandoc keys into the frame by fixed rules: the metadata levels are
+                  variables, metadata, and the metadata of the frame (the last wins), the metadata files and the
+                  resource path list the Pandoc entries before those of the frame, heading numbers are on when either
+                  side says so, a table of contents sets the depth of a table-of-contents part of the frame that has
+                  none or adds a part before the part that receives the input, and every other setting comes from the
+                  frame.
+                justification: |
+                  Two sources describe one document; a fixed order of precedence makes the result the same every time
+                  and lets the author predict it from the documentation.
+                tests:
+                  - PandocFrame_MetadataPrecedence_VariablesMetadataFrame
+                  - PandocFrame_TocFlagWithFrameTocPart_SetsDepth
+                  - PandocFrame_TocFlagWithoutFramePart_AddsBefore
+
               - id: PrintMark-PandocImport-Reporting
                 title: >-
                   The PandocImport shall report the Pandoc template, like every other key that only steers Pandoc or its

@@ -17,9 +17,11 @@ internal static class DiagnosticCodes
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image that cannot become a figure was replaced by its alternative text (Warning): the image is inside running
-    ///     text and is not placed, or its address is empty or remote (a scheme such as <c>https:</c>) and is never fetched.
-    ///     An image on a line of its own with a local file name becomes a figure; its problems use PM0024 to PM0026.
+    ///     An image that cannot be drawn was replaced by its alternative text (Warning, Error in a strict project): the image
+    ///     is inside a table cell, a heading, a caption, a line block, or a link, or its address is empty or remote (a scheme
+    ///     such as <c>https:</c>) and is never fetched. A local image in the text of a paragraph is drawn on the line, and one
+    ///     on a line of its own becomes a figure; their problems use PM0024 to PM0026, and an option that does nothing is
+    ///     PM0044.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -36,8 +38,10 @@ internal static class DiagnosticCodes
     public const string UnsupportedInlineHtml = "PM0004";
 
     /// <summary>
-    ///     A footnote reference or definition was found; footnotes are not rendered, so the label is written
-    ///     in square brackets in place of the reference and before the definition text.
+    ///     A footnote was found that cannot be placed as it is written (Warning): a footnote inside a footnote, a definition that
+    ///     no reference uses, or a definition that holds a heading, table, figure, or box. Supported footnotes (the
+    ///     definition of <c>[^label]</c> and the inline note <c>^[text]</c>) report nothing. A nested reference is written as
+    ///     text, an unused definition is left out, and a block that a note cannot hold is written as a paragraph of its text.
     /// </summary>
     public const string UnsupportedFootnote = "PM0005";
 
@@ -92,9 +96,26 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A Pandoc defaults key has no equivalent in PrintMark and is ignored (Info, also for <c>template</c>, which the
-    ///     theme replaces; it never fails a strict build).
+    ///     theme replaces; it never fails a strict build). A Pandoc-only attribute of a diagram fence
+    ///     (<c>imageClass</c>, <c>format</c>, <c>background</c> of <c>{.mermaid ...}</c>) is reported the same way.
     /// </summary>
     public const string PandocKeyIgnored = "PM0014";
+
+    /// <summary>
+    ///     A Pandoc attribute of a heading or a bracketed span is not supported and is ignored (Info; it never fails a strict
+    ///     build): a class other than <c>unnumbered</c> and <c>unlisted</c> on a heading, a <c>key=value</c> pair such as
+    ///     <c>style="color:red"</c>, an identifier or an extra class on a span. The message names the attribute; the text of
+    ///     the heading or span is kept. It is reported once for each attribute name in a source.
+    /// </summary>
+    public const string PandocAttributeIgnored = "PM0051";
+
+    /// <summary>
+    ///     Text looks like a Pandoc simple, headerless, or multiline table but fits none of the forms: no row, a table that is
+    ///     not closed, or text that is not aligned with the columns (Warning; Error in strict mode). The text is written as
+    ///     ordinary Markdown, which is not a table; the message says what is wrong and points to the pipe table and the grid
+    ///     table.
+    /// </summary>
+    public const string PandocTableNotRecognized = "PM0050";
 
     /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
@@ -134,11 +155,13 @@ internal static class DiagnosticCodes
     ///     A diagram (Mermaid, PlantUML, Vega-Lite, SVG) cannot be drawn and its source is shown as code instead: it has an
     ///     error in its source, or names a file (the data file of a chart) that the file scope does not allow to be read or
     ///     that is missing (Warning; an Error in strict mode). Notes of the renderer that do not stop the drawing are Info.
+    ///     A diagram fence in a footnote, which cannot hold a figure, is reported with this code too.
     /// </summary>
     public const string DiagramRenderFailed = "PM0026";
 
     /// <summary>
-    ///     The columns of a table cannot all be given the width their longest word needs, so the columns were squeezed
+    ///     The columns of a table cannot all be given the width their longest word needs even when long words break at
+    ///     their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), so the columns were squeezed
     ///     (Warning); words that do not fit a column are broken between characters.
     /// </summary>
     public const string TableTooNarrow = "PM0027";
@@ -219,7 +242,11 @@ internal static class DiagnosticCodes
     ///     A character that none of the bundled fonts has (neither the font of the style nor any font of the fallback chain)
     ///     was replaced by a question mark (Warning; an Error in a strict project), once for each distinct character; the
     ///     message names the character. Symbols that the fallback chain draws (check marks, arrows, mathematical symbols,
-    ///     emoji) are not reported. Before version 0.1.1 this code reported a symbol replaced by a look-alike, and a
+    ///     emoji) are not reported. When the character is of a script that installed fonts commonly cover (CJK, Hangul, Thai,
+    ///     Devanagari, Arabic, and others) and <see cref="CompileOptions.UseSystemFonts"/> is off, the message suggests the
+    ///     option (<c>--system-fonts</c> of the tool) and says that the output then depends on the installed fonts; with the
+    ///     option on, a character that no installed font that may be embedded has is reported without the suggestion. Before
+    ///     version 0.1.1 this code reported a symbol replaced by a look-alike, and a
     ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
     public const string MissingGlyph = "PM0035";
@@ -246,4 +273,72 @@ internal static class DiagnosticCodes
     ///     and has the same size and place as a drawing would have, but a vector drawing was lost.
     /// </summary>
     public const string VectorFallback = "PM0038";
+
+    /// <summary>
+    ///     An appendix marker had no effect (Warning): <c>{.appendix}</c> sits on a heading below level 1, or the marker (that
+    ///     one or the part key <c>appendix: true</c>) is set while heading numbering is off, so no letters are printed. The
+    ///     message names the heading or the part; the document is laid out as if the marker was not there.
+    /// </summary>
+    public const string AppendixMarkerIgnored = "PM0042";
+
+    /// <summary>
+    ///     A numbered cross-reference names a label that no figure, table, section, equation, or listing has (Warning;
+    ///     an error in a strict project): <c>@fig:boot</c> with no <c>{#fig:boot}</c>. The reference is written as
+    ///     the prefix with <c>??</c> in place of the number.
+    /// </summary>
+    public const string UnknownReference = "PM0039";
+
+    /// <summary>
+    ///     Two targets have the same cross-reference label (Warning; an error in a strict project): the references go to
+    ///     the first one.
+    /// </summary>
+    public const string DuplicateLabel = "PM0040";
+
+    /// <summary>
+    ///     A cross-reference names a target that has no number (Warning; an error in a strict project): a heading in a part
+    ///     or document with numbering off, or a figure, table, or listing whose caption is not numbered or that has no
+    ///     caption. The reference is written as the title of the target (or <c>??</c> when it has none).
+    /// </summary>
+    public const string LabelWithoutNumber = "PM0041";
+
+    /// <summary>
+    ///     A link <c>#anchor</c> names no heading of its own file, and the headings of two or more other files of the document
+    ///     have the anchor (Warning; an error in a strict project), so the link is not resolved to any of them (it is also
+    ///     reported as <see cref="LinkTargetNotFound"/>, and its text is kept without a link). The message names the files;
+    ///     write the link as <c>file.md#anchor</c> to choose one. A link that exactly one other file can answer resolves to
+    ///     that heading without a message, unless the project key <c>document-wide-links</c> is <c>false</c>.
+    /// </summary>
+    public const string AmbiguousLinkTarget = "PM0043";
+
+    /// <summary>
+    ///     A picture option did not take effect (Warning; an error in a strict project): an attribute written after an image
+    ///     or on a diagram fence (<c>{foo=1}</c>) that PrintMark and CanvasNet do not know, or a parameter of the picture
+    ///     (an attribute or a part of the fragment of the address) that the kind of the picture does not use
+    ///     (<c>theme=dark</c> on a PDF page, <c>param-cutoff=4</c> on a chart that has no parameter <c>cutoff</c>) or that was
+    ///     given twice with different values. The message names the parameter and the picture; the picture is still drawn
+    ///     without it. A value that cannot be used (a theme that does not exist, <c>size</c> together with <c>scale</c>) is a
+    ///     picture that cannot be drawn and is reported as <see cref="ImageNotDecodable"/> instead.
+    /// </summary>
+    public const string PictureOptionIgnored = "PM0044";
+
+    /// <summary>
+    ///     TeX math could not be drawn as written (Warning; an error in a strict project): the TeX text of <c>$...$</c> or
+    ///     <c>$$...$$</c> is malformed (a syntax error), uses a command or environment that CanvasNet does not support
+    ///     (named in the message), is too large or too deeply nested to lay out, needs a character that no bundled font
+    ///     has, or cannot be written as vector graphics, in any place that lays text out (a paragraph, a heading, a table
+    ///     cell, a caption, a term, link text, and the like). The equation is then shown as its literal TeX source (with the
+    ///     dollar signs), so nothing is lost, and the message says why. Math in a place that holds only plain text (the
+    ///     bookmarks, the title of the file) is its TeX source and reports nothing. A document with
+    ///     <c>canvasnet-math: false</c> reports nothing, because there the dollar signs are plain text.
+    /// </summary>
+    public const string MathProblem = "PM0045";
+
+    /// <summary>
+    ///     An installed font of the machine drew characters that no bundled and no theme font has (Info; never an error,
+    ///     also in a strict project), once for each installed font that was used. It is reported only when
+    ///     <see cref="CompileOptions.UseSystemFonts"/> is on. The message names the family, the file name of the font
+    ///     (without its folder), and the characters it drew, and says that the document now depends on the fonts
+    ///     installed on this machine: another machine, or the same machine without the font, gives another result.
+    /// </summary>
+    public const string SystemFontUsed = "PM0046";
 }

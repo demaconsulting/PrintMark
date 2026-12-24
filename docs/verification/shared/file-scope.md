@@ -58,7 +58,8 @@ scope that was chosen, whatever the working directory is, by the library and by 
 whose target is inside a root and refuses one that leaves it, `block` refuses every link, a path outside the roots is
 refused for reading and writing, and the options of a scope are validated when it is created. The library and the tool
 apply the choice of the caller or the user to every file: a link inside the root is followed or refused as the mode
-says, an output outside the roots creates nothing, and the options of the tool select the mode and the roots. Tested by
+says, a file of the content outside the roots is not read, and the options of the tool select the mode and the roots
+of the content scope (the host inputs and outputs of the tool use a trusted scope). Tested by
 `FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`,
 `PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead`,
 `PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks`,
@@ -67,7 +68,7 @@ says, an output outside the roots creates nothing, and the options of the tool s
 `CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile`,
 `CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed`,
 `CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`,
-`CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`,
+`CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused`,
 `PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing`, and
 `PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
 
@@ -161,6 +162,35 @@ a double star reaches nested folders, a pattern that matches nothing gives an em
 the roots of a contained scope is not entered, so the file behind it is not listed. Tested by
 `FileScope_Glob_PatternsBelowTheBase_ListMatchesInAFixedOrderAndDoNotEnterEscapingLinks` and
 `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`.
+
+**Resolver Of Resources** (`PrintMark-Shared-FileScope-ResourceResolver`): a scope used as a resolver opens a reference
+relative to the location of the file that names it (never the working directory), refuses what is never local (a remote
+address, a network path) before any read, answers a missing file as a miss that a search continues past and a file
+outside its roots as a refusal that stops it, and reads a whole resource within a limit. Tested by
+`FileScope_ResourceResolver_Scope_OpensRelativeToTheReferrerAndRefusesWhatIsNeverLocal`,
+`ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason`, and
+`ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad`.
+
+**Layering Resolvers** (`PrintMark-Shared-FileScope-ResourceOverlay`): with files held in memory on top, a rooted path
+and a path that leaves the folder fall through to the scope below (a trusted scope reads it, a scope that confines file
+access refuses it), the files that memory holds are served from memory, and with the scope on top the refusal is final
+and the memory layer is never asked. Tested by
+`FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop`,
+`ImageLibrary_Overlay_MemoryOnTop_AbsolutePathReachesTheLowerScope`, and
+`ImageLibrary_Overlay_ScopeOnTop_RefusalIsFinalAndMemoryIsNeverAsked`.
+
+**Resource Limits** (`PrintMark-Shared-FileScope-ResourceLimits`): a resource larger than the size limit is refused
+before it is read, with the fault `TooLarge`; the resource that is over the limit on the number of distinct resources is
+refused with the fault `TooMany`, while a repeat of a counted resource and a miss are not counted; a negative limit is
+rejected. Tested by `FileScope_ResourceLimits_WithLimits_RefuseTooLargeAndTooManyResources`,
+`ImageLibrary_ResourceLimits_PictureOverTheSizeLimit_IsRefusedAsTooLarge`, and
+`ImageLibrary_ResourceLimits_TooManyPictures_TheNextOneIsRefused`.
+
+**Files In Memory** (`PrintMark-Shared-FileScope-MemoryResources`): files held under logical paths are served through
+the resolver interface relative to the referrer, and a library over them, and a whole compilation, ask for nothing else
+and touch no file. Tested by `FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop`,
+`ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile`, and
+`PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument`.
 
 **Scratch Workspace** (`PrintMark-Shared-FileScope-ScratchWorkspace`): a scratch folder is unique, resolves names below
 it, refuses a name or a link target that leaves it, and is deleted with everything in it, links included, without

@@ -4,10 +4,12 @@ This document describes the unit-level verification strategy for the `PandocImpo
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Project/PandocImportTests.cs` and `Project/TocPartTests.cs` that read YAML text
-with `YamlReader` and call `PandocImport.Parse`, asserting on the model and the diagnostics, and by a scenario that
+The unit is verified by unit tests in `Project/PandocImportTests.cs`, `Project/PandocFrameTests.cs`, and
+`Project/TocPartTests.cs` that read YAML text with `YamlReader` and call `PandocImport.Parse`, asserting on the model
+and the diagnostics, and by a scenario that
 imports the frozen `definition.yaml` files of the documentation sets (copied to `Fixtures/PandocDocs`) with the expected
-diagnostics. The reader is a documented dependency and is used for real; nothing is mocked, and the unit reads no file.
+diagnostics. The reader is a documented dependency and is used for real; nothing is mocked, and the unit reads no file
+(the frame scenarios that name a project file load it through the scope, in the ProjectLoader unit's path).
 
 #### Test Environment
 
@@ -50,6 +52,29 @@ failure.
 - `PandocImport_Parse_TableOfContentsAndDepth_MakeTocPartBeforeBody` and `PandocImport_Parse_TocForms_AreHandled` (both
   in `Project/TocPartTests.cs`): the table of contents part before the body with its depth, `toc: true` like
   `table-of-contents`, `false` adding none, and a bad depth.
+
+- `PandocImport_Parse_BaseDefaultsFile_ResolvesInputsMetadataFilesAndResourcePath`,
+  `PandocImport_Parse_BaseWorking_IsTheDefault`, `PandocImport_Parse_BaseInvalidValue_Error`,
+  `PandocImport_Parse_HostOverrideBeatsTheKey`, and `PandocImport_Parse_DollarDot_StillWorksWithEitherBase`: the base
+  `defaults-file` resolves the three path lists against the folder of the defaults file (and the root of links), the
+  working folder is the default and the key `working`, any other value is an error, the host choice beats the key in
+  both directions, and `${.}` is the same under either base.
+- `PandocFrame_InlineFrame_ThemeCoverSignatoriesRevisions`, `PandocFrame_NoPartsInFrame_ImplicitBody`, and
+  `PandocFrame_BaseOnly_IsNotAFrame`: native keys of the frame give the theme files, the output, and the parts with
+  their paths relative to the defaults file; a frame without parts has one body part; a frame with only a base is the
+  plain import.
+- `PandocFrame_ProjectPointer_LoadsNativeProject` and `PandocFrame_ProjectAndInlineKeys_Error`: the project file that
+  `project` names is read relative to the defaults file and receives the input at its token, with the metadata of the
+  defaults merged in; `project` with native keys, a file that is not a native project, and a missing file are errors.
+- `PandocFrame_InputFilesToken_ReplacedByInputFiles`,
+  `PandocFrame_FrameWithoutToken_InputFilesUnused_WarningErrorInStrict`,
+  `PandocFrame_TokenWithoutInputFilesOrUsedTwice_Error`, and `PandocFrame_TokenInNativeProject_Error`: the token is
+  replaced in place and in order; unused input is a `PM0012` warning that strict mode makes an error; a token without
+  input, a token used twice, and a token in a native project are errors with guidance.
+- `PandocFrame_MetadataPrecedence_VariablesMetadataFrame`, `PandocFrame_TocFlagWithFrameTocPart_SetsDepth`, and
+  `PandocFrame_TocFlagWithoutFramePart_AddsBefore`, `PandocFrame_UnknownFrameKey_PM0013`: the merge rules (metadata
+  levels, Pandoc entries before frame entries, heading numbers, the table of contents) and the unknown-key report with
+  its hint and the line of the defaults file.
 
 The title file of a documentation set, which is read as front matter metadata through the file scope, is not a scenario
 of this unit: it is verified by `ProjectLoader_Load_DocumentationTitleText_ProvidesFrontMatterMetadata` in

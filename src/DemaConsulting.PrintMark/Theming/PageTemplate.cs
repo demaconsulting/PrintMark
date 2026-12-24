@@ -657,8 +657,38 @@ internal sealed record PageTemplate(
 /// <param name="Justify">Whether body text is justified.</param>
 /// <param name="Widows">The fewest lines of a paragraph that may move to the top of the next page.</param>
 /// <param name="Orphans">The fewest lines of a paragraph that may stay at the bottom of a page.</param>
-internal sealed record Typography(bool Kerning, bool Justify, int Widows, int Orphans)
+/// <param name="ScriptScale">The size of superscript and subscript text as a multiple of the size of the text around it.</param>
+/// <param name="SuperscriptRise">How far superscript text is raised above the baseline, as a multiple of the size of the text around it.</param>
+/// <param name="SubscriptDrop">How far subscript text is lowered below the baseline, as a multiple of the size of the text around it.</param>
+/// <param name="BreakTokens">
+///     Whether a long unbroken word of ordinary text (an identifier, a path, a URL) that is wider than a line may break at
+///     its natural points; off by default (tables and inline code have their own switches that are on by default).
+/// </param>
+internal sealed record Typography(
+    bool Kerning,
+    bool Justify,
+    int Widows,
+    int Orphans,
+    double ScriptScale = Typography.DefaultScriptScale,
+    double SuperscriptRise = Typography.DefaultSuperscriptRise,
+    double SubscriptDrop = Typography.DefaultSubscriptDrop,
+    bool BreakTokens = false)
 {
+    /// <summary>
+    ///     The default size of superscripts and subscripts: seven tenths of the text around them.
+    /// </summary>
+    public const double DefaultScriptScale = 0.7;
+
+    /// <summary>
+    ///     The default rise of a superscript: a little over a third of the size of the text around it.
+    /// </summary>
+    public const double DefaultSuperscriptRise = 0.35;
+
+    /// <summary>
+    ///     The default drop of a subscript: about a seventh of the size of the text around it.
+    /// </summary>
+    public const double DefaultSubscriptDrop = 0.15;
+
     /// <summary>
     ///     Gets the defaults: kerning on, ragged right, two widow and two orphan lines.
     /// </summary>
@@ -683,17 +713,35 @@ internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth, 
     public static HeadingNumbering Default { get; } = new(false, "{1}.{2}.{3}.{4}.{5}.{6}", 6);
 
     /// <summary>
+    ///     Gets the numbering of appendices: <c>heading-numbers.appendix</c>.
+    /// </summary>
+    public AppendixNumbering Appendix { get; init; } = AppendixNumbering.Default;
+
+    /// <summary>
     ///     Formats the number of a heading.
     /// </summary>
     /// <param name="counters">The section counters by depth, outermost first.</param>
     /// <param name="depth">The depth of the heading, 1 for the outermost.</param>
     /// <returns>The number text, or <see langword="null"/> when the depth is not numbered.</returns>
-    public string? FormatNumber(IReadOnlyList<int> counters, int depth)
+    public string? FormatNumber(IReadOnlyList<int> counters, int depth) => FormatNumber(counters, depth, null);
+
+    /// <summary>
+    ///     Formats the number of a heading, with a text in place of the first counter (the letter of an appendix).
+    /// </summary>
+    /// <param name="counters">The section counters by depth, outermost first.</param>
+    /// <param name="depth">The depth of the heading, 1 for the outermost.</param>
+    /// <param name="first">The text for the first counter, or <see langword="null"/> for the counter itself.</param>
+    /// <returns>The number text, or <see langword="null"/> when the depth is not numbered.</returns>
+    public string? FormatNumber(IReadOnlyList<int> counters, int depth, string? first)
     {
         if (!Enabled || depth > Depth)
         {
             return null;
         }
+
+        string Counter(int level) => level == 1 && first is not null
+            ? first
+            : counters[level - 1].ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         // Cut the format after the placeholder of this depth, so a shallow heading shows a shallow number
         var marker = "{" + depth.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
@@ -701,14 +749,14 @@ internal sealed record HeadingNumbering(bool Enabled, string Format, int Depth, 
         var text = index < 0 ? Format : Format[..(index + marker.Length)];
         if (index < 0)
         {
-            return string.Join('.', counters.Take(depth).Select(count => count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            return string.Join('.', Enumerable.Range(1, depth).Select(Counter));
         }
 
         for (var level = 1; level <= counters.Count; level++)
         {
             text = text.Replace(
                 "{" + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}",
-                counters[level - 1].ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Counter(level),
                 StringComparison.Ordinal);
         }
 

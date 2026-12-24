@@ -10,7 +10,8 @@ internal readonly record struct TokenSpan(int Start, int Length, TokenKind Kind)
 
 /// <summary>
 ///     Colors code by cutting it into tokens: a small, dependency-free tokenizer for a few languages (C#, PowerShell,
-///     JSON, YAML, and XML) that is deliberately approximate; it never fails and never changes the text.
+///     JSON and JSON Lines, YAML, XML, shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff,
+///     Groovy, and nginx) that is deliberately approximate; it never fails and never changes the text.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -30,7 +31,12 @@ internal static class CodeHighlighter
     ///     Finds the name that the highlighter knows a language by.
     /// </summary>
     /// <param name="language">The language as written after the fence (any case; may have a leading dot); may be null.</param>
-    /// <returns>One of <c>csharp</c>, <c>powershell</c>, <c>json</c>, <c>yaml</c>, <c>xml</c>; or <see langword="null"/> when the language is not known (plain code).</returns>
+    /// <returns>
+    ///     One of <c>csharp</c>, <c>powershell</c>, <c>json</c>, <c>yaml</c>, <c>xml</c>, <c>shell</c>, <c>toml</c>,
+    ///     <c>ini</c>, <c>markdown</c>, <c>python</c>, <c>javascript</c>, <c>typescript</c>, <c>sql</c>, <c>dockerfile</c>,
+    ///     <c>diff</c>, <c>groovy</c>, <c>nginx</c>; or <see langword="null"/> when the language is not known or is a name
+    ///     for plain text such as <c>console</c> or <c>text</c> (plain code).
+    /// </returns>
     public static string? Canonical(string? language)
     {
         if (string.IsNullOrWhiteSpace(language))
@@ -42,9 +48,21 @@ internal static class CodeHighlighter
         {
             "csharp" or "cs" or "c#" => "csharp",
             "powershell" or "ps1" or "pwsh" or "ps" => "powershell",
-            "json" or "jsonc" => "json",
+            "json" or "jsonc" or "jsonl" or "ndjson" or "jsonlines" => "json",
             "yaml" or "yml" => "yaml",
             "xml" or "csproj" or "props" or "targets" or "xaml" or "html" or "xhtml" or "svg" or "slnx" => "xml",
+            "bash" or "sh" or "zsh" or "shell" or "ksh" or "shellscript" => "shell",
+            "toml" => "toml",
+            "ini" or "cfg" or "properties" or "editorconfig" => "ini",
+            "markdown" or "md" or "mdown" or "commonmark" or "gfm" => "markdown",
+            "python" or "py" or "python3" or "py3" => "python",
+            "javascript" or "js" or "jsx" or "mjs" or "cjs" or "node" => "javascript",
+            "typescript" or "ts" or "tsx" or "mts" or "cts" => "typescript",
+            "sql" or "tsql" or "mysql" or "pgsql" or "postgresql" or "plsql" or "sqlite" => "sql",
+            "dockerfile" or "docker" or "containerfile" => "dockerfile",
+            "diff" or "patch" or "udiff" => "diff",
+            "groovy" or "gradle" or "jenkinsfile" => "groovy",
+            "nginx" or "nginxconf" => "nginx",
             _ => null
         };
     }
@@ -62,18 +80,39 @@ internal static class CodeHighlighter
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var spans = Canonical(language) switch
-        {
-            "csharp" => GenericScanner.Scan(text, Languages.CSharp),
-            "powershell" => GenericScanner.Scan(text, Languages.PowerShell),
-            "json" => GenericScanner.Scan(text, Languages.Json),
-            "yaml" => YamlScanner.Scan(text),
-            "xml" => XmlScanner.Scan(text),
-            _ => null
-        };
-
+        var spans = Scan(Canonical(language), text);
         return spans is null ? null : Split(text, spans);
     }
+
+    /// <summary>
+    ///     Finds the spans of a text in a language, over the whole text (the Markdown scanner uses it for the content of
+    ///     fenced code).
+    /// </summary>
+    /// <param name="canonical">The name that <see cref="Canonical"/> returned; null for plain code.</param>
+    /// <param name="text">The code.</param>
+    /// <param name="depth">The number of Markdown fences that the text is inside of.</param>
+    /// <returns>The spans of everything that is not plain, in order; null when the language is not known.</returns>
+    internal static List<TokenSpan>? Scan(string? canonical, string text, int depth = 0) => canonical switch
+    {
+        "csharp" => GenericScanner.Scan(text, Languages.CSharp),
+        "powershell" => GenericScanner.Scan(text, Languages.PowerShell),
+        "json" => GenericScanner.Scan(text, Languages.Json),
+        "yaml" => YamlScanner.Scan(text),
+        "xml" => XmlScanner.Scan(text),
+        "shell" => GenericScanner.Scan(text, Languages.Shell),
+        "toml" => ConfigScanner.ScanToml(text),
+        "ini" => ConfigScanner.ScanIni(text),
+        "markdown" => MarkdownScanner.Scan(text, depth),
+        "python" => GenericScanner.Scan(text, Languages.Python),
+        "javascript" => GenericScanner.Scan(text, Languages.JavaScript),
+        "typescript" => GenericScanner.Scan(text, Languages.TypeScript),
+        "sql" => GenericScanner.Scan(text, Languages.Sql),
+        "dockerfile" => GenericScanner.Scan(text, Languages.Dockerfile),
+        "diff" => DiffScanner.Scan(text),
+        "groovy" => GenericScanner.Scan(text, Languages.Groovy),
+        "nginx" => GenericScanner.Scan(text, Languages.Nginx),
+        _ => null
+    };
 
     /// <summary>
     ///     Cuts the text into tokens line by line, filling the gaps between spans with plain tokens.

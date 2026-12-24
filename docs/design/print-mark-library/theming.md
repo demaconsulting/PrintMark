@@ -19,8 +19,9 @@ The subsystem has six units:
 - **BuiltInTheme**: the default `Theme` for a `PageSize`, and the embedded YAML text of the default theme, which a test
   keeps equal to it.
 - **ThemeLayers**: reading theme files and text into trees of keys, merging the layers (built-in theme, theme files and
-  their `extends` chains, themes that the caller supplies as text, overrides, command-line options), and finding the
-  files that a theme names.
+  their `extends` chains, themes that the caller supplies as text or as a host file, overrides, command-line options),
+  and finding the files that a theme names; for a theme chosen by the invoker (a host theme) it also names the resolver
+  (`ThemeAssets`) through which the fonts and layer images of each file are read from the folder of that file only.
 - **ThemeBinder**: binding a merged tree into a `Theme`, reporting unknown and invalid keys.
 - **PageTemplate**: the page master values (geometry, margins, header and footer cells, layers), heading numbers, and
   the typographic switches.

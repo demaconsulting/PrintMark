@@ -26,7 +26,7 @@ public class PrintMarkCompilerFileAccessTests
         get
         {
             var data = new TheoryData<string, string, string, string>();
-            foreach (var scope in new[] { "contained", "trusted" })
+            foreach (var scope in new[] { "contained", "block" })
             {
                 data.Add(scope, "image", "absolute", "sentinel.png");
                 data.Add(scope, "image", "file-uri", "sentinel.png");
@@ -104,10 +104,10 @@ public class PrintMarkCompilerFileAccessTests
     /// <summary>
     ///     Proves that an SVG file that links to a real, readable file outside the roots (an image by absolute path,
     ///     <c>xlink:href</c>, <c>file:</c> reference, or <c>..</c>, a nested SVG, or a <c>use</c>) is compiled without the file by
-    ///     every overload and by a loaded project, with a scope that confines file access and with a trusted scope: no pixel of
-    ///     the file reaches the PDF file.
+    ///     every overload and by a loaded project, with a scope that confines file access (within and block): no pixel of
+    ///     the file reaches the PDF file, and the refusal is reported as a warning of the file access.
     /// </summary>
-    /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
+    /// <param name="kind">The kind of scope: <c>contained</c> or <c>block</c>.</param>
     /// <param name="element">The element that names the file.</param>
     /// <param name="way">The way that the reference is written.</param>
     /// <param name="file">The file that is named.</param>
@@ -136,15 +136,42 @@ public class PrintMarkCompilerFileAccessTests
     }
 
     /// <summary>
+    ///     Proves that a trusted scope, which follows whatever it is asked for, reads the file that an SVG file names outside
+    ///     its base folder (by absolute path, <c>xlink:href</c>, <c>file:</c> reference, or <c>..</c>) by every overload and by a
+    ///     loaded project: the resolver of the compile is the whole policy, so what the scope allows is read. The same
+    ///     SVG files are refused by the scopes that confine file access (the test above).
+    /// </summary>
+    /// <param name="element">The element that names the file.</param>
+    /// <param name="way">The way that the reference is written.</param>
+    [Theory]
+    [InlineData("image", "absolute")]
+    [InlineData("image", "parent")]
+    [InlineData("image-xlink", "absolute")]
+    public void PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheBase_TrustedScopeReadsIt(string element, string way)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("link.svg", SvgWith(Link(element, sentinel.Reference(way, "sentinel.png"))));
+        using var scope = OpenScope("trusted", folder.Path);
+
+        // Act
+        var outcomes = CompileEveryWay(scope, "# Linked\n\n![Linked](link.svg)\n");
+
+        // Assert: the file is in the PDF file of every way
+        Assert.All(outcomes, outcome => Assert.True(OutsideSentinel.CountSentinelPixels(outcome.Pdf) > 1000, outcome.Way));
+    }
+
+    /// <summary>
     ///     Proves that the check can see a file that is drawn (so that the test above proves something): a picture file inside
-    ///     the roots, and an SVG file that draws the color itself, are in the PDF file by every way, and a file that an SVG
-    ///     file names is not loaded even when it is inside the roots.
+    ///     the roots, and an SVG file that draws the color itself, are in the PDF file by every way, and so is a file that an SVG
+    ///     file names inside the roots, which CanvasNet reads through the resolver of the compile.
     /// </summary>
     /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
     [InlineData("contained")]
     [InlineData("trusted")]
-    public void PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot(string kind)
+    public void PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndSoAreTheirLinks(string kind)
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
@@ -161,7 +188,7 @@ public class PrintMarkCompilerFileAccessTests
         // Assert
         Assert.All(file, outcome => Assert.True(OutsideSentinel.CountSentinelPixels(outcome.Pdf) > 100, outcome.Way));
         Assert.All(drawn, outcome => Assert.True(OutsideSentinel.CountSentinelPixels(outcome.Pdf) > 1000, outcome.Way));
-        Assert.All(linked, outcome => Assert.Equal(0, OutsideSentinel.CountSentinelPixels(outcome.Pdf)));
+        Assert.All(linked, outcome => Assert.True(OutsideSentinel.CountSentinelPixels(outcome.Pdf) > 1000, outcome.Way));
     }
 
     // ----- diagrams -----
@@ -183,8 +210,8 @@ public class PrintMarkCompilerFileAccessTests
     [InlineData("contained", "vega-lite", "parent")]
     [InlineData("contained", "plantuml", "absolute")]
     [InlineData("contained", "plantuml", "parent")]
-    [InlineData("trusted", "plantuml", "absolute")]
-    [InlineData("trusted", "plantuml", "parent")]
+    [InlineData("block", "vega-lite", "absolute")]
+    [InlineData("block", "plantuml", "absolute")]
     public void PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead(string kind, string language, string way)
     {
         // Arrange
@@ -218,6 +245,33 @@ public class PrintMarkCompilerFileAccessTests
         Assert.DoesNotContain(OutsideSentinel.Marker, readback.AllText, StringComparison.Ordinal);
         Assert.Contains("Diagram", readback.AllText, StringComparison.Ordinal);
         Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf));
+    }
+
+    /// <summary>
+    ///     Proves that a trusted scope reads the included file of a PlantUML diagram outside its base folder (by absolute path or
+    ///     <c>..</c>): the diagram is drawn with no report, because the resolver of the compile is the whole policy and a
+    ///     trusted scope follows what it is asked for. The scopes that confine file access refuse the same diagram (the test
+    ///     above).
+    /// </summary>
+    /// <param name="way">The way that the file is named: <c>absolute</c> or <c>parent</c>.</param>
+    [Theory]
+    [InlineData("absolute")]
+    [InlineData("parent")]
+    public void PrintMarkCompiler_Compile_PlantUmlIncludeOutsideTheBase_TrustedScopeReadsIt(string way)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = $"# Diagram\n\n```plantuml\n@start{"uml"}\n!include {sentinel.Reference(way, "skin.puml")}\nAlice -> Bob: Hello\n@end{"uml"}\n```\n";
+        using var scope = OpenScope("trusted", folder.Path);
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date }).Compile([new MarkdownSource("doc.md", markdown)], scope, "out.pdf");
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+        using var readback = PdfReadback.Open(scope.ReadAllBytes("out.pdf"));
+        Assert.Contains("Alice", readback.AllText, StringComparison.Ordinal);
     }
 
     /// <summary>

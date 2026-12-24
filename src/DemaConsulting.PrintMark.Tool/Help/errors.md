@@ -20,4 +20,5 @@ examples:
 
 The tool prints every diagnostic as `Severity: file:line: code: message`: warnings to standard error, `Info:` notes to
 standard output. A warning keeps the exit code 0. An `Error:` exits 1 and writes no PDF file. `--strict` turns on
-strict mode for any project; see [[errors/strict]]. `--silent` hides the output, not the exit code.
+strict mode for any project; see [[errors/strict]]. `--silent` hides the output, not the exit code. `PM0035` for a
+character of a script that installed fonts cover (CJK, Thai, ...) suggests `--system-fonts`, see [[command-line]].

@@ -36,6 +36,14 @@ is a failure.
 - `FieldTemplate_Expand_Default_AppliesWhenMissingOrEmpty`: a default applies to a missing and to an empty value, not to
   a present one, and an empty default is silent.
 - `FieldTemplate_Expand_DoubledBraces_AreLiteral`: doubled braces are single literal braces.
+- `FieldTemplate_Expand_BrVariants_BecomeLineFeed`, `FieldTemplate_Expand_TemplateBr_Untouched`,
+  `FieldTemplate_Expand_BlockScalarTrailingNewline_Dropped`,
+  `FieldTemplate_Expand_OtherConsumers_MetadataKeepsTheTextAsWritten`, and
+  `FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal` (`PrintMark-FieldTemplate-LineBreaksCopy`): the tags
+  `<br>`, `<br/>`, and `<br />` in any case and the line endings of a value become line feeds, the one line feed at the
+  end of a block scalar is dropped, a tag in the template or in a theme constant stays as written, the metadata keeps
+  the text as written, and the copy of a tree made for the signers has the same line feeds without changing the
+  original.
 - `FieldTemplate_Expand_Filter_AppliesToValuesOnly`: the filter changes the values and not the text around them.
 
 ##### Missing and malformed fields

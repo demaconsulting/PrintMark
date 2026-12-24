@@ -144,6 +144,22 @@ sections:
                 tests:
                   - ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope
 
+              - id: PrintMark-ThemeLayers-ThemeResources
+                title: >-
+                  The ThemeLayers shall look for the fonts and images that a theme names through the resolver of that
+                  theme when it has one, else through the content resolver of the compilation, against the base folder
+                  of the theme and then the resource folders, whatever the resolver is (a file scope, files held in
+                  memory, or a resolver of the caller), treat a file that the resolver does not have as not found, and
+                  leave a path as written when there is no resolver at all.
+                justification: |
+                  A theme travels with its fonts and images (in a folder, or in memory with the theme text), and the
+                  caller who owns the policy for files decides where they are read from; a theme held in memory must
+                  not need a folder to find its typeface or its logo.
+                tests:
+                  - ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope
+                  - PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed
+                  - PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed
+
               - id: PrintMark-ThemeLayers-TextExtends
                 title: >-
                   The ThemeLayers shall report an error, giving no tree, for theme text that extends anything other
@@ -240,3 +256,71 @@ sections:
                 tests:
                   - ThemeLayers_Layer_ConstantsAcrossFileOverridesAndExtends_HigherLayerWins
                   - ThemeLayers_Layer_ConstantNamedLayers_IsReplacedByTheHigherList
+
+              - id: PrintMark-ThemeLayers-HostThemeChain
+                title: >-
+                  The ThemeLayers shall read a theme source made from a host file from the text that was read when the
+                  source was made, read every theme file that it extends through the host scope relative to the file
+                  that names it, apply the cycle and depth rules of theme files to the chain, and report a file that
+                  could not be read as an error (PM0012) that names it and gives no layer.
+                justification: |
+                  A theme that the person who runs the build chose is not content, so neither it nor the themes it
+                  extends may be read through the scope that confines the content; a theme source that cannot be read
+                  must be a named problem of the build, like a theme file of a project, and not an exception.
+                tests:
+                  - ThemeLayers_FromSource_HostSourceExtendsChain_EachFileKeepsItsOwnFolder
+                  - ThemeLayers_FromSource_HostSourceOfAMissingFile_ReportsPm0012AndGivesNoLayer
+
+              - id: PrintMark-ThemeLayers-HostThemeAssets
+                title: >-
+                  The ThemeLayers shall rewrite the font and image paths of every file of a host theme chain to
+                  references that start in the folder of the file that names them, never searched along the resource
+                  path of the project.
+                justification: |
+                  A host theme keeps its fonts and images next to it, wherever the theme is, so a path must mean the
+                  file beside the theme file that names it, not a file found along the resource path of the project.
+                tests:
+                  - ThemeLayers_FromSource_HostSource_RewritesAssetsRelativeToItsFolderAndRegistersThem
+                  - ThemeAssets_Add_JoinsFolderAndTextWithoutResolvingParentSegments
+                  - ThemeAssets_TryOpen_ReferenceWithAField_MatchesOneNamePartOnly
+
+              - id: PrintMark-ThemeLayers-HostThemeAssetConfinement
+                title: >-
+                  The ThemeLayers shall register the references of a host theme with a resolver that opens only those
+                  references and only a file that lies in the folder of the file that names it, so that a parent segment
+                  or a link that leaves the folder is a refusal that no layer below can supply.
+                justification: |
+                  The relaxation of confinement for a theme must stop at the folder of the theme; a theme that could
+                  name any file would turn it into a way to read the whole machine.
+                tests:
+                  - ThemeLayers_FromSource_HostSourceWithParentSegment_KeepsItSoTheAssetsRefuseIt
+                  - ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss
+                  - ThemeAssets_TryOpen_ParentSegmentLeavingTheFolder_IsDeniedNotAMiss
+
+              - id: PrintMark-ThemeLayers-HostThemeAssetScope
+                title: >-
+                  The ThemeLayers shall treat every reference that no host theme named as not found, so that the content
+                  resolver decides it, and read only the fonts and the layer images of the theme through the resolver of
+                  the theme, never the pictures of the document.
+                justification: |
+                  The folder of a theme must stay out of reach of a document even when it lies inside the content roots;
+                  the theme resolver serves the theme and nothing else.
+                tests:
+                  - ThemeAssets_In_OverAContentScope_ReadsThemeReferencesAndLeavesTheRestToTheContentScope
+                  - ThemeAssets_In_OverMemoryResources_ReadsThemeReferencesFromTheFolderAndTheRestFromMemory
+
+              - id: PrintMark-ThemeLayers-HostThemeAssetMissing
+                title: >-
+                  The ThemeLayers shall refuse a font or an image that a host theme names and that is not in the folder
+                  of the theme file that names it with a refusal (not a miss) that names the file and the folder, so
+                  that no file of the same name in the content is read in its place, while a reference that no host
+                  theme named is still left to the content resolver.
+                justification: |
+                  A miss is passed on to the content resolver, so a theme that names a font that its folder lacks would
+                  silently use a file of the same name from the document, which the invoker did not choose and the theme
+                  does not name; the build must instead say which asset of which theme is missing (PM0018 or PM0019).
+                tests:
+                  - ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss
+                  - ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent
+                  - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent
+                  - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed

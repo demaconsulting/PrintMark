@@ -61,13 +61,22 @@ Each feature has one requirement in `docs/reqstream/shared/fonts.yaml`.
 - **Use with PdfKit** (`PrintMark-Shared-Fonts-PdfKitInterop`) — `FontFace.Open()` and `FaceIndex` give what
   `PdfEmbeddedFont.Load(stream, faceIndex)` needs, and the coverage that a face reports agrees with
   `PdfEmbeddedFont.TryGetGlyphId`.
+- **Installed fonts** (`PrintMark-Shared-Fonts-SystemFonts`) — `FontFace.FromFile(path)` makes a face from a font file
+  (`FilePath`, `FileName`, `Family`, `FaceIndex`, `IsBold`, `IsItalic`), `FontFace.IsEmbeddable` reports whether the
+  license flag of the font permits embedding it in a PDF file, `FontFace.Covers(codePoint)` reports whether the face
+  maps the character (it never throws, and reads only the character map, once), and `SystemFontCatalog.Faces` lists the
+  faces of the fonts installed on the machine, scanned once per process on first use and never otherwise.
 - **Determinism** (`PrintMark-Shared-Fonts-Deterministic`) — the same inputs give the same resolutions and the same
   runs, whichever instance of a chain or resolver is asked.
 
-The Fonts package also offers the scanning of font directories and of the fonts installed on the machine; PrintMark does
-not use these features and does not claim them (it switches the system fonts off). The font API of CanvasNet is not used
-either: CanvasNet depends on the same Fonts packages and resolves the font family of a diagram with them, so the text
-that it measures and the text that PrintMark draws use the same fonts, and CanvasNet no longer bundles fonts of its own.
+PrintMark uses the installed fonts only when the caller asks (`CompileOptions.UseSystemFonts`), and then through
+`SystemFontCatalog.Faces`, `IsEmbeddable`, and `Covers`, not through `FontResolverOptions.UseSystemFonts` or
+`EmbeddableOnly` (the resolver options only find a family by name, and stay off: the resolver never consults the
+machine) and not through `FontFallbackChain.Append` (see *FontLibrary Design* for why the last resort is a step after
+the bundled chain). The scanning of further font directories (`AdditionalDirectories`) is not used. The font API of
+CanvasNet is not used either: CanvasNet depends on the same Fonts packages and resolves the font family of a diagram
+with them, so the text that it measures and the text that PrintMark draws use the same fonts, and CanvasNet no longer
+bundles fonts of its own.
 
 ### Integration Pattern
 
@@ -76,10 +85,11 @@ that it measures and the text that PrintMark draws use the same fonts, and Canva
   tool package. The OTS test project references the same versions directly, so that the evidence stays separate from the
   tests of the library; the versions must match.
 - **One chain, one resolver.** `FontLibrary` creates the standard chain over the five collections once, and one
-  `FontResolver` with `MapCommonAliasesToBundled = true` and `UseSystemFonts = false` (so that output never depends on
-  the machine). A library with the custom faces of a theme creates its own resolver with those faces as
-  `AdditionalFaces`. The resolver serves the theme families and the `font-family` lists of pictures; PrintMark keeps no
-  alias table of its own.
+  `FontResolver` with `MapCommonAliasesToBundled = true` and `UseSystemFonts = false` (so that a family never resolves
+  to a font of the machine). The installed fonts are read in a separate step (see *FontLibrary Design*), and only on
+  request. A library with the custom faces of a theme creates its own resolver with those faces as `AdditionalFaces`.
+  The resolver serves the theme families and the `font-family` lists of pictures; PrintMark keeps no alias table of its
+  own.
 - **Splitting text.** Every text is split with `GlyphFallback.SplitRuns` inside `FontFace.Runs`, which
   `FontFace.Measure` and the renderer both use, so a stretch is measured, line-broken, and drawn with the face that has
   its glyphs (see *FontLibrary Design*). The line breaker is unchanged. A run that is not covered becomes a `?` and the

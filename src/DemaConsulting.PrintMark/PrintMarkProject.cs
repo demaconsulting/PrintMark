@@ -10,7 +10,7 @@ namespace DemaConsulting.PrintMark;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <see cref="Load"/> reads everything (the project file, the metadata files, and every input file) through the
+///         <see cref="Load(Scope, string, ProjectOverrides?)"/> reads everything (the project file, the metadata files, and every input file) through the
 ///         file scope, so a project that is loaded can be compiled with
 ///         <see cref="PrintMarkCompiler.Compile(PrintMarkProject, System.IO.Stream)"/> without writing a file; the
 ///         picture files of the Markdown are still read, through the same scope, while the project is compiled. Problems
@@ -143,6 +143,26 @@ public sealed class PrintMarkProject
     public IReadOnlyList<string> InputFiles => _inputFiles;
 
     /// <summary>
+    ///     Gets the files that configure the document and that loading read besides the Markdown files, so that a host can
+    ///     refuse to write the output over one of them.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The paths as the load used them (paths of the file scope, relative to its base folder unless they are rooted):
+    ///         the project file (the root file that was loaded, and the native project file that a Pandoc defaults file
+    ///         names), every theme file of the project and of <see cref="ProjectOverrides.ThemeFiles"/>, every theme made
+    ///         with <see cref="ThemeSource.FromHostFile"/>, and each file that those themes extend (<c>extends</c>, however
+    ///         deep). A path is listed once under the spelling that was used first, and also when its file could not be read.
+    ///         A theme that was given as text, a font, an image, and a metadata file are not listed.
+    ///     </para>
+    ///     <para>
+    ///         Two spellings of one file (a link, a hard link, a letter-case variant) are not merged here; compare a path
+    ///         with the output through the file system, as <see cref="InputFiles"/> must be compared.
+    ///     </para>
+    /// </remarks>
+    public IReadOnlyList<string> ConfigurationFiles { get; init; } = [];
+
+    /// <summary>
     ///     Gets the document specification.
     /// </summary>
     internal DocumentSpec Spec { get; }
@@ -256,5 +276,66 @@ public sealed class PrintMarkProject
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return ProjectLoader.Load(scope, path, overrides ?? new ProjectOverrides());
+    }
+
+    /// <summary>
+    ///     Loads a project from a project file or a Pandoc defaults file that the invoker chose (a host input), through a
+    ///     host scope, while everything the project names is read through a content scope.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <b>Host and content.</b> The project file itself, and the theme files given as
+    ///         <see cref="ThemeSource.FromHostFile"/> in <see cref="ProjectOverrides.Themes"/>, are chosen by whoever runs the
+    ///         build, so they are read through <paramref name="hostScope"/> (usually <see cref="Scope.Trusted()"/>). Every
+    ///         file that the project names (the Markdown files of the parts, metadata files, attachments, theme files of the
+    ///         project, pictures, and diagram data) is content, which stays read through <paramref name="contentScope"/>
+    ///         with exactly its confinement. This is the one deliberate relaxation of confinement: the project file may lie
+    ///         outside the roots of the content scope because the invoker chose it and a document cannot reach it, and a
+    ///         project cannot widen what it may read, whatever it names.
+    ///     </para>
+    ///     <para>
+    ///         Both scopes must have the same base folder, because the paths of the project are relative to it. Pass one
+    ///         scope for both with <see cref="Load(Scope, string, ProjectOverrides?)"/> when there is no difference. The
+    ///         diagnostics are the same as for that overload: no file problem throws. The caller owns both scopes and keeps
+    ///         the host scope open for as long as the project is compiled when it holds host theme files, because their
+    ///         fonts and images are read from the folder of the theme file while the document is laid out.
+    ///     </para>
+    /// </remarks>
+    /// <example>
+    ///     Read the project file and the theme from outside the folder the content is confined to.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var host = Scope.Trusted();
+    /// using var content = Scope.Contained(host.BaseDirectory, ["docs"]);
+    /// var overrides = new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/company.yaml")] };
+    /// var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", overrides);
+    /// Console.WriteLine($"{project.InputFiles.Count} input files, errors: {project.HasErrors}");
+    /// </code>
+    /// </example>
+    /// <param name="hostScope">The scope through which the project file is read. Must not be null; the caller owns it.</param>
+    /// <param name="contentScope">The scope through which every file that the project names is read. Must not be null; the caller owns it.</param>
+    /// <param name="path">The path of the project file, relative to the base folder of the host scope.</param>
+    /// <param name="overrides">The command-line overrides, or <see langword="null"/> for none.</param>
+    /// <returns>The project; check <see cref="HasErrors"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostScope"/> or <paramref name="contentScope"/> is null.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when <paramref name="path"/> is null, empty, or white space, or when the two scopes do not have the same base folder.
+    /// </exception>
+    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides? overrides = null)
+    {
+        ArgumentNullException.ThrowIfNull(hostScope);
+        ArgumentNullException.ThrowIfNull(contentScope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!PathIdentity.Comparer.Equals(hostScope.BaseDirectory, contentScope.BaseDirectory))
+        {
+            throw new ArgumentException(
+                $"The host scope and the content scope must have the same base folder, but they have '{hostScope.BaseDirectory}' and '{contentScope.BaseDirectory}'.",
+                nameof(contentScope));
+        }
+
+        return ProjectLoader.Load(hostScope, contentScope, path, overrides ?? new ProjectOverrides());
     }
 }

@@ -133,7 +133,52 @@ internal sealed record Heading(
     ///     that the same content gives the same file wherever it is stored.
     /// </summary>
     public string? Destination { get; init; }
+
+    /// <summary>
+    ///     The class that turns a level-1 heading into the start of the appendices: <c>{.appendix}</c>.
+    /// </summary>
+    public const string AppendixClass = "appendix";
+
+    /// <summary>
+    ///     The copied classes.
+    /// </summary>
+    private readonly IReadOnlyList<string> _classes = [];
+
+    /// <summary>
+    ///     Gets the classes written in the attribute block of the heading, such as <c>appendix</c> for <c>{.appendix}</c>
+    ///     (without the dot); empty when there are none.
+    /// </summary>
+    public IReadOnlyList<string> Classes
+    {
+        get => _classes;
+        init => _classes = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading is marked as the start of the appendices: a level-1 heading with the
+    ///     class <c>appendix</c>.
+    /// </summary>
+    public bool StartsAppendices => Level == 1 && Classes.Contains(AppendixClass, StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading takes a section number when headings are numbered; <see langword="false"/>
+    ///     for a heading written with <c>{-}</c> or <c>{.unnumbered}</c>, which does not advance the numbers either.
+    /// </summary>
+    public bool Numbered { get; init; } = true;
+
+    /// <summary>
+    ///     Gets a value indicating whether the heading is listed in the table of contents; <see langword="false"/> for a
+    ///     heading written with <c>{.unlisted}</c>, which stays in the outline and the bookmarks.
+    /// </summary>
+    public bool Listed { get; init; } = true;
 }
+
+/// <summary>
+///     A page break written in the text (<c>\newpage</c>, <c>&lt;pagebreak/&gt;</c>): the next block starts on a new page.
+/// </summary>
+/// <param name="SourceName">Name of the source the page break came from.</param>
+/// <param name="Line">One-based line number of the page break.</param>
+internal sealed record PageBreak(string SourceName, int Line) : Block(SourceName, Line);
 
 /// <summary>
 ///     A paragraph of running text.
@@ -194,6 +239,69 @@ internal sealed record ListBlock(
         get => _items;
         init => _items = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the kind of the numbers of a numbered list; <see cref="ListNumbering.Decimal"/> unless the list was written with
+    ///     letters or roman numerals (the Pandoc way). Ignored for a bulleted list.
+    /// </summary>
+    public ListNumbering Numbering { get; init; } = ListNumbering.Decimal;
+
+    /// <summary>
+    ///     Gets what surrounds a number of a numbered list; <see cref="ListDelimiter.Period"/> unless the list was written
+    ///     with parentheses (the Pandoc way). Ignored for a bulleted list.
+    /// </summary>
+    public ListDelimiter Delimiter { get; init; } = ListDelimiter.Period;
+}
+
+/// <summary>
+///     The kind of the numbers of a numbered list.
+/// </summary>
+internal enum ListNumbering
+{
+    /// <summary>The numbers 1, 2, 3.</summary>
+    Decimal,
+
+    /// <summary>The letters a, b, c.</summary>
+    LowerAlpha,
+
+    /// <summary>The letters A, B, C.</summary>
+    UpperAlpha,
+
+    /// <summary>The roman numerals i, ii, iii.</summary>
+    LowerRoman,
+
+    /// <summary>The roman numerals I, II, III.</summary>
+    UpperRoman
+}
+
+/// <summary>
+///     What surrounds the number of an item of a numbered list.
+/// </summary>
+internal enum ListDelimiter
+{
+    /// <summary>A period after the number: <c>1.</c>.</summary>
+    Period,
+
+    /// <summary>A closing parenthesis after the number: <c>1)</c>.</summary>
+    OneParen,
+
+    /// <summary>Parentheses around the number: <c>(1)</c>.</summary>
+    TwoParens
+}
+
+/// <summary>
+///     Whether a list item is a task of a task list (<c>- [ ]</c> and <c>- [x]</c>), and if so whether it is done.
+/// </summary>
+internal enum TaskState
+{
+    /// <summary>The item is an ordinary list item.</summary>
+    None,
+
+    /// <summary>The item is a task that is not done (<c>[ ]</c>).</summary>
+    Unchecked,
+
+    /// <summary>The item is a task that is done (<c>[x]</c>).</summary>
+    Checked
 }
 
 /// <summary>
@@ -209,12 +317,125 @@ internal sealed record ListItem(
     int Line) : Block(SourceName, Line)
 {
     /// <summary>
+    ///     Gets whether the item is a task and whether it is done; <see cref="TaskState.None"/> for an ordinary item. A
+    ///     task item shows a box in place of its bullet or number.
+    /// </summary>
+    public TaskState Task { get; init; } = TaskState.None;
+
+    /// <summary>
     ///     The copied blocks.
     /// </summary>
     private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
 
     /// <summary>
     ///     Gets the blocks of the item, in order.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A definition list: terms, each with one or more definitions (the Pandoc <c>Term</c> and <c>: Definition</c> form).
+/// </summary>
+/// <param name="Items">The items of the list, in order; each holds the term or terms and the definitions that belong to them.</param>
+/// <param name="SourceName">Name of the source the list came from.</param>
+/// <param name="Line">One-based line number where the list starts.</param>
+internal sealed record DefinitionList(
+    IReadOnlyList<DefinitionItem> Items,
+    string SourceName,
+    int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     The copied items.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionItem> _items = ReadOnlyCopy.Of(Items);
+
+    /// <summary>
+    ///     Gets the items of the list, in order.
+    /// </summary>
+    public IReadOnlyList<DefinitionItem> Items
+    {
+        get => _items;
+        init => _items = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One entry of a <see cref="DefinitionList"/>: the term or terms (several terms share their definitions) and the
+///     definitions of them.
+/// </summary>
+/// <param name="Terms">The terms, one for each line of terms in the source; at least one for an item the parser creates.</param>
+/// <param name="Definitions">The definitions, in order; each holds blocks, so a definition may have several paragraphs, lists, and code.</param>
+internal sealed record DefinitionItem(
+    IReadOnlyList<DefinitionTerm> Terms,
+    IReadOnlyList<DefinitionBody> Definitions)
+{
+    /// <summary>
+    ///     The copied terms.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionTerm> _terms = ReadOnlyCopy.Of(Terms);
+
+    /// <summary>
+    ///     The copied definitions.
+    /// </summary>
+    private readonly IReadOnlyList<DefinitionBody> _definitions = ReadOnlyCopy.Of(Definitions);
+
+    /// <summary>
+    ///     Gets the terms of the item.
+    /// </summary>
+    public IReadOnlyList<DefinitionTerm> Terms
+    {
+        get => _terms;
+        init => _terms = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the definitions of the item.
+    /// </summary>
+    public IReadOnlyList<DefinitionBody> Definitions
+    {
+        get => _definitions;
+        init => _definitions = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     A term of a definition list: one line of inline content.
+/// </summary>
+/// <param name="Content">The inline content of the term.</param>
+internal sealed record DefinitionTerm(IReadOnlyList<IInline> Content)
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the inline content of the term.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+}
+
+/// <summary>
+///     One definition of a term: a sequence of blocks.
+/// </summary>
+/// <param name="Blocks">The blocks of the definition, in order.</param>
+internal sealed record DefinitionBody(IReadOnlyList<Block> Blocks)
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the blocks of the definition, in order.
     /// </summary>
     public IReadOnlyList<Block> Blocks
     {
@@ -280,13 +501,15 @@ internal sealed record LineRange(int From, int To);
 /// <param name="Highlight">The lines (as numbered by <paramref name="FirstLine"/>) that stand out on a colored background.</param>
 /// <param name="Wrap">Whether long lines wrap (<see langword="true"/>), or are made to fit by shrinking (<see langword="false"/>); <see langword="null"/> for the default (wrap).</param>
 /// <param name="Caption">The caption text, or <see langword="null"/> for none.</param>
+/// <param name="Label">The cross-reference label as written (<c>lst:main</c> for <c>{#lst:main}</c>), or <see langword="null"/> for none.</param>
 internal sealed record CodeOptions(
     double? FontSize,
     bool LineNumbers,
     int FirstLine,
     IReadOnlyList<LineRange> Highlight,
     bool? Wrap,
-    string? Caption)
+    string? Caption,
+    string? Label = null)
 {
     /// <summary>
     ///     The copied highlighted line ranges.
@@ -481,24 +704,52 @@ internal sealed record TableBlock(
         get => _caption;
         init => _caption = value is null ? null : ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the cross-reference label of the table as written after the caption (<c>tbl:timing</c> for
+    ///     <c>{#tbl:timing}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>
 ///     Where the picture of a figure comes from and how large the author asked for it to be.
 /// </summary>
-/// <param name="Path">The path of the file as written (relative to the Markdown file), or <see langword="null"/> for a diagram written inline.</param>
+/// <param name="Path">The path of the file as written (relative to the Markdown file) without its fragment, or <see langword="null"/> for a diagram written inline.</param>
 /// <param name="Text">The source text of an inline diagram (a fenced code block), or <see langword="null"/> for a file.</param>
-/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>).</param>
+/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>, <c>.pdf</c>, <c>.pptx</c>, <c>.vsdx</c>, <c>.scad</c>).</param>
 /// <param name="Title">The title of the image as written in Markdown, or <see langword="null"/>.</param>
 /// <param name="Width">The requested width (a percentage is of the content width), or <see langword="null"/> for the natural size.</param>
 /// <param name="Height">The requested height (a percentage is of the content height), or <see langword="null"/>.</param>
+/// <param name="Fragment">The text after the first <c>#</c> of the address (<c>page=2</c>, <c>slide=3&amp;view=front</c>) as written, without the <c>#</c> and without percent-decoding, which CanvasNet reads; <see langword="null"/> for none.</param>
+/// <param name="Options">The picture parameters written as attributes after the image (<c>{page=2}</c>), in the order written with the names as written, or <see langword="null"/> for none; the <paramref name="Fragment"/> wins over an option of the same name.</param>
 internal sealed record PictureRef(
     string? Path,
     string? Text,
     string Extension,
     string? Title,
     Theming.Length? Width,
-    Theming.Length? Height);
+    Theming.Length? Height,
+    string? Fragment = null,
+    IReadOnlyList<KeyValuePair<string, string>>? Options = null)
+{
+    /// <summary>
+    ///     Gets the address of the picture as the author wrote it (the path and its fragment), for messages; <see langword="null"/>
+    ///     for a diagram written inline.
+    /// </summary>
+    public string? DisplayPath
+    {
+        get
+        {
+            if (Path is null || string.IsNullOrEmpty(Fragment))
+            {
+                return Path;
+            }
+
+            return $"{Path}#{Fragment}";
+        }
+    }
+}
 
 /// <summary>
 ///     A picture on a line of its own, with an optional caption: an image paragraph or a diagram code block.
@@ -530,6 +781,12 @@ internal sealed record FigureBlock(
         get => _caption;
         init => _caption = ReadOnlyCopy.Of(value);
     }
+
+    /// <summary>
+    ///     Gets the cross-reference label of the figure as written in its attributes (<c>fig:boot</c> for
+    ///     <c>{#fig:boot}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
 }
 
 /// <summary>
@@ -631,6 +888,54 @@ internal sealed record Strikethrough(IReadOnlyList<IInline> Content) : IInline
 }
 
 /// <summary>
+///     Content raised above the baseline in a smaller size (a superscript, written <c>x^2^</c> in Markdown).
+/// </summary>
+/// <param name="Content">The raised inline content.</param>
+internal sealed record Superscript(IReadOnlyList<IInline> Content) : IInline
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the raised inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
+    /// <inheritdoc/>
+    public string PlainText => InlineText.ToPlainText(Content);
+}
+
+/// <summary>
+///     Content lowered below the baseline in a smaller size (a subscript, written <c>H~2~O</c> in Markdown).
+/// </summary>
+/// <param name="Content">The lowered inline content.</param>
+internal sealed record Subscript(IReadOnlyList<IInline> Content) : IInline
+{
+    /// <summary>
+    ///     The copied inline content.
+    /// </summary>
+    private readonly IReadOnlyList<IInline> _content = ReadOnlyCopy.Of(Content);
+
+    /// <summary>
+    ///     Gets the lowered inline content.
+    /// </summary>
+    public IReadOnlyList<IInline> Content
+    {
+        get => _content;
+        init => _content = ReadOnlyCopy.Of(value);
+    }
+
+    /// <inheritdoc/>
+    public string PlainText => InlineText.ToPlainText(Content);
+}
+
+/// <summary>
 ///     Content marked with a named character style, written <c>[text]{.class}</c> in Markdown.
 /// </summary>
 /// <remarks>
@@ -701,6 +1006,102 @@ internal sealed record Link(string Uri, IReadOnlyList<IInline> Content) : IInlin
 }
 
 /// <summary>
+///     A reference to a footnote: a number in the text and the note itself, which the layout places at the bottom of the
+///     page that holds the reference (<c>[^label]</c> with its definition, or the inline note <c>^[text]</c>).
+/// </summary>
+/// <remarks>
+///     The note travels with its reference, so a definition that several references use is a separate note for each of them
+///     (Pandoc does the same). The reference has no text of its own: the number is given by the layout, which counts the
+///     references in reading order.
+/// </remarks>
+/// <param name="Label">The label that the author wrote (<c>1</c> for <c>[^1]</c>); empty for an inline note.</param>
+/// <param name="Blocks">The content of the note: the blocks of the definition, or the one paragraph of an inline note.</param>
+internal sealed record FootnoteRef(string Label, IReadOnlyList<Block> Blocks) : IInline
+{
+    /// <summary>
+    ///     The copied blocks.
+    /// </summary>
+    private readonly IReadOnlyList<Block> _blocks = ReadOnlyCopy.Of(Blocks);
+
+    /// <summary>
+    ///     Gets the content of the note.
+    /// </summary>
+    public IReadOnlyList<Block> Blocks
+    {
+        get => _blocks;
+        init => _blocks = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the text of the reference as a reader of the running text sees it: none, because the number is not text of
+    ///     the author and the note is not part of the sentence.
+    /// </summary>
+    public string PlainText => string.Empty;
+}
+
+/// <summary>
+///     A local picture inside running text (<c>text ![x](a.svg) text</c>), drawn on the line.
+/// </summary>
+/// <param name="Picture">The picture and the size the author asked for (<c>{width=.. height=..}</c> after the image).</param>
+/// <param name="Alt">The alternative text for readers who cannot see the picture; empty for a decorative picture.</param>
+internal sealed record InlineImage(PictureRef Picture, string Alt) : IInline
+{
+    /// <inheritdoc/>
+    public string PlainText => Alt;
+}
+
+/// <summary>
+///     TeX math inside running text: <c>$x^2$</c> (inline) or <c>$$x^2$$</c> (display) as the Pandoc rules of
+///     <c>tex_math_dollars</c> read it, drawn as vector graphics on the line by the layout.
+/// </summary>
+/// <remarks>
+///     A display equation that stands in a paragraph with other text ends the text before it and starts the text after it
+///     (the parser splits the paragraph, so the equation is a <see cref="MathBlock"/>); an <see cref="InlineMath"/> with
+///     <see cref="Display"/> only remains where a block cannot be made (a heading, a table cell, a caption, a term, a link),
+///     and the layout sets it like inline math there. The layout draws the math wherever it lays inline content out as text
+///     lines; it writes <see cref="Source"/> (so nothing the author typed is lost) where the math has a problem and reports it,
+///     and the places that only hold plain text (the outline, the document title, an anchor, an alternative text) read
+///     <see cref="PlainText"/>, which is the same source, without a report.
+/// </remarks>
+/// <param name="Tex">The TeX text between the dollar signs, trimmed.</param>
+/// <param name="Display">Whether the math was written with two dollar signs on each side.</param>
+/// <param name="Source">The math as typed, with its dollar signs (and the <c>{#eq:label}</c> of a labeled display equation), which stands where the math is not drawn.</param>
+internal sealed record InlineMath(string Tex, bool Display, string Source) : IInline
+{
+    /// <summary>
+    ///     Gets the label of a display equation (<c>eq:energy</c> for <c>{#eq:energy}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    ///     Gets the one-based line in the source where the math starts, or 0 when it is not known.
+    /// </summary>
+    public int Line { get; init; }
+
+    /// <summary>
+    ///     Gets the text a reader sees where the equation is not drawn: the math as typed.
+    /// </summary>
+    public string PlainText => Source;
+}
+
+/// <summary>
+///     A display equation on a row of its own, centered, with an equation number when it has a label: <c>$$E=mc^2$$</c> or
+///     <c>$$E=mc^2$$ {#eq:energy}</c>.
+/// </summary>
+/// <param name="Tex">The TeX text between the double dollar signs, trimmed.</param>
+/// <param name="Source">The math as typed, with its double dollar signs, which stands where the math cannot be drawn.</param>
+/// <param name="SourceName">Name of the source the equation came from.</param>
+/// <param name="Line">One-based line number where the equation starts.</param>
+internal sealed record MathBlock(string Tex, string Source, string SourceName, int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     Gets the cross-reference label of the equation as written in its attribute (<c>eq:energy</c> for <c>{#eq:energy}</c>),
+    ///     or <see langword="null"/> for an equation without a number.
+    /// </summary>
+    public string? Label { get; init; }
+}
+
+/// <summary>
 ///     A line break inside a paragraph that the author wrote only to wrap the source; it renders as a space.
 /// </summary>
 internal sealed record SoftBreak : IInline
@@ -761,4 +1162,94 @@ internal static class InlineText
 
         return string.Concat(inlines.Select(inline => inline.PlainText));
     }
+
+    /// <summary>
+    ///     Tells whether inline content holds TeX math anywhere, also inside emphasis, a span, or a link.
+    /// </summary>
+    /// <remarks>
+    ///     The plain text of math (<see cref="InlineMath.Source"/>, the math as typed) is the text of the places that are only
+    ///     text (the outline, the document title, an anchor); the places that lay inline content out as text lines draw the
+    ///     math, and ask this first so that content without math keeps the plain text path.
+    /// </remarks>
+    /// <param name="inlines">The inline content. Must not be null.</param>
+    /// <returns><see langword="true"/> when an <see cref="InlineMath"/> is in the content.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="inlines"/> is null.</exception>
+    public static bool ContainsMath(IReadOnlyList<IInline> inlines)
+    {
+        ArgumentNullException.ThrowIfNull(inlines);
+
+        return inlines.Any(inline => inline switch
+        {
+            InlineMath => true,
+            Emphasis emphasis => ContainsMath(emphasis.Content),
+            Strong strong => ContainsMath(strong.Content),
+            Strikethrough strike => ContainsMath(strike.Content),
+            Superscript superscript => ContainsMath(superscript.Content),
+            Subscript subscript => ContainsMath(subscript.Content),
+            Span span => ContainsMath(span.Content),
+            Link link => ContainsMath(link.Content),
+            _ => false
+        });
+    }
+}
+
+/// <summary>
+///     What a cross-reference label names: the prefix of the label (<c>fig</c>, <c>tbl</c>, <c>sec</c>, <c>eq</c>,
+///     <c>lst</c>) in the syntax of pandoc-crossref.
+/// </summary>
+internal enum LabelKind
+{
+    /// <summary>A figure (<c>fig:</c>).</summary>
+    Figure,
+
+    /// <summary>A table (<c>tbl:</c>).</summary>
+    Table,
+
+    /// <summary>A section or appendix (<c>sec:</c>).</summary>
+    Section,
+
+    /// <summary>A numbered equation (<c>eq:</c>).</summary>
+    Equation,
+
+    /// <summary>A code listing (<c>lst:</c>).</summary>
+    Listing
+}
+
+/// <summary>
+///     One reference of a cross-reference: <c>@fig:boot</c> or one entry of <c>[@fig:a; @fig:b]</c>.
+/// </summary>
+/// <param name="Kind">What the label names.</param>
+/// <param name="Name">The label without its prefix (<c>boot</c> for <c>@fig:boot</c>).</param>
+/// <param name="Capitalize">Whether the prefix was written with a capital letter (<c>@Fig:boot</c>), so that the words of the prefix start with one.</param>
+/// <param name="SuppressPrefix">Whether the prefix is left out (<c>[-@fig:boot]</c>) and only the number is written.</param>
+/// <param name="Prefix">The prefix that replaces the one of the theme (<c>[Panel @fig:boot]</c>), or <see langword="null"/> for the prefix of the theme.</param>
+/// <param name="Page">Whether the page of the target is written too (<c>[@fig:boot, page]</c>).</param>
+internal sealed record ReferenceItem(LabelKind Kind, string Name, bool Capitalize, bool SuppressPrefix, string? Prefix, bool Page);
+
+/// <summary>
+///     A numbered cross-reference in the text (<c>@fig:boot</c>, <c>[@tbl:a; @tbl:b]</c>): the layout replaces it by linked
+///     text such as "Figure 3" once it knows the numbers.
+/// </summary>
+/// <param name="Items">The references, in the order written; at least one.</param>
+/// <param name="Text">The reference as written, which stands for it where the layout is not available (a heading identifier).</param>
+internal sealed record CrossReference(IReadOnlyList<ReferenceItem> Items, string Text) : IInline
+{
+    /// <summary>
+    ///     The copied references.
+    /// </summary>
+    private readonly IReadOnlyList<ReferenceItem> _items = ReadOnlyCopy.Of(Items);
+
+    /// <summary>
+    ///     Gets the references, in the order written.
+    /// </summary>
+    public IReadOnlyList<ReferenceItem> Items
+    {
+        get => _items;
+        init => _items = ReadOnlyCopy.Of(value);
+    }
+
+    /// <summary>
+    ///     Gets the text as written; the layout writes the number and the prefix instead.
+    /// </summary>
+    public string PlainText => Text;
 }

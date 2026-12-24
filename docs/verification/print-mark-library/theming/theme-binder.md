@@ -511,3 +511,48 @@ baseline check that does not report a doctored set, is a failure too.
   none are read (the last two turn it off), the continuation template is none by default, a name is read, a higher layer
   wins, a value that is not text is one error at its line after which the default applies, and a layer reads its
   template and title (checked against the classes of its template) and a layer without them has none.
+
+The scenarios of the keys of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
+
+- `MarkdownStyle_Binder_DefinitionKeys_AreRead`, `MarkdownStyle_Binder_TermsFollowTheBodyWhateverTheOrderOfTheStyles`,
+  `MarkdownStyle_Binder_NoTermMap_TermsAreTheBoldBody`, `MarkdownStyle_Binder_TaskAndScriptKeys_AreRead`,
+  `MarkdownStyle_Binder_WrongValue_IsReportedAndTheDefaultStays`, `MarkdownStyle_Binder_UnknownKey_IsReported`, and
+  `MarkdownStyle_Binder_TemplateStyles_AcceptDefinitions` (`PrintMark-ThemeBinder-MarkdownStyles`): every key of
+  `styles.definitions` and its `term`, of the task keys of `styles.list`, and of the three script keys of `typography`
+  is read; the terms follow the body style whatever the order of the styles and whatever the term map states; a wrong
+  value (out of range, not a number, not a color, not a map) is one `PM0012` and the default stays; an unknown key is
+  `PM0013`; and a page template may restyle the definitions.
+
+- `FootnoteStyle_Binder_EveryKey_IsRead`, `FootnoteStyle_Binder_PartialSection_KeepsDefaultsAndTextFollowsBody`, and
+  `FootnoteStyle_Binder_WrongValue_IsReportedAndKeepsTheDefault` (`PrintMark-ThemeBinder-FootnoteStyle`): every key of
+  the `footnotes` section and of its maps is read (with a palette color); a section that states only the gap keeps every
+  other default, and the text of the notes follows a body that is set later in the file; and each of eighteen wrong
+  values (a numbering that is neither `document` nor `part`, a cap, gap, scale, or width out of range, a label without
+  `{n}`, a color that is not one, a negative length or a percentage over 100, an indent out of range, an unknown key,
+  and a section that is not a map) is reported with its key, and the defaults stay.
+- `ThemeBinder_BreakTokens_Defaults_AreOffForTextAndOnForCellsAndCode`,
+  `ThemeBinder_BreakTokens_EachKey_BindsAndKeepsTheOthers`, and
+  `ThemeBinder_BreakTokens_WrongValue_IsReportedAndKeepsTheDefault` (`PrintMark-ThemeBinder-BreakTokens`): the built-in
+  theme and a theme file that says nothing have the switch off for `typography` and on for the `table` and `inline-code`
+  styles; each switch binds alone and leaves the others (and the scale of `inline-code`) as they are; and three wrong
+  values (a word, a number) are reported as errors with the key, no unknown-key warning is given, the defaults stay, and
+  themes that differ in one switch are not equal and hash differently.
+
+The keys of `heading-numbers.appendix` are in `Theming/AppendixNumberingTests.cs`:
+
+- `ThemeBinder_Appendix_Defaults_ArePrefixAndCapitals`, `ThemeBinder_Appendix_Keys_AreBound`, and
+  `ThemeBinder_Appendix_WrongValues_AreReported` (`PrintMark-ThemeBinder-AppendixNumbering`): the built-in theme and a
+  theme that says nothing have the prefix `Appendix ` and capital letters; `prefix` and `style` bind, one alone keeps
+  the other, an empty prefix is allowed, and themes that differ are not equal; a style of `roman` is an error that names
+  the key and keeps the default, an unknown key `suffix` is reported, and a value that is not a map is reported.
+
+The keys of `cross-references` are in `Theming/CrossReferenceStyleTests.cs`:
+
+- `ThemeBinder_CrossReferences_EveryKey_IsBound`,
+  `ThemeBinder_CrossReferences_PartialSection_KeepsDefaultsAndSingularStandsForPlural`, and
+  `ThemeBinder_CrossReferences_WrongValues_AreReportedAndKeepTheDefaults` (`PrintMark-ThemeBinder-CrossReferences`):
+  every key binds without a report (the six prefixes with both words, the switches, the delimiters, the page template, a
+  palette color); a section that gives one word of one kind, one word of another, and a delimiter keeps the rest and the
+  singular word stands for the plural; a page template without `{reference}`, a `link` that is not a boolean, an unknown
+  key in the section, in `prefixes`, and in a prefix, and a section that is not a map are reported and keep the
+  defaults.

@@ -47,6 +47,99 @@ public partial class PrintMarkHelpDiagnosticsTests
     }
 
     /// <summary>
+    ///     Gets the codes that strict mode makes errors in the layout stage, found by giving one warning of every defined code
+    ///     to the compiler's strict step, so that the list is the one of the code and not a copy of it.
+    /// </summary>
+    /// <returns>The codes whose warning becomes an error, in ordinal order.</returns>
+    internal static IReadOnlyList<string> LayoutStrictCodes() =>
+        [.. DefinedCodes().Where(code =>
+            PrintMarkCompiler.ApplyStrictToLayout([new Diagnostic(DiagnosticSeverity.Warning, code, "probe", null, null)], true)[0].Severity
+            == DiagnosticSeverity.Error)];
+
+    /// <summary>
+    ///     Gets a section of the body of a card: the text from a heading to the next heading of the same level.
+    /// </summary>
+    /// <param name="body">The body of the card.</param>
+    /// <param name="heading">The heading line, such as <c>## What becomes an error</c>.</param>
+    /// <returns>The text of the section without its heading.</returns>
+    internal static string Section(string body, string heading)
+    {
+        var start = body.IndexOf(heading + "\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"The card has no section '{heading}'.");
+        start += heading.Length;
+        var end = body.IndexOf("\n## ", start, StringComparison.Ordinal);
+        return end < 0 ? body[start..] : body[start..end];
+    }
+
+    /// <summary>
+    ///     Test that the strict card names every code that strict mode makes an error in the layout stage, as the compiler
+    ///     decides it, and that the card of the codes says "Error in strict" for each of them (PM0035, PM0038, PM0044, and
+    ///     PM0045 among them).
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_StrictCard_NamesEveryCodeThatStrictModeMakesAnError()
+    {
+        // Arrange: the codes that the compiler escalates, and the two cards that state it
+        var escalated = LayoutStrictCodes();
+        var section = Section(PrintMarkHelp.Catalog.Find("errors/strict")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal), "## What becomes an error");
+        var codes = PrintMarkHelp.Catalog.Find("errors/codes")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+        // Act: find what the strict card does not name and the rows of the codes card that do not say it
+        var notNamed = escalated.Where(code => !CodeRegex().Matches(section).Any(m => m.Value == code)).ToList();
+        var rowsWithout = escalated
+            .Where(code => !codes.Any(line => line.StartsWith($"| {code} |", StringComparison.Ordinal) && line.Contains("Error in strict", StringComparison.Ordinal)))
+            .ToList();
+
+        // Assert: the codes of the finding are among those that the compiler escalates, and the cards agree with the compiler
+        Assert.All(new[] { "PM0035", "PM0038", "PM0044", "PM0045" }, code => Assert.Contains(code, escalated));
+        Assert.Empty(notNamed);
+        Assert.Empty(rowsWithout);
+    }
+
+    /// <summary>
+    ///     Test that information stays information in strict mode, as the compiler decides it, and that the cards say so for
+    ///     <c>PM0046</c> (an installed font that was used): the strict card lists it among what stays as it is, and the card
+    ///     of the codes gives it the severity Info and never "Error in strict".
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_StrictCard_InformationStaysInformation()
+    {
+        // Arrange: the strict step with a note of PM0046, and the two cards that describe it
+        var note = new Diagnostic(DiagnosticSeverity.Info, DiagnosticCodes.SystemFontUsed, "probe", null, null);
+        var stays = PrintMarkHelp.Catalog.Find("errors/strict")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var row = PrintMarkHelp.Catalog.Find("errors/codes")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+            .Single(line => line.StartsWith("| PM0046 |", StringComparison.Ordinal));
+
+        // Act: apply the strict step
+        var result = Assert.Single(PrintMarkCompiler.ApplyStrictToLayout([note], true));
+
+        // Assert: the note is still information, no strict error comes from the code, and both cards say so
+        Assert.Equal(DiagnosticSeverity.Info, result.Severity);
+        Assert.DoesNotContain(DiagnosticCodes.SystemFontUsed, LayoutStrictCodes());
+        Assert.Contains("PM0046", Section(stays, "## What stays as it is"), StringComparison.Ordinal);
+        Assert.StartsWith("| PM0046 | Info |", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error in strict", row, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the comparison of the cards with the compiler finds a code that a card leaves out (the negative control
+    ///     of the strict card test): without its mention, <c>PM0045</c> is reported as not named.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelp_StrictCard_CheckFindsACodeThatTheCardLeavesOut()
+    {
+        // Arrange: the real section, once with PM0045 hidden
+        var section = Section(PrintMarkHelp.Catalog.Find("errors/strict")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal), "## What becomes an error");
+        var hidden = section.Replace("PM0045", "PM----", StringComparison.Ordinal);
+
+        // Act: look for what the compiler escalates
+        var notNamed = LayoutStrictCodes().Where(code => !CodeRegex().Matches(hidden).Any(m => m.Value == code)).ToList();
+
+        // Assert: exactly the hidden code is missing
+        Assert.Equal(["PM0045"], notNamed);
+    }
+
+    /// <summary>
     ///     Test that the card of the codes names every diagnostic code of the compiler, and only those.
     /// </summary>
     [Fact]
@@ -59,10 +152,10 @@ public partial class PrintMarkHelpDiagnosticsTests
         // Act: compare both directions
         var (missing, unknown) = CompareCodes(card.Body, defined);
 
-        // Assert: PM0001 to PM0038 are all defined and all documented, and the card invents none
-        Assert.Equal(38, defined.Count);
+        // Assert: PM0001 to PM0046, PM0050 and PM0051 are all defined and all documented, and the card invents none
+        Assert.Equal(48, defined.Count);
         Assert.Equal("PM0001", defined[0]);
-        Assert.Equal("PM0038", defined[^1]);
+        Assert.Equal("PM0051", defined[^1]);
         Assert.Empty(missing);
         Assert.Empty(unknown);
     }

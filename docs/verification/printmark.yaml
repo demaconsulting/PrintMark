@@ -16,6 +16,7 @@ parts:
       - print-mark-library.md
       - print-mark-library/compiler.md
       - print-mark-library/markdown-parser.md
+      - print-mark-library/pandoc-preprocessor.md
       - print-mark-library/document-model.md
       - print-mark-library/code-highlighter.md
       - print-mark-library/print-mark-help.md

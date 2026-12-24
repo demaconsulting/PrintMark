@@ -29,9 +29,9 @@ sections:
 
               - id: PrintMark-LineBreaker-WhiteSpace
                 title: >-
-                  The LineBreaker shall fold every run of white space between words (spaces, tabs, and line feeds, also
-                  across the boundaries of differently styled pieces of text) into one space and shall drop white
-                  space at the start and at the end of a line.
+                  The LineBreaker shall fold every run of white space between words (spaces, tabs, and carriage returns,
+                  but not line feeds, also across the boundaries of differently styled pieces of text) into one space
+                  and shall drop white space at the start and at the end of a line.
                 justification: |
                   Folding white space makes the result independent of how the source was wrapped, and a space at the
                   edge of a line would make the text look misaligned.
@@ -99,6 +99,32 @@ sections:
                   - LineBreaker_Break_ForcedBreak_EndsLineAndIsNotJustified
                   - LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine
                   - LineBreaker_Break_NoText_ReturnsNoLines
+
+              - id: PrintMark-LineBreaker-LineFeedBreaks
+                title: >-
+                  The LineBreaker shall treat a line feed inside the text of an item as an explicit line break: it ends
+                  the line, drops the white space on both sides of the break, is never justified, makes no empty line at
+                  the end of the text, and leaves one blank line for each line feed that directly follows another.
+                justification: |
+                  A field value (a signer's role, a title) can carry a line break that the author wrote on purpose
+                  (a block scalar, or a break tag that the field layer turns into a line feed); breaking the line there
+                  gives the author the two lines that were asked for instead of one line of folded text.
+                tests:
+                  - LineBreaker_Break_LineFeedInText_IsForcedBreak
+                  - LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween
+
+              - id: PrintMark-LineBreaker-InlineImage
+                title: >-
+                  The LineBreaker shall treat an inline picture as a word with the width of the picture that is never
+                  split, that sticks to the text next to it until a space or a dash allows a break, that moves to the
+                  next line when it does not fit, that is never merged with a neighbor, and that counts in the natural
+                  widths of the text; a line that holds a picture keeps the picture in its own segment, in order.
+                justification: |
+                  A picture inside a sentence must be placed by the same rules as a word so that lines are broken by the
+                  width that is drawn, and the layout that draws the picture needs it as a segment of its own to know
+                  where to put it.
+                tests:
+                  - LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured
 
               - id: PrintMark-LineBreaker-LongWords
                 title: >-
@@ -219,3 +245,89 @@ sections:
                   - LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth
                   - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak
                   - LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged
+
+              - id: PrintMark-LineBreaker-Rise
+                title: >-
+                  The LineBreaker shall keep runs that differ in their rise apart in separate segments, and measure and
+                  break the text as it does without a rise.
+                justification: |
+                  The renderer shifts a whole run, so a raised run must never be merged into plain text, and a shift
+                  does not change how wide the text is.
+                tests:
+                  - LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth
+
+              - id: PrintMark-LineBreaker-BreakTokens
+                title: >-
+                  The LineBreaker shall break a word of a style that breaks tokens, when it is wider than a line, at its
+                  natural points (after an underscore, dot, slash, backslash, colon, hyphen or dash, and at camelCase
+                  boundaries, never inside a text element), and between characters when a piece is still too wide,
+                  without a hyphen.
+                justification: |
+                  Identifiers, paths, and test names have no spaces; without natural break points they run off the page
+                  or break at random places.
+                tests:
+                  - LineBreaker_FindSoftBreaks_Words_BreakAtNaturalPoints
+                  - LineBreaker_Break_TokenWiderThanALine_BreaksAtNaturalPointsAndKeepsFragments
+                  - LineBreaker_Break_PieceWiderThanALine_BreaksAnywhere
+
+              - id: PrintMark-LineBreaker-BreakTokensWhole
+                title: >-
+                  The LineBreaker shall keep a word that fits a line whole on the next line instead of breaking it.
+                justification: |
+                  A token that fits a line is easier to read, and to copy, unbroken.
+                tests:
+                  - LineBreaker_Break_TokenThatFitsALine_MovesWholeToTheNextLine
+
+              - id: PrintMark-LineBreaker-BreakTokensMarked
+                title: >-
+                  The LineBreaker shall mark the pieces of a broken word so that the renderer can keep it whole for
+                  extraction.
+                justification: |
+                  A reader who copies a path or an identifier from the PDF file must get it in one piece.
+                tests:
+                  - LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments
+                  - LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues
+
+              - id: PrintMark-LineBreaker-BreakTokensNarrowest
+                title: >-
+                  The LineBreaker shall measure the narrowest width of a word broken at its natural points.
+                justification: |
+                  A table can only size its columns when it knows how narrow a cell can be made.
+                tests:
+                  - LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece
+
+              - id: PrintMark-LineBreaker-BreakTokensOff
+                title: >-
+                  The LineBreaker shall lay out text without the switch as it did before.
+                justification: |
+                  Text that does not ask for token breaking must not change.
+                tests:
+                  - LineBreaker_Break_FlagOff_BreaksBetweenCharactersAsBefore
+
+              - id: PrintMark-LineBreaker-InlineMathDescent
+                title: >-
+                  The LineBreaker shall keep the height of an inline picture above the baseline and the depth that it
+                  hangs below the baseline (0 for an image, more than 0 for an equation with a fraction or a subscript)
+                  with the segment that holds the picture, and give a picture that has no depth a depth of 0, so that
+                  the lines of text without equations are the same as before.
+                justification: |
+                  The layout can only grow the row of a line for the part of an equation that hangs below the text if
+                  the line says how deep each picture on it is, and the lines of every document without equations must
+                  stay the same.
+                tests:
+                  - LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment
+
+              - id: PrintMark-LineBreaker-InlineMathNarrowest
+                title: >-
+                  The LineBreaker shall count an inline picture (an equation) for its whole width in the narrowest width
+                  of a text, and for half of its width in the narrowest width that does not break a word, so that a
+                  table whose column is too narrow for an equation, which the layout scales down to the column, is not
+                  reported as too narrow for its words until even half of the equation does not fit, and shall count
+                  every other word as before.
+                justification: |
+                  A cell with an equation must get the room that the equation needs when the table has it, and must not
+                  be reported as squeezed, with its words broken between characters, only because an equation is wider
+                  than its column and is drawn smaller.
+                tests:
+                  - LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured
+                  - LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum

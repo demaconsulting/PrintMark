@@ -432,7 +432,7 @@ internal static class PageLayerPainter
         var layouter = context.Layouter;
         var known = layouter.Diagnostics.Count;
         layouter.UseTheme(theme);
-        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, fields.Metadata, diagnostics), layer.Groups);
+        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, FieldTemplate.WithLineBreaks(fields.Metadata), diagnostics), layer.Groups);
         var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
         {
             Layout = layer.Layout,

@@ -26,6 +26,23 @@ sections:
                   - ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder
                   - ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative
 
+              - id: PrintMark-ProjectLoader-PandocBase
+                title: >-
+                  The ProjectLoader shall pass the choice of the base folder of the overrides to the import of Pandoc
+                  defaults, read the project file that the frame of Pandoc defaults names through the file scope and
+                  report a file that is missing or is not a native project as an error, and report a Pandoc input file
+                  that is missing but is found beside the defaults file with the path found and the two ways to resolve
+                  paths against the defaults file.
+                justification: |
+                  The loader owns the scope and the overrides, so it carries the choice of the host to the import and
+                  reads the project of the frame. The hint turns the most common mistake of a moved definition into a
+                  message that says what to change, without guessing a folder.
+                tests:
+                  - ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint
+                  - ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder
+                  - PandocFrame_ProjectAndInlineKeys_Error
+                  - PandocFrame_ProjectPointer_LoadsNativeProject
+
               - id: PrintMark-ProjectLoader-FileExpansion
                 title: >-
                   The ProjectLoader shall expand the file entries of a part one entry at a time so that the order
@@ -259,6 +276,19 @@ sections:
                   - ProjectLoader_Load_BadOutput_IsError
                   - ProjectLoader_Load_HardLinkToAnInput_IsTheSameFile
 
+              - id: PrintMark-ProjectLoader-ConfigurationFiles
+                title: >-
+                  The ProjectLoader shall record the path of the root project file (and of the native project file that
+                  a Pandoc defaults file names), of every theme file of the project and of the overrides, of every theme
+                  made from a host file, and of each file of their `extends` chains, each once, also for a file that
+                  cannot be read, and shall record no theme that was given as text.
+                justification: |
+                  The loader is the only reader of the chains, so it is the one that can say which files were read; a
+                  host uses the list to protect them from the output. A file that cannot be read is listed too, because
+                  the path was named and an output must not be created over it.
+                tests:
+                  - ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains
+
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
                   The ProjectLoader shall report a field of the output name that the metadata does not have as a note
@@ -355,13 +385,66 @@ sections:
 
               - id: PrintMark-ProjectLoader-ThemeSourcesNotAttached
                 title: >-
-                  The ProjectLoader shall not embed a theme source as an attachment when the project attaches its
-                  project files.
+                  The ProjectLoader shall not embed a theme source that has no file (a theme read from text or from a
+                  stream) as an attachment when the project attaches its project files.
                 justification: |
                   Attachment names are paths relative to the project folder, which keeps the file reproducible; a theme
                   that exists only in memory has no such path.
                 tests:
                   - ProjectLoader_Load_ThemeSources_AreNotAttached
+
+              - id: PrintMark-ProjectLoader-HostAndContentScopes
+                title: >-
+                  The ProjectLoader shall read the root project file through the host scope, for a native project file
+                  and for Pandoc defaults, so that a root project file outside the roots of the content scope is read.
+                justification: |
+                  The project file is a host input chosen by whoever runs the build. Splitting the two scopes lets the
+                  invoker keep the project and the theme outside the content folders. The unit does not decide what the
+                  scopes allow; it only chooses which scope reads which file.
+                tests:
+                  - ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent
+
+              - id: PrintMark-ProjectLoader-ContentScopeReads
+                title: >-
+                  The ProjectLoader shall read every file that the project names through the content scope, so that a
+                  Markdown file, a metadata file, or a theme file that it names outside the roots of that scope is
+                  refused and never read, for a native project file and for Pandoc defaults.
+                justification: |
+                  What a project names is the content of the document; the split of the scopes must not let a project
+                  file reach one file more than before.
+                tests:
+                  - ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent
+
+              - id: PrintMark-ProjectLoader-HostScopeArguments
+                title: >-
+                  The ProjectLoader shall reject a missing scope, a blank path, and scopes with different base folders
+                  with an exception when it loads a project with a host scope and a content scope.
+                justification: |
+                  A relative path names the same file for both scopes only when they share a base folder; a mismatch
+                  is a programming error that must surface at once.
+                tests:
+                  - ProjectLoader_Load_HostAndContentScopes_ValidatesArgumentsAndSharedBaseFolder
+
+              - id: PrintMark-ProjectLoader-HostThemeAssets
+                title: >-
+                  The ProjectLoader shall load the fonts and the layer images of the host theme sources of the overrides
+                  from the folder of the theme file.
+                justification: |
+                  A host theme keeps its fonts and logo beside it, which may lie outside the content folders; the files
+                  that the theme names must be the files that are loaded.
+                tests:
+                  - ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached
+
+              - id: PrintMark-ProjectLoader-HostFilesAttached
+                title: >-
+                  The ProjectLoader shall embed, when the project attaches its project files, a root project file and a
+                  host theme source of the overrides through the host scope that read them, with names relative to the
+                  project folder like the other attachments.
+                justification: |
+                  The files that were used must be the files that are embedded, wherever the invoker kept them; reading
+                  them through the content scope would fail for exactly the files that the host scope exists for.
+                tests:
+                  - ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached
 
               - id: PrintMark-ProjectLoader-ThemeResources
                 title: >-

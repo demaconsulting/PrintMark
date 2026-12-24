@@ -37,6 +37,18 @@ fails for a spelling the unit promises to find, or a destination name that is no
   more attributes follow, and braces that are not an identifier stay in the text.
 - `AnchorSlug_SplitCustomId_OtherBraces_AreHeadingText`: braces inside the text, an attribute without an identifier, an
   empty identifier, and an unclosed brace give no identifier and stay in the text.
+- `AnchorSlug_SplitAttributes_AttributeBlock_IsSplitOff` (a theory): the dash, `.unnumbered`, an identifier with two
+  classes, a block with no space before it, and a class with pairs (one quoted with a space) give the text before the
+  block and the identifier, the classes, and the pairs in order.
+- `AnchorSlug_SplitAttributes_NotAttributes_AreText` (a theory): `{Placeholder}`, a block with a word, `{}`, `{.}`,
+  `{#}`, an invalid class, an unclosed quote, a text without braces, and an open brace give the text unchanged and no
+  attributes.
+- `AnchorSlug_TryParseAttributes_Dash_OnlyWhenAllowed`: a lone dash is the class unnumbered for a heading and not an
+  attribute for a span; a class, an identifier, and a pair are read for a span.
+- `AnchorSlug_Add_Attributes_AreReturnedAndKeptOutOfTheAnchor`: the anchors of `Preface {-}` and `Notes {#my-notes
+  .unlisted}` are `preface` and `my-notes`, the text is without the block, the attributes are handed back, and the older
+  `{#loose some more words}` still names the heading with no attributes.
+- `AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException`: a null text is rejected by both functions.
 - `AnchorSlug_Add_RepeatedText_NumbersTheRepeats`: three headings with one text get `intro`, `intro-1`, and `intro-2`,
   the destinations start with the prefix, `First` is the first one, and the numbered anchor is found.
 - `AnchorSlug_Add_SameTitleInTwoFiles_HasNoSuffix`: the same title in the tables of two files gets no suffix in either.
@@ -56,3 +68,15 @@ fails for a spelling the unit promises to find, or a destination name that is no
 - `AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile`: destination names join prefix and anchor, differ
   between files for the same anchor, and a file without a heading has no first destination.
 - `AnchorSlug_First_FirstHeadingOrNone`: the first destination is that of the first heading added, whatever its anchor.
+
+The attribute block is in `Navigation/AnchorSlugAttributeTests.cs`:
+
+- `AnchorSlug_SplitAttributes_TrailingBlock_GivesTextIdentifierAndClasses` and
+  `AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException` (`PrintMark-AnchorSlug-HeadingClasses`):
+  `{.appendix}`,
+  `{#id .appendix}`, `{.appendix #id}`, and `{#x .a .b key=value}` give the text without the block, the identifier, and
+  the classes in order; `{width=50%}` is an attribute block that is split off, `{#}`, `{note}`, braces inside the text,
+  and a text without braces are unchanged; and a null text is refused.
+- `AnchorSlug_Add_HeadingWithClass_HasTheSlugOfItsTextAndReportsTheClasses` (`PrintMark-AnchorSlug-HeadingClasses`): a
+  heading with a class has the slug of its text, a repeat is numbered as before, an identifier next to a class names the
+  heading, and the classes are reported.

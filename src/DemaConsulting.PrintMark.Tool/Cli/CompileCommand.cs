@@ -30,8 +30,12 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 ///     the <see cref="Context"/> and the <c>SOURCE_DATE_EPOCH</c> environment variable, runs the compilation, reports
 ///     every diagnostic, and writes the PDF file only when there is no error. All problems that the user can fix
 ///     are reported through the context, so <c>--silent</c> and <c>--log</c> apply to them and the exit code is 1.
-///     Every file is read and written through the file scope of the context, so the link mode and roots that the
-///     user chose with <c>--file-access</c> and <c>--allow-root</c> govern each of them.
+///     The files that a document names and the Markdown files of the command line are read through the content scope of
+///     the context (<see cref="Context.Files"/>), so the link mode and roots that the user chose with
+///     <c>--file-access</c> and <c>--allow-root</c> govern each of them. The files that the user chose for the run
+///     (<c>--theme</c> and its assets, <c>--output</c>, <c>--project</c>, <c>--log</c>, <c>--results</c>) are host inputs
+///     and outputs, read and written through the trusted host scope (<see cref="Context.Host"/>), which those options
+///     do not confine.
 /// </remarks>
 internal static class CompileCommand
 {
@@ -143,8 +147,9 @@ internal static class CompileCommand
             return;
         }
 
-        // The scope streams the file into a temporary file next to the output and replaces the output in one step
-        context.Files.Write(context.OutputFile!, stream => stream.Write(pdf));
+        // The output file is a host output (chosen by the invoker, not named by a document), so the host scope writes it: it
+        // streams the file into a temporary file next to the output and replaces the output in one step
+        context.Host.Write(context.OutputFile!, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -153,9 +158,10 @@ internal static class CompileCommand
     /// </summary>
     /// <param name="context">The context with the command-line arguments and the output channels.</param>
     /// <remarks>
-    ///     The project is loaded through the file scope of the context, so every file it names is subject to
-    ///     <c>--file-access</c>. A project with an error is reported and nothing is written. The output file is the
-    ///     <c>--output</c> option when given (taken literally), else the <c>output</c> of the project.
+    ///     The project file is read through the host scope of the context, and every file it names is loaded through the
+    ///     content scope, so it is subject to <c>--file-access</c>. A project with an error is reported and nothing is
+    ///     written. The output file is the <c>--output</c> option when given (taken literally, written through the host
+    ///     scope), else the <c>output</c> of the project (written through the content scope).
     /// </remarks>
     private static void RunProject(Context context)
     {
@@ -167,7 +173,7 @@ internal static class CompileCommand
             return;
         }
 
-        var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
+        var project = PrintMarkProject.Load(context.Host, context.Files, projectFile, CreateProjectOverrides(context));
         CompileLoaded(context, project, projectFile, projectFile, creationDate);
     }
 
@@ -195,15 +201,21 @@ internal static class CompileCommand
     /// <remarks>
     ///     The files that the project resolved are compared with the log file and the output file before anything is
     ///     written: the log is opened only after the comparison (<see cref="Context.OpenPendingLog"/>), and an output
-    ///     file that is the project file or an input file is refused.
+    ///     file that is the project file, an input file, a theme file, or a file that a theme extends is refused. The
+    ///     theme files and the files they extend are host inputs that the load has read, which the output must not
+    ///     replace; they come from <see cref="PrintMarkProject.ConfigurationFiles"/> and from the command line.
     /// </remarks>
     private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, string? projectFile, DateTimeOffset? creationDate)
     {
         // The output is the option, else the project; it must be named, and must never be a file of the project
         var output = context.OutputFile ?? project.ResolvedOutputPath;
 
-        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known
+        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known: the
+        // inputs, the project file, the output, and the files that configure the document (the theme files, the files that
+        // they extend, and the project files), which the load read and the output must not replace either
         var protectedFiles = new List<string?>(project.InputFiles) { projectFile, output };
+        protectedFiles.AddRange(project.ConfigurationFiles);
+        protectedFiles.AddRange(context.ThemeFiles);
         var logCollision = context.OpenPendingLog(protectedFiles);
         if (logCollision is not null)
         {
@@ -236,6 +248,14 @@ internal static class CompileCommand
             return;
         }
 
+        // A theme file, a file that a theme extends, and a project file are host inputs that the load has read: writing the
+        // PDF file over one of them would destroy the settings of the next run, so it is refused before anything is written
+        if (project.ConfigurationFiles.Concat(context.ThemeFiles).FirstOrDefault(file => context.IsSameFile(file, output)) is { } configuration)
+        {
+            context.WriteError($"Error: The output file '{output}' is also a theme file or a project file ('{configuration}')");
+            return;
+        }
+
         byte[] pdf;
         CompileResult result;
         try
@@ -255,7 +275,9 @@ internal static class CompileCommand
             return;
         }
 
-        context.Files.Write(output, stream => stream.Write(pdf));
+        // The --output option is a host output; the output that a project names is content and is written through the scope
+        // that confines the content
+        (context.OutputFile is not null ? context.Host : context.Files).Write(output, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -282,7 +304,7 @@ internal static class CompileCommand
             valid = false;
         }
 
-        if (!context.Files.TryFileExists(projectFile, out var exists, out var decision))
+        if (!context.Host.TryFileExists(projectFile, out var exists, out var decision))
         {
             context.WriteError($"Error: {decision.Message}");
             valid = false;
@@ -331,8 +353,9 @@ internal static class CompileCommand
             Author = context.Author,
             Meta = meta,
             Strict = context.Strict ? true : null,
+            DefaultsFileBase = context.PandocBaseDefaultsFile,
             Output = context.OutputFile,
-            ThemeFiles = context.ThemeFiles
+            Themes = [.. context.ThemeFiles.Select(theme => ThemeSource.FromHostFile(context.Host, theme))]
         };
     }
 
@@ -453,7 +476,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            ImageScope = context.Files
+            Resources = context.Files,
+            UseSystemFonts = context.SystemFonts
         };
 
     /// <summary>
@@ -474,7 +498,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            ImageScope = context.Files
+            Resources = context.Files,
+            UseSystemFonts = context.SystemFonts
         };
 
     /// <summary>

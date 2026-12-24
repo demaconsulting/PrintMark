@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="520" height="210" viewBox="0 0 520 210">
+  <title>Build evidence sheet</title>
+  <style>
+    .sheet { fill: url(#paper); stroke: #2060c0; stroke-width: 1 }
+    .slot { fill: #ffffff; stroke: #9db4d8; stroke-width: 0.75 }
+    .heading { font-family: Arial; font-size: 13px; font-weight: bold; fill: #1c2a44 }
+    .caption { font-family: Arial; font-size: 10px; fill: #3d4f70 }
+    #accent { fill: url(#bar) }
+  </style>
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f9fd"/>
+      <stop offset="1" stop-color="#dde7f5"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2060c0"/>
+      <stop offset="1" stop-color="#6fa0e8"/>
+    </linearGradient>
+    <clipPath id="page-slot">
+      <rect x="14" y="40" width="150" height="130" rx="4"/>
+    </clipPath>
+    <clipPath id="chart-slot">
+      <rect x="180" y="40" width="326" height="130" rx="4"/>
+    </clipPath>
+  </defs>
+  <rect class="sheet" x="0.5" y="0.5" width="519" height="209" rx="6"/>
+  <rect id="accent" x="14" y="14" width="492" height="4" rx="2"/>
+  <text class="heading" x="14" y="34">Build evidence</text>
+  <rect class="slot" x="14" y="40" width="150" height="130" rx="4"/>
+  <image href="ocu-sheet.pdf#page=2" x="14" y="40" width="150" height="130" clip-path="url(#page-slot)"/>
+  <rect class="slot" x="180" y="40" width="326" height="130" rx="4"/>
+  <image href="build-times.png" x="180" y="40" width="326" height="130" clip-path="url(#chart-slot)"/>
+  <text class="caption" x="14" y="190">Data sheet, page 2</text>
+  <text class="caption" x="180" y="190">Build time per stage, in minutes</text>
+</svg>

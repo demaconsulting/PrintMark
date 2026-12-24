@@ -4,7 +4,8 @@ This document describes the unit-level verification strategy for the `FontLibrar
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/FontLibraryTests.cs`. The Fonts Shared Package (the faces, the family
+The unit is verified by unit tests in `Layout/FontLibraryTests.cs`, and, for the opt-in installed fonts, in
+`Layout/FontLibrarySystemFontTests.cs` (see *Installed fonts* below). The Fonts Shared Package (the faces, the family
 resolution, and the glyph fallback) and PdfKit are documented dependencies and are used for real, because the behavior
 under test (which face, which width, which glyphs, which fallback) is the behavior of the real fonts; each test creates
 its own `FontLibrary` so that no state is shared. The custom font tests use a small CFF OpenType font fixture
@@ -97,6 +98,12 @@ reported or that stops the other faces from loading is a failure.
 - `FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont`: loading two families with no file scope
   reports one `PM0018` error per named face (three), each saying that there is no file scope and naming the file,
   defines no family, and resolves both families to the bundled sans-serif face, with no exception.
+- `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed` and
+  `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed` (through the public compiler,
+  `PrintMark-FontLibrary-CustomFontsResources`; see *Compiler Verification*): the custom font of a theme whose files are
+  held in memory, or that the theme brings in a resolver of its own, is read through the resolver and used for the text,
+  with no file and no diagnostic, while `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads` shows
+  that a file that the resolver cannot give is reported and the rest still loads.
 - `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces` (system test,
   `PrintMark-FontLibrary-GlyphFallback`): a paragraph with Latin text, a check mark, a cross, a warning sign, an arrow,
   and an emoji compiles without a `PM0035`, the saved file embeds the fallback faces as subsets, and the text extracts
@@ -114,3 +121,63 @@ reported or that stops the other faces from loading is a failure.
 - `PrintMarkLibrary_Fonts_FallbackFaces_PdfAAndAccessibilityPass` (system test, `PrintMark-FontLibrary-GlyphFallback`):
   a document with symbols from the fallback faces is a clean PDF/A-3a, 3b, and 3u file and passes the accessibility
   checker.
+
+##### Installed fonts (`Layout/FontLibrarySystemFontTests.cs`)
+
+The installed fonts are opt-in, and the tests never look at the fonts of the machine that runs them. The installed faces
+are the faces of four fixture fonts (`Fixtures/Fonts/PrintMarkTest*.ttf`, drawn from scratch by
+`Fixtures/Fonts/make_script_fonts.py`, described in `Fixtures/Fonts/README.md`) that the tests give to `SystemFonts`
+through its face source, listed in an order that is not the stable order: a regular and a bold face of the family
+"PrintMark Test Scripts" (embeddable, with a CJK ideograph, a second ideograph, a Hangul syllable, a Thai letter, a
+Devanagari letter, an Arabic letter, and the letter A that the bundled fonts have too), a face of the family "PrintMark
+Test Locked" whose license flag forbids embedding (it sorts before the first family and has the first ideograph and a
+third one), and a face of the family "PrintMark Test Broken" whose header and character map are well formed but whose
+outlines are damaged, so that PdfKit refuses to load it (it sorts first and has the first ideograph and a fourth one). A
+source that counts its calls and fails proves what is not read. A fixture that was a mere stub would prove nothing, so
+the unit tests check the family and the character of the face that was chosen, not only that nothing is reported.
+
+- `FontLibrary_SystemFonts_Off_UncoveredCharacterStaysMissing` (`PrintMark-FontLibrary-SystemFontsOptIn`): a library
+  without installed fonts replaces the ideograph by `?`, reports it as missing, draws nothing with an installed face,
+  and has an empty report.
+- `FontLibrary_SystemFonts_BundledTextOnly_NeverReadsTheSource` (`PrintMark-FontLibrary-SystemFontsOptIn`,
+  `PrintMark-FontLibrary-SystemFontReport`): a library with installed fonts whose source fails when it is read, given
+  Latin text, symbols of the chain, and a no-break space, never reads the source and reports nothing.
+- `FontLibrary_SystemFonts_UncoveredCharacter_IsDrawnWithTheInstalledFace` (`PrintMark-FontLibrary-SystemFonts`): the
+  ideograph is kept, the text splits into the bundled face, the installed fixture face, and the bundled face, the
+  installed face can show the character, and the width counts it.
+- `FontLibrary_SystemFonts_CharacterBothHave_BundledFaceWins` (`PrintMark-FontLibrary-SystemFonts`): the letter A, which
+  the bundled fonts and the fixture both have, stays one bundled stretch, measures as without installed fonts, and
+  reports nothing.
+- `FontLibrary_SystemFonts_CustomFamily_WinsAndTheInstalledFaceDrawsTheRest` (`PrintMark-FontLibrary-SystemFonts`): in a
+  custom family of the theme the ASCII text is drawn with the custom face and the ideograph with the installed face, and
+  only the installed face is reported.
+- `FontLibrary_SystemFonts_FaceThatForbidsEmbedding_IsSkipped` (`PrintMark-FontLibrary-SystemFontsEmbeddable`): the face
+  whose license flag forbids embedding is never used although its family sorts first: the ideograph that both have is
+  drawn with the other fixture, the ideograph that only the locked face has stays `?` and is reported as missing, and
+  the report never names the locked file.
+- `FontLibrary_SystemFonts_FaceThatCannotBeLoaded_IsSkipped` (`PrintMark-FontLibrary-SystemFontsEmbeddable`): the face
+  that PdfKit refuses is skipped without an error, the next face that has the character is used, and the character that
+  only the broken face has stays missing.
+- `FontLibrary_SystemFonts_UsedTwice_IsReportedOnce` (`PrintMark-FontLibrary-SystemFontReport`): two characters used
+  several times through measuring and splitting give one information note `PM0046` that names the family and the file
+  name without a folder, lists both characters in order, and says that the document depends on the machine.
+- `FontLibrary_SystemFonts_BoldText_PrefersTheBoldFace` (`PrintMark-FontLibrary-SystemFonts`,
+  `PrintMark-FontLibrary-SystemFontReport`): bold text takes the bold face of the family and regular text the regular
+  one, and the two faces are reported separately.
+- `FontLibrary_SystemFonts_OtherListingOrder_GivesTheSameChoice` (`PrintMark-FontLibrary-SystemFontsEmbeddable`): the
+  same faces listed in another order and with a repeat give the same stable order, the same choices, and the same
+  report, also on a second run.
+- `SystemFonts_Faces_KeepEmbeddableFacesInStableOrderAndReadTheSourceOnce`: the snapshot drops the face that forbids
+  embedding, orders the rest by family, then regular before bold, and calls the source once however often it is read.
+- `SystemFonts_ScriptOf_Character_NamesTheScriptOrNothing` (`PrintMark-BlockLayouter-MissingGlyphHint`): CJK, kana,
+  Hangul, Thai, Devanagari, Arabic, Hebrew, and the other Indic scripts are named, and a private-use character, a
+  combining mark, an emoji, a check mark, and a Latin letter are of no script.
+
+The use of the installed fonts by the layout is verified by
+`LayoutSubsystem_Paginate_SystemFonts_InstalledFaceDrawsOnlyTheUncoveredCharacter` (see *Layout Subsystem
+Verification*), the message of the missing character by
+`BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff` (see *BlockLayouter
+Verification*), and the option, the report, PDF/A, and the accessibility checker through the compiler by the tests
+`PrintMarkCompiler_SystemFonts_*` (see *Compiler Verification*). The Fonts features that the unit relies on are verified
+by `Fonts_SystemFonts_FaceFromFileAndInstalledCatalog_ReportFileEmbeddingAndCoverage` (see *Fonts Integration
+Verification*).

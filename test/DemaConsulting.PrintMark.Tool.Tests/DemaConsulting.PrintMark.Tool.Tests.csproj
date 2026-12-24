@@ -48,7 +48,7 @@
   <!-- File access: the library and the tool read and write through FileScope, so the tests use the same package for
        their scratch folders and link fixtures; the version must match src/DemaConsulting.PrintMark. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
   </ItemGroup>
   <!-- Code Analysis Dependencies -->
   <ItemGroup>
@@ -70,6 +70,11 @@
   <!-- Project References -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DemaConsulting.PrintMark.Tool\DemaConsulting.PrintMark.Tool.csproj" />
+  </ItemGroup>
+
+  <!-- Fixtures: the small test font of the library tests, which the host input tests put beside a theme -->
+  <ItemGroup>
+    <Content Include="..\DemaConsulting.PrintMark.Tests\Fixtures\Fonts\PrintMarkTestCff-Regular.otf" Link="Fixtures\Fonts\PrintMarkTestCff-Regular.otf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

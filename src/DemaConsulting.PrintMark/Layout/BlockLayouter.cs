@@ -164,7 +164,11 @@ internal sealed partial class BlockLayouter
     ///     Forgets everything that was laid out: the rows, diagnostics, section, table, figure, and listing numbers, the
     ///     destination counters, the reported unknown styles and span classes, and the outline.
     /// </summary>
-    public void Reset()
+    /// <param name="keepLabels">
+    ///     Whether the labels of the cross-references registered so far (and the page labels) are kept as the earlier ones, so
+    ///     that a reference that looks ahead resolves in the next run; the default forgets them.
+    /// </param>
+    public void Reset(bool keepLabels = false)
     {
         _rows.Clear();
         _diagnostics.Clear();
@@ -174,6 +178,8 @@ internal sealed partial class BlockLayouter
         _figureNumber = 0;
         _tableDestinations = 0;
         _figureDestinations = 0;
+        _equationNumber = 0;
+        _equationDestinations = 0;
         _listingNumber = 0;
         _reportedStyles.Clear();
         _reportedSpans.Clear();
@@ -181,6 +187,10 @@ internal sealed partial class BlockLayouter
         _pending = 0;
         _outline.Clear();
         _anonymousHeadings = 0;
+        ResetNotes();
+        ResetAppendices();
+        ResetReferences(keepLabels);
+        _pageBreaks.Clear();
     }
 
     /// <summary>
@@ -191,24 +201,30 @@ internal sealed partial class BlockLayouter
     /// <param name="contentWidth">The width of the content frame in points.</param>
     /// <param name="numbered">Whether the headings of this part take section numbers when numbering is on.</param>
     /// <param name="contentHeight">The height of the content area of the pages in points, which limits the height of a figure; <see langword="null"/> for the content height of the page setup of the theme.</param>
+    /// <param name="appendix">Whether all headings of this part are appendices (<c>appendix: true</c>), lettered A, B, C when numbering is on.</param>
     /// <returns>The rows of this document only, in reading order; empty for an empty document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null)
+    public IReadOnlyList<FlowRow> Continue(Document document, double contentWidth, bool numbered = true, double? contentHeight = null, bool appendix = false)
     {
         ArgumentNullException.ThrowIfNull(document);
 
         // The space below the last block of the previous part must not leak into the first block of this one
         _rows.Clear();
         _pending = 0;
+        _pageBreaks.Clear();
         _numbered = numbered;
+        BeginAppendices(appendix, document.SourceNames.Count > 0 ? document.SourceNames[0] : null);
         _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
+        BeginNotes(contentWidth);
         try
         {
             LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+            ApplyPageBreaks();
         }
         finally
         {
             _numbered = true;
+            _appendixMode = false;
         }
 
         return _rows.ToArray();
@@ -244,12 +260,33 @@ internal sealed partial class BlockLayouter
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.MissingGlyph,
-                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in any of the bundled fonts and was replaced by '?'.",
+                MissingGlyphMessage(codePoint),
                 source,
                 line));
         }
 
         return result;
+    }
+
+    /// <summary>
+    ///     Words the message about a character that no font has. With installed fonts off, a character of a script that
+    ///     installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and so on) gets the suggestion to turn them on.
+    /// </summary>
+    /// <param name="codePoint">The Unicode scalar value of the character.</param>
+    /// <returns>The message.</returns>
+    private string MissingGlyphMessage(int codePoint)
+    {
+        var name = $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)}";
+        if (_fonts.UsesSystemFonts)
+        {
+            return $"The character {name} is not in any of the bundled fonts or of the installed fonts that may be embedded, and was replaced by '?'.";
+        }
+
+        var message = $"The character {name} is not in any of the bundled fonts and was replaced by '?'.";
+        return SystemFonts.ScriptOf(codePoint) is { } script
+            ? $"{message} It is {script} text: use --system-fonts (CompileOptions.UseSystemFonts) to draw it with an installed font; "
+                + "the output then depends on the fonts installed on the machine that builds the document."
+            : message;
     }
 
     /// <summary>
@@ -307,6 +344,9 @@ internal sealed partial class BlockLayouter
                 case ListBlock list:
                     LayoutList(list, frame, parent);
                     break;
+                case DefinitionList definitions:
+                    LayoutDefinitionList(definitions, frame, parent);
+                    break;
                 case BlockQuote quote:
                     LayoutQuote(quote, frame, parent);
                     break;
@@ -319,11 +359,17 @@ internal sealed partial class BlockLayouter
                 case ThematicBreak:
                     LayoutRule(frame);
                     break;
+                case PageBreak:
+                    LayoutPageBreak();
+                    break;
                 case TableBlock table:
                     LayoutTable(table, frame, parent);
                     break;
                 case FigureBlock figure:
                     LayoutFigure(figure, frame, parent);
+                    break;
+                case MathBlock math:
+                    LayoutMathBlock(math, frame, parent);
                     break;
                 default:
                     // A block kind that layout does not know must not fail the document: skip it and say so
@@ -356,29 +402,41 @@ internal sealed partial class BlockLayouter
 
         // The number is part of the heading text, so that it is read and extracted with the heading; with a number gap it
         // stands in a column of its own in front of the first line of the title (a row item of the same heading element)
-        var number = NextHeadingNumber(depth);
+        var number = heading.Numbered ? NextHeadingNumber(depth, heading) : null;
         NumberColumn? column = null;
         if (number is not null)
         {
             if (_theme.HeadingNumbers.Gap is { } gaps)
             {
-                column = new NumberColumn(number, run, Math.Max(gaps.For(depth), run.Measure(number + " ")));
+                column = new NumberColumn(number.Text, run, Math.Max(gaps.For(depth), run.Measure(number.Text + " ")));
             }
             else
             {
-                items.Add(new TextItem(number + " ", run));
+                items.Add(new TextItem(number.Text + " ", run));
             }
         }
 
         Flatten(heading.Content, run, node, heading, items);
 
         // The page furniture can show the current section, so a level-1 heading is marked on its first row
-        var plain = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        var mark = new HeadingMark(heading.Level, plain, number);
+        var plain = string.Join(' ', PlainOf(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var mark = new HeadingMark(heading.Level, plain, number?.Text);
 
         // Every heading is a place that links and bookmarks can go to
         var destination = heading.Destination is { Length: > 0 } named ? named : $"heading-{++_anonymousHeadings}";
-        var nav = new NavMark(NavKind.Heading, destination, number ?? string.Empty, plain, depth);
+        if (number is not null)
+        {
+            RecordNumberedHeading(heading, destination, number, depth);
+        }
+
+        RegisterHeadingLabel(heading, destination, number, depth, plain);
+
+        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false, heading.Listed)
+        {
+            // A title with math is drawn with its math in the table of contents; the plain text above stays what the outline shows
+            Content = InlineText.ContainsMath(heading.Content) ? heading.Content : null,
+            Origin = heading
+        };
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
 
@@ -413,8 +471,19 @@ internal sealed partial class BlockLayouter
         var node = new StructureNode(StructureKind.Paragraph, parent);
         var run = CreateRunStyle(style.Text, frame.TextColor);
 
+        // The context of the paragraph is restored afterwards: a footnote reference lays its note out, with paragraphs, while
+        // the text of the paragraph that holds the reference is still being flattened
         var items = new List<IInlineItem>();
-        Flatten(paragraph.Content, run, node, paragraph, items);
+        var outer = _inline;
+        _inline = new InlineContext(frame, style.Text.LineHeight * style.Text.Size);
+        try
+        {
+            Flatten(paragraph.Content, run, node, paragraph, items);
+        }
+        finally
+        {
+            _inline = outer;
+        }
 
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
@@ -442,13 +511,19 @@ internal sealed partial class BlockLayouter
             _pending = Math.Max(_pending, style.SpaceBefore);
         }
 
-        // Prepare all markers first: the widest one decides how far the content is indented
+        // Prepare all markers first: the widest one decides how far the content is indented. A task shows its box in place
+        // of the bullet or number; the box is drawn with whichever bundled face has it (the body face has none)
         var markers = new string[list.Items.Count];
         for (var i = 0; i < markers.Length; i++)
         {
-            var marker = list.Ordered
-                ? (list.StartNumber + i).ToString(CultureInfo.InvariantCulture) + "."
-                : style.Bullets[frame.ListDepth % style.Bullets.Count];
+            var marker = list.Items[i].Task switch
+            {
+                TaskState.Checked => style.TaskChecked,
+                TaskState.Unchecked => style.TaskUnchecked,
+                _ => list.Ordered
+                    ? FormatListMarker(list, list.StartNumber + i)
+                    : style.Bullets[frame.ListDepth % style.Bullets.Count]
+            };
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
         }
 
@@ -462,7 +537,11 @@ internal sealed partial class BlockLayouter
                 _pending = Math.Max(_pending, list.Tight ? style.TightItemSpacing : style.LooseItemSpacing);
             }
 
-            LayoutListItem(list.Items[i], markers[i], listNode, frame, indent, list.Tight, markerStyle);
+            // The boxes of tasks may have a color of their own
+            var itemMarker = list.Items[i].Task != TaskState.None && style.TaskColor is { } taskColor
+                ? markerStyle with { Color = taskColor }
+                : markerStyle;
+            LayoutListItem(list.Items[i], markers[i], listNode, frame, indent, list.Tight, itemMarker);
         }
 
         if (frame.ListDepth == 0)
@@ -577,6 +656,7 @@ internal sealed partial class BlockLayouter
     ///     The number of a heading in a column of its own, or <see langword="null"/> for none: the text is broken in the
     ///     width after the column and its lines start there, and the number is placed on the first row.
     /// </param>
+    /// <param name="anchor">The name of a destination that is not listed in the contents and starts at the first row (a labeled listing), or <see langword="null"/>.</param>
     private void AppendText(
         StructureNode node,
         List<IInlineItem> items,
@@ -589,12 +669,13 @@ internal sealed partial class BlockLayouter
         bool startsPage = false,
         PageSide? startSide = null,
         NavMark? nav = null,
-        NumberColumn? column = null)
+        NumberColumn? column = null,
+        string? anchor = null)
     {
         // The column never takes so much of the frame that less than the minimum width is left for the text
         var columnWidth = column is null ? 0 : Math.Clamp(column.Gap, 0, Math.Max(frame.Width - MinimumWidth, 0));
         var textFrame = column is null ? frame : frame with { X = frame.X + columnWidth, Width = frame.Width - columnWidth };
-        var lines = LineBreaker.Break(items, textFrame.Width, style.Alignment == TextAlignment.Justify);
+        var lines = LineBreaker.Break(FitPictures(items, textFrame.Width), textFrame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
         {
             // A numbered heading without a title still shows its number
@@ -617,17 +698,28 @@ internal sealed partial class BlockLayouter
 
             // A numbered heading without a title has only its number on the first row
             IRowItem[] rowItems = column is not null && lines[i].Segments.Count == 0 ? [] : [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+
+            // A line with inline pictures is cut into pieces of text and the pictures; the row grows for a tall picture
+            var grow = 0.0;
+            var growDown = 0.0;
+            if (lines[i].Segments.Any(segment => segment.Picture is not null))
+            {
+                rowItems = ImageLineItems(lines[i], x, lineHeight, baseline, node, out grow, out growDown);
+            }
+
             if (column is not null && i == 0)
             {
                 var numberWidth = column.Run.Measure(column.Text);
                 var numberLine = new TextLine([new LineSegment(column.Text, column.Run, numberWidth)], numberWidth, 0);
-                rowItems = [new RowText(frame.X, 0, lineHeight, baseline, numberLine, node), .. rowItems];
+                // The number stands on the baseline of the first line, which a tall equation of the title has moved down
+                rowItems = [new RowText(frame.X, grow, lineHeight, baseline, numberLine, node), .. rowItems];
             }
 
-            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
+            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight + grow + growDown, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
                 Nav = i == 0 ? nav : null,
+                Anchors = i == 0 && anchor is not null ? [anchor] : null,
                 StartsPage = i == 0 && startsPage,
                 StartSide = i == 0 ? startSide : null,
                 TopSpace = i == 0 && style.KeepSpaceAtTop ? before : 0
@@ -679,6 +771,31 @@ internal sealed partial class BlockLayouter
                 case Strikethrough strike:
                     Flatten(strike.Content, style with { Strikethrough = true }, parent, block, items);
                     break;
+                case Superscript superscript:
+                    // Smaller text raised from the baseline; the rise follows the size of the text around it
+                    Flatten(
+                        superscript.Content,
+                        style with
+                        {
+                            Size = style.Size * _theme.Typography.ScriptScale,
+                            Rise = style.Rise + (style.Size * _theme.Typography.SuperscriptRise)
+                        },
+                        parent,
+                        block,
+                        items);
+                    break;
+                case Subscript subscript:
+                    Flatten(
+                        subscript.Content,
+                        style with
+                        {
+                            Size = style.Size * _theme.Typography.ScriptScale,
+                            Rise = style.Rise - (style.Size * _theme.Typography.SubscriptDrop)
+                        },
+                        parent,
+                        block,
+                        items);
+                    break;
                 case Span span:
                     // A class the theme does not define is reported once and the content is drawn as it is
                     Flatten(
@@ -698,7 +815,8 @@ internal sealed partial class BlockLayouter
                             Face = _fonts.Resolve(_theme.InlineCode.Family, style.Face.Bold, style.Face.Italic),
                             Size = _theme.InlineCode.Size ?? style.Size * _theme.InlineCode.SizeScale,
                             Color = _theme.InlineCode.Color ?? style.Color,
-                            Background = _theme.InlineCode.Background ?? style.Background
+                            Background = _theme.InlineCode.Background ?? style.Background,
+                            BreakTokens = _theme.InlineCode.BreakTokens
                         },
                         block,
                         items);
@@ -715,6 +833,18 @@ internal sealed partial class BlockLayouter
                     break;
                 case SoftBreak:
                     items.Add(new TextItem(" ", style));
+                    break;
+                case FootnoteRef footnote:
+                    AddFootnoteReference(footnote, style, parent, block, items);
+                    break;
+                case CrossReference reference:
+                    AddCrossReference(reference, style, parent, block, items);
+                    break;
+                case InlineImage image:
+                    FlattenImage(image, style, parent, block, items);
+                    break;
+                case InlineMath math:
+                    FlattenMath(math, style, parent, block, items);
                     break;
                 case HardBreak:
                     items.Add(new ForcedBreak());
@@ -855,7 +985,7 @@ internal sealed partial class BlockLayouter
     /// <param name="color">A color that replaces the one of the text style, or <see langword="null"/> for none.</param>
     /// <returns>The run style.</returns>
     private RunStyle CreateRunStyle(TextStyle text, Rgb? color) =>
-        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize);
+        new(_fonts.Resolve(text.Family, text.Bold, text.Italic), text.Size, color ?? text.Color, false, false, null, null, text.Transform, text.LetterSpacing, text.SmallCaps, text.SmallCapsSize, BreakTokens: _theme.Typography.BreakTokens);
 
     /// <summary>
     ///     Computes the depth of the next heading in the outline of the document.
@@ -888,25 +1018,27 @@ internal sealed partial class BlockLayouter
     ///     the other.
     /// </remarks>
     /// <param name="depth">The depth of the heading in the outline, from <see cref="NextOutlineDepth"/>.</param>
-    /// <returns>The number such as <c>2.1</c>, or <see langword="null"/> when headings are not numbered.</returns>
-    private string? NextHeadingNumber(int depth)
+    /// <param name="heading">The heading, whose class <c>appendix</c> starts the appendices.</param>
+    /// <returns>The number such as <c>2.1</c> or <c>Appendix A</c>, or <see langword="null"/> when headings are not numbered.</returns>
+    private HeadingNumber? NextHeadingNumber(int depth, Heading heading)
     {
+        // A level-1 heading with the class appendix turns the appendices on for the rest of the part (like \appendix)
+        if (heading.StartsAppendices)
+        {
+            _appendixMode = true;
+        }
+
         if (!_theme.NumberHeadings || !_numbered)
         {
+            if (_appendixMode)
+            {
+                ReportAppendixIgnored(heading.SourceName, heading.Line);
+            }
+
             return null;
         }
 
-        // Count at this depth and restart the counters of all deeper levels
-        _counters[depth - 1]++;
-        for (var deeper = depth; deeper < _counters.Length; deeper++)
-        {
-            _counters[deeper] = 0;
-        }
-
-        // The theme says how the number looks and how deep numbering goes; counting continues past that depth so the
-        // numbers of the deeper headings that are numbered stay right
-        var numbering = _theme.HeadingNumbers with { Enabled = true };
-        return numbering.FormatNumber(_counters, depth);
+        return _appendixMode ? NextAppendixNumber(depth) : NextBodyNumber(depth);
     }
 
     /// <summary>

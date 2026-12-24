@@ -649,4 +649,292 @@ public class PrintMarkCompilerThemeTests
         using var pdf = Compile("---\ntitle: Front\nauthor: Someone\n---\n\n# Hello\n", new CompileOptions { Themes = [theme] }, out _);
         Assert.Equal(A4Width, WidthOf(pdf), 0.5);
     }
+
+    /// <summary>
+    ///     A theme that uses the font <c>Body-Regular.ttf</c> and draws the image <c>logo.png</c>, both beside the file.
+    /// </summary>
+    private const string FontAndLogoTheme = FontTheme + "page-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n";
+
+    /// <summary>
+    ///     Counts the image objects of a PDF file.
+    /// </summary>
+    /// <param name="pdf">The readback.</param>
+    /// <returns>The number of image objects.</returns>
+    private static int ImageCount(PdfReadback pdf) => System.Text.RegularExpressions.Regex.Matches(pdf.Raw, "/Subtype /Image").Count;
+
+    /// <summary>
+    ///     Proves that a host theme is read through the host scope with the folder of the file as the base folder, that a
+    ///     file that is missing or that the scope refuses does not throw but is reported as PM0012 when the theme is
+    ///     applied (while the document is still produced), and that bad arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/brand/brand.yaml", A4Theme);
+        WriteText(scratch, "top.yaml", A4Theme);
+        using var host = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["themes"] });
+
+        // Act
+        var nested = ThemeSource.FromHostFile(host, "themes/brand/brand.yaml");
+        var top = ThemeSource.FromHostFile(host, "top.yaml");
+        var refused = ThemeSource.FromHostFile(narrow, "top.yaml");
+        var missing = ThemeSource.FromHostFile(host, "missing.yaml");
+
+        // Assert: the name is the path as given, the text is the file, the base folder is the folder of the file
+        Assert.Equal("themes/brand/brand.yaml", nested.Name);
+        Assert.Equal(A4Theme, nested.Text);
+        Assert.Equal("themes/brand", nested.BaseFolder);
+        Assert.Equal(string.Empty, top.BaseFolder);
+        Assert.Null(nested.Resources);
+
+        // Assert: a theme that cannot be read is a PM0012 error that names it, and the document is still produced
+        foreach (var source in new[] { refused, missing })
+        {
+            var bytes = new PrintMarkCompiler(new CompileOptions { Themes = [source] }).Compile([new MarkdownSource("doc.md", "Text.")], out var result);
+            Assert.NotEmpty(bytes);
+            Assert.False(result.Success);
+            Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem && d.Severity == DiagnosticSeverity.Error && d.Source == source.Name);
+        }
+
+        // Assert: bad arguments
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromHostFile(null!, "top.yaml"));
+        Assert.Throws<ArgumentNullException>(() => ThemeSource.FromHostFile(host, null!));
+        Assert.Throws<ArgumentException>(() => ThemeSource.FromHostFile(host, " "));
+    }
+
+    /// <summary>
+    ///     Proves that the font and the image that a host theme names beside it are read while the content scope is
+    ///     confined to another folder, where the same theme read as a content theme (<see cref="ThemeSource.FromFile"/>)
+    ///     has its font and image refused by that scope.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_FontAndImageBesideTheTheme_AreReadWhileTheContentScopeIsConfined()
+    {
+        // Arrange: the theme and its assets in "themes", the content scope confined to "docs"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/t.yaml", FontAndLogoTheme);
+        WriteSerifFont(scratch, "themes/Body-Regular.ttf");
+        WritePng(scratch, "themes/logo.png");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "docs"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+        MarkdownSource[] sources = [new("docs/doc.md", "Custom font text.")];
+
+        // Act
+        var viaHost = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }).Compile(sources, content, "docs/host.pdf");
+        var asContent = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromFile(host, "themes/t.yaml")] }).Compile(sources, content, "docs/content.pdf");
+
+        // Assert: the host theme finds both and draws them
+        Assert.Empty(viaHost.Diagnostics);
+        using var hosted = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "docs", "host.pdf")));
+        Assert.Contains("LiberationSerif", hosted.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.Equal(1, ImageCount(hosted));
+
+        // Assert: the same theme as content is confined like the content, as it always was
+        Assert.Contains(asContent.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains(asContent.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+    }
+
+    /// <summary>
+    ///     Proves that a theme reads its assets only from its own folder: a path that leaves it with <c>..</c> is refused
+    ///     (also when the file lies inside the content roots or inside the base folder, and also when the content scope
+    ///     is trusted) and reported as a font problem and an image problem that say why.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope()
+    {
+        // Arrange: fonts and an image that the theme names through '..'
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteSerifFont(scratch, "docs/inside.ttf");
+        WriteSerifFont(scratch, "outside.ttf");
+        WritePng(scratch, "outside.png");
+        WriteText(scratch, "themes/up.yaml", "printmark-theme: 1\nfonts: {body: {regular: ../docs/inside.ttf}}\nstyles: {body: {font: body}}\n");
+        WriteText(scratch, "themes/sibling.yaml", "printmark-theme: 1\nfonts: {body: {regular: ../outside.ttf}}\nstyles: {body: {font: body}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: ../outside.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Contained(scratch.Path, ["docs"]);
+        MarkdownSource[] sources = [new("docs/doc.md", "Custom font text.")];
+
+        foreach (var content in new[] { narrow, host })
+        {
+            // Act
+            var up = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] }).Compile(sources, content, "docs/up.pdf");
+            var sibling = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/sibling.yaml")] }).Compile(sources, content, "docs/sibling.pdf");
+
+            // Assert: the files exist and are readable by the content scope, and are refused all the same
+            foreach (var result in new[] { up, sibling })
+            {
+                var font = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+                Assert.Equal(DiagnosticSeverity.Error, font.Severity);
+                Assert.Contains("outside the folder of the theme", font.Message, StringComparison.Ordinal);
+                Assert.False(result.Success);
+            }
+
+            var image = Assert.Single(sibling.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+            Assert.Contains("outside the folder of the theme", image.Message, StringComparison.Ordinal);
+            using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "docs", "up.pdf")));
+            Assert.DoesNotContain("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a host theme that extends another host theme reads the assets of each file from the folder of that
+    ///     file: the base names the font beside it, the child names the image beside it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder()
+    {
+        // Arrange: two folders outside the content root
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/base/base.yaml", FontTheme);
+        WriteSerifFont(scratch, "themes/base/Body-Regular.ttf");
+        WriteText(scratch, "themes/child/child.yaml", "printmark-theme: 1\nextends: ../base/base.yaml\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        WritePng(scratch, "themes/child/logo.png");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "docs"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/child/child.yaml")] })
+            .Compile([new MarkdownSource("docs/doc.md", "Custom font text.")], content, "docs/out.pdf");
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "docs", "out.pdf")));
+        Assert.Contains("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.Equal(1, ImageCount(pdf));
+    }
+
+    /// <summary>
+    ///     Proves that a font and a layer image that a host theme names, and that are not in the folder of the theme, are
+    ///     reported as missing (PM0018 and PM0019 naming the file and the folder of the theme) and are never taken from a
+    ///     file of the same name in the content, here resources held in memory under the very reference the theme makes, while
+    ///     a file that the theme names and has is read from its folder, and the picture of the document is still the content's.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent()
+    {
+        // Arrange: the theme folder holds only the font "present" and the image, and the content holds a font and an image
+        // under the references of the two files that the theme names and lacks, and a picture of the document
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: fonts/Body-Regular.ttf}, other: {regular: Other-Regular.ttf}}\nstyles: {body: {font: body}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: img/logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n      - {id: seal, kind: image, src: seal.png, box: {left: 50, top: 10, width: 30, height: 30}}\n");
+        WriteSerifFont(scratch, "themes/Other-Regular.ttf");
+        WritePng(scratch, "themes/seal.png");
+        using var host = Scope.Trusted(scratch.Path);
+        var recording = new MemoryResources()
+            .Add("themes/fonts/Body-Regular.ttf", DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes())
+            .Add("themes/img/logo.png", TestImages.Png(8, 8))
+            .Add("docs/pic.png", TestImages.Png(8, 8))
+            .Recording();
+        MarkdownSource[] sources = [new("docs/doc.md", "Custom font text.\n\n![picture](pic.png)\n")];
+
+        // Act
+        new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")], Resources = recording }).Compile(sources, out var result);
+
+        // Assert: the two missing files are reported with their names and the folder of the theme
+        var font = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.Equal(DiagnosticSeverity.Error, font.Severity);
+        Assert.Contains("themes/fonts/Body-Regular.ttf", font.Message, StringComparison.Ordinal);
+        Assert.Contains("is not in the folder of the theme ('themes')", font.Message, StringComparison.Ordinal);
+        var image = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageProblem);
+        Assert.Contains("themes/img/logo.png", image.Message, StringComparison.Ordinal);
+        Assert.Contains("is not in the folder of the theme ('themes')", image.Message, StringComparison.Ordinal);
+        Assert.False(result.Success);
+
+        // Assert: the content copies of the two files were never opened, the files of the theme folder were read, and the
+        // picture of the document was the content's
+        Assert.DoesNotContain(recording.Accesses, access => access.Location is not null && access.Reference.Contains("themes/fonts/Body-Regular.ttf", StringComparison.Ordinal));
+        Assert.DoesNotContain(recording.Accesses, access => access.Location is not null && access.Reference.Contains("themes/img/logo.png", StringComparison.Ordinal));
+        Assert.Contains(recording.Accesses, access => access.Location is not null && access.Reference.Contains("pic.png", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a project that loads with a host theme names the missing asset (and does not read a file of the same
+    ///     name in the content that lies where the theme would look) when the theme folder lacks it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed()
+    {
+        // Arrange: the theme names a font in its own folder that is not there, while the content folder "docs" holds a font
+        // by that name (the content scope has the theme folder as its base, so a fall-through would have found nothing but the
+        // refusal of the scope; the message must be the theme's)
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/t.yaml", FontTheme);
+        WriteSerifFont(scratch, "docs/Body-Regular.ttf");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs", "themes"]);
+        MarkdownSource[] sources = [new("docs/doc.md", "Custom font text.")];
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }).Compile(sources, content, "docs/out.pdf");
+
+        // Assert: the diagnostic names the missing theme asset and the folder, not a file of the content
+        var font = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem);
+        Assert.Contains("themes/Body-Regular.ttf", font.Message, StringComparison.Ordinal);
+        Assert.Contains("is not in the folder of the theme ('themes')", font.Message, StringComparison.Ordinal);
+        Assert.False(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that the content of a document stays confined when a host theme is used: a picture outside the roots and
+    ///     a picture that lies in the folder of the theme (which the theme itself draws as a layer) are refused for the
+    ///     document, while the layer of the theme is drawn.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined()
+    {
+        // Arrange: the picture of the theme, and a picture outside the roots that no theme names
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/t.yaml", LogoTheme);
+        WritePng(scratch, "themes/logo.png");
+        WritePng(scratch, "secret/pic.png");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "docs"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+        MarkdownSource[] sources = [new("docs/doc.md", "![theme](../themes/logo.png)\n\n![secret](../secret/pic.png)\n")];
+
+        // Act
+        var result = new PrintMarkCompiler(new CompileOptions { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] }).Compile(sources, content, "docs/out.pdf");
+
+        // Assert: both pictures of the document are refused, and the layer of the theme is the only image
+        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.ImageNotFound));
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(Path.Join(scratch.Path, "docs", "out.pdf")));
+        Assert.Equal(1, ImageCount(pdf));
+    }
+
+    /// <summary>
+    ///     Proves that a host theme leaves the output as it was: the same bytes for the same input, the same bytes as the
+    ///     theme read as a content theme from a trusted scope, a PDF/A-3 file that passes the checks of the compilation,
+    ///     and an accessible file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Compile_HostThemeSource_IsDeterministicAndKeepsPdfAAndAccessibilityChecks()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteText(scratch, "themes/t.yaml", FontAndLogoTheme);
+        WriteSerifFont(scratch, "themes/Body-Regular.ttf");
+        WritePng(scratch, "themes/logo.png");
+        using var host = Scope.Trusted(scratch.Path);
+        var date = new DateTimeOffset(2024, 3, 4, 5, 6, 7, TimeSpan.Zero);
+        MarkdownSource[] sources = [new("doc.md", "# Title\n\nCustom font text.\n")];
+        CompileOptions Options(ThemeSource theme) => new() { Themes = [theme], Resources = host, PdfA = PdfALevel.A3u, CreationDate = date, CompressStreams = false, Title = "Doc" };
+
+        // Act
+        var first = new PrintMarkCompiler(Options(ThemeSource.FromHostFile(host, "themes/t.yaml"))).Compile(sources, out var firstResult);
+        var second = new PrintMarkCompiler(Options(ThemeSource.FromHostFile(host, "themes/t.yaml"))).Compile(sources, out _);
+        var asContent = new PrintMarkCompiler(Options(ThemeSource.FromFile(host, "themes/t.yaml"))).Compile(sources, out _);
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.Equal(first, asContent);
+        Assert.True(firstResult.Success);
+        Assert.DoesNotContain(firstResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(first);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Contains("pdfaid", pdf.Raw, StringComparison.Ordinal);
+    }
 }

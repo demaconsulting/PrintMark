@@ -1,3 +1,4 @@
+using System.Globalization;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
 
@@ -32,6 +33,11 @@ internal sealed class StructureTagger
     ///     The elements that are currently open below the document element, outermost first.
     /// </summary>
     private readonly List<(StructureNode Node, PdfStructureElementBuilder Element)> _open = [];
+
+    /// <summary>
+    ///     How many elements were begun for each node that carries an identifier, so that every element gets its own.
+    /// </summary>
+    private readonly Dictionary<StructureNode, int> _identifierUses = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     ///     The document element that every top-level element is a child of.
@@ -94,6 +100,9 @@ internal sealed class StructureTagger
             StructureKind.Figure => PdfStandardStructureType.Figure,
             StructureKind.Toc => PdfStandardStructureType.TOC,
             StructureKind.TocItem => PdfStandardStructureType.TOCI,
+            StructureKind.Note => PdfStandardStructureType.Note,
+            StructureKind.Reference => PdfStandardStructureType.Reference,
+            StructureKind.Formula => PdfStandardStructureType.Formula,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
@@ -145,6 +154,23 @@ internal sealed class StructureTagger
             if (path[i].Kind == StructureKind.Figure)
             {
                 element.AlternateDescription = path[i].Alt;
+            }
+
+            // A formula is described by its TeX text (PDF/UA needs an alternate description for it), which is also the text it
+            // stands for when its drawing is read as text
+            if (path[i].Kind == StructureKind.Formula)
+            {
+                element.AlternateDescription = path[i].Alt;
+                element.ActualText = path[i].Alt;
+            }
+
+            // A note has an identifier, unique in the file; the part of a note that continues on another page is another
+            // element of the same node and takes the identifier with a counter
+            if (path[i].Id is { } identifier)
+            {
+                var uses = _identifierUses.GetValueOrDefault(path[i]) + 1;
+                _identifierUses[path[i]] = uses;
+                element.Id = uses == 1 ? identifier : identifier + "-" + uses.ToString(CultureInfo.InvariantCulture);
             }
 
             _open.Add((path[i], element));

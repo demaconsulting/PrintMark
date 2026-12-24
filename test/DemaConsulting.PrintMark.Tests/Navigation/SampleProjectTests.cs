@@ -189,6 +189,71 @@ public class SampleProjectTests
     }
 
     /// <summary>
+    ///     Proves that the appendix part of the build notes sample letters its headings (two appendices, sections A.1, A.1.1,
+    ///     and B.1), lists them in the contents with the same labels, and has the same titles in the outline, below the body.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_TechnicalBuildNotes_AppendicesAreLetteredInContentsAndOutline()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        var titles = pdf.Document.Outline.Descendants().Select(item => item.Title).ToList();
+        var appendices = titles.SkipWhile(title => !title.StartsWith("Appendix A", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            ["Appendix A Pinned toolchain", "A.1 Compiler and libraries", "A.1.1 Verification of the archive", "A.2 Flashing tools", "Appendix B Calibration limits", "B.1 Temperature channel", "B.2 Pressure channel"],
+            appendices);
+        // The contents of the sample run over two pages (the heading with math of the build chapter is one more entry)
+        var contents = pdf.FoldedText(1) + " " + pdf.FoldedText(2);
+        Assert.Contains("Appendix A", contents, StringComparison.Ordinal);
+        Assert.Contains("Calibration limits", contents, StringComparison.Ordinal);
+        Assert.Contains("B.2", contents, StringComparison.Ordinal);
+        Assert.Contains("Appendix B Calibration limits", pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the footnotes of the build notes sample (a note with two paragraphs under the fault codes table, and
+    ///     a definition and an inline note in the units) stand at the bottom of the page that holds their reference, with
+    ///     links both ways and no finding of the accessibility checker.
+    /// </summary>
+    [Fact]
+    public void NavigationSubsystem_SampleProject_TechnicalBuildNotes_FootnotesStandOnThePageOfTheirReference()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: no report, and each note on the page of its reference
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        var pageOf = (string text) => Enumerable.Range(0, pdf.PageCount).Single(page => pdf.FoldedText(page).Contains(text, StringComparison.Ordinal));
+        Assert.Equal(pageOf("Supply dip shorter than one second"), pageOf("hold-up time of the supply"));
+        Assert.Equal(pageOf("same dip on the extended-temperature board"), pageOf("hold-up time of the supply"));
+        Assert.Equal(pageOf("256 KiB of RAM."), pageOf("One KiB is 1024 bytes."));
+        Assert.Equal(pageOf("is calibrated against"), pageOf("calibration procedure of the sensor maker."));
+        Assert.Equal(3, pdf.Elements.Count(element => element.Type == "Note"));
+        Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: every note has its two links, one to it from its reference and one back
+        var notePages = new[] { pageOf("hold-up time of the supply"), pageOf("One KiB is 1024 bytes.") }.Distinct().ToList();
+        var targets = notePages.SelectMany(page => pdf.Links(page)).Select(link => (link.Action as DemaConsulting.PdfKit.PdfGoToAction)?.Destination?.Name).ToList();
+        Assert.Equal(3, targets.Count(name => name?.StartsWith("pm:fn-", StringComparison.Ordinal) == true));
+        Assert.Equal(3, targets.Count(name => name?.StartsWith("pm:fnref-", StringComparison.Ordinal) == true));
+    }
+
+    /// <summary>
     ///     Finds a text among the glyphs of a page and gives the box of the glyphs that make it.
     /// </summary>
     /// <param name="letters">The glyphs of the page, in drawing order.</param>
@@ -208,6 +273,32 @@ public class SampleProjectTests
         Assert.True(at >= 0, $"the page shows '{needle}'");
         var found = letters.Where((_, index) => starts[index] >= at && starts[index] < at + needle.Length && !string.IsNullOrWhiteSpace(letters[index].Text)).ToList();
         return (found.Min(l => l.Bounds.Left), found.Max(l => l.Bounds.Right), found.Max(l => l.Bounds.Bottom));
+    }
+
+    /// <summary>
+    ///     Proves that the build notes sample shows a page of a PDF file and a Visio drawing as figures (their captions are in
+    ///     the list of figures and the text of the page of the data sheet is not in the text of the file, because the page is
+    ///     pixels), and that nothing but information is reported, so the sample builds in a strict project.
+    /// </summary>
+    [Fact]
+    public void SampleProject_TechnicalBuildNotes_ShowsAPdfPageAndAVisioDrawing()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Service connector pins, page 2 of the data sheet", pdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("Boot sequence of a signed image", pdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Serial transmit", pdf.AllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>

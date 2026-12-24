@@ -125,3 +125,33 @@ sections:
                   box is a block that belongs together.
                 tests:
                   - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+
+              - id: PrintMark-StructureTagger-NoteElements
+                title: >-
+                  The StructureTagger shall tag a footnote as a note with an identifier that is unique in the file (also
+                  for the part of a note that continues on another page) and the number that refers to it as a
+                  reference.
+                justification: |
+                  The standard types of a note and a reference tell assistive technology what a footnote is, which a
+                  paragraph at the bottom of a page would not, and PDF/UA requires every note to have a unique
+                  identifier.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun
+
+              - id: PrintMark-StructureTagger-Formula
+                title: >-
+                  The StructureTagger shall tag an equation as a formula, inside the element of the text that holds it
+                  (a paragraph, a heading, a table cell, a caption, the label of a term, or a link), with the TeX text
+                  of the equation as its alternate description and as its replacement text, and shall keep the element
+                  of a link open while the formula in its text is entered, so that the link stays one element with the
+                  formula inside it and the clickable areas of the link are added to it.
+                justification: |
+                  An equation drawn as glyphs of a math font cannot be read by a person who cannot see it, nor
+                  extracted as text; PDF/UA requires an alternate description for a formula, and the TeX is the text
+                  that the author wrote. An equation is part of the text of its place, so it belongs inside the element
+                  of that place, and the text of a link with an equation in it must stay one link.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Enter_FormulaNode_CarriesTheTexAsAlternativeAndReplacementText
+                  - StructureTagger_Enter_FormulaInsideALink_IsAChildOfTheLinkElement

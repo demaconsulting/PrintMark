@@ -292,17 +292,39 @@ sections:
           - id: PrintMark-Theming-ThemeSourceResources
             title: >-
               The Theming subsystem shall look for the fonts and images that a theme held as text names in its base
-              folder, then on the resource path, through the file scope when there is one, treat a folder that the scope
-              refuses as not holding the file, and leave the paths as written when there is no scope.
+              folder, then on the resource path, through the resolver of the theme or the content resolver of the
+              compilation (a file scope, files held in memory, or a resolver of the caller) when there is one, treat a
+              folder that the resolver refuses as not holding the file, and leave the paths as written when there is
+              none.
             justification: |
-              A theme source behaves like a theme file that lies in its base folder, and the file scope keeps every
-              file under the caller's policy; without a scope nothing can be tested, and the later stages report the
+              A theme source behaves like a theme file that lies in its base folder, and the resolver keeps every
+              file under the caller's policy; without a resolver nothing can be tested, and the later stages report the
               files that cannot be read.
             tests:
               - ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope
               - ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed
             children:
               - PrintMark-ThemeLayers-SourceResources
+              - PrintMark-ThemeLayers-ThemeResources
+
+          - id: PrintMark-Theming-HostThemes
+            title: >-
+              The Theming subsystem shall read a theme that the invoker chose (a host theme) and the themes it extends
+              through a host scope, and shall read the fonts and the layer images that each file of it names only from
+              the folder of that file, refusing a path that leaves the folder, so that the assets of a theme are
+              available wherever the theme is while nothing else is reachable through them.
+            justification: |
+              Whoever runs the build chooses the theme, so it is not content and is not confined with the content of the
+              document; its assets are the one thing it brings, and they stay in its folder, so the relaxation reaches
+              exactly the files the invoker pointed at and no further.
+            tests:
+              - ThemingSubsystem_Layers_HostTheme_AssetsComeFromTheFolderOfTheThemeFileAndNowhereElse
+            children:
+              - PrintMark-ThemeLayers-HostThemeChain
+              - PrintMark-ThemeLayers-HostThemeAssets
+              - PrintMark-ThemeLayers-HostThemeAssetConfinement
+              - PrintMark-ThemeLayers-HostThemeAssetScope
+              - PrintMark-ThemeLayers-HostThemeAssetMissing
 
           - id: PrintMark-Theming-LayerPrecedence
             title: >-
@@ -1204,3 +1226,81 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoriesLayerLayout
               - PrintMark-PageTemplate-SignatoriesLayerLayout
+
+          - id: PrintMark-Theming-MarkdownStyles
+            title: >-
+              The Theming subsystem shall bind the styles of definition lists, the boxes and color of task lists, and
+              the size and shift of superscripts and subscripts from a theme file, have defaults for all of them, and
+              apply them to the document, with a wrong value reported as an error (PM0012) and an unknown key as a
+              warning (PM0013).
+            justification: |
+              These styles are part of the look of a document; a theme must be able to change them like any other style,
+              and a misspelled key must never silently do nothing.
+            tests:
+              - ThemingSubsystem_MarkdownStyles_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-MarkdownStyles
+              - PrintMark-ThemeBinder-MarkdownStyles
+              - PrintMark-BuiltInTheme-MarkdownStyles
+
+          - id: PrintMark-Theming-Footnotes
+            title: >-
+              The Theming subsystem shall bind the footnote section of a theme file (the numbering, the number in the
+              text, the style of the notes, the label, the rule, the gap, and the cap on the share of a page), have
+              defaults for all of them, and apply them to the document, with a wrong value reported as an error (PM0012)
+              and an unknown key as a warning (PM0013).
+            justification: |
+              Footnotes are part of the look of a document; a theme must be able to change them like any other style,
+              and
+              a misspelled key or a value out of range must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Footnotes_BindFromAThemeFileAndStyleTheDocument
+            children:
+              - PrintMark-Theme-FootnoteStyle
+              - PrintMark-ThemeBinder-FootnoteStyle
+
+          - id: PrintMark-Theming-BreakTokens
+            title: >-
+              The Theming subsystem shall bind the `break-tokens` switches of a theme file (`typography` for ordinary
+              text, off by default, and the `table` and `inline-code` styles, on by default), apply them to the layout
+              of the document, and report a value that is not a switch as an error (PM0012).
+            justification: |
+              Breaking long tokens is a matter of taste for ordinary text and a necessity for tables and code; a theme
+              must be able to choose, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument
+            children:
+              - PrintMark-ThemeBinder-BreakTokens
+
+          - id: PrintMark-Theming-AppendixNumbering
+            title: >-
+              The Theming subsystem shall bind the `appendix` key of `heading-numbers` (the prefix before the letter of
+              a level-1 appendix heading, default "Appendix ", and the style of the letters, upper-alpha by default, or
+              lower-alpha or decimal), let the format and the depth of the heading numbers apply to the sub-levels,
+              apply it to the labels that the layout gives, and report a style that is not one of the three as an error
+              (PM0012).
+            justification: |
+              The word before the letter and the look of the letters differ between organizations and languages, so a
+              theme must set them, and a misspelled value must never silently do nothing.
+            tests:
+              - ThemingSubsystem_Appendices_ThemeKeys_ReachTheLabelsOfTheLayout
+            children:
+              - PrintMark-ThemeBinder-AppendixNumbering
+              - PrintMark-Theme-AppendixNumbering
+
+          - id: PrintMark-Theming-CrossReferenceStyle
+            title: >-
+              The Theming subsystem shall bind the `cross-references` section of a theme (the singular and plural words
+              of each kind of label, the link switch, the ranges switch, the delimiters, the page template, the color,
+              and the underline), keep every key that is left out at its default, use the singular word for both when
+              only it is given, report a page template without `{reference}`, a value of the wrong type, and an unknown
+              key, and apply the style to the references that the layout writes.
+            justification: |
+              The words of a reference differ between organizations and languages, so a theme must set them, and a wrong
+              value must never silently leave the default look.
+            tests:
+              - ThemingSubsystem_CrossReferences_ThemeKeys_ReachTheTextOfTheLayout
+              - BlockLayouter_CrossReferences_FollowTheStyleOfTheTheme
+            children:
+              - PrintMark-ThemeBinder-CrossReferences
+              - PrintMark-Theme-CrossReferenceStyle

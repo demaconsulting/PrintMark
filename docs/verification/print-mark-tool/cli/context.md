@@ -159,6 +159,23 @@ missing); an `ArgumentException` is thrown. This scenario is tested by
 are each disposed twice; nothing is thrown and the entry is in the log file. This scenario is tested by
 `Context_Dispose_CalledTwice_DoesNotThrow`.
 
+**Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope**: A context without options and one with
+`--file-access block --allow-root <folder>` each have a host scope that is not the content scope, follows links, has no
+root, and has the base folder of the content scope; the second keeps a blocking content scope with one root. This
+scenario is tested by `Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope`.
+
+**Context_Dispose_ReleasesTheContentScopeAndTheHostScope**: A context is disposed twice; both scopes then refuse every
+operation, and the second disposal does not throw. This scenario is tested by
+`Context_Dispose_ReleasesTheContentScopeAndTheHostScope`.
+
+**Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope**: `--log` names a file outside the only
+allowed root; the log is opened and holds the entry that was written. This scenario is tested by
+`Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope`.
+
+**Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope**: Two spellings of a file outside the only allowed
+root are the same file, and two different files are not, which the content scope could not answer. This scenario is
+tested by `Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope`.
+
 **Context_Dispose_ReleasesFileScope**: A context without options is disposed; the file scope then refuses every
 operation with an `ObjectDisposedException`, so the scope was released. This scenario is tested by
 `Context_Dispose_ReleasesFileScope`.
@@ -216,9 +233,15 @@ choices, and a missing value is reported as a missing page size argument. This s
 `--number-headings`; `Justify` and `NumberHeadings` are true. This scenario is tested by
 `Context_Create_JustifyAndNumberHeadingsFlags_SetTrue`.
 
+**Context_Create_SystemFontsFlag_SetsTrue**: `Context.Create` is called with `--system-fonts` and with no arguments;
+`SystemFonts` is true for the first and false for the second (a plain switch, never `null`: the project has no say). The
+listing of the option in the usage text is tested by `Program_Run_WithHelpFlag_ListsEveryCompileOption`. This scenario
+is tested by `Context_Create_SystemFontsFlag_SetsTrue`.
+
 **Context_Create_NoArguments_ProjectOptionsAreUnset**: `Context.Create` is called with an empty argument array; there
-are no project files, no `--meta` pairs, and no theme files, the strict flag is false, and the PDF/A level and the
-attach-sources choice are null. This scenario is tested by `Context_Create_NoArguments_ProjectOptionsAreUnset`.
+are no project files, no `--meta` pairs, and no theme files, the strict flag and the system-fonts flag are false, and
+the PDF/A level and the attach-sources choice are null. This scenario is tested by
+`Context_Create_NoArguments_ProjectOptionsAreUnset`.
 
 **Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder**: `Context.Create` is called with `--project
 a.yaml`, then `b.YML`, `c.md`, and `d.yml`; the project files are `a.yaml`, `b.YML`, and `d.yml` in that order (the
@@ -261,6 +284,15 @@ missing value is reported as a missing level argument. This scenario is tested b
 **Context_Create_AttachSourcesFlag_SetsTrue**: `Context.Create` is called with `--attach-sources` and with no
 arguments; `AttachSources` is true for the first and null for the second. This scenario is tested by
 `Context_Create_AttachSourcesFlag_SetsTrue`.
+
+**Context_Create_PandocBaseFlag_KnownBase_SetsChoice**: `Context.Create` is called with `--pandoc-base working` and
+`--pandoc-base Defaults-File`, and with no arguments; `PandocBaseDefaultsFile` is false, true, and null. This scenario
+is tested by `Context_Create_PandocBaseFlag_KnownBase_SetsChoice`.
+
+**Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException**: `Context.Create` is called with an
+unknown base, with the option at the end, and with another option of the tool in the place of the value; an
+`ArgumentException` is thrown that names the choices, or reports a missing base argument, and the last of a repeated
+option wins. This scenario is tested by `Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException`.
 
 **Context_WriteLine_NotSilent_WritesToConsole**: A non-silent `Context` calls `WriteLine` with a test message; the
 message appears on standard output. This scenario is tested by `Context_WriteLine_NotSilent_WritesToConsole`.
@@ -388,6 +420,13 @@ pending log of a second context whose log path is an input that the project list
 `the file is also a file of the project`, creates nothing, and the input keeps its content; the first context opens its
 log after the comparison and the file holds the early entry and then the late entry, in order. This scenario is tested
 by `Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries`.
+
+**Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend**: For a run with a theme file and a
+`--log` option the log is not created by `Context.Create`, and an entry written before the themes are loaded is kept.
+The pending log of a second context whose log path is the file that the theme extends is refused with the reason
+`the file is also a file of the project`, creates nothing, and that file keeps its content; the first context opens its
+log after the comparison and the file holds the early entry. This scenario is tested by
+`Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend`.
 
 **Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory**: `Context.Create` is called without file
 access options; the scope follows links, has no roots, and has the working directory as its base. This scenario is

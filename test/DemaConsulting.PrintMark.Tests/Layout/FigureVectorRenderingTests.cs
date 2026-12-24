@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
@@ -322,6 +323,59 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
+    ///     Proves that a drawing with gradients, a clip, and embedded images is inside its Figure element: the shadings, the
+    ///     clips, and the images are drawn inside the marked content of the figure (nothing is left untagged), the figure has its
+    ///     alternative text, and the file is accessible.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_FigureVector_SvgFeatures_ShadingsClipsAndImagesInsideTheFigure()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("features.svg", PrintMarkCompilerSvgFeatureTests.Features);
+
+        // Act
+        using var pdf = workspace.Pdf("# Title\n\n![Features picture](features.svg)\n");
+        var figure = Assert.Single(Structure(pdf), element => RenderingReadback.TypeOf(element) == "Figure");
+        var operators = pdf.Operators(0);
+
+        // Assert
+        Assert.Equal("Features picture", figure.AlternateDescription);
+        Assert.Equal(2, operators.Count(@operator => @operator == "sh"));
+        Assert.Equal(3, operators.Count(@operator => @operator == "Do"));
+        Assert.Contains("W", operators);
+        Assert.Equal(0, RenderingReadback.UntaggedLetterCount(pdf));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a drawing with gradients (one with a stop opacity, which PdfKit writes with a soft mask) and images (one with
+    ///     an alpha channel) is valid PDF/A-3 for every level, with no finding of the checkers for PDF/A and for accessibility.
+    /// </summary>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    [InlineData(PdfALevel.A3b)]
+    public void PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings(PdfALevel level)
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("features.svg", PrintMarkCompilerSvgFeatureTests.Features);
+        var options = new CompileOptions { CompressStreams = false, CreationDate = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), Title = "Test", PdfA = level };
+
+        // Act
+        var result = new PrintMarkCompiler(options).Compile([new MarkdownSource(FigureWorkspace.Source, "# Title\n\n![Features picture](features.svg)\n")], workspace.Scope, "out.pdf");
+        using var pdf = PdfReadback.Open(File.ReadAllBytes(workspace.PathOf("out.pdf")));
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Empty(InfoVectorFallbacks(result.Diagnostics));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Contains("/SMask", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a drawing without alternative text and without a caption is decoration: drawn as an artifact with no
     ///     Figure element, with its text not part of the structure.
     /// </summary>
@@ -537,6 +591,18 @@ public class FigureVectorRenderingTests
     // ----- layout -----
 
     /// <summary>
+    ///     A vector renderer that draws every diagram as CanvasNet does but adds an attribute that the translator refuses, so
+    ///     that the diagram is drawn as pixels (the pixel drawing is the baseline of the layout); an SVG file stays as it is.
+    /// </summary>
+    private static ViewerSvg DiagramsAsPixels(Stream content, ContentLocation location, ViewerRenderOptions options)
+    {
+        var svg = PictureRenderer.Vector(content, location, options);
+        return location.Extension == ".svg"
+            ? svg
+            : svg with { Text = svg.Text.Replace("</svg>", "<defs><pattern id=\"poison\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"1\" height=\"1\" fill=\"url(#poison)\"/></svg>", StringComparison.Ordinal) };
+    }
+
+    /// <summary>
     ///     Proves that the figures are placed exactly where their pixel drawing places them, with the same pages, so that
     ///     documents paginate the same whichever way a picture is drawn.
     /// </summary>
@@ -558,7 +624,7 @@ public class FigureVectorRenderingTests
 
         // Act
         var vector = Lay(workspace.Library);
-        var pixels = Lay(new ImageLibrary(workspace.Scope, [], null, (_, _, _) => SvgExportResult.Unavailable("test: diagrams as pixels")));
+        var pixels = Lay(new ImageLibrary(workspace.Scope, [], null, DiagramsAsPixels));
 
         // Assert: placed at the same places, on the same pages (the pixel drawing of the diagrams is the baseline)
         var vectorImages = FigureWorkspace.Images(vector);
@@ -582,11 +648,11 @@ public class FigureVectorRenderingTests
     // ----- fallbacks -----
 
     /// <summary>
-    ///     Proves that an SVG with a gradient, an embedded image, or a character outside the bundled fonts is drawn as pixels
+    ///     Proves that an SVG with a pattern or an attribute that cannot be drawn, an image that is not embedded, or a character outside the bundled fonts is drawn as pixels
     ///     with one Warning PM0038 that has the line, and that the document is otherwise as before.
     /// </summary>
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "pattern")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
     [InlineData("<path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#nope)\"/>", "marker 'nope'")]
@@ -613,7 +679,7 @@ public class FigureVectorRenderingTests
 
     /// <summary>
     ///     Proves that a diagram compiled with no file scope is still a vector drawing (paths and extractable labels, no image
-    ///     object) and gives no PM0038: the private scratch folder of the tool is open whatever the scope.
+    ///     object) and gives no PM0038: it is drawn in memory, whatever the scope.
     /// </summary>
     [Fact]
     public void PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback()
@@ -657,14 +723,15 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
-    ///     Proves that a scratch export that is not available gives pixels and a Warning PM0038 (not an error), and that the
-    ///     strict layout stage makes the same diagnostic an error.
+    ///     Proves that a diagram whose SVG cannot be drawn as vectors gives pixels and a Warning PM0038 (not an error), and
+    ///     that the strict layout stage makes the same diagnostic an error.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038()
+    public void PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038()
     {
-        // Arrange: a library whose export reports that it cannot use a scratch folder
-        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Unavailable("the scratch export of the diagram failed (IOException)"));
+        // Arrange: a library whose renderer gives an SVG with an attribute that cannot be drawn as vectors
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>";
+        var library = new ImageLibrary(null, [], null, (_, _, _) => new ViewerSvg(svg, 100, 50, "svg", []));
         var layout = Paginator.Paginate(
             [new PartInput("body", 0, null, false, FigureWorkspace.Parse("# Title\n\n" + Flow).Document)],
             LayoutTestSupport.DefaultTheme(),
@@ -681,7 +748,7 @@ public class FigureVectorRenderingTests
         // Assert
         var note = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
-        Assert.Contains("scratch export", note.Message, StringComparison.Ordinal);
+        Assert.Contains("pattern", note.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity > DiagnosticSeverity.Warning);
         Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
         Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lax, d => d.Code == DiagnosticCodes.VectorFallback).Severity);

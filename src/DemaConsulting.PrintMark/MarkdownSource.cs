@@ -1,3 +1,4 @@
+using System.Text;
 using DemaConsulting.FileScope;
 
 namespace DemaConsulting.PrintMark;
@@ -47,6 +48,72 @@ public sealed record MarkdownSource
     ///     Gets the Markdown text.
     /// </summary>
     public string Text { get; }
+
+    /// <summary>
+    ///     Gets the logical location of the source, from which every file that the source names (a picture, the data file
+    ///     of a chart, a linked file) starts.
+    /// </summary>
+    /// <remarks>
+    ///     The <see cref="Name"/> read as a logical location (forward slashes, a folder path such as <c>docs/guide.md</c>
+    ///     that may start with <c>..</c>). A name that is not one (a rooted path such as <c>C:\docs\guide.md</c>) has the
+    ///     root as its folder and only its file name, so a file that it names is looked for from the root of the resolver.
+    /// </remarks>
+    public ContentLocation Location
+    {
+        get
+        {
+            if (ContentLocation.TryParse(Name, out var location, out _))
+            {
+                return location;
+            }
+
+            return ContentLocation.TryParse(Path.GetFileName(Name), out var file, out _) ? file : ContentLocation.Root;
+        }
+    }
+
+    /// <summary>
+    ///     Reads a Markdown file through a resource resolver into a source named after the logical location it was found at.
+    /// </summary>
+    /// <remarks>
+    ///     The resource is read as UTF-8 (a byte order mark is honored), at most 16 MiB of it. The resolver decides
+    ///     everything about the reference: a <see cref="MemoryResources"/> serves text that the host holds, a
+    ///     <see cref="Scope"/> (which is a resolver) reads a file under its roots and link mode, and a refusal throws as
+    ///     <see cref="ResourceResolverExtensions.Open"/> does. The name of the source is the location where the resource
+    ///     was found, so a picture that the Markdown names is looked for next to it by a compilation that uses the same
+    ///     resolver as <see cref="CompileOptions.Resources"/>.
+    /// </remarks>
+    /// <param name="resources">The resolver the resource is read through. Must not be null; the caller owns it.</param>
+    /// <param name="reference">The reference to the Markdown, as written. Must not be null, empty, or white space.</param>
+    /// <param name="referrer">The location of the file that contains the reference; the root by default.</param>
+    /// <returns>A source whose name is the location of the resource and whose text is its content.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="resources"/> or <paramref name="reference"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="reference"/> is empty or white space, or is refused as an input fault (<see cref="PathException"/>).</exception>
+    /// <exception cref="UnauthorizedAccessException">Thrown when the resolver refuses the reference (<see cref="PathAccessException"/>).</exception>
+    /// <exception cref="IOException">Thrown (as <see cref="FileNotFoundException"/> or another <see cref="IOException"/>) when the resource is missing, too large, or cannot be read.</exception>
+    /// <example>
+    ///     Compile Markdown that the host holds in memory, found by reference.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var resources = new MemoryResources().Add("docs/guide.md", "# Guide\n\nHeld in memory.\n");
+    /// var source = MarkdownSource.FromResource(resources, "docs/guide.md");
+    /// var pdf = new PrintMarkCompiler(new CompileOptions { Resources = resources }).Compile([source], out var result);
+    /// Console.WriteLine($"{source.Name}: {pdf.Length} bytes, {result.PageCount} page(s)");
+    /// </code>
+    /// </example>
+    public static MarkdownSource FromResource(IResourceResolver resources, string reference, ContentLocation referrer = default)
+    {
+        // Validate first so that a null argument is reported against the right parameter name
+        ArgumentNullException.ThrowIfNull(resources);
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+
+        using var resource = resources.WithLimits(new ResourceLimits()).Open(reference, referrer);
+        using var reader = new StreamReader(resource.Stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1024, leaveOpen: true);
+        var name = resource.Location.IsRoot ? reference : resource.Location.Path;
+        return new MarkdownSource(name, reader.ReadToEnd());
+    }
 
     /// <summary>
     ///     Reads a Markdown file through a file scope into a source named after the path it was read from.

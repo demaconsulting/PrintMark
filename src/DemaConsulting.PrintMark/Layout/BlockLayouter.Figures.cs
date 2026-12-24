@@ -67,6 +67,13 @@ internal sealed partial class BlockLayouter
                 figure.Line));
         }
 
+        foreach (var linkProblem in picture.Problems)
+        {
+            // A file that the picture links was refused by the file access (or is missing), or a parameter of its fragment was
+            // not used: the picture is drawn without it, and the reason is a warning (an error in a strict project)
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, linkProblem.Code, $"{Describe(figure)}: {linkProblem.Message}", figure.SourceName, figure.Line));
+        }
+
         foreach (var note in picture.Notes)
         {
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Info, DiagnosticCodes.DiagramRenderFailed, $"{Describe(figure)}: {note}", figure.SourceName, figure.Line));
@@ -77,7 +84,7 @@ internal sealed partial class BlockLayouter
         var alt = figure.Alt;
         if (alt.Length == 0 && caption.Count > 0)
         {
-            alt = InlineText.ToPlainText(caption).Trim();
+            alt = PlainOf(caption).Trim();
         }
 
         var decorative = alt.Length == 0;
@@ -87,7 +94,8 @@ internal sealed partial class BlockLayouter
         var captionBlock = captionStyle.Block with { Alignment = captionStyle.AlignGiven ? captionStyle.Block.Alignment : style.Align };
         var captionLabel = string.Empty;
         var captionItems = captionNode is null ? null : BuildCaption(caption, style.Number, style.Label, captionStyle, captionNode, figure, ref _figureNumber, out captionLabel);
-        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel, figure);
+        RegisterCaptionLabel(figure.Label, LabelKind.Figure, captionNode is not null && style.Number ? _figureNumber : 0, captionNav?.Dest, caption, figure);
         var captionAbove = style.CaptionPosition == CaptionPosition.Above;
 
         if (captionItems is not null && captionAbove)
@@ -173,7 +181,7 @@ internal sealed partial class BlockLayouter
     ///     Names a figure for a message: the image path, or the kind of the diagram.
     /// </summary>
     private static string Describe(FigureBlock figure) =>
-        figure.Picture.Path is { } path
+        figure.Picture.DisplayPath is { } path
             ? $"The image '{path}'"
             : string.Create(CultureInfo.InvariantCulture, $"The diagram ({figure.Picture.Extension})");
 }

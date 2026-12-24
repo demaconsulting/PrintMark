@@ -8,7 +8,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// <summary>
 ///     Tests for the pictures that the image library draws as vectors: SVG files, and diagrams (Mermaid, PlantUML,
 ///     Vega-Lite) through the export of CanvasNet, with the size that the pixel drawing has, and for everything that falls
-///     back to pixels with a reason (a failing export, a gradient, an image, a character
+///     back to pixels with a reason (a failing export, a pattern, an image, a character
 ///     outside the bundled fonts, too many operations), and for the errors that stay errors.
 /// </summary>
 public class ImageLibraryVectorTests
@@ -158,11 +158,11 @@ public class ImageLibraryVectorTests
     [Fact]
     public void ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels()
     {
-        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a gradient)
+        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a pattern)
         const string Text = "<text x=\"100\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-size=\"12\">Middle</text>";
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("vector.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">{Text}</svg>");
-        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
+        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
@@ -202,7 +202,7 @@ public class ImageLibraryVectorTests
     ///     same as the drawing would have had.
     /// </summary>
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "pattern")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\" filter=\"url(#f)\"/>", "filter")]
@@ -219,13 +219,16 @@ public class ImageLibraryVectorTests
         Assert.True(library.TryGetPicture(File("pic.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
         var found = library.TryGetPicture(File("pic.svg"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
-        // Assert: pixels (drawn again at the placed width), with the natural size that a drawing would have had
+        // Assert: pixels at the placed width (300 points at 300 dpi), and the natural size that a drawing would have had, which is
+        // all that the picture asked for without a width holds
         Assert.True(found, problem?.Message);
         Assert.Null(picture.Drawing);
         Assert.NotNull(picture.Image);
         Assert.Contains(expected, picture.FallbackReason, StringComparison.Ordinal);
+        Assert.Null(natural.Image);
         Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
-        Assert.Equal(1250, picture.PixelWidth);
+        Assert.Equal((200, 100), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal((1250, 625), (picture.Image.Width, picture.Image.Height));
     }
 
     /// <summary>
@@ -237,7 +240,7 @@ public class ImageLibraryVectorTests
     {
         // Arrange: one rectangle more than the limit allows
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">" + string.Concat(Enumerable.Repeat("<rect x=\"1\" y=\"1\" width=\"1\" height=\"1\"/>", ImageLibrary.MaxVectorOperations + 1)) + "</svg>";
-        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Exported(svg, 200, 100, []));
+        var library = new ImageLibrary(null, [], null, (_, _, _) => new ViewerSvg(svg, 200, 100, "svg", []));
 
         // Act
         var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
@@ -415,39 +418,43 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that a scratch folder that cannot be used (the export reports it cannot export) is a fallback to pixels with
-    ///     the reason of the export, never an error.
+    ///     Proves that a renderer that fails in some way other than a mistake in the diagram (an I/O error of its own) is a
+    ///     problem with the diagram code, never an exception and never a retry that would fail the same way.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason()
-    {
-        // Arrange
-        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Unavailable("the scratch export of the diagram failed (IOException)"));
-
-        // Act
-        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
-
-        // Assert
-        Assert.True(found, problem?.Message);
-        Assert.Null(picture.Drawing);
-        Assert.NotNull(picture.Image);
-        Assert.Equal("the scratch export of the diagram failed (IOException)", picture.FallbackReason);
-    }
-
-    /// <summary>
-    ///     Proves that a mistake in the diagram that the export reports is a problem (not a fallback) and that the pixel route
-    ///     is not tried, because it would fail the same way.
-    /// </summary>
-    [Fact]
-    public void ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt()
+    public void ImageLibrary_TryGetPicture_Diagram_RendererFailure_IsAProblemNotAnException()
     {
         // Arrange
         var calls = 0;
-        var expected = new PictureProblem(DiagnosticCodes.DiagramRenderFailed, "The diagram cannot be drawn: broken (picture.mmd:1:1)");
         var library = new ImageLibrary(null, [], null, (_, _, _) =>
         {
             calls++;
-            return SvgExportResult.SourceError(expected);
+            throw new IOException("the renderer failed");
+        });
+
+        // Act
+        var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out _, out var problem);
+
+        // Assert
+        Assert.False(found);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, problem.Code);
+        Assert.Contains("the renderer failed", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(1, calls);
+    }
+
+    /// <summary>
+    ///     Proves that a mistake in the diagram that the renderer reports is a problem (not a fallback) and that the pixel route
+    ///     is not tried, because it would fail the same way.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt()
+    {
+        // Arrange
+        var calls = 0;
+        var library = new ImageLibrary(null, [], null, (_, _, _) =>
+        {
+            calls++;
+            throw new ViewerException("mermaid-error", "broken", "fix it");
         });
 
         // Act: this text is a valid diagram, so a pixel attempt would succeed
@@ -455,22 +462,23 @@ public class ImageLibraryVectorTests
 
         // Assert
         Assert.False(found);
-        Assert.Same(expected, problem);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, problem.Code);
+        Assert.Equal("The diagram cannot be drawn: broken fix it", problem.Message);
         Assert.Equal(1, calls);
     }
 
     /// <summary>
-    ///     Proves that an export whose SVG cannot be drawn as vectors (a gradient, a character outside the fonts) falls back
+    ///     Proves that an export whose SVG cannot be drawn as vectors (a pattern, a character outside the fonts) falls back
     ///     to pixels of the diagram with the reason.
     /// </summary>
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/>", "pattern")]
     [InlineData("<text x=\"1\" y=\"10\">\u65E5</text>", "U+65E5")]
     public void ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason(string body, string expected)
     {
         // Arrange
         var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\">{body}</svg>";
-        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Exported(svg, 100, 50, []));
+        var library = new ImageLibrary(null, [], null, (_, _, _) => new ViewerSvg(svg, 100, 50, "svg", []));
 
         // Act
         var found = library.TryGetPicture(Text(Flowchart, ".mmd"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
@@ -494,7 +502,7 @@ public class ImageLibraryVectorTests
         var library = new ImageLibrary(null, [], null, (_, _, _) =>
         {
             calls++;
-            return SvgExportResult.Exported(svg, 100, 50, []);
+            return new ViewerSvg(svg, 100, 50, "svg", []);
         });
 
         // Act
@@ -509,28 +517,23 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that a MathML equation is always drawn as pixels (its font is not bundled), without asking for an export and
-    ///     without a reason, because it is not a picture that could have been a drawing.
+    ///     Proves that a MathML equation, which CanvasNet gives as SVG, is a vector drawing with text that can be selected
+    ///     (not pixels), through the same route as the diagrams, and that no reason is reported for it.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason()
+    public void ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason()
     {
         // Arrange
-        var calls = 0;
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        var library = new ImageLibrary(scratch.Scope, [], null, (_, _, _) =>
-        {
-            calls++;
-            return SvgExportResult.Unavailable("not used");
-        });
+        var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
         var found = library.TryGetPicture(Text("<math display=\"block\"><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", ".mml"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
-        Assert.Equal(0, calls);
-        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.Image);
         Assert.Null(picture.FallbackReason);
     }
 
@@ -563,47 +566,105 @@ public class ImageLibraryVectorTests
     // ----- the export itself -----
 
     /// <summary>
-    ///     Proves that the export gives SVG text with real text and paths and no image, the natural size of the pixels, and
-    ///     notes.
+    ///     Proves that the renderer gives SVG text with real text and paths and no image, the natural size of the pixels, and
+    ///     no file or folder of its own: it is given only a resolver that refuses everything.
     /// </summary>
     [Fact]
-    public void CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize()
+    public void PictureRenderer_Vector_Diagram_SvgWithTextAndPathsAndTheNaturalSize()
     {
         // Arrange
         var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+        using var stream = new MemoryStream(source, false);
 
         // Act
-        var result = CanvasNetSvgExport.Export(source, ".mmd");
+        var result = PictureRenderer.Vector(stream, ContentLocation.Parse("picture.mmd"), PictureRenderer.Options(NoResources.Instance, 0));
 
         // Assert
-        Assert.NotNull(result.Svg);
-        Assert.Contains("<text", result.Svg, StringComparison.Ordinal);
-        Assert.Contains("<path", result.Svg, StringComparison.Ordinal);
-        Assert.DoesNotContain("<image", result.Svg, StringComparison.Ordinal);
+        Assert.Contains("<text", result.Text, StringComparison.Ordinal);
+        Assert.Contains("<path", result.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("<image", result.Text, StringComparison.Ordinal);
         Assert.Equal(PixelSize(source, ".mmd"), (result.Width, result.Height));
-        Assert.Null(result.Problem);
     }
 
     /// <summary>
-    ///     Proves that the export is the same text every time (the scratch folder is not in it).
+    ///     Proves that the renderer gives the same text every time, and from several threads at once.
     /// </summary>
     [Fact]
-    public void CanvasNetSvgExport_Export_SameSourceTwice_SameText()
+    public void PictureRenderer_Vector_SameSourceTwiceAndInParallel_SameText()
     {
         // Arrange
         var source = System.Text.Encoding.UTF8.GetBytes(Flowchart);
+        string Render()
+        {
+            using var stream = new MemoryStream(source, false);
+            return PictureRenderer.Vector(stream, ContentLocation.Parse("picture.mmd"), PictureRenderer.Options(NoResources.Instance, 0)).Text;
+        }
 
         // Act
-        var first = CanvasNetSvgExport.Export(source, ".mmd");
-        var second = CanvasNetSvgExport.Export(source, ".mmd");
+        var first = Render();
+        var second = Render();
+        var parallel = new string[8];
+        Parallel.For(0, parallel.Length, i => parallel[i] = Render());
 
         // Assert
-        Assert.Equal(first.Svg, second.Svg);
+        Assert.Equal(first, second);
+        Assert.All(parallel, text => Assert.Equal(first, text));
+    }
+
+    /// <summary>
+    ///     Proves that the options of every render give CanvasNet the resolver and nothing else to read with: no folder and
+    ///     the default file access, which CanvasNet refuses to combine with a resolver, so a picture can only read what the
+    ///     resolver gives.
+    /// </summary>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(640)]
+    public void PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy(int width)
+    {
+        // Arrange
+        var resolver = new MemoryResources();
+
+        // Act
+        var options = PictureRenderer.Options(resolver, width);
+
+        // Assert
+        Assert.Same(resolver, options.Resources);
+        Assert.Null(options.Folder);
+        Assert.Equal(new ViewerRenderOptions().FileAccess.Name, options.FileAccess.Name);
+        Assert.Equal(width > 0 ? width : (int?)null, options.Width);
+    }
+
+    /// <summary>
+    ///     Proves that a diagram with a mistake is a source problem with a location and no folder of the machine in the message.
+    /// </summary>
+    [Fact]
+    public void PictureRenderer_ProblemOf_MistakeInTheDiagram_ProblemWithLocation()
+    {
+        // Arrange
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("this is not ( a diagram\n"), false);
+        ViewerException? thrown = null;
+
+        // Act
+        try
+        {
+            PictureRenderer.Vector(stream, ContentLocation.Parse("docs/picture.mmd"), PictureRenderer.Options(NoResources.Instance, 0));
+        }
+        catch (ViewerException ex)
+        {
+            thrown = ex;
+        }
+
+        // Assert
+        Assert.NotNull(thrown);
+        var problem = PictureRenderer.ProblemOf(thrown, true);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, problem.Code);
+        Assert.Contains("picture.mmd", problem.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
     ///     Proves that a library draws a diagram the same under every scope: none, a contained scope (within and block), and
-    ///     a trusted one give the same drawing, because the private scratch folder is part of the tool and the scope is never
+    ///     a trusted one give the same drawing, because it is drawn in memory and the scope is never
     ///     consulted for a diagram that names no file.
     /// </summary>
     [Fact]
@@ -630,22 +691,5 @@ public class ImageLibraryVectorTests
             Assert.Equal((pictures[0].PixelWidth, pictures[0].PixelHeight), (picture.PixelWidth, picture.PixelHeight));
             Assert.Equal(DrawnText(pictures[0]), DrawnText(picture));
         });
-    }
-
-    /// <summary>
-    ///     Proves that a diagram with a mistake is a source problem with a location and no scratch folder in the message.
-    /// </summary>
-    [Fact]
-    public void CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder()
-    {
-        // Act
-        var result = CanvasNetSvgExport.Export(System.Text.Encoding.UTF8.GetBytes("this is not ( a diagram\n"), ".mmd");
-
-        // Assert
-        Assert.Null(result.Svg);
-        Assert.NotNull(result.Problem);
-        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, result.Problem.Code);
-        Assert.Contains("picture.mmd", result.Problem.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("pm_vec_", result.Problem.Message, StringComparison.Ordinal);
     }
 }

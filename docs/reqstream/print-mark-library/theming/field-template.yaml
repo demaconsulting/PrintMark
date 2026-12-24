@@ -53,6 +53,44 @@ sections:
                 tests:
                   - FieldTemplate_Expand_DoubledBraces_AreLiteral
 
+              - id: PrintMark-FieldTemplate-LineBreaks
+                title: >-
+                  The FieldTemplate shall turn the break tags (<br>, <br/>, and <br />, in any case) and the line
+                  endings that an author wrote in the text of a metadata value into line feeds when the value is
+                  expanded.
+                justification: |
+                  A title or an address written on several lines must break at the places the author chose.
+                tests:
+                  - FieldTemplate_Expand_BrVariants_BecomeLineFeed
+
+              - id: PrintMark-FieldTemplate-LineBreaksBlockScalar
+                title: >-
+                  The FieldTemplate shall drop the one line feed that a block scalar keeps at its end.
+                justification: |
+                  A value written as a block scalar must not end in an empty line that the author did not write.
+                tests:
+                  - FieldTemplate_Expand_BlockScalarTrailingNewline_Dropped
+
+              - id: PrintMark-FieldTemplate-LineBreaksOnlyValues
+                title: >-
+                  The FieldTemplate shall change neither the text of the template, nor the value of a theme constant,
+                  nor the metadata that other readers see.
+                justification: |
+                  Only the places that show a value may break lines; the rest of the document must read the text as
+                  written.
+                tests:
+                  - FieldTemplate_Expand_TemplateBr_Untouched
+                  - FieldTemplate_Expand_OtherConsumers_MetadataKeepsTheTextAsWritten
+
+              - id: PrintMark-FieldTemplate-LineBreaksCopy
+                title: >-
+                  The FieldTemplate shall give the same line feeds for a copy of the metadata made for the places that
+                  read values without a template.
+                justification: |
+                  A value must break the same way wherever it is shown.
+                tests:
+                  - FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal
+
               - id: PrintMark-FieldTemplate-MissingFields
                 title: >-
                   The FieldTemplate shall expand a field that has no value and no default to nothing and shall report

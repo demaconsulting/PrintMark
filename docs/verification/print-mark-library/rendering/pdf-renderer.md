@@ -201,3 +201,25 @@ failure.
   run give exactly two panels, each a layout artifact at the left edge, the width of its run, and the top and height of
   its line, painted before the first text of the page, and the text of the header and the layer is still an artifact in
   no structure element.
+- `PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack` (`PrintMark-PdfRenderer-TextRise`): a raised run and a lowered run
+  set the text rise to their value once and back to zero, their glyphs are higher and lower by that rise, the text of
+  the line is read in order, the file has no accessibility finding, and a run with a rise of zero gives exactly the file
+  of a run that never had one and writes no rise operator.
+- `PdfRenderer_Render_BrokenToken_PiecesCarryTheWholeTokenAsReplacementText` and
+  `PdfRenderer_Render_WordContinues_AddsNoLineEndSpace` (`PrintMark-PdfRenderer-TokenReplacementText`): a token of two
+  pieces on two lines, followed by a word, adds two spans (two more `BDC` and `EMC` than the same lines without
+  fragments), and its text is "Foo_BarBaz next" (the same lines without fragments read "Foo_Ba rBaz next"); a line that
+  ends at a hyphen with the mark that the word goes on reads "alpha-beta", and without the mark "alpha- beta"; the file
+  has no accessibility finding.
+- `PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText` (`PrintMark-PdfRenderer-FormulaText`,
+  in `PrintMarkCompilerMathTests.cs`, compiled from Markdown): a document with inline and numbered display equations has
+  the replacement text `/ActualText (E = mc^2)` and `/ActualText (\\frac{a}{b})` (the TeX, with the backslash escaped in
+  the string), the text of the page holds the numbers `(1)` and `(2)`, the references "Equation 1" and "Equation 2", and
+  the TeX of the equations, and no dollar sign. The file of the document is also free of findings of the accessibility
+  checker and the PDF/A checkers (`PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible`, verified with the Compiler).
+- `PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation` (`PrintMark-PdfRenderer-FormulaLinkArea`, in
+  `PrintMarkCompilerMathContextTests.cs`): a link whose text is "the link", an equation `\frac{a}{b}`, and "text" has
+  three link annotations that go to the same address, one of them with the contents `\frac{a}{b}`, ordered from the left
+  each starts at most 5 points after the end of the one before it and not before it, and the structure has one link
+  element that holds the formula; a picture without a link has no annotation (the other tests of math in the file have
+  none).

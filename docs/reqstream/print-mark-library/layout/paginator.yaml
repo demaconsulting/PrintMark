@@ -48,6 +48,16 @@ sections:
                   - Paginator_Paginate_LongText_ContinuesOnNumberedPagesWithoutLosingLines
                   - Paginator_Paginate_Rows_FillPageBeforeBreaking
 
+              - id: PrintMark-Paginator-UnlistedHeadings
+                title: >-
+                  The Paginator shall leave the headings that are marked as unlisted out of the entries of a table of
+                  contents, and keep them in the bookmarks and as link destinations.
+                justification: |
+                  The contents are built from the destinations that the paginator collects; a heading that its author
+                  excludes must not appear there, and excluding it from the contents must not break links to it.
+                tests:
+                  - BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks
+
               - id: PrintMark-Paginator-PageTop
                 title: >-
                   The Paginator shall drop the space above the first row of a page, so that every page starts at the
@@ -486,3 +496,87 @@ sections:
                   the name must be found, and a continuation page must never continue again.
                 tests:
                   - Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown
+
+              - id: PrintMark-Paginator-Footnotes
+                title: >-
+                  The Paginator shall reserve the room of the notes of a page while it fills the page, place a row after
+                  the first of its page only when it fits together with its notes (otherwise the row moves to the next
+                  page with its reference, as the rules for headings, widows, and orphans allow), derive the notes of a
+                  page from the rows it ends up with, draw them at the bottom of the content area under a rule in the
+                  style of the theme (none for a rule of width 0), add the destination of each reference and of each
+                  note, offset vertical alignment by the notes, restart the numbers in every part when the theme says
+                  so, and draw nothing and change nothing for a page without notes.
+                justification: |
+                  A note must stand on the page of its reference. The text above it must never be overlapped, and a
+                  document without notes must be paginated exactly as before.
+                tests:
+                  - Paginator_Footnotes_NotesStandAtTheBottomUnderARule
+                  - Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement
+                  - Paginator_Footnotes_NoteThatDoesNotFit_MovesTheRowWithItsReference
+                  - Paginator_Footnotes_InTableListAndAdmonition_NotesStandOnThePageOfTheReference
+                  - Paginator_Footnotes_PartNumbering_RestartsInEveryPart
+                  - Paginator_Footnotes_RuleStyle_ChangesTheRuleAndTheGap
+                  - Paginator_Footnotes_ZeroWidthRule_DrawsNoRule
+
+              - id: PrintMark-Paginator-FootnoteContinuation
+                title: >-
+                  The Paginator shall, for the notes of the first row of a page, which cannot move, place them as far as
+                  they fit under the cap of the theme, split a note between lines so that the page keeps the orphan
+                  lines and the next page gets the widow lines, carry the rest to the top of the notes of the next page
+                  without its label and before the notes of that page, never let the notes of a page take more than the
+                  cap of the content area, and add pages that hold only the notes that carried over when the document
+                  ends with a carry.
+                justification: |
+                  A note longer than a page must still be printed whole and in order, and the cap guarantees that every
+                  page keeps room for text, so that layout always ends.
+                tests:
+                  - Paginator_Footnotes_NoteTooLongForThePage_SplitsAndCarriesTheRest
+                  - Paginator_Footnotes_MaxHeight_CapsTheNotesOfEveryPage
+                  - Paginator_Footnotes_Split_KeepsOrphanAndWidowLines
+                  - Paginator_Footnotes_CarriedNote_StandsBeforeTheNotesOfTheNextPage
+                  - Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder
+
+              - id: PrintMark-Paginator-CrossReferenceRuns
+                title: >-
+                  The Paginator shall lay the document out again with the labels and the page labels of the run before
+                  while the block layouter asks for another run (a reference to a target further down, a page reference
+                  whose pages changed), so that such a reference resolves and a page reference names the page that the
+                  target is on in the labels of its page run, stop after a limited number of runs and report a result
+                  that did not settle (PM0029), and lay a document without such references out once.
+                justification: |
+                  The number of a target further down and the page of a target are known only after the layout, and a
+                  document that never settles must still end.
+                tests:
+                  - Paginator_CrossReferences_ForwardReference_ResolvesWithoutReport
+                  - Paginator_CrossReferences_PageForm_WritesThePageOfTheTarget
+                  - Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun
+
+              - id: PrintMark-Paginator-DiagnosticsPerPlace
+                title: >-
+                  The Paginator shall remove a diagnostic only when it is the same as an earlier one in severity, code,
+                  message, source, and line, so that the same problem at several places of the document is reported
+                  once for each place, and shall report once a problem of the running header, footer, or a layer, which
+                  has no place and is found again on every page.
+                justification: |
+                  An author fixes a problem at the place it is reported; three figures that fail in the same way are
+                  three places to fix, and a strict build must not hide two of them behind the message of the first. The
+                  furniture of every page finds the same problem again and again, which is one problem, not one for each
+                  page.
+                tests:
+                  - Paginator_Paginate_SameMessageInThreePlaces_KeepsEveryDiagnostic
+                  - Paginator_Paginate_SameMessageAtTheSamePlace_IsReportedOnce
+                  - Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce
+
+              - id: PrintMark-Paginator-MathInTableRows
+                title: >-
+                  The Paginator shall place the text and the equations of a table row cell by cell, in the order of the
+                  text of each cell (an equation is inside its cell, so it goes with the cell and not first), so that
+                  the structure reads each cell as one element, and shall draw the equations of the repeated copy of a
+                  header as decoration with no structure element and no link, as it draws the text of the copy.
+                justification: |
+                  An equation in a cell is part of the text of the cell; if it were placed before the cells, the
+                  reading order of the table would be wrong, and a repeated header that tagged its equations again
+                  would put the same formula into the structure of the document twice.
+                tests:
+                  - BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder
+                  - BlockLayouter_Paginate_RepeatedTableHeaderMath_IsDecorationInTheCopy

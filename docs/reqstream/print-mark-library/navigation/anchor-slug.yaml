@@ -78,6 +78,23 @@ sections:
                 tests:
                   - AnchorSlug_SplitCustomId_OtherBraces_AreHeadingText
 
+              - id: PrintMark-AnchorSlug-Attributes
+                title: >-
+                  The AnchorSlug shall split a Pandoc attribute block (identifier, classes, key-value pairs with an
+                  optionally quoted value, and the dash as the class unnumbered) from the end of a heading text, use its
+                  identifier as the anchor, keep every other attribute out of the anchor, and leave braces that hold
+                  anything else than attributes in the text.
+                justification: |
+                  Headings carry attributes such as {-} or {.unnumbered} in Pandoc documents. The attributes steer the
+                  heading and must never become part of its text or its anchor, while a heading such as "Fill in {Name}"
+                  keeps its braces.
+                tests:
+                  - AnchorSlug_SplitAttributes_AttributeBlock_IsSplitOff
+                  - AnchorSlug_SplitAttributes_NotAttributes_AreText
+                  - AnchorSlug_TryParseAttributes_Dash_OnlyWhenAllowed
+                  - AnchorSlug_Add_Attributes_AreReturnedAndKeptOutOfTheAnchor
+                  - AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException
+
               - id: PrintMark-AnchorSlug-UniqueAnchors
                 title: >-
                   The AnchorSlug shall not give the same anchor to two headings of a file: a repeated custom
@@ -160,3 +177,17 @@ sections:
                 tests:
                   - AnchorSlug_First_FirstHeadingOrNone
                   - AnchorSlug_DestinationName_PrefixAndAnchor_AreJoinedPerFile
+
+              - id: PrintMark-AnchorSlug-HeadingClasses
+                title: >-
+                  The AnchorSlug shall split the attribute block at the end of a heading text (`{#id .class key=value}`,
+                  an identifier and classes in any order) into the text, the identifier, and the classes, leave braces
+                  that name neither an identifier nor a class in the text, give the heading the slug of the text
+                  without the block, and report the attributes of the heading with their classes.
+                justification: |
+                  The classes of a heading steer the layout (appendices) while the anchor must stay the one that links
+                  written for the title already use.
+                tests:
+                  - AnchorSlug_SplitAttributes_TrailingBlock_GivesTextIdentifierAndClasses
+                  - AnchorSlug_SplitAttributes_NullText_ThrowsArgumentNullException
+                  - AnchorSlug_Add_HeadingWithClass_HasTheSlugOfItsTextAndReportsTheClasses

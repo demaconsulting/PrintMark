@@ -14,9 +14,9 @@ public class ImageLibraryPictureTests
     private const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     /// <summary>
-    ///     An SVG that cannot be drawn as vectors (it paints with a gradient), so that it is drawn as pixels at the resolution of its placed size.
+    ///     An SVG that cannot be drawn as vectors (it has a pattern), so that it is drawn as pixels at the resolution of its placed size.
     /// </summary>
-    private const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
+    private const string PatternSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     private static readonly FigureStyle Style = FigureStyle.Default;
 
@@ -31,18 +31,8 @@ public class ImageLibraryPictureTests
     ///     No file-system trick is used (a lock, a permission), because none of them behaves the same on every system.
     /// </summary>
     private static ImageLibrary LibraryWithUnreadable(ScratchDirectory scratch, string unreadableName, string[] folders) =>
-        new(
-            scratch.Scope,
-            folders,
-            (string path, out byte[]? content, out PathDecision decision) =>
-            {
-                if (FsPath.ToForwardSlashes(path).EndsWith(unreadableName, StringComparison.Ordinal))
-                {
-                    throw new IOException($"The file '{path}' is being used by another process.");
-                }
+        new(new FaultyResolver(scratch.Scope, unreadableName), folders);
 
-                return scratch.Scope.TryReadAllBytes(path, out content, out decision);
-            });
     /// <summary>
     ///     Proves that a raster format that a PDF file cannot embed as it is (a 24-bit BMP) is decoded to pixels and is usable.
     /// </summary>
@@ -218,27 +208,30 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an SVG file that cannot be drawn as vectors (a gradient) is drawn as pixels at its natural size first and again at about 300 dpi of the width it is placed at.
+    ///     Proves that an SVG file that cannot be drawn as vectors (a pattern) is drawn as pixels once, at about 300 dpi of the width it is placed at, and never at its natural size.
     /// </summary>
     [Fact]
     public void ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act: natural size, then 3 inches wide (900 pixels at 300 dpi)
         Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
         Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 216, Style, FontLibrary.Default, out var placed, out var problem), problem?.Message);
 
-        // Assert
+        // Assert: the natural picture is the size alone (no pixels are drawn at the natural size), and the placed one keeps the
+        // natural size for the layout and has the pixels of the placed width
         Assert.True(natural.IsVector);
         Assert.Null(natural.Drawing);
-        Assert.Contains("gradient", placed.FallbackReason, StringComparison.Ordinal);
+        Assert.Null(natural.Image);
+        Assert.Contains("pattern", placed.FallbackReason, StringComparison.Ordinal);
         Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
-        Assert.Equal(900, placed.PixelWidth);
-        Assert.Equal(450, placed.PixelHeight);
+        Assert.Equal((200, 100), (placed.PixelWidth, placed.PixelHeight));
+        Assert.Equal(900, placed.Image!.Width);
+        Assert.Equal(450, placed.Image.Height);
     }
 
     /// <summary>
@@ -252,7 +245,7 @@ public class ImageLibraryPictureTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
         var style = Style with { MaxPixelWidth = maxPixelWidth };
 
@@ -261,28 +254,29 @@ public class ImageLibraryPictureTests
 
         // Assert
         Assert.True(found, problem?.Message);
-        Assert.Equal(expected, picture.PixelWidth);
+        Assert.Equal(expected, picture.Image!.Width);
+        Assert.Equal((200, 100), (picture.PixelWidth, picture.PixelHeight));
     }
 
     /// <summary>
-    ///     Proves that a vector picture is not drawn again when the wanted resolution is within ten percent of the one it
-    ///     has, and that the dpi of the style is used.
+    ///     Proves that a vector picture that cannot be a drawing is drawn at the resolution that the dpi of the style gives for
+    ///     the width it is placed at, whether or not that is its natural size.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle()
+    public void ImageLibrary_TryGetPicture_Svg_PixelsFollowTheDpiOfTheStyle()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
-        // Act: 150 points at 96 dpi is 200 pixels, which is the natural width; at 192 dpi it is 400
+        // Act: 150 points at 96 dpi is 200 pixels (the natural width); at 192 dpi it is 400
         Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 96 }, FontLibrary.Default, out var close, out _));
         Assert.True(library.TryGetPicture(File("logo.svg"), "doc.md", 150, Style with { Dpi = 192 }, FontLibrary.Default, out var sharp, out _));
 
         // Assert
-        Assert.Equal(200, close.PixelWidth);
-        Assert.Equal(400, sharp.PixelWidth);
+        Assert.Equal(200, close.Image!.Width);
+        Assert.Equal(400, sharp.Image!.Width);
     }
 
     /// <summary>
@@ -422,12 +416,12 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an extension that is not supported is reported as not decodable, and that the file is not needed
-    ///     for that.
+    ///     Proves that an extension that CanvasNet does not draw is reported as not decodable, and that the file is not needed
+    ///     for that; the message lists what is drawn.
     /// </summary>
     [Theory]
     [InlineData("pic.webp")]
-    [InlineData("doc.pdf")]
+    [InlineData("doc.tex")]
     [InlineData("README")]
     public void ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable(string name)
     {
@@ -438,6 +432,7 @@ public class ImageLibraryPictureTests
         Assert.False(found);
         Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
         Assert.Contains("not supported", problem.Message, StringComparison.Ordinal);
+        Assert.Contains(".pdf", problem.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -659,8 +654,8 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that the area limit of a drawn vector picture holds for extreme proportions: a picture that is far
-    ///     taller than wide is drawn narrower than the usual minimum rather than made larger than the limit of 16 million
+    ///     Proves that the limits of a drawn vector picture hold for extreme proportions: a picture that is far taller than
+    ///     wide is drawn narrower than the usual minimum rather than higher than 8192 pixels or larger than 16 million
     ///     pixels, and an ordinary picture is still limited by the style only.
     /// </summary>
     [Fact]
@@ -678,8 +673,9 @@ public class ImageLibraryPictureTests
         var narrowWidth = ImageLibrary.TargetWidth(narrow, 100 * 72, style);
         var ordinaryWidth = ImageLibrary.TargetWidth(sample, 100 * 72, style);
 
-        // Assert: 9 pixels across is the widest the area limit allows for 1 : 200000 (not the old minimum of 16)
-        Assert.Equal(9, narrowWidth);
+        // Assert: 1 pixel across is the widest that 8192 pixels high allows for 1 : 200000 (not the old minimum of 16), and the
+        // area is far below the limit
+        Assert.Equal(1, narrowWidth);
         Assert.True(narrowWidth * (long)narrowWidth * narrow.PixelHeight / narrow.PixelWidth < 16_000_000 * 1.25);
         Assert.Equal(640, ordinaryWidth);
     }

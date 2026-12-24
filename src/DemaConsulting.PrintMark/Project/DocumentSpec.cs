@@ -151,6 +151,10 @@ internal enum BlankPolicy
 ///     Whether the headings of the part appear in the generated table of contents (<c>toc: false</c> leaves them out; the
 ///     outline of the PDF file is not affected).
 /// </param>
+/// <param name="Appendix">
+///     Whether the headings of the part are appendices (<c>appendix: true</c>): numbered A, B, C with sub-levels A.1 when
+///     heading numbering is on.
+/// </param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -167,7 +171,8 @@ internal sealed record PartSpec(
     IReadOnlyList<string>? Groups = null,
     bool? Anchors = null,
     bool? SignatureFields = null,
-    bool InToc = true);
+    bool InToc = true,
+    bool Appendix = false);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

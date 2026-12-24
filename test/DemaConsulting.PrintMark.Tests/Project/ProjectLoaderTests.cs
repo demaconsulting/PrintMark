@@ -192,6 +192,62 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that a missing Pandoc input file that exists beside the defaults file gets a hint that names the file and
+    ///     the two ways to resolve against the defaults file, that no hint is given when the file is nowhere, and that the
+    ///     base makes the same project load.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint()
+    {
+        // Arrange: bare names beside the defaults file, run from the working folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, nowhere.md]\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n\nText\n");
+
+        // Act
+        var plain = Load(scratch, "docs/x/definition.yaml");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt]\n");
+        var withKey = Load(scratch, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true });
+
+        // Assert: Pandoc semantics are kept, so the file is missing, with the hint for the file that is beside the defaults file
+        var hinted = Assert.Single(plain.Diagnostics, d => d.Message.Contains("'title.txt' was not found", StringComparison.Ordinal));
+        Assert.Contains("found beside the defaults file as 'docs/x/title.txt'", hinted.Message, StringComparison.Ordinal);
+        Assert.Contains("x-printmark: {base: defaults-file}", hinted.Message, StringComparison.Ordinal);
+        Assert.Contains("--pandoc-base defaults-file", hinted.Message, StringComparison.Ordinal);
+        var plain2 = Assert.Single(plain.Diagnostics, d => d.Message.Contains("'nowhere.md'", StringComparison.Ordinal));
+        Assert.DoesNotContain("beside", plain2.Message, StringComparison.Ordinal);
+
+        // Assert: the base found it
+        Assert.False(withKey.HasErrors, string.Join("; ", withKey.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["docs/x/title.txt"], withKey.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that the key <c>base: defaults-file</c> makes a defaults file load from a parent working folder, and that
+    ///     the host can switch it back to the working folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {base: defaults-file}\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n");
+        Write(scratch, "docs/x/intro.md", "# Intro\n");
+
+        // Act
+        var byKey = Load(scratch, "docs/x/definition.yaml");
+        var forcedBack = Load(scratch, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = false });
+
+        // Assert
+        Assert.False(byKey.HasErrors);
+        Assert.Equal(["docs/x/title.txt", "docs/x/intro.md"], byKey.InputFiles);
+        Assert.Equal("Beside", Scalar(byKey, "title"));
+        Assert.True(forcedBack.HasErrors);
+        Assert.Contains(forcedBack.Diagnostics, d => d.Message.Contains("'title.txt' was not found", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves the output name: static fields, sanitized values, relative to the project folder.
     /// </summary>
     [Fact]
@@ -1428,5 +1484,143 @@ public class ProjectLoaderTests
         Assert.Contains(meta.Flatten().Keys, key => key.StartsWith("keywords.", StringComparison.Ordinal));
         Assert.False(string.IsNullOrWhiteSpace(meta.Flatten()["title"]));
         Assert.Equal("PrintMark", meta.Flatten()["keywords.0"]);
+    }
+
+    /// <summary>
+    ///     Proves that the root project file is read through the host scope while every file it names is read through the
+    ///     content scope: a project outside the content roots loads the files inside them, and what it names outside the
+    ///     roots (a Markdown file, a theme file of the project) is refused and never read, also for Pandoc defaults.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent()
+    {
+        // Arrange: the project files are in "build", outside the only content root "docs"
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "secret/b.md", "SENTINEL\n");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\ntypography: {widows: 3}\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        Write(scratch, "build/outside.yaml", "printmark: 1\nfiles: [../secret/b.md]\n");
+        Write(scratch, "build/theme.yaml", "printmark: 1\nfiles: [../docs/a.md]\ntheme: [../themes/t.yaml]\n");
+        Write(scratch, "build/defaults.yaml", "input-files:\n  - docs/a.md\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var ok = PrintMarkProject.Load(host, content, "build/printmark.yaml");
+        var outside = PrintMarkProject.Load(host, content, "build/outside.yaml");
+        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml");
+        var pandoc = PrintMarkProject.Load(host, content, "build/defaults.yaml");
+        var sameScope = PrintMarkProject.Load(host, "build/printmark.yaml");
+        var confined = PrintMarkProject.Load(content, "build/printmark.yaml");
+
+        // Assert: the host project loads its content
+        Assert.Empty(ok.Diagnostics);
+        Assert.Equal(["docs/a.md"], ok.InputFiles);
+        Assert.Empty(pandoc.Diagnostics);
+        Assert.Equal(["docs/a.md"], pandoc.InputFiles);
+
+        // Assert: what the project names outside the content roots is refused, and the sentinel was not read
+        Assert.True(outside.HasErrors);
+        Assert.Empty(outside.InputFiles);
+        Assert.DoesNotContain(outside.Sources, source => source.Text.Contains("SENTINEL", StringComparison.Ordinal));
+        Assert.Contains(outside.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("secret/b.md", StringComparison.Ordinal));
+        Assert.Contains(theme.Diagnostics, d => d.Code == DiagnosticCodes.ProjectFileProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("t.yaml", StringComparison.Ordinal));
+
+        // Assert: one scope for both is the old overload, and a confined scope still refuses a project outside its roots
+        Assert.Equal(ok.InputFiles, sameScope.InputFiles);
+        Assert.Equal(ok.Diagnostics.Count, sameScope.Diagnostics.Count);
+        Assert.True(confined.HasErrors);
+    }
+
+    /// <summary>
+    ///     Proves that the arguments of the load with a host scope and a content scope are checked: neither scope is null,
+    ///     the path is not blank, and the two scopes share their base folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_HostAndContentScopes_ValidatesArgumentsAndSharedBaseFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "other"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var elsewhere = Scope.Trusted(Path.Join(scratch.Path, "other"));
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml"));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml"));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " "));
+        var mismatch = Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml"));
+        Assert.Equal("contentScope", mismatch.ParamName);
+        Assert.Contains("same base folder", mismatch.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a host theme source of the overrides has its fonts and layer images read from the folder of the
+    ///     theme file while the content scope is confined, that an asset path that leaves that folder is a load error,
+    ///     and that the theme file and a host root project file are embedded when the project attaches its files.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached()
+    {
+        // Arrange: a theme with a font and a layer image beside it, outside the content root; and a theme that leaves its folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nattachments: {project-files: true}\n");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {Brand: {regular: brand.ttf}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 1, top: 1, width: 5, height: 5}}\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "brand.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "logo.png"), TestImages.Png(8, 8));
+        Write(scratch, "themes/up.yaml", "printmark-theme: 1\nfonts: {Brand: {regular: ../docs/a.md}}\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
+        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] });
+
+        // Assert: the font and the image were read at load; both files are embedded, named relative to the project
+        Assert.Empty(project.Diagnostics);
+        Assert.True(project.CustomFonts.Contains("Brand"));
+        Assert.True(project.Images.TryGet("themes/logo.png", out _, out var problem), problem);
+        Assert.Equal(["printmark.yaml", "t.yaml"], project.Attachments.Select(a => a.Name).Order(StringComparer.Ordinal));
+
+        // Assert: a path that leaves the folder of the theme is a font error of the load
+        Assert.Contains(leaving.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside the folder of the theme", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a project lists the files that configure it besides the Markdown files: the root project file, the
+    ///     theme files of the project and their <c>extends</c> chain, and a host theme source of the overrides and its chain,
+    ///     each once; and that a project without any of them lists none.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains()
+    {
+        // Arrange: a project whose theme extends a theme, and a host theme that extends a theme that extends the same one
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\ntheme: [../themes/own.yaml]\n");
+        Write(scratch, "themes/own.yaml", "printmark-theme: 1\nextends: shared.yaml\n");
+        Write(scratch, "themes/shared.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/host.yaml", "printmark-theme: 1\nextends: host-base.yaml\n");
+        Write(scratch, "themes/host-base.yaml", "printmark-theme: 1\nextends: shared.yaml\n");
+        Write(scratch, "plain/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, scope, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/host.yaml")] });
+        var plain = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml");
+        var unreadable = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/missing.yaml"), new ThemeSource("themes/text.yaml", "printmark-theme: 1\n")] });
+
+        // Assert: every file once, in the order they were read (the file that both chains extend is listed where it was first read)
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(
+            ["build/printmark.yaml", "themes/own.yaml", "themes/shared.yaml", "themes/host.yaml", "themes/host-base.yaml"],
+            project.ConfigurationFiles.Select(file => file.Replace('\\', '/')));
+        Assert.Equal(["plain/printmark.yaml"], plain.ConfigurationFiles);
+
+        // Assert: a host theme that cannot be read is listed too, and a theme that was given as text is not
+        Assert.True(unreadable.HasErrors);
+        Assert.Equal(["plain/printmark.yaml", "themes/missing.yaml"], unreadable.ConfigurationFiles);
     }
 }

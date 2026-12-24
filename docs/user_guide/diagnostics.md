@@ -15,27 +15,36 @@ prints the table of every code with its cause and its fix, and the library serve
 
 The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagnostic that belongs to no file has no
 `file:line:` part. Warnings go to standard error and notes to standard output. Codes are never reused or renumbered once
-released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
+released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text. A
+problem that is found at several places of the document is reported once for each place, with its own file and line
+(three figures that cannot be drawn for the same reason are three diagnostics, so a strict build is judged by all of
+them and you can correct each one); a problem of the running header, footer, or layers of a page template, which belongs
+to no place and would be found again on every page, is reported once.
 
-In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`) is an
-error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
-`PM0025`), the image of a page layer that cannot be used (`PM0019`), and a character that no font has (`PM0035`) are
-errors, the warnings that are found while a
-project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
-a list index that cannot be applied, and the like), a finding of the PDF/A checker (`PM0034`) is an error, and a field
-without a value (`PM0015`) in the output file name of a project is an error. A field without a value in a page header or
-footer is a warning instead of a note. The other warnings that are found later, while the pages are laid out, stay
-warnings. See *Command-Line Reference*.
+In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
+is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
+alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
+of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a picture that lost
+its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a character
+that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
+that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is shown as its TeX source (`PM0045`) are
+errors, the
+warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
+file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
+(`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
+without a value in a page header or footer is a warning instead of a note. The other warnings that are found later,
+while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font that was
+used). See *Command-Line Reference*.
 
 ## The Codes
 
 | Code | Severity | Meaning |
 | -------- | ------------------ | ------------------------------------------------------------------------------- |
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
-| `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
+| `PM0002` | Warning (Error, strict) | A remote image, or one in a cell or heading, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
 | `PM0004` | Warning | An inline HTML tag was found; known tags were dropped, other tags were written as text |
-| `PM0005` | Warning | A footnote was found; its label is in square brackets |
+| `PM0005` | Warning | A footnote cannot be placed (a note in a note, or an unused definition), see *Footnotes* |
 | `PM0006` | Warning (Error, strict) | A link target cannot be followed; the text was written without a link |
 | `PM0007` | Warning | A construct that PrintMark does not know was skipped or reduced to its text |
 | `PM0008` | (retired) | No longer reported; `PM0035` reports a character that no font has |
@@ -44,7 +53,7 @@ warnings. See *Command-Line Reference*.
 | `PM0011` | Warning | The accessibility check of the finished file found a problem |
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
-| `PM0014` | Warning or Info | A key of a Pandoc defaults file has no equivalent and is ignored |
+| `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing |
 | `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
@@ -55,9 +64,9 @@ warnings. See *Command-Line Reference*.
 | `PM0022` | Warning (Error, strict) | A layer's text does not fit its box, or a signer block is taller than a page |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
-| `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
-| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; its source is shown as code |
-| `PM0027` | Warning | The columns of a table were squeezed; long words are broken |
+| `PM0025` | Warning (Error, strict) | A figure image is damaged, unsupported, over 8000000 units, or lacks a page |
+| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; a note, for example low resolution |
+| `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
@@ -69,6 +78,16 @@ warnings. See *Command-Line Reference*.
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
 | `PM0038` | Warning (Error, strict) | A diagram or SVG picture is drawn as pixels, not vectors; the message says why |
+| `PM0039` | Warning (Error, strict) | A cross-reference such as `@fig:boot` names no label; it prints `??` |
+| `PM0040` | Warning (Error, strict) | Two targets have the same label; references go to the first |
+| `PM0041` | Warning (Error, strict) | A cross-reference names a target without a number; its title is printed |
+| `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
+| `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
+| `PM0044` | Warning (Error, strict) | A picture option does nothing: unknown, or not used by the kind of picture |
+| `PM0045` | Warning (Error, strict) | An equation is shown as TeX because it cannot be drawn |
+| `PM0046` | Info | An installed font drew characters (`--system-fonts`); the output depends on this machine |
+| `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
+| `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 
 ## What to Do
 
@@ -76,20 +95,33 @@ warnings. See *Command-Line Reference*.
 
 - `PM0001` is a note. A row span cannot be drawn, so the cell stays in one row; restructure the table if it matters. A
   list or a code block in a table cell is written as plain text.
-- `PM0002` is reported for an image that is in running text and for an image with a web address. Put the image on a line
-  of its own to get a figure, and use a local file, because PrintMark never fetches anything.
+- `PM0002` is reported for an image that is not drawn: an image in a table cell, a heading, a caption, a line block, or
+  a link, and an image with an empty or a web address. Its alternative text is written instead. Move the image into the
+  text of a paragraph (or onto a line of its own to get a figure), and use a local file, because PrintMark never fetches
+  anything. It is an error in a strict build, so a lost picture fails the build.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
   written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
   style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
   the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
   comment is dropped without a report.
-- `PM0005` means that footnotes are not rendered. Move the note into the text, or a table.
+- `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
+  definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
+  paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
+  are not reported, see *Footnotes*.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
   document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
   Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
+- `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
+  with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
+  The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with
+  the dashes, or write a pipe table, see *Simple, Headerless, and Multiline Tables* in *Writing Markdown*.
+- `PM0051` is information: a heading or a bracketed span carries an attribute that PrintMark does not use, such as a
+  class other than `unnumbered` and `unlisted` on a heading, a `key=value` pair, or `style="..."` on a span. It is
+  reported once for each name, the text is printed, and a strict build does not fail. Remove the attribute, or move the
+  look into a theme class, see *Pandoc Syntax* in *Writing Markdown*.
 - `PM0010` is reported when a link cannot be written into the PDF file because its destination is not in the document or
   its address is not valid. The text stays.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,
@@ -107,8 +139,18 @@ warnings. See *Command-Line Reference*.
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it, see *Themes*. It is a warning, and an error in a strict build, like
+  the character, or give a theme a font that has it, see *Themes*. For a character of a script that installed fonts
+  commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts of India) the
+  message names the script and suggests `--system-fonts` (`CompileOptions.UseSystemFonts` in the library), and warns
+  that the output then depends on the fonts installed on the machine that builds the document; a character of no such
+  script (a private-use character, a symbol) gets no suggestion. It is a warning, and an error in a strict build, like
   `PM0019`, `PM0024`, and `PM0025`.
+- `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
+  that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
+  (the first eight, then a count), once for each installed font that was used, and says that the document now depends on
+  the fonts installed on this machine. A strict build accepts it. A character that no installed font that may be
+  embedded has is `PM0035` as before, without the suggestion. See *Option That Uses Installed Fonts* in *Command-Line
+  Reference*.
 - `PM0008` is retired. Before version 0.1.1 it reported a character that became a question mark, and `PM0035` reported a
   status symbol that was replaced by a look-alike; those symbols are drawn as written now.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported
@@ -178,20 +220,72 @@ warnings. See *Command-Line Reference*.
 ### Figures and Layers
 
 - `PM0024` means that the picture of a figure was not found next to the Markdown file, in the `resource-path`, or as
-  written. A line such as `[Image: alt text]` takes its place. It is a warning, so a draft still builds, and an error in
-  a strict build, so a document with a missing figure is not published.
-- `PM0025` means that the picture is damaged, is too large, or is a kind that cannot be read. The supported kinds are
-  PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite. Like `PM0024` it is an error in a strict build.
-- `PM0026` means that a diagram cannot be drawn: its source has an error, or the data file of a Vega-Lite chart is
-  missing or refused by the file access mode (the message names the confinement). The source is shown as a code block.
-  It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing.
+  written, or that the file scope refused it (the message gives the reason, for example that the file is outside the
+  allowed roots or too large; the search stops at the first refusal). It is also the code of a file that an SVG or a
+  picture links to and the scope refuses: the picture is drawn without it. A line such as `[Image: alt text]` takes the
+  place of a picture that is lost. It is a warning, so a draft still builds, and an error in a strict build, so a
+  document with a missing figure is not published.
+- `PM0025` means that the picture is damaged, declares a size of more than 8000000 units on a side, is a kind that
+  CanvasNet does not draw, or is a page, slide, or view that the file does not have (`spec.pdf#page=9` when the file has
+  two pages) or a fragment or option value that cannot be used (a theme that does not exist, `size` together with
+  `scale`). The message for an unsupported kind lists the file extensions that are drawn: PNG, JPEG, GIF, BMP, TIFF,
+  JPEG 2000, SVG, PDF, PowerPoint, Visio (`.vsdx` and `.vsdm`), OpenSCAD, Mermaid, PlantUML, Vega-Lite, and MathML. A
+  picture is never refused because it is wide: the size it has on the page decides, and a drawing of tens of thousands
+  of units is placed like any other, so the one refusal for size is for a declared size beyond 8000000 units, and
+  correcting the `width`, `height`, or `viewBox` of the drawing is what helps (a smaller width on the image does not).
+  Like `PM0024` it is an error in a strict build.
+- `PM0026` means that a diagram cannot be drawn: its source has an error, or a data file or include of it (the data file
+  of a Vega-Lite chart, a file that a PlantUML diagram includes) is missing or refused by the file scope, and the
+  message gives the reason. The source is shown as a code block. It is an error in a strict build. As a note it carries
+  a message of the renderer that did not stop the drawing, or says that a picture drawn as pixels has a lower resolution
+  than `dpi` asks for because a limit applies (`max-pixel-width`, 8192 pixels on a side, or 16 million pixels in all); a
+  note never fails a strict build.
+- `PM0044` means that an option of a picture did nothing, and the picture is drawn without it. Either an attribute
+  after an image or a fence is neither PrintMark's (`width`, `height`, `alt`, `caption`, `#label`, `.class`) nor an
+  option of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`,
+  `slide`, `view`, `azimuth`, `elevation`, `projection`), or the kind of picture does not use an option or a parameter
+  of the fragment (`theme=dark` on a PDF page, `part.scad#bogus=1`, a chart parameter that the chart does not declare),
+  or an option is given twice with different values. The message names the option and the picture. It is an error in a
+  strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
+  Markdown*.
+- `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. The
+  equation cannot be drawn: it has a syntax error, it uses a TeX command or environment that is not supported (the
+  message names it and its column), it uses a character that no bundled font has, or it is too large or too complex. It
+  is reported in every place that lays text out (a paragraph, a heading, a table cell, a caption, a term of a definition
+  list, or the text of a link), and a numbered display equation that is shown as source still gets its number. Rewrite
+  or simplify the equation. Math in a place that holds only plain text, such as the bookmarks or the title of the file,
+  is the TeX as typed and is not reported. `PM0045` is an error in a strict build, so a document with a lost equation is
+  not published. A document with `canvasnet-math: false` reports nothing, because there the dollar signs are plain text.
+  See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  gradient, a pattern, a mask, a clip path, a filter, an embedded image, a style sheet, or a line join of SVG 2
-  (`miter-clip` or `arcs`), it has text in a character that no bundled font has, it has more than 200,000 drawing
-  operations, or the private temporary folder that a diagram is exported through could not be made. The picture is
-  complete and has the same size and place. If you want vector graphics, change the picture (remove the feature that
-  the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
+  pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
+  embedded in the SVG, also when it is a link that cannot be read), a gradient on an outline or on text, a repeating
+  gradient, a style sheet with a combinator, a pseudo-class, an attribute selector, or an at-rule, a `use` of another
+  file, a clip path with several shapes, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text in a character
+  that no bundled font has, it has more than 200,000 drawing operations, or a diagram could not be drawn as vector
+  graphics. The picture is complete and has the same size and place. If you want vector graphics, change the picture
+  (remove the feature that the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
+- `PM0042` is a warning that stays a warning in a strict build. It means that an appendix marker did nothing: the class
+  `{.appendix}` is on a heading below level 1 (it starts appendices only on a level-1 heading), or the headings are not
+  numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
+  numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
+- `PM0043` means that a link `#anchor` names no heading of its own file and that the headings of two or more other files
+  have the anchor, so PrintMark cannot tell which one is meant; the message names the files. The link text is written
+  without a link (with `PM0028` too). It is an error in a strict build. Write the link with the file
+  (`b.md#anchor`) to choose, or rename a heading. A link that exactly one other file can answer needs no report, see
+  *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+- `PM0014` is also reported, as information, for an attribute of a diagram fence that only a Pandoc filter reads
+  (`imageClass` and `format` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
+- `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:
+  `@fig:boot` with no `{#fig:boot}`. The reference prints "Figure ??". Check the spelling, or add the label. It is an
+  error in a strict build, so a document with a broken reference is not published. An `@eq:` reference also has no
+  target when `canvasnet-math: false` turns math off, because no equation is numbered then. `PM0040` means that two
+  targets have
+  the same label (the message names the first); the references go to the first, so rename the second. `PM0041` means
+  that the target of a reference has no number (its headings are not numbered, or its caption is not numbered or is
+  missing); the reference prints the title of the target. Both are errors in a strict build too. See *Cross-References*
+  in *Writing Markdown*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
   strict build.
@@ -203,10 +297,12 @@ warnings. See *Command-Line Reference*.
 ### Layout and Navigation
 
 - `PM0009` is a note that the sources have no content.
-- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word.
+- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word,
+  even where long words of a table break at their natural points (after `_ . / \ - :` and at camelCase boundaries).
   Shorten the words, use fewer columns, or a smaller table font.
-- `PM0029` means that the page numbers of a table of contents changed on each pass. The last numbers are printed and
-  some may be off by a page; shorten the contents or add `start: next` to the part after it.
+- `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
+  pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
+  part after it.
 - `PM0030` is a note that a contents part or a list has no entries, such as a list of tables in a document with no
   captioned table. Add captions, or remove the part.
 - `PM0031` means that a code block with `wrap=false` cannot be shrunk to fit even at 6 points, so its lines wrap.

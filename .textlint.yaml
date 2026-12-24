@@ -48,7 +48,14 @@ words:
   - autolinks
   - Beziers
   - biblatex
+  - bytearray
+  - chgrp
   - citeproc
+  - clearpage
+  - commonmark
+  - containerfile
+  - coproc
+  - crossref
   - cyclonedx
   - dejavu
   - DEMA
@@ -57,31 +64,47 @@ words:
   - docnumber
   - docrev
   - enduml
+  - esac
   - FEFF
   - FILESCOPE
+  - frozenset
   - gantt
   - GPOS
+  - headerless
   - IDAT
   - IEND
   - IHDR
+  - imageclass
   - inlines
+  - journalctl
+  - jsonlines
   - LASTEXITCODE
   - layouter
   - lintmark
   - loca
   - Markdig
   - maxp
+  - mcmxciv
   - mindmap
+  - MMMCMXCIX
   - natbib
   - ncipollo
   - nestings
   - netstandard
+  - newpage
+  - nginxconf
+  - nohup
   - notdef
   - numberlines
+  - nvarchar
+  - ONBUILD
+  - pagebreak
   - pdfa
   - pdfaid
   - pdfuaid
+  - pgsql
   - PLTE
+  - PMTABLE
   - printmark
   - readback
   - rmse
@@ -98,19 +121,24 @@ words:
   - sonarscanner
   - startfrom
   - startuml
+  - STOPSIGNAL
   - subsettable
   - subsetting
   - subtag
   - Syside
   - thirdparty
+  - tinyint
   - titlepage
   - TOCI
+  - udiff
+  - unalias
   - unencodable
   - unidirectionality
   - unkerned
   - unshowable
   - venv
   - verapdf
+  - Visio
   - xmpmeta
   - xpacket
   - yamlfix
@@ -165,3 +193,22 @@ overrides:
       - csplit
       - pscustomobject
       - securestring
+  # The generator of the small PowerPoint, Visio, and PDF test files writes the XML names of Office Open XML and the
+  # structure keywords of PDF as the formats spell them
+  - filename: "{test/DemaConsulting.PrintMark.Tests/TestFormats.cs,samples/tools/make-formats.py,.textlint.yaml}"
+    words:
+      - Foregnd
+      - hlink
+      - nendobj
+      - nstartxref
+      - openxmlformats
+      - prst
+      - rels
+      - xfrm
+  # The names of TeX commands in the math samples and tests are written as TeX spells them
+  - filename: "{samples/technical-build-notes/build-notes.md,test/**/*Math*Tests.cs,.textlint.yaml}"
+    words:
+      - infty
+      - mathbb
+      - mathrm
+      - pmatrix

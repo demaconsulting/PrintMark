@@ -16,11 +16,19 @@ namespace DemaConsulting.PrintMark.Project;
 ///     </para>
 ///     <para>
 ///         As in Pandoc, relative paths are relative to the working folder (the base folder of the scope), not to the
-///         defaults file; <c>${.}</c> is the folder of the defaults file. The importer reads no input file.
+///         defaults file; <c>${.}</c> is the folder of the defaults file. The importer reads no input file. The host, or the
+///         <c>base</c> key of the <c>x-printmark</c> key, can choose the folder of the defaults file instead (see
+///         <see cref="ProjectOverrides.DefaultsFileBase"/>). The remaining keys of <c>x-printmark</c> are a frame, a native
+///         project that the Pandoc content is merged into (see <c>PandocImport.Frame.cs</c>).
 ///     </para>
 /// </remarks>
-internal static class PandocImport
+internal static partial class PandocImport
 {
+    /// <summary>
+    ///     The key of the defaults file that carries the settings of PrintMark.
+    /// </summary>
+    private const string FrameKey = "x-printmark";
+
     /// <summary>
     ///     The keys of the Pandoc defaults schema that steer Pandoc only (readers, writers, filters, citations, includes,
     ///     the PDF engine, and the logging of Pandoc itself); each is reported as an Info and ignored. The list follows the
@@ -61,8 +69,22 @@ internal static class PandocImport
     /// <param name="root">The root map of the defaults file.</param>
     /// <param name="path">The path of the defaults file.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
+    /// <param name="defaultsFileBase">
+    ///     <see langword="true"/> to resolve relative paths against the folder of the defaults file, <see langword="false"/>
+    ///     for the working folder, or <see langword="null"/> to follow the <c>base</c> key of <c>x-printmark</c>.
+    /// </param>
+    /// <param name="loadProject">
+    ///     Reads the native project file that <c>x-printmark.project</c> names (given as a path of the scope); it reports its
+    ///     own problems and returns <see langword="null"/> when the file is unusable. <see langword="null"/> when the caller
+    ///     cannot read files, which makes a <c>project</c> key an error.
+    /// </param>
     /// <returns>The project, or <see langword="null"/> when a problem makes it unusable.</returns>
-    public static ProjectFile? Parse(YamlMap root, string path, List<Diagnostic> diagnostics)
+    public static ProjectFile? Parse(
+        YamlMap root,
+        string path,
+        List<Diagnostic> diagnostics,
+        bool? defaultsFileBase = null,
+        Func<string, ProjectFile?>? loadProject = null)
     {
         var binder = new YamlBinder(diagnostics);
         var fileFolder = ProjectPaths.FolderOf(path);
@@ -71,7 +93,12 @@ internal static class PandocImport
         ReportOtherKeys(root, binder);
 
         // Pandoc resolves relative paths against the working folder, which is the base folder of the scope (empty here); the
-        // singular spellings (input-file, metadata-file) are one entry of the same list
+        // host or the 'base' key of the frame may choose the folder of the defaults file instead
+        var frameMap = root.Find(FrameKey) is { } frameEntry ? binder.AsMap(frameEntry.Value, $"'{FrameKey}'") : null;
+        var useDefaultsFolder = defaultsFileBase ?? ReadBase(frameMap, binder);
+        var baseFolder = useDefaultsFolder ? fileFolder : string.Empty;
+
+        // The singular spellings (input-file, metadata-file) are one entry of the same list
         List<string> ResolveKeys(params string[] keys)
         {
             var resolved = new List<string>();
@@ -79,7 +106,7 @@ internal static class PandocImport
             {
                 if (root.Find(key) is { } entry)
                 {
-                    resolved.AddRange(ProjectPaths.ResolveList(entry.Value, $"'{key}'", binder, string.Empty, fileFolder));
+                    resolved.AddRange(ProjectPaths.ResolveList(entry.Value, $"'{key}'", binder, baseFolder, fileFolder));
                 }
             }
 
@@ -94,8 +121,6 @@ internal static class PandocImport
         var metadata = DocumentMetadata.Layer([variables, ReadMap(root, "metadata", diagnostics)]);
         var numberHeadings = root.Find("number-sections") is { } numbers && binder.AsBool(numbers.Value, "'number-sections'") == true;
 
-        var parts = new List<PartSpec>();
-
         // A table of contents is a part of its own that comes before the body; both spellings are validated, then one part is added
         var wantsToc = false;
         foreach (var key in new[] { "table-of-contents", "toc" })
@@ -106,10 +131,22 @@ internal static class PandocImport
             }
         }
 
+        int? tocDepth = wantsToc && root.Find("toc-depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc-depth'", 1, 6) : null;
+        var hintFolder = !useDefaultsFolder && fileFolder.Length > 0 ? fileFolder : null;
+
+        if (frameMap is not null && IsFrame(frameMap))
+        {
+            var pandoc = new PandocInputs(inputs, metadataFiles, resourcePath, metadata, numberHeadings, wantsToc, tocDepth);
+            var frame = ReadFrame(frameMap, path, fileFolder, baseFolder, diagnostics, binder, loadProject);
+            return frame is null || diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore
+                ? null
+                : Merge(frame, pandoc, hintFolder, binder, frameMap);
+        }
+
+        var parts = new List<PartSpec>();
         if (wantsToc)
         {
-            int? depth = root.Find("toc-depth") is { } depthEntry ? binder.AsInt(depthEntry.Value, "'toc-depth'", 1, 6) : null;
-            parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [], Depth: depth));
+            parts.Add(new PartSpec("toc", PartKind.Toc, null, null, PartStart.Any, ProjectFile.DefaultRun, false, [], Depth: tocDepth));
         }
 
         if (inputs.Count == 0)
@@ -132,7 +169,12 @@ internal static class PandocImport
         };
 
         return new ProjectFile(
-            path, fileFolder, null, null, metadataFiles, metadata, [], null, resourcePath, numberHeadings, runs, null, false, parts);
+            path, fileFolder, null, null, metadataFiles, metadata, [], null, resourcePath, numberHeadings, runs, null, false, parts)
+        {
+            LinkRootFolder = baseFolder,
+            PandocInputFiles = inputs,
+            PandocHintFolder = hintFolder
+        };
     }
 
     /// <summary>

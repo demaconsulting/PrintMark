@@ -111,6 +111,11 @@ internal sealed partial class BlockLayouter
         {
             AppendListingCaption(captionText, code, frame, parent);
         }
+        else
+        {
+            // A labeled listing without a caption has no number; a reference to it says so
+            RegisterCaptionLabel(options?.Label, LabelKind.Listing, 0, null, null, code);
+        }
 
         var lineHeight = style.Text.LineHeight * size;
         var baseline = face.BaselineOffset(size, lineHeight);
@@ -199,7 +204,16 @@ internal sealed partial class BlockLayouter
         var captionNode = new StructureNode(StructureKind.Caption, parent);
         var block = captionStyle.Block with { Alignment = captionStyle.AlignGiven ? captionStyle.Block.Alignment : TextAlignment.Left };
         var items = BuildCaption([new TextRun(caption)], style.Number, style.Label, captionStyle, captionNode, code, ref _listingNumber, out _);
-        AppendText(captionNode, items, block, frame, Math.Max(style.SpaceBefore, block.SpaceBefore), Math.Min(block.SpaceAfter, 4), true);
+
+        // A listing with a label is a place that references can link to; listings are not in a list, so the place is an anchor
+        string? anchor = null;
+        if (LabelName(code.Options?.Label, LabelKind.Listing) is not null)
+        {
+            anchor = "pm:listing-" + (++_listingDestinations).ToString(CultureInfo.InvariantCulture);
+            RegisterCaptionLabel(code.Options!.Label, LabelKind.Listing, style.Number ? _listingNumber : 0, anchor, [new TextRun(caption)], code);
+        }
+
+        AppendText(captionNode, items, block, frame, Math.Max(style.SpaceBefore, block.SpaceBefore), Math.Min(block.SpaceAfter, 4), true, anchor: anchor);
     }
 
     /// <summary>

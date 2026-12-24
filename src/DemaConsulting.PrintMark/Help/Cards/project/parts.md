@@ -20,6 +20,7 @@ examples:
       metadata:
         title: Pump Manual
         author: A. Writer
+      heading-numbers: {enabled: true, depth: 2}
       parts:
         - {id: cover, kind: cover}
         - {id: contents, kind: toc, title: Contents, depth: 2, start: next}
@@ -28,6 +29,7 @@ examples:
           files: [setup.markdown, repair.markdown]
           each-file: true
           start: next
+        - {id: annex, files: [torques.markdown], start: next, appendix: true}
   - name: setup
     kind: source
     language: markdown
@@ -52,6 +54,17 @@ examples:
       # Repair
 
       Replace worn seals every year.
+  - name: torques
+    kind: source
+    language: markdown
+    save-as: torques.markdown
+    description: The appendix file; its level-1 headings are lettered by the part.
+    content: |
+      # Torque values
+
+      ## Base bolts
+
+      Tighten to 20 Nm.
 ---
 A document is a list of parts. Each part has a `kind`, an `id` (a part without one is named `part-N`, and ids are
 unique), and keys that depend on its kind; a key that is valid only for another kind is a `PM0012` error, and an
@@ -63,7 +76,7 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
 
 | Kind | Keys besides `id` and `kind` |
 | --- | --- |
-| `content` (default) | The page keys, and `files`, `each-file`, `numbered`, `toc` |
+| `content` (default) | The page keys, and `files`, `each-file`, `numbered`, `toc`, `appendix` |
 | `cover`, `back-cover` | `template` and `run` only |
 | `toc` | The page keys, `title`, and `depth` |
 | `list-of-figures`, `list-of-tables` | The page keys and `title` |
@@ -77,6 +90,10 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
 - `start`: `any` (default), `next` (a new page), `recto` (a right-hand page), or `verso` (a left-hand page).
 - `run`: the page run to join (default `main`); `restart: true` (default `false`) starts the numbering again.
 - `numbered`: `false` leaves the headings of a content part unnumbered (default `true`).
+- `appendix`: `true` makes the headings of a content part appendices, lettered A, B, C with sub-levels A.1 (default
+  `false`); the letters go on from part to part, and the prefix "Appendix" is a theme setting, see
+  [[theme/headings]]. It needs heading numbers: with `numbered: false` or heading numbers off it is reported as
+  `PM0042`.
 - `toc`: `false` leaves the part out of the contents but keeps its bookmarks (default `true`); cover, back-cover,
   contents, and list parts cannot have it.
 - `depth` (contents parts only): 1 to 6; the order is the part, then the project `toc`, then the theme, default 3.
@@ -89,4 +106,4 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
 The contents and the lists hold only what the document has: headings up to the depth, and captioned figures and
 tables. An empty one is reported as `PM0030` information. Signatory blocks and revision histories are generated from
 metadata; the example [[#project]] needs no theme, and the chapter files are [[#setup]] and
-[[#repair]].
+[[#repair]]; the last part is an appendix, [[#torques]].

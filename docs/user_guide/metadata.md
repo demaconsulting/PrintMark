@@ -94,9 +94,14 @@ Most keys are yours to choose. These are read by PrintMark itself:
 | `date` | The document date that PDF/A and attachments record, in an ISO format such as `2026-11-30` |
 | `author`, `reviewer`, `approver` | The default signature groups, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The list of the revision history |
+| `canvasnet-math` | `false` (also `no` or `off`) leaves the dollar signs as text, see *Math* in *Writing Markdown* |
 
-Without a `title`, the title is the text of the first level-1 heading, then the name of the first input file without its
+Without a `title`, the title is the text of the first level-1 heading (math in it stays the TeX as typed, such as
+`The $x^2$ law`, because a title is plain text), then the name of the first input file without its
 folder and extension, then `Untitled`.
+
+`canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
+`--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.
 
 ## Fields
 
@@ -128,6 +133,14 @@ literal brace, which leaves the group open.
 A list or a map expands to all its text values, joined with ", ". A field that is missing and has no default expands to
 nothing and is reported as a note (`PM0015`), or as a warning in strict mode, so a typo does not go unnoticed. A
 template with a brace that does not pair, or a bad field name, is an error (`PM0016`).
+
+A value may run over several lines where it is printed. Write `<br>` (or `<br/>`, `<br />`, in any case) in it, or give
+it a line ending, with a `|` block scalar or `\n` in a double-quoted string, and the text is broken there:
+`role: "Head of Design <br> Program Office"` prints two lines in a signatory row or a header cell. The spaces around
+the break are dropped, and the one line ending that a `|` block scalar keeps at its end is ignored. A folded or plain
+value that spans lines is still folded into one line by YAML. This applies to the text of a value only: a `<br>` in a
+template or in the constant of a theme is printed as written, and the title of the PDF file keeps the text as it is
+written.
 
 ### The Constants of a Theme
 

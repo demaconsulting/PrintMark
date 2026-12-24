@@ -92,6 +92,28 @@ package PrintMarkLibrary_BlockLayouter {
         attribute label : String;
         attribute navText : String;
         attribute depth : Integer;
+        // Whether the heading is an appendix or part of one: its label is a letter ("Appendix A", "A.1")
+        attribute isAppendix : Boolean;
+        // Whether a table of contents lists the heading (false for a heading written with {.unlisted})
+        attribute listed : Boolean;
+    }
+
+    attribute def HeadingNumber {
+        doc /* The number of a heading as the layout wrote it, which the table of contents, the bookmarks, and a registry of cross-reference labels read: the text the heading prints, the plain number without the appendix prefix, and whether it is an appendix. */
+        attribute text : String;
+        attribute plain : String;
+        attribute isAppendix : Boolean;
+    }
+
+    attribute def LabelEntry {
+        doc /* A target that a numbered cross-reference can name, registered where its number is made (a figure, table, listing, heading, or numbered display equation): the kind, the name without its prefix, the number a reference writes (empty when the target printed none), the destination links go to, the title, whether it is an appendix, its depth, and its place in the source. */
+        attribute kind : String;
+        attribute name : String;
+        attribute number : String;
+        attribute destination : String [0..1];
+        attribute title : String;
+        attribute isAppendix : Boolean;
+        attribute depth : Integer;
     }
 
     attribute def FlowRow {
@@ -112,22 +134,41 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), and the table of contents and lists of figures and tables. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings (also unnumbered and unlisted ones), lists (with the markers of every numbering, and task boxes), definition lists, footnotes at the bottom of the page, numbered cross-references, page breaks (the next row starts a page), quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), pictures inside the text of a paragraph (drawn on the line, in the order of the sentence), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), TeX math (inline equations drawn as vector graphics on the baseline of their line, at the size of the text of their place, in a paragraph, a list item, a heading, a table cell, a caption, a definition term, link text, and the entries of the table of contents and the lists, whose row grows up and down to hold them, with the text of the cells of a table row on one baseline; display equations on a row of their own, centered, with a number at the right edge and a cross-reference label when they have a label; a display equation that cannot be a block is set as inline math; an equation that cannot be drawn is written as its TeX source and reported as PM0045; the plain texts of math, such as the mark of a heading and the title of a label, are its TeX source and are not reported), and the table of contents and lists of figures and tables, whose entries draw the math of their titles. The row types are part of this unit, and so are the label registry, the label and reference types, and the reference formatter (CrossReferences.cs), which only one layouter instance uses and which have no requirements apart from the cross-reference behavior of the layouter (they are not units of their own). */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Appendices.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Code.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.CrossReferences.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.InlineImages.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Math.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
+                "src/DemaConsulting.PrintMark/Layout/CrossReferences.cs",
                 "src/DemaConsulting.PrintMark/Layout/FlowRow.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/CrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPictureOptionsTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/block-layouter.md");
@@ -149,6 +190,9 @@ package PrintMarkLibrary_BlockLayouter {
         dependency BlockLayouter to PrintMarkLibrary_TableLayouter::TableLayouter;
         dependency BlockLayouter to PrintMarkLibrary_ImageLibrary::ImageLibrary;
         dependency BlockLayouter to PrintMarkLibrary_SignatoryModel::SignatoryModel;
+
+        // The vector drawing and the measures of an equation come from the math renderer
+        dependency BlockLayouter to PrintMarkLibrary_MathRenderer::MathRenderer;
         dependency BlockLayouter to PrintMarkLibrary_CodeHighlighter::CodeHighlighter;
 
         // The empty text of a signatory group is a field template, and a generated part is asked for by its part kind

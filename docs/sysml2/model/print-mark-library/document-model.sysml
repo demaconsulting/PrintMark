@@ -34,6 +34,21 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    attribute def InlineImage :> Inline {
+        doc /* A local picture inside running text, drawn on the line; its plain text is the alternative text (empty for a decorative picture). */
+        attribute picture : PictureRef;
+        attribute alt : String;
+    }
+
+    attribute def InlineMath :> Inline {
+        doc /* TeX math inside running text, as the Pandoc rules of tex_math_dollars read it: the TeX text between the dollar signs, whether it was written with two dollar signs on each side (display), and the math as typed, which is its plain text (the text of the places that only hold plain text, and of math that cannot be drawn); a display equation may carry a label and has the line where it starts. The inline content can be asked whether it holds math at any depth. */
+        attribute tex : String;
+        attribute display : Boolean;
+        attribute source : String;
+        attribute label : String [0..1];
+        attribute line : Integer;
+    }
+
     attribute def CodeSpan :> Inline {
         doc /* A short piece of code inside running text. */
         attribute text : String;
@@ -48,6 +63,13 @@ package PrintMarkLibrary_DocumentModel {
 
     attribute def SoftBreak :> Inline {
         doc /* A line break that only wraps the source; it renders as a space. */
+    }
+
+    attribute def CrossReference :> Inline {
+        doc /* A numbered cross-reference such as @fig:boot or [@fig:a; @fig:b]: the references in the order written and the text as typed; the layout writes the prefix and the number. Each reference has the kind of the label (figure, table, section, equation, listing), its name, and the flags of the written form (capitalized prefix, suppressed prefix, a prefix of its own, the page). */
+        attribute kinds : String [1..*];
+        attribute names : String [1..*];
+        attribute text : String;
     }
 
     attribute def HardBreak :> Inline {
@@ -71,6 +93,11 @@ package PrintMarkLibrary_DocumentModel {
         // The anchor that links use to name the heading, and the name of its destination in the document
         attribute anchor : String [0..1];
         attribute destination : String [0..1];
+        // The classes of the attribute block after the heading ({.appendix}, without the dot); "appendix" on a level-1 heading starts the lettered appendices
+        attribute classes : String [0..*];
+        // Whether the heading takes a section number and whether the contents list it ({-}, {.unnumbered}, {.unlisted})
+        attribute numbered : Boolean;
+        attribute listed : Boolean;
     }
 
     attribute def Paragraph :> Block {
@@ -78,11 +105,29 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    enum def ListNumbering {
+        doc /* The kind of the numbers of a numbered list: decimal, letters, or roman numerals, in lower or upper case. */
+        enum Decimal;
+        enum LowerAlpha;
+        enum UpperAlpha;
+        enum LowerRoman;
+        enum UpperRoman;
+    }
+
+    enum def ListDelimiter {
+        doc /* What surrounds the number of an item: a period, a closing parenthesis, or parentheses. */
+        enum Period;
+        enum OneParen;
+        enum TwoParens;
+    }
+
     attribute def ListBlock :> Block {
-        doc /* A bulleted or numbered list. */
+        doc /* A bulleted or numbered list; a numbered list has the numbering and delimiter that its first marker wrote (the Pandoc way). */
         attribute ordered : Boolean;
         attribute startNumber : Integer;
         attribute tight : Boolean;
+        attribute numbering : ListNumbering;
+        attribute delimiter : ListDelimiter;
         attribute items : ListItem [0..*];
     }
 
@@ -130,6 +175,10 @@ package PrintMarkLibrary_DocumentModel {
         doc /* A horizontal rule separating parts of the document. */
     }
 
+    attribute def PageBreak :> Block {
+        doc /* A page break written in the text (\newpage, <pagebreak/>): the next block starts on a new page. */
+    }
+
     enum def ColumnAlign {
         doc /* How the text of a table column is aligned, as the table source states it. */
         enum Unstated;
@@ -163,6 +212,13 @@ package PrintMarkLibrary_DocumentModel {
         attribute caption : Inline [0..*];
     }
 
+    attribute def MathBlock :> Block {
+        doc /* A display equation on a row of its own, centered, with an equation number when it has a label ({#eq:name}): the TeX text between the double dollar signs and the math as typed, which stands where the math cannot be drawn. */
+        attribute tex : String;
+        attribute source : String;
+        attribute label : String [0..1];
+    }
+
     attribute def PictureRef {
         doc /* Where the picture of a figure comes from (a file path or a diagram written inline) and how large it was asked to be. */
         attribute path : String [0..1];
@@ -182,7 +238,7 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     part def DocumentModel {
-        doc /* The format-independent description of a document: blocks (including tables, figures, code options, and admonitions) and inlines with their source locations and the destinations of headings. */
+        doc /* The format-independent description of a document: blocks (including tables, figures, display equations, code options, and admonitions) and inlines (including inline math) with their source locations and the destinations of headings. */
 
         attribute sourceNames : String [0..*];
         attribute blocks : Block [0..*];

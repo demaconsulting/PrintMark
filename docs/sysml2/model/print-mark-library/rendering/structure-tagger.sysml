@@ -2,7 +2,7 @@ package PrintMarkLibrary_StructureTagger {
     private import SoftwareItemMetadata::*;
 
     part def StructureTagger {
-        doc /* Builds the logical structure of the tagged PDF file: maps the structure elements of layout to standard structure types (headings by outline depth; tables with head, body, rows, and cells; figures; tables of contents; note boxes), marks header cells and spanning cells and figures with their details, keeps the elements open exactly as long as the drawn content needs them, and attaches the clickable areas of links (to addresses and to places inside the document) to their elements. */
+        doc /* Builds the logical structure of the tagged PDF file: maps the structure elements of layout to standard structure types (headings by outline depth; tables with head, body, rows, and cells; figures; formulas, inside the element of their text (also inside a link), with the TeX text as alternative and replacement text; tables of contents; note boxes), marks header cells and spanning cells and figures with their details, keeps the elements open exactly as long as the drawn content needs them, and attaches the clickable areas of links (to addresses and to places inside the document) to their elements. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Rendering/StructureTagger.cs");

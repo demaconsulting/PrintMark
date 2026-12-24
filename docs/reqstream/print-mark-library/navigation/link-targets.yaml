@@ -119,6 +119,16 @@ sections:
                 tests:
                   - LinkTargets_ForNames_Settings_AreKept
 
+              - id: PrintMark-LinkTargets-DocumentWide
+                title: >-
+                  The LinkTargets shall carry a setting that lets a link to an anchor that is not in its own file
+                  resolve to the one file that has it, which is on by default and for targets without file knowledge.
+                justification: |
+                  Pandoc treats the identifiers of all input files as one set; a project must be able to turn that off,
+                  and a document with no project must behave as Pandoc does.
+                tests:
+                  - LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff
+
               - id: PrintMark-LinkTargets-Arguments
                 title: >-
                   The LinkTargets shall reject a missing list of input files when it is created.

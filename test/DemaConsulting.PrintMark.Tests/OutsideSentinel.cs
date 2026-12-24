@@ -46,6 +46,13 @@ internal sealed class OutsideSentinel : IDisposable
         _folder.WriteText("sentinel.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 40 40\"><rect width=\"40\" height=\"40\" fill=\"#01fe03\"/></svg>");
         _folder.WriteText("data.json", $"[{{\"a\":\"{Marker}\",\"b\":28}},{{\"a\":\"{Marker}-2\",\"b\":55}}]");
         _folder.WriteText("skin.puml", "skinparam ParticipantBackgroundColor #01fe03\n" + "skinparam ParticipantBorderColor #01fe03\n");
+
+        // The documents and the model: the first page or slide is solid sentinel green, so that a page that was read and
+        // drawn is a pixel of that color in the PDF file
+        _folder.Write("sentinel.pdf", TestFormats.Pdf((Red, Green, Blue)));
+        _folder.Write("sentinel.pptx", TestFormats.Pptx((Red, Green, Blue)));
+        _folder.Write("sentinel.vsdx", TestFormats.Vsdx((Red, Green, Blue)));
+        _folder.WriteText("part.scad", "color([1 / 255, 254 / 255, 3 / 255]) cube([30, 30, 30]);\n");
     }
 
     /// <summary>

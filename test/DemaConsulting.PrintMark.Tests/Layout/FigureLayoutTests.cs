@@ -387,7 +387,7 @@ public class FigureLayoutTests
     // ----- vector pictures -----
 
     /// <summary>
-    ///     Proves that a vector picture that cannot be drawn as vectors (a gradient) is drawn as pixels at about 300 dpi of
+    ///     Proves that a vector picture that cannot be drawn as vectors (a pattern) is drawn as pixels at about 300 dpi of
     ///     the width it is placed at, and that the dpi and the maximum pixel width of the style apply.
     /// </summary>
     [Fact]
@@ -395,7 +395,7 @@ public class FigureLayoutTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("logo.svg", FigureWorkspace.GradientSvg);
+        workspace.WriteText("logo.svg", FigureWorkspace.PatternSvg);
 
         // Act
         var normal = OnlyImage(workspace.Layout("![Logo](logo.svg){width=3in}\n"));
@@ -417,10 +417,10 @@ public class FigureLayoutTests
     [Fact]
     public void LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster()
     {
-        // Arrange: the same 200 by 100 picture, once drawable as vectors and once with a gradient
+        // Arrange: the same 200 by 100 picture, once drawable as vectors and once with a pattern
         using var workspace = new FigureWorkspace();
         workspace.WriteText("vector.svg", FigureWorkspace.Svg);
-        workspace.WriteText("pixels.svg", FigureWorkspace.GradientSvg);
+        workspace.WriteText("pixels.svg", FigureWorkspace.PatternSvg);
 
         // Act
         var vector = workspace.Layout("![Vector](vector.svg){width=3in}\n");
@@ -437,7 +437,32 @@ public class FigureLayoutTests
         Assert.Empty(vector.Diagnostics);
         var note = Assert.Single(pixels.Diagnostics);
         Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.VectorFallback), (note.Severity, note.Code));
-        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+        Assert.Contains("pattern", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an SVG picture with a style sheet, a clip path, use, gradients, and embedded images is placed as a vector
+    ///     drawing at the size its proportions give, with no note and no diagnostic, and that it holds the images as drawing
+    ///     operations, not as the picture.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureVector_SvgFeatures_PlacedAsDrawingWithNoNote()
+    {
+        // Arrange: 400 by 160 units placed 3 inches wide
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("features.svg", PrintMarkCompilerSvgFeatureTests.Features);
+
+        // Act
+        var layout = workspace.Layout("![Features](features.svg){width=3in}\n");
+        var picture = OnlyImage(layout);
+
+        // Assert
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.Image);
+        Assert.Equal(216, picture.Bounds.Width, 0.001);
+        Assert.Equal(86.4, picture.Bounds.Height, 0.001);
+        Assert.Equal(3, picture.Drawing.Ops.OfType<VectorImage>().Count());
+        Assert.Empty(layout.Diagnostics);
     }
 
     /// <summary>
@@ -555,9 +580,10 @@ public class FigureLayoutTests
 
     /// <summary>
     ///     Proves that a figure whose picture names a real, readable file outside the roots of the scope leaves the file
-    ///     unread where the scope does not allow it: an SVG picture is laid out (and drawn without the file, whatever the
-    ///     scope), and a chart whose data file is outside the roots is reported (PM0026) with its source shown as code when the
-    ///     scope confines file access, and is drawn from the file when the scope is trusted (follow).
+    ///     unread where the scope does not allow it: an SVG picture is laid out (and drawn without the file when the scope
+    ///     confines file access, with it when the scope is trusted), and a chart whose data file is outside the roots is reported
+    ///     (PM0026) with its source shown as code when the scope confines file access, and is drawn from the file when the
+    ///     scope is trusted (follow): the resolver of the compile is the whole policy.
     /// </summary>
     /// <param name="scope">The kind of scope of the image library: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
@@ -577,19 +603,21 @@ public class FigureLayoutTests
         var diagram = workspace.Layout($"```vega-lite\n{chart}\n```\n");
         var pdf = workspace.Pdf($"![Linked](link.svg)\n\n```vega-lite\n{chart}\n```\n");
 
-        // Assert: the picture is placed and has none of the file under either scope
+        // Assert: the picture is placed in both
         Assert.Single(FigureWorkspace.Images(picture));
-        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
         if (scope == "trusted")
         {
-            // The trusted scope allows the data file: the chart is a drawing with the text of the file
+            // The trusted scope allows both files: the picture has the file, and the chart is a drawing with the text of the file
+            Assert.True(OutsideSentinel.CountSentinelPixels(pdf.Bytes) > 1000);
             Assert.Single(FigureWorkspace.Images(diagram));
             Assert.DoesNotContain(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
             Assert.Contains(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
             return;
         }
 
-        // The confined scope refuses it: the diagram is reported and shown as code, and nothing of the file reached the file
+        // The confined scope refuses both: the picture has none of the file, the diagram is reported and shown as code, and
+        // nothing of the file reached the file
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
         Assert.Empty(FigureWorkspace.Images(diagram));
         Assert.Contains(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
         Assert.DoesNotContain(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);

@@ -183,6 +183,20 @@ sections:
                 tests:
                   - ProjectFile_Parse_Mistakes_AreErrors
 
+              - id: PrintMark-ProjectFile-InputFilesToken
+                title: >-
+                  The ProjectFile shall accept the text ${input-files} as an entry of the files of a part only when it
+                  reads the frame of a Pandoc defaults file, keep it for the merge with the input files, give a frame
+                  without files and parts one body part with it, and report it anywhere else as an error that says
+                  where it is valid.
+                justification: |
+                  The token stands for input that only a Pandoc defaults file has. In a native project it would name a
+                  file that does not exist, so the error says what the author meant to write instead.
+                tests:
+                  - PandocFrame_InputFilesToken_ReplacedByInputFiles
+                  - PandocFrame_NoPartsInFrame_ImplicitBody
+                  - PandocFrame_TokenInNativeProject_Error
+
               - id: PrintMark-ProjectFile-ContentPartSettings
                 title: >-
                   The ProjectFile shall read the settings of a content part (template, first-page template, start, page
@@ -238,6 +252,16 @@ sections:
                   would produce links that go nowhere.
                 tests:
                   - ProjectFile_Parse_LinkBaseUrl_IsReadAndValidated
+
+              - id: PrintMark-ProjectFile-DocumentWideLinks
+                title: >-
+                  The ProjectFile shall read the key `document-wide-links` as a switch that is on when the key is
+                  absent, and report a value that is not true or false as an error.
+                justification: |
+                  The Pandoc rule that a link may name a heading of another file is the default, and a project must be
+                  able to turn it off; a value that was not understood must not decide which way a link goes.
+                tests:
+                  - ProjectFile_Parse_DocumentWideLinks_IsReadAndDefaultsOn
 
               - id: PrintMark-ProjectFile-PdfALevel
                 title: >-
@@ -331,3 +355,15 @@ sections:
                 tests:
                   - ProjectFile_Parse_PartTocKey_ReadsContentSignatoriesAndRevisions
                   - ProjectFile_Parse_PartTocKey_OnOtherKinds_IsError
+
+              - id: PrintMark-ProjectFile-PartAppendix
+                title: >-
+                  The ProjectFile shall read appendix (true or false) in a content part as whether its headings are
+                  appendices (false when it is not written), report the key on any other kind of part, with the kind and
+                  the line, and report a value that is not true or false as an error (PM0012) with its file and line.
+                justification: |
+                  A key that a kind of part cannot use must not pass silently, and a part must never become an appendix
+                  by a value that was not understood.
+                tests:
+                  - ProjectFile_Parse_AppendixKey_IsReadForContentParts
+                  - ProjectFile_Parse_AppendixKey_WrongValueAndWrongKind_AreReported

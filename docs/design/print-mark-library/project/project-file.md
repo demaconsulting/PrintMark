@@ -19,7 +19,8 @@ with values and never with text.
   forward slashes, and tells whether a text is a glob pattern (`*`, `?`, or `[`).
 - **`ProjectFile`** (record): `Path`, `Folder`, `Output` (template), `Language`, `MetadataFiles`, `Metadata`,
   `ThemeFiles`, `Overrides` (node tree), `ResourcePath`, `NumberHeadings`, `Runs`, `FirstPageSide`, `Strict`, and
-  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `LinkRootFolder`, `PdfA`, and
+  `Parts`, plus `HeadingDepth`, `TocDepth`, `TocTitle`, `HasPageRuns`, `LinkBaseUrl`, `DocumentWideLinks` (from
+  `document-wide-links`, on by default), `LinkRootFolder`, `PdfA`, and
   `Attachments`. The page runs and the layout are used by the compiler (the page labels and the side of the first
   page); the theme files, the `overrides` node tree, and the resource path are carried to the theme layering step.
 - **`PartSpec`** (record): `Id`, `Kind` (`PartKind`: content, cover, back cover, table of contents, list of figures,
@@ -44,14 +45,17 @@ implicit run `main` always does); every attachment name that was written is a re
 
 #### Key Methods
 
-##### ProjectFile.Parse(root, path, diagnostics)
+##### ProjectFile.Parse(root, path, diagnostics, frame)
 
 Reads the map with a `YamlBinder`: warns about unknown keys, checks `printmark` is `1`, reads each top-level key
 (output, language, strict, link base address, metadata files, theme files, resource path, inline metadata, heading
 numbers and their depth, page runs, layout, parts or files, toc defaults, `pdfa`, and `attachments`), and applies the
 top-level `toc` defaults to the table of contents parts. It reports an error for a part that joins an undefined run. A
 project without usable content is an error (see *ReadParts*). When any error was added by this call it returns null;
-otherwise the model.
+otherwise the model. The parameter `frame` (default `false`) is true when `PandocImport` reads the `x-printmark` frame
+of a Pandoc defaults file, or the project file that the frame names: the text `${input-files}` is then a valid entry of
+`files` (kept as written, for the merge) and a map with neither `files` nor `parts` gets one `body` part with it. In
+every other read the token is a `PM0012` error that says it belongs to the frame of a defaults file.
 
 ##### ReadParts
 
@@ -66,7 +70,10 @@ project with nothing to print is refused here once, and the loader does not have
 
 Reads one part: the kind (default content), then every key valid for some kind but not this one is an error that names
 the kind, then unknown keys warn. A generated kind (toc and the lists) reads `start`, `restart`, `title`, `depth`; a
-signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file` and `numbered`.
+signatories or revisions part reads its own keys; a content part needs `files`, and reads `each-file`, `numbered`, and
+`appendix` (`true` makes its headings appendices; `false` when it is not written; a value that is not a switch is a
+`PM0012` error, and the key on another kind is the error that names the kind; `PartSpec.Appendix` is kept by
+`ProjectLoader` for each file of an `each-file` part and copied to `PartInput.Appendix`).
 A content, signatories, or revisions part also reads `toc` (`ReadInToc`: `true` or `false`, true when it is not written;
 a value that is not one is a `PM0012` error at the value, and the key on a cover, back cover, table of contents, or list
 is the existing error that names the kind), and `ProjectLoader` keeps it when it expands an `each-file` part.
@@ -105,5 +112,6 @@ written. Numbers are read only from plain scalars: a quoted number is text and i
 
 #### Callers
 
-`ProjectLoader` calls `Parse` and uses the model; `PandocImport` creates the same model; `MarkdownParser` uses
-`ProjectPaths` to resolve link paths; the Compiler unit reads parts, runs, and attachment settings from the model.
+`ProjectLoader` calls `Parse` and uses the model; `PandocImport` creates the same model (and calls `Parse` for the keys
+of its frame); `MarkdownParser` uses `ProjectPaths` to resolve link paths; the Compiler unit reads parts, runs, and
+attachment settings from the model.

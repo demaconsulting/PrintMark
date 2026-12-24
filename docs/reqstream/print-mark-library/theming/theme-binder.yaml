@@ -1052,3 +1052,75 @@ sections:
                   The area of the text is bounded by two columns; any other number of names does not say where it is.
                 tests:
                   - ThemeBinder_Bind_SignatoryEmptyTextColumns_FirstAndLastColumn_DefaultLayersAndInvalid
+
+              - id: PrintMark-ThemeBinder-MarkdownStyles
+                title: >-
+                  The ThemeBinder shall read the keys of `styles.definitions` (and its `term`), the task keys of
+                  `styles.list`, and the script keys of `typography`, let the terms follow the body style, report a
+                  wrong value as an error (PM0012) and an unknown key as a warning (PM0013), and keep the default for
+                  what is wrong.
+                justification: |
+                  A misspelled or wrong value must never silently do nothing, and a theme that restyles only the body
+                  must restyle the terms with it.
+                tests:
+                  - MarkdownStyle_Binder_DefinitionKeys_AreRead
+                  - MarkdownStyle_Binder_TermsFollowTheBodyWhateverTheOrderOfTheStyles
+                  - MarkdownStyle_Binder_NoTermMap_TermsAreTheBoldBody
+                  - MarkdownStyle_Binder_TaskAndScriptKeys_AreRead
+                  - MarkdownStyle_Binder_WrongValue_IsReportedAndTheDefaultStays
+                  - MarkdownStyle_Binder_UnknownKey_IsReported
+                  - MarkdownStyle_Binder_TemplateStyles_AcceptDefinitions
+
+              - id: PrintMark-ThemeBinder-FootnoteStyle
+                title: >-
+                  The ThemeBinder shall read every key of the `footnotes` section (and its `reference`, `text`, `label`,
+                  and `rule` maps), let the text of the notes follow the body wherever it is set, keep the default for
+                  what the section leaves out, report a wrong value as an error (PM0012) and an unknown key as a warning
+                  (PM0013), and keep the default for what is wrong.
+                justification: |
+                  A misspelled or wrong value must never silently do nothing, and a theme that restyles only the body
+                  must
+                  restyle the notes with it.
+                tests:
+                  - FootnoteStyle_Binder_EveryKey_IsRead
+                  - FootnoteStyle_Binder_PartialSection_KeepsDefaultsAndTextFollowsBody
+                  - FootnoteStyle_Binder_WrongValue_IsReportedAndKeepsTheDefault
+
+              - id: PrintMark-ThemeBinder-BreakTokens
+                title: >-
+                  The ThemeBinder shall read the `break-tokens` key of `typography` (default off), of the `table` style
+                  and of the `inline-code` style (default on), leave the others as they are, report a value that is not
+                  a switch as an error (PM0012) and keep the default, and accept the key without an unknown-key warning.
+                justification: |
+                  A misspelled or wrong switch must never silently do nothing.
+                tests:
+                  - ThemeBinder_BreakTokens_Defaults_AreOffForTextAndOnForCellsAndCode
+                  - ThemeBinder_BreakTokens_EachKey_BindsAndKeepsTheOthers
+                  - ThemeBinder_BreakTokens_WrongValue_IsReportedAndKeepsTheDefault
+
+              - id: PrintMark-ThemeBinder-AppendixNumbering
+                title: >-
+                  The ThemeBinder shall read the `prefix` (may be empty) and the `style` (upper-alpha, lower-alpha, or
+                  decimal) of `heading-numbers.appendix`, keep the other key at its default when only one is given,
+                  report a style that is none of the three, a value that is not a map, and an unknown key, and accept
+                  the keys without an unknown-key warning.
+                justification: |
+                  A wrong value must never silently leave the appendices with the default look.
+                tests:
+                  - ThemeBinder_Appendix_Defaults_ArePrefixAndCapitals
+                  - ThemeBinder_Appendix_Keys_AreBound
+                  - ThemeBinder_Appendix_WrongValues_AreReported
+
+              - id: PrintMark-ThemeBinder-CrossReferences
+                title: >-
+                  The ThemeBinder shall read the `cross-references` section (`prefixes` with `singular` and `plural` for
+                  `fig`, `tbl`, `sec`, `eq`, `lst`, and `app`; `link`, `ranges`, `delimiter`, `range-delimiter`, `page`,
+                  `color`, and `underline`), keep the value that a missing key has, use the singular word for both forms
+                  when only it is given, report a page template without `{reference}`, a value of the wrong type, a
+                  section that is not a map, and an unknown key, and accept every key without an unknown-key warning.
+                justification: |
+                  A wrong value must never silently leave the references with the default words.
+                tests:
+                  - ThemeBinder_CrossReferences_EveryKey_IsBound
+                  - ThemeBinder_CrossReferences_PartialSection_KeepsDefaultsAndSingularStandsForPlural
+                  - ThemeBinder_CrossReferences_WrongValues_AreReportedAndKeepTheDefaults

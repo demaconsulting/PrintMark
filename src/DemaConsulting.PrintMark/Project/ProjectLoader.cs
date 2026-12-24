@@ -12,7 +12,8 @@ namespace DemaConsulting.PrintMark.Project;
 /// <remarks>
 ///     <para>
 ///         <b>Format.</b> A file with the top-level key <c>printmark</c> is a native project (<see cref="ProjectFile"/>);
-///         any other file is read as Pandoc defaults (<see cref="PandocImport"/>).
+///         any other file is read as Pandoc defaults (<see cref="PandocImport"/>), whose <c>x-printmark</c> frame may name a
+///         native project file; that file is read through the scope as well.
 ///     </para>
 ///     <para>
 ///         <b>Files.</b> Every read goes through the <see cref="Scope"/>, so its link mode and roots govern each file.
@@ -63,11 +64,23 @@ internal static class ProjectLoader
     /// <param name="path">The path of the project file.</param>
     /// <param name="overrides">The command-line overrides.</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides)
+    public static PrintMarkProject Load(Scope scope, string path, ProjectOverrides overrides) =>
+        Load(scope, scope, path, overrides);
+
+    /// <summary>
+    ///     Loads a project whose project file is a host input: the root file is read through the host scope, and everything
+    ///     the project names through the content scope.
+    /// </summary>
+    /// <param name="hostScope">The scope through which the project file itself is read.</param>
+    /// <param name="contentScope">The scope through which every file that the project names is read.</param>
+    /// <param name="path">The path of the project file, as a path of the host scope.</param>
+    /// <param name="overrides">The command-line overrides.</param>
+    /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
+    public static PrintMarkProject Load(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides)
     {
         var diagnostics = new List<Diagnostic>();
-        var model = ReadModel(scope, path, diagnostics, out var rootStrict);
-        return model is null ? Failed(overrides, diagnostics, rootStrict) : Build(scope, model, overrides, diagnostics);
+        var model = ReadModel(hostScope, contentScope, path, overrides, diagnostics, out var rootStrict);
+        return model is null ? Failed(overrides, diagnostics, rootStrict) : Build(contentScope, model, overrides, diagnostics, hostScope, FsPathText(path));
     }
 
     /// <summary>
@@ -104,8 +117,13 @@ internal static class ProjectLoader
     /// <param name="model">The model of the project file, or the synthetic model of a plain list of files.</param>
     /// <param name="overrides">The command-line overrides, which rank above the project.</param>
     /// <param name="diagnostics">The problems found while the model was read; more are added here.</param>
+    /// <param name="hostScope">
+    ///     The scope through which the root project file is read when it is a host input (and is embedded as an attachment),
+    ///     or <see langword="null"/> when it is read through <paramref name="scope"/> like everything else.
+    /// </param>
+    /// <param name="rootPath">The path of the root project file as written, or <see langword="null"/> when there is none.</param>
     /// <returns>The project; check <see cref="PrintMarkProject.HasErrors"/>.</returns>
-    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics)
+    private static PrintMarkProject Build(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, Scope? hostScope = null, string? rootPath = null)
     {
         var strict = model.Strict || overrides.Strict == true;
 
@@ -131,7 +149,7 @@ internal static class ProjectLoader
                 {
                     diagnostics.Add(Problem($"The input file '{file}' is listed more than once.", SourceOf(model.Path)));
                 }
-                else if (ReadText(scope, file, diagnostics, "Input file") is { } text)
+                else if (ReadText(scope, file, diagnostics, "Input file", missing => PandocHint(scope, model, missing)) is { } text)
                 {
                     accepted.Add(file);
                     sources.Add(new MarkdownSource(file, text));
@@ -166,9 +184,14 @@ internal static class ProjectLoader
             diagnostics.Add(Problem($"'{info.Language}' is not a language tag such as 'en-US'.", SourceOf(model.Path)));
         }
 
-        var theme = BuildTheme(scope, model, overrides, diagnostics, out var themeTree);
-        var customFonts = CustomFonts.Load(theme.Fonts.Values, scope, diagnostics);
-        var images = new ImageLibrary(scope, model.ResourcePath);
+        // The theme layers register the references that host theme files name, so the fonts and the layer images are read
+        // from the folders of those files and everything else through the content scope; the files they read are kept
+        var themeAssets = new ThemeAssets();
+        var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
+        var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
+        var themeResolver = themeAssets.In(scope);
+        var customFonts = CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics);
+        var images = new ImageLibrary(scope, model.ResourcePath, null, null, themeAssets.IsEmpty ? null : themeResolver);
         foreach (var source in theme.Templates.Values
                      .SelectMany(template => template.Layers.OfType<ImageLayer>())
                      .Select(layer => layer.Src)
@@ -190,11 +213,40 @@ internal static class ProjectLoader
             new OutputSpec(model.Output, outputPath),
             strict);
 
-        var attachments = LoadAttachments(scope, model, themeFiles, diagnostics);
+        var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics);
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
-            Attachments = attachments
+            Attachments = attachments,
+            ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly()
         };
+    }
+
+    /// <summary>
+    ///     Makes the hint for an input file of a Pandoc defaults file that was not found against the working folder but
+    ///     exists beside the defaults file, where bare names put it.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="model">The project.</param>
+    /// <param name="missing">The path that was not found.</param>
+    /// <returns>The text to add to the message, or null when there is no hint (the file is not one of the <c>input-files</c> or is not beside the defaults file).</returns>
+    private static string? PandocHint(Scope scope, ProjectFile model, string missing)
+    {
+        if (model.PandocHintFolder is not { } folder || !model.PandocInputFiles.Contains(missing, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            var beside = FsPath.ToForwardSlashes(FsPath.Normalize(FsPath.Join(folder, missing)));
+            return beside != missing && scope.TryFileExists(beside, out var exists, out _) && exists
+                ? $" It was found beside the defaults file as '{beside}': set 'x-printmark: {{base: defaults-file}}' in the defaults file or pass '--pandoc-base defaults-file' to resolve the paths against the defaults file."
+                : null;
+        }
+        catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -202,11 +254,21 @@ internal static class ProjectLoader
     ///     the theme files, and the extra files. A file that cannot be read is an error.
     /// </summary>
     /// <param name="scope">The file scope.</param>
+    /// <param name="hostScope">The scope through which the root project file and host theme files are read, or <see langword="null"/> to use <paramref name="scope"/>.</param>
+    /// <param name="rootPath">The path of the root project file as written, or <see langword="null"/>.</param>
     /// <param name="model">The project.</param>
     /// <param name="themeFiles">The theme files that were applied.</param>
+    /// <param name="themeSources">The theme sources of the overrides; those made by <see cref="ThemeSource.FromHostFile"/> are embedded like theme files.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <returns>The files to embed, with unique names.</returns>
-    private static List<AttachmentFile> LoadAttachments(Scope scope, ProjectFile model, IReadOnlyList<string> themeFiles, List<Diagnostic> diagnostics)
+    private static List<AttachmentFile> LoadAttachments(
+        Scope scope,
+        Scope? hostScope,
+        string? rootPath,
+        ProjectFile model,
+        IReadOnlyList<string> themeFiles,
+        IReadOnlyList<ThemeSource> themeSources,
+        List<Diagnostic> diagnostics)
     {
         var result = new List<AttachmentFile>();
         if (model.Attachments is not { } spec)
@@ -215,9 +277,9 @@ internal static class ProjectLoader
         }
 
         var names = new HashSet<string>(StringComparer.Ordinal);
-        void Add(string path, string? name, string? description, string? mediaType, PdfAssociatedFileRelationship relationship)
+        void Add(Scope reader, string path, string? name, string? description, string? mediaType, PdfAssociatedFileRelationship relationship)
         {
-            if (ReadBytes(scope, path, diagnostics) is not { } bytes)
+            if (ReadBytes(reader, path, diagnostics) is not { } bytes)
             {
                 return;
             }
@@ -236,18 +298,26 @@ internal static class ProjectLoader
         {
             if (model.Path.Length > 0)
             {
-                Add(model.Path, null, "The project file", null, spec.Relationship);
+                // The root project file is a host input; a file that the root file names (the frame project of a Pandoc
+                // defaults file) is content
+                var isRoot = hostScope is not null && rootPath is not null && string.Equals(model.Path, rootPath, StringComparison.Ordinal);
+                Add(isRoot ? hostScope! : scope, model.Path, null, "The project file", null, spec.Relationship);
             }
 
             foreach (var file in themeFiles)
             {
-                Add(file, null, "A theme file", null, spec.Relationship);
+                Add(scope, file, null, "A theme file", null, spec.Relationship);
+            }
+
+            foreach (var theme in themeSources.Where(source => source.HostScope is not null && source.HostProblems.Count == 0))
+            {
+                Add(theme.HostScope!, theme.Name, null, "A theme file", null, spec.Relationship);
             }
         }
 
         foreach (var file in spec.Files)
         {
-            Add(file.Path, file.Name, file.Description, file.MediaType, file.Relationship ?? PdfAssociatedFileRelationship.Supplement);
+            Add(scope, file.Path, file.Name, file.Description, file.MediaType, file.Relationship ?? PdfAssociatedFileRelationship.Supplement);
         }
 
         return result;
@@ -335,18 +405,20 @@ internal static class ProjectLoader
     /// <param name="model">The project.</param>
     /// <param name="overrides">The command-line overrides.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="assets">Receives the references that host theme files name.</param>
+    /// <param name="files">Receives the path of every theme file that was read, the files that they extend included.</param>
     /// <param name="tree">Receives the merged tree.</param>
     /// <returns>The theme typed from the merged tree.</returns>
-    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, out YamlMap tree)
+    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, ThemeAssets assets, List<string> files, out YamlMap tree)
     {
         var layers = new List<YamlMap?> { ThemeLayers.BuiltIn() };
         foreach (var file in model.ThemeFiles.Concat(overrides.ThemeFiles))
         {
-            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics));
+            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics, files));
         }
 
         // The themes that the caller supplied as text rank directly after the theme files, below the heading numbering and the overrides
-        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics));
+        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics, assets, files));
         if (model.NumberHeadings)
         {
             layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));
@@ -381,19 +453,21 @@ internal static class ProjectLoader
     /// <summary>
     ///     Reads the project file and detects its kind.
     /// </summary>
-    /// <param name="scope">The file scope.</param>
+    /// <param name="hostScope">The scope through which the project file itself is read.</param>
+    /// <param name="contentScope">The scope through which a file that the project file names is read.</param>
     /// <param name="path">The path of the project file.</param>
+    /// <param name="overrides">The command-line overrides; the base folder of a Pandoc defaults file is read from them.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="rootStrict">
     ///     Receives whether the root of the file asks for strict mode (<c>strict: true</c>), also when the rest of the file is
     ///     unusable, so that the failure is reported with the strictness that the project asked for.
     /// </param>
     /// <returns>The model, or null when the file is unusable.</returns>
-    private static ProjectFile? ReadModel(Scope scope, string path, List<Diagnostic> diagnostics, out bool rootStrict)
+    private static ProjectFile? ReadModel(Scope hostScope, Scope contentScope, string path, ProjectOverrides overrides, List<Diagnostic> diagnostics, out bool rootStrict)
     {
         rootStrict = false;
         var name = FsPathText(path);
-        if (ReadText(scope, path, diagnostics, "Project file") is not { } text)
+        if (ReadText(hostScope, path, diagnostics, "Project file") is not { } text)
         {
             return null;
         }
@@ -416,9 +490,43 @@ internal static class ProjectLoader
         }
 
         rootStrict = map.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
-        return map.Find("printmark") is not null
-            ? ProjectFile.Parse(map, name, diagnostics)
-            : PandocImport.Parse(map, name, diagnostics);
+        if (map.Find("printmark") is not null)
+        {
+            return ProjectFile.Parse(map, name, diagnostics);
+        }
+
+        // The frame of a Pandoc defaults file may ask for strict mode as well
+        rootStrict |= (map.Find("x-printmark")?.Value as YamlMap)?.Find("strict")?.Value is YamlScalar { IsPlain: true, Value: "true" };
+        return PandocImport.Parse(map, name, diagnostics, overrides.DefaultsFileBase, frameProject => ReadFrameProject(contentScope, frameProject, diagnostics));
+    }
+
+    /// <summary>
+    ///     Reads the native project file that the <c>x-printmark</c> frame of a Pandoc defaults file names.
+    /// </summary>
+    /// <param name="scope">The file scope.</param>
+    /// <param name="path">The path of the native project file, as a path of the scope.</param>
+    /// <param name="diagnostics">Receives problems.</param>
+    /// <returns>The project (which may list <c>${input-files}</c>), or null when the file is unusable.</returns>
+    private static ProjectFile? ReadFrameProject(Scope scope, string path, List<Diagnostic> diagnostics)
+    {
+        var name = FsPathText(path);
+        if (ReadText(scope, path, diagnostics, "Project file") is not { } text)
+        {
+            return null;
+        }
+
+        var root = YamlReader.Read(text, name, diagnostics);
+        if (root is not YamlMap map || map.Find("printmark") is null)
+        {
+            if (root is not null || !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                diagnostics.Add(Problem("The project file that 'x-printmark.project' names must be a native project file with the top-level key 'printmark'.", name));
+            }
+
+            return null;
+        }
+
+        return ProjectFile.Parse(map, name, diagnostics, frame: true);
     }
 
     /// <summary>
@@ -448,8 +556,9 @@ internal static class ProjectLoader
     /// <param name="path">The path.</param>
     /// <param name="diagnostics">Receives the problem.</param>
     /// <param name="what">Names the kind of file in the message.</param>
+    /// <param name="notFoundHint">Gives text that is added to the message when the file is not found, or null for none.</param>
     /// <returns>The text, or null.</returns>
-    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what)
+    private static string? ReadText(Scope scope, string path, List<Diagnostic> diagnostics, string what, Func<string, string?>? notFoundHint = null)
     {
         try
         {
@@ -461,7 +570,7 @@ internal static class ProjectLoader
 
             if (!exists)
             {
-                diagnostics.Add(Problem($"{what} '{path}' was not found.", FsPathText(path)));
+                diagnostics.Add(Problem($"{what} '{path}' was not found.{notFoundHint?.Invoke(path)}", FsPathText(path)));
                 return null;
             }
 

@@ -22,6 +22,7 @@ package PrintMarkLibrary_PageLayout {
         enum TableCell;
         enum Caption;
         enum Figure;
+        enum Formula;
         enum Toc;
         enum TocItem;
     }
@@ -141,7 +142,7 @@ package PrintMarkLibrary_PageLayout {
     }
 
     attribute def PlacedImage :> PlacedItem {
-        doc /* The picture of a figure; decorative when it has no figure element. The picture is either a pixel image, which belongs to PdfKit and is not modeled, or a vector drawing. */
+        doc /* The picture of a figure or an equation; decorative when it has no figure element, and an equation in link text knows its link. The picture is either a pixel image, which belongs to PdfKit and is not modeled, or a vector drawing. */
         attribute node : StructureNode [0..1];
         attribute drawing : PrintMarkLibrary_SvgTranslator::VectorDrawing [0..1];
     }

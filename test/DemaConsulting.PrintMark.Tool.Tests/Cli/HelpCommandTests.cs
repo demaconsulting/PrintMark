@@ -51,7 +51,7 @@ public class HelpCommandTests
     private static readonly string[] AllOptions =
     [
         "--project", "-o", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
-        "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources",
+        "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources", "--system-fonts",
         "-v", "--version", "-?", "-h", "--help", "--silent", "--log", "--file-access", "--allow-root",
         "--validate", "--results", "--result", "--depth"
     ];
@@ -187,15 +187,48 @@ public class HelpCommandTests
         // Act: print the command-line topic
         var text = PrintTopic("command-line");
 
-        // Assert: the findings that become errors, and the warnings of the page layout that stay warnings
+        // Assert: the findings that become errors, and the warnings that stay warnings
         Assert.Multiple(
             () => Assert.Contains("a link or anchor without a target", text, StringComparison.Ordinal),
-            () => Assert.Contains("a missing or unreadable image (a figure or a page layer)", text, StringComparison.Ordinal),
+            () => Assert.Contains("missing, or unreadable, in a figure or a page layer", text, StringComparison.Ordinal),
             () => Assert.Contains("while the project, its metadata, and its themes are loaded", text, StringComparison.Ordinal),
             () => Assert.Contains("a field without a value in the `output` file name", text, StringComparison.Ordinal),
             () => Assert.Contains("PDF/A finding", text, StringComparison.Ordinal),
             () => Assert.Contains("exits 1 and writes no PDF file", text, StringComparison.Ordinal),
-            () => Assert.Contains("Other layout warnings (such as a character the fonts lack) stay warnings", text, StringComparison.Ordinal));
+            () => Assert.Contains("Other warnings and raw HTML stay warnings", text, StringComparison.Ordinal),
+            () => Assert.DoesNotContain("a character the fonts lack) stay warnings", text, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that the command-line card names every code that the strict card of the library lists under what becomes an
+    ///     error (the strict card is proven against the compiler by the library tests, so the tool card follows the code),
+    ///     except the warnings of loading a project, which the card states as a group, and that it keeps <c>PM0046</c>, an
+    ///     installed font that was used, information.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_CommandLineTopic_NamesEveryCodeThatStrictModeMakesAnError()
+    {
+        // Arrange: the section of the strict card and the codes of the loading of a project that the tool card states as a group
+        var strict = PrintMarkHelp.Catalog.Find("errors/strict")!.Body.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var start = strict.IndexOf("## What becomes an error\n", StringComparison.Ordinal);
+        var end = strict.IndexOf("\n## What changes level", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "The strict card has no section 'What becomes an error'.");
+        var loading = new[] { "PM0012", "PM0013", "PM0015", "PM0017", "PM0037" };
+        var codes = Regex.Matches(strict[start..end], @"\bPM\d{4}\b").Select(m => m.Value).Distinct().Except(loading).ToList();
+
+        // Act: print the command-line topic
+        var text = PrintTopic("command-line");
+
+        // Assert: every one of those codes is named, the group of loading warnings is stated, and PM0046 stays information
+        Assert.NotEmpty(codes);
+        Assert.Contains("PM0035", codes);
+        Assert.Contains("PM0038", codes);
+        Assert.Contains("PM0044", codes);
+        Assert.Contains("PM0045", codes);
+        var missing = codes.Where(code => !Regex.IsMatch(text, $@"\b{code}\b")).ToList();
+        Assert.True(missing.Count == 0, $"The command-line topic does not name the strict codes {string.Join(", ", missing)}.");
+        Assert.Contains("every warning found while the project, its metadata, and its themes are loaded", text, StringComparison.Ordinal);
+        Assert.Contains("information stays information (`PM0046`", text, StringComparison.Ordinal);
     }
 
     /// <summary>

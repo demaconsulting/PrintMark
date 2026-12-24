@@ -150,6 +150,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   warnings, and a zero-width space is not reported.
 - `LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported`: the same for the header, the footer, and a
   text layer of the page template.
+- `LayoutSubsystem_Paginate_SystemFonts_InstalledFaceDrawsOnlyTheUncoveredCharacter` (`PrintMark-Layout-SystemFonts`): a
+  paragraph with an ideograph that only an installed (fixture) font has, a check mark, and Latin text is laid out as
+  written with no diagnostic, the ideograph in the installed face and everything else in bundled faces, one installed
+  font is reported, and the same paragraph laid out without installed fonts shows a question mark and one `PM0035`.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
   boxes carry the right structure elements with the right nesting.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block
@@ -203,11 +207,15 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   always on one page.
 - `LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster` (`PrintMark-Layout-VectorPictures`, in
   `Layout/FigureLayoutTests.cs`): the same 200 by 100 picture, once as an SVG that can be drawn as vectors and once with
-  a gradient (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
-  with exactly the same bounds, no diagnostic for the drawing, and one warning `PM0038` that names the gradient for
+  a pattern (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
+  with exactly the same bounds, no diagnostic for the drawing, and one warning `PM0038` that names the pattern for
   the pixels.
+- `LayoutSubsystem_FigureVector_SvgFeatures_PlacedAsDrawingWithNoNote` (`PrintMark-Layout-VectorPictures`, in the same
+  file): an SVG file with a style sheet, a clip path, `use`, two gradients, and three embedded images, placed 3 inches
+  wide, is a drawing (no image of the picture) with exactly the width and the height that its proportions give, holds
+  the three images as drawing operations, and has no diagnostic.
 - `LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth` (`PrintMark-Layout-VectorFallback`, in the same
-  file): an SVG that a vector drawing cannot show (a gradient), placed 3 inches wide, is drawn as pixels at about 300
+  file): an SVG that a vector drawing cannot show (a pattern), placed 3 inches wide, is drawn as pixels at about 300
   dots per inch of the placed width (900 pixels), at 450 pixels when the figure style says 150 dots per inch, and at 500
   when its maximum pixel width is 500: the pixel settings apply to the picture that falls back.
 - `PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing` (`PrintMark-Layout-VectorPictures`, in
@@ -217,24 +225,48 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
 - `PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithWarningPM0038`,
   `PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback`,
   `PdfRenderer_Render_FigureVector_ContainedScope_DiagramAndSvgAreVector`,
-  `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`,
+  `PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038`,
   `PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote`, and
   `PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced` (`PrintMark-Layout-VectorFallback`, in
-  `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a gradient, an image, a
-  character that no font face can show, or a missing marker, and a diagram whose export is unavailable are each drawn as
+  `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a pattern, an image, a
+  character that no font face can show, or a missing marker, and a diagram whose SVG the translator cannot draw exactly
+  (made with a renderer that gives such an SVG) are each drawn as
   pixels with exactly one warning `PM0038` that names the reason, the source, and the line (made an error by the strict
-  layout stage for the unavailable export), that a diagram with no scope, and with a scope that confines file access
-  (within and block), is a vector drawing (paths and extractable labels, no image object) with no `PM0038`, that an SVG
-  file stays a vector drawing through a contained scope, that
+  layout stage for the untranslatable diagram), that a diagram with no resolver, and with a scope that confines file
+  access (within and block), is a vector drawing (paths and extractable labels, no image object) with no `PM0038`, that
+  an SVG file stays a vector drawing through a contained scope, that
   pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still
   gives a document.
+- `LayoutSubsystem_FigureWide_Drawing_PlacedAtTheAskedSize` and
+  `LayoutSubsystem_FigureWide_VeryWideAndVeryTallDrawings_FitThePage` (`PrintMark-Layout-WideFigures`, in
+  `Layout/FigureWideLayoutTests.cs`): the SVG of the issue (12000 by 600 units, with a marker and a label filter) with
+  no width, with a width of 600 pixels, and with the full width is three drawings placed at the width of the page, 450
+  points, and the width of the page with the proportions of 20 to 1 and no diagnostic; a 46446 by 3870 and a 3870 by
+  46446 drawing are drawings placed within the page (the wide one at the width of the page, the tall one at most as high
+  as the content) with their proportions and no diagnostic.
+- `LayoutSubsystem_FigureWide_Pixels_DpiAndMaxPixelWidthApply` and
+  `LayoutSubsystem_FigureWide_Pixels_NeverDroppedForTheNaturalSize` (`PrintMark-Layout-WideFigures`, in the same file):
+  the same picture with a pattern, so that it is pixels, placed 3 inches wide is 900 pixels across at 300 dots per
+  inch, 450 at 150, and 500 when the maximum pixel width is 500, in which case an information diagnostic `PM0026` says
+  that the resolution was lowered by `max-pixel-width` (the pixels across, the 900 that were asked for, the 300 dots per
+  inch) beside the one warning `PM0038`; the 12000 by 600 picture with no width, with 600 pixels, and with the full
+  width, the 46446 by 3870 picture, and the 3870 by 46446 picture are five images of 1950, 1875, 1950, 1950 pixels
+  across and a tall one within 8192 pixels, five `PM0038` warnings with five lines, and no `PM0025` or `PM0024`.
+- `LayoutSubsystem_FigureWide_ThreeFiguresInTwoFiles_AreThreeDiagnostics` (`PrintMark-Layout-DiagnosticsPerPlace`, in
+  the same file): three figures of two Markdown files that are pixels for the same reason (the same message) are three
+  `PM0038` diagnostics with the files and lines `a.md` 1, `a.md` 5, and `b.md` 1, and three images.
+- `LayoutSubsystem_FigureWide_ExtremeShapes_PixelsWithinASurfaceAndNeverDropped` (`PrintMark-Layout-ExtremeFigures`, in
+  the same file): a picture one unit across and 10000 high and one 10000 across and one high, each with a filter that
+  the translator refuses, are two images of one to 8192 pixels on each side, with two `PM0038` warnings at lines 1 and 3
+  and no `PM0025` or `PM0024`.
 - `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows`
   (`PrintMark-Layout-PictureFileAccess`, in `Layout/FigureLayoutTests.cs`): with the image library of a scope that
   confines file access and of a trusted scope, an SVG picture that links to a real, readable PNG outside the folder of
-  the scope is placed (one image) and has no pixel of the color of the PNG; a Vega-Lite chart whose data file is a real,
+  the scope is placed (one image) and, under the confined scope, has no pixel of the color of the PNG, while under the
+  trusted scope it has the file; a Vega-Lite chart whose data file is a real,
   readable file outside the folder is not placed and is reported as `PM0026` (with none of the unique text of the data
   file) under the confined scope, and is placed as a drawing with the unique text of the data file under the trusted
-  scope.
+  scope: the resolver of the compile is the whole policy.
 - `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
   lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
 - `LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine`: a themed footer whose left cell has two
@@ -580,3 +612,51 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   "ASK" at the full size and 70% of it, the line starts after the text and is 100 points long, the row with the name
   is the runs "A", "NN", " B", and "ELL" at the same two sizes, each run is as wide as its text at its size, and
   nothing is reported.
+
+#### Definition Lists, Task Lists, and Scripts
+
+These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documents through the paginator.
+
+- `LayoutSubsystem_DefinitionList_LongList_ContinuesOverPagesAndKeepsEachTermWithItsDefinition`
+  (`PrintMark-Layout-DefinitionLists`): sixty entries with long definitions run over several pages with every term
+  before its definition in the order of the source, no page ends with a term, and every line is inside the content area.
+- `LayoutSubsystem_Scripts_LineHeightAndWordsAreUnchangedAndRunsCarryTheShift` and
+  `LayoutSubsystem_TaskList_Boxes_StandInPlaceOfBulletsAndTextStaysAlignedAcrossPages`
+  (`PrintMark-Layout-ScriptsAndTaskLists`): a paragraph with a superscript and a subscript has the words, the line
+  height, and the baseline of the same paragraph without them, exactly the scripts carry a rise and a smaller size; a
+  task list of eighty items runs over pages with one box for each item (half of them done), no bullet, and the text of
+  all items at one left edge, right of the boxes.
+
+#### Footnotes
+
+- `LayoutSubsystem_Footnotes_NotesStandAtTheBottomOfThePageOfTheirReferenceAndLongNotesContinue`
+  (`PrintMark-Layout-Footnotes`, in `Layout/LayoutSubsystemTests.Markdown.cs`): forty paragraphs with a note each, the
+  notes of different lengths and one of 900 words, give more pages than the same text without notes, every word of every
+  note once and in the order of the references, the notes below the text of their page, and nothing below the bottom
+  margin. The scenarios `Paginator_Footnotes_GeneratedDocuments_PlaceEveryNoteOnceAndInOrder` (24 generated documents of
+  paragraphs, lists, tables, and admonitions with notes of four lengths: every word and label once and in order, no
+  overlap with the text or the footer, the note on the page of its reference unless the reference is the first line of
+  its page, and the same layout when repeated) is cited too.
+
+#### Break tokens
+
+- `LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged` (`PrintMark-Layout-BreakTokens`,
+  in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
+  `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
+  table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.
+
+#### Appendices
+
+- `LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline` (`PrintMark-Layout-Appendices`,
+  in `Layout/LayoutSubsystemTests.Appendices.cs`): a body part, a contents part, an appendix part, and a part whose
+  heading has the class give the outline "1 Purpose", "1.1 Scope", "Appendix A Tools", "A.1 Compiler", "Appendix B
+  Limits", "B.1 Channel", the contents page lists the appendices with the same labels, there is no report, and
+  paginating twice gives the same outline, lines, and bounds.
+
+#### Cross-references
+
+- `LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages`
+  (`PrintMark-Layout-CrossReferences`, in `Layout/LayoutSubsystemTests.CrossReferences.cs`): a body part that refers to
+  a table further down and to a section of the appendix part that follows, and an appendix that refers back, give "Table
+  1", "Appendix A", "Appendix A on page ..." and "Section 1", an unknown figure is "Figure ??" and one `PM0039` warning,
+  there is no `PM0040`, `PM0041`, or `PM0029`, and paginating twice gives the same lines and bounds.

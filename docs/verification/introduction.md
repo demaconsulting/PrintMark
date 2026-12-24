@@ -26,8 +26,11 @@ constituent software items, specifically:
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **PandocPreprocessor (Unit)** — Rewrites Pandoc list markers into ordinary ones of the same width, records the
+  list styles, and cuts Pandoc tables into cells behind a placeholder
 - **DocumentModel (Unit)** — The format-independent document description
-- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
@@ -36,7 +39,8 @@ constituent software items, specifically:
 - **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
   **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SvgTranslator**, **SignatoryModel**,
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **MathRenderer**, **SvgTranslator**,
+  **SignatoryModel**,
   **Paginator**, **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer**,
   **VectorPainter**, and **StructureTagger** units

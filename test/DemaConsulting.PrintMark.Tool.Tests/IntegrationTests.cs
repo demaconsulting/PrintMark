@@ -881,6 +881,45 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that --system-fonts, run as the real tool whichever fonts the machine has, gives the same file as without
+    ///     it for text that the bundled fonts cover, and for a CJK character either an installed font (information that
+    ///     names it, exit code 0 also with --strict) or, on a machine without such a font, the warning without the
+    ///     suggestion; without the option the warning suggests it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning()
+    {
+        // Arrange: a document with a CJK character and one that the bundled fonts cover
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var cjk = folder.WriteText("cjk.md", "# Intro\n\nText \u4E2D end.\n");
+        var bundled = folder.WriteText("bundled.md", "# Intro\n\nPassed \u2713 and \u2192.\n");
+
+        // Act
+        var offExit = Runner.RunSeparately(out _, out var offError, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("off.pdf"));
+        var onExit = Runner.RunSeparately(out var onOut, out var onError, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("on.pdf"), "--system-fonts");
+        var strictExit = Runner.RunSeparately(out _, out _, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("strict.pdf"), "--system-fonts", "--strict");
+        var bundledOffExit = Runner.Run(out _, "dotnet", _dllPath, bundled, "-o", folder.PathOf("bundled-off.pdf"));
+        var bundledOnExit = Runner.Run(out var bundledOnOutput, "dotnet", _dllPath, bundled, "-o", folder.PathOf("bundled-on.pdf"), "--system-fonts");
+
+        // Assert: off, a warning that suggests the option; on, a note that names a font or the warning without the suggestion
+        Assert.Equal(0, offExit);
+        Assert.Matches(@"Warning: .*cjk\.md:3: PM0035: .*--system-fonts", offError);
+        Assert.Equal(0, onExit);
+        Assert.DoesNotContain("--system-fonts", onOut + onError, StringComparison.Ordinal);
+        var drawn = onOut.Contains("PM0046", StringComparison.Ordinal);
+        Assert.True(drawn || onError.Contains("PM0035", StringComparison.Ordinal), onOut + onError);
+
+        // Assert: --strict accepts the note (exit 0) and fails only where the machine has no font for the character
+        Assert.Equal(drawn ? 0 : 1, strictExit);
+
+        // Assert: text that the bundled fonts cover is the same file, and nothing is reported about an installed font
+        Assert.Equal(0, bundledOffExit);
+        Assert.Equal(0, bundledOnExit);
+        Assert.DoesNotContain("PM0046", bundledOnOutput, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(folder.PathOf("bundled-off.pdf")), File.ReadAllBytes(folder.PathOf("bundled-on.pdf")));
+    }
+
+    /// <summary>
     ///     Test that Markdown the compiler cannot render is reported as a warning on standard error, with exit
     ///     code 0 and a PDF file.
     /// </summary>
@@ -1226,6 +1265,53 @@ public class IntegrationTests
         Assert.Equal(1, exitCode);
         Assert.Contains("Error: Failed to write results file: the file is also an input file", console);
         Assert.Equal("<keep/>", File.ReadAllText(input));
+    }
+
+    /// <summary>
+    ///     Test that an output file that is a theme file, or a file that the theme extends, is refused and both are kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes()
+    {
+        // Arrange: a theme that extends another theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        const string baseTheme = "printmark-theme: 1\nextends: default\npage-templates:\n  default:\n    size: a4\n";
+        const string topTheme = "printmark-theme: 1\nextends: base.yaml\n";
+        var top = folder.WriteText("top.yaml", topTheme);
+        var parent = folder.WriteText("base.yaml", baseTheme);
+
+        // Act: run the tool with each of the two files as the output
+        var onTop = Runner.Run(out var topConsole, "dotnet", _dllPath, input, "--theme", top, "-o", top);
+        var onParent = Runner.Run(out var parentConsole, "dotnet", _dllPath, input, "--theme", top, "-o", parent);
+
+        // Assert: both runs are refused with exit code 1, and both themes still hold their text
+        Assert.Equal(1, onTop);
+        Assert.Equal(1, onParent);
+        Assert.Contains("is also a theme file or a project file", topConsole);
+        Assert.Contains("is also a theme file or a project file", parentConsole);
+        Assert.Equal(topTheme, File.ReadAllText(top));
+        Assert.Equal(baseTheme, File.ReadAllText(parent));
+    }
+
+    /// <summary>
+    ///     Test that a results file that is a theme file is refused and the theme is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme()
+    {
+        // Arrange: a theme file that has the name of a results file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string theme = "printmark-theme: 1\nextends: default\n";
+        var path = folder.WriteText("results.xml", theme);
+
+        // Act: run the self-validation with the theme also named as the results file
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--theme", path, "--results", path);
+
+        // Assert: the write was refused with exit code 1, and the theme is unchanged
+        Assert.Equal(1, exitCode);
+        Assert.Contains("the file is also a theme file", console);
+        Assert.Equal(theme, File.ReadAllText(path));
     }
 
     /// <summary>
@@ -1580,38 +1666,39 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that --file-access within refuses a PDF file, a log file, and a results file outside every root, before
-    ///     anything is written; the refusal needs no link.
+    ///     Test that --file-access within does not confine a PDF file, a log file, and a results file outside every root:
+    ///     they are host outputs, chosen by the person who runs the tool and not named by a document, so each is written
+    ///     where it was asked for, while the input outside the roots is still refused.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite()
+    public void PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten()
     {
         // Arrange: a root that holds the input, and paths for the three kinds of output outside of it
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("root/guide.md", "Text.\n");
+        var outsideInput = folder.WriteText("elsewhere/other.md", "Text.\n");
         var root = folder.PathOf("root");
         var pdfOutside = folder.PathOf("outside.pdf");
         var logOutside = folder.PathOf("outside.log");
         var resultsOutside = folder.PathOf("outside.trx");
 
-        // Act: refuse the PDF file, then the log file (the PDF file would be inside), then the results file
+        // Act: write the PDF file, then the PDF file with a log, then the results file, each outside the root
         var pdfExit = Runner.Run(out var pdfOutput, "dotnet", _dllPath, input, "-o", pdfOutside, "--file-access", "within", "--allow-root", root);
         var logExit = Runner.Run(out var logOutput, "dotnet", _dllPath, input, "-o", folder.PathOf("root/inside.pdf"), "--log", logOutside, "--file-access", "within", "--allow-root", root);
         var resultsExit = Runner.Run(out var resultsOutput, "dotnet", _dllPath, "--validate", "--results", resultsOutside, "--file-access", "within", "--allow-root", root);
+        var contentExit = Runner.Run(out var contentOutput, "dotnet", _dllPath, outsideInput, "-o", folder.PathOf("root/content.pdf"), "--file-access", "within", "--allow-root", root);
 
-        // Assert: each is an error about the allowed roots with exit code 1, and no file was written anywhere
-        Assert.Equal(1, pdfExit);
-        Assert.Equal(1, logExit);
-        Assert.Equal(1, resultsExit);
-        Assert.Contains("outside the allowed roots", pdfOutput);
-        Assert.Contains("outside the allowed roots", logOutput);
-        Assert.Contains("Error: Failed to write results file:", resultsOutput);
-        Assert.Contains("outside the allowed roots", resultsOutput);
-        Assert.DoesNotContain("Unexpected error", pdfOutput + logOutput + resultsOutput);
-        Assert.False(File.Exists(pdfOutside));
-        Assert.False(File.Exists(logOutside));
-        Assert.False(File.Exists(resultsOutside));
-        Assert.False(File.Exists(folder.PathOf("root/inside.pdf")), "The PDF file must not be written when the log file is refused.");
+        // Assert: the three host outputs are written, and an input (content) outside the roots is still refused
+        Assert.Equal(0, pdfExit);
+        Assert.Equal(0, logExit);
+        Assert.Equal(0, resultsExit);
+        Assert.DoesNotContain("Error:", pdfOutput + logOutput + resultsOutput);
+        Assert.True(PdfFile.HasPdfSignature(pdfOutside));
+        Assert.Contains("PrintMark version", File.ReadAllText(logOutside));
+        Assert.Contains("<TestRun", File.ReadAllText(resultsOutside));
+        Assert.Equal(1, contentExit);
+        Assert.Contains("outside the allowed roots", contentOutput);
+        Assert.False(File.Exists(folder.PathOf("root/content.pdf")));
     }
 
     /// <summary>
@@ -1639,34 +1726,37 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that --file-access block refuses a PDF file, a log file, and a results file that are reached through a
-    ///     linked folder, before anything is written.
+    ///     Test that --file-access block does not apply its link policy to the host outputs: a PDF file, a log file, and a
+    ///     results file that are reached through a linked folder are written, while an input reached through the link is
+    ///     still refused.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing()
+    public void PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten()
     {
         // Arrange: an input, a real folder, and a link to that folder
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("guide.md", "Text.\n");
-        folder.CreateFolder("real");
+        folder.WriteText("real/linked.md", "Text.\n");
         var link = LinkGate.Create(folder, LinkGate.FolderKind, "link-to-real", "real");
         var scope = new[] { "--file-access", "block", "--allow-root", folder.Path };
 
-        // Act: refuse the PDF file, then the log file (the PDF file would be outside the link), then the results file
+        // Act: write the PDF file, the log file, and the results file through the link; then read an input through it
         var pdfExit = Runner.Run(out var pdfOutput, "dotnet", [_dllPath, input, "-o", Path.Join(link, "out.pdf"), .. scope]);
         var logExit = Runner.Run(out var logOutput, "dotnet", [_dllPath, input, "-o", folder.PathOf("out.pdf"), "--log", Path.Join(link, "run.log"), .. scope]);
         var resultsExit = Runner.Run(out var resultsOutput, "dotnet", [_dllPath, "--validate", "--results", Path.Join(link, "validation.trx"), .. scope]);
+        var contentExit = Runner.Run(out var contentOutput, "dotnet", [_dllPath, Path.Join(link, "linked.md"), "-o", folder.PathOf("content.pdf"), .. scope]);
 
-        // Assert: each is one error with exit code 1, not a crash, and nothing was written, in the folder or beside it
-        Assert.Equal(1, pdfExit);
-        Assert.Equal(1, logExit);
-        Assert.Equal(1, resultsExit);
-        Assert.Matches(@"(?m)^Error: .+$", pdfOutput);
-        Assert.Matches(@"(?m)^Error: Failed to open log file .+$", logOutput);
-        Assert.Matches(@"(?m)^Error: Failed to write results file: .+$", resultsOutput);
-        Assert.DoesNotContain("Unexpected error", pdfOutput + logOutput + resultsOutput);
-        Assert.Empty(Directory.GetFileSystemEntries(folder.PathOf("real")));
-        Assert.False(File.Exists(folder.PathOf("out.pdf")), "The PDF file must not be written when the log file is refused.");
+        // Assert: the host outputs are written in the real folder, and the content link is still blocked
+        Assert.Equal(0, pdfExit);
+        Assert.Equal(0, logExit);
+        Assert.Equal(0, resultsExit);
+        Assert.DoesNotContain("Error:", pdfOutput + logOutput + resultsOutput);
+        Assert.True(PdfFile.HasPdfSignature(folder.PathOf("real/out.pdf")));
+        Assert.Contains("PrintMark version", File.ReadAllText(folder.PathOf("real/run.log")));
+        Assert.Contains("<TestRun", File.ReadAllText(folder.PathOf("real/validation.trx")));
+        Assert.Equal(1, contentExit);
+        Assert.Matches(@"(?m)^Error: .+$", contentOutput);
+        Assert.False(File.Exists(folder.PathOf("content.pdf")));
     }
 
     /// <summary>
@@ -1762,10 +1852,10 @@ public class IntegrationTests
     /// <summary>
     ///     Test that a Vega-Lite chart with inline data (a fence and a .vl.json file) is a vector drawing under --file-access
     ///     within, --allow-root, and --file-access block, with --strict, and that a diagram that cannot be drawn as vectors (an
-    ///     SVG with a gradient) is the warning PM0038, which --strict makes an error that writes no PDF.
+    ///     SVG with a pattern) is the warning PM0038, which --strict makes an error that writes no PDF.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict()
+    public void PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict()
     {
         // Arrange
         const string Chart = "{\"title\":\"Quarterly\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
@@ -1773,7 +1863,7 @@ public class IntegrationTests
         folder.WriteText("guide.md", "# Guide\n\n```vega-lite\n" + Chart + "\n```\n\n![Chart](chart.vl.json)\n");
         folder.WriteText("chart.vl.json", Chart);
         folder.WriteText("fade.md", "# Fade\n\n![Fade](fade.svg)\n");
-        folder.WriteText("fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        folder.WriteText("fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
 
         // Act
         var results = new[] { "--file-access within", "--allow-root .", "--file-access block" }
@@ -1797,9 +1887,9 @@ public class IntegrationTests
 
         // Assert: the lost vector drawing is a warning, and an error under --strict
         Assert.Equal(0, laxExit);
-        Assert.Matches(@"(?m)^Warning: .*fade\.md:\d+: PM0038: .*gradient", laxConsole);
+        Assert.Matches(@"(?m)^Warning: .*fade\.md:\d+: PM0038: .*pattern", laxConsole);
         Assert.Equal(1, strictExit);
-        Assert.Matches(@"(?m)^Error: .*fade\.md:\d+: PM0038: .*gradient", strictConsole);
+        Assert.Matches(@"(?m)^Error: .*fade\.md:\d+: PM0038: .*pattern", strictConsole);
         Assert.False(File.Exists(folder.PathOf("fade-strict.pdf")));
     }
 }

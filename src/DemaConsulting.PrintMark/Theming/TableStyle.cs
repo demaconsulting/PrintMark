@@ -120,6 +120,12 @@ internal sealed record TableStyle(
     public Insets? CellPadding { get; init; }
 
     /// <summary>
+    ///     Gets whether a long unbroken word in a cell (a test name, an identifier, a path) may break at its natural points
+    ///     (after <c>_ . / \ - :</c> and at camelCase boundaries) when it is wider than its column; on by default.
+    /// </summary>
+    public bool BreakTokens { get; init; } = true;
+
+    /// <summary>
     ///     Gets the part of the content width that the table takes (greater than 0, less than 1); <see langword="null"/> uses the whole width.
     /// </summary>
     public double? WidthFraction { get; init; }

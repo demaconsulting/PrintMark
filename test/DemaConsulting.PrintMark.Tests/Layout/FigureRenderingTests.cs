@@ -79,12 +79,12 @@ public class FigureRenderingTests
     ///     always drawn, and reported as drawn as pixels (warning), while a diagram through a contained scope is a drawing.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureImage_JpegGradientSvgAndContainedDiagram_OnlyTheDiagramIsADrawing()
+    public void PdfRenderer_Render_FigureImage_JpegPatternSvgAndContainedDiagram_OnlyTheDiagramIsADrawing()
     {
         // Arrange: a contained scope over the folder (the command line with --allow-root)
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("photo.jpg", TestImages.Jpeg(30, 18));
-        scratch.WriteText("logo.svg", FigureWorkspace.GradientSvg);
+        scratch.WriteText("logo.svg", FigureWorkspace.PatternSvg);
         using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
         var library = new ImageLibrary(contained, []);
         var markdown = "![Photo](photo.jpg)\n\n![Logo](logo.svg)\n\n```mermaid\ngraph LR\n  A --> B\n```\n";

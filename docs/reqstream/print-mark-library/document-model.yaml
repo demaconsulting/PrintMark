@@ -24,6 +24,20 @@ sections:
               - DocumentModel_Block_Attributes_DefaultIsEmpty
               - DocumentModel_Block_WithExpression_LeavesOriginalUnchanged
 
+          - id: PrintMark-DocumentModel-PandocStyles
+            title: >-
+              The DocumentModel shall describe a numbered list with its numbering (decimal, lower or upper case letters,
+              lower or upper case roman numerals) and its delimiter (period, closing parenthesis, or parentheses), a
+              heading with whether it takes a section number and whether the contents list it, and a page break as a
+              block of its own, with the defaults that describe the ordinary Markdown constructs.
+            justification: |
+              Layout draws the markers, numbers, contents, and page breaks that Pandoc documents ask for; one
+              description independent of the syntax keeps every stage free of the Pandoc spellings, and the
+              defaults keep every document that does not use them as it was.
+            tests:
+              - DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants
+              - DocumentModel_PageBreak_IsABlockWithSourceAndLine
+
           - id: PrintMark-DocumentModel-BlocksCopies
             title: >-
               The DocumentModel shall hold its own read-only copy of every collection it is given (the lists of a
@@ -113,6 +127,17 @@ sections:
             tests:
               - DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent
 
+          - id: PrintMark-DocumentModel-InlineImage
+            title: >-
+              The DocumentModel shall represent a picture inside running text as an inline that holds the picture
+              reference (file, kind, title, and the size the author asked for) and the alternative text, whose plain
+              text is the alternative text (nothing for a decorative picture).
+            justification: |
+              A picture in a sentence is drawn by layout, but everything that reads the words (headings, identifiers,
+              fallbacks) must still see the words that describe it.
+            tests:
+              - DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt
+
           - id: PrintMark-DocumentModel-Destinations
             title: >-
               The DocumentModel shall let a heading carry the anchor that links use to name it and the name of its
@@ -133,3 +158,56 @@ sections:
             tests:
               - DocumentModel_Block_AllKinds_CarrySourceNameAndLine
               - DocumentModel_Document_Construction_ExposesSourceNamesAndBlocksInOrder
+
+          - id: PrintMark-DocumentModel-DefinitionLists
+            title: >-
+              The DocumentModel shall describe a definition list as items of terms and definitions, a list item with
+              the state of a task, and superscript and subscript inlines, each copying the lists it is given and reading
+              as the text of its content.
+            justification: |
+              Layout and rendering consume these constructs without knowing Markdown, so the model must carry them
+              immutably, and the words of a document must be the same with and without scripts.
+            tests:
+              - DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText
+
+          - id: PrintMark-DocumentModel-Footnotes
+            title: >-
+              The DocumentModel shall describe a footnote reference as an inline that carries the label and a copy of
+              the blocks of its note, and that reads as no text inside a sentence.
+            justification: |
+              Layout places the note at the bottom of a page, so the note must travel with its reference, immutably,
+              and the words of a heading or a sentence (identifiers, titles, the table of contents) must not include a
+              note.
+            tests:
+              - DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText
+
+          - id: PrintMark-DocumentModel-CrossReference
+            title: >-
+              The DocumentModel shall describe a numbered cross-reference as an inline that carries a copy of its
+              references (kind, name, and the flags of the written form) and its typed text, and the labels of tables,
+              figures, and code blocks as the identifier that was written.
+            justification: |
+              Layout writes the number, so the model must keep what was written, immutably, and the typed text stands
+              for the reference where no layout is at hand.
+            tests:
+              - CrossReference_Items_AreCopiedAndCompareByValue
+
+          - id: PrintMark-DocumentModel-Math
+            title: >-
+              The DocumentModel shall describe TeX math as an inline that carries the TeX text, whether it was written
+              as display math, the math as typed with its dollar signs (which is its plain text, the text of the places
+              that cannot hold a picture), and the line, as a block for a display equation that carries the TeX text,
+              the math as typed, and the label of a numbered equation, and shall tell whether inline content holds math
+              at any depth (inside emphasis, a span, or a link), so that a place that lays its content out as text can
+              draw the math and a place that only holds plain text keeps the source.
+            justification: |
+              Layout draws the equation, so the model must keep the TeX, and it must keep what was written so that the
+              words of a heading or a sentence, and the text where the math is not drawn (the bookmarks, the title of
+              the document, an anchor), are what the author typed.
+            tests:
+              - MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex
+              - MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock
+              - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
+              - DocumentModel_InlineMath_CarriesTexSourceLabelAndLine
+              - DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel
+              - DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText

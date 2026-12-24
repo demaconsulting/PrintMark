@@ -29,6 +29,7 @@ There is no limit on the number of parts, files, or attachments, and none on the
 | Limit | Value | What happens |
 | --- | --- | --- |
 | Raster image | {{maxRasterPixels}} pixels | `PM0025` warning: the file is not used. |
+| Resource read by a resolver | 16 MiB (default) | `PM0024` warning: the file is refused, with the reason. |
 | Vector picture | {{maxVectorOperations}} operations | `PM0038` warning: more are drawn as pixels. |
 | Picture drawn as pixels | {{maxVectorPixels}} pixels | The width is reduced to stay within the limit. |
 | Code with `wrap=false` | {{codeMinSize}} points | `PM0031` warning: the lines wrap when still too wide. |

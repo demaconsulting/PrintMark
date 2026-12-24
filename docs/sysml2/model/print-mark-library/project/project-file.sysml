@@ -43,6 +43,8 @@ package PrintMarkLibrary_ProjectFile {
         attribute sources : String [0..*];
         attribute eachFile : Boolean;
         attribute numbered : Boolean;
+        // Whether the headings of a content part are appendices (appendix: true), lettered A, B, C
+        attribute appendix : Boolean;
         attribute title : String [0..1];
         attribute depth : Integer [0..1];
         attribute groups : String [0..*];
@@ -101,6 +103,8 @@ package PrintMarkLibrary_ProjectFile {
         attribute tocTitle : String [0..1];
         attribute linkBaseUrl : String [0..1];
         attribute linkRootFolder : String;
+        attribute pandocInputFiles : String [0..*];
+        attribute pandocHintFolder : String [0..1];
         attribute pdfA : String [0..1];
         attribute parts : PartSpec [0..*];
         attribute runs : RunSpec [0..*];
@@ -108,7 +112,7 @@ package PrintMarkLibrary_ProjectFile {
     }
 
     part def ProjectFile {
-        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers and depth, table of contents defaults, link base address, PDF/A level, and attachments with their names checked), resolves the paths in it, and reports what is wrong or unknown; a project without usable content, an empty part identifier, and an unsafe attachment name are errors. */
+        doc /* Binds a native project file to the model of the project (parts, page runs, heading numbers and depth, table of contents defaults, link base address, PDF/A level, and attachments with their names checked), resolves the paths in it, and reports what is wrong or unknown; a project without usable content, an empty part identifier, and an unsafe attachment name are errors. In frame mode (the x-printmark key of a Pandoc defaults file) the text ${input-files} is a valid file entry and a map without files and parts has one body part; elsewhere the token is an error. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -117,6 +121,8 @@ package PrintMarkLibrary_ProjectFile {
                 "src/DemaConsulting.PrintMark/Project/AttachmentFile.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/ProjectFileAppendixTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Project/PandocFrameTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Project/TocPartTests.cs");
             designFiles = ("docs/design/print-mark-library/project/project-file.md");
             verificationFiles = ("docs/verification/print-mark-library/project/project-file.md");

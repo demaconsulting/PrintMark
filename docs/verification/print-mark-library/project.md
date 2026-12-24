@@ -40,6 +40,12 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject`: a defaults file in a subfolder with input files
   relative to the working folder gives a table of contents part before the body, the metadata and the title of the title
   file, heading numbers, and the information for the template and for the filter key (no warning).
+- `ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint`: bare names beside a defaults file loaded from the folder
+  above are an error with the hint that names the file found, and load with the key `base: defaults-file` and with the
+  choice of the host.
+- `ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject`: a frame gives the parts (cover, contents, body at the
+  token, signatories), the theme, and the output; the metadata of the frame beats the metadata of the defaults; a frame
+  that names a project file takes its structure from that file and the input from the defaults.
 - `ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey`: keys set at one to four levels have the value of the
   highest level that sets them, and the title and author of the PDF information come from the layered metadata.
 - `ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList`: with real files, command-line values for an
@@ -95,6 +101,21 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   attachment outside the roots are errors that name the file, and only the permitted attachment is embedded.
 - `ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts`: a project file outside the roots of the scope gives
   a project with an error, no parts, and no input files, and no exception.
+- `ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent`
+  (`PrintMark-Project-HostAndContentScopes` and `-ContentScopeReads`): a project outside the content root, read through
+  a trusted host scope, loads and compiles the Markdown inside the root with its inline metadata; a project that names a
+  Markdown file, a metadata file, and a theme file outside the root has each refused as an error that names it, with no
+  source read and no metadata taken from the refused file.
+- `ProjectSubsystem_Load_HostAndContentScopes_InvalidScopesAndPath_AreRejectedWithExceptions`
+  (`PrintMark-Project-HostScopeArguments`): through the public API, a missing host scope, a missing content scope, a
+  blank path, and two scopes with different base folders are each rejected with an exception.
+- `ProjectSubsystem_Load_HostThemeSource_FontAndImageComeFromTheThemeFolder` (`PrintMark-Project-HostThemeAssets`):
+  through the public API, a host theme given in the overrides has its font and its layer image read from the folder of
+  the theme file while the content scope is confined to another folder, with no diagnostic, and a font path that leaves
+  the folder of the theme is a font error of the load.
+- `ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains`: through the public API, a project
+  with a theme that extends a theme and a host theme that extends another lists its project file, both themes, and both
+  parents in `ConfigurationFiles`, each once.
 - `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
   anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
   and invalid syntax each give an error of the project file with a line and no exception.
@@ -118,3 +139,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   reaches every part, a part without the key and a part with `toc: true` (also each-file parts, expanded into two parts
   each) are in the contents, and `toc` on a cover and a value of `sometimes` on a content part are two errors with the
   code `PM0012`, the file, and the line (3 and 4).
+
+#### Appendices
+
+- `ProjectSubsystem_Appendices_PartKey_IsReadAndKeptForEachFile` (`PrintMark-Project-PartAppendixKey`, in
+  `Project/ProjectSubsystemAppendixTests.cs`): a project of a body part and an each-file part with `appendix: true`
+  loads without a report, the each-file part becomes two parts (`annex-1` and `annex-2`) that are both appendix parts,
+  and the body part is not.

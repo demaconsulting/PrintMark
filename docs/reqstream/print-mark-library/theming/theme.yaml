@@ -568,3 +568,53 @@ sections:
                   - Theme_SignatoryLineToken_TryParse_ReadsNameAndLength
                   - Theme_SignatoryLineToken_TryParse_OtherNames_AreNotLines
                   - Theme_SignatoryLineToken_TryParse_WrongLength_IsAProblem
+
+              - id: PrintMark-Theme-MarkdownStyles
+                title: >-
+                  The Theme shall hold the style of definition lists, the boxes and their color for task lists, and the
+                  size, rise, and drop of superscripts and subscripts, with the documented defaults, and shall compare
+                  and hash by all of them.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be
+                  taken for the same theme (the theme is a cache key and a comparison subject).
+                tests:
+                  - MarkdownStyle_Equality_DiffersInEveryNewValueAndHashesTheSame
+
+              - id: PrintMark-Theme-FootnoteStyle
+                title: >-
+                  The Theme shall hold the footnote style (numbering, reference, text, indent, label, rule, gap, and
+                  cap) with the documented defaults, give the text of the notes as the body text at 85 percent of its
+                  size unless the style sets one, and compare and hash by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme (the theme is a cache key and a comparison subject).
+                tests:
+                  - FootnoteStyle_Defaults_AreTheDocumentedValues
+                  - FootnoteStyle_BuiltInThemeFile_BindsToTheDefaults
+                  - FootnoteStyle_Equality_DiffersInEveryValueAndHashesTheSame
+
+              - id: PrintMark-Theme-AppendixNumbering
+                title: >-
+                  The Theme shall hold the numbering of appendices with the documented defaults, write the letter of an
+                  appendix in the style of the theme (A to Z and then AA, small letters, or numbers), put the letter in
+                  place of the first counter of the heading number format, and compare by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme.
+                tests:
+                  - AppendixNumbering_Letter_Style_WritesTheCount
+                  - HeadingNumbering_FormatNumber_WithFirst_ReplacesTheFirstCounter
+
+              - id: PrintMark-Theme-CrossReferenceStyle
+                title: >-
+                  The Theme shall hold the style of numbered cross-references with the documented defaults (English
+                  words in the singular and the plural for the six kinds, links, ranges, the comma and the en dash, the
+                  page template, and no color or underline of its own), choose the words of a kind (the appendix words
+                  only for an appendix), and compare by all of it.
+                justification: |
+                  Layout reads these values from the theme, and two themes that differ in one of them must not be taken
+                  for the same theme.
+                tests:
+                  - CrossReferenceStyle_Defaults_AreTheDocumentedValues
+                  - CrossReferenceStyle_PrefixOf_ChoosesByKind
+                  - CrossReferenceStyle_Equality_DiffersInEveryValueAndHashesTheSame

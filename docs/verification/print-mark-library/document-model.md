@@ -30,6 +30,11 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; paragraph inline content;
   list order, start number, looseness, and items; the blocks of a list item and of a quotation; code text and language.
 - `DocumentModel_Block_Attributes_DefaultIsEmpty`: a block starts with an empty attribute bag.
+- `DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants`: a list is decimal with a period and a heading is
+  numbered and listed by default; a derived list holds a roman numbering with parentheses and a start of 4, and a
+  derived heading is neither numbered nor listed.
+- `DocumentModel_PageBreak_IsABlockWithSourceAndLine`: a page break is a block with its source name and line, and equal
+  to another page break with the same values.
 - `DocumentModel_Block_WithExpression_LeavesOriginalUnchanged`: a derived copy changes, the original does not.
 - `DocumentModel_Collections_AreCopiedWhenCreatedOrDerived`: after the producer adds to or clears its own lists, the
   document, a paragraph, and an emphasis still hold what they were given, a derived copy holds the list that was set
@@ -59,5 +64,33 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent` (`PrintMark-DocumentModel-Span`): a span exposes its
   class and content, copies the list it was given (a later change is not seen), has the plain text of its content also
   inside strong text and through `ToPlainText`, and a derived span has the new content.
+- `DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt` (`PrintMark-DocumentModel-InlineImage`): an inline
+  image exposes its picture reference and alternative text, and its plain text is the alternative text (nothing for a
+  decorative picture), also through `ToPlainText`.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.
+- `DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText` (`PrintMark-DocumentModel-DefinitionLists`): a
+  definition list, its items, terms, and definitions copy the lists they are given (a later change by the producer is
+  not seen) and reject null, a superscript and a subscript read as the text of their content, and a list item has no
+  task state unless one is given.
+- `DocumentModel_FootnoteRef_CopiesItsBlocksAndReadsAsNoText` (`PrintMark-DocumentModel-Footnotes`): a footnote
+  reference keeps its label and a copy of its blocks (a later change by the producer is not seen), reads as no text
+  inside a sentence, derives a variant with other blocks, and rejects null.
+- `CrossReference_Items_AreCopiedAndCompareByValue` (`PrintMark-DocumentModel-CrossReference`): a numbered
+  cross-reference copies its references (a later change by the producer is not seen), reads as the text that was typed,
+  and a reference compares by value.
+- `DocumentModel_InlineMath_CarriesTexSourceLabelAndLine` and
+  `DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel` (`PrintMark-DocumentModel-Math`): inline math keeps its
+  TeX, mode, source text (its plain text), label and line, a display equation is a block with its TeX, source, line and
+  label (or none), and equal equations compare equal.
+- `MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex`,
+  `MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock`, and
+  `MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines` (`PrintMark-DocumentModel-Math`, in
+  `MarkdownParserMathTests.cs`, which builds the model through the parser, as the cross-reference scenarios do): an
+  inline equation exposes its TeX and its mode, a display equation is a block with its TeX, its label (or none), and its
+  line and source name, and the source of an inline equation is the math as typed.
+- `DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText` (`PrintMark-DocumentModel-Math`):
+  content holds math when an equation is inside emphasis, strong text, strike-through, a superscript, a subscript, a
+  span, or a link (also inside two of them), and does not hold math for text, code, or a link that spells `$x$` as text
+  or code; empty content has none; the plain text of text and a link with an equation is `a $x$` (the math as typed);
+  and a null list throws `ArgumentNullException`.

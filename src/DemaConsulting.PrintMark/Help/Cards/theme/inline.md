@@ -27,7 +27,7 @@ examples:
           label: {font: Liberation Serif, size: 10, bold: true, italic: true, color: $accent, background: "#FEF3C7"}
           shout: {text-transform: uppercase, letter-spacing: 0.05em}
           tiny: {font-variant: small-caps, small-caps-size: 85%}
-        inline-code: {font: Liberation Mono, size: 9.5, color: "#7C2D12", background: "#F3F4F6"}
+        inline-code: {font: Liberation Mono, size: 9.5, color: "#7C2D12", background: "#F3F4F6", break-tokens: true}
         link: {color: $accent, underline: false}
   - name: scaled
     kind: snippet
@@ -75,13 +75,16 @@ lower theme defines keeps the keys that you leave out; `none` as the value remov
 
 ## Inline code
 
-`inline-code` has `font`, `size`, `scale`, `color`, and `background`:
+`inline-code` has `font`, `size`, `scale`, `color`, `background`, and `break-tokens`:
 
 - `font`: the family; the default is the family of the `code` style, Liberation Mono.
 - `size`: an absolute size, 1 to 400 points, that does not follow the surrounding text. Unset unless you give it.
 - `scale`: a multiple of the surrounding size, 0.3 to 3, default `0.9`.
 - `color`: the default is the color of the surrounding text.
 - `background`: a color for a panel behind the text, or `none`. The default is no panel of its own.
+- `break-tokens`: `true` by default. An identifier or path that is wider than a line breaks after `_ . / \ - :` and
+  at camelCase boundaries, and anywhere when a piece is still too wide; no hyphen is drawn and extracted text keeps
+  the original. `false` breaks it only between characters.
 
 Give `size` or `scale`, not both: both in one map is a `PM0012` error at the `scale`, and neither value is
 applied (the previous value stays). A value out of its range is also `PM0012` and is not applied. The snippet

@@ -1,20 +1,33 @@
 ### SvgTranslator
 
-The SvgTranslator unit turns the text of an SVG picture into a drawing of paths and real text that the PDF file can hold
-as vector graphics, or says why it cannot. Its source files are `Layout/SvgTranslator.cs` and its parts
-`SvgTranslator.Values.cs`, `SvgTranslator.Paths.cs`, `SvgTranslator.Text.cs`, `SvgTranslator.Markers.cs`, and
-`SvgTranslator.Filters.cs`; the drawing it builds is described in `Layout/VectorDrawing.cs`. The unit was added with the
-vector figures; the investigation and the decisions that led to it are recorded in this document, in *Investigation and
-Decisions*.
+The SvgTranslator unit turns the text of an SVG picture into a drawing of paths, real text, gradients, clips, and
+embedded images that the PDF file can hold as vector graphics, or says why it cannot. Its source files are
+`Layout/SvgTranslator.cs` and its parts `SvgTranslator.Values.cs`, `SvgTranslator.Paths.cs`, `SvgTranslator.Text.cs`,
+`SvgTranslator.Markers.cs`, `SvgTranslator.Filters.cs`, `SvgTranslator.Styles.cs` (style sheets),
+`SvgTranslator.Paint.cs` (gradients), `SvgTranslator.Clip.cs` (clip paths), `SvgTranslator.Use.cs` (the `use` element),
+and `SvgTranslator.Images.cs` (embedded images); the drawing it builds is described in `Layout/VectorDrawing.cs`, and
+the placement that an SVG file is drawn in (its size and background) in `Layout/PictureOptions.cs`. The unit was added
+with the vector figures; the investigation and the decisions that led to it are recorded in this document, in
+*Investigation and Decisions*.
+
+**Unit boundary.** The files named `SvgTranslator.*.cs` are partial class files of one class, so the style sheet reader
+and resolver of `SvgTranslator.Styles.cs` is an inseparable part of this unit, not a unit of its own, unlike
+`MathRenderer`. A unit is a class or a tightly coupled set of types that is specified, tested, and reviewed as one; the
+style sheet code shares the state and the limits of the translator, runs as a pass of one translation, and has no
+interface that anything else calls. Its behavior is specified by the requirements `PrintMark-SvgTranslator-StyleSheets`,
+`-StyleSheetsUnsupported`, and `-StyleSheetsLimits` of this unit, and its tests (`Layout/SvgTranslatorStyleTests.cs`)
+and source are in the review set of this unit.
 
 #### Purpose
 
 A diagram or an SVG picture is a drawing: lines, curves, filled shapes, and labels. Written into the PDF file as pixels
 it is blurred when it is enlarged, prints at the resolution of its pixels, makes the file large, and loses its labels as
-text. The unit translates an SVG into the display list `VectorDrawing` (paths, text runs, and clips, with every
-transform applied), which `VectorPainter` of the Rendering subsystem writes as the paths and text of the page. It is the
-only code that reads SVG, and it knows nothing about PDF, CanvasNet, or files: it reads a string and returns a drawing
-or a reason.
+text. The unit translates an SVG into the display list `VectorDrawing` (paths, text runs, gradients, images, and
+clips, with every transform applied), which `VectorPainter` of the Rendering subsystem writes as the paths, text,
+shadings, and images of the page. It is the only code that reads SVG, and it knows nothing about CanvasNet or files: it
+reads a string and returns a drawing or a reason. The one thing it takes from outside is the decoding of the PNG and
+JPEG images that an SVG embeds, which it asks of `ImageLibrary` (the same code that decodes the pictures of a figure,
+see *Embedded images*), and the only PDF type in its output is the `PdfImage` of such an image.
 
 The rule that governs the unit is *translate or fall back*: what the unit cannot draw exactly it does not draw at all.
 It returns no drawing and a reason, and the caller (`ImageLibrary`) draws the whole picture as pixels instead and
@@ -41,12 +54,11 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 - **No vector bridge.** CanvasNet has no operation that gives a diagram as a vector scene or display list, and no writer
   of PDF content: its PDF package only reads and rasterizes PDF files. PdfKit writes content operators and has no
   knowledge of SVG. Something in PrintMark therefore has to turn SVG text into PdfKit operations.
-- **SVG output exists but is mostly not public.** CanvasNet writes SVG for the three diagram kinds, for MathML, and for
-  an SVG source, but the methods that return the SVG text and the typed SVG model are internal to the package. The only
-  public way to get the SVG text is the file-based operation of its viewer (`ImageRenderer.Execute`, with an output file
-  of the `.svg` kind): it reads the source from a path and writes the SVG to a path. There is no overload that takes a
-  stream or bytes and none that returns the text. An upstream request for a public in-memory operation (CanvasNet issue
-  184) is open; when it is delivered, `CanvasNetSvgExport` is the one place that changes.
+- **SVG output is public and in memory.** CanvasNet writes SVG for the three diagram kinds, for MathML, and for an SVG
+  source, and its viewer gives the SVG text, with the natural size and the notes, from a stream and a logical location
+  (`CanvasNetViewer.RenderSvg`), reading every file that the source names through a resolver that the caller supplies.
+  This replaced the file-based operation that this investigation started from (a source read from a path and the SVG
+  written to a path, with no overload that takes a stream); `PictureRenderer` is the one place that calls it.
 - **The SVG that CanvasNet writes is a small, regular subset.** A census of diagrams of all Mermaid, PlantUML, and
   Vega-Lite kinds shows the elements `svg`, `g`, `path`, `rect`, `line`, `circle`, `text`, and `title`; colors, strokes,
   dashes, caps, font attributes, text anchors, and `translate` and `matrix` transforms; and the fonts of the Liberation
@@ -55,9 +67,12 @@ from the natural drawing, and the renderer wrote one image object inside the fig
   unit also reads the common shapes, all path commands, text with `tspan`, markers, and the one filter of those views.
 - **PdfKit can write what the translation needs**: save and restore of the graphics state, transforms, line width, caps,
   joins, miter limit and dashes, fill and stroke colors, graphics states with opacity, paths of lines and curves,
-  filling with both rules, stroking, clipping, text objects with an embedded font and a text matrix, marked content for
-  tagging, and artifacts. It cannot write shadings, tiling patterns, or soft masks, so gradients, patterns, and masks
-  stay pixels (this is one of the upstream requests).
+  filling and clipping with both rules, stroking, text objects with an embedded font and a text matrix, marked content
+  for tagging, and artifacts. When this part was first written PdfKit could not write shadings, tiling patterns, or soft
+  masks, so gradients, patterns, and masks stayed pixels (an upstream request). PdfKit 0.1.0 writes the shadings of the
+  gradients of SVG (`PdfShading.Axial` and `PdfShading.Radial`, with extended ends and the opacity of every stop, which
+  PdfKit writes with a luminosity soft mask when a stop is not opaque) and images; it still writes no tiling patterns,
+  so patterns and masks stay pixels.
 
 ##### Problem A: how SVG text becomes PDF content
 
@@ -76,26 +91,48 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 ##### Problem B: how to get the SVG text of a diagram
 
 - **B1**: Use the public file-based operation of CanvasNet in a private scratch folder (FileScope's `ScratchDirectory`),
-  confined to that folder, behind one internal seam (`CanvasNetSvgExport`). Chosen, as the interim route: Uses only
-  advertised, public features; the seam is replaced in one place when an in-memory operation exists. Costs about half a
-  second per distinct diagram (the result is kept for the compile).
+  confined to that folder, behind one internal seam. Rejected now (it was the interim route, and it was used until the
+  in-memory operation existed): it cost about half a second per distinct diagram, needed a folder that was not content
+  of the document, copies of the approved data files, and a rewrite of the data addresses of a chart, and made a chart's
+  files depend on a policy of the tool instead of the resolver of the caller.
 - **B2**: Call the internal methods of CanvasNet by reflection. Rejected: Fast and file free, but it breaks the rule
   that shared packages are used by their advertised features and not their internals, breaks with the next prerelease,
   fails under trimming, and is a review and security risk.
-- **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case; the interim
-  route plus an upstream request is cheaper than a second change later.
-- **B4**: Use the scratch folder in every compile, whatever the scope. Chosen (this reverses the first decision, which
-  guarded the scratch folder behind a trusted scope and drew a diagram as pixels in a confined compile): the folder is
-  created and read by the tool itself, never by document content, so the promises of a scope (no file for no scope, and
-  the roots and links of a contained scope) are about the content of the document and stay true; a confined build gets
-  vector diagrams instead of blurry, unsearchable pixels. CanvasNet itself stays confined to the folder.
+- **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case.
+- **B4**: Use the scratch folder in every compile, whatever the scope. Rejected with B1: it gave a confined build vector
+  diagrams, but only because the folder was the tool's own and always open.
+- **B5**: Use the in-memory operation of the viewer (`RenderSvg`) with a resolver, behind one internal seam
+  (`PictureRenderer`). Chosen: it uses an advertised, public feature, makes no file, folder, or temporary file, gives
+  deterministic text, and lets the resolver of the caller be the whole file policy (the data of a chart, an include, and
+  the images of an SVG are read relative to the picture through it).
 
-The consequence of B1 and B4 is that the scratch folder is the tool's own, always open: PrintMark always has access to
-the folder it creates, whatever the file scope of the compile (none, contained, or trusted), and the scope is neither
-consulted nor widened. An SVG *file* does not need the scratch folder at all, because its bytes are read through the
-scope and translated in memory, so it is a vector drawing with any scope. If the
-scratch folder cannot be created or written, the diagram falls back to pixels with the warning `PM0038` (an error in a
-strict project), and it is never an error of its own.
+The consequence of B5 is that the tool has no file access of its own: a diagram is a vector drawing under every file
+access of the compile (no resolver, a scope that confines file access, a trusted scope, or files held in memory), and so
+is an SVG file, whose bytes are read through the resolver and translated in memory. If the renderer fails for a reason
+that is not a mistake in the diagram, the diagram is a problem of its own (`PM0026`); a diagram that the translator
+cannot draw exactly falls back to pixels with the warning `PM0038` (an error in a strict project).
+
+##### Problem C: the features of exported SVG (style sheets, clip paths, `use`, gradients, images)
+
+Pictures that editors and plotting libraries export use a `style` element, clip paths, `use`, gradients, and (in the SVG
+that CanvasNet writes for a composition of other pictures) `image` elements with data addresses. The first version of
+the unit refused all of them, and a document with such pictures got 300 dpi bitmaps and the warning `PM0038` (issue 52).
+The options:
+
+- **C1**: Keep refusing them. Rejected: the loss is real (no selectable text, larger files, blurred prints), and each of
+  these features has an exact vector translation.
+- **C2**: Resolve everything in CanvasNet and hand PrintMark a flat SVG. Rejected: CanvasNet resolves a style sheet when
+  it flattens an SVG file but not in every path, and it keeps gradients, clip paths, and `use` as they are; the unit has
+  to read them either way, and it must also read the SVG of hand-written and tool-exported files that reach it
+  unchanged.
+- **C3**: Read these features in the translator, exactly, and refuse only what the PDF cannot say. Chosen. A style sheet
+  is resolved into the properties of the elements before they are read (the rest of the unit sees properties only); a
+  gradient becomes a shading in a coordinate system of its own, which keeps every transform exact; a clip path becomes
+  a clip of the drawing; `use` draws the copy of the referenced element with the style of the `use`; an image becomes an
+  image of the PDF file. Each feature has a bounded reader, because the SVG is input that cannot be trusted.
+
+The rule is unchanged: whatever the unit cannot draw exactly is refused with a reason (the named constructs are in
+*Fallbacks*), and the picture is never drawn in part.
 
 ##### Text strategy
 
@@ -122,33 +159,42 @@ to Chinese, Japanese, or Korean labels, so no alternative text for a run is ever
 
 ##### Fallbacks
 
-The translator returns a reason and no drawing for: gradients, patterns, masks, clip paths, any filter other than the
-label background, images, `use`, nested `svg`, style sheets (the `style` element or a reference to a style sheet; the
-`style` attribute is read), `foreignObject`, `textPath`, letter and word spacing, text length adjustment, the writing
-mode, text decoration, group opacity over several children, opacity that cannot equal the SVG result, an alignment of
-the `viewBox` other than the default, the line joins `miter-clip` and `arcs` of SVG 2 (the drawing has the miter, round,
-and bevel joins, and these two differ from the miter), a declaration of a `style` attribute with an exclamation mark
-other than a trailing `!important`, a font weight outside 1 through 1000, a marker used in a way that cannot be drawn
-exactly, a character that no font face can show, a dash list of more than 128 entries, numbers that are out of range
-(see *Error Handling*), and the limits. The reason is worded to complete "is drawn as pixels, not as vectors: ..." and
-is reported by the warning `PM0038`.
+The translator returns a reason and no drawing for: patterns, masks, any filter other than the label background, a
+gradient used as a stroke, as the fill of text, or inside a marker, a spread method other than `pad`, a radial gradient
+whose focal circle is not inside its circle, an image that is not a data address of a PNG or a JPEG (a file or a web
+address), a clip path with more than one shape or with text or `use` in it, the units of the bounding box on a clip path
+of a group, text, `use`, or image, a `use` of another file or of an element that is being drawn, a `symbol` or nested
+`svg` that has a transform or another alignment, nested `svg` outside `use`, a style sheet that has a combinator, a
+pseudo-class or pseudo-element, an attribute selector, a namespace, an at-rule, another type or medium, or text that is
+not a rule, a reference to a style sheet file (the processing instruction), `foreignObject`, `textPath`, letter and word
+spacing, text length adjustment, the writing mode, text decoration, group opacity over several children, opacity that
+cannot equal the SVG result, an alignment of the `viewBox` other than the default, the line joins `miter-clip` and
+`arcs` of SVG 2 (the drawing has the miter, round, and bevel joins, and these two differ from the miter), a declaration
+of a `style` attribute with an exclamation mark other than a trailing `!important`, a font weight outside 1 through
+1000, a marker used in a way that cannot be drawn exactly, a character that no font face can show, a dash list of more
+than 128 entries, numbers that are out of range (see *Error Handling*), and the limits. The reason is worded to complete
+"is drawn as pixels, not as vectors: ..." and is reported by the warning `PM0038`.
 
 ##### The cascade that is read
 
-The translator applies what a browser does with the attributes it supports, and nothing in between. A declaration of the
-`style` attribute wins over the presentation attribute of the same name; within the `style` attribute the last
-declaration wins unless an earlier one is marked `!important` (an important declaration wins over every other one of the
-attribute, and the last of the important ones wins among them). `currentColor` as a fill or a stroke is inherited as the
-keyword and resolved with the `color` property of the element that is painted (the rule of CSS Color 4, which CanvasNet
-and browsers follow), so a child that sets its own `color` is painted with that. All 148 color names of CSS are known
-(the table was checked against the colors that CanvasNet draws for every name). A root that is not displayed
-(`display="none"`) draws nothing at all, as the SVG definition says; it is still read for a style sheet, which could
-display it, and a hidden root with `visibility` follows the inheritance of that property (a child can be visible). A
-property whose value is one of a few keywords (`fill-rule`, `font-style`, `text-anchor`, `visibility`, `xml:space`) is
-inherited, and a value that is not one of its keywords is invalid and ignored, as CSS says, so the element keeps the
-value that it inherits (`<g fill-rule="evenodd"><path fill-rule="invalid"/></g>` is filled with the even-odd rule);
-keywords are matched without regard to case. Properties whose invalid value would change the drawing in a way that
-cannot be kept (a line cap or join, a color, a length, a font size or weight) are not ignored: they refuse the picture.
+The translator applies what a browser does with the attributes it supports, and nothing in between. The weakest source
+of a property is the presentation attribute; the rules of the style sheet that select the element beat it (the more
+specific rule wins, an id over a class over a type, and of equal specificity the later one); the declarations of the
+`style` attribute of the element beat the rules; and a declaration marked `!important` beats every declaration that is
+not, an important declaration of the `style` attribute beating an important rule. Within one source the last declaration
+wins. The reading is one function (`ReadProperties`) that applies the normal declarations of the rules and the attribute
+and then the important ones, so every place that reads an element (shapes, text, definitions, copies) sees the same
+properties. `currentColor` as a fill or a stroke is inherited as the keyword and resolved with the `color` property of
+the element that is painted (the rule of CSS Color 4, which CanvasNet and browsers follow), so a child that sets its own
+`color` is painted with that. All 148 color names of CSS are known (the table was checked against the colors that
+CanvasNet draws for every name). A root that is not displayed (`display="none"`) draws nothing at all, as the SVG
+definition says unless a rule of the style sheet displays it (the sheet is read first), and a hidden root with
+`visibility` follows the inheritance of that property (a child can be visible). A property whose value is one of a few
+keywords (`fill-rule`, `font-style`, `text-anchor`, `visibility`, `xml:space`) is inherited, and a value that is not one
+of its keywords is invalid and ignored, as CSS says, so the element keeps the value that it inherits
+(`<g fill-rule="evenodd"><path fill-rule="invalid"/></g>` is filled with the even-odd rule); keywords are matched
+without regard to case. Properties whose invalid value would change the drawing in a way that cannot be kept (a line cap
+or join, a color, a length, a font size or weight) are not ignored: they refuse the picture.
 
 ##### Operation budget
 
@@ -172,44 +218,64 @@ viewers or printers with vector figures is reported, the natural place for an op
 
 - **Determinism.** The translation reads no clock, no random value, and no machine font; operations keep the order of
   the picture; coordinates are computed with `double` in a fixed order; the numbers are written by PdfKit with invariant
-  formatting; and the name of the scratch folder never enters the output (error messages have it replaced by the logical
-  name `picture.mmd`). The same SVG gives equal drawings, and the same document gives the same bytes.
+  formatting; and no folder name enters the output (there is no scratch folder, and an error message names the logical
+  location of the picture, such as `picture.mmd`). The same SVG gives equal drawings, and the same document gives the
+  same bytes.
 - **PDF/UA.** The drawing is written inside the marked content of the figure element, with the alternative text and the
   bounding box, or as a layout artifact for a decorative picture; the structure logic of the renderer is unchanged, and
   all text is in embedded fonts. The accessibility check of PdfKit runs on every compile and is empty for vector
   figures.
 - **PDF/A-3.** All fonts are embedded, no external reference is written, and no image object is written for a vector
-  picture; transparency uses graphics states with the constant opacity that PDF/A-2 and later allow. The PDF/A check
-  runs on every compile and finds nothing for vector figures.
+  picture that embeds none; transparency uses graphics states with the constant opacity that PDF/A-2 and later allow.
+  A gradient whose stops are not all opaque needs a soft mask, which PDF/A-1 forbids and PDF/A-2 and later (so the
+  PDF/A-3 that the library writes) allow; PdfKit writes the mask for the shading from the stop opacities, and the PDF/A
+  check of PdfKit finds nothing in it (the library never writes PDF/A-1, so no gradient is refused for its opacity). The
+  colors of shadings and images are device RGB under the output intent, like every other color. The PDF/A check runs on
+  every compile and finds nothing for vector figures.
 
 #### Data Model
 
 - **`VectorDrawing`** (`Width`, `Height`, `Ops`): the drawing, in the units of the natural size of the picture in pixels
   (y grows downward), white where nothing is drawn. It holds no PDF, CanvasNet, or file type.
 - **Operations** (`IVectorOp`): `VectorPath` (segments `MoveTo`, `LineTo`, `CurveTo`, and `Close` with their coordinates
-  after every transform, an optional fill with the fill rule and opacity, and an optional stroke with width, cap, join,
-  miter limit, dash pattern, phase, and opacity), `VectorText` (the text, the `FontFace`, the size, the six elements of
-  the matrix that places the run, the color, and the opacity), and `VectorClipStart` with `VectorClipEnd` (a clip path
-  that limits what is drawn until its end, nested like brackets; used for the box of a marker).
+  after every transform, an optional fill with the fill rule and opacity or an optional `VectorGradient` instead of the
+  color, and an optional stroke with width, cap, join, miter limit, dash pattern, phase, and opacity), `VectorText` (the
+  text, the `FontFace`, the size, the six elements of the matrix that places the run, the color, and the opacity),
+  `VectorImage` (a `PdfImage`, the six elements of the transform of its unit square into the drawing, and the opacity),
+  and `VectorClipStart` with `VectorClipEnd` (a clip path with its fill rule that limits what is drawn until its end,
+  nested like brackets; used for the box of a marker, the clip path of an element, the viewport of a `symbol`, and the
+  cut of a sliced image). A `VectorGradient` is a kind (axial or radial), the two points (or circles) in the coordinate
+  system of the gradient, the six elements of the transform from that system into the drawing, and the stops (offset,
+  color, and the opacity of the stop already multiplied with the opacity of the fill and the shape).
 - **`SvgTranslator`** is a sealed class whose instance lives for one call. Its state is the fonts, the operations so
-  far, the markers and filters that the SVG defines (found before anything is drawn, because a reference may come before
-  its definition), the templates that were read from them (a marker is read once and placed as often as it is used), the
-  marker depth, and the budget of operations that is left. `Style` is an immutable record of the inherited properties
-  (fill, stroke, line settings, font with its numeric weight, anchor, baseline, white-space mode, visibility, the
-  `color` property with the `currentColor` state of fill and stroke, and the three marker properties).
+  far, the style sheet, the markers, filters, gradients, and clip paths that the SVG defines and the elements that `use`
+  refers to (found before anything is drawn, because a reference may come before its definition), the templates that
+  were read from them (a marker, gradient, or clip path is read once and used as often as it is referred to), the
+  elements that are being used (a stack, which finds a reference that leads back to itself), the images that were
+  decoded (by address), the marker depth, and the budget of operations that is left. `Style` is an immutable record of
+  the inherited properties (fill, stroke, line settings, font with its numeric weight, anchor, baseline, white-space
+  mode, visibility, the `color` property with the `currentColor` state of fill and stroke, and the three marker
+  properties).
 - **Constants**: the operation limit (`DefaultMaxOperations`, 200,000, which the image library uses and the help card
   names as `maxVectorOperations`), the longest SVG text (32 million characters), the deepest nesting (64), the most
-  attributes of an element (128), the most markers and filters (256), the most entries of a dash list (128), and the
-  largest number of the drawing (10 million units: coordinates, lengths, and the factors of matrices alike).
+  attributes of an element (128), the most definitions (markers, filters, gradients, clip paths, and reused elements
+  together, 256), the most entries of a dash list (128), and the largest number of the drawing (10 million units:
+  coordinates, lengths, and the factors of matrices alike). The style sheet is limited to 262,144 characters (all
+  `style` elements together), 2,000 rules (one for each selector of a list), 20,000 declarations, selectors of at most
+  256 characters, and 64 `style` elements; a gradient to 256 stops and a chain of 16 gradients by `href`; the copies of
+  elements for definitions and reuse to 200,000 elements, and the elements that all the uses expand to, together, to
+  1,000,000 (which is what ends a chain of uses that each use the next ten times, whose drawing would be exponential);
+  the images to 256 for a picture, 16 MiB for one, and 64 MiB together.
 - **Supported subset.** Elements: `svg`, `g`, `defs`, `title`, `desc`, `rect` (with `rx` and `ry`), `circle`, `ellipse`,
   `line`, `polyline`, `polygon`, `path` (all commands in absolute and relative form, arcs converted to curves), `text`,
-  `tspan`, `marker`, and the one filter. Properties: `transform` (translate, scale, rotate also about a point, skew, and
-  matrix), `viewBox` with the default alignment, fill and stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and `rgba()`,
-  the 148 color names of CSS, `currentColor` with the `color` property, `none`), `fill-opacity`, `stroke-opacity`,
-  `opacity` where it equals the SVG result, `fill-rule`, stroke width, caps, the joins miter, round, and bevel, miter
-  limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`, `xml:space`, `display` and
-  `visibility`, the `style` attribute (with `!important`), and the marker properties. Elements of other namespaces are
-  skipped.
+  `tspan`, `marker`, the one filter, `style`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `use` (and the
+  `symbol` and `svg` that it uses), and `image`. Properties: `transform` (translate, scale, rotate also about a point,
+  skew, and matrix), `viewBox` with the default alignment, fill and stroke colors (3, 4, 6, and 8 digit hex, `rgb()` and
+  `rgba()`, the 148 color names of CSS, `currentColor` with the `color` property, `none`), `fill-opacity`,
+  `stroke-opacity`, `opacity` where it equals the SVG result, `fill-rule`, stroke width, caps, the joins miter, round,
+  and bevel, miter limit, dashes and offset, the font properties, `text-anchor`, `dominant-baseline`, `xml:space`,
+  `display` and `visibility`, the `style` attribute (with `!important`) and the rules of the style sheet, the marker
+  properties, `fill` with a gradient, and `clip-path`. Elements of other namespaces are skipped.
 - **Label background.** A text element with a filter of exactly one flat flood combined over the source (a box of a
   color, with its own opacity, behind the text) is drawn as a filled box before the text. The box is the character cell
   of the text (the advance of its runs by the ascent and descent of the face), which is what the SVG definition and
@@ -225,18 +291,31 @@ viewers or printers with vector figures is reported, the natural place for an op
 
 #### Key Methods
 
-##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason)
+##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason, placement)
 
 Precondition: the arguments are not null (`ArgumentNullException`); the natural size comes from the pixel drawing of the
-same picture. Steps: (1) refuse a missing size and a text longer than the limit; (2) when the text mentions a marker or
-a filter, collect their definitions first; (3) read the XML with a streaming `XmlReader` with DTD processing prohibited,
-no resolver, and a character limit, refusing a style sheet reference before the root; (4) check that the root is an SVG
-element, and compute the root matrix from its size and `viewBox` into the natural size (the default alignment: centered,
-the whole picture visible); (5) walk the elements, computing the inherited style, the transform, and the operations, and
-counting every shape, path segment, polyline and polygon segment, arc (by the curves it becomes), and text run against
-the budget; (6) return the drawing. Postcondition: `true` with a drawing whose size is the natural size (with no
-operation for a root that is not displayed), or `false` with a reason and no drawing.
-The method never throws for the content of the SVG.
+same picture. Steps: (1) refuse a missing size and a text longer than the limit; (2) when the text may have a `style`
+element or a `use`, read the document once for the style sheets and the ids that `use` refers to; (3) when the text
+mentions a marker, a filter, a gradient, a clip path, or a use, collect their definitions and the elements that are
+used; (4) read the XML with a streaming `XmlReader` with DTD processing prohibited, no resolver, and a character limit,
+refusing a reference to a style sheet file before the root; (5) check that the root is an SVG element, and compute the
+root matrix from its size and `viewBox` into the natural size (the default alignment: centered, the whole picture
+visible); (6) walk the elements, computing the inherited style, the transform, and the operations, and counting every
+shape, path segment, polyline and polygon segment, arc (by the curves it becomes), and text run against the budget; (7)
+return the drawing. Postcondition: `true` with a drawing whose size is the natural size (with no operation for a root
+that is not displayed), or `false` with a reason and no drawing. The method never throws for the content of the SVG.
+
+The optional `placement` (an `SvgPlacement`: a width and height in pixels, and a CSS background color or none) is how an
+SVG file takes the `background` of its author, which CanvasNet applies to the SVG text of a diagram, a chart, and an
+equation but leaves alone for an SVG file (it applies the `scale` and the `size` to the SVG file itself, so the
+caller passes the size it gave). When the size differs from the natural size, a
+transform that fits the natural picture into it (the smaller of the two ratios, centered, so the whole picture is
+visible and its proportions are kept, as CanvasNet does for the other kinds) is applied after the root matrix, so every
+coordinate, the size of the text, and the width of the lines follow it, and the drawing has the size of the placement.
+When there is a background, a rectangle over the whole placement is the first operation, in the color and the opacity of
+the color (`transparent` draws nothing), counted against the budget; the color is read as a paint is, so a color that
+the translator does not understand (`hsl(...)`) is refused with a reason and the caller draws the picture as pixels,
+which CanvasNet paints, rather than dropping the background. Without a placement nothing changes.
 
 ##### Paths, shapes, and transforms (`SvgTranslator.Paths.cs`, `SvgTranslator.Values.cs`)
 
@@ -276,6 +355,70 @@ reference, an unknown `orient`, `markerUnits`, or `overflow`, a transform or a p
 a shape that has markers are reasons. A filter other than the flat background, a subregion, other units, a filter on
 anything but `text`, and text that is rotated or skewed under a filter are reasons.
 
+##### Style sheets (`SvgTranslator.Styles.cs`)
+
+Before anything is drawn a pass over the document reads every `style` element (the `type` must be absent or `text/css`
+and the `media` absent or `all`; the text of the element and its CDATA sections are the sheet). The reader strips the
+comments, takes one rule at a time (selectors up to the opening brace, then a block up to the closing brace that is not
+inside a string or a parenthesis, so `url(data:...;base64,...)` keeps its semicolon), and refuses a block inside a block
+and an at-rule. A selector is one compound of an optional type or `*` followed by classes and one id with no space; the
+specificity is `id * 1,000,000 + classes * 1,000 + type`. The rules are indexed by their id, their first class, or their
+type, so the rules that can select an element are found by three dictionary lookups and a short loop for the `*`
+rules, and an element of a picture with the most rules does not test them all; the candidates are sorted by specificity
+and then order. The declarations are lower-cased by name, an important marker is read from the end of the value, and
+anything with another exclamation mark, no colon, or no value is refused. All limits are in *Data Model*; a sheet that
+exceeds one is a reason, so a hostile sheet costs at most a pass over 262,144 characters.
+
+##### Gradients (`SvgTranslator.Paint.cs`)
+
+A `fill` of `url(#id)` is kept in the style as the id (a stroke of `url(...)` is refused at once). When a shape is
+emitted the gradient is read the first time (with the stops and attributes it takes over from the gradients it refers to
+by `href`, the numbers of a line or circle only from a gradient of the same kind), and turned into a `VectorGradient`
+for the shape: the transform from the system of the gradient into the drawing is the transform of the shape, then (for
+the units of the bounding box) the box of the shape (the exact box of its path, curves included, found from the places
+where each curve turns), then the `gradientTransform`. A shape with no width or height has no gradient in the units of
+the bounding box and paints nothing. Percentages are fractions of the box, or (in user space) parts of the viewport of
+the root. The opacity of the stop, of the color of the stop, of the fill, and of the shape are multiplied into the
+stops, so the one mechanism of PdfKit (the soft mask of a shading with transparent stops) carries them all, and no
+graphics state is set for the fill. A gradient with no stop paints nothing, with one stop paints that color, and with a
+line of no length or a circle of no radius paints the last stop, as the SVG definition says.
+
+##### Clip paths (`SvgTranslator.Clip.cs`)
+
+`clip-path` is taken out of the properties of a group, shape, text, `use`, or image before the unsupported properties
+are checked (on any other element it stays refused). The clip path is read once: its units, its `transform`, and its one
+shape (a `rect`, `circle`, `ellipse`, `path`, `polygon`, or `polyline`, built by the same code as the shape elements),
+with the `clip-rule` of the shape or the clip path. The clip is emitted as `VectorClipStart` around everything the
+element draws, with the shape carried by the transform of the element, the `transform` of the clip path, (for the units
+of the bounding box) the box of the shape, and the transform of the shape, in that order. A clip that ends up around
+nothing is taken out again, a clip path without a shape clips everything away (the element is not drawn), and clips of
+nested groups nest. Several shapes are refused because the union of paths of opposite winding is not one path that a
+clip rule reproduces.
+
+##### The use element (`SvgTranslator.Use.cs`)
+
+A `use` is expanded where it stands: the referenced element (a copy that was taken when the definitions were
+collected, because only elements that a `use` refers to are copied) is read as a child of the `use`, with the style of
+the `use`, the transform of the `use`, and a translation by `x` and `y`. A reference that is on the stack of elements
+being used is a cycle and is refused; the nesting depth is the depth of the drawing, so a chain of uses is bounded by
+the same limit as any nesting; the number of elements that all the expansions read is charged against one budget, so
+uses cannot ask for an exponential amount of work even when nothing in them is drawn. A `symbol` or nested `svg` that
+is used becomes a viewport: its `viewBox` fitted into the size that the `use` (or the `svg`) states, or the whole
+viewport of the picture when it states none (known only outside another symbol), and a clip to the viewport unless
+`overflow` says it is visible.
+
+##### Embedded images (`SvgTranslator.Images.cs`)
+
+An `image` is drawn only from a base64 data address of a PNG or a JPEG whose first bytes are those of the kind it says.
+The text is decoded after a bound is computed from its length (no buffer is allocated for an image of more than 16 MiB),
+and `ImageLibrary.DecodeEmbedded` makes the `PdfImage` with the code that decodes the pictures of a figure: a file that
+PdfKit embeds as it is stays as it is, one that it refuses by a documented code (an alpha channel, interlacing) is
+decoded to pixels by CanvasNet at its own size, and a damaged file is a reason. An address that is used again is decoded
+once. The box of the element, its `preserveAspectRatio` (all nine alignments with `meet` or `slice`, and `none`), and
+the transform of the element give the transform of the unit square of the image; `slice` adds a clip to the box. No file
+is read: the translator never reads anything but the text it is given, and the files that a composition links were
+read by CanvasNet through the resolver of the compile before the SVG reached it.
+
 #### Error Handling
 
 Nothing is thrown for content. An internal signal (`SvgUnsupportedException`) is raised at the point where a feature is
@@ -287,11 +430,11 @@ value cannot be read. Numbers that are huge or not finite are a reason (the larg
 check is made on every number that is put into the drawing after all transforms are applied, not on the numbers as they
 are read: the coordinates, the line width, the dashes and their offset, the miter limit, and the four factors of the
 matrix of a text run (also for the content of a marker). A value such as a dash that is finite as written but infinite
-or astronomical after a scale therefore never reaches the drawing, and the renderer never sees a number that it must
-not write into a PDF file. The
-work is limited by the operation budget, the nesting depth, the attribute count, the marker and filter count, and the
-text length, and each of the passes over markers and vertices is a single pass, so the time grows with the size of the
-picture and not faster. A caller that gets a reason draws the picture as pixels; only the caller reports it.
+or astronomical after a scale therefore never reaches the drawing, and the renderer never sees a number that it must not
+write into a PDF file. The work is limited by the operation budget, the nesting depth, the attribute count, the
+definition count, the style sheet limits, the use budget, the image limits, and the text length, and each of the passes
+over markers and vertices is a single pass, so the time grows with the size of the picture and not faster. A caller that
+gets a reason draws the picture as pixels; only the caller reports it.
 
 #### Dependencies
 
@@ -299,10 +442,13 @@ picture and not faster. A caller that gets a reason draws the picture as pixels;
   embedded font that the renderer shows the text with) and **Theme** (the `Rgb` color type).
 - **CanvasNet** (Shared Package): none. The unit does not call CanvasNet (the arcs are converted by its own arithmetic;
   the tests compare them with the geometry helper of CanvasNet); the SVG text comes from the caller.
-- No other unit and no PDF type: the Rendering subsystem depends on the drawing, not on the translator.
+- **ImageLibrary** (`DecodeEmbedded`) for the decoding of an embedded PNG or JPEG, and **PdfKit** only for the
+  `PdfImage` type that it returns (a drawing holds the image, it writes nothing).
+- No other unit: the Rendering subsystem depends on the drawing, not on the translator.
 
 #### Callers
 
-`ImageLibrary` calls `TryTranslate` for an SVG file (its bytes read through the file scope) and for the SVG that
-`CanvasNetSvgExport` wrote for a diagram, and keeps the resulting `VectorDrawing` in the `Picture`. The block layouter,
-the paginator, and the page layout carry the drawing to the renderer, and `VectorPainter` draws it.
+`ImageLibrary` calls `TryTranslate` for the SVG text that `PictureRenderer` obtained from CanvasNet in memory, for an
+SVG file (its bytes read through the content resolver, with the images and nested SVG files that it links read through
+the same resolver) and for a diagram alike, and keeps the resulting `VectorDrawing` in the `Picture`. The block
+layouter, the paginator, and the page layout carry the drawing to the renderer, and `VectorPainter` draws it.

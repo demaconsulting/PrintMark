@@ -53,6 +53,7 @@ examples:
           letter-spacing: 0.01em
           font-variant: normal
           small-caps-size: 80%
+          break-tokens: true
   - name: project
     kind: source
     language: yaml
@@ -106,6 +107,12 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 | `repeat-header` | `true`: the header row is repeated on each page. |
 | `caption`, `number`, `label` | `above` (default) or `below`; `true`; the label, default `Table {n}: `. |
 
+## Long words
+
+`break-tokens` (`true` by default) lets a word in a cell that is wider than its column (a test name, an identifier,
+a path) break after `_ . / \ - :` and at camelCase boundaries, and sizes the columns for it; `false` keeps words
+whole.
+
 ## Captions
 
 The caption text is styled by the `caption` style, see [[theme/figures]]. A table with a caption is listed by a
@@ -114,4 +121,5 @@ The caption text is styled by the `caption` style, see [[theme/figures]]. A tabl
 ## Diagnostics
 
 - `PM0012`: a value outside its range or set, such as `borders: lines` or a `width` above 100%.
-- `PM0027` (warning): the columns of a table are too narrow, so words are broken; shorten the text.
+- `PM0027` (warning): the columns of a table are too narrow even when long words break at their natural points
+  (see `break-tokens`), so words are broken between characters; shorten the text.

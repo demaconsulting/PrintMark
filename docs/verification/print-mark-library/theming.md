@@ -99,11 +99,17 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope`: with
   a scope, the font and an image that a source names are found in its base folder (`assets/...`) and an image that only
   a resource folder holds is taken from there (`res/hero.png`), with no diagnostic from this stage; without a scope the
-  paths of the bound theme stay as written.
+  paths of the bound theme stay as written. That the same holds for files held in memory or a resolver of the theme is
+  proved through the compiler (`PrintMark-ThemeLayers-ThemeResources`, see *Compiler Verification*).
 - `ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed`: with a scope contained in a folder, a
   base folder beside it that holds the image is refused and counts as not holding it, so the image of the resource
   folder is used and nothing is thrown or reported by this stage, while a trusted scope finds the image in the base
   folder (the later stages report a file that cannot be read when the compilation uses it).
+- `ThemingSubsystem_Layers_HostTheme_AssetsComeFromTheFolderOfTheThemeFileAndNowhereElse`: a host theme (made from a
+  file with a trusted host scope) is layered and bound with a resource folder that holds a logo of the same name; the
+  typed theme names the logo beside the theme file, the assets read it from there with the text of that file, and
+  neither the logo of the resource folder, nor a file of the base folder, nor a parent-segment path to it is reachable
+  through the assets (a miss for each).
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a
@@ -392,3 +398,42 @@ valid value, because the layers are merged before the values are read).
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a
   layer that says nothing has none, and a marker that is a list and a template that is a map are two errors at their
   lines.
+
+#### Markdown Styles
+
+- `ThemingSubsystem_MarkdownStyles_BindFromAThemeFileAndStyleTheDocument` (`PrintMark-Theming-MarkdownStyles`): a theme
+  file that states the color and italic of the terms, the indent of the definitions, the done box and its color, and the
+  scale of scripts binds without a report, and the paginated document shows the term in that color and style, the
+  definition at that indent (where the built-in theme indents it less), the box and its color, and the script at that
+  size.
+
+#### Footnotes
+
+- `ThemingSubsystem_Footnotes_BindFromAThemeFileAndStyleTheDocument` (`PrintMark-Theming-Footnotes`): a theme file that
+  states the size and color of the reference, the size of the notes, the label with a dot, and the rule binds without a
+  report, the paginated document shows the number at that size and color, the note and its label at that size, and the
+  rule with that color, width, and thickness; and a file with a cap out of range and a label without `{n}` gives two
+  errors and the default style.
+
+#### Break tokens
+
+- `ThemingSubsystem_BreakTokens_BindFromAThemeFileAndDecideTheBreakingOfTheDocument` (`PrintMark-Theming-BreakTokens`):
+  a theme that switches the table and the inline code off lays a trace matrix out with whole names and the report of
+  narrow columns, the built-in theme breaks the names at their natural points without the report (at least four
+  fragments), a paragraph with a token of 150 characters has none by default and breaks with the typography switch on.
+
+#### Appendix numbering
+
+- `ThemingSubsystem_Appendices_ThemeKeys_ReachTheLabelsOfTheLayout` (`PrintMark-Theming-AppendixNumbering`, in
+  `Theming/ThemingSubsystemTests.Appendices.cs`): a theme text with `format: "{1}-{2}"` and an `appendix` map with the
+  prefix `Annex ` and small letters is bound without a report, and the outline of a document with an appendix heading is
+  "1 Intro", "1-1 Part", "Annex a Limits", "a-1 Channel".
+
+#### Cross-reference style
+
+- `ThemingSubsystem_CrossReferences_ThemeKeys_ReachTheTextOfTheLayout` (`PrintMark-Theming-CrossReferenceStyle`, in
+  `Theming/ThemingSubsystemTests.CrossReferences.cs`) and `BlockLayouter_CrossReferences_FollowTheStyleOfTheTheme` (in
+  `Theming/CrossReferenceStyleTests.cs`): a theme text with a table prefix of "Tab.", the delimiter `&`, no ranges, and
+  the page template `{reference}, p. {page}` is bound without a report and the layout writes "See Tabs. 1 & 2 and Tab. 2,
+  p. 1."; with words, a delimiter, and a color the text is "See Charts 1 / 2 and Figure ??." and the numbers have the
+  color.

@@ -11,6 +11,7 @@ includes:
   - docs/reqstream/print-mark-library.yaml
   - docs/reqstream/print-mark-library/platform-requirements.yaml
   - docs/reqstream/print-mark-library/markdown-parser.yaml
+  - docs/reqstream/print-mark-library/pandoc-preprocessor.yaml
   - docs/reqstream/print-mark-library/document-model.yaml
   - docs/reqstream/print-mark-library/compiler.yaml
   - docs/reqstream/print-mark-library/project.yaml
@@ -39,6 +40,7 @@ includes:
   - docs/reqstream/print-mark-library/layout/page-layout.yaml
   - docs/reqstream/print-mark-library/layout/table-layouter.yaml
   - docs/reqstream/print-mark-library/layout/image-library.yaml
+  - docs/reqstream/print-mark-library/layout/math-renderer.yaml
   - docs/reqstream/print-mark-library/layout/signatory-model.yaml
   - docs/reqstream/print-mark-library/layout/page-numbering.yaml
   - docs/reqstream/print-mark-library/layout/page-layer-painter.yaml

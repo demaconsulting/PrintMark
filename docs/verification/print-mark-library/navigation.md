@@ -282,3 +282,14 @@ output that differs between two compilations of the same input is a failure.
   and one space after the widest number of their level (the number gap is 0), the leader dots of an entry are one dot
   advance apart and end at one place on every line, a character style in the text is in capitals of 85% of the size, and
   the rows of a signer are 13 plus 4 points apart.
+
+#### Appendices
+
+- `NavigationSubsystem_Appendices_HeadingClass_KeepsAnchorsAndLinkTargets` (`PrintMark-Navigation-HeadingAttributes`, in
+  `Navigation/NavigationSubsystemAppendixTests.cs`): headings with `{.appendix}` and `{#sec:tools .appendix}` have the
+  anchors `limits` and `sec:tools` and the destinations of those, the three links that name them (two by the anchor, one
+  to a heading without a class) go to the destinations, and no link is reported.
+- `NavigationSubsystem_SampleProject_TechnicalBuildNotes_AppendicesAreLetteredInContentsAndOutline`
+  (`PrintMark-Navigation-HeadingAttributes`, in `Navigation/SampleProjectTests.cs`): the build notes sample compiles
+  without a report, its outline ends with "Appendix A Pinned toolchain", "A.1", "A.1.1", "A.2", "Appendix B Calibration
+  limits", "B.1", and "B.2", and its contents list the appendices.

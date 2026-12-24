@@ -96,16 +96,18 @@ internal sealed partial class SvgTranslator
     private sealed record PathCommand(PathVerb Kind, double EndX, double EndY, Direction? Start, Direction? End);
 
     /// <summary>
-    ///     Finds the markers and filters of the SVG before anything is drawn.
+    ///     Finds the markers, filters, gradients, clip paths, and the elements that <c>use</c> refers to, before anything is
+    ///     drawn.
     /// </summary>
     /// <remarks>
-    ///     A shape may refer to a marker or a filter that is defined further on in the document, so the definitions are all read
-    ///     first, each as a copy of its element with the properties of the elements around it (a marker draws with what it
-    ///     inherits from its own surroundings, not from the shape). A definition with an id that was used before is ignored, as
-    ///     browsers do.
+    ///     A shape may refer to a definition that comes further on in the document, so the definitions are all read first, each
+    ///     as a copy of its element with the properties of the elements around it (a marker draws with what it inherits from its
+    ///     own surroundings, not from the shape). A definition with an id that was used before is ignored, as browsers do. An
+    ///     element is copied only when it is a definition or when a <c>use</c> element refers to its id (see
+    ///     <see cref="ScanDocument"/>), and the copies together are limited, so a document is never read into memory whole.
     /// </remarks>
     /// <param name="svg">The SVG text.</param>
-    /// <exception cref="SvgUnsupportedException">Thrown when the SVG is nested too deeply or defines too many markers and filters.</exception>
+    /// <exception cref="SvgUnsupportedException">Thrown when the SVG is nested too deeply or defines too many definitions or too much content for reuse.</exception>
     private void CollectDefinitions(string svg)
     {
         using var stringReader = new StringReader(svg);
@@ -130,21 +132,27 @@ internal sealed partial class SvgTranslator
                 ancestors.RemoveRange(depth, ancestors.Count - depth);
             }
 
-            if (reader.NamespaceURI == SvgNamespace && reader.LocalName is "marker" or "filter")
+            var isSvg = reader.NamespaceURI == SvgNamespace;
+            var hasId = props.TryGetValue("id", out var id) && id.Length > 0;
+            if (isSvg && IsDefinition(reader.LocalName))
             {
-                var isMarker = reader.LocalName == "marker";
-                var copy = CopyElement(reader);
-                var target = isMarker ? _markerDefinitions : _filterDefinitions;
-                if (props.TryGetValue("id", out var id) && id.Length > 0 && !target.ContainsKey(id))
+                var target = DefinitionsOf(reader.LocalName);
+                var copy = CopyElement(reader, ref _copyBudget);
+                if (hasId && !target.ContainsKey(id!))
                 {
-                    if (_markerDefinitions.Count + _filterDefinitions.Count >= MaxDefinitions)
-                    {
-                        throw new SvgUnsupportedException("the SVG defines too many markers and filters");
-                    }
-
-                    target[id] = new DefinitionElement(copy, ancestors.ToArray());
+                    CountDefinition();
+                    target[id!] = new DefinitionElement(copy, ancestors.ToArray());
                 }
 
+                continue;
+            }
+
+            if (isSvg && hasId && _useIds.Contains(id!) && !_useTargets.ContainsKey(id!))
+            {
+                var copy = CopyElement(reader, ref _copyBudget);
+                CountDefinition();
+                _useTargets[id!] = new UseTarget(copy, copy.DescendantsAndSelf().Count());
+                RegisterNested(copy, ancestors);
                 continue;
             }
 
@@ -153,12 +161,81 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
+    ///     Tells whether an element is one of the definitions that are drawn only where something refers to them.
+    /// </summary>
+    /// <param name="localName">The local name of the element.</param>
+    /// <returns><see langword="true"/> for a marker, filter, gradient, or clip path.</returns>
+    private static bool IsDefinition(string localName) =>
+        localName is "marker" or "filter" or "linearGradient" or "radialGradient" or "clipPath";
+
+    /// <summary>
+    ///     Gets the table that the definitions of an element name go into.
+    /// </summary>
+    /// <param name="localName">The local name of a definition (see <see cref="IsDefinition"/>).</param>
+    /// <returns>The table by id.</returns>
+    private Dictionary<string, DefinitionElement> DefinitionsOf(string localName) =>
+        localName switch
+        {
+            "marker" => _markerDefinitions,
+            "filter" => _filterDefinitions,
+            "clipPath" => _clipDefinitions,
+            _ => _gradientDefinitions
+        };
+
+    /// <summary>
+    ///     Counts a definition against the limit of one SVG.
+    /// </summary>
+    /// <exception cref="SvgUnsupportedException">Thrown when the SVG defines more than <see cref="MaxDefinitions"/>.</exception>
+    private void CountDefinition()
+    {
+        if (++_definitionCount > MaxDefinitions)
+        {
+            throw new SvgUnsupportedException("the SVG defines too many markers, filters, gradients, clip paths, and reused elements");
+        }
+    }
+
+    /// <summary>
+    ///     Finds the definitions and the elements that <c>use</c> refers to inside a copy of an element that was taken because it
+    ///     is used: the walk that found it did not go into it.
+    /// </summary>
+    /// <param name="root">The copy.</param>
+    /// <param name="outer">The properties of the elements around the original, the root first.</param>
+    private void RegisterNested(XElement root, List<Dictionary<string, string>> outer)
+    {
+        foreach (var element in root.Descendants())
+        {
+            if (element.Name.NamespaceName != SvgNamespace || (string?)element.Attribute("id") is not { Length: > 0 } id)
+            {
+                continue;
+            }
+
+            var local = element.Name.LocalName;
+            if (IsDefinition(local))
+            {
+                var target = DefinitionsOf(local);
+                if (!target.ContainsKey(id))
+                {
+                    CountDefinition();
+                    var around = outer.Concat(element.Ancestors().Reverse().Select(PropertiesOf)).ToArray();
+                    target[id] = new DefinitionElement(element, around);
+                }
+            }
+            else if (_useIds.Contains(id) && !_useTargets.ContainsKey(id))
+            {
+                CountDefinition();
+                _useTargets[id] = new UseTarget(element, element.DescendantsAndSelf().Count());
+            }
+        }
+    }
+
+    /// <summary>
     ///     Copies the element the reader is on, with its content, into a tree, and leaves the reader on its end tag.
     /// </summary>
     /// <param name="reader">The reader, on a start element.</param>
+    /// <param name="budget">The number of elements that may still be copied; reduced by the elements of the copy.</param>
     /// <returns>The copy.</returns>
-    /// <exception cref="SvgUnsupportedException">Thrown when the element is nested too deeply.</exception>
-    private static XElement CopyElement(XmlReader reader)
+    /// <exception cref="SvgUnsupportedException">Thrown when the element is nested too deeply or the copies are more than the limit.</exception>
+    private static XElement CopyElement(XmlReader reader, ref int budget)
     {
         using var subtree = reader.ReadSubtree();
         XElement? root = null;
@@ -171,6 +248,11 @@ internal sealed partial class SvgTranslator
                     if (subtree.Depth > MaxDepth)
                     {
                         throw new SvgUnsupportedException("the SVG is nested too deeply");
+                    }
+
+                    if (--budget < 0)
+                    {
+                        throw new SvgUnsupportedException("the SVG defines too much content for reuse");
                     }
 
                     var element = new XElement(XName.Get(subtree.LocalName, subtree.NamespaceURI));

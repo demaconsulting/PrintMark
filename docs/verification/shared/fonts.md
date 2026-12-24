@@ -106,6 +106,13 @@ to the same face, and a text with symbols, an emoji, and an uncovered character 
 faces, starts, lengths, and coverage, also when it is split again. Tested by
 `Fonts_SameInputs_GiveSameRunsAndSameResolutions`.
 
+**Installed Fonts** (`PrintMark-Shared-Fonts-SystemFonts`): a face made from a font file (a copy of a Liberation face in
+a scratch folder) reports its path and file name, its family, the face index 0, an embeddable license, and that it
+covers the letter A and neither an ideograph nor a private-use character; every face of the catalog of installed fonts
+reports a path, a file name, and a family and answers the questions about embedding and coverage without throwing. Which
+fonts the machine has is not asserted, so the test gives the same result on a machine without fonts. Tested by
+`Fonts_SystemFonts_FaceFromFileAndInstalledCatalog_ReportFileEmbeddingAndCoverage`.
+
 **Features of PdfKit through the faces**: the PdfKit requirements for fonts are proven with the faces of these packages
 (see the PdfKit verification): the faces load as embeddable subsettable fonts, characters outside a Liberation face are
 reported as unmapped by PdfKit, widths scale with the size, each face is saved as a subset with its own tagged name (a

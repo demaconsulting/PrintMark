@@ -17,13 +17,16 @@ package PrintMarkLibrary_FontLibrary {
     }
 
     part def FontLibrary {
-        doc /* Finds the faces of the font packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji) and the custom font files of a theme (TrueType or CFF, read through the file scope), gives the face for a family, weight, and slant (a family name or a CSS font-family list, with common names such as Arial mapped to a bundled family and never a font of the machine; the bundled sans-serif face for a family of the theme whose fonts could not be loaded), splits a text into the stretches that use the face that has each glyph (the fallback chain of the font packages, with the white space on the primary face), measures text as the sum of its stretches (word by word with kerning when asked), tells which characters a face can show, and replaces the characters that no face can show by a question mark. The supporting FontFace type, the FaceRun type, and the custom font set are part of this unit. */
+        doc /* Finds the faces of the font packages (Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji) and the custom font files of a theme (TrueType or CFF, read through the content resolver: a file scope, files held in memory, or a resolver of the caller), gives the face for a family, weight, and slant (a family name or a CSS font-family list, with common names such as Arial mapped to a bundled family and never a font of the machine; the bundled sans-serif face for a family of the theme whose fonts could not be loaded), splits a text into the stretches that use the face that has each glyph (the fallback chain of the font packages, with the white space on the primary face), measures text as the sum of its stretches (word by word with kerning when asked), tells which characters a face can show, and replaces the characters that no face can show by a question mark. Only when the caller opts in (the compiler option UseSystemFonts), the fonts installed on the machine are the last resort for a character that nothing else has: the first installed face that may be embedded in a PDF file, that PdfKit can load, and that has the character, in a stable order and by the weight and slant of the text, with each used installed face reported once as information (PM0046); without the opt-in no installed font is ever consulted. The supporting FontFace type, the FaceRun type, the custom font set, and the installed fonts with the table of scripts that installed fonts commonly cover (used for the message about a missing character) are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/FontLibrary.cs",
-                "src/DemaConsulting.PrintMark/Layout/CustomFonts.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs");
+                "src/DemaConsulting.PrintMark/Layout/CustomFonts.cs",
+                "src/DemaConsulting.PrintMark/Layout/SystemFonts.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/font-library.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/font-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/font-library.yaml");
@@ -31,7 +34,7 @@ package PrintMarkLibrary_FontLibrary {
 
         // The faces, the family resolution, and the glyph fallback come from the Fonts Shared Package, the faces are
         // loaded, measured, and mapped to glyphs through PdfKit; the family names are the constants of the built-in
-        // theme, the custom font files of a theme are read through the file scope, and the font specifications and the
+        // theme, the custom font files of a theme are read through the content resolver, and the font specifications and the
         // diagnostics for unusable fonts come from the theme and the compiler
         dependency FontLibrary to SharedPackages::Fonts;
         dependency FontLibrary to SharedPackages::PdfKit;

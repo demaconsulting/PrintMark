@@ -15,7 +15,8 @@ that the renderer draws.
 
 #### Data Model
 
-The unit is a static class with no state. Its inputs are:
+The unit is a static partial class with no state (`Paginator.cs`, and `Paginator.Notes.cs` for the footnotes). Its
+inputs are:
 
 - **`PartInput`** (record): one part of a document: its identifier and index, the name of its page template (null for
   the default of the theme), whether it must start a new page, and its content (a `Document`). Further properties give
@@ -37,7 +38,10 @@ The unit is a static class with no state. Its inputs are:
 Internally an `Entry` is one row with its part, the template of the page it would start, whether it forces a break, and
 the side it must start on; a `PartPlan` is one part with the templates, content width, and rows that pass 1 decided; a
 `PageBuild` is one physical page while the layout is resolved (its rows, template, part, role, run, whether it restarts
-the run or is blank, whether it takes a number, its number, and the stretch of the run since the last restart). The
+the run or is blank, whether it takes a number, its number, and the stretch of the run since the last restart, and the
+stretches of footnotes at its bottom); a `NotePiece` is a whole note, or some of its rows (first rows, or the rows that
+carried over); a `NotePlan` is the notes of a page while it fills (the stretches, the carry, and the height of the
+strip). The
 widow and orphan limits come from the theme. The unit defines the tolerance for deciding that a row still fits (0.001
 points) and the tolerance for comparing the content widths of two templates (0.01 points). Its result is the
 `PageLayout` of the *PageLayout Design*: pages of placed items with their identity and geometry, the label ranges, the
@@ -52,7 +56,9 @@ the form below. Preconditions: no argument is null (`title` may be empty).
 
 ##### Paginator.Paginate(parts, theme, fonts, metadata, strict, options)
 
-The layout works in two passes. **Pass 1** (flow) creates the `BlockLayouter`, chooses the page template of each part,
+`Paginate` creates the `BlockLayouter` and runs `PaginateRun` (the work described below, one layout of the whole
+document), repeating it while the layouter says `NeedsAnotherRun` (see *Repeated runs for cross-references*). The
+layout works in two passes. **Pass 1** (flow) chooses the page template of each part,
 asks the layouter for the rows of each part, joins the parts into one stream of rows, and fills pages top to bottom,
 recording which heading starts on which page. **Pass 2** (resolve) gives every page its identity, computes the late
 fields from what pass 1 recorded, places the rows, and paints the furniture and the layers. Pass 1 never reads a late
@@ -82,7 +88,8 @@ part before; consecutive generated parts share a page unless one asks for a new 
 style of its heading says to start a new page or side. The start rule of a part and that of a heading style on its first
 row are one rule, so a part and its first heading cause one break and at most one blank page. The destinations that a
 generated part can list (`NavMark`s of the rows, in document order) are collected from the rows of all parts that were
-laid out, except that the heading marks of a part whose `InToc` is false (`toc: false`) are left out; its figures and
+laid out, except that the heading marks of a part whose `InToc` is false (`toc: false`) are left out, and so are the
+headings that the author marked as unlisted (`NavMark.Listed` false, `{.unlisted}`); its figures and
 tables are still listed, and its rows, destinations, and entries of the outline are not changed.
 
 The rows are then split over pages. A page starts with its first row (always placed, even if it is taller than the
@@ -160,6 +167,20 @@ generated parts print are the labels the pages really have. When they have not s
 passes the labels of the last pass are printed and `PM0029` (Warning) is reported; a document without generated parts is
 laid out once.
 
+##### Repeated runs for cross-references
+
+A numbered cross-reference may name a target further down (its number is not known when the reference is laid out) and a
+reference may ask for the page of its target (the pages are known only when the pages are made). `PaginateRun` ends the
+references of the run (`BlockLayouter.FinishReferences`, before the diagnostics of the layouter are taken) and, once the
+pages and their labels are final, gives the layouter the page label of each destination of the rows (`SetPageLabels`;
+`LabelsOf` reads the navigation marks and the anchors of the rows). When the layouter then says `NeedsAnotherRun`,
+`Paginate` lays the whole document out again (`Reset(keepLabels: true)`): the labels of the run before answer the
+references that look ahead, and the page labels of the run before are the pages that references write. The numbers of
+sections, captions, and notes cannot change between runs, because only the width of lines changes, so the result
+converges; the runs are limited to the larger of `MaxTocPasses` and 3, and a result that did not settle is the pages of
+the last run with `PM0029` (Warning). A document without such references is laid out once, as before; the diagnostics of
+the last run are the ones returned (an unknown label is reported by every run, and the report is the same).
+
 ##### Pass 2: identity, fields, positions, furniture
 
 For each physical page: the identity (physical index, side, part, role, run, number, and the label as printed with the
@@ -184,20 +205,67 @@ theme sets and open down to the open depth. The layout carries the page labels o
 other; the space above the first row of a page is dropped, except that a row with `TopSpace` is placed that far below
 the top (the top space replaces the dropped space and is not added to it, and only the first row of a page uses it). A
 row with a navigation mark gets a `PlacedDestination` at its top. For each row the panels, rules, boxes, and pictures
-are added first (a `RowImage` becomes a `PlacedImage` that carries the same image or vector drawing, unchanged: the
-paginator does not look inside a picture) and the text lines after them, so that panels are drawn behind text. A panel
-that joins the row above also covers the space between them, unless the row is the first of its page. A `RowStem` (the
-vertical hairline of a drawn contents connector) is placed as a `PlacedRule` at its x from the left edge of the content:
-when it joins the row above and is not the first row of a page it starts at the bottom of the row above (`rowTop - gap`)
-and is `gap` higher than its `Bottom`, so the hairlines of the entries of a level are continuous; at the first row of a
-page, where nothing is above (also when the row keeps top space), it starts at the top of its row and is `Bottom` high.
-The text of a table row is placed cell by cell so that each cell is one element of the structure. Each text line becomes
-a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is widened by
-`ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. The run takes the
-letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width of the segment already includes the
-spacing of every character, so the positions need no change. For every stretch of runs that belong to one link a
-`PlacedLink` with the rectangle of that stretch is added after the text (a repeated table header, which is decoration,
-gets none).
+are added first (a `RowImage` that is not in a line of text becomes a `PlacedImage` that carries the same image or
+vector drawing, unchanged: the paginator does not look inside a picture) and the text lines after them, so that panels
+are drawn behind text. A picture that stands in a line of text (`RowImage.Inline`, an inline image or an equation) is
+placed with the text, in the order of the row; in a table row the items are placed cell by cell, and a picture belongs
+to the cell that is its element or the nearest ancestor of its element (`IndexOfCell`: the formula of an equation is a
+child of the cell, so the cell order does not put it first), and a picture carries the link of its text (`RowImage.Link`
+becomes `PlacedImage.Link`). In a repeated table header, which is decoration, an equation is placed with no element and
+no link, as the text is. A panel that joins the row above also covers the space between them, unless the row is the
+first of its page. A `RowStem` (the vertical hairline of a drawn contents connector) is placed as a `PlacedRule` at its
+x from the left edge of the content: when it joins the row above and is not the first row of a page it starts at the
+bottom of the row above (`rowTop - gap`) and is `gap` higher than its `Bottom`, so the hairlines of the entries of a
+level are continuous; at the first row of a page, where nothing is above (also when the row keeps top space), it starts
+at the top of its row and is `Bottom` high. The text of a table row is placed cell by cell so that each cell is one
+element of the structure. Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every
+space of a justified line is widened by `ExtraSpace`, so that the widths of the runs include the added space and the
+runs are contiguous. The run takes the letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width
+of the segment already includes the spacing of every character, so the positions need no change. For every stretch of
+runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text (a repeated table
+header, which is decoration, gets none).
+
+##### Footnotes
+
+The footnote area of a page is derived data of the rows on the page. The block layouter lays each note out once, at the
+full content width of its part (`FootnoteBody`: the rows of the note, the destination of its first row, and the
+destination of its reference); a row holds the notes of its lines on the style of the references in them
+(`FootnoteBody.Of(row)`; a repeated table header, which is decoration, has none). The paginator reserves the height of
+the notes while it fills a page, and `Paginator.Notes.cs` (a partial of the class) holds the rules; no step feeds back,
+because the notes of a page are taken from the rows that the page ends up with.
+
+- **Height.** The strip of notes is the rule (`space-before`, `width`, `space-after`), the stretches of notes one after
+  the other, and `gap` between two of them. A stretch is a whole note or some of its rows (the first rows of a split
+  note, or the rows that carried over); its first row takes no space above it, the other rows keep theirs.
+- **The first row of a page** cannot move, so its notes cannot wait. They are placed with the notes that carried over
+  from the page before (which come first, in reading order) as far as they fit in `min(cap, room under the row)`, where
+  the cap is `footnotes.max-height` of the height of the content area. A note that does not fit whole is split between
+  rows: the page keeps as many rows as fit, at least the orphan setting when the note starts here (one row for rows that
+  already carried over) and leaving at least the widow setting for the next page; when no split satisfies both, the
+  whole note carries over. The rest of the note, and every note after it in the row, is the carry of the page: it goes
+  to the top of the notes of the next page, and the first stretch of a note carries no label (the label is the first
+  row). Because something carried over, the strip is closed: a later row of the page that has notes would stand before
+  the carry, out of reading order, so no such row is placed on the page.
+- **Every other row** is placed when `used + gap + height + notes` fits the content area, where `notes` is the height of
+  the strip with the notes of the row added whole, and the strip stays within the cap. A row that does not fit ends the
+  page, like any row; the break is then chosen as before (`ChooseBreak`), so a paragraph may leave an earlier line break
+  to keep its orphan and widow lines, and the row that did not fit goes to the next page **with its reference**, where
+  it is placed first (and its notes, if still too much, are split as above).
+- **The notes of a page are recomputed from the rows it keeps.** While rows are added, the plan of the page after each
+  row is kept; once the break is chosen, the plan after the last kept row is the plan of the page, so a row that was
+  moved out takes its notes with it, and the carry is the one of the first row.
+- **Termination.** The first row of a page is always placed, and the cap leaves a share of every page for text, so each
+  page places at least one row or, when the entries are used up, at least one row of the notes that carried over (a page
+  that holds only such rows has an empty row of the last part as its entry, and always places one row even when the cap
+  is smaller than a line). A cap that no note fits in only delays the notes to those pages.
+- **Placing.** In pass 2 the rows of the notes (the rule as a row of its own, then the stretches) are placed with
+  `PlaceRows` at `area.Bottom - strip height`, after the rows of the body, so links, destinations, structure, and text
+  extraction work as for any rows and the `Note` elements stand at the end of the page in the structure. `PlaceRows`
+  adds a `PlacedDestination` for each note referenced by a row (the target of the label's link back) and for the first
+  row of a note. The vertical alignment of a template moves the body above the strip, not into it.
+
+A document without notes takes the same steps as before: no plan is made for a row without notes, the strip has no
+height, and nothing is drawn.
 
 ##### Running header and footer
 
@@ -219,7 +287,12 @@ too tall is placed anyway (alone on its page, extending beyond the content area)
 is forced, and the settling loop stops after a fixed number of passes. Problems found in the content or the templates
 (characters that cannot be shown, unknown blocks, unknown templates, templates of unequal width, text that does not fit
 a layer, pictures that cannot be found, table-of-contents numbers that do not settle) are returned as diagnostics, not
-as exceptions; repeated diagnostics (the furniture of every page reports the same missing field) are removed.
+as exceptions. Repeated diagnostics are removed (`RemoveDuplicates`), and only those that are the same in everything: a
+diagnostic is dropped when an earlier one has the same severity, code, message, source, and line. The furniture of every
+page reports the same problem on every page (a missing image of a layer, text that does not fit its box, a missing
+field), and those diagnostics have no source and no line, so they are one; the same problem of the content at two places
+(three pictures that cannot be drawn for the same reason, in one file or in several) differs in its place and is
+reported for each place, so that the author finds every one of them and a strict build is judged by all of them.
 
 #### Dependencies
 

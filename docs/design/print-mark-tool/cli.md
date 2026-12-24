@@ -7,11 +7,12 @@
 The `Cli` subsystem is the boundary between the host environment's command-line invocation and the tool's internal
 logic. It owns argument parsing, output channel management, exit-code tracking, the built-in `help` command, and the
 compilation of the Markdown files or of a project file. All other subsystems receive a `Context` object from this
-subsystem to read parsed flags, the file scope of the run, and the output channels. The `Cli` subsystem contains three
+subsystem to read parsed flags, the file scopes of the run, and the output channels. The `Cli` subsystem contains three
 units: `Context`, `HelpCommand`, and `CompileCommand`. The options of the command line fall into groups: the files to
 compile (Markdown files, or a project file with `--project`), the document options (`--title`, `--author`, `--subject`,
 `--keywords`, `--language`, `--meta`), the layout and look options (`--page-size`, `--justify`, `--number-headings`,
-`--theme`), the archive options (`--pdfa`, `--attach-sources`), `--strict`, the file access options (`--file-access`,
+`--theme`), the archive options (`--pdfa`, `--attach-sources`), the use of installed fonts (`--system-fonts`),
+`--strict`, the base of the paths of a Pandoc defaults file (`--pandoc-base`), the file access options (`--file-access`,
 `--allow-root`), and the general options (`--version`, `--help`, `--silent`, `--validate`, `--results`, `--depth`,
 `--log`).
 
@@ -23,9 +24,10 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into properties (the input files in order, the project files, the output file, the
   document options and the `--meta` pairs, the page size, the layout flags, the theme files, the PDF/A level, the
-  attach-sources choice, the strict flag, the file access options, and the general flags; an option that was not given
-  is unset, so that a project or a theme can decide), creates the file scope of the run from `--file-access` and
-  `--allow-root`, and opens the log file if `--log` is present (the scope creates the folder of the log file when it
+  attach-sources choice, the system-fonts flag, the strict flag, the base of Pandoc paths, the file access options, and
+  the general flags; an option that was not given is unset, so that a project or a theme can decide), creates the
+  content scope of the run from `--file-access` and `--allow-root` and the trusted host scope with the same base folder,
+  and opens the log file if `--log` is present (through the host scope, which creates the folder of the log file when it
   does not exist and replaces an existing log file); a log file that is the same file as an input file or as the output
   file is refused before it is opened. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for
   `--results`.
@@ -34,16 +36,27 @@ compile (Markdown files, or a project file with `--project`), the document optio
   `a4`, a `--pdfa` level other than `none`, `a3a`, `a3b`, and `a3u`, a `--meta` value without `key=value`, a
   `--file-access` value other than `follow`, `within`, and `block`, `--allow-root` with `--file-access
   follow`) and for a root that does not exist (`PathException`, an `ArgumentException`); throws
-  `InvalidOperationException` when the log file is an input file or the output file, when the scope refuses the log
+  `InvalidOperationException` when the log file is an input file or the output file, when the host scope refuses the log
   path, when the folder of the log file cannot be created, or when the log file cannot be opened.
 
-**Context.Files**: The file scope of the run.
+**Context.Files**: The content file scope of the run.
 
 - *Type*: In-process .NET property (a FileScope `Scope`).
 - *Role*: Provider.
 - *Contract*: A trusted scope (links followed, no roots, base folder the working directory taken once) by default, or a
-  contained scope for `within` and `block` (roots from `--allow-root`, by default the working directory). Every unit
-  reads and writes files through it.
+  contained scope for `within` and `block` (roots from `--allow-root`, by default the working directory). The
+  Markdown files of the command line, every file that a project names, and the content resolver of the compilation (the
+  pictures, the files that pictures name, and the attachments) read through it.
+- *Constraints*: Owned by the `Context` and released by `Context.Dispose`.
+
+**Context.Host**: The host file scope of the run.
+
+- *Type*: In-process .NET property (a FileScope `Scope`).
+- *Role*: Provider.
+- *Contract*: A trusted scope (links followed, no roots) with the base folder of `Context.Files`, whatever
+  `--file-access` and `--allow-root` say. The `--theme` files (with the assets next to them), the root project file,
+  and the `--output`, `--log`, and `--results` files are read and written through it: they are chosen by the
+  invoker and cannot be named by a document, so the options that confine the content do not apply to them.
 - *Constraints*: Owned by the `Context` and released by `Context.Dispose`.
 
 **Context.IsSameFile**: Decides whether two paths name one file.
@@ -94,27 +107,28 @@ compile (Markdown files, or a project file with `--project`), the document optio
 - *Contract*: Returns 1 if `WriteError` has been called at least once; returns 0 otherwise.
 - *Constraints*: Read-only.
 
-**Context.Dispose**: Releases the log file `StreamWriter` and the file scope.
+**Context.Dispose**: Releases the log file `StreamWriter` and the two file scopes.
 
 - *Type*: In-process .NET method (`IDisposable`).
 - *Role*: Provider.
 - *Contract*: Opens a log whose opening is still pending (a run with a project file that ended before the project was
-  loaded), disposes `_logWriter` and sets it to null, then disposes the scope, also when closing the log failed. Every
-  log entry was flushed when it was written, so nothing is lost; a failure while opening, closing, or releasing is
-  ignored. Callers must use a `using` statement to guarantee disposal.
+  loaded), disposes `_logWriter` and sets it to null, then disposes the content scope and the host scope, also when
+  closing the log failed. Every log entry was flushed when it was written, so nothing is lost; a failure while opening,
+  closing, or releasing is ignored. Callers must use a `using` statement to guarantee disposal.
 - *Constraints*: Never throws; safe to call multiple times (idempotent after first call).
 
 **CompileCommand.Run**: Compiles the input files or the project file of a context into its output file.
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
-- *Contract*: Accepts a `Context`. When the context has a project file, loads the project through the file scope with
-  the command-line values (output, title, author, metadata, themes, strict) as its highest level; otherwise checks the
-  input and output files. Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page
-  size, layout flags, PDF/A level, and attach-sources choice only when the user gave them), reports the diagnostics,
-  and, when there is no error, writes the PDF file (through the file scope, which replaces the output file only when the
-  whole file was written) and reports it. Every problem that the user can fix is reported through the context, so
-  `--silent` and `--log` apply to it and the exit code is 1.
+- *Contract*: Accepts a `Context`. When the context has a project file, loads the project (the project file through the
+  host scope, everything it names through the content scope) with the command-line values (output, title, author,
+  metadata, themes, strict, the base of Pandoc paths) as its highest level; otherwise checks the input and output files.
+  Checks the `SOURCE_DATE_EPOCH` variable, compiles with the PrintMark library (with the page size, layout flags, PDF/A
+  level, and attach-sources choice only when the user gave them), reports the diagnostics, and, when there is no error,
+  writes the PDF file (through the host scope for `--output` and through the content scope for the output that a project
+  names; the scope replaces the output file only when the whole file was written) and reports it. Every problem that the
+  user can fix is reported through the context, so `--silent` and `--log` apply to it and the exit code is 1.
 - *Constraints*: Throws `ArgumentNullException` for a null context; file-system exceptions propagate to
   `Program.Main`.
 
@@ -161,26 +175,30 @@ output. `Context` and `HelpCommand` do not call each other. `CompileCommand` rea
 all its output through that `Context`, and reads the tool name for its usage message from `HelpCommand`. The command
 line is the highest level of a project: `CompileCommand` passes the options that the user gave (and only those) to the
 library, which layers them over the project and its themes, so that an option that was not given never overrides a
-project or a theme. `Context` owns the one file scope of the run, built from `--file-access` and `--allow-root`, and is
-the one place that decides whether two file names reach the same file, with the real-path and file-identity decisions of
-the scope (following links on every folder of the path, recognizing hard links, and ignoring letter case where the
-volume does): `CompileCommand` asks it whether an output is an input and whether an input is listed twice, `Context`
-asks it whether the log file is an input or the output, and `Validation` asks it whether the results file collides with
-any of them. The log file is checked against the command-line arguments when `Context.Create` opens it, because opening
-it replaces the file at its path and `Context.Create` runs before `CompileCommand` validates anything. For Markdown
-files that check is complete. A project file names its inputs itself, so for a run with a project file the open is
-deferred: `Context.Create` makes the same check against the arguments (the log must not be the project file, an input, a
-theme file, or the output file named on the command line), keeps the entries written meanwhile, and `CompileCommand`
-calls `Context.OpenPendingLog` after the project is loaded, which compares the log with the project file, every input
-the project resolved, and the resolved output before anything is replaced. A log, a results file, and an output file are
-therefore never the same file as a file that the run reads.
+project or a theme. `Context` owns the two file scopes of the run: the content scope, built from `--file-access` and
+`--allow-root`, and the trusted host scope for the files that the user chose (the theme, the root project file, the
+output, the log file, and the results file), which those options do not confine. That is the one deliberate relaxation
+of confinement, and it is safe because only the invoker can name a host input (a document cannot), a theme reads only
+the folder of its own file, and the content scope is unchanged. `Context` is the one place that decides whether two file
+names reach the same file, with the real-path and file-identity decisions of the host scope (following links on every
+folder of the path, recognizing hard links, and ignoring letter case where the volume does): `CompileCommand` asks it
+whether an output is an input and whether an input is listed twice, `Context` asks it whether the log file is an input
+or the output, and `Validation` asks it whether the results file collides with any of them. The log file is checked
+against the command-line arguments when `Context.Create` opens it, because opening it replaces the file at its path and
+`Context.Create` runs before `CompileCommand` validates anything. For Markdown files that check is complete. A project
+file names its inputs itself, so for a run with a project file the open is deferred: `Context.Create` makes the same
+check against the arguments (the log must not be the project file, an input, a theme file, or the output file named on
+the command line), keeps the entries written meanwhile, and `CompileCommand` calls `Context.OpenPendingLog` after the
+project is loaded, which compares the log with the project file, every input the project resolved, and the resolved
+output before anything is replaced. A log, a results file, and an output file are therefore never the same file as a
+file that the run reads.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context` owning all output,
 because the `help` command is answered before a `Context` exists.
 
 The subsystem depends on the library and on the Shared Package FileScope: `CompileCommand` calls the public API of
 PrintMarkLibrary to do the compilation, and `Context`, `CompileCommand`, and (in `SelfTest`) `Validation` read and write
-every file through the scope of the context (see *FileScope*, the Shared Package integration design). Otherwise
+every file through the scopes of the context (see *FileScope*, the Shared Package integration design). Otherwise
 `Context` uses only .NET BCL types (`Console`, `StreamWriter` over the stream that the scope opens); `HelpCommand` uses
 the HelpCards OTS library and reads the tool version from `Program.Version`.
 

@@ -378,10 +378,11 @@ sections:
 
           - id: PrintMark-Rendering-VectorFigures
             title: >-
-              The Rendering subsystem shall draw a picture that layout gave as a vector drawing as paths and text of the
-              page, with no image in the file, inside its figure element with its alternative text (or as an artifact
-              when it is decoration), with the text in embedded fonts so that it can be selected and searched, such that
-              the checks of the PDF library for accessibility and for PDF/A find nothing in it.
+              The Rendering subsystem shall draw a picture that layout gave as a vector drawing as paths, text,
+              gradients, and embedded images of the page, with no image of the whole drawing in the file, inside its
+              figure element with its alternative text (or as an artifact when it is decoration), with the text in
+              embedded fonts so that it can be selected and searched, such that the checks of the PDF library for
+              accessibility and for PDF/A find nothing in it.
             justification: |
               A drawing is sharp at any zoom and print resolution and its labels are text only when it is written as
               paths and text; it must still be described for readers who cannot see it, must not clutter the reading
@@ -401,6 +402,8 @@ sections:
               - PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure
               - PdfRenderer_Render_FigureVector_SvgFile_OpacityValuesAreThoseOfTheSvgAndDoNotLeak
               - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+              - PdfRenderer_Render_FigureVector_SvgFeatures_ShadingsClipsAndImagesInsideTheFigure
+              - PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings
             children:
               - PrintMark-PdfRenderer-FigureDrawings
               - PrintMark-VectorPainter-Placement
@@ -409,6 +412,8 @@ sections:
               - PrintMark-VectorPainter-Text
               - PrintMark-VectorPainter-Alpha
               - PrintMark-VectorPainter-Clip
+              - PrintMark-VectorPainter-Shadings
+              - PrintMark-VectorPainter-Images
 
           - id: PrintMark-Rendering-TableOfContents
             title: >-
@@ -506,3 +511,43 @@ sections:
               - RenderingSubsystem_CharacterSpacing_KeepsTheWordsAsWritten
             children:
               - PrintMark-PdfRenderer-CharacterSpacing-Extraction
+
+          - id: PrintMark-Rendering-TextRise
+            title: >-
+              The Rendering subsystem shall draw superscripts and subscripts shifted from the line they are on, keep the
+              text of the line as written in extraction and the structure of the page free of accessibility findings,
+              and write no rise for text without scripts.
+            justification: |
+              A shift is a visual effect; readers, searches, and assistive technology must still get the words, and a
+              document without scripts must not change.
+            tests:
+              - RenderingSubsystem_TextRise_ScriptsAreShiftedFromTheLineAndTheTextReadsInOrder
+            children:
+              - PrintMark-PdfRenderer-TextRise
+
+          - id: PrintMark-Rendering-Footnotes
+            title: >-
+              The Rendering subsystem shall tag a footnote as a Note element with its label (a link back to the
+              reference) and its paragraphs, lists, and code, tag the number in the text as a Reference element that
+              holds a link to the note, write both links as internal links to destinations that exist, keep the notes
+              after the body of their page in the structure, and leave the structure free of accessibility findings.
+            justification: |
+              Assistive technology reaches a footnote through its reference and returns through the label, so both
+              directions must be real links in a valid structure.
+            tests:
+              - RenderingSubsystem_Footnotes_NotesAndReferencesAreTaggedAndLinked
+            children:
+              - PrintMark-StructureTagger-NoteElements
+
+          - id: PrintMark-Rendering-BreakTokens
+            title: >-
+              The Rendering subsystem shall write the pieces of a long token that a line broke inside so that the text a
+              reader, a search, or copy-paste extracts has the whole token and no space inside it, keep the space that
+              ends a line after the last piece, change nothing for text without broken tokens, and leave the structure
+              and the PDF/A and accessibility checks without findings.
+            justification: |
+              A broken token is a visual effect; the identifier must still be found and copied as written.
+            tests:
+              - RenderingSubsystem_BrokenTokens_NamesReadWholeAndTheStructureIsUnchanged
+            children:
+              - PrintMark-PdfRenderer-TokenReplacementText

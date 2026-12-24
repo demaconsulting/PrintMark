@@ -50,12 +50,13 @@ package PrintMarkDesignViews {
     }
 
     view LayoutTextDependenciesView {
-        doc /* The dependencies of the text units of the Layout subsystem (fonts, line breaking, the block layouter and its table, picture, and signatory helpers, and the SVG translator that the picture helper uses) and of the runtime OTS and Shared Packages that the font library uses. The Theme, DocumentModel, and Compiler units, which most units depend on, are left out. */
+        doc /* The dependencies of the text units of the Layout subsystem (fonts, line breaking, the block layouter and its table, picture, equation, and signatory helpers, and the SVG translator that the picture and equation helpers use) and of the runtime OTS and Shared Packages that the font library uses. The Theme, DocumentModel, and Compiler units, which most units depend on, are left out. */
         expose PrintMarkLibrary_FontLibrary::FontLibrary;
         expose PrintMarkLibrary_LineBreaker::LineBreaker;
         expose PrintMarkLibrary_BlockLayouter::BlockLayouter;
         expose PrintMarkLibrary_TableLayouter::TableLayouter;
         expose PrintMarkLibrary_ImageLibrary::ImageLibrary;
+        expose PrintMarkLibrary_MathRenderer::MathRenderer;
         expose PrintMarkLibrary_SvgTranslator::SvgTranslator;
         expose PrintMarkLibrary_SignatoryModel::SignatoryModel;
         expose SharedPackages::Fonts;

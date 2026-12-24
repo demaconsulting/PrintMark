@@ -72,14 +72,14 @@ public class LineBreakerTests
     }
 
     /// <summary>
-    ///     Proves that runs of white space (spaces, tabs, line feeds, also across item boundaries) become one space and
+    ///     Proves that runs of white space (spaces, tabs, carriage returns, also across item boundaries) become one space and
     ///     that white space at both ends is dropped.
     /// </summary>
     [Fact]
     public void LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed()
     {
-        // Arrange: white space inside, at both ends, and split across two items
-        IInlineItem[] items = [Run("  one \t\n two "), Run("  three  ")];
+        // Arrange: white space inside, at both ends, and split across two items (a carriage return folds; a line feed breaks)
+        IInlineItem[] items = [Run("  one \t\r two "), Run("  three  ")];
 
         // Act
         var lines = LineBreaker.Break(items, 500, false);
@@ -250,6 +250,112 @@ public class LineBreakerTests
         Assert.Equal(["a", string.Empty], Texts(trailingPair));
         Assert.Equal(["a", string.Empty, string.Empty], Texts(trailingTriple));
         Assert.All(trailingTriple.Skip(1), line => Assert.Empty(line.Segments));
+    }
+
+    /// <summary>
+    ///     Proves that a line feed inside a text ends the line like a forced break, that the white space around it is
+    ///     dropped (so that <c>A &lt;br&gt; B</c> written in a field gives two clean lines), and that it is never justified.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LineFeedInText_IsForcedBreak()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("one two \n  three four")], 400, true);
+
+        // Assert
+        Assert.Equal(["one two", "three four"], Texts(lines));
+        Assert.All(lines, line => Assert.Equal(0, line.ExtraSpace));
+    }
+
+    /// <summary>
+    ///     Proves that a line feed at the end of a text makes no empty line and that consecutive line feeds leave blank lines,
+    ///     as consecutive forced breaks do.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween()
+    {
+        // Act
+        var trailing = LineBreaker.Break([Run("a\n")], 400, false);
+        var blank = LineBreaker.Break([Run("a\n\nb")], 400, false);
+        var acrossItems = LineBreaker.Break([Run("a"), Run("\nb", Style(bold: true))], 400, false);
+
+        // Assert
+        Assert.Equal(["a"], Texts(trailing));
+        Assert.Equal(["a", string.Empty, "b"], Texts(blank));
+        Assert.Equal(["a", "b"], Texts(acrossItems));
+    }
+
+    /// <summary>
+    ///     Proves that an inline picture that hangs below the baseline (an equation) keeps its descent through the line: the
+    ///     segment carries the same picture, with the part above and the part below the baseline, and a picture without a
+    ///     descent has none.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment()
+    {
+        // Arrange
+        var style = Style();
+        var hanging = new InlinePicture(9, null, null, null, 4);
+        var standing = new InlinePicture(9, null, null, null);
+        IInlineItem[] items = [Run("alpha "), new InlineImageItem(12, hanging, style), Run(" beta "), new InlineImageItem(8, standing, style)];
+
+        // Act
+        var lines = LineBreaker.Break(items, 500, false);
+
+        // Assert
+        var pictures = lines.SelectMany(line => line.Segments).Select(segment => segment.Picture).OfType<InlinePicture>().ToList();
+        Assert.Equal([4d, 0d], pictures.Select(picture => picture.Descent));
+        Assert.Equal([9d, 9d], pictures.Select(picture => picture.Height));
+        Assert.Same(hanging, pictures[0]);
+    }
+
+    /// <summary>
+    ///     Proves that an inline picture is measured by its width, is a word that is never split, sticks to the text next
+    ///     to it, goes to the next line when it does not fit, and counts in the natural widths.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured()
+    {
+        // Arrange: the picture is as wide as most of a line
+        var style = Style();
+        var picture = new InlinePicture(10, null, null, null);
+        var wide = Width("alpha beta ") + 20;
+        IInlineItem[] items = [Run("alpha beta "), new InlineImageItem(wide, picture, style), Run(" gamma")];
+
+        // Act
+        var lines = LineBreaker.Break(items, wide + 5, false);
+        var natural = LineBreaker.NaturalWidths(items);
+
+        // Assert: the picture does not fit after the words and gets a line of its own, and so does the word after it
+        Assert.Equal(["alpha beta", string.Empty, "gamma"], Texts(lines));
+        Assert.Null(lines[0].Segments[^1].Picture);
+        var pictureLine = Assert.Single(lines[1].Segments);
+        Assert.Same(picture, pictureLine.Picture);
+        Assert.Equal(wide, pictureLine.Width, 6);
+        Assert.Equal(wide, lines[1].Width, 6);
+        Assert.Equal(wide, natural.Min, 6);
+        Assert.True(natural.Max >= wide + Width("alpha beta "));
+    }
+
+    /// <summary>
+    ///     Proves that a picture (an equation) in a table cell counts for its whole width in the narrowest width and for half of
+    ///     it in the hard minimum, because the layout scales a picture that is wider than its column, so a table is only too narrow
+    ///     for an equation when even half of it does not fit; the text next to the picture counts as it always did.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum()
+    {
+        // Arrange
+        var style = Style();
+        IInlineItem[] items = [Run("alpha "), new InlineImageItem(80, new InlinePicture(10, null, null, null), style), Run(" beta")];
+
+        // Act
+        var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks(items);
+
+        // Assert
+        Assert.Equal(80, min, 6);
+        Assert.Equal(40, hard, 6);
+        Assert.True(max >= 80 + Width("alpha "));
     }
 
     /// <summary>
@@ -890,5 +996,26 @@ public class LineBreakerTests
         Assert.Equal(["alpha beta"], unchanged.Segments.Select(segment => segment.Text));
         Assert.Same(plain, unchanged.Segments[0].Style);
         Assert.Equal(Width("alpha beta"), unchanged.Width, 9);
+    }
+
+    /// <summary>
+    ///     Proves that a raised or lowered run is a segment of its own, never merged with plain text of the same face, that
+    ///     two runs with the same rise merge, and that the rise does not change the width of the text.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth()
+    {
+        // Arrange
+        var plain = Style();
+        var raised = plain with { Rise = 3 };
+
+        // Act
+        var mixed = LineBreaker.Break([Run("x", plain), Run("2", raised), Run("3", raised)], 500, false).Single();
+
+        // Assert
+        Assert.NotEqual(plain, raised);
+        Assert.Equal(["x", "23"], mixed.Segments.Select(segment => segment.Text));
+        Assert.Equal([0.0, 3.0], mixed.Segments.Select(segment => segment.Style.Rise));
+        Assert.Equal(raised.Measure("23"), plain.Measure("23"), 9);
     }
 }

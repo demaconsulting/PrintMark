@@ -29,8 +29,27 @@ Each feature has one requirement in `docs/reqstream/shared/file-scope.yaml`.
   and `Scope.ReadAllBytes` read a regular file; a missing file is a `FileNotFoundException` that names the path.
 - **Reads without exceptions** (`PrintMark-Shared-FileScope-TryRead`) — `Scope.TryReadAllText` and
   `Scope.TryReadAllBytes` give the content, or answer `false` with the decision (a message and a stable fault,
-  `NotFound` for a missing file) for a missing file or a path that the scope refuses. The project, theme, font, and
-  picture readers use them so that a file that cannot be read becomes a diagnostic that names the file and the reason.
+  `NotFound` for a missing file) for a missing file or a path that the scope refuses. The project and theme readers use
+  them so that a file that cannot be read becomes a diagnostic that names the file and the reason.
+- **Resolver of resources** (`PrintMark-Shared-FileScope-ResourceResolver`) — `IResourceResolver.TryOpen(reference,
+  referrer, out resource, out decision)` opens a reference relative to the `ContentLocation` of the file that names it,
+  and answers without throwing, with the decision and its reason; a missing file is a miss (`PathDecision.IsMissing()`),
+  and anything else (outside the roots, a link that is not followed, a reference that is never local such as a remote
+  address, a network path, or a device) is a refusal. `Scope` is a resolver; the content of a compilation (pictures, the
+  files that pictures name, theme fonts and images) is read through one.
+- **Layering resolvers** (`PrintMark-Shared-FileScope-ResourceOverlay`) — `Overlay` makes a resolver that asks the upper
+  layer first and goes on to the lower layer for a miss. A reference by an absolute path, or through the parent folder,
+  goes on to the lower layer only when the upper layer holds files in memory (such a layer has no absolute namespace); a
+  scope above a lower layer is final, so its refusal stands and the lower layer is never asked. PrintMark never builds
+  an overlay itself: a host that wants memory over disk passes `memory.Overlay(scope)`.
+- **Limits** (`PrintMark-Shared-FileScope-ResourceLimits`) — `WithLimits(ResourceLimits)` refuses a resource over the
+  size limit before it is read (`TooLarge`) and a resource over the limit on the number of distinct resources
+  (`TooMany`), without counting a repeat or a miss, and rejects a negative limit. The default of PrintMark is 16 MiB for
+  each resource and no limit on the number.
+- **Files in memory** (`PrintMark-Shared-FileScope-MemoryResources`) — `MemoryResources` holds files under logical paths
+  and serves them through the same resolver interface, so a document and everything it names can be compiled with no
+  file; `Recording()` lists what was asked, which the tests use to prove that a compilation asks only for the files that
+  the document names.
 - **Glob matching** (`PrintMark-Shared-FileScope-Glob`) — `Scope.Glob(PatternList, GlobOptions)` lists the files that
   match a pattern below the base folder of the scope in a fixed order, and returns the diagnostics of the walk. A folder
   link is reported and not entered unless the options say so, so a pattern does not reach files that the link policy
@@ -89,40 +108,58 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
 
 ### Integration Pattern
 
-- **The library takes the scope from the caller.** `MarkdownSource.FromFile(Scope, path)` and
-  `PrintMarkCompiler.Compile(sources, Scope, path)` read and write the Markdown and PDF files, and the other reads
-  (the pictures of the Markdown, the fonts and images of in-memory themes through `CompileOptions.ImageScope`, and
-  everything that a project loads) go through a `Scope` as well: every file goes through the `Scope` that the caller
-  creates, owns, and disposes. The library never creates a scope of its own and
-  never uses the working directory, so the base folder, the link mode, and the roots of the caller govern every file,
-  now and for the files that later versions resolve relative to the Markdown files. The one exception is the private
-  scratch folder that the library makes (with `ScratchDirectory`, a random name, and confinement to itself) to export a
-  diagram to vector graphics. The folder is part of the tool and not content of the document, so the library always has
-  access to it, whatever the caller's scope (none, confining, or trusted), and neither consults nor widens the scope.
-  `Scope` is part of the public
-  API of the library, so FileScope is a package dependency of the library.
-- **One scope per run in the tool.** `Context` creates one scope from the command line (`--file-access` and
-  `--allow-root`, see below), exposes it as `Context.Files`, and disposes it with the context. Every later path is
-  resolved by the scope, so the tool never depends on hidden process state. The commands receive the scope through the
-  context.
+- **The library takes the scope and the resolver from the caller.** `MarkdownSource.FromFile(Scope, path)` and
+  `PrintMarkCompiler.Compile(sources, Scope, path)` read and write the Markdown and PDF files, and the content of a
+  document (the pictures of the Markdown, the files that the pictures name, the fonts and images of themes) is read
+  through the content resolver of the compilation, `CompileOptions.Resources` (a `Scope`, files held in memory, an
+  overlay of the two, or a resolver of the caller's own; the older `CompileOptions.ImageScope` is superseded by it),
+  limited by `CompileOptions.ResourceLimits`; everything that a project loads goes through its `Scope`. Every file goes
+  through the scope or the resolver that the caller creates, owns, and disposes. The library never creates a scope of
+  its own and never uses the working directory, so the base folder, the link mode, and the roots of the caller govern
+  every file, and the library has no file access of its own: a diagram is drawn in memory, so no scratch folder or
+  temporary file is made, and with Markdown given as text, files in memory, and the PDF as a stream or bytes a
+  compilation touches no file at all. `Scope` is part of the public API of the library, so FileScope is a package
+  dependency of the library.
+- **The order of an overlay is the policy.** A host that serves some files from memory and the rest from disk passes
+  `memory.Overlay(scope)`: memory serves what it holds and the scope judges the rest, including an absolute path or a
+  path through the parent folder, by its roots and links. `scope.Overlay(memory)` would let the scope refuse such a path
+  with no chance for memory. The library tests prove both orders.
+- **Two scopes per run in the tool.** `Context` creates the content scope from the command line (`--file-access` and
+  `--allow-root`, see below), exposes it as `Context.Files`, and disposes it with the context; it also creates a trusted
+  host scope with the same base folder, exposed as `Context.Host`, for the files that the invoker chose (`--theme`, the
+  root project file, `--output`, `--log`, and `--results`), which those options do not confine. That is the one
+  deliberate relaxation of confinement: a document cannot name a host input, a theme can read only the folder of its own
+  file, and the content scope is unchanged (see *Host inputs* below). Every later path is resolved by a scope, so the
+  tool never depends on hidden process state. The commands receive the scopes through the context.
+- **Host inputs in the library.** `ThemeSource.FromHostFile(hostScope, path)` and
+  `PrintMarkProject.Load(hostScope, contentScope, path, overrides)` take a host scope next to the content scope that the
+  caller already gives (they must share the base folder). The host scope reads the theme file, the themes that it
+  extends, and the root project file; the fonts and the layer images of a theme are read from the folder of its own file
+  through `ThemeAssets`, an `IResourceResolver` over the host scope that opens only the references that the theme named
+  and only files that lie in the folder of that theme (the real path of the opened handle decides,
+  `Scope.TryGetRealPath` gives the folder, and a refusal is a `PathFault.Denied`), and is layered over the content
+  resolver with `Overlay` for the fonts and the layer images only. Everything else that a document names goes through
+  the content resolver as before.
 - **The file access options.** Without options the scope is trusted (`Scope.Trusted()`: follow, no roots, base folder
   the working directory taken once). `--file-access follow|within|block` selects the link mode (values in any letter
   case, the last one wins, default `follow`), and `--allow-root <folder>` (repeatable) names the roots; `--allow-root`
   alone implies `within`, and `--allow-root` with `--file-access follow` is an error. Without a root, `within` and
   `block` use the working directory as the only root. A contained scope is created with
   `Scope.Create(new ScopeOptions { BaseDirectory, LinkMode, Roots })`, with the base folder taken from the trusted scope
-  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only. The options, values, default, and
+  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only; the host scope is
+  `Scope.Trusted(BaseDirectory)` of that folder. The options, values, default, and
   messages follow the command-line contract of FileScope for every tool of DEMA Consulting; PdfKit.Tool, the other tool
   of the program that adopts FileScope, uses the trusted scope only and offers no option yet.
-- **Units that use the package.** `Context` owns the scope, opens the log (`CreateOrReplace`), and decides whether two
-  paths name one file (`TryGetRealPath`, `Resolve`, `PathIdentity.Comparer`, and `TryIsSameFile`). `CompileCommand` asks
-  whether the inputs exist (`TryFileExists`), reads them through `MarkdownSource.FromFile`, and saves the PDF file
-  (`Write` with a stream callback). `Validation` writes the results file (`WriteAllText`) and creates a
+- **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`CreateOrReplace`),
+  and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`, `PathIdentity.Comparer`,
+  and `TryIsSameFile`). `CompileCommand` asks whether the inputs exist (`TryFileExists`), reads them through
+  `MarkdownSource.FromFile` with the content scope, and saves the PDF file (`Write` with a stream callback) through the
+  host scope for `--output`. `Validation` writes the results file (`WriteAllText`) through the host scope and creates a
   `ScratchDirectory` for each self-test. The `Compiler` unit of the library reads and writes through the scope of the
   caller. The project loader reads the project, theme, metadata, and attachment files (`TryFileExists`,
   `TryReadAllText`, `TryReadAllBytes`), expands file patterns (`Glob`), and writes a matched path relative to the base
-  folder (`BaseDirectory`); the font and picture readers read through `TryReadAllBytes`; and the link targets resolve
-  a linked file to its real path (`TryGetRealPath`).
+  folder (`BaseDirectory`); the font and picture readers read through the content resolver (`TryOpen`, with the limits);
+  and the link targets resolve a linked file to its real path (`TryGetRealPath`) when the content resolver is a scope.
 - **The log file.** `Context.OpenLogFile` opens the log with `Scope.CreateOrReplace` and wraps the stream in a
   `StreamWriter` with `AutoFlush`. The destination is replaced when the stream is opened, so the previous log is kept
   when the open fails, the missing folder is created, and a link or hard link at the log path is replaced as a name and
@@ -145,8 +182,10 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   a requirement through a hard link or a junction need no privilege on Windows and run everywhere; the symbolic link
   tests are additional evidence where the machine allows them.
 - **Framework and release status.** FileScope targets `net10.0` and `net11.0` among others, the same as PrintMark, and
-  has no runtime dependencies. The package is a stable release, as are PdfKit and CanvasNet, so none of them
-  forces PrintMark to be a prerelease version (see *Shared Package Integration Design*).
+  has no runtime dependencies. A release of PrintMark uses released versions of FileScope, PdfKit, and CanvasNet, so
+  none of them forces PrintMark to be a prerelease version (see *Shared Package Integration Design*); the development
+  versions that the resolver adoption uses until the packages are released are recorded, with a note that the owner
+  replaces them, in the project files and the package source file of the repository.
 - **Package references.** The library project, the tool project, the library and tool test projects, and the OTS test
   project reference the package directly.
 
@@ -168,5 +207,8 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   temporary file. `CreateOrReplace` does the same when the stream is opened.
 - Path failures derive from the base exception types that the tool reports as expected failures (see
   `Program.IsExpectedError`), so no code of the tool catches the package types by name.
+- A resolver that refuses a reference says so with a decision and a reason and never throws for an ordinary refusal; a
+  miss is told from a refusal (`PathDecision.IsMissing()`), and a layer of files in memory is the only kind that lets an
+  absolute path or a parent path fall through to a lower layer.
 - The package does not use the working directory of the process after the scope was created, and a disposed scope is not
   used again.

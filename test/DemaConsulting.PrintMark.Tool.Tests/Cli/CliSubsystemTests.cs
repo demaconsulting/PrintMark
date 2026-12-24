@@ -657,6 +657,80 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that <c>--system-fonts</c> flows from the context through the compile command to the compiler for Markdown
+    ///     files and for a project: without it a CJK character is the warning that suggests the option, and with it the
+    ///     warning is never worded as a suggestion (the character is drawn with an installed font, or stays missing on a
+    ///     machine that has none), with the same result for both ways of compiling.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler()
+    {
+        // Arrange: a CJK character in a Markdown file and in a project
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("cjk.md", "Text \u4E2D end.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [cjk.md]\n");
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        string Run(params string[] args)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Console.SetOut(output);
+            Console.SetError(error);
+            try
+            {
+                using var context = Context.Create(args);
+                CompileCommand.Run(context);
+                Assert.Equal(0, context.ExitCode);
+                return output + error.ToString();
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+                Console.SetError(originalError);
+            }
+        }
+
+        // Act
+        var offFiles = Run(markdown, "-o", folder.PathOf("off-files.pdf"));
+        var onFiles = Run(markdown, "-o", folder.PathOf("on-files.pdf"), "--system-fonts");
+        var offProject = Run(project, "-o", folder.PathOf("off-project.pdf"));
+        var onProject = Run(project, "-o", folder.PathOf("on-project.pdf"), "--system-fonts");
+
+        // Assert
+        Assert.All(new[] { offFiles, offProject }, text => Assert.Contains("--system-fonts", text, StringComparison.Ordinal));
+        Assert.All(new[] { onFiles, onProject }, text => Assert.DoesNotContain("--system-fonts", text, StringComparison.Ordinal));
+        Assert.Equal(onFiles.Contains("PM0046", StringComparison.Ordinal), onProject.Contains("PM0046", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that <c>--pandoc-base</c> flows from the context through the compile command to the project loader: a
+    ///     defaults file with bare names compiles with <c>defaults-file</c> and is refused with <c>working</c>.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder()
+    {
+        // Arrange: a defaults file with a bare input name beside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("d/a.md", "# Intro\n\nText.\n");
+        var definition = folder.WriteText("d/definition.yaml", "input-files: [a.md]\n");
+        var beside = folder.PathOf("beside.pdf");
+        var working = folder.PathOf("working.pdf");
+
+        // Act
+        using var besideContext = Context.Create(["--silent", definition, "--pandoc-base", "defaults-file", "-o", beside]);
+        CompileCommand.Run(besideContext);
+        using var workingContext = Context.Create(["--silent", definition, "--pandoc-base", "working", "-o", working]);
+        CompileCommand.Run(workingContext);
+
+        // Assert
+        Assert.Equal(0, besideContext.ExitCode);
+        Assert.True(File.Exists(beside));
+        Assert.Equal(1, workingContext.ExitCode);
+        Assert.False(File.Exists(working));
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
@@ -1168,16 +1242,17 @@ public class CliSubsystemTests
     }
 
     /// <summary>
-    ///     Test the file access policy for the paths of the run: an output inside the allowed root is written, an output
-    ///     outside it is refused with nothing written, an incompatible option combination is an error, and a log file
-    ///     outside the root is refused.
+    ///     Test the file access policy for the paths of the run: the output and the log file are host outputs, so they are
+    ///     written outside the allowed root, an input outside the root is still refused (content), and an incompatible
+    ///     option combination is an error.
     /// </summary>
     [Fact]
-    public void CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot()
+    public void CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot()
     {
-        // Arrange: an input inside the root, and outputs inside and outside it
+        // Arrange: an input inside the root, an input outside it, and outputs inside and outside the root
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("work/guide.md", "# Guide\n\nHello world.\n");
+        var outsideInput = folder.WriteText("guide-outside.md", "# Guide\n\nHello world.\n");
         var root = folder.PathOf("work");
         var inside = folder.PathOf("work/inside.pdf");
         var outside = folder.PathOf("outside.pdf");
@@ -1188,16 +1263,48 @@ public class CliSubsystemTests
         RunMainCapturingError(["--silent", input, "-o", outside, "--allow-root", root], out var outsideExit);
         var conflictError = RunMainCapturingError(["--silent", input, "-o", inside, "--file-access", "follow", "--allow-root", root], out var conflictExit);
         RunMainCapturingError(["--silent", input, "-o", inside, "--allow-root", root, "--log", outsideLog], out var logExit);
+        RunMainCapturingError(["--silent", outsideInput, "-o", inside, "--allow-root", root], out var contentExit);
 
-        // Assert: only the output inside the root was written, the conflict is reported, and no log was created outside
+        // Assert: both outputs were written, the conflict is reported, and the input outside the root is refused
         Assert.Equal(0, insideExit);
         Assert.True(PdfFile.HasPdfSignature(inside));
-        Assert.Equal(1, outsideExit);
-        Assert.False(File.Exists(outside));
+        Assert.Equal(0, outsideExit);
+        Assert.True(PdfFile.HasPdfSignature(outside));
         Assert.Equal(1, conflictExit);
         Assert.Contains("--allow-root", conflictError);
-        Assert.Equal(1, logExit);
-        Assert.False(File.Exists(outsideLog));
+        Assert.Equal(0, logExit);
+        Assert.True(File.Exists(outsideLog));
+        Assert.Equal(1, contentExit);
+    }
+
+    /// <summary>
+    ///     Test, through Program.Main, that the host inputs and outputs (the root project file, the theme, the output, and
+    ///     the log file) are used outside the allowed roots while a file that the project names stays confined.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined()
+    {
+        // Arrange: the content in docs (the only root), and the project, theme, output, and log outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        folder.WriteText("elsewhere/b.md", "# Two\n");
+        var project = folder.WriteText("build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        var refusing = folder.WriteText("build/refusing.yaml", "printmark: 1\nfiles: [../elsewhere/b.md]\n");
+        var theme = folder.WriteText("themes/t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        var output = folder.PathOf("out/o.pdf");
+        var log = folder.PathOf("out/run.log");
+        var root = folder.PathOf("docs");
+
+        // Act
+        RunMainCapturingError(["--silent", "--project", project, "--allow-root", root, "--theme", theme, "-o", output, "--log", log], out var hostExit);
+        RunMainCapturingError(["--silent", "--project", refusing, "--allow-root", root, "--theme", theme, "-o", folder.PathOf("out/refused.pdf")], out var contentExit);
+
+        // Assert: the host inputs and outputs worked, and the file that the project names outside the root was refused
+        Assert.Equal(0, hostExit);
+        Assert.True(PdfFile.HasPdfSignature(output));
+        Assert.True(File.Exists(log));
+        Assert.Equal(1, contentExit);
+        Assert.False(File.Exists(folder.PathOf("out/refused.pdf")));
     }
 
     /// <summary>
@@ -1228,5 +1335,35 @@ public class CliSubsystemTests
         Assert.Equal("# Guide\n", File.ReadAllText(input));
         Assert.Equal("previous result", File.ReadAllText(output));
         Assert.Equal("printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n", File.ReadAllText(project));
+    }
+
+    /// <summary>
+    ///     Test that an output file or a log file that names a theme file, or a file that a theme extends, is refused through
+    ///     Program.Main, with exit code 1 and every file unchanged.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles()
+    {
+        // Arrange: a theme that extends a theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        const string topText = "printmark-theme: 1\nextends: base.yaml\n";
+        const string baseText = "printmark-theme: 1\nextends: default\n";
+        var top = folder.WriteText("top.yaml", topText);
+        var parent = folder.WriteText("base.yaml", baseText);
+
+        // Act
+        var outputTop = RunMainCapturingError(["--silent", input, "--theme", top, "-o", top], out var outputTopExit);
+        var outputParent = RunMainCapturingError([input, "--theme", top, "-o", parent], out var outputParentExit);
+        var logParent = RunMainCapturingError([input, "--theme", top, "-o", folder.PathOf("out.pdf"), "--log", parent], out var logParentExit);
+
+        // Assert: each is an error with exit code 1, no PDF file was written, and both themes are intact
+        Assert.Equal([1, 1, 1], [outputTopExit, outputParentExit, logParentExit]);
+        Assert.Contains("is also a theme file or a project file", outputParent);
+        Assert.Contains("log file", logParent);
+        Assert.False(File.Exists(folder.PathOf("out.pdf")));
+        Assert.DoesNotContain("Wrote", outputTop + outputParent + logParent);
+        Assert.Equal(topText, File.ReadAllText(top));
+        Assert.Equal(baseText, File.ReadAllText(parent));
     }
 }

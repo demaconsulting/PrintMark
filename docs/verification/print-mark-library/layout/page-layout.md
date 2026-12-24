@@ -48,3 +48,6 @@ it was built from changes is a failure.
 - `PageLayout_PlacedRun_LetterSpacing_DefaultsToZeroAndIsKept` (`PrintMark-PageLayout-RunLetterSpacing`): a run has no
   letter spacing unless given, keeps the one it is given, and is equal to a run of the same values only when the spacing
   is equal.
+- `PageLayout_PlacedRun_Rise_DefaultsToZeroAndTheLayoutCarriesTheRise` (`PrintMark-PageLayout-RunRise`): a run has no
+  rise unless given, keeps the one it is given, differs from a run without it, and the runs of a paginated paragraph
+  with a superscript and a subscript carry a positive and a negative rise while the text around them has none.

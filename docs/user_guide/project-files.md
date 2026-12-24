@@ -54,14 +54,17 @@ A project has to have content: either `parts` or the shorthand `files`, but not 
 | `layout` | `first-page-side`: `recto` (default) or `verso` |
 | `strict` | `true` is the same as `--strict`, see *Command-Line Reference* |
 | `link-base-url` | An absolute `http` or `https` address, no query or fragment, for links outside the document |
+| `document-wide-links` | `true` (default) or `false`, see *Links, Contents, and Bookmarks* |
 | `pdfa` | `none`, `a3a`, `a3b`, or `a3u`; see *PDF Output* |
 | `attachments` | Files to embed in the PDF file, see *Signatories, Revisions, and Attachments* |
 | `parts` | The parts of the document in order |
 | `files` | A shorthand for one content part with the id `body`; not allowed with `parts` |
 
-An unknown key is a warning (`PM0013`) that suggests the closest known key. A key that starts with `x-` is free-form
-and is never reported, in the project and in every other map of a project or theme file. The `printmark` key decides how
-a YAML file is read: a file that has it is a native project, and any other file is read as Pandoc defaults.
+An unknown key is a warning (`PM0013`) that suggests the closest known key. A key that starts with `x-` is free-form and
+is never reported, in the project and in every other map of a project or theme file. The `printmark` key decides how a
+YAML file is read: a file that has it is a native project, and any other file is read as Pandoc defaults. A Pandoc
+defaults file can carry the keys of a native project in its `x-printmark` key (a frame), so that one defaults file
+drives a document with a cover, signatories, revisions, and a theme; see *Importing Pandoc Defaults Files*.
 
 Every path is relative to the folder of the project file. A `theme` or `files` entry may be one text instead of a list.
 
@@ -119,6 +122,7 @@ so on by its position. The keys that a kind accepts are:
 | `files` | `content` | Markdown files or patterns, in document order |
 | `each-file` | `content` | `true` makes every matched file a part of its own |
 | `numbered` | `content` | `false` leaves the headings of the part without numbers |
+| `appendix` | `content` | `true` letters the headings of the part (A, B, C; A.1) |
 | `toc` | `content`, `signatories`, `revisions` | `false` leaves the part out of the table of contents; default `true` |
 | `template` | all | The page template of the part |
 | `first-template` | all except covers | The page template of the first page of the part |
@@ -219,7 +223,8 @@ digits. Without `page-runs`, the cover counts as page 1 and the whole document i
 
 `heading-numbers` turns on section numbers (1, 1.1, 1.1.1) for the parts that are numbered. Its `enabled` key is `false`
 unless you write `true`, so `{depth: 3}` alone does not turn it on. The `format` of the number belongs to the theme, see
-*Themes*. The command-line option `--number-headings` turns the numbers on for any project.
+*Themes*. The command-line option `--number-headings` turns the numbers on for any project. Lettered appendices
+(`appendix: true` on a part) use the same numbering and need it to be on.
 
 ```yaml
 heading-numbers: {enabled: true, depth: 3}

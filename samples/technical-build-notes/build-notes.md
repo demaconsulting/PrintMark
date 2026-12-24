@@ -18,7 +18,7 @@ the evidence to keep, and the [known issues](#known-issues) are described below.
 - The bootloader, built once and shared by both boards.
 - The configuration defaults, which are compiled into the main image.
 
-Table: Build matrix for release 3.4.0
+Table: Build matrix for release 3.4.0 {#tbl:matrix}
 
 | Artifact | Board | Toolchain | Size (KiB) | Signed |
 | :----------- | :--------- | :-------- | -------: | :------: |
@@ -27,6 +27,9 @@ Table: Build matrix for release 3.4.0
 | `ocu-boot.bin` | Both | 12.2 | 64 | Yes |
 | `ocu-defaults.cfg` | Both | None | 4 | No |
 | `ocu-release.zip` | Both | Packaging script 77 | 1,402 | Yes |
+
+@Tbl:matrix lists the artifacts. The faults that a unit can show are in @sec:faults, and the calibration limits that
+stop a release are in @sec:limits (see [@sec:limits, page]).
 
 ## Excluded components
 
@@ -72,6 +75,13 @@ Table: Pinned third-party components and their versions
 | Certificate store | 2.0.2 | Trusted certificates | Proprietary |
 | Update agent | 3.3.0 | Field update installer | Proprietary |
 
+## Service connector
+
+The service console is reached through the service connector, which is described in the data sheet of the unit. Page 2
+of the data sheet lists the pins, and @fig:pins shows that page.
+
+![Service connector pins, page 2 of the data sheet](images/ocu-sheet.pdf#page=2){#fig:pins width=60%}
+
 ## Source control
 
 The release is built from a tagged commit. The tag name has the form `ocu-3.4.0`, and the commit it names must be on
@@ -96,9 +106,44 @@ flowchart LR
   D -- no --> G[Report]
 ```
 
-The compile stages take most of the time, as the chart shows.
+The compile stages take most of the time, as @fig:times shows.
 
-![Build time per stage for a typical release build, in minutes](images/build-times.png){width=60%}
+![Build time per stage for a typical release build, in minutes](images/build-times.png){#fig:times width=60%}
+
+## Expected run time $E[T]$
+
+The elapsed time $T$ of one run is the sum of the times $t_i$ of its $n$ stages, and the compile stage is the largest
+term. A failed run starts again from the first step, so when a run fails with the probability $p$, the expected time is
+longer by the factor $1/(1-p)$:
+
+$$E[T] = \frac{1}{1-p} \sum_{i=1}^{n} t_i$$ {#eq:expected}
+
+A build that fails once in ten runs therefore takes about $1.11$ times as long as a single run. For the four stages of
+a release the sum reads
+
+$$T = t_{\mathrm{compile}} + t_{\mathrm{link}} + t_{\mathrm{sign}} + t_{\mathrm{package}}$$
+
+and @eq:expected multiplies it by the expected number of runs. @tbl:expected gives the factor for three failure
+probabilities, for a run of 20 minutes.
+
+Table: Expected time of a run for the failure probability $p$ {#tbl:expected}
+
+| Failure probability $p$ | Factor $\frac{1}{1-p}$ | Expected time (min) |
+| :---------------------- | ---------------------: | ------------------: |
+| 0.05 | $1.05$ | 21.1 |
+| 0.10 | $1.11$ | 22.2 |
+| 0.25 | $1.33$ | 26.7 |
+
+A signed image goes through the boot sequence in @fig:boot before it runs. The sequence was drawn in Visio and is
+shown as it is saved.
+
+![Boot sequence of a signed image](images/boot-sequence.vsdx){#fig:boot width=90%}
+
+The evidence for a build is kept on one sheet, shown in @fig:evidence. The sheet is a small SVG file that has its own
+style sheet and gradients, and it links the build-time chart and the data-sheet page above. PrintMark draws the sheet as
+vector graphics with real text, and it draws the linked chart and page as images inside it.
+
+![Build evidence sheet: the data-sheet page and the build-time chart](images/build-evidence.svg){#fig:evidence width=90%}
 
 ## Preparing the machine
 
@@ -271,16 +316,16 @@ Waiting is the workaround; the unit recovers by itself.
 On the extended-temperature board the calibration prompt is shown twice after a factory reset. Dismissing the second
 prompt is harmless.
 
-## Fault codes
+## Fault codes {#sec:faults}
 
-A unit that detects a fault shows a code on the service console. The table lists every code of this release.
+A unit that detects a fault shows a code on the service console. @Tbl:faults lists every code of this release.
 
-Table: Fault codes shown on the service console
+Table: Fault codes shown on the service console {#tbl:faults}
 
 | Code | Area | Meaning | Action |
 | ------- | --------- | -------------------------------- | ------------------------ |
 | E101 | Power | Supply below the operating limit | Check the supply and restart |
-| E102 | Power | Supply dip shorter than one second | Wait for the unit to recover |
+| E102 | Power | Supply dip shorter than one second[^dip] | Wait for the unit to recover |
 | E103 | Power | Brown-out reset during start | Replace the power module |
 | E110 | Clock | Real-time clock lost its time | Set the time again |
 | E111 | Clock | Time source not reachable | Check the network cable |
@@ -305,6 +350,48 @@ Table: Fault codes shown on the service console
 | E180 | Safety | Output stuck on | Switch off at the supply |
 | E181 | Safety | Interlock open | Close the cover |
 | E190 | Factory | Test mode left on | Switch the test mode off |
+
+[^dip]: The limit of one second is the hold-up time of the supply, measured at the power connector with the
+    standard board fitted.
+
+    The same dip on the extended-temperature board is covered by the known issue "Slow start after a power dip".
+
+# Terms and units
+
+## Terms and abbreviations
+
+CCB
+: The change control board, which approves every release.
+
+OCU
+: The Orchid control unit, the product that the firmware runs on.
+
+Toolchain
+: The compiler, linker, and image tools that are pinned for a release.
+: A change to any of them needs a new build record.
+
+## Units and values
+
+The standard board has 1024 KiB of flash and 256 KiB of RAM.[^kib] The unit draws at most 12 W from a 24 V supply, and
+the board measures 85 cm^2^. The extended-temperature board runs from -40 to 85 °C, and its sensor is calibrated against
+H~2~O at 0 °C and CO~2~ at 400 ppm.^[Both reference points are those of the calibration procedure of the sensor maker.]
+A checksum is a SHA-256 value, which can take 2^256^ different values.
+
+[^kib]: One KiB is 1024 bytes. The sizes in the build matrix use the same unit.
+
+## Test traceability
+
+The requirement ids and the names of the tests are long and have no spaces, so a narrow column breaks them after an
+underscore, a dot or a hyphen and before a capital letter, without a hyphen of its own; copying the text still gives the
+name whole, such as `Firmware_PowerSupply_DipShorterThanOneSecond_UnitRecoversWithoutRestart`.
+
+Table: Requirements and the tests that verify them
+
+| Requirement | Verified by | Result |
+| ----------- | ----------- | ------ |
+| OCU-Firmware-PowerDipRecovery | Firmware_PowerSupply_DipShorterThanOneSecond_UnitRecoversWithoutRestart | Passed |
+| OCU-Firmware-ClockSetAfterOutage | Firmware_RealTimeClock_LostTime_IsSetAgainFromTheNetworkTimeSource | Passed |
+| OCU-Update-SignatureCheck | Update_ImageSignature_InvalidImage_IsRejectedAndTheOldImageStaysActive | Passed |
 
 # Review history
 

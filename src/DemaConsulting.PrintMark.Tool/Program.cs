@@ -220,12 +220,15 @@ internal static class Program
         context.WriteLine("  --language <tag>           Document language tag (default: en-US)");
         context.WriteLine("  --meta <key=value>         Set a metadata value, key may be a path such as author.0.name (repeatable)");
         context.WriteLine("  --strict                   Broken links, missing images, project and theme warnings, and PDF/A findings become errors");
+        context.WriteLine("  --pandoc-base <base>       Paths of a Pandoc defaults file: working (the default) or defaults-file; beats x-printmark.base");
         context.WriteLine("  --theme <file>             A theme file, applied after the project themes (repeatable)");
         context.WriteLine("  --page-size <size>         Page size: letter or a4; overrides every theme (default: the theme, letter)");
         context.WriteLine("  --justify                  Justify body text; overrides every theme");
         context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
         context.WriteLine("  --pdfa <level>             PDF/A-3 level: a3a, a3b, a3u, or none; overrides the project (default: the project, none)");
         context.WriteLine("  --attach-sources           Embed the Markdown sources in the PDF as associated files; overrides the project");
+        context.WriteLine("  --system-fonts             Draw characters that no bundled or theme font has with an installed font that may be");
+        context.WriteLine("                             embedded; the output then depends on this machine (default: off)");
         context.WriteLine("");
         context.WriteLine("General options:");
         context.WriteLine("  -v, --version              Display version information");
@@ -236,8 +239,9 @@ internal static class Program
         context.WriteLine("  --result <file>            Legacy alias for --results");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
-        context.WriteLine("  --file-access <mode>       How links are treated: follow (default), within, or block");
-        context.WriteLine("  --allow-root <folder>      A folder files may be in (repeatable; implies within)");
+        context.WriteLine("  --file-access <mode>       How links in the content are treated: follow (default), within, or block");
+        context.WriteLine("  --allow-root <folder>      A folder the content may be in (repeatable; implies within)");
+        context.WriteLine("                             --theme, --project, --output, --log, and --results files are not confined");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

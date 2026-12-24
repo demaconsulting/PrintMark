@@ -17,6 +17,9 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
+- **PandocPreprocessor (unit)**: rewrites the Pandoc list markers that Markdown does not know into ordinary ones of the
+  same width before a source is parsed, records the style of each list for the parser, and cuts the Pandoc simple,
+  headerless, and multiline tables into cells behind a placeholder line.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **CodeHighlighter (unit)**: the dependency-free scanner that splits code into colored tokens for the layout.
 - **PrintMarkHelp (unit)**: the help of the library, embedded Markdown help cards with a closed vocabulary of tags
@@ -34,7 +37,8 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   headers and footers (`FieldTemplate`).
 - **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`, `PageNumbering`,
   `PageLayerPainter`, `BoxMath`), using the fonts (`FontLibrary`), line breaking (`LineBreaker`), the arrangement of
-  blocks (`BlockLayouter`, with `TableLayouter`, `ImageLibrary`, and `SignatoryModel`); its result, `PageLayout`, is the
+  blocks (`BlockLayouter`, with `TableLayouter`, `ImageLibrary`, `MathRenderer`, and `SignatoryModel`); its result,
+  `PageLayout`, is the
   contract with the renderer.
 - **Rendering (subsystem)**: draws the pages of the layout into a tagged PDF file (`PdfRenderer`), recording the
   structure of the document as tags (`StructureTagger`) and everything that is not content as artifacts, and writes the
@@ -70,14 +74,20 @@ and rendering only reads the layout, which is why those are plain immutable valu
   non-null (empty text is reported when the theme is applied); the `BaseFolder` property (default the base folder of the
   scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
   **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
-  the base folder to the folder of the file. A theme source is a theme file in memory: the fonts and images it names are
-  found in its base folder through the scope of the compilation.
+  the base folder to the folder of the file. **`ThemeSource.FromHostFile(hostScope, path)`** refers to a theme file that
+  the invoker chose (a host input): it is read through the host scope, which need not be the scope that confines the
+  content, and a file that cannot be read is a PM0012 diagnostic when the theme is applied, not an exception. A theme
+  source is a theme file in memory: the fonts and images it names are found in its base folder through the scope of the
+  compilation; those of a host file are read from the folder of the file (and of each theme it extends) only.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
   scope for pictures, the base address for links, and the themes given as text (for compilations without a project),
   all optional.
-- **`PrintMarkProject.Load(scope, path, overrides)`** and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
-  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope):
+- **`PrintMarkProject.Load(scope, path, overrides)`**, **`PrintMarkProject.Load(hostScope, contentScope, path,
+  overrides)`**, and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
+  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope;
+  the second form reads the root project file through the host scope and everything it names through the content scope,
+  and requires both to share their base folder):
   the result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings
   of the command line (title, author, metadata values, strict mode, output, theme files, and themes given as text) that
   win over the project.
@@ -128,19 +138,23 @@ packages, and the library ships no font file of its own):
   destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
   Integration Design* (`docs/design/shared/pdf-kit.md`).
 - **FileScope** (Shared Package): every file that the library reads or writes goes through a `Scope` that the caller
-  creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
-  Integration Design* (`docs/design/shared/file-scope.md`). The one exception is the private scratch folder of the
-  vector export of a diagram (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*): it
-  is created, with a random name, for every compilation that has a diagram, whatever the scope of the compilation (none,
-  one that confines file access, or a trusted one: the folder is part of the tool, not content of the document), holds
-  only the text of one diagram and its SVG result, is the only place that CanvasNet may read or write
-  while it exports, is removed again, and never appears in a message; the scope of the caller is neither consulted nor
-  widened for it. The library project enables the banned-API
-  list of FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope (the
-  scratch folder is made with the `ScratchDirectory` of FileScope).
+  creates and owns, so the base folder, the link mode, and the roots of the caller govern it, and the content of a
+  document (pictures, the files that pictures name, theme fonts and images) is read through one content resolver of the
+  compilation (`CompileOptions.Resources`: a `Scope` is one, so is `MemoryResources`, and so is an overlay of the two or
+  a resolver of the caller), limited by `CompileOptions.ResourceLimits`. The one deliberate relaxation of confinement is
+  a host input: the theme and the root project file that the invoker chose may be read through a host scope
+  (`ThemeSource.FromHostFile`, `PrintMarkProject.Load(hostScope, contentScope, ...)`), with the assets of a theme
+  limited to the folder of its own file and nothing else of the document reachable through it; see *FileScope
+  Integration Design* (`docs/design/shared/file-scope.md`). The library has no file access of its own: the vector
+  drawing of a diagram is made in memory (see *Vector pictures* in the quality attributes and *CanvasNet Integration
+  Design*), so a diagram is drawn under every file access, and a compilation of Markdown given as text from files in
+  memory touches no file. The library project enables the banned-API list of FileScope, so the build fails when library
+  code uses a `System.IO` file API that bypasses a scope.
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
-  draws as vector graphics; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
+  draws as vector graphics, reading every file that a picture names through the resolver of the compilation, and lays
+  out and draws TeX math as SVG with its baseline (the `MathRenderer` unit); see
+  *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
 The package references for analyzers, SourceLink, SBOM generation (SbomMark), and ApiMark are private build-time assets
 that do not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the
@@ -172,9 +186,10 @@ destination inside the document.
    caller, and `ThemeBinder` types the result as a `Theme` for the requested `PageSize`.
 6. **Layout**: `Paginator` lays the document out with the theme, the page templates, and the document title:
    `BlockLayouter` turns the blocks into rows of lines measured with the fonts (tables, figures, code with highlighted
-   tokens, admonitions, signatories, and contents lists included), and the rows are split over pages, numbered,
-   positioned, and given the furniture and the layers of their page template. The result is a `PageLayout` (pages of
-   positioned boxes with their structure elements, destinations, and outline) and the diagnostics of the layout.
+   tokens, admonitions, signatories, contents lists, and TeX math included), and the rows are split over pages,
+   numbered, positioned, and given the furniture and the layers of their page template. The result is a `PageLayout`
+   (pages of positioned boxes with their structure elements, destinations, and outline) and the diagnostics of the
+   layout.
 7. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
    outline, destinations, page labels, attachments, PDF/A identification, and signature fields are written; the
    metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
@@ -279,16 +294,45 @@ destination inside the document.
 - **Vector pictures**: diagrams (Mermaid, PlantUML, and Vega-Lite) and SVG pictures are written into the PDF file as
   vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
-  done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character that
-  no font has, or too many drawing operations) is drawn as pixels, so no picture is lost, and the warning `PM0038` (an
-  error in a strict project) says why. A diagram is exported through a private temporary folder, the one file access
-  that the library makes for itself; the folder is part of the tool, not content of the document, so the library always
-  has access to it and a diagram is a vector drawing under every file scope (none, contained, or trusted), with the
-  scope neither consulted nor widened. An SVG file is a vector drawing with any scope. See *SvgTranslator Design* for
-  the investigation, the options, and the decisions.
+  done exactly. What cannot (patterns, masks, filters other than a label background, an image that is not embedded, a
+  gradient on an outline, a character that no font has, or too many drawing operations) is drawn as pixels, so no
+  picture is lost, and the warning `PM0038` (an error in a strict project) says why. A diagram is drawn in memory
+  (CanvasNet gives its SVG text, with no file and no folder of the tool), so the library makes no file access of its own
+  and a diagram is a vector drawing under every file access (no resolver, a file scope that confines file access, a
+  trusted one, or files held in memory). The files that a picture names (the data of a chart, an include, the images of
+  an SVG) are read through the content resolver of the compilation, relative to the picture, and are judged by it alone.
+  An SVG file is a vector drawing with any resolver. See *SvgTranslator Design* for the investigation, the options, and
+  the decisions.
+- **Picture options**: the attributes after an image or a diagram fence, and the fragment of its address, carry the
+  options of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, and the page,
+  slide, or view). The parser keeps them, the `ImageLibrary` gives them to CanvasNet, which applies them to the kinds
+  that use them (and completes the size and the background of an SVG file itself, with the `SvgTranslator`), the natural
+  size that a `scale` or `size` gives is the size the layout places the picture at, and the options are part of what a
+  picture is remembered under. An option that does nothing (an attribute that nothing reads, an option that the kind
+  does not use) is `PM0044`, a warning and an error in a strict project, so a picture never differs silently from what
+  was asked for; a value that cannot be used is `PM0025`.
+- **TeX math**: `$...$` (inline) and `$$...$$` (display) are TeX math with the rules of the Pandoc extension
+  `tex_math_dollars` (a dollar sign that has a space on the wrong side, or a digit after the closing sign, is text, so
+  prices stay text; never inside code). The parser reads them wherever text is read (`TexMathSyntax`, `InlineMath`, and
+  `MathBlock`), the `MathRenderer` has CanvasNet lay them out at the size of the text of their place and translates the
+  SVG into paths and text of the bundled math font, so that they are vector graphics, never images, the `BlockLayouter`
+  puts an inline equation on the baseline of its line in a paragraph, a list item, a quotation, an admonition, a
+  footnote, a heading, a table cell, a caption, a definition term, link text, and the table of contents and the lists
+  (the row grows up and down to hold it), sets a display equation that cannot be a block as inline math, centers a
+  display equation that stands alone on a row of its own, and prints the number `(n)` of an equation that has a label
+  (`{#eq:name}`) at the right edge and registers the label for `@eq:name` references. Every equation is a `Formula`
+  element in the element of its place with its TeX as alternative text and as the replacement text of its drawing, so
+  the file stays PDF/A and accessible; an equation in link text is inside the link, whose clickable area covers it. An
+  equation that cannot be drawn (a syntax error, a command that is not supported, a character that no font has, an
+  equation that is too large) is shown as its TeX source with the dollar signs and reported as `PM0045`, a warning and
+  an error in a strict project, in every place. The places that only hold plain text (the bookmarks, the title of the
+  document, the running header and footer, the alternative text of a figure, the identifier of a heading, the title of a
+  cross-reference label) show the TeX source as typed, with the dollar signs, and report nothing. The metadata key
+  `canvasnet-math: false` turns math off, so that the dollar signs are plain text and nothing is reported. The output is
+  the same for the same input.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
-  written once, in its own row, and reported with an information), and pictures inside running text (replaced by their
-  alternative text and reported) are not provided.
+  written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
+  paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.
 
 ### Platform Support
 

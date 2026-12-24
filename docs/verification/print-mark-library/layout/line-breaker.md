@@ -31,8 +31,8 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
 - `LineBreaker_Break_LongText_BreaksAtSpacesAndEveryLineFits`: lines fit, have no spaces at the ends, and join to the
   original text.
 - `LineBreaker_Break_LongText_FillsEachLineGreedily`: the first word of the next line would not fit on the line before.
-- `LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed`: spaces, tabs, and line feeds, also across item
-  boundaries, give single spaces and trimmed ends.
+- `LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed`: spaces, tabs, and carriage returns, also
+  across item boundaries, give single spaces and trimmed ends.
 - `LineBreaker_Break_NonBreakingSpace_KeepsWordsTogether`: a pair joined by a non-breaking space moves to the next line
   as a unit.
 - `LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth`: a joined group wider than a line is split to
@@ -53,6 +53,21 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   justified.
 - `LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine`: two breaks between texts leave
   a blank line; a trailing break leaves none, and n trailing breaks leave n - 1 blank lines.
+- `LineBreaker_Break_LineFeedInText_IsForcedBreak` and
+  `LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween`: a line feed inside a text ends the
+  line like a forced break (the white space around it is dropped and the lines are not justified), also across items;
+  one at the end leaves no empty line and consecutive ones leave blank lines.
+- `LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured` (`PrintMark-LineBreaker-InlineMathNarrowest`, with the
+  scenario below): an inline picture is a word of its own width that moves
+  to the next line when it does not fit, keeps its picture in a segment of its own, and counts in the natural widths.
+- `LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum`
+  (`PrintMark-LineBreaker-InlineMathNarrowest`): a picture of 80 points between two words has the narrowest width 80 and
+  the hard minimum 40 (half of it, because the layout scales a picture that is wider than its column), and the widest
+  width holds the picture and the first word.
+- `LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment` (`PrintMark-LineBreaker-InlineMathDescent`):
+  a line of text with a picture that hangs 4 points below the baseline and one that has no depth keeps the same
+  `InlinePicture` object on each segment, the depths are 4 and 0 and the heights above the baseline are 9 for both, so
+  that the layout can grow the row of the line for what hangs below the text.
 - `LineBreaker_Break_NoText_ReturnsNoLines`: nothing, only white space, and only a forced break give no lines.
 - `LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits`: a very long word is split, fits, and
   loses nothing.
@@ -121,3 +136,29 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   (`PrintMark-LineBreaker-SmallCaps`): a plain run and a run of capitals give two segments in their styles with the
   measured width, capitals of two sizes give two segments and of one size one, and a run without small capitals is one
   segment of its own style as wide as the font says.
+- `LineBreaker_Break_RaisedRun_IsASegmentOfItsOwnAndKeepsItsWidth` (`PrintMark-LineBreaker-Rise`): a raised run is never
+  merged with plain text of the same face, two runs with the same rise are one segment, and the rise does not change the
+  measured width.
+- `LineBreaker_FindSoftBreaks_Words_BreakAtNaturalPoints` (`PrintMark-LineBreaker-BreakTokens`): sixteen words give
+  their break offsets: after an underscore, dot, slash, backslash, hyphen, and colon (once for a run of them, as in
+  `https://`), at `aB` and before the last capital of `HTTPServer`, none for a plain or all-capital word, a word that
+  ends in the punctuation, a single letter, a base letter with a combining mark, or a surrogate pair.
+- `LineBreaker_Break_TokenWiderThanALine_BreaksAtNaturalPointsAndKeepsFragments` and
+  `LineBreaker_Break_TokenThatFitsALine_MovesWholeToTheNextLine` (`PrintMark-LineBreaker-BreakTokensWhole`): a token of
+  59 characters in a line that holds its first piece fills each line with as many pieces as fit, no line is wider than
+  the width or has a space or a hyphen, the lines join to the token, each ends after an underscore or before a capital,
+  each is one merged segment, and the segments are fragments of the token that start with the first and end with the
+  last; a token that fits a line moves whole to the next line with no fragment.
+- `LineBreaker_Break_PieceWiderThanALine_BreaksAnywhere` and `LineBreaker_Break_FlagOff_BreaksBetweenCharactersAsBefore`
+  (`PrintMark-LineBreaker-BreakTokensOff`): forty capitals in a line of twelve, and a token whose first piece is too
+  wide, break between characters with no line wider than the width and every character kept; without the flag the first
+  line of the same token ends in the middle of a piece, as before, with no fragment.
+- `LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments` (`PrintMark-LineBreaker-BreakTokensMarked`): a token
+  in a plain and a bold run is one token for the fragments, with one first and one last.
+- `LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece`
+  (`PrintMark-LineBreaker-BreakTokensNarrowest`): the hard minimum is the widest piece between natural points, the
+  narrowest is the width of the token and the widest the same, they equal those of the text without the flag (whose hard
+  minimum is the narrowest), a word without points has the same two, and input without text gives zeros.
+- `LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues` (`PrintMark-LineBreaker-BreakTokensMarked`): a line
+  that ends at a hyphen inside a word of text with the flag says that the word goes on; a hyphen followed by a space, a
+  forced break, and text without the flag do not.

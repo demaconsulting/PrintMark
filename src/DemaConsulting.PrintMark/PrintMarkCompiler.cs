@@ -23,8 +23,8 @@ namespace DemaConsulting.PrintMark;
 ///         and any finding is reported as a warning.
 ///     </para>
 ///     <para>
-///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, footnotes, images
-///         inside running text, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
+///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, images
+///         in table cells and headings, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
 ///         compilation never fails because of the content of the Markdown. Programming errors are reported with
 ///         exceptions: a null or empty list of sources, a null source, two sources with the same name, and invalid
 ///         options throw <see cref="ArgumentException"/> (or a subclass). Problems with files and streams surface as the
@@ -44,15 +44,15 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
 ///         chooses the base folder for relative paths, the link mode (follow, within, or block), and the allowed
 ///         roots for every file the library reads or writes. The overloads that take a stream or return bytes write no
-///         file, but they can still read resources through <see cref="CompileOptions.ImageScope"/>: the image files
-///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
-///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
-///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
-///         written in the Markdown is still drawn, as vector graphics: its text is exported through a private scratch folder
-///         that the tool always has access to, whatever the scope. A diagram that cannot be exported is drawn as pixels
-///         (warning <c>PM0038</c>). A compilation of a loaded
-///         project reads the picture files of the
-///         Markdown through the scope that loaded the project.
+///         file, and a compilation can be done entirely in memory: the Markdown as <see cref="MarkdownSource"/> values, and
+///         everything else that the content names (the picture files of the Markdown, the data files and includes of
+///         a diagram or an SVG, the font files and images of the <see cref="CompileOptions.Themes"/>) read through the
+///         <see cref="CompileOptions.Resources"/> resolver, which is a <see cref="MemoryResources"/> that holds them, a
+///         <see cref="Scope"/>, or an overlay of the two (<see cref="CompileOptions.ImageScope"/> is the older way to give a
+///         scope). With neither set, these overloads access no file at all: a picture or a font that is a file is then
+///         reported as a diagnostic, and a diagram written in the Markdown is still drawn, as vector graphics, in memory.
+///         A diagram that cannot be drawn as vectors is drawn as pixels (warning <c>PM0038</c>). A compilation of a loaded
+///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
@@ -92,6 +92,11 @@ public sealed class PrintMarkCompiler
     private const string UntitledDocument = "Untitled";
 
     /// <summary>
+    ///     The metadata key that switches TeX math off (<c>canvasnet-math: false</c>), the key of the CanvasNet Pandoc filter.
+    /// </summary>
+    private const string MathMetadataKey = "canvasnet-math";
+
+    /// <summary>
     ///     The longest part of a language tag between hyphens that is accepted.
     /// </summary>
     private const int MaximumSubtagLength = 8;
@@ -112,12 +117,21 @@ public sealed class PrintMarkCompiler
     ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
     ///     the link base address is not an absolute http or https address.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value, or a resource limit is negative.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
 
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
+        if (_options.ResourceLimits is { } limits)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(limits.MaxBytes);
+            if (limits.MaxCount is < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), limits.MaxCount, "The limit on the number of resources must not be negative.");
+            }
+        }
+
         if (_options.Title is not null && string.IsNullOrWhiteSpace(_options.Title))
         {
             throw new ArgumentException("The title must not be empty or white space.", nameof(options));
@@ -158,11 +172,12 @@ public sealed class PrintMarkCompiler
     /// <remarks>
     ///     No file is written. The whole PDF file is built in memory first and then written to the stream in one piece, so
     ///     a compilation that throws leaves the stream as it was. Use it for a response body, a network stream, or a file
-    ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the image
-    ///     scope of <see cref="CompileOptions.ImageScope"/>, but there is no other scope: the image files of the Markdown,
-    ///     and a font file or an image that a theme names, can only be read through the image scope, so this overload
-    ///     can read files when <see cref="CompileOptions.ImageScope"/> is set and accesses no file when it is
-    ///     <see langword="null"/>. The second example reads a picture beside the Markdown file this way.
+    ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the resolver
+    ///     of <see cref="CompileOptions.Resources"/> (or the older <see cref="CompileOptions.ImageScope"/>): the picture
+    ///     files of the Markdown, the data files of its diagrams, and a font file or an image that a theme names are read
+    ///     only through it, so this overload reads files when it is set and accesses no file when it is
+    ///     <see langword="null"/>. With a <see cref="MemoryResources"/> the whole compilation is in memory (the third
+    ///     example). The second example reads a picture beside the Markdown file through a scope.
     /// </remarks>
     /// <example>
     ///     Compile in-memory Markdown to a stream.
@@ -178,7 +193,8 @@ public sealed class PrintMarkCompiler
     /// </example>
     /// <example>
     ///     Compile to a stream and let the compilation read the pictures beside the Markdown file: the stream overload
-    ///     writes no file, and the scope in <see cref="CompileOptions.ImageScope"/> is the only way it reads one.
+    ///     writes no file, and the resolver in <see cref="CompileOptions.Resources"/> (here a confined scope) is the only way
+    ///     it reads one.
     ///     <code language="csharp">
     /// using System;
     /// using System.IO;
@@ -187,7 +203,7 @@ public sealed class PrintMarkCompiler
     ///
     /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
     /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
-    /// var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Resources = scope });
     ///
     /// using var output = new MemoryStream();
     /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], output);
@@ -195,6 +211,24 @@ public sealed class PrintMarkCompiler
     /// {
     ///     Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}"); // PM0024 for a picture that cannot be read
     /// }
+    /// </code>
+    /// </example>
+    /// <example>
+    ///     Compile with no file at all: the Markdown, a picture, and a chart data file are all held in memory, and the
+    ///     references of a Markdown source start from its name (here the folder <c>docs</c>).
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var resources = new MemoryResources().Add("docs/data.csv", "a,b\nA,3\nB,5\n");
+    /// var markdown = "# Report\n\n```vega-lite\n{\"data\":{\"url\":\"data.csv\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}\n```\n";
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Resources = resources });
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = compiler.Compile([new MarkdownSource("docs/report.md", markdown)], output);
+    /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s), success: {result.Success}");
     /// </code>
     /// </example>
     /// <param name="sources">
@@ -236,7 +270,9 @@ public sealed class PrintMarkCompiler
     ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
     ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
     ///     file untouched and leaves no temporary file. The scope is also the scope through which the image files of the
-    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read.
+    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read, unless
+    ///     <see cref="CompileOptions.Resources"/> is set: that resolver then reads the content and the scope only writes the
+    ///     PDF file (set it to <c>memory.Overlay(scope)</c> to serve some files from memory and the rest from the scope).
     /// </remarks>
     /// <example>
     ///     Compile two Markdown files to one PDF file inside a contained folder.
@@ -288,8 +324,10 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <remarks>
     ///     The simplest overload: it writes no file and takes no scope. It can still read files when
-    ///     <see cref="CompileOptions.ImageScope"/> is set (the image files of the Markdown, and the font files and images
-    ///     of <see cref="CompileOptions.Themes"/>), and it accesses no file when that option is <see langword="null"/>;
+    ///     <see cref="CompileOptions.Resources"/> (or <see cref="CompileOptions.ImageScope"/>) is set (the image files of
+    ///     the Markdown, the data files of its diagrams, and the font files and images of
+    ///     <see cref="CompileOptions.Themes"/>), from the disk through a scope or from memory through a
+    ///     <see cref="MemoryResources"/>, and it accesses no file when that option is <see langword="null"/>;
     ///     a picture that is a file is then reported instead of read. The result reports the problems found; a compilation
     ///     of sources returns the file also when it reports an error, so check <see cref="CompileResult.Success"/> before
     ///     publishing it.
@@ -327,23 +365,37 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="sources">The sources in document order.</param>
     /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
-    /// <param name="scope">The scope that image files of the Markdown are read through when there is no project, or <see langword="null"/> for none.</param>
+    /// <param name="scope">The scope that the PDF file is written through (and that image files of the Markdown are read through when <see cref="CompileOptions.Resources"/> is not set) when there is no project, or <see langword="null"/> for none.</param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
     private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result)
     {
         ValidateSources(sources);
 
+        // The content resolver reads every file that the content names (pictures, diagram data, includes, theme assets): the
+        // scope of a project; else the resolver of the options (which wins over the scope that writes the file); else that
+        // scope; else the image scope of the options. A scope is a resolver, and decides as it always did
+        IResourceResolver? content = project?.LinkScope ?? _options.Resources ?? scope ?? (IResourceResolver?)_options.ImageScope;
+
         // Stage 1: Markdown to the document model
         var options = project is null ? _options : MergeProject(project);
-        var linkScope = project?.LinkScope ?? scope ?? _options.ImageScope;
+        var linkScope = content as Scope;
         var baseUrl = options.LinkBaseUrl ?? project?.Model?.LinkBaseUrl;
         var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
         var strictLinks = project?.Spec.Strict ?? false;
+        var documentWide = project?.Model?.DocumentWideLinks ?? true;
         var links = linkScope is null
-            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks)
-            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks);
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide);
         var parsed = MarkdownParser.Parse(sources, links);
+
+        // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
+        // document that has math and switched it off is parsed again with the dollar signs as plain text
+        if (parsed.HasMath && !IsMathEnabled(project, parsed))
+        {
+            parsed = MarkdownParser.Parse(sources, links, math: false);
+        }
+
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
 
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
@@ -368,12 +420,13 @@ public sealed class PrintMarkCompiler
         // Stage 2: the theme (built-in, project layers or the theme sources of the options, then the options that were given), then the document model to pages
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
-        var resourceScope = scope ?? _options.ImageScope;
+        var resourceScope = content;
+        var themeAssets = new ThemeAssets();
         var themeTree = project is null
             ? ThemeLayers.Layer(
                 [
                     ThemeLayers.BuiltIn(),
-                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics),
+                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics, themeAssets),
                     ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
                 ])
             : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
@@ -384,13 +437,18 @@ public sealed class PrintMarkCompiler
             diagnostics.AddRange(themeDiagnostics);
         }
 
-        // A plain compilation reads the fonts of its theme sources here, through the scope it has (a project loaded its fonts)
+        // A plain compilation reads the fonts of its theme sources here (a project loaded its fonts), and the images of the
+        // layers through the library below. A theme source with a resolver of its own has its assets read through it when
+        // the content resolver does not have them; the assets that host theme files name are read from the folder of the
+        // theme file first, and only the fonts and the layer images ever are
+        var assets = project is null ? WithThemeResources(content, _options.Themes) : content;
+        var themeResolver = themeAssets.In(assets);
         var customFonts = project?.CustomFonts
-            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, resourceScope, diagnostics) : null);
-        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
+            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts());
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
-        var imageScope = resourceScope;
-        var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
+        var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
+        var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
             : CreateLayoutOptions(project);
@@ -421,6 +479,9 @@ public sealed class PrintMarkCompiler
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
+        // The installed fonts that were used (only with UseSystemFonts), reported once each now that every face has been asked for
+        diagnostics.AddRange(fonts.SystemFontReport());
+
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
         // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
         // would only repeat the error that was reported with its own findings
@@ -432,6 +493,56 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Tells whether TeX math is on for the document: it is, unless the metadata (a project, its overrides, or the front
+    ///     matter of the sources) has <c>canvasnet-math</c> set to <c>false</c>.
+    /// </summary>
+    /// <param name="project">The project whose metadata is the final metadata, or <see langword="null"/> for plain sources.</param>
+    /// <param name="parsed">The parsed sources, whose front matter is the metadata of plain sources.</param>
+    /// <returns><see langword="false"/> when the metadata switches math off.</returns>
+    private static bool IsMathEnabled(PrintMarkProject? project, ParseResult parsed)
+    {
+        // A problem in the front matter is reported once, by the compilation itself; here it only has to be read
+        var metadata = project?.Metadata ?? DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, []));
+        return DocumentMetadata.TextOf(metadata, MathMetadataKey) is not { } value
+            || !(value.Equals("false", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("no", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("off", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Makes the installed fonts of a compilation: none unless <see cref="CompileOptions.UseSystemFonts"/> is on, so that
+    ///     nothing about the machine is consulted by default.
+    /// </summary>
+    /// <returns>The installed fonts (the catalog of the machine, or the test source of the options), or <see langword="null"/> for none.</returns>
+    private SystemFonts? CreateSystemFonts()
+    {
+        if (!_options.UseSystemFonts)
+        {
+            return null;
+        }
+
+        return _options.SystemFaceSource is { } source ? new SystemFonts(source) : SystemFonts.Installed;
+    }
+
+    /// <summary>
+    ///     Puts the resolvers of the theme sources below the content resolver, so that a font or an image that a theme names
+    ///     and that its own resolver holds is read when the content resolver does not have it.
+    /// </summary>
+    /// <param name="content">The content resolver, or <see langword="null"/> for none.</param>
+    /// <param name="themes">The theme sources of the compilation.</param>
+    /// <returns>The resolver the assets of the themes are read through.</returns>
+    private static IResourceResolver? WithThemeResources(IResourceResolver? content, IReadOnlyList<ThemeSource> themes)
+    {
+        var layered = content;
+        foreach (var resources in themes.Select(theme => theme.Resources).OfType<IResourceResolver>().Distinct())
+        {
+            layered = layered is null ? resources : layered.Overlay(resources);
+        }
+
+        return layered;
     }
 
     /// <summary>
@@ -490,6 +601,7 @@ public sealed class PrintMarkCompiler
                 Restart = part.Restart,
                 Numbered = part.Numbered && !defined,
                 InToc = part.InToc,
+                Appendix = part.Appendix,
                 Title = part.Title,
                 Depth = part.Depth,
                 Fields = fields,
@@ -710,7 +822,8 @@ public sealed class PrintMarkCompiler
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
-            Themes = _options.Themes,
+            Resources = _options.Resources,
+            ResourceLimits = _options.ResourceLimits,
             LinkBaseUrl = _options.LinkBaseUrl,
             ProducerOverride = _options.ProducerOverride
         };
@@ -925,7 +1038,8 @@ public sealed class PrintMarkCompiler
     ///     (the picture of a figure), <see cref="DiagnosticCodes.DiagramRenderFailed"/> (a diagram or chart that cannot be
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
     ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
-    ///     replaced by a question mark), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
+    ///     replaced by a question mark), <see cref="DiagnosticCodes.UnknownReference"/>,
+    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), <see cref="DiagnosticCodes.PictureOptionIgnored"/> (a parameter of a picture that its kind does not use, which the author asked for and did not get), <see cref="DiagnosticCodes.MathProblem"/> (TeX math that is shown as its source because it cannot be drawn), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
     ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
     ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code (the notes of a
     ///     diagram renderer are information) is not touched.
@@ -938,6 +1052,8 @@ public sealed class PrintMarkCompiler
             ? diagnostics
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
+                        or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
+                        or DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.MathProblem
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

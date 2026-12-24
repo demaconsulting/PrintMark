@@ -13,7 +13,9 @@ frame, fields by side, and vertical alignment). The destinations, outline, link 
 numbers of generated parts are verified by the `Paginator_Paginate_*` tests of `Layout/PaginatorTests.cs` that call the
 paginator directly (they are unit tests of this unit: the tests of the navigation feature in `Navigation/` verify the
 Navigation subsystem). `BlockLayouter`, `LineBreaker`, `FontLibrary`, `PageLayerPainter`, `PageNumbering`, the theme and
-its binder, and the document model are documented dependencies and are used for real. Nothing is mocked.
+its binder, and the document model are documented dependencies and are used for real. Nothing is mocked. The diagnostics
+that the paginator returns (what is the same and is reported once, what differs in its place and is kept) are verified
+in `Layout/PaginatorDiagnosticsTests.cs`.
 
 #### Test Environment
 
@@ -149,6 +151,9 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   tables, a listed part, and a part that is not in the contents, the contents list the heading of the first part and not
   that of the second, the list of tables still lists the caption of the second, the second part is laid out with its
   heading and keeps its entry of the outline, with no diagnostic above information.
+- `BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks` (in `Layout/BlockLayouterPandocTests.cs`,
+  `PrintMark-Paginator-UnlistedHeadings`): a contents part over a body whose middle heading is unlisted lists the first
+  and the last heading only, while the outline of the document keeps all three.
 - `Paginator_Paginate_LetterSpacing_CarriesTheSpacingIntoRunsAndTheirWidths` (`PrintMark-Paginator-RunLetterSpacing`):
   in justified text with 0.5 points of spacing every run carries it, is as wide as its text in the face plus the spacing
   of each character plus the extra space of its spaces, follows the run before it without a gap, every line but the last
@@ -212,3 +217,52 @@ row, and content aligned without it are failures too (`PrintMark-Paginator-RowSt
   page starts at 300 points when the theme names a template with that top margin, at 200 points when the layer names
   another one over it, at the top margin of the content template when neither does, and a name that the theme does not
   define is an error that names it (`PM0023`) after which the content template is used.
+
+The scenarios of footnotes are in `Layout/PaginatorFootnoteTests.cs`:
+
+- `Paginator_Footnotes_NotesStandAtTheBottomUnderARule`, `Paginator_Footnotes_NoNotes_NoRuleAndSamePlacement`, and
+  `Paginator_Footnotes_NoteThatDoesNotFit_MovesTheRowWithItsReference` (`PrintMark-Paginator-Footnotes`): two notes
+  stand below the text and above the footer under a rule a third of the content wide, in order and with their labels; a
+  page without notes has no rule and its text is where it was; and when the paragraph that is the last to fit on a page
+  gets a note of six lines, it moves to the next page with its reference and the first page has the other paragraphs and
+  no note.
+- `Paginator_Footnotes_InTableListAndAdmonition_NotesStandOnThePageOfTheReference`,
+  `Paginator_Footnotes_PartNumbering_RestartsInEveryPart`, `Paginator_Footnotes_RuleStyle_ChangesTheRuleAndTheGap`, and
+  `Paginator_Footnotes_ZeroWidthRule_DrawsNoRule` (`PrintMark-Paginator-Footnotes`): a long table with a note in its
+  header and in every tenth row, a list item, and an admonition have each note on the page of its reference with the
+  links in both directions, and the header repeated on the next pages without repeating its note; two parts are numbered
+  1 each when the theme says so; the rule takes the width, length, color, and spaces of the style, and the gap between
+  notes; and a rule of width 0 is not drawn.
+- `Paginator_Footnotes_NoteTooLongForThePage_SplitsAndCarriesTheRest`,
+  `Paginator_Footnotes_MaxHeight_CapsTheNotesOfEveryPage`, `Paginator_Footnotes_Split_KeepsOrphanAndWidowLines`, and
+  `Paginator_Footnotes_CarriedNote_StandsBeforeTheNotesOfTheNextPage` (`PrintMark-Paginator-FootnoteContinuation`): the
+  note of the first row that is longer than the share of a page is split with its label and first lines on the first
+  page and the rest, without a label, at the top of the notes of the second page, every word once and in order; with a
+  cap of 0.4, 0.25, and 0.1 no page has notes taller than the cap and a note of 1800 words ends on pages that hold only
+  notes; a sweep over the length of a note finds at least the orphan lines on the first page and the widow lines on the
+  second; and a note that carried over comes before the note of the first row of the next page.
+
+The repeated runs for cross-references are in `Layout/PaginatorCrossReferenceTests.cs`:
+
+- `Paginator_CrossReferences_ForwardReference_ResolvesWithoutReport` (`PrintMark-Paginator-CrossReferenceRuns`): a
+  reference before its table is "Table 1" in the result, as it is for a table before the reference, with no report.
+- `Paginator_CrossReferences_PageForm_WritesThePageOfTheTarget` and
+  `Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun` (`PrintMark-Paginator-CrossReferenceRuns`): a document
+  of three pages names the page of a table that the text before it pushed down ("on page 3") and of a heading on the
+  first page, with no "?" and no `PM0029`; a part in a run of lower-case Roman numerals is named "on page i".
+- `Paginator_Paginate_SameMessageInThreePlaces_KeepsEveryDiagnostic` (`PrintMark-Paginator-DiagnosticsPerPlace`, in
+  `Layout/PaginatorDiagnosticsTests.cs`): three pictures that are not found, two in the first Markdown source and one in
+  the second, are three diagnostics with the same message and the places `a.md` 1, `a.md` 5, and `b.md` 1, in that
+  order.
+- `Paginator_Paginate_SameMessageAtTheSamePlace_IsReportedOnce`: two pictures of one paragraph that are not found are
+  one diagnostic, because it is the same in everything.
+- `Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce`: a theme whose page template has an image layer that
+  is not found and a text layer that does not fit its box, on three pages, gives one diagnostic of each, with no source
+  and no line.
+- `BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder` and
+  `BlockLayouter_Paginate_RepeatedTableHeaderMath_IsDecorationInTheCopy` (`PrintMark-Paginator-MathInTableRows`, in
+  `Layout/BlockLayouterMathContextTests.cs`): in a table row of two cells with an equation in each the placed items come
+  as the text and the equation of the first cell, then those of the second (four runs of items of the cells, each cell
+  once), and a table with a repeated header whose header has an equation has the picture of the header in the structure
+  on the first page and, on every page that continues the table, a copy that is decoration (no element), one picture on
+  each page, with nothing reported.

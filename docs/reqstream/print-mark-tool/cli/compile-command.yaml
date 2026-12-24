@@ -72,6 +72,30 @@ sections:
                   - CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume
                   - CompileCommand_Run_OutputIsHardLinkToInput_ReportsError
 
+              - id: PrintMark-CompileCommand-OutputNotConfiguration
+                title: >-
+                  The CompileCommand class shall report an error, compile nothing, and leave the file unchanged when the
+                  output file is the same file as a theme file of the command line, a theme file of the project, a file
+                  that a theme extends, or a project file that the project loading read, comparing full paths through
+                  the host scope, so that another spelling of the path, a link, a hard link, and letter case where the
+                  file system ignores it are recognized, and shall do so before anything is written.
+                justification: |
+                  A theme file, the file that it extends, and a project file are host inputs that the load has read, and
+                  the output replaces whatever is at its path, so writing it over one would destroy the settings of the
+                  next run. The files that a theme extends are known only to the loader, which lists them, so the check
+                  follows the load. The tests of a symbolic link and of a linked folder are skipped where links are not
+                  allowed, so they are supplementary evidence and are not linked here; the hard link test runs
+                  everywhere.
+                tests:
+                  - CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes
+                  - CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_ThemeChain_OtherOutput_IsWritten
+
               - id: PrintMark-CompileCommand-Options
                 title: >-
                   The CompileCommand class shall pass the title, author, subject, keywords, and language of the
@@ -179,16 +203,20 @@ sections:
               - id: PrintMark-CompileCommand-LogNotProjectFile
                 title: >-
                   The CompileCommand class shall, once a project is loaded, refuse a log file that is an input file of
-                  the project or the output file of the run, with an error and exit code 1, before the log is opened,
-                  and shall leave those files unchanged.
+                  the project, the output file of the run, a theme file, or a file that a theme extends, with an error
+                  and exit code 1, before the log is opened, and shall leave those files unchanged.
                 justification: |
-                  The log replaces whatever is at its path, and the files of a project are known only after it is
-                  loaded, so `--log chapter.md` would erase a chapter that the project lists. The comparison with
-                  the project file itself is made by the context when the command line is read.
+                  The log replaces whatever is at its path, and the files of a project and the files that a theme
+                  extends are known only after they are loaded, so `--log chapter.md` would erase a chapter that the
+                  project lists and `--log base.yaml` the theme that another theme extends. The comparison with the
+                  project file itself
+                  is made by the context when the command line is read.
                 tests:
                   - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
                   - CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput
                   - CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
                   - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog
 
@@ -332,6 +360,30 @@ sections:
                 tests:
                   - CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources
 
+              - id: PrintMark-CompileCommand-SystemFonts
+                title: >-
+                  The CompileCommand class shall pass the system-fonts choice of the context to the compilation of
+                  Markdown files, of the files that go through a project (`--strict`, `--theme`, `--meta`), and of a
+                  project, as `UseSystemFonts` of the compile options, so that an installed font draws a character that
+                  no bundled or theme font has only when the option is given.
+                justification: |
+                  The choice has no effect unless it reaches the compiler in every way a document is compiled, and it
+                  must not reach it when it was not given, so that a default build never depends on the machine.
+                tests:
+                  - CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions
+                  - CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects
+
+              - id: PrintMark-CompileCommand-PandocBase
+                title: >-
+                  The CompileCommand class shall pass the choice of the base of the paths of a Pandoc defaults file of
+                  the context to the project overrides, so that the defaults file is read with that base and the
+                  choice of the command line beats the key of the defaults file.
+                justification: |
+                  The choice of the command line has no effect unless it reaches the loader that reads the defaults
+                  file; it must beat the file so that a build can fix the base for every document.
+                tests:
+                  - CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile
+
               - id: PrintMark-CompileCommand-CreationDate
                 title: >-
                   The CompileCommand class shall record the date given by the `SOURCE_DATE_EPOCH` environment
@@ -457,13 +509,12 @@ sections:
 
               - id: PrintMark-CompileCommand-FileAccess
                 title: >-
-                  The CompileCommand class shall read every input file and project file, and write the output file,
-                  through the file scope of the context, so that the link mode and the roots of the user govern all of
-                  them: an input that the scope refuses (also one that a project names) is an error and compiles
-                  nothing, and an output that the scope refuses is refused before any file or folder is created.
+                  The CompileCommand class shall read every Markdown input file, and every file that a project or a
+                  document names, through the content file scope of the context, so that the link mode and the roots of
+                  the user govern all of them, and an input that the scope refuses (also one that a project names) is an
+                  error and compiles nothing.
                 justification: |
-                  The user chose with `--file-access` and `--allow-root` what the tool may touch. A file access of
-                  the command that bypassed the scope would silently ignore that choice.
+                  The user, not the document, decides how much of the file system a build may reach.
                 children:
                   - PrintMark-Shared-FileScope-LinkPolicy
                 tests:
@@ -472,5 +523,50 @@ sections:
                   - CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile
                   - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
                   - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
-                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused
                   - CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused
+
+              - id: PrintMark-CompileCommand-FileAccessOutput
+                title: >-
+                  The CompileCommand class shall write the output that a project names through the content scope, and
+                  refuse it before any file or folder is created when it is outside the roots.
+                justification: |
+                  An output that a project names is chosen by the project, not by the invoker, and must stay inside what
+                  the user allows; a refusal must leave nothing behind.
+                tests:
+                  - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent
+
+              - id: PrintMark-CompileCommand-HostInputs
+                title: >-
+                  The CompileCommand class shall read the root project file, check that it exists, and read every
+                  `--theme` file through the host scope of the context (a theme that cannot be read is a PM0012 error
+                  that names it), so that a project and a theme with its fonts and images outside the allowed roots are
+                  used.
+                justification: |
+                  The project and the theme are chosen by whoever runs the tool; the roots that confine the content must
+                  not keep them out.
+                tests:
+                  - CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput
+                  - CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder
+                  - CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded
+
+              - id: PrintMark-CompileCommand-HostOutput
+                title: >-
+                  The CompileCommand class shall write the `--output` file through the host scope (and compare it with
+                  the input and project files through the host scope), so that an output outside the allowed roots is
+                  written.
+                justification: |
+                  The output path is chosen by whoever runs the tool; applying the roots of the content to it only
+                  forces the output into the source tree.
+                tests:
+                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten
+
+              - id: PrintMark-CompileCommand-ProjectContentConfined
+                title: >-
+                  The CompileCommand class shall write the output that a project names through the content scope, and
+                  apply the options that confine the content to nothing that the invoker chose, so that a file that the
+                  project names outside the allowed roots is refused.
+                justification: |
+                  What a project names is the content of the document; it must stay confined whatever the host inputs
+                  are.
+                tests:
+                  - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent

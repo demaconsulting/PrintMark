@@ -170,6 +170,13 @@ internal sealed record ProjectFile(
     public string? LinkBaseUrl { get; init; }
 
     /// <summary>
+    ///     Gets a value indicating whether a link <c>#anchor</c> that names no heading of its own file resolves to the one
+    ///     heading of another file of the document that has the anchor, from <c>document-wide-links</c>; <see langword="true"/>
+    ///     when the project does not set it, and for Pandoc defaults (Pandoc identifiers are document-wide).
+    /// </summary>
+    public bool DocumentWideLinks { get; init; } = true;
+
+    /// <summary>
     ///     Gets the PDF/A level from <c>pdfa</c>, or <see langword="null"/> when the project does not set one.
     /// </summary>
     public PdfALevel? PdfA { get; init; }
@@ -187,6 +194,24 @@ internal sealed record ProjectFile(
     public string LinkRootFolder { get; init; } = string.Empty;
 
     /// <summary>
+    ///     Gets the resolved <c>input-files</c> of a Pandoc defaults file, for the hint that names a file found beside the
+    ///     defaults file; empty for a native project.
+    /// </summary>
+    public IReadOnlyList<string> PandocInputFiles { get; init; } = [];
+
+    /// <summary>
+    ///     Gets the folder of the defaults file when the paths of its <c>input-files</c> are relative to the working folder
+    ///     and the defaults file lies in another folder (a file that is missing may be found there), else
+    ///     <see langword="null"/>.
+    /// </summary>
+    public string? PandocHintFolder { get; init; }
+
+    /// <summary>
+    ///     The text in the <c>files</c> of a frame part that stands for the <c>input-files</c> of the Pandoc defaults file.
+    /// </summary>
+    public const string InputFilesToken = "${input-files}";
+
+    /// <summary>
     ///     The name of the page run that parts join when they name none.
     /// </summary>
     public const string DefaultRun = "main";
@@ -199,10 +224,10 @@ internal sealed record ProjectFile(
     private static readonly string[] TopLevelKeys =
     [
         "printmark", "output", "language", "metadata-files", "metadata", "theme", "overrides", "resource-path",
-        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments"
+        "heading-numbers", "page-runs", "layout", "strict", "parts", "files", "link-base-url", "toc", "pdfa", "attachments", "document-wide-links"
     ];
 
-    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc"];
+    private static readonly string[] ContentKeys = ["id", "kind", "files", "each-file", "template", "first-template", "start", "run", "restart", "numbered", "toc", "appendix"];
 
     private static readonly string[] FrameKeys = ["id", "kind", "template", "run"];
 
@@ -222,8 +247,13 @@ internal sealed record ProjectFile(
     /// <param name="root">The root map of the file; must contain <c>printmark</c>.</param>
     /// <param name="path">The path of the file.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
+    /// <param name="frame">
+    ///     <see langword="true"/> to read the <c>x-printmark</c> frame of a Pandoc defaults file: the text
+    ///     <c>${input-files}</c> is accepted as a file entry, and a frame without <c>files</c> and <c>parts</c> has one body
+    ///     part for the input files.
+    /// </param>
     /// <returns>The project, or <see langword="null"/> when a problem makes it unusable.</returns>
-    public static ProjectFile? Parse(YamlMap root, string path, List<Diagnostic> diagnostics)
+    public static ProjectFile? Parse(YamlMap root, string path, List<Diagnostic> diagnostics, bool frame = false)
     {
         var binder = new YamlBinder(diagnostics);
         var folder = ProjectPaths.FolderOf(path);
@@ -235,6 +265,7 @@ internal sealed record ProjectFile(
         var output = Optional(root, "output", binder, node => binder.AsText(node, "'output'"));
         var language = Optional(root, "language", binder, node => binder.AsText(node, "'language'"));
         var strict = Optional(root, "strict", binder, node => binder.AsBool(node, "'strict'")) ?? false;
+        var documentWideLinks = Optional(root, "document-wide-links", binder, node => binder.AsBool(node, "'document-wide-links'")) ?? true;
         var linkBaseUrl = root.Find("link-base-url") is { } baseEntry ? binder.AsText(baseEntry.Value, "'link-base-url'") : null;
         if (linkBaseUrl is not null && !Navigation.LinkTargets.IsValidBaseUrl(linkBaseUrl))
         {
@@ -250,7 +281,7 @@ internal sealed record ProjectFile(
         var (numberHeadings, headingDepth) = ReadHeadingNumbers(root, binder);
         var runs = ReadPageRuns(root, binder);
         var side = ReadLayout(root, binder);
-        var parts = ReadParts(root, binder, folder);
+        var parts = ReadParts(root, binder, folder, frame);
         var (tocDepth, tocTitle) = ReadToc(root, binder);
         var pdfa = ReadPdfA(root, binder);
         var attachments = ReadAttachments(root, binder, folder);
@@ -284,6 +315,7 @@ internal sealed record ProjectFile(
             TocDepth = tocDepth,
             TocTitle = tocTitle,
             LinkBaseUrl = linkBaseUrl,
+            DocumentWideLinks = documentWideLinks,
             LinkRootFolder = folder,
             HasPageRuns = root.Find("page-runs") is not null,
             PdfA = pdfa,
@@ -624,8 +656,9 @@ internal sealed record ProjectFile(
     /// <param name="root">The root map.</param>
     /// <param name="binder">The binder.</param>
     /// <param name="folder">The project folder.</param>
+    /// <param name="frame">Whether the map is the frame of a Pandoc defaults file.</param>
     /// <returns>The parts in order.</returns>
-    private static List<PartSpec> ReadParts(YamlMap root, YamlBinder binder, string folder)
+    private static List<PartSpec> ReadParts(YamlMap root, YamlBinder binder, string folder, bool frame)
     {
         var parts = new List<PartSpec>();
         var files = root.Find("files");
@@ -637,9 +670,16 @@ internal sealed record ProjectFile(
             return parts;
         }
 
+        if (files is null && list is null && frame)
+        {
+            // A frame that only sets the theme, the metadata, and the like: the input files are the body
+            parts.Add(NewContent(ShorthandPartId, [InputFilesToken]));
+            return parts;
+        }
+
         if (files is not null)
         {
-            var entries = ReadFileEntries(files.Value, "'files'", binder, folder);
+            var entries = ReadFileEntries(files.Value, "'files'", binder, folder, frame);
             if (entries.Count == 0)
             {
                 binder.Error(files.Value, "The project has no content: 'files' lists no file.");
@@ -665,7 +705,7 @@ internal sealed record ProjectFile(
         foreach (var item in sequence.Items)
         {
             index++;
-            if (binder.AsMap(item, "A part") is { } map && ReadPart(map, index, binder, folder) is { } part)
+            if (binder.AsMap(item, "A part") is { } map && ReadPart(map, index, binder, folder, frame) is { } part)
             {
                 if (ids.Add(part.Id))
                 {
@@ -704,8 +744,9 @@ internal sealed record ProjectFile(
     /// <param name="index">The one-based index of the part, for a default id.</param>
     /// <param name="binder">The binder.</param>
     /// <param name="folder">The project folder.</param>
+    /// <param name="frame">Whether the part belongs to the frame of a Pandoc defaults file.</param>
     /// <returns>The part, or null after an error.</returns>
-    private static PartSpec? ReadPart(YamlMap map, int index, YamlBinder binder, string folder)
+    private static PartSpec? ReadPart(YamlMap map, int index, YamlBinder binder, string folder, bool frame)
     {
         var kind = PartKind.Content;
         if (map.Find("kind") is { } kindEntry)
@@ -800,7 +841,7 @@ internal sealed record ProjectFile(
         }
 
         var entries = map.Find("files") is { } filesEntry
-            ? ReadFileEntries(filesEntry.Value, "'files'", binder, folder)
+            ? ReadFileEntries(filesEntry.Value, "'files'", binder, folder, frame)
             : [];
         if (entries.Count == 0)
         {
@@ -812,8 +853,9 @@ internal sealed record ProjectFile(
         var firstTemplate = TextOf(map, "first-template", binder);
         var eachFile = map.Find("each-file") is { } eachFileEntry && binder.AsBool(eachFileEntry.Value, "'each-file'") == true;
         var numbered = map.Find("numbered") is not { } numberedEntry || binder.AsBool(numberedEntry.Value, "'numbered'") != false;
+        var appendix = map.Find("appendix") is { } appendixEntry && binder.AsBool(appendixEntry.Value, "'appendix'") == true;
 
-        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder));
+        return new PartSpec(id, kind, template, firstTemplate, start, run, restart, entries, eachFile, numbered, InToc: ReadInToc(map, binder), Appendix: appendix);
     }
 
     /// <summary>
@@ -876,7 +918,37 @@ internal sealed record ProjectFile(
     /// <param name="what">Names the value in messages.</param>
     /// <param name="binder">The binder.</param>
     /// <param name="folder">The project folder.</param>
+    /// <param name="frame">
+    ///     Whether the entries belong to the frame of a Pandoc defaults file, where <see cref="InputFilesToken"/> is kept as
+    ///     it is; anywhere else the token is an error.
+    /// </param>
     /// <returns>The entries in the order written.</returns>
-    private static List<string> ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder) =>
-        ProjectPaths.ResolveList(node, what, binder, folder, folder);
+    private static List<string> ReadFileEntries(YamlNode node, string what, YamlBinder binder, string folder, bool frame)
+    {
+        var result = new List<string>();
+        foreach (var text in binder.AsTextList(node, what))
+        {
+            if (text.Contains(InputFilesToken, StringComparison.Ordinal))
+            {
+                if (frame && text == InputFilesToken)
+                {
+                    result.Add(text);
+                }
+                else
+                {
+                    binder.Error(node, $"{what}: '{InputFilesToken}' stands for the 'input-files' of a Pandoc defaults file and is valid only as an entry of its 'x-printmark' frame; a native project lists its files.");
+                }
+            }
+            else if (ProjectPaths.TryResolve(text, folder, folder, out var resolved, out var problem))
+            {
+                result.Add(resolved);
+            }
+            else
+            {
+                binder.Error(node, $"{what}: {problem}");
+            }
+        }
+
+        return result;
+    }
 }

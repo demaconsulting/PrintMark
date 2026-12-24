@@ -513,8 +513,8 @@ public class PrintMarkCompilerTests
     [Fact]
     public void PrintMarkCompiler_Compile_Diagnostics_AreInStageOrder()
     {
-        // Arrange: an image inside a sentence (parser, line 1) and an unencodable character (layout)
-        const string markdown = "see ![alt](x.png) here\n\nbad \uE000";
+        // Arrange: a remote image inside a sentence (parser, line 1) and an unencodable character (layout)
+        const string markdown = "see ![alt](https://example.org/x.png) here\n\nbad \uE000";
 
         // Act
         Compile(markdown, null, out var result);
@@ -605,10 +605,10 @@ public class PrintMarkCompilerTests
         (string Markdown, string Code)[] scenarios =
         [
             ("+---+-----+\n| a | b   |\n+===+=====+\n| 1 | - x |\n+---+-----+\n", "PM0001"),
-            ("see ![alt](image.png) here", "PM0002"),
+            ("see ![alt](https://example.org/image.png) here", "PM0002"),
             ("<div>block</div>", "PM0003"),
             ("text <b>inline</b>", "PM0004"),
-            ("text[^1]\n\n[^1]: note\n", "PM0005"),
+            ("text\n\n[^1]: never referenced\n", "PM0005"),
             ("[text](relative.md)", "PM0006"),
             (new string('>', 100) + " deep", "PM0007"),
             ("check \uE000", "PM0035"),

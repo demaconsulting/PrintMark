@@ -113,8 +113,9 @@ sections:
 
           - id: PrintMark-SelfTest-ResultsProtected
             title: >-
-              The tool shall refuse to write a self-validation results file that is the same file as an input file, the
-              output file, or the log file, with an error and a non-zero exit code, and leave that file unchanged.
+              The tool shall refuse to write a self-validation results file that is the same file as an input file, a
+              theme file, the output file, or the log file, with an error and a non-zero exit code, and leave that file
+              unchanged.
             justification: |
               A results file that replaced an input would destroy the source of a document, so the same protection as
               for the log file applies to the evidence that the self-validation writes.
@@ -122,3 +123,4 @@ sections:
               - PrintMark-Validation-ResultsProtected
             tests:
               - SelfTestSubsystem_ValidationWorkflow_ResultsIsInputFile_EmitsErrorAndKeepsInput
+              - SelfTestSubsystem_ValidationWorkflow_ResultsIsThemeFile_EmitsErrorAndKeepsTheme

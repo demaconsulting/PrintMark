@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PdfKit.Objects;
 using DemaConsulting.PdfKit.Signing;
 using DemaConsulting.PrintMark.Layout;
 using DemaConsulting.PrintMark.Project;
@@ -522,6 +523,12 @@ internal sealed class PdfRenderer
                     break;
                 case PlacedImage picture:
                     DrawFigure(content, picture);
+                    if (picture.Link is { } pictureLink)
+                    {
+                        // An equation in link text is part of the link: its area is clickable too
+                        AddLinkArea(pdfPage, pictureLink, picture.Bounds, picture.Node?.Alt ?? string.Empty);
+                    }
+
                     break;
                 case PlacedText text:
                     DrawRunning(content, text);
@@ -651,6 +658,18 @@ internal sealed class PdfRenderer
         element.BoundingBox = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
         using (content.Tag(element))
         {
+            // A formula is drawn as glyphs of a math font that text extraction cannot map back to the TeX that was written, so the
+            // drawing is a span whose replacement text is that TeX (the same text as the alternate description of the element)
+            if (picture.Node.Kind == StructureKind.Formula && picture.Node.Alt is { Length: > 0 } tex)
+            {
+                var properties = new PdfDictionary();
+                properties.Add(ActualTextKey, PdfString.FromText(tex));
+                content.BeginMarkedContent(SpanTag, properties);
+                DrawPicture(content, picture);
+                content.EndMarkedContent();
+                return;
+            }
+
             DrawPicture(content, picture);
         }
     }
@@ -832,7 +851,9 @@ internal sealed class PdfRenderer
                 {
                     // Text extraction does not see line ends, so a line of running text ends with a (blank) space glyph to
                     // keep the words of consecutive lines apart; code keeps its text exactly as written
-                    var endsLine = i == line.Runs.Count - 1 && line.Node.Kind != StructureKind.CodeBlock;
+                    var endsLine = i == line.Runs.Count - 1 && line.Node.Kind != StructureKind.CodeBlock
+                        && (line.Runs[i].Fragment is null || line.Runs[i].Fragment!.IsLast)
+                        && !line.Runs[i].WordContinues;
                     DrawRun(content, line.Runs[i], baseline, line.ExtraSpace, endsLine);
                 }
             }
@@ -872,6 +893,16 @@ internal sealed class PdfRenderer
     }
 
     /// <summary>
+    ///     The marked-content tag of the replacement-text span around a piece of a long word (ISO 32000-2, 14.9.4).
+    /// </summary>
+    private static readonly PdfName SpanTag = PdfName.Of("Span");
+
+    /// <summary>
+    ///     The property-list key of the replacement text of a span.
+    /// </summary>
+    private static readonly PdfName ActualTextKey = PdfName.Of("ActualText");
+
+    /// <summary>
     ///     Draws one run of text with its font, size, and color.
     /// </summary>
     /// <param name="content">The content builder.</param>
@@ -883,6 +914,15 @@ internal sealed class PdfRenderer
     /// </param>
     private static void DrawRun(PdfContentBuilder content, PlacedRun run, double baseline, double extraSpace, bool endsLine = false)
     {
+        // The space that ends a line is not part of a replaced word: it is drawn after the span, as a run of its own, so
+        // that it still separates the words of extracted text
+        if (run.Fragment is not null && endsLine)
+        {
+            DrawRun(content, run, baseline, extraSpace);
+            DrawRun(content, run with { Text = " ", X = run.X + run.Width, Width = 0, Fragment = null, Underline = false, Strikethrough = false, Background = null }, baseline, 0);
+            return;
+        }
+
         var text = endsLine ? run.Text + " " : run.Text;
 
         // A text with a character that another face draws (a check mark, an arrow, an emoji) is several stretches of one
@@ -894,6 +934,17 @@ internal sealed class PdfRenderer
         }
 
         content.SetFillColor(ToPdfColor(run.Color));
+
+        // A piece of a long word that a line broke inside carries the whole word as its replacement text (the first piece)
+        // or an empty one (the later pieces), so that text extraction and copy-paste give the word back unbroken
+        var replaced = run.Fragment is not null;
+        if (replaced)
+        {
+            var properties = new PdfDictionary();
+            properties.Add(ActualTextKey, PdfString.FromText(run.Fragment!.IsFirst ? run.Fragment.Whole : string.Empty));
+            content.BeginMarkedContent(SpanTag, properties);
+        }
+
         content.BeginText().SetFont(stretches[0].Face.Font, run.Size);
 
         // Letter spacing is graphics state that outlives the text object, so it is set for this run only and put back
@@ -905,6 +956,13 @@ internal sealed class PdfRenderer
 
         content.MoveText(run.X, baseline);
 
+        // A superscript or subscript is drawn shifted from the baseline; the rise is graphics state, so it is put back
+        // after the run, and a run without one writes nothing, which keeps the output of ordinary text as it was
+        if (run.Rise != 0)
+        {
+            content.SetTextRise(run.Rise);
+        }
+
         for (var i = 0; i < stretches.Count; i++)
         {
             if (i > 0)
@@ -915,12 +973,21 @@ internal sealed class PdfRenderer
             ShowStretch(content, stretches[i], extraSpace, run.Size);
         }
 
+        if (run.Rise != 0)
+        {
+            content.SetTextRise(0);
+        }
+
         if (run.LetterSpacing != 0)
         {
             content.SetCharacterSpacing(0);
         }
 
         content.EndText();
+        if (replaced)
+        {
+            content.EndMarkedContent();
+        }
     }
 
     /// <summary>
@@ -1040,6 +1107,18 @@ internal sealed class PdfRenderer
             bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
+        AddLinkArea(pdfPage, link, bounds, string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)));
+    }
+
+    /// <summary>
+    ///     Adds one clickable area of a link: of a stretch of linked text, or of an equation in link text.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="link">The link element; it must be open, so the content of the area was just drawn.</param>
+    /// <param name="bounds">The area in layout coordinates.</param>
+    /// <param name="text">The text of the area, which describes the link for assistive technology (the TeX of an equation).</param>
+    private void AddLinkArea(PdfPage pdfPage, StructureNode link, Area bounds, string text)
+    {
         var height = _pageHeight;
         var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
 
@@ -1057,7 +1136,7 @@ internal sealed class PdfRenderer
                 return;
             }
 
-            var label = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+            var label = text.Trim();
             _tagger.AddDestinationArea(pdfPage, link, area, link.Dest, label.Length > 0 ? label : link.Dest);
             return;
         }
@@ -1074,7 +1153,7 @@ internal sealed class PdfRenderer
             return;
         }
 
-        var description = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+        var description = text.Trim();
         if (description.Length == 0)
         {
             description = target.AbsoluteUri;
@@ -1097,6 +1176,9 @@ internal sealed class PdfRenderer
         }
 
         var metrics = run.Face.Font.Metrics;
+
+        // The decorations follow the raised or lowered text (layout coordinates run downward, so a rise moves them up)
+        var textBaseline = baseline - run.Rise;
         var thickness = metrics.UnderlineThickness > 0
             ? metrics.UnderlineThickness * run.Size / 1000.0
             : run.Size * DefaultDecorationThickness;
@@ -1104,7 +1186,7 @@ internal sealed class PdfRenderer
         if (run.Underline)
         {
             // The metrics give the center of the underline below the baseline (a negative number)
-            var center = baseline - (metrics.UnderlinePosition * run.Size / 1000.0);
+            var center = textBaseline - (metrics.UnderlinePosition * run.Size / 1000.0);
             DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
 
@@ -1112,7 +1194,7 @@ internal sealed class PdfRenderer
         {
             // Strike through the middle of the lowercase letters
             var xHeight = metrics.XHeight > 0 ? metrics.XHeight * run.Size / 1000.0 : run.Size * 0.5;
-            var center = baseline - (xHeight / 2);
+            var center = textBaseline - (xHeight / 2);
             DrawRectangle(content, new Area(run.X, center - (thickness / 2), run.Width, thickness), run.Color);
         }
     }

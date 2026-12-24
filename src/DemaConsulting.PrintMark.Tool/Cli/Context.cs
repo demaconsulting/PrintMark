@@ -52,9 +52,9 @@ internal sealed class Context : IDisposable
     ///     <see langword="null"/> when no opening is pending.
     /// </summary>
     /// <remarks>
-    ///     Opening a log replaces whatever is at its path, and the files that a project lists are known only after
-    ///     the project is loaded, so a run with a project file defers the opening until
-    ///     <see cref="OpenPendingLog"/> has compared the log path with those files.
+    ///     Opening a log replaces whatever is at its path, and the files that a project lists, and the files that a theme
+    ///     file extends, are known only after the project or the themes are loaded, so a run with a project file or a
+    ///     theme file defers the opening until <see cref="OpenPendingLog"/> has compared the log path with those files.
     /// </remarks>
     private string? _pendingLogFile;
 
@@ -118,6 +118,13 @@ internal sealed class Context : IDisposable
     ///     Gets a value indicating whether <c>--strict</c> was given: warnings are errors.
     /// </summary>
     public bool Strict { get; private init; }
+
+    /// <summary>
+    ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to when <c>--pandoc-base</c> was
+    ///     given: <see langword="true"/> for the folder of the defaults file (<c>defaults-file</c>), <see langword="false"/>
+    ///     for the working folder (<c>working</c>), or <see langword="null"/> when it was not given (the file decides).
+    /// </summary>
+    public bool? PandocBaseDefaultsFile { get; private init; }
 
     /// <summary>
     ///     Gets the <c>--theme</c> files in the order given; they apply after the theme files of a project and below its
@@ -184,6 +191,12 @@ internal sealed class Context : IDisposable
     public bool? AttachSources { get; private init; }
 
     /// <summary>
+    ///     Gets a value indicating whether <c>--system-fonts</c> was given: the fonts installed on this machine draw the
+    ///     characters that no bundled and no theme font has (the document then depends on the machine).
+    /// </summary>
+    public bool SystemFonts { get; private init; }
+
+    /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
     /// </summary>
     /// <remarks>
@@ -192,10 +205,13 @@ internal sealed class Context : IDisposable
     public int ExitCode => _hasErrors ? 1 : 0;
 
     /// <summary>
-    ///     Gets the file scope through which the run reads its inputs and writes its outputs, including the log file
-    ///     and the results file.
+    ///     Gets the file scope through which the run reads the files that a document names (its Markdown files, metadata
+    ///     files, attachments, pictures, and diagram data) and the Markdown files given on the command line.
     /// </summary>
     /// <remarks>
+    ///     This is the content scope that <c>--file-access</c> and <c>--allow-root</c> configure. The files that the
+    ///     invoker chose (<c>--theme</c>, <c>--output</c>, <c>--project</c>, <c>--log</c>, and <c>--results</c>) are
+    ///     read and written through <see cref="Host"/> instead.
     ///     Without <c>--file-access</c> and <c>--allow-root</c> the scope is trusted (<see cref="Scope.Trusted()"/>:
     ///     links are followed and no roots are enforced, which is how the tool behaves for the person who runs it).
     ///     <c>--file-access within</c> or <c>block</c>, or <c>--allow-root</c>, makes it a contained scope over the
@@ -207,12 +223,28 @@ internal sealed class Context : IDisposable
     public Scope Files { get; }
 
     /// <summary>
+    ///     Gets the trusted file scope through which the run reads and writes what the person who runs the tool chose:
+    ///     the <c>--theme</c> files and their assets, the <c>--output</c> file, the root project file (<c>--project</c>),
+    ///     the log file, and the results file.
+    /// </summary>
+    /// <remarks>
+    ///     These are host inputs and outputs: they are chosen by the invoker, not named by the content of a document, so the
+    ///     <c>--file-access</c> and <c>--allow-root</c> options, which confine what a document may reach (<see cref="Files"/>),
+    ///     do not apply to them. It is a trusted scope (<see cref="Scope.Trusted(string)"/>) with the same base folder as
+    ///     <see cref="Files"/>, so a relative path means the same file for both. A document still cannot reach a host input
+    ///     through <see cref="Files"/>. The context owns the scope and disposes it with <see cref="Files"/>.
+    /// </remarks>
+    public Scope Host { get; }
+
+    /// <summary>
     ///     Private constructor - use Create factory method instead.
     /// </summary>
-    /// <param name="files">The file scope of the run, which the context owns.</param>
-    private Context(Scope files)
+    /// <param name="files">The content file scope of the run, which the context owns.</param>
+    /// <param name="host">The trusted host scope of the run, which the context owns.</param>
+    private Context(Scope files, Scope host)
     {
         Files = files;
+        Host = host;
     }
 
     /// <summary>
@@ -234,7 +266,20 @@ internal sealed class Context : IDisposable
         var parser = new ArgumentParser();
         parser.ParseArguments(args);
 
-        var result = new Context(CreateScope(parser))
+        var files = CreateScope(parser);
+        Scope host;
+        try
+        {
+            // The host scope has the base folder of the content scope, so a relative path names one file for both
+            host = Scope.Trusted(files.BaseDirectory);
+        }
+        catch
+        {
+            files.Dispose();
+            throw;
+        }
+
+        var result = new Context(files, host)
         {
             Version = parser.Version,
             Help = parser.Help,
@@ -246,6 +291,7 @@ internal sealed class Context : IDisposable
             ProjectFiles = [.. parser.ProjectFiles],
             Meta = [.. parser.Meta],
             Strict = parser.Strict,
+            PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
             Title = parser.Title,
@@ -257,7 +303,8 @@ internal sealed class Context : IDisposable
             Justify = parser.Justify,
             NumberHeadings = parser.NumberHeadings,
             PdfA = parser.PdfA,
-            AttachSources = parser.AttachSources
+            AttachSources = parser.AttachSources,
+            SystemFonts = parser.SystemFonts
         };
 
         // Open log file if specified; a context that is never returned must not leak its scope
@@ -266,8 +313,9 @@ internal sealed class Context : IDisposable
             var opened = false;
             try
             {
-                // A project names its files itself, so the opening waits until they are known and compared
-                if (result.ProjectFiles.Count > 0)
+                // A project names its files itself, and a theme file names the files it extends, so the opening waits until
+                // they are known and compared
+                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
                 {
                     result.DeferLogFile(parser.LogFile);
                 }
@@ -352,7 +400,7 @@ internal sealed class Context : IDisposable
     /// <exception cref="ArgumentException">Thrown when a path is malformed (<see cref="PathException"/>).</exception>
     public bool IsSameFile(string first, string second) =>
         PathIdentity.Comparer.Equals(RealPath(first), RealPath(second)) ||
-        (Files.TryIsSameFile(first, second, out var same, out _) && same);
+        (Host.TryIsSameFile(first, second, out var same, out _) && same);
 
     /// <summary>
     ///     Finds out why a file must not be overwritten by a report of the run (the log file or the results file).
@@ -372,7 +420,7 @@ internal sealed class Context : IDisposable
     public string? FindCollision(string path)
     {
         // The open log cannot be queried on Windows, so the same spelling of its path is decided without a query
-        if (_logFile is not null && PathIdentity.Comparer.Equals(Files.Resolve(path), Files.Resolve(_logFile)))
+        if (_logFile is not null && PathIdentity.Comparer.Equals(Host.Resolve(path), Host.Resolve(_logFile)))
         {
             return "the file is also the log file";
         }
@@ -422,7 +470,7 @@ internal sealed class Context : IDisposable
     /// <param name="path">The path as the user wrote it.</param>
     /// <returns>The real path, or the lexically resolved path when FileScope cannot determine a real path.</returns>
     private string RealPath(string path) =>
-        Files.TryGetRealPath(path, out var real, out _) ? real : Files.Resolve(path);
+        Host.TryGetRealPath(path, out var real, out _) ? real : Host.Resolve(path);
 
     /// <summary>
     ///     Finds the real path that a log file has after it was opened: the real path of its folder and its own name.
@@ -436,7 +484,7 @@ internal sealed class Context : IDisposable
     /// </remarks>
     private string LogRealPath(string logFile)
     {
-        var resolved = Files.Resolve(logFile);
+        var resolved = Host.Resolve(logFile);
         var folder = Path.GetDirectoryName(resolved);
         return folder is null ? resolved : FsPath.Join(RealPath(folder), Path.GetFileName(resolved));
     }
@@ -551,7 +599,7 @@ internal sealed class Context : IDisposable
 
             // Open with AutoFlush enabled so log entries are immediately written to disk even if the application
             // terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(Files.CreateOrReplace(logFile), new UTF8Encoding(false)) { AutoFlush = true };
+            _logWriter = new StreamWriter(Host.CreateOrReplace(logFile), new UTF8Encoding(false)) { AutoFlush = true };
             _logFile = logFile;
 
             // The log is a new file now (a link at its path was replaced), so its identity is found after the open
@@ -622,9 +670,10 @@ internal sealed class Context : IDisposable
             "--number-headings",
             "--pdfa",
             "--attach-sources",
-            "--project",
+            "--system-fonts",
             "--meta",
             "--strict",
+            "--pandoc-base",
             "--theme",
             "--file-access",
             "--allow-root"
@@ -711,6 +760,12 @@ internal sealed class Context : IDisposable
         public bool Strict { get; private set; }
 
         /// <summary>
+        ///     Gets the base of the paths of a Pandoc defaults file given with <c>--pandoc-base</c>: <see langword="true"/>
+        ///     for <c>defaults-file</c>, <see langword="false"/> for <c>working</c>, or <see langword="null"/> when not given.
+        /// </summary>
+        public bool? PandocBaseDefaultsFile { get; private set; }
+
+        /// <summary>
         ///     Gets the <c>--theme</c> files in the order given.
         /// </summary>
         public List<string> ThemeFiles { get; } = [];
@@ -744,6 +799,11 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether the sources are embedded, or <see langword="null"/> when not given.
         /// </summary>
         public bool? AttachSources { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether <c>--system-fonts</c> was given.
+        /// </summary>
+        public bool SystemFonts { get; private set; }
 
         /// <summary>
         ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
@@ -860,6 +920,10 @@ internal sealed class Context : IDisposable
                     AttachSources = true;
                     return index;
 
+                case "--system-fonts":
+                    SystemFonts = true;
+                    return index;
+
                 case "--project":
                     ProjectFiles.Add(GetRequiredStringArgument(arg, args, index, "a project file argument"));
                     return index + 1;
@@ -871,6 +935,10 @@ internal sealed class Context : IDisposable
                 case "--strict":
                     Strict = true;
                     return index;
+
+                case "--pandoc-base":
+                    PandocBaseDefaultsFile = ParsePandocBase(arg, GetRequiredStringArgument(arg, args, index, "a base argument"));
+                    return index + 1;
 
                 case "--theme":
                     ThemeFiles.Add(GetRequiredStringArgument(arg, args, index, "a theme file argument"));
@@ -969,6 +1037,21 @@ internal sealed class Context : IDisposable
                 "a3b" => PdfALevel.A3b,
                 "a3u" => PdfALevel.A3u,
                 _ => throw new ArgumentException($"{arg} requires 'none', 'a3a', 'a3b', or 'a3u', not '{value}'")
+            };
+
+        /// <summary>
+        ///     Converts the value of <c>--pandoc-base</c> to the choice of the base folder.
+        /// </summary>
+        /// <param name="arg">Argument name</param>
+        /// <param name="value">The option value; the case does not matter.</param>
+        /// <returns><see langword="true"/> for <c>defaults-file</c>, <see langword="false"/> for <c>working</c>.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is neither <c>working</c> nor <c>defaults-file</c>.</exception>
+        private static bool ParsePandocBase(string arg, string value) =>
+            value.ToLowerInvariant() switch
+            {
+                "working" => false,
+                "defaults-file" => true,
+                _ => throw new ArgumentException($"{arg} requires 'working' or 'defaults-file', not '{value}'")
             };
 
         /// <summary>
@@ -1152,8 +1235,8 @@ internal sealed class Context : IDisposable
         }
         finally
         {
-            // Release the file scope, whatever happened to the log; a failure to release it changes nothing the
-            // caller can still use
+            // Release the file scopes, whatever happened to the log; a failure to release one changes nothing the
+            // caller can still use, and the second is released even when the first fails
             try
             {
                 Files.Dispose();
@@ -1165,6 +1248,21 @@ internal sealed class Context : IDisposable
             catch (UnauthorizedAccessException)
             {
                 // Nothing is pending in the scope, so the failure loses nothing
+            }
+            finally
+            {
+                try
+                {
+                    Host.Dispose();
+                }
+                catch (IOException)
+                {
+                    // Nothing is pending in the scope, so the failure loses nothing
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Nothing is pending in the scope, so the failure loses nothing
+                }
             }
         }
     }

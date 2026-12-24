@@ -157,15 +157,33 @@ sections:
 
               - id: PrintMark-FontLibrary-CustomFontsNoScope
                 title: >-
-                  The FontLibrary shall, when custom fonts are loaded with no file scope, report every face that the
-                  specifications name as an error (PM0018) that says there is no file scope, define no family, and give
-                  the bundled sans-serif face for text in those families, without throwing.
+                  The FontLibrary shall, when custom fonts are loaded with no file scope or resolver, report every face
+                  that the specifications name as an error (PM0018) that says there is no file scope, define no family,
+                  and give the bundled sans-serif face for text in those families, without throwing.
                 justification: |
                   A compilation of in-memory Markdown with a theme that names a font file has nothing to read the file
                   through; the font must be reported and the document still produced, as for a font that cannot be
                   read.
                 tests:
                   - FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont
+
+              - id: PrintMark-FontLibrary-CustomFontsResources
+                title: >-
+                  The FontLibrary shall read the font files of the specifications it is given only through the content
+                  resolver that it is given (a file scope, files held in memory, or a resolver of the caller), report a
+                  file that the resolver refuses or that cannot be used as an error (PM0018) that names the file and
+                  the reason, and define a family only from the faces that it could read, so that a theme whose fonts
+                  are held in memory sets the document in its own typeface without any file.
+                justification: |
+                  A host that holds its fonts with its theme (in memory, in a package) must get the same typeface as a
+                  host that keeps them in a folder, and a font that the resolver refuses must be named so that it can be
+                  fixed, without stopping the document.
+                children:
+                  - PrintMark-Shared-FileScope-ResourceResolver
+                tests:
+                  - FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads
+                  - PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed
+                  - PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed
 
               - id: PrintMark-FontLibrary-FontProblems
                 title: >-
@@ -241,3 +259,76 @@ sections:
                 tests:
                   - FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
+
+              - id: PrintMark-FontLibrary-SystemFonts
+                title: >-
+                  The FontLibrary shall, when it is given installed fonts, draw a character that neither the face of the
+                  text, nor the fallback chain, nor the custom faces of the theme have with the installed face that has
+                  it, as the last resort (so that every character that the bundled or theme fonts cover is drawn exactly
+                  as without installed fonts, a character that both a bundled and an installed font have is drawn with
+                  the bundled font, and a custom family of the theme still wins), choosing the installed face of the
+                  weight and slant that match the text best, and measuring and drawing the character with that face.
+                justification: |
+                  Documents occasionally need a character that no bundled font has (an example in CJK, Hangul, or Thai);
+                  an installed font can draw it, but only as a last resort, so that the output for everything that the
+                  bundled fonts cover stays the one that every machine gives, and the width that was measured is the
+                  width that is drawn.
+                tests:
+                  - FontLibrary_SystemFonts_UncoveredCharacter_IsDrawnWithTheInstalledFace
+                  - FontLibrary_SystemFonts_CharacterBothHave_BundledFaceWins
+                  - FontLibrary_SystemFonts_CustomFamily_WinsAndTheInstalledFaceDrawsTheRest
+                  - FontLibrary_SystemFonts_BoldText_PrefersTheBoldFace
+                children:
+                  - PrintMark-Shared-Fonts-SystemFonts
+                  - PrintMark-Shared-Fonts-GlyphFallback
+
+              - id: PrintMark-FontLibrary-SystemFontsOptIn
+                title: >-
+                  The FontLibrary shall not consult any installed font unless it is given installed fonts, shall ask for
+                  the list of installed faces only when a character needs one (so that text that the bundled fonts cover
+                  never reads it), and shall replace and report a character that no face has as before when it is not
+                  given installed fonts.
+                justification: |
+                  The output of a default build must be the same on every machine, and the scan of the font folders of
+                  the operating system costs time and depends on the machine, so nothing about the machine may be
+                  touched unless the caller chose it, and then only when a character needs it.
+                tests:
+                  - FontLibrary_SystemFonts_Off_UncoveredCharacterStaysMissing
+                  - FontLibrary_SystemFonts_BundledTextOnly_NeverReadsTheSource
+                children:
+                  - PrintMark-Shared-Fonts-SystemFonts
+
+              - id: PrintMark-FontLibrary-SystemFontsEmbeddable
+                title: >-
+                  The FontLibrary shall use an installed face only when the license flag of the font permits embedding
+                  it in a PDF file and the PDF library can load it (a character that only a face that forbids embedding
+                  or that cannot be loaded has stays missing), and shall choose among the installed faces in a stable
+                  order (the family, then the weight and slant, then the file name, each compared by ordinal value) that
+                  does not depend on the order in which the machine lists its fonts, so that the same machine always
+                  gives the same face for the same character.
+                justification: |
+                  A PDF file embeds the fonts it uses, so a font that forbids embedding must never be used (PDF/A would
+                  be invalid and the license broken), and a font that cannot be embedded must not stop the document. A
+                  choice that depends on the listing order would change the output from one run to the next.
+                tests:
+                  - FontLibrary_SystemFonts_FaceThatForbidsEmbedding_IsSkipped
+                  - FontLibrary_SystemFonts_FaceThatCannotBeLoaded_IsSkipped
+                  - FontLibrary_SystemFonts_OtherListingOrder_GivesTheSameChoice
+                  - SystemFonts_Faces_KeepEmbeddableFacesInStableOrderAndReadTheSourceOnce
+                children:
+                  - PrintMark-Shared-Fonts-SystemFonts
+                  - PrintMark-Shared-PdfKit-EmbeddedFonts
+
+              - id: PrintMark-FontLibrary-SystemFontReport
+                title: >-
+                  The FontLibrary shall report each installed face that was used once, as information (PM0046), naming
+                  the family, the file name without its folder, and the characters that it drew, in a stable order, and
+                  shall report nothing when no installed face was used.
+                justification: |
+                  A document that uses an installed font depends on the machine that built it; the author must see which
+                  font that is, once and without the private folder of the machine, so that a build that is not
+                  repeatable is visible.
+                tests:
+                  - FontLibrary_SystemFonts_UsedTwice_IsReportedOnce
+                  - FontLibrary_SystemFonts_BoldText_PrefersTheBoldFace
+                  - FontLibrary_SystemFonts_BundledTextOnly_NeverReadsTheSource
