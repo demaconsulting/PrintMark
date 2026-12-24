@@ -182,6 +182,8 @@ used). See *Command-Line Reference*.
   or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
   that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+- `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
+  circle (`bottom: {above: id}`); the message names the layers and the file and line.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported. `font-variant` and `small-caps-size` on the
   `code`, `quote`, `list`, `rule`, `link`, and `inline-code` styles, `keep-space-at-top` on the `caption` style, and a

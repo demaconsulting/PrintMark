@@ -1075,4 +1075,57 @@ public class ProjectIntegrationTests
         Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
         Assert.Contains("PM0015", lenientError, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
+    ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
+    ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that
+    ///     layers that are placed against each other in a circle fail the build with PM0012 and the line of the theme.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle()
+    {
+        // Arrange: the project and the theme of the issue, with the box stopped by the title and a Date line above it
+        const string layers = "      - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, align: center, text: [\"{title}\"]}\n";
+        const string approvals = "      - {id: approvals, kind: signatories, box: {left: 1.25in, right: 1.25in, top: {below: title, gap: 12pt}, bottom: 66, height: auto}, title: \"Approvals:\", border: {color: \"#333333\", width: 0.75}}\n";
+        const string date = "      - {id: date, kind: text, box: {left: 1.25in, right: 1.25in, bottom: {above: approvals, gap: 6pt}}, text: [\"Date of approval\"]}\n";
+        const string head = "printmark-theme: 1\nname: cover-test\npage-templates:\n  default: {footer: {all: {center: \"Footer: page {page} of {pages}\"}}}\n  cover:\n    inherits: default\n    footer: inherit\n    layers:\n";
+        const string tail = "defaults: {parts: {cover: cover}}\nsignatories: {layout: stacked}\n";
+        var names = new[] { "Ada Quill" }.Concat(Enumerable.Range(1, 12).Select(i => $"Approver {i:00}")).ToList();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [cover.theme.yaml]\nmetadata:\n  title: Demo Cover Title\n  author: [Ada Quill]\n  approver:\n" + string.Concat(names.Skip(1).Select(name => $"    - {name}\n"))
+            + "parts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(folder, "docs/body.md", "# Body\n\nText.\n");
+        Write(folder, "docs/cover.theme.yaml", head + layers + approvals + date + tail);
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(
+            folder,
+            "docs/cover.theme.yaml",
+            head + layers + "      - {id: a, kind: text, text: [A], box: {left: 72, right: 72, bottom: {above: b}}}\n      - {id: b, kind: text, text: [B], box: {left: 72, right: 72, top: {below: a}}}\n" + tail);
+        var circle = Runner.RunSeparately(out _, out var circleError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "circle.pdf");
+
+        // Assert: success without a report, identical rebuilds, a continuation page, and every name once in order
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        Assert.True(document.PageCount >= 3);
+        var text = PdfFile.AllText(document);
+        Assert.All(names, name => Assert.Single(Regex.Matches(text, Regex.Escape(name) + @"(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(5))));
+        var order = names.Select(name => text.IndexOf(name, StringComparison.Ordinal)).ToList();
+        Assert.Equal(order.Order(), order);
+
+        // Assert: the circle fails the strict build with PM0012, naming the layers and the file and line
+        Assert.NotEqual(0, circle);
+        Assert.Contains("PM0012", circleError, StringComparison.Ordinal);
+        Assert.Contains("a -> b -> a", circleError, StringComparison.Ordinal);
+        Assert.Contains("cover.theme.yaml:", circleError, StringComparison.Ordinal);
+    }
 }

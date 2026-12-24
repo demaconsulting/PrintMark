@@ -139,8 +139,16 @@ package PrintMarkLibrary_PageTemplate {
     }
 
     abstract attribute def Box {
-        doc /* A box on a page; the cases are given by edges or by an anchor. */
+        doc /* A box on a page; the cases are given by edges or by an anchor. It may bound its height by a least and a greatest height. */
         attribute relativeTo : BoxReference;
+        attribute minHeight : Real [0..1];
+        attribute maxHeight : Real [0..1];
+    }
+
+    attribute def LayerEdge {
+        doc /* An edge of a box that is placed against the actual edge of another layer of the same template, by its id, at a gap that is not negative. */
+        attribute layer : String;
+        attribute gap : Real;
     }
 
     attribute def EdgeBox :> Box {
@@ -151,6 +159,11 @@ package PrintMarkLibrary_PageTemplate {
         attribute bottom : Real [0..1];
         attribute width : Real [0..1];
         attribute height : Real [0..1];
+        // A top placed below another layer, a bottom placed above one (in place of a distance), and whether a box with a
+        // top and a bottom takes the height of its content at its bottom edge (height: auto)
+        attribute topEdge : LayerEdge [0..1];
+        attribute bottomEdge : LayerEdge [0..1];
+        attribute fitHeight : Boolean;
     }
 
     attribute def AnchorBox :> Box {

@@ -135,8 +135,11 @@ that every layer has, it takes the settings below; everything else (the columns,
 lines, the empty text, the spacing, and the styles of headings and rows) comes from the `signatories`
 section of the theme, which a layer cannot change. It writes no signature fields.
 
-Every signer appears: the signers that do not fit a box with a height continue, whole, on the pages that follow, see
-[[signatures]].
+Every signer appears: the signers that do not fit the box continue, whole, on the pages that follow, see
+[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area
+(fixed at its `top` it stops at the bottom of the area, fixed at its `bottom` it grows up to the top of the area and
+ends at its `bottom`). `min-height` and `max-height` bound it, and `top` or `bottom` may be placed against another
+layer; see [[theme/layers]].
 
 - `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
   theme, with `show-empty`.

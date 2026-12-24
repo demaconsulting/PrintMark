@@ -37,7 +37,22 @@ anchor box the size is the given size, else the automatic size, else the extent 
 horizontal and vertical side (left, center, or right and top, middle, or bottom), and the offsets always move inward:
 the box moves right and down from a left or top anchor, left and up from a right or bottom anchor, and from the center
 it is centered and shifted right and down by the offsets. A box that is not an edge or anchor box is the reference
-itself. Postcondition: no size is negative; a distance that leaves no room gives size 0.
+itself. The height of an edge box or an anchor box is then bounded by `MinHeight` and `MaxHeight` of the box (lengths; a
+percentage is of the height of the reference), the greatest winning when they disagree; a box that is fixed at its
+bottom keeps its bottom, so its top moves. An edge box with `FitHeight` (`height: auto` with both a top and a bottom)
+takes the automatic height at its bottom edge, at most the space between the edges. Postcondition: no size is negative;
+a distance that leaves no room gives size 0.
+
+##### BoxMath.AutoHeightLimit(box, page, content, fontSize)
+
+Gives the greatest height of a box that takes the height of its content (a signatories layer without a height), in
+points and never negative. A box with `FitHeight` is limited by the space between its edges. Otherwise the limit is, for
+an edge box with a bottom and no top, the distance from the top of the content frame to the bottom of the box (the box
+grows up from its bottom, which is not moved); for any other edge box the distance from its top (0 when it has none) to
+the bottom of the content frame; for an anchored box the same from a top anchor, from a bottom anchor, and the height of
+the frame for a center anchor. A box that is below the bottom of the frame, or above its top, has no room and the limit
+is 0. An explicit `MaxHeight` replaces the content frame as the limit (it never exceeds the space between the edges of a
+box with `FitHeight`).
 
 ##### BoxMath.FitImage(box, imageWidth, imageHeight, fit, focusX, focusY)
 
@@ -62,4 +77,5 @@ the page) instead of failing.
 
 #### Callers
 
-`PageLayerPainter`, which resolves the box of every layer and fits the pictures of image layers.
+`PageLayerPainter`, which resolves the box of every layer, asks for the limit of the box of a signatories layer, and
+fits the pictures of image layers.

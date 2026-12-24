@@ -124,19 +124,22 @@ can draw the lower case letters of its text as small capitals, which one functio
 signer rows with lines, and the cells of the header and footer) measures and draws as they are, so that a line, a
 column, or a cell fits what is drawn; a style can keep the space before its block at the top of a page
 (`FlowRow.TopSpace`, which the paginator counts when it fills a page and when it aligns the content of a page, and uses
-in place of the space that it drops there); and the stacked signer rows can be set apart by a row gap. Text layers go
-through the line breaker with the variant of their style. The lines of a code block are never spaced, while a code span
-in running text follows the spacing of the line that holds it; headings may hang their titles in a column after their
-numbers; code spans (which can have a size, a color, and a background panel; inline code occurs only in Markdown
-content, not in the page furniture or the layers, which take no Markdown), lists (whose paragraphs and empty item rows
-have a line height of their own), and the space between a header or footer rule and the body have settings of their own;
-the header and footer of a page template with styles of its own are set with those styles; text can carry character
-styles written as spans (a line of runs in several styles in a paragraph, a header or footer cell, a text layer, or a
-signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the signers of a part or a layer can be laid
-out as stacked blocks of rows with signature and date lines instead of a table (a layer whose box has a height keeps
-only whole signer blocks, see *PageLayerPainter Design*), and the empty text of a group has an area and an alignment
-(see *BlockLayouter Design*); and a theme that states none of them, or states them at their defaults, lays out every
-page as before.
+in place of the space that it drops there); and the stacked signer rows can be set apart by a row gap. The box of a
+signatories layer without a height takes the height of the signers it keeps and stays in the content frame (ending at
+its bottom when it is fixed there, whatever it keeps, and bounded by `min-height` and `max-height`), and a layer whose
+`top` or `bottom` is placed against another layer follows the edge that layer really has, in the plan of the pages and
+in the painting alike. Text layers go through the line breaker with the variant of their style. The lines of a code
+block are never spaced, while a code span in running text follows the spacing of the line that holds it; headings may
+hang their titles in a column after their numbers; code spans (which can have a size, a color, and a background panel;
+inline code occurs only in Markdown content, not in the page furniture or the layers, which take no Markdown), lists
+(whose paragraphs and empty item rows have a line height of their own), and the space between a header or footer rule
+and the body have settings of their own; the header and footer of a page template with styles of its own are set with
+those styles; text can carry character styles written as spans (a line of runs in several styles in a paragraph, a
+header or footer cell, a text layer, or a signatory text, see *BlockLayouter Design* and *PageLayerPainter Design*); the
+signers of a part or a layer can be laid out as stacked blocks of rows with signature and date lines instead of a table
+(a layer whose box has a height keeps only whole signer blocks, see *PageLayerPainter Design*), and the empty text of a
+group has an area and an alignment (see *BlockLayouter Design*); and a theme that states none of them, or states them at
+their defaults, lays out every page as before.
 
 Nested content (lists, quotations, and admonitions) is moved in from the left by an indent that is reduced when the
 nesting has used up the width, so that content stays between the margins however deeply it is nested and never extends

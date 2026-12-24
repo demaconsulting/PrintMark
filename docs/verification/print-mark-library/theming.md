@@ -143,6 +143,13 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues` (`PrintMark-Theming-FieldNames`):
   `{docnumber}{? Rev {docrev}} {{literal}} {edition|First} {note|}` lists `docnumber`, `docrev` (from the group),
   `edition` with a default, and `note` with an empty default, and a template of text with doubled braces lists nothing.
+- `ThemingSubsystem_LayerBox_LimitsAndEdges_AreBoundFromAThemeFile` (`PrintMark-Theming-LayerBoxLimits`): a title, an
+  approvals layer with `top: {below: title, gap: 12pt}`, `bottom: 66`, `height: auto`, `min-height: 40`, and
+  `max-height: 300`, and a layer with `bottom: {above: approvals, gap: 6pt}` bind from a theme file without a report
+  into the edges, the fit, and the limits, and the first layer has none of them.
+- `ThemingSubsystem_LayerBox_BadReferences_AreRefusedAtTheLineOfTheEdge` (`PrintMark-Theming-LayerRelativeEdges`): two
+  layers above each other give the error `a -> b -> a` at line 6 and a layer below an id that does not exist gives an
+  error that names `ghost` at line 7, both `PM0012`.
 
 #### Theme Constants and Cell Alignment
 

@@ -3611,3 +3611,29 @@ sections:
           - PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic
           - PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode
           - PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField
+
+      - id: PrintMark-Lib-SignatoryLayerLimits
+        title: >-
+          The library shall let the signatories layer of a page template take the height of its signers inside the
+          content area (a box fixed at its bottom ending there and growing up only to the top of the content area, a box
+          fixed at its top stopping at the bottom of the area), be bounded by `min-height`, `max-height`, and, with a
+          top, a bottom, and `height: auto`, by its top, let other layers be placed against its edges
+          (`bottom: {above: id}`, `top: {below: id}`) and follow it, continue the signers that do not fit on the pages
+          that follow so that none is dropped, refuse a reference to a layer that is not there, to itself, or in a
+          circle, and give a file that stays PDF/A and accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          The cover of a controlled document has its approvals block at the foot with a Date line above it; a block
+          that grew over the title, or a Date line that did not follow it, could not be used for such a document.
+        children:
+          - PrintMark-Layout-SignatoryLayerBounds
+          - PrintMark-Layout-LayerRelativeEdges
+          - PrintMark-Theming-LayerBoxLimits
+          - PrintMark-Theming-LayerRelativeEdges
+        tests:
+          - PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues
+          - PrintMarkLibrary_SignatoriesLayerBox_MaxHeight_LimitsTheBoxAndContinues
+          - PrintMarkLibrary_SignatoriesLayerBox_IssueCover_IsDeterministicPdfAAndAccessible
+          - PrintMarkLibrary_SignatoriesLayerBox_BadLayerReferences_AreRefusedWithPM0012
+          - PrintMarkLibrary_SignatoriesLayerBox_DisabledTarget_IsRefused
+          - PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle

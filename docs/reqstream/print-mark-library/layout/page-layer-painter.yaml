@@ -160,10 +160,12 @@ sections:
               - id: PrintMark-PageLayerPainter-SignatoryBoxWithoutHeight
                 title: >-
                   The PageLayerPainter shall limit the signer blocks of a signatories layer whose box has no height by
-                  what is left of the reference of the box below its top, and hand on the signers that would run past
-                  it.
+                  the content frame (a box fixed at its top stops at the bottom of the frame, a box fixed at its bottom
+                  grows up only to the top of the frame, a centered box by the height of the frame) or by the
+                  `max-height` of the box when it has one, and hand on the signers that would run past the limit.
                 justification: |
-                  A box that grows with its content must not let signers run off the page and out of the file.
+                  A box that grows with its content must not let signers run off the page, over the margins, or over
+                  the layers above it, and out of the file.
                 tests:
                   - PageLayerPainter_SignatoriesLayer_BoxWithoutHeightNearThePageBottom_RollsOverInsteadOfRunningOff
 
@@ -457,3 +459,36 @@ sections:
                   - Render_ConditionalGroupInHeaderAndFooter_FollowsTheField
                   - Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere
                   - Render_NestedConditionalGroupInHeader_IsReportedAsBadField
+
+              - id: PrintMark-PageLayerPainter-SignatoryBoxAfterTheCut
+                title: >-
+                  The PageLayerPainter shall find the box of a signatories layer without a height from the rows that are
+                  kept after the cut, so that a box fixed at its bottom ends at its bottom however many rows it keeps,
+                  raise it to its `min-height` but never beyond its limit, take the height of the space between the
+                  edges as the limit of a box with a top, a bottom, and `height: auto` and anchor it at its bottom, draw
+                  its border around the whole box, and plan and paint the same box.
+                justification: |
+                  The box of the issue ends 66 points above the foot of the cover whether it keeps three signers or
+                  ten, and the border must surround exactly what is drawn.
+                tests:
+                  - PageLayerPainter_SignatoriesLayerBox_MinHeight_RaisesTheBoxButNotBeyondTheLimit
+                  - PageLayerPainter_SignatoriesLayerBox_HeightAutoWithBothEdges_FitsAtTheBottomEdge
+                  - PageLayerPainter_SignatoriesLayerBox_BothEdgesWithoutAuto_IsAFixedBox
+                  - PageLayerPainter_SignatoriesLayerBox_HiddenTarget_IsAZeroHeightBoxAtItsAnchor
+
+              - id: PrintMark-PageLayerPainter-LayerRelativeEdges
+                title: >-
+                  The PageLayerPainter shall place a layer whose top or bottom is written against another layer of the
+                  template against the edge that the other layer actually has on the page (the box of a signatories
+                  layer after its cut, a text layer at the height of its text, any other layer at its box), after the
+                  layers it is placed against whatever the order, treat a layer that is not drawn or has nothing to show
+                  as a box without height at its own anchor edge, do the same in the plan of the signers that continue
+                  as in the painting of the page, and report an unknown layer, a layer placed against itself, and a
+                  circle as an error and leave the edge out.
+                justification: |
+                  A Date line that follows the top of an approvals box must be where the box really is, and the plan
+                  and the paint of a page must agree or a signer is lost.
+                tests:
+                  - PageLayerPainter_Paint_LayerRelativeEdges_FollowTheActualEdgeOfTheOtherLayer
+                  - PageLayerPainter_Paint_LayerRelativeEdges_HiddenTargetIsAZeroHeightBoxAtItsAnchor
+                  - PageLayerPainter_Paint_HandBuiltBadReferences_AreReportedAndIgnored

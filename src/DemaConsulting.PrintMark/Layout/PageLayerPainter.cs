@@ -26,7 +26,7 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         signatories layer are never cut: the blocks that fit the box are drawn, and the others continue on later pages.
 ///     </para>
 /// </remarks>
-internal static class PageLayerPainter
+internal static partial class PageLayerPainter
 {
     /// <summary>
     ///     The slack in points when a height or width is compared with the room of a box.
@@ -59,7 +59,9 @@ internal static class PageLayerPainter
 
         // A length in em in the box of a layer is of the size of the body text of the theme in use
         var em = (template.ScopedTheme ?? context.Theme).Body.Text.Size;
-        foreach (var layer in template.Layers)
+
+        // A layer that is placed against another layer gets its distances from where that layer actually is on this page
+        foreach (var layer in ResolveEdges(template, page, content, em, side, fields, context, context.Diagnostics))
         {
             if (!IsVisible(layer, side, fields, context.Diagnostics))
             {
@@ -239,24 +241,14 @@ internal static class PageLayerPainter
         bool over,
         List<PlacedItem> items)
     {
-        var theme = template.ScopedTheme ?? context.Theme;
-        var reference = layer.Box.Of == BoxReference.Content ? content : page;
-        double? autoWidth = layer.Rotate == 0 ? null : Math.Sqrt((reference.Width * reference.Width) + (reference.Height * reference.Height));
-
-        var area = BoxMath.Resolve(layer.Box, page, content, autoWidth, 0, em);
         var padding = layer.Padding;
-        var innerWidth = Math.Max(0, area.Width - padding.Left - padding.Right);
-        var blocks = Layout(layer, template, theme, fields, context, innerWidth);
+        var (area, blocks, textHeight) = MeasureText(layer, template, page, content, em, fields, context);
         if (blocks.Count == 0)
         {
             return;
         }
 
-        var textHeight = blocks.Sum(block => block.Lines.Count * block.LineHeight) + (layer.Gap * (blocks.Count - 1));
-        if (!HasHeight(layer.Box))
-        {
-            area = BoxMath.Resolve(layer.Box, page, content, autoWidth, textHeight + padding.Top + padding.Bottom, em);
-        }
+        var innerWidth = Math.Max(0, area.Width - padding.Left - padding.Right);
 
         if (area.Width <= 0 || area.Height <= 0)
         {
@@ -337,6 +329,49 @@ internal static class PageLayerPainter
     }
 
     /// <summary>
+    ///     Wraps the text of a layer and finds its box: the box of the layer, or for a box without a height the height of the
+    ///     text.
+    /// </summary>
+    /// <param name="layer">The layer.</param>
+    /// <param name="template">The template.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="em">The font size in points that a length in <c>em</c> is of.</param>
+    /// <param name="fields">The field values that fill the text.</param>
+    /// <param name="context">The shared context.</param>
+    /// <returns>The box, the wrapped blocks (none when the layer has no text), and the height of the text in points.</returns>
+    private static (Area Area, List<Block> Blocks, double TextHeight) MeasureText(
+        TextLayer layer,
+        PageTemplate template,
+        Area page,
+        Area content,
+        double em,
+        PageFieldContext fields,
+        FurnitureContext context)
+    {
+        var theme = template.ScopedTheme ?? context.Theme;
+        var reference = layer.Box.Of == BoxReference.Content ? content : page;
+        double? autoWidth = layer.Rotate == 0 ? null : Math.Sqrt((reference.Width * reference.Width) + (reference.Height * reference.Height));
+
+        var area = BoxMath.Resolve(layer.Box, page, content, autoWidth, 0, em);
+        var padding = layer.Padding;
+        var innerWidth = Math.Max(0, area.Width - padding.Left - padding.Right);
+        var blocks = Layout(layer, template, theme, fields, context, innerWidth);
+        if (blocks.Count == 0)
+        {
+            return (area, blocks, 0);
+        }
+
+        var textHeight = blocks.Sum(block => block.Lines.Count * block.LineHeight) + (layer.Gap * (blocks.Count - 1));
+        if (!HasHeight(layer.Box))
+        {
+            area = BoxMath.Resolve(layer.Box, page, content, autoWidth, textHeight + padding.Top + padding.Bottom, em);
+        }
+
+        return (area, blocks, textHeight);
+    }
+
+    /// <summary>
     ///     Reports that the text of a layer does not fit its box (or that the box has no area at all) as a warning.
     /// </summary>
     /// <param name="layer">The text layer.</param>
@@ -386,8 +421,9 @@ internal static class PageLayerPainter
     ///     <para>
     ///         This is the one place that decides the cut: pass 1 asks it which signers remain (to make the continuation
     ///         pages) and pass 2 asks it which rows to draw, so the two passes cannot disagree. The room is the height of the
-    ///         box; a box without a height is limited by what is left of its reference (the content frame or the page) below
-    ///         its top, so that signers do not run off the page. Rows are kept while they fit; a row that stays with the
+    ///         box; a box without a height is limited by <see cref="BoxMath.AutoHeightLimit"/> (the content frame, or its
+    ///         <c>max-height</c>), so that signers do not run off the page, and its box is found after the cut, from the rows
+    ///         that are kept. Rows are kept while they fit; a row that stays with the
     ///         next one (a group heading, the rows of one stacked signer) is not kept without it, so a signer is whole or
     ///         not on the page at all. Nothing is dropped here: the caller continues what is not kept.
     ///     </para>
@@ -446,58 +482,69 @@ internal static class PageLayerPainter
             return null;
         }
 
-        // The room: the height of the box, else what is left of the reference below the top of the box (a box that is
-        // anchored has no limit that can be named)
+        // The room: the height of the box, else the limit of a box that takes the height of its signers (see
+        // BoxMath.AutoHeightLimit: the content frame below the top, or above the bottom, of the box, or its max-height)
         var used = rows.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
         var hasHeight = HasHeight(layer.Box);
         var verticalPadding = padding.Top + padding.Bottom;
-        var room = double.PositiveInfinity;
-        if (hasHeight)
+        var limit = hasHeight ? first.Height : BoxMath.AutoHeightLimit(layer.Box, page, content, em);
+        var room = Math.Max(0, limit - verticalPadding);
+
+        IReadOnlyList<FlowRow> kept = rows;
+        if (used > room + Tolerance)
         {
-            room = Math.Max(0, first.Height - verticalPadding);
-        }
-        else if (layer.Box is EdgeBox)
-        {
-            room = Math.Max(0, BoxMath.Resolve(layer.Box, page, content, null, null, em).Height - verticalPadding);
+            // Keep the rows that fit
+            var fitting = new List<FlowRow>();
+            var cursor = 0.0;
+            foreach (var row in rows)
+            {
+                var next = cursor + (fitting.Count == 0 ? 0 : row.GapBefore) + row.Height;
+                if (next > room + Tolerance)
+                {
+                    break;
+                }
+
+                fitting.Add(row);
+                cursor = next;
+            }
+
+            // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
+            // group heading), and the lines of a paragraph that is cut in the middle, are not kept without the row they go with
+            while (fitting.Count > 0 && (fitting[^1].KeepWithNext || fitting[^1].GroupLine + 1 < fitting[^1].GroupLineCount))
+            {
+                fitting.RemoveAt(fitting.Count - 1);
+            }
+
+            kept = fitting;
+            used = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
         }
 
+        // The box is found after the cut, from the height of the rows that are kept: a box that is fixed at its bottom must
+        // end there however many rows it keeps, so its top moves with the rows. The least height raises the box (empty
+        // space inside the border) but never beyond the limit.
         var area = first;
         if (!hasHeight)
         {
-            var shown = double.IsInfinity(room) ? used : Math.Min(used, room);
-            area = BoxMath.Resolve(layer.Box, page, content, null, shown + verticalPadding, em);
-        }
-
-        if (used <= room + Tolerance)
-        {
-            return new SignatoryPlan(request, layout, area, rows, used, padding);
-        }
-
-        // Keep the rows that fit
-        var kept = new List<FlowRow>();
-        var cursor = 0.0;
-        foreach (var row in rows)
-        {
-            var next = cursor + (kept.Count == 0 ? 0 : row.GapBefore) + row.Height;
-            if (next > room + Tolerance)
+            var height = used + verticalPadding;
+            if (layer.Box.MinHeight is { } least)
             {
-                break;
+                height = Math.Max(height, least.ToPoints(ReferenceOf(layer.Box, page, content).Height, em));
             }
 
-            kept.Add(row);
-            cursor = next;
+            area = BoxMath.Resolve(layer.Box with { MinHeight = null }, page, content, null, Math.Min(height, limit), em);
         }
 
-        // A signer block is whole or not at all: rows that stay with the next row (the rows of one stacked signer, a
-        // group heading), and the lines of a paragraph that is cut in the middle, are not kept without the row they go with
-        while (kept.Count > 0 && (kept[^1].KeepWithNext || kept[^1].GroupLine + 1 < kept[^1].GroupLineCount))
-        {
-            kept.RemoveAt(kept.Count - 1);
-        }
-
-        used = kept.Select((row, i) => row.Height + (i == 0 ? 0 : row.GapBefore)).Sum();
         return new SignatoryPlan(request, layout, area, kept, used, padding);
     }
+
+    /// <summary>
+    ///     Gets the rectangle that a box is positioned in.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <param name="page">The page rectangle.</param>
+    /// <param name="content">The content frame.</param>
+    /// <returns>The content frame or the page.</returns>
+    private static Area ReferenceOf(Box box, Area page, Area content) => box.Of == BoxReference.Content ? content : page;
 
     /// <summary>
     ///     Finds the signatories layers of a template whose signers do not all fit the box on the page, and the request that
@@ -538,10 +585,18 @@ internal static class PageLayerPainter
         var content = new Area(frame.X, frame.Y, frame.Width, frame.Height);
         var theme = template.ScopedTheme ?? context.Theme;
         var em = theme.Body.Text.Size;
-        foreach (var layer in template.Layers.OfType<SignatoriesLayer>())
+
+        // The same edges as the painting of the page resolves, so that the cut is the one that is painted
+        var effective = ResolveEdges(template, page, content, em, side, fields, context, diagnostics);
+        for (var i = 0; i < template.Layers.Count; i++)
         {
+            if (template.Layers[i] is not SignatoriesLayer layer || effective[i] is not SignatoriesLayer placed)
+            {
+                continue;
+            }
+
             if (!IsVisible(layer, side, fields, diagnostics)
-                || PlanSignatories(layer, template, page, content, em, fields, context, diagnostics) is not { } plan
+                || PlanSignatories(placed, template, page, content, em, fields, context, diagnostics) is not { } plan
                 || BlockLayouter.RestAfter(plan.Request, plan.RowSet, plan.Kept.Count) is not { } rest)
             {
                 continue;
@@ -586,12 +641,12 @@ internal static class PageLayerPainter
             return;
         }
 
+        // The box is the one of the plan: its height is that of the rows that were kept (or the height that the layer gives)
         var area = plan.Box;
         var padding = plan.Padding;
         if (layer.BorderColor is { } border && layer.BorderWidth > 0)
         {
-            var height = HasHeight(layer.Box) ? area.Height : plan.Used + padding.Top + padding.Bottom;
-            items.Add(new PlacedShape(new Area(area.X, area.Y, area.Width, height), over, layer.Opacity, 0, null, border, layer.BorderWidth, 0));
+            items.Add(new PlacedShape(area, over, layer.Opacity, 0, null, border, layer.BorderWidth, 0));
         }
 
         items.AddRange(Paginator.PlaceRows([.. plan.Kept], area.X + padding.Left, area.Y + padding.Top));
@@ -708,7 +763,7 @@ internal static class PageLayerPainter
     private static bool HasHeight(Box box) =>
         box switch
         {
-            EdgeBox edges => edges.Height is not null || (edges.Top is not null && edges.Bottom is not null),
+            EdgeBox edges => edges.Height is not null || (edges.Top is not null && edges.Bottom is not null && !edges.FitHeight),
             AnchorBox anchored => anchored.Height is not null,
             _ => false
         };

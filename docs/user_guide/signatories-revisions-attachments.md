@@ -164,9 +164,14 @@ same layout, columns, and order, so a cover can keep a fixed "Approvals" frame w
 is never split between the box and the next page. A group that was started in the box has its heading marked as
 continued on the next page (`Approvers (continued)`), and so has the title (`Approvals (continued)`); a group that
 continues over three or more pages repeats its heading and column header on each of them, as in a part. A box without a
-`height` is limited by what is left of the page below its top, so signers never run off the page. A layer that is not
-shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover: on
-a template that many pages use, the layer is drawn on each of them and continues from each.
+`height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
+over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
+`bottom` and no `top`, the approvals block at the foot of a cover) ends at its `bottom`, grows upward only to the top of
+the content area, and continues the signers that do not fit. `min-height` and `max-height` bound it (a `max-height`
+replaces the content area as the limit), `height: auto` with a `top` and a `bottom` stops it at the `top`, and another
+layer can follow it with `bottom: {above: approvals}`, see *Layers* in the chapter on page templates. A layer that is
+not shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover:
+on a template that many pages use, the layer is drawn on each of them and continues from each.
 
 The continuation pages belong to the same part and the same page run as the page of the layer, so they are counted in
 the page numbers (`{page}`, `{pages}`), in the contents, in the bookmarks, and in the PDF page labels, and the page runs

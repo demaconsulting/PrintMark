@@ -734,6 +734,29 @@ reads the PDF file back.
   `Approver` before the anchors and `Date` of its three signing lines; with `{group.heading}` the strict run exits
   with a non-zero code and reports `PM0015`, and the run without `--strict` exits with 0 and reports `PM0015` as a
   warning.
+- `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the cover of issue 61 (a title, an approvals layer with `top: {below: title,
+  gap: 12pt}`, `bottom: 66`, `height: auto`, and a Date layer above it; one author and twelve approvers; built with
+  strict) has no diagnostic and no accessibility finding, its box ends at y 726 and starts below the title (150 + 60 +
+  12), the title is above the box, the signers are inside the box, the Date line stands within 10 points above the box,
+  there are a continuation page ("Approvals: (continued)") and the body page, and all 13 names are there once and in
+  order.
+- `PrintMarkLibrary_SignatoriesLayerBox_MaxHeight_LimitsTheBoxAndContinues` (`PrintMark-Lib-SignatoryLayerLimits`): the
+  same cover with `bottom: 66` and `max-height: 300` has a box of at most 300 points ending at y 726 and every name once
+  and in order over at least three pages.
+- `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_IsDeterministicPdfAAndAccessible`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the cover of the issue with PDF/A-3u gives the same bytes in two runs, no
+  diagnostic, no accessibility finding, no PDF/A finding, and every name once and in order.
+- `PrintMarkLibrary_SignatoriesLayerBox_BadLayerReferences_AreRefusedWithPM0012` and
+  `PrintMarkLibrary_SignatoriesLayerBox_DisabledTarget_IsRefused` (`PrintMark-Lib-SignatoryLayerLimits`): projects whose
+  theme has two layers above each other, three layers in a circle, a layer against itself, a layer against an id that
+  does not exist, or against a layer that is disabled are refused with exactly one `PM0012` error with a line whose
+  message names the layers (`a -> b -> a`, `a -> b -> c -> a`, `against itself`, `ghost`, or "disabled").
+- `PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the tool run with the command of issue 61 (`--file-access within --allow-root
+  docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, has at least three pages, and prints
+  all 13 names once and in order; a theme with two layers above each other makes the strict run exit with a non-zero
+  code and report `PM0012` with `a -> b -> a` and the theme file and line.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

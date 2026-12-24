@@ -563,6 +563,27 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   30/31`), the place restarts in each group, the number counts over the document, the group that needs a second page
   repeats the label on its rows there, nothing is reported, and a row with `{group.heading}` is reported once as a
   `MissingField` warning for all signers.
+- `LayoutSubsystem_SignatoriesLayerBox_BottomAnchoredWithoutMax_GrowsOnlyToTheContentTop`,
+  `LayoutSubsystem_SignatoriesLayerBox_TopAnchoredWithoutHeight_StopsAtTheContentBottom`,
+  `LayoutSubsystem_SignatoriesLayerBox_ExactFit_NeverDropsASigner`,
+  `LayoutSubsystem_SignatoriesLayerBox_ManySigners_SpreadOverSeveralContinuationPages`, and
+  `LayoutSubsystem_SignatoriesLayerBox_TableLayout_EndsAtBottomAndContinues` (`PrintMark-Layout-SignatoryLayerBounds`,
+  in `Layout/SignatoriesLayerBoxTests.cs`; the border is read back as the stroked rectangle, 0.75 points inside the
+  box): with 40 approvers and `bottom: 66` the box ends at y 726 and its top is between the content top (72) and one
+  signer below it; with `top: 400` and the page as reference 30 approvers end the box at or above y 720; the smallest
+  `max-height` (found by halving to 0.01 points) at which three signers stay on the cover is the height of the box, a
+  fraction less continues one signer on a second page, for the stacked layout and the table; 60 approvers in 200 points
+  fill at least two continuation pages; 14 approvers in a table of 250 points end at y 726 and continue; in every case
+  each name is there once and in order.
+- `LayoutSubsystem_SignatoriesLayerBox_DateLayer_FollowsTheTopOfTheBox`,
+  `LayoutSubsystem_SignatoriesLayerBox_DateLayer_KeepsItsDistanceWhileTheBoxGrows`,
+  `LayoutSubsystem_SignatoriesLayerBox_ChainOfLayers_FollowsEveryEdge`, and
+  `LayoutSubsystem_SignatoriesLayerBox_BelowALateFieldText_SettlesWithoutDroppingASigner`
+  (`PrintMark-Layout-LayerRelativeEdges`): a text layer with `bottom: {above: approvals, gap: 6pt}` stands within 10
+  points above the box for 0, 1, 5, and 13 signers (the same distance for 1, 3, and 6 signers while the top of the box
+  rises), a note above the Date line above the box follows both edges, and an approvals box placed below a note whose
+  text is the page count (`Pages {pages}`, which includes the continuation pages) settles with every signer once and the
+  right count printed.
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not

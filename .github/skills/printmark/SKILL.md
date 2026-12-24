@@ -89,6 +89,7 @@ examples before writing a key.
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |
+| Layer box limits and layers placed against layers | `theme/layers` |
 | Styles of text, headings, and tables | `theme/typography`, `theme/headings`, `theme/tables` |
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |

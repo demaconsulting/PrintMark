@@ -85,9 +85,10 @@ The signatories layer of a cover continues the same way, so every signer always 
 the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not
 fit continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box
 has its heading marked as continued on the next page, and so has the title (`Approvals (continued)`). A box without a
-`height` is limited by what is left of the page below its top, and a layer that is not shown on a page adds no page.
-The continuation pages belong to the same part and page run as the page of the layer, so they count in `{page}`,
-`{pages}`, the contents, the bookmarks, and the PDF page labels, and the page runs after them are not disturbed.
+`height` is limited by the content area (see [[theme/layers]]), and a layer that is not shown on a page adds
+no page. The continuation pages belong to the same part and page run as the page of the layer, so they count
+in `{page}`, `{pages}`, the contents, the bookmarks, and the PDF page labels, and the page runs after them are
+not disturbed.
 They use the page template `continuation-template` (the key of the layer, else that of the `signatories` of the
 theme, else the content template) without its signatories layers, so a continuation page never continues again. The
 anchors and tags move with their signer. Settings: [[theme/signatories]].

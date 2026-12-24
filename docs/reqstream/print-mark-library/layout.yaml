@@ -1233,11 +1233,11 @@ sections:
           - id: PrintMark-Layout-SignatoryLayerRollover
             title: >-
               The Layout subsystem shall draw, in the box of a signatories layer, the signer blocks that fit its height
-              (or what is left of its reference when it has none), whole, and put every other signer, in order and
-              once, in the same layout and columns, on page templates that follow the page of the layer and count in
-              the page numbers, the page labels, the contents, and the bookmarks of its page run, with the heading of a
-              group that was started and the title marked as continued, and with the anchors and the structure of the
-              signers intact on the page they move to.
+              (or the limit that the content frame or its `max-height` gives it when it has none), whole, and put every
+              other signer, in order and once, in the same layout and columns, on page templates that follow the page of
+              the layer and count in the page numbers, the page labels, the contents, and the bookmarks of its page run,
+              with the heading of a group that was started and the title marked as continued, and with the anchors and
+              the structure of the signers intact on the page they move to.
             justification: |
               A signer who does not fit a fixed "Approvals" frame of a cover must never disappear; the document keeps
               its cover and every signer keeps a line to sign on.
@@ -1860,3 +1860,41 @@ sections:
               - PrintMark-SignatoryModel-RowFields
               - PrintMark-BlockLayouter-SignatoryRowFields
               - PrintMark-BlockLayouter-SignatoryUnknownField
+
+          - id: PrintMark-Layout-SignatoryLayerBounds
+            title: >-
+              The Layout subsystem shall keep the box of a signatories layer that takes the height of its signers in
+              the content area (stopping at the bottom of the area when fixed at its top, growing up only to the top of
+              the area, or to its `max-height`, and ending at its bottom whatever it keeps when fixed at its bottom),
+              raise it to its `min-height` within its limit, and continue the signers that do not fit, every one once
+              and in order and none dropped, on one or more pages that follow, for a stacked layout and a table, for no
+              signer, for one, at the exact fit, and for more than fit.
+            justification: |
+              The approvals block at the foot of a cover must end where the author put it, stay clear of the layers
+              above it, and never lose a signer.
+            tests:
+              - LayoutSubsystem_SignatoriesLayerBox_BottomAnchoredWithoutMax_GrowsOnlyToTheContentTop
+              - LayoutSubsystem_SignatoriesLayerBox_TopAnchoredWithoutHeight_StopsAtTheContentBottom
+              - LayoutSubsystem_SignatoriesLayerBox_ExactFit_NeverDropsASigner
+              - LayoutSubsystem_SignatoriesLayerBox_ManySigners_SpreadOverSeveralContinuationPages
+              - LayoutSubsystem_SignatoriesLayerBox_TableLayout_EndsAtBottomAndContinues
+            children:
+              - PrintMark-BoxMath-HeightLimits
+              - PrintMark-BoxMath-AutoHeightLimit
+              - PrintMark-PageLayerPainter-SignatoryBoxAfterTheCut
+
+          - id: PrintMark-Layout-LayerRelativeEdges
+            title: >-
+              The Layout subsystem shall place a layer against the actual edge of another layer of its template
+              (`bottom` above it, `top` below it, with a gap), so that a line of text follows the top of a signatories
+              box for any number of signers, a chain of such layers follows every edge, and a late field in the text of
+              a layer that another layer is placed against settles with every signer present once.
+            justification: |
+              A Date line that stays in one place while the approvals block grows is not a Date line of that block.
+            tests:
+              - LayoutSubsystem_SignatoriesLayerBox_DateLayer_FollowsTheTopOfTheBox
+              - LayoutSubsystem_SignatoriesLayerBox_DateLayer_KeepsItsDistanceWhileTheBoxGrows
+              - LayoutSubsystem_SignatoriesLayerBox_ChainOfLayers_FollowsEveryEdge
+              - LayoutSubsystem_SignatoriesLayerBox_BelowALateFieldText_SettlesWithoutDroppingASigner
+            children:
+              - PrintMark-PageLayerPainter-LayerRelativeEdges

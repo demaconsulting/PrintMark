@@ -556,3 +556,16 @@ The keys of `cross-references` are in `Theming/CrossReferenceStyleTests.cs`:
   singular word stands for the plural; a page template without `{reference}`, a `link` that is not a boolean, an unknown
   key in the section, in `prefixes`, and in a prefix, and a section that is not a map are reported and keep the
   defaults.
+- `ThemeBinder_Bind_LayerBoxLimitsAndRelativeEdges_AreRead`, `ThemeBinder_Bind_BadLayerBox_IsReportedWithTheLine`, and
+  `ThemeBinder_Bind_UnknownKeyInAnEdgeMap_IsAWarning` (`PrintMark-ThemeBinder-LayerBoxLimits`): a box with `min-height`,
+  `max-height` (a percentage), `bottom: {above: a, gap: 6pt}`, `top: {below: a}`, and `height: auto` with both edges
+  binds without a report into the limits, the edges (the gap 6 and 0), and `FitHeight`, and leaves the distance of an
+  edge that is a map null; each of eight wrong boxes (a least height above the greatest, a negative limit, the other
+  direction under `top` and under `bottom`, a map without its target, a negative gap, three vertical values, an edge
+  map with an anchor) is one `PM0012` error with the source and the line; an unknown key of an edge map is a `PM0013`
+  warning and no error.
+- `ThemeBinder_Bind_BadLayerReference_IsAnErrorWithTheLine` and `ThemeBinder_Bind_InheritedLayers_AreCheckedAsMerged`
+  (`PrintMark-ThemeBinder-LayerEdgeReferences`): an unknown id (named), a disabled layer ("or it is disabled"), a layer
+  against itself, an id that two layers have, a circle of two and one of three layers (`a -> b -> a`,
+  `a -> b -> c -> a`) are each one `PM0012` error with a line; a derived template that overrides a layer by its `id`
+  and drops the edge has no circle and one that adds the second edge has.

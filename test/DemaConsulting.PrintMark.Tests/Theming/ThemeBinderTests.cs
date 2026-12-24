@@ -3228,4 +3228,147 @@ public class ThemeBinderTests
         Assert.Equal((true, (Rgb?)null), (restated.Spans["b"].ClearBackground, restated.Spans["b"].Background));
         Assert.Equal((true, true), (kept.Spans["a"].ClearBackground, kept.Spans["a"].Italic));
     }
+
+    /// <summary>
+    ///     Wraps layers (each a flow-style map on its own line) in a page template, as the binder reads them.
+    /// </summary>
+    /// <param name="layers">The layers, one per line.</param>
+    /// <returns>The theme text.</returns>
+    private static string LayerTheme(params string[] layers) =>
+        "page-templates:\n  cover:\n    layers:\n" + string.Concat(layers.Select(layer => "      - " + layer + "\n"));
+
+    /// <summary>
+    ///     Proves that a layer box reads <c>min-height</c>, <c>max-height</c>, <c>height: auto</c> with both edges, and the
+    ///     layer-relative <c>top</c> and <c>bottom</c> with their gaps, and that a plain box has none of them.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_LayerBoxLimitsAndRelativeEdges_AreRead()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = Bind(
+            LayerTheme(
+                "{id: a, kind: text, text: [A], box: {left: 0, right: 0, top: 10, height: 20}}",
+                "{id: b, kind: signatories, box: {left: 0, right: 0, bottom: {above: a, gap: 6pt}, min-height: 20pt, max-height: 50%}}",
+                "{id: c, kind: signatories, box: {left: 0, right: 0, top: {below: a}, bottom: 66, height: auto}}"),
+            diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers;
+        var plain = Assert.IsType<EdgeBox>(layers.First(layer => layer.Id == "a").Box);
+        Assert.Null(plain.MinHeight);
+        Assert.Null(plain.BottomEdge);
+        Assert.False(plain.FitHeight);
+        var above = Assert.IsType<EdgeBox>(layers.First(layer => layer.Id == "b").Box);
+        Assert.Equal(new LayerEdge("a", Length.Points(6)), above.BottomEdge);
+        Assert.Null(above.Bottom);
+        Assert.Equal(Length.Points(20), above.MinHeight);
+        Assert.Equal(new Length(50, LengthUnit.Percent), above.MaxHeight);
+        var fit = Assert.IsType<EdgeBox>(layers.First(layer => layer.Id == "c").Box);
+        Assert.Equal(new LayerEdge("a", Length.Zero), fit.TopEdge);
+        Assert.Equal(Length.Points(66), fit.Bottom);
+        Assert.True(fit.FitHeight);
+        Assert.Null(fit.Height);
+    }
+
+    /// <summary>
+    ///     Proves that a wrong box is reported as PM0012 with the line of the key: a <c>min-height</c> above the
+    ///     <c>max-height</c>, a negative limit, the other direction under <c>top</c> or <c>bottom</c>, a map without its
+    ///     target, a bad gap, three vertical values, and an anchor box with an edge map.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <param name="expected">A part of the message.</param>
+    [Theory]
+    [InlineData("{left: 0, min-height: 50, max-height: 20}", "'min-height' must not be larger")]
+    [InlineData("{left: 0, max-height: -5}", "'max-height' must not be negative")]
+    [InlineData("{left: 0, top: {above: a}}", "write 'below', not 'above'")]
+    [InlineData("{left: 0, bottom: {below: a}}", "write 'above', not 'below'")]
+    [InlineData("{left: 0, bottom: {gap: 4}}", "needs 'above'")]
+    [InlineData("{left: 0, bottom: {above: a, gap: -3}}", "'gap' must not be negative")]
+    [InlineData("{left: 0, top: {below: a}, bottom: 5, height: 20}", "at most two of top, bottom, and height")]
+    [InlineData("{anchor: top-left, top: {below: a}}", "either edges")]
+    public void ThemeBinder_Bind_BadLayerBox_IsReportedWithTheLine(string box, string expected)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        _ = Bind(LayerTheme("{id: a, kind: text, text: [A], box: {left: 0, top: 0}}", "{id: b, kind: text, text: [B], box: " + box + "}"), diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics), d => d.Message.Contains(expected, StringComparison.Ordinal));
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Equal(Source, error.Source);
+        Assert.NotNull(error.Line);
+    }
+
+    /// <summary>
+    ///     Proves that a key that the map of an edge does not know is a warning (the same as any unknown key), not an error.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_UnknownKeyInAnEdgeMap_IsAWarning()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        _ = Bind(LayerTheme("{id: a, kind: text, text: [A], box: {left: 0, top: 0}}", "{id: b, kind: text, text: [B], box: {left: 0, bottom: {above: a, space: 3}}}"), diagnostics);
+
+        // Assert
+        Assert.Empty(Errors(diagnostics));
+        Assert.Single(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey && d.Message.Contains("space", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that references that cannot be resolved are errors with the line of the edge and a message that names the
+    ///     layers: an unknown id (with the ids that exist), a layer that is disabled, a layer placed against itself, a
+    ///     reference to an id that two layers have, and cycles of two and of three layers.
+    /// </summary>
+    /// <param name="layers">The layers of the template, separated by a vertical bar.</param>
+    /// <param name="expected">A part of the message.</param>
+    [Theory]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: zz}}} | {id: b, kind: text, text: [B]}", "'zz'")]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: b}}} | {id: b, kind: text, enabled: false, text: [B]}", "or it is disabled")]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: a}}}", "against itself")]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: b}}} | {id: b, kind: text, text: [B]} | {id: b, kind: text, text: [C]}", "2 layers have that id")]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: b}}} | {id: b, kind: text, text: [B], box: {top: {below: a}}}", "a -> b -> a")]
+    [InlineData("{id: a, kind: text, text: [A], box: {bottom: {above: b}}} | {id: b, kind: text, text: [B], box: {bottom: {above: c}}} | {id: c, kind: text, text: [C], box: {top: {below: a}}}", "a -> b -> c -> a")]
+    public void ThemeBinder_Bind_BadLayerReference_IsAnErrorWithTheLine(string layers, string expected)
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        _ = Bind(LayerTheme(layers.Split(" | ")), diagnostics);
+
+        // Assert
+        var error = Assert.Single(Errors(diagnostics));
+        Assert.Equal(DiagnosticCodes.ProjectFileProblem, error.Code);
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+        Assert.NotNull(error.Line);
+    }
+
+    /// <summary>
+    ///     Proves that the references are checked on the layers that the template ends up with, after inheritance: a template
+    ///     that overrides a layer by its id and drops the edge has no cycle, and one that adds the second edge has.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_InheritedLayers_AreCheckedAsMerged()
+    {
+        // Arrange
+        const string parent = "  base:\n    layers:\n      - {id: a, kind: text, text: [A], box: {left: 0, bottom: {above: b}}}\n      - {id: b, kind: text, text: [B], box: {left: 0, top: 100}}\n";
+        var fine = new List<Diagnostic>();
+        var circle = new List<Diagnostic>();
+
+        // Act
+        _ = Bind("page-templates:\n" + parent + "  derived:\n    inherits: base\n    layers:\n      - {id: b, kind: text, text: [B], box: {left: 0, top: 100}}\n", fine);
+        _ = Bind("page-templates:\n" + parent + "  derived:\n    inherits: base\n    layers:\n      - {id: b, kind: text, text: [B], box: {left: 0, bottom: {above: a}}}\n", circle);
+
+        // Assert
+        Assert.Empty(Errors(fine));
+        Assert.Contains("a -> b -> a", Assert.Single(Errors(circle)).Message, StringComparison.Ordinal);
+    }
 }

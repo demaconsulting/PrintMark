@@ -272,4 +272,146 @@ public class BoxMathTests
         Assert.Equal(expectedLeft, cover.X, 0.001);
         Assert.Equal(200, cover.Width, 0.001);
     }
+
+    /// <summary>
+    ///     Proves that <c>min-height</c> and <c>max-height</c> bound the height of a box (a fixed height and a height of
+    ///     the content), that the greatest wins when they disagree, and that a box fixed at its bottom keeps its bottom.
+    /// </summary>
+    [Fact]
+    public void BoxMath_MinAndMaxHeight_BoundTheHeightOfAnyBox()
+    {
+        // Arrange
+        var fixedHeight = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(100), null, null, Pt(300)) { MaxHeight = Pt(120) };
+        var content = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, Pt(50), null, null) { MinHeight = Pt(80), MaxHeight = Pt(200) };
+        var both = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, Pt(50), null, null) { MinHeight = Pt(300), MaxHeight = Pt(200) };
+
+        // Act
+        var clamped = BoxMath.Resolve(fixedHeight, Page, Content);
+        var raised = BoxMath.Resolve(content, Page, Content, null, 10);
+        var lowered = BoxMath.Resolve(content, Page, Content, null, 500);
+        var disagreeing = BoxMath.Resolve(both, Page, Content, null, 150);
+
+        // Assert: the bottom stays at 750 (800 - 50) for the box that is fixed at its bottom
+        Assert.Equal(new Area(0, 100, 600, 120), clamped);
+        Assert.Equal(new Area(0, 670, 600, 80), raised);
+        Assert.Equal(new Area(0, 550, 600, 200), lowered);
+        Assert.Equal(200, disagreeing.Height);
+        Assert.Equal(750, disagreeing.Bottom);
+    }
+
+    /// <summary>
+    ///     Proves the same bounds for a box with an anchor, with percentages of the height of the reference.
+    /// </summary>
+    [Fact]
+    public void BoxMath_MinAndMaxHeight_BoundAnAnchoredBox()
+    {
+        // Arrange
+        var box = new AnchorBox(BoxReference.Page, Anchor.BottomLeft, Pt(10), Pt(20), Pt(100), null) { MinHeight = Pct(10), MaxHeight = Pct(25) };
+
+        // Act
+        var small = BoxMath.Resolve(box, Page, Content, null, 5);
+        var tall = BoxMath.Resolve(box, Page, Content, null, 900);
+
+        // Assert: 10% of 800 is 80 and 25% is 200, and the box stands 20 above the bottom edge
+        Assert.Equal(new Area(10, 700, 100, 80), small);
+        Assert.Equal(new Area(10, 580, 100, 200), tall);
+    }
+
+    /// <summary>
+    ///     Proves that a box with both edges and <c>height: auto</c> takes the height of its content at its bottom edge, and
+    ///     is limited by the top edge; without it the box is as tall as the space between the edges.
+    /// </summary>
+    [Fact]
+    public void BoxMath_FitHeight_TakesTheContentAtTheBottomEdgeAndStopsAtTheTop()
+    {
+        // Arrange
+        var fit = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(200), Pt(100), null, null) { FitHeight = true };
+        var fixedBox = fit with { FitHeight = false };
+
+        // Act
+        var little = BoxMath.Resolve(fit, Page, Content, null, 50);
+        var much = BoxMath.Resolve(fit, Page, Content, null, 5000);
+        var plain = BoxMath.Resolve(fixedBox, Page, Content, null, 50);
+
+        // Assert
+        Assert.Equal(new Area(0, 650, 600, 50), little);
+        Assert.Equal(new Area(0, 200, 600, 500), much);
+        Assert.Equal(new Area(0, 200, 600, 500), plain);
+    }
+
+    /// <summary>
+    ///     Proves the default limit of a box that takes the height of its content: a box fixed at its top is limited by the
+    ///     bottom of the content frame, a box fixed at its bottom by the top of the frame, whether the box is positioned in
+    ///     the page or in the content, and a box that has no vertical edge by the frame.
+    /// </summary>
+    [Fact]
+    public void BoxMath_AutoHeightLimit_IsTheContentFrameFromTheEdgeThatIsFixed()
+    {
+        // Arrange: the frame is y 50 to 750
+        var topPage = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(300), null, null, null);
+        var topContent = new EdgeBox(BoxReference.Content, Pt(0), Pt(0), Pt(300), null, null, null);
+        var bottomPage = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, Pt(66), null, null);
+        var bottomContent = new EdgeBox(BoxReference.Content, Pt(0), Pt(0), null, Pt(66), null, null);
+        var none = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, null, null, null);
+
+        // Act / Assert
+        Assert.Equal(450, BoxMath.AutoHeightLimit(topPage, Page, Content));
+        Assert.Equal(400, BoxMath.AutoHeightLimit(topContent, Page, Content));
+        Assert.Equal(684, BoxMath.AutoHeightLimit(bottomPage, Page, Content));
+        Assert.Equal(634, BoxMath.AutoHeightLimit(bottomContent, Page, Content));
+        Assert.Equal(750, BoxMath.AutoHeightLimit(none, Page, Content));
+    }
+
+    /// <summary>
+    ///     Proves that a box that is fixed below the bottom of the content frame, or above its top, has no room at all, so
+    ///     that nothing fits and the limit is zero (never negative).
+    /// </summary>
+    [Fact]
+    public void BoxMath_AutoHeightLimit_OutsideTheFrame_IsZero()
+    {
+        // Arrange
+        var below = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(780), null, null, null);
+        var above = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, Pt(790), null, null);
+
+        // Act / Assert
+        Assert.Equal(0, BoxMath.AutoHeightLimit(below, Page, Content));
+        Assert.Equal(0, BoxMath.AutoHeightLimit(above, Page, Content));
+    }
+
+    /// <summary>
+    ///     Proves that an explicit <c>max-height</c> replaces the content frame as the limit (it may be more than the frame
+    ///     has), and that the space between two edges of a box with <c>height: auto</c> is the limit that a
+    ///     <c>max-height</c> can only make smaller.
+    /// </summary>
+    [Fact]
+    public void BoxMath_AutoHeightLimit_MaxHeightReplacesTheFrameButNotTheEdges()
+    {
+        // Arrange
+        var bottom = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), null, Pt(66), null, null) { MaxHeight = Pt(720) };
+        var fit = new EdgeBox(BoxReference.Page, Pt(0), Pt(0), Pt(200), Pt(100), null, null) { FitHeight = true };
+
+        // Act / Assert: 720 is more than the 684 the frame allows
+        Assert.Equal(720, BoxMath.AutoHeightLimit(bottom, Page, Content));
+        Assert.Equal(500, BoxMath.AutoHeightLimit(fit, Page, Content));
+        Assert.Equal(500, BoxMath.AutoHeightLimit(fit with { MaxHeight = Pt(900) }, Page, Content));
+        Assert.Equal(300, BoxMath.AutoHeightLimit(fit with { MaxHeight = Pt(300) }, Page, Content));
+    }
+
+    /// <summary>
+    ///     Proves the limit of an anchored box: a top anchor is limited from its place to the bottom of the frame, a bottom
+    ///     anchor from the top of the frame to its place, and a centered box by the height of the frame.
+    /// </summary>
+    [Fact]
+    public void BoxMath_AutoHeightLimit_AnchoredBoxes_AreLimitedByTheFrame()
+    {
+        // Arrange
+        var top = new AnchorBox(BoxReference.Page, Anchor.TopLeft, Pt(0), Pt(100), null, null);
+        var bottom = new AnchorBox(BoxReference.Page, Anchor.BottomRight, Pt(0), Pt(66), null, null);
+        var center = new AnchorBox(BoxReference.Page, Anchor.Center, Pt(0), Pt(0), null, null);
+
+        // Act / Assert
+        Assert.Equal(650, BoxMath.AutoHeightLimit(top, Page, Content));
+        Assert.Equal(684, BoxMath.AutoHeightLimit(bottom, Page, Content));
+        Assert.Equal(700, BoxMath.AutoHeightLimit(center, Page, Content));
+    }
 }

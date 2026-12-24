@@ -328,9 +328,38 @@ box: {inset: 0}                                             # the whole page
 | `inset` | One length, two (vertical, horizontal), or four (top, right, bottom, left) for the edges not given |
 | `anchor` | One of `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
 | `x`, `y` | The offset from the anchor; only with `anchor` |
+| `min-height`, `max-height` | The least and greatest height, not negative; the greatest wins |
+| `height: auto` | With `top` and `bottom`: fits its content at the `bottom`, stops at the `top` |
 
 A length is in points, or has a unit (`in`, `mm`, `cm`, `pt`) or is a percentage of the reference. A box with an
 `anchor` may not have edges. Without a `box`, a layer fills the page, and a watermark is centered.
+
+A `text` layer or a `signatories` layer without a `height` takes the height of its content. A `signatories` layer is
+also kept in the content area: a box fixed at its `top` stops at the bottom of the content area (a behavior that
+changed: it used to run to the edge of the page, over the footer), and a box fixed at its `bottom` grows upward only to
+the top of the content area while its bottom stays where it is. What does not fit continues on the next page. A
+`max-height` replaces the content area as the limit, and `min-height` raises the box (empty space inside the border) but
+never beyond the limit.
+
+The `top` or the `bottom` of a box can be placed against another layer of the same template by its `id`, instead of a
+length: `bottom: {above: approvals, gap: 6pt}` puts the bottom of the box 6 points above the top of the layer
+`approvals`, and `top: {below: title, gap: 12pt}` puts the top 12 points below the bottom of the layer `title`. The gap
+is not negative and is 0 when it is not written. The edge of the other layer is where it really is on the page: a
+signatories layer after it has cut its rows to what fits, a text layer at the height of its text. A layer that is not
+drawn on the page, or that has nothing to show, counts as a box without height at its own anchor edge. A layer may not
+be placed against itself, against an `id` that no layer of the template has (a layer that is disabled has none), or in a
+circle: each is a `PM0012` error with the line of the edge. The cover of a controlled document, with the approvals at
+the foot, a Date line right above the block that follows it, and the block stopped below the title, is:
+
+```yaml
+layers:
+  - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, text: ["{title}"]}
+  - id: approvals
+    kind: signatories
+    box: {left: 1.25in, right: 1.25in, top: {below: title, gap: 12pt}, bottom: 66, height: auto}
+    border: {color: "#333333", width: 0.75}
+  - {id: date, kind: text, box: {left: 1.25in, right: 1.25in, bottom: {above: approvals, gap: 6pt}}, text: ["Date:"]}
+```
 
 ### Text, Images, and Rectangles
 

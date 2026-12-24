@@ -2,16 +2,18 @@ package PrintMarkLibrary_PageLayerPainter {
     private import SoftwareItemMetadata::*;
 
     part def PageLayerPainter {
-        doc /* Turns the layers of a page template (rectangles, rules, images, text, watermarks, signatory blocks) into decoration placed behind or in front of the content of a page, and the header and footer rows of the template (cells, rules, fields) into placed running text; selects layers by side and condition, plans which signers fit the box of a signatories layer and hands the others on to the paginator, decodes the pictures of image layers like those of figures, reports missing pictures, text that does not fit or has no box, and characters that cannot be shown, shares the width of a row between its cells, leaves the row and the rule out of a page whose first-page row is switched off, and keeps the decoration outside the structure of the document. Its source also holds the field values of a page (the late fields) and the painters of the header and footer rows. */
+        doc /* Turns the layers of a page template (rectangles, rules, images, text, watermarks, signatory blocks) into decoration placed behind or in front of the content of a page, and the header and footer rows of the template (cells, rules, fields) into placed running text; selects layers by side and condition, plans which signers fit the box of a signatories layer (a box without a height takes the height of the signers it keeps within the content area, or its greatest height) and hands the others on to the paginator, places a layer against the actual edge of another layer of its template (below its bottom, above its top), decodes the pictures of image layers like those of figures, reports missing pictures, text that does not fit or has no box, and characters that cannot be shown, shares the width of a row between its cells, leaves the row and the rule out of a page whose first-page row is switched off, and keeps the decoration outside the structure of the document. Its source also holds the field values of a page (the late fields) and the painters of the header and footer rows. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Layout/PageLayerPainter.cs",
+                "src/DemaConsulting.PrintMark/Layout/PageLayerPainter.Edges.cs",
                 "src/DemaConsulting.PrintMark/Layout/LayerPainters.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerPainterTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerBoxTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/page-layer-painter.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/page-layer-painter.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/page-layer-painter.yaml");

@@ -840,10 +840,12 @@ reviews:
       - "docs/design/print-mark-library/layout/page-layer-painter.md"                 # unit design
       - "docs/verification/print-mark-library/layout/page-layer-painter.md"           # unit verification
       - "src/DemaConsulting.PrintMark/Layout/PageLayerPainter.cs"                     # unit source
+      - "src/DemaConsulting.PrintMark/Layout/PageLayerPainter.Edges.cs"               # unit source
       - "src/DemaConsulting.PrintMark/Layout/LayerPainters.cs"                        # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerPainterTests.cs"         # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PageLayerTests.cs"                # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoriesLayerBoxTests.cs"      # unit tests
 
   # PrintMarkLibrary-Layout-BoxMath Review (one per unit)
   - id: PrintMarkLibrary-Layout-BoxMath

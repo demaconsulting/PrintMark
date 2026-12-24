@@ -1318,3 +1318,28 @@ sections:
               - ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues
             children:
               - PrintMark-FieldTemplate-FieldNames
+
+          - id: PrintMark-Theming-LayerBoxLimits
+            title: >-
+              The Theming subsystem shall bind the limits of a layer box (`min-height`, `max-height`, `height: auto`)
+              from a theme file into the page template, keep them off a box that does not give them, and report a wrong
+              one with the line.
+            justification: |
+              The height of a block of signers must be bounded by the theme and not guessed by the painter.
+            tests:
+              - ThemingSubsystem_LayerBox_LimitsAndEdges_AreBoundFromAThemeFile
+            children:
+              - PrintMark-ThemeBinder-LayerBoxLimits
+              - PrintMark-PageTemplate-BoxLimitsAndLayerEdges
+
+          - id: PrintMark-Theming-LayerRelativeEdges
+            title: >-
+              The Theming subsystem shall bind a `top` or `bottom` of a layer box that is placed against another layer
+              and refuse, with the line of the edge, a reference to a layer that is not there, to the layer itself, and
+              in a circle.
+            justification: |
+              A layer that cannot be placed must be an error in the theme and not a guess at the page.
+            tests:
+              - ThemingSubsystem_LayerBox_BadReferences_AreRefusedAtTheLineOfTheEdge
+            children:
+              - PrintMark-ThemeBinder-LayerEdgeReferences

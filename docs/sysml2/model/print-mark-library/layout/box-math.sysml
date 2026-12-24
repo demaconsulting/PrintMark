@@ -2,7 +2,7 @@ package PrintMarkLibrary_BoxMath {
     private import SoftwareItemMetadata::*;
 
     part def BoxMath {
-        doc /* The arithmetic of page layers: resolves a box (by edges or by an anchor, against the page or the content frame, with automatic sizes) to a rectangle, and works out how a picture fills its box (cover, contain, or stretch, by a focus). All members are pure functions. */
+        doc /* The arithmetic of page layers: resolves a box (by edges or by an anchor, against the page or the content frame, with automatic sizes and a least and greatest height) to a rectangle, gives the greatest height of a box that takes the height of its content, and works out how a picture fills its box (cover, contain, or stretch, by a focus). All members are pure functions. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/BoxMath.cs");

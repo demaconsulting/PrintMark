@@ -157,7 +157,10 @@ therefore numbered in that run by pass 1c, count in `{pages}`, in the blank page
 page labels (a run that continues keeps one label range), and in the destinations of the contents and the bookmarks,
 while the runs of the parts that follow are not changed. Several layers on one page add their pages one after the other,
 in the order of the layers. A blank page does not roll over. Pass 2 draws the signers that fit on the page of the layer
-from the same plan (see *PageLayerPainter Design*).
+from the same plan (see *PageLayerPainter Design*). A layer whose box is placed against another layer
+(`bottom: {above: id}`) is placed by the same resolution of edges in both passes, from the same frame, fields, and
+fonts, so the plan and the paint give the same box; a layer that another layer is placed against, and that reads a late
+field, is settled by the same comparison of what continues.
 
 ##### Settling the page numbers of generated parts
 
