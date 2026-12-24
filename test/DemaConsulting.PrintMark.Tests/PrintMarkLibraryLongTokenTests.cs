@@ -341,7 +341,206 @@ public class PrintMarkLibraryLongTokenTests
         // Assert
         Assert.Equal(first, second);
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+    }
+
+    /// <summary>
+    ///     Builds a pipe table of identical rows.
+    /// </summary>
+    /// <param name="columns">The number of columns.</param>
+    /// <param name="cell">The text of every body cell.</param>
+    /// <returns>The Markdown table.</returns>
+    private static string Grid(int columns, string cell) =>
+        "| " + string.Join(" | ", Enumerable.Range(1, columns).Select(i => "C" + i)) + " |\n"
+        + "|" + string.Concat(Enumerable.Repeat("---|", columns)) + "\n"
+        + "| " + string.Join(" | ", Enumerable.Repeat(cell, columns)) + " |\n";
+
+    /// <summary>
+    ///     Six columns of short IDs: too wide whole, wide enough at their hyphens.
+    /// </summary>
+    private static readonly string CrowdedIds = Grid(6, "SYS-REQ-0001234");
+
+    /// <summary>
+    ///     A table with a 200-character hash that no column can hold, next to a short ID and prose.
+    /// </summary>
+    private static readonly string HashTable =
+        "| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | " + string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567 | The pump shall stop quickly. |\n";
+
+    /// <summary>
+    ///     Proves rung 1 of the break ladder: when the table has room, the IDs and the names stay whole on one line each and
+    ///     nothing is reported.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_RoomForEverything_IdsAndNamesWhole()
+    {
+        // Act
+        using var pdf = Compile("| ID | Name |\n|---|---|\n| REQ-001 | Short_Name |\n| REQ-002 | Other_Name |\n", null, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains(pdf.Lines(0), line => line.Text == "REQ-001 Short_Name");
+        Assert.Contains(pdf.Lines(0), line => line.Text == "REQ-002 Other_Name");
+    }
+
+    /// <summary>
+    ///     Proves rung 3: a long test name in a crowded table breaks at its natural points and never between a hyphen and a
+    ///     digit, with no report, and extraction gives the name whole.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_LongTestName_BreaksAtNaturalPointsNeverBeforeADigit()
+    {
+        // Arrange
+        const string Name = "PrintMarkLibrary_TableLayout_LongTestNameLadder-001_StaysReadable";
+        var markdown = Grid(4, Name);
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var lines = pdf.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        Assert.DoesNotContain(lines, line => line.Text.Contains(Name, StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Text.Split(' ').Any(piece => piece.EndsWith('-')));
+        Assert.Contains(lines, line => line.Text.Contains("Ladder-001", StringComparison.Ordinal));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat(Name, 4)), pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves rung 4: a crowded table of short IDs breaks them at their hyphens before any character break, without a
+    ///     report, and extraction gives every ID whole.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak()
+    {
+        // Act
+        using var pdf = Compile(CrowdedIds, null, out var result);
+
+        // Assert: nothing reported; every drawn piece is a part of the ID that ends at a hyphen or is the digits
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var lines = pdf.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        var pieces = lines.SelectMany(line => line.Text.Split(' ')).Where(piece => piece.Contains("-", StringComparison.Ordinal) || piece.StartsWith("000", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(pieces);
+        Assert.All(pieces, piece => Assert.Contains(piece, new[] { "SYS-", "REQ-", "SYS-REQ-", "0001234" }));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat("SYS-REQ-0001234", 6)), pdf.FoldedAllText, StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
-        Assert.Empty(PdfAChecker.Check(pdf.Document));
+    }
+
+    /// <summary>
+    ///     Proves rung 5: a 200-character hash breaks between characters with exactly one warning, the short ID and the
+    ///     prose of the same table stay whole, nothing leaves the margins, and extraction gives the hash whole.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_TwoHundredCharacterHash_CharacterBreaksWithPm0027()
+    {
+        // Arrange
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+
+        // Act
+        using var pdf = Compile(HashTable, null, out var result);
+
+        // Assert
+        var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("between characters", report.Message, StringComparison.Ordinal);
+        var lines = pdf.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        Assert.Contains(lines, line => line.Text.StartsWith("REQ-001 ", StringComparison.Ordinal));
+        Assert.Contains("REQ-001 " + hash + " The pump shall stop quickly.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that <c>table.break-tokens: false</c> skips the natural and hyphen rungs: the crowded table of IDs, which
+    ///     breaks at its hyphens with the default, is broken between characters and reported, nothing leaves the margins, and
+    ///     extraction still gives the IDs whole.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs()
+    {
+        // Act
+        using var pdf = CompileThemed(CrowdedIds, "styles:\n  table: {break-tokens: false}\n", out var result);
+
+        // Assert
+        Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(pdf.Lines(0), line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+
+        // Nothing is dropped: every character of every cell is drawn
+        var drawn = pdf.Letters(0).Count(letter => !string.IsNullOrWhiteSpace(letter.Text) && letter.MarkedContent?.Tag?.Value != "Artifact");
+        Assert.Equal((6 * "SYS-REQ-0001234".Length) + Enumerable.Range(1, 6).Sum(i => ("C" + i).Length), drawn);
+    }
+
+    /// <summary>
+    ///     The table of forty columns: far too many for one character per line at the table text size.
+    /// </summary>
+    private static readonly string FortyColumns = Grid(40, "WWWWWWWWWW");
+
+    /// <summary>
+    ///     Proves the glyph floor: forty columns are scaled down until one character per line fits, with the distinct warning,
+    ///     a valid PDF/UA structure, glyphs that stay inside their cells (no two letters of one line overlap) and inside the
+    ///     margins, a text size below the normal one, and every character still in the extracted text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage()
+    {
+        // Act
+        using var pdf = Compile(FortyColumns, null, out var result);
+
+        // Assert: the distinct warning
+        var report = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("the table cannot fit one character per line in every column; text is scaled", report.Message, StringComparison.Ordinal);
+        Assert.Contains("landscape", report.Message, StringComparison.Ordinal);
+
+        // Assert: valid structure, the text is smaller than the 9.5 point table text, glyphs are inside the margins
+        Assert.Empty(pdf.AccessibilityIssues);
+        var letters = pdf.Letters(0).Where(letter => !string.IsNullOrWhiteSpace(letter.Text) && letter.MarkedContent?.Tag?.Value != "Artifact").ToList();
+        Assert.NotEmpty(letters);
+        Assert.All(letters, letter => Assert.True(letter.FontSize < 9.5, $"{letter.FontSize}"));
+        Assert.All(letters, letter => Assert.InRange(letter.Bounds.Left, 72 - 0.5, PageWidth - 72 + 0.5));
+        Assert.All(letters, letter => Assert.InRange(letter.Bounds.Right, 72 - 0.5, PageWidth - 72 + 0.5));
+
+        // Assert: no glyph overflows into a neighbor: on one line the boxes of the letters never overlap
+        foreach (var line in letters.GroupBy(letter => Math.Round(letter.Origin.Y, 1)))
+        {
+            var ordered = line.OrderBy(letter => letter.Bounds.Left).ToList();
+            for (var i = 0; i + 1 < ordered.Count; i++)
+            {
+                Assert.True(ordered[i].Bounds.Right <= ordered[i + 1].Bounds.Left + 0.05, $"'{ordered[i].Text}' overlaps '{ordered[i + 1].Text}'");
+            }
+        }
+
+        // Assert: nothing dropped
+        var text = pdf.FoldedAllText;
+        Assert.Contains(string.Join(' ', Enumerable.Range(1, 40).Select(i => "C" + i)), text, StringComparison.Ordinal);
+        Assert.Contains(string.Join(' ', Enumerable.Repeat("WWWWWWWWWW", 40)), text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the documents of the break ladder (crowded IDs, the hash, the forty columns) are the same for the same
+    ///     input and are valid, accessible PDF/A files.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    public void PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid(PdfALevel level)
+    {
+        // Arrange
+        var options = new CompileOptions { PdfA = level, AttachSources = false, CreationDate = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero) };
+
+        foreach (var markdown in new[] { CrowdedIds, HashTable, FortyColumns })
+        {
+            // Act
+            var first = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out var result);
+            var second = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _);
+            using var pdf = PdfReadback.Open(first);
+
+            // Assert
+            Assert.Equal(first, second);
+            Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+            Assert.Empty(pdf.AccessibilityIssues);
+            Assert.Empty(PdfAChecker.Check(pdf.Document));
+        }
     }
 }

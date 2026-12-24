@@ -1,0 +1,331 @@
+using DemaConsulting.PrintMark.Layout;
+using static DemaConsulting.PrintMark.Tests.Layout.LayoutTestSupport;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for the break ladder of <see cref="LineBreaker"/>: spaces first, then natural points of long tokens (never
+///     between a hyphen and a digit), then the hyphens of short tokens and before digits, and last characters, with each word
+///     descending only as far as it needs, and the five widths that table layout reads from the same ladder.
+/// </summary>
+public class LineBreakerLadderTests
+{
+    /// <summary>
+    ///     A long token (more than 20 characters) with a hyphen before a digit and no other natural point.
+    /// </summary>
+    private const string LongCode = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-001";
+
+    /// <summary>
+    ///     Gets the style of text that breaks tokens.
+    /// </summary>
+    private static RunStyle Breaking => Style() with { BreakTokens = true };
+
+    /// <summary>
+    ///     Proves that no natural point is between a hyphen and a digit (UAX #14, HY x NU), while a hyphen before a letter, an
+    ///     underscore before a digit, and an en dash before a digit stay natural points.
+    /// </summary>
+    /// <param name="word">The word.</param>
+    /// <param name="expected">The offsets, comma separated; empty for none.</param>
+    [Theory]
+    [InlineData("a-1", "")]
+    [InlineData("-100", "")]
+    [InlineData("x-001", "")]
+    [InlineData("alpha_-1", "")]
+    [InlineData("a_1", "2")]
+    [InlineData("a-b", "2")]
+    [InlineData("a\u20131", "2")]
+    [InlineData("a\u20101", "")]
+    public void LineBreaker_FindSoftBreaks_HyphenBeforeDigit_IsNoNaturalPoint(string word, string expected)
+    {
+        // Act
+        var points = LineBreaker.FindSoftBreaks(word);
+
+        // Assert
+        Assert.Equal(expected, string.Join(',', points ?? []));
+    }
+
+    /// <summary>
+    ///     Proves rung 4: a short ID wider than a line breaks at its hyphen (the pieces fit) before any character break, and
+    ///     keeps the whole ID for the extraction.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortIdWiderThanLine_BreaksAtHyphenBeforeCharacters()
+    {
+        // Arrange: a line that holds "REQ-" and "0123" but not the ID
+        var width = Math.Max(Width("REQ-"), Width("0123")) + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("REQ-0123", Breaking)], width, false);
+
+        // Assert
+        Assert.Equal(["REQ-", "0123"], lines.Select(line => line.Text));
+        Assert.All(lines.SelectMany(line => line.Segments), segment => Assert.Equal("REQ-0123", segment.Fragment!.Whole));
+    }
+
+    /// <summary>
+    ///     Proves that the hyphen of a short token is a preference that yields before rung 5: when even the pieces at the
+    ///     hyphen are too wide, the pieces break between characters, nothing is dropped, and no line is too wide.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortIdPiecesStillTooWide_FallBetweenCharacters()
+    {
+        // Arrange: narrower than "REQ-" and "0123"
+        var width = Width("REQ") + 0.5;
+
+        // Act
+        var lines = LineBreaker.Break([Run("REQ-0123", Breaking)], width, false);
+
+        // Assert
+        Assert.True(lines.Count >= 3);
+        Assert.Equal("REQ-0123", string.Concat(lines.Select(line => line.Text)));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that the hyphen before a digit in a long token is not a point of rung 3: a natural point further on is used
+    ///     first and a stretch that fits keeps its hyphen-and-digit whole.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongTokenHyphenBeforeDigit_NotARungThreePoint()
+    {
+        // Arrange: a line that holds "Manager-001_" but not the token; the hyphen before 001 must not be used
+        const string Token = "ConfigurationManagerOne_Manager-001_Settings";
+        var width = Width("Manager-001_") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run(Token, Breaking)], width, false);
+
+        // Assert
+        Assert.Equal(Token, string.Concat(lines.Select(line => line.Text)));
+        Assert.DoesNotContain(lines, line => line.Text.EndsWith("Manager-", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.StartsWith("Manager-001_", StringComparison.Ordinal));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves decision D2: the hyphen before a digit in a long token is a point of rung 4, so a stretch that is still
+    ///     wider than a line breaks there before any character break.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongTokenHyphenBeforeDigit_BreaksAtRungFourBeforeCharacters()
+    {
+        // Arrange: holds the capitals and their hyphen but not the whole token
+        var width = Width("ABCDEFGHIJKLMNOPQRSTUVWXYZ-") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run(LongCode, Breaking)], width, false);
+
+        // Assert
+        Assert.Equal(["ABCDEFGHIJKLMNOPQRSTUVWXYZ-", "001"], lines.Select(line => line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that a word descends the ladder alone: a short ID that fits stays whole, without fragments, in the same cell
+    ///     as a long name that breaks at its natural points and as a hash that breaks between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_WordDescendsAlone_NeighborsStayWhole()
+    {
+        // Arrange
+        const string Name = "Configuration_Manager_LoadSettings_FromFile";
+        var hash = new string('W', 30);
+        var width = Width("Configuration_Manager_") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("REQ-001 " + Name + " REQ-002 " + hash, Breaking)], width, false);
+
+        // Assert: the IDs are whole lines without fragments; the name and the hash carry fragments
+        Assert.Contains(lines, line => line.Text == "REQ-001" && line.Segments.All(segment => segment.Fragment is null));
+        Assert.Contains(lines, line => line.Text == "REQ-002" && line.Segments.All(segment => segment.Fragment is null));
+        Assert.Contains("Configuration_Manager_", lines.Select(line => line.Text));
+        Assert.True(lines.Where(line => line.Text.Contains('W', StringComparison.Ordinal)).All(line => line.Segments.All(segment => segment.Fragment is not null)));
+        Assert.Equal(hash, string.Concat(lines.Where(line => line.Text.Contains('W', StringComparison.Ordinal)).Select(line => line.Text)));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves decision D3: without the flag the old break after a hyphen of a token longer than 20 characters stays (not
+    ///     before a digit), a short hyphenated word stays whole, and a word that is still too wide breaks between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_BreakTokensFalse_LegacyLongHyphenWrapKept()
+    {
+        // Arrange
+        const string Long = "alpha-bravo-charlie-delta-echo";
+        const string BeforeDigit = "alpha-bravo-charlie-delta-2024";
+        var width = Width("alpha-bravo-") + 1;
+
+        // Act
+        var wrapped = LineBreaker.Break([Run(Long)], width, false);
+        var digit = LineBreaker.Break([Run(BeforeDigit)], width, false);
+        var shortWhole = LineBreaker.Break([Run("well-known")], Width("well-known") + 1, false);
+        var shortNarrow = LineBreaker.Break([Run("REQ-001")], Width("REQ-0"), false);
+
+        // Assert
+        Assert.Equal("alpha-bravo-", wrapped[0].Text);
+        Assert.Equal(Long, string.Concat(wrapped.Select(line => line.Text)));
+        Assert.DoesNotContain(digit, line => line.Text.EndsWith("delta-", StringComparison.Ordinal));
+        Assert.Equal(BeforeDigit, string.Concat(digit.Select(line => line.Text)));
+        Assert.Equal(["well-known"], shortWhole.Select(line => line.Text));
+        Assert.Equal("REQ-001", string.Concat(shortNarrow.Select(line => line.Text)));
+        Assert.All(shortNarrow, line => Assert.True(line.Width <= Width("REQ-0") + 0.001, line.Text));
+        Assert.All(wrapped.Concat(digit).Concat(shortNarrow).SelectMany(line => line.Segments), segment => Assert.Null(segment.Fragment));
+    }
+
+    /// <summary>
+    ///     Proves the five widths of a column of IDs, of long names, and of a mix: the minimums follow the lowest rung that the
+    ///     words need, and each minimum is never above the one before it.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_IdColumnAndLongNameColumn_FollowTheirOwnRung()
+    {
+        // Act
+        var ids = LineBreaker.NaturalWidthsLadder([Run("REQ-001 SYS-1042", Breaking)]);
+        var names = LineBreaker.NaturalWidthsLadder([Run("PrintMarkLibrary_UnsupportedConstructs_StaysVisible", Breaking)]);
+        var code = LineBreaker.NaturalWidthsLadder([Run(LongCode, Breaking)]);
+
+        // Assert: IDs have no natural point, their hyphen rung is lower
+        Assert.Equal(ids.Whole, ids.Natural, 6);
+        Assert.True(ids.Hyphen < ids.Natural);
+        Assert.True(ids.Glyph < ids.Hyphen);
+
+        // Assert: names have natural points and no hyphen rung of their own
+        Assert.True(names.Natural < names.Whole);
+        Assert.Equal(names.Natural, names.Hyphen, 6);
+
+        // Assert: a hyphen before a digit is rung 4 even in a long token
+        Assert.Equal(code.Whole, code.Natural, 6);
+        Assert.Equal(Math.Max(Width("ABCDEFGHIJKLMNOPQRSTUVWXYZ-"), Width("001")), code.Hyphen, 6);
+    }
+
+    /// <summary>
+    ///     Proves that every width of the ladder is never above the one before it, for many kinds of text and for styles with
+    ///     letter spacing and small capitals, and that the floor is the widest single element.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    [Theory]
+    [InlineData("REQ-001")]
+    [InlineData("alpha beta gamma")]
+    [InlineData("PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag")]
+    [InlineData("https://example.com/a/b/c/d-e-f/g_h_i")]
+    [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZ-001-ABC")]
+    [InlineData("x")]
+    [InlineData("")]
+    public void LineBreaker_NaturalWidthsLadder_AnyText_IsMonotoneAndTheFloorIsTheWidestElement(string text)
+    {
+        // Arrange
+        var spaced = Breaking with { LetterSpacing = 0.5 };
+        var caps = Breaking with { SmallCaps = true };
+
+        foreach (var style in new[] { Breaking, spaced, caps, Style() })
+        {
+            // Act
+            var ladder = LineBreaker.NaturalWidthsLadder([Run(text, style)]);
+
+            // Assert
+            Assert.True(ladder.Glyph <= ladder.Hyphen + 1e-9 && ladder.Hyphen <= ladder.Natural + 1e-9 && ladder.Natural <= ladder.Hint + 1e-9);
+            Assert.True(ladder.Hint <= ladder.Whole + 1e-9 && ladder.Whole <= ladder.Max + 1e-9);
+            Assert.True(text.Length == 0 ? ladder.Glyph == 0 : ladder.Glyph > 0);
+        }
+
+        // Assert: the floor is the widest single element (here of the plain style)
+        var plain = LineBreaker.NaturalWidthsLadder([Run(text, Breaking)]);
+        var widest = text.Where(c => c != ' ').Select(c => Breaking.Measure(c.ToString())).DefaultIfEmpty(0).Max();
+        Assert.Equal(widest, plain.Glyph, 6);
+
+        // Assert: letter spacing counts in the floor
+        var spacedLadder = LineBreaker.NaturalWidthsLadder([Run(text, spaced)]);
+        Assert.Equal(text.Where(c => c != ' ').Select(c => spaced.Measure(c.ToString())).DefaultIfEmpty(0).Max(), spacedLadder.Glyph, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the glyph floor is exactly what the breaker needs: a line of that width holds one character per line,
+    ///     nothing is dropped, and no line is wider than the floor.
+    /// </summary>
+    [Theory]
+    [InlineData("REQ-001")]
+    [InlineData("PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    public void LineBreaker_Break_AtTheGlyphFloor_OneCharacterPerLineAndNothingDropped(string token)
+    {
+        // Arrange
+        var floor = LineBreaker.NaturalWidthsLadder([Run(token, Breaking)]).Glyph;
+
+        // Act
+        var lines = LineBreaker.Break([Run(token, Breaking)], floor, false);
+
+        // Assert
+        Assert.Equal(token, string.Concat(lines.Select(line => line.Text)));
+        Assert.All(lines, line => Assert.True(line.Width <= floor + 0.001, line.Text));
+        Assert.All(lines, line => Assert.True(line.Text.Length >= 1));
+    }
+
+    /// <summary>
+    ///     Proves for every rung boundary that nothing is clipped or dropped and nothing is too wide: tokens of every kind at
+    ///     many widths join back to the token, and a line is never wider than the width unless a single glyph is.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_EveryWidth_KeepsEveryCharacterInsideTheWidth()
+    {
+        // Arrange
+        string[] tokens = ["REQ-001", LongCode, "PrintMarkLibrary_Unsupported-Constructs_StaysVisible-001", new string('a', 90) + "-" + new string('b', 40)];
+        var widestGlyph = Width("W");
+
+        foreach (var token in tokens)
+        {
+            for (var width = 6.0; width <= 480; width += 7.3)
+            {
+                // Act
+                var on = LineBreaker.Break([Run(token, Breaking)], width, false);
+                var off = LineBreaker.Break([Run(token)], width, false);
+
+                // Assert
+                Assert.Equal(token, string.Concat(on.Select(line => line.Text)));
+                Assert.Equal(token, string.Concat(off.Select(line => line.Text)));
+                Assert.All(on.Concat(off), line => Assert.True(line.Width <= Math.Max(width, widestGlyph) + 0.001, $"{token} at {width}: {line.Text}"));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the break hints of the author (the zero-width space) are honored without the flag, that the ladder's
+    ///     rung 5 still applies so text never overflows, and that a word that is wider than a line breaks between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_BreakTokensFalse_HonorsHintsAndStillBreaksBetweenCharacters()
+    {
+        // Arrange
+        var width = Width("alpha") + 0.5;
+        var wideWord = new string('W', 14);
+
+        // Act
+        var hinted = LineBreaker.Break([Run("alpha" + "\u200B" + "beta")], width, false);
+        var wide = LineBreaker.Break([Run(wideWord)], width, false);
+
+        // Assert
+        Assert.Equal(["alpha", "beta"], hinted.Select(line => line.Text));
+        Assert.Equal(wideWord, string.Concat(wide.Select(line => line.Text)));
+        Assert.All(wide, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that the breaker is deterministic: the same input at the same width gives the same lines and fragments.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_SameInput_GivesTheSameLines()
+    {
+        // Arrange
+        IInlineItem[] items = [Run("REQ-001 " + LongCode + " PrintMark_Lib-Tagged_Pdf " + new string('Q', 50), Breaking)];
+
+        // Act
+        var first = LineBreaker.Break(items, 60, false);
+        var second = LineBreaker.Break(items, 60, false);
+
+        // Assert
+        Assert.Equal(first.Select(line => line.Text), second.Select(line => line.Text));
+        Assert.Equal(first.Select(line => line.Width), second.Select(line => line.Width));
+        Assert.Equal(
+            first.SelectMany(line => line.Segments).Select(segment => segment.Fragment),
+            second.SelectMany(line => line.Segments).Select(segment => segment.Fragment));
+    }
+}

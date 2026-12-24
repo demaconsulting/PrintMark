@@ -592,7 +592,31 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
 - `BlockLayouter_Layout_TableWhereAllMinimumsExceedTheWidth_BreaksTheIdsLastAndReportsOnlyWhenNothingFits`
   (`PrintMark-BlockLayouter-BreakTokens`): eight columns of an ID of 17 characters, whose whole widths do not fit the
   text area, are laid out with the IDs broken at their hyphens (fragments) and no `PM0027`; sixty such columns do not
-  fit even broken and are reported.
+  fit even one character per line and are reported (the scaled text, see below).
+- `BlockLayouter_Layout_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak`
+  (`PrintMark-BlockLayouter-BreakTokens`, in `Layout/TableLayouterLadderTests.cs`): six columns of the ID
+  `SYS-REQ-0001234` are laid out with every piece one of `SYS-`, `REQ-`, `SYS-REQ-`, and `0001234`, each a fragment of
+  the whole ID, and no `PM0027`; three such columns keep the whole ID and have no fragment.
+- `BlockLayouter_Layout_LongTestNames_BreakAtNaturalPointsNeverBeforeADigit` (`PrintMark-BlockLayouter-BreakTokens`):
+  four columns of a 63-character test name with `-001` in it are laid out with no report, no piece that ends at a
+  hyphen, and `Ladder-001` in one piece.
+- `BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole`
+  (`PrintMark-BlockLayouter-BreakTokens`): a table with `REQ-001`, a hash of 200 characters, and a sentence has exactly
+  one `PM0027` warning (the message names breaking between characters, not one character per line), the hash in pieces
+  that join to it, the ID whole without a fragment, and the words of the sentence whole.
+- `BlockLayouter_Layout_BreakTokensFalse_SkipsNaturalAndHyphenRungsButNeverOverflows`
+  (`PrintMark-BlockLayouter-BreakTokens`): the crowded table of IDs breaks at the hyphens without a report by default,
+  and with `break-tokens: false` it has no fragment, is reported once, and every character of every cell is still there.
+- `BlockLayouter_Layout_FortyColumns_ScalesTheTextAndReportsTheFloorMessage` (`PrintMark-BlockLayouter-TextScaleFloor`):
+  forty columns of ten capitals have exactly one `PM0027` warning whose message holds "the table cannot fit one
+  character per line in every column; text is scaled", "landscape", and "fewer columns"; every run is smaller than the
+  table text of the theme; every character is still there; and in every line of cells a run ends before the run of the
+  next cell starts and the last run before the right edge of the frame.
+- `BlockLayouter_Layout_TableWhoseFloorsFit_KeepsTheThemeTextSize` (`PrintMark-BlockLayouter-TextScaleFloor`): a table
+  with a hash that is reported for breaking characters has the text size of the theme (nothing is scaled when the floors
+  fit).
+- `BlockLayouter_Layout_FortyColumns_IsDeterministic` (`PrintMark-BlockLayouter-TextScaleFloor`): the same table twice
+  gives the same positions, texts, and widths.
 - `BlockLayouter_Layout_TypographyBreakTokens_DecidesTheHyphensOfLongTokensInProse`
   (`PrintMark-BlockLayouter-BreakTokens`): 30 variants of a paragraph with an ID and a 38-character hyphenated token at
   different places of the lines: the ID is whole in every variant under both values; with

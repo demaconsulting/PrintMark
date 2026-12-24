@@ -431,40 +431,47 @@ or figure or splits the caption.
 `LayoutTable` lays out a table in these steps. First it plans every row: a structure element for the row and for each
 cell (Table, THead, TBody, TR, TH, TD), the flat inline content of the cells, and empty cells for the columns that a
 short row does not reach, so that the structure is regular. Second it measures every cell with
-`LineBreaker.NaturalWidthsWithBreaks` (plus the padding) and asks `TableLayouter` for the narrowest, widest, and hard
-minimum width of every column and for the widths that fit the frame (the relative widths of the source when they cover
-every column; a full-width style fills the frame); when the columns are squeezed below their hard minimum (the narrowest
-width when long tokens break at their natural points; the cell text has the `table.break-tokens` flag) a warning
-(`PM0027`) is reported. The code spans of a cell take the `inline-code.break-tokens` flag, other text of a paragraph,
-heading, or caption the `typography.break-tokens` flag (`CreateRunStyle`). Third it places the caption above or below as
-the style says. A style that gives a percentage width makes the frame passed to the column allocation that share of the
-frame width (the table stays at the left edge and its columns fill that width); every other style passes the whole
-frame. Then it builds the rows of every table row: each cell is wrapped to its width less the padding on its left and
-right, the table row gets one row per line of its tallest cell, and every line carries the fills (header fill, stripe on
-every second body row, starting with the second row or, for `stripe-start: odd`, with the first), the lines of the
-border mode (along the rows, frame, grid, or vertical; no vertical line across a spanning cell; header rule and outer
-border of their own widths; the top, bottom, and side lines of the frame in the frame color of the style, which is the
-color of the lines unless the style gives one), and the text of every cell on that line aligned in its column inside the
-padding. The vertical mode draws the lines of the frame and a line between every two columns on every row and the lines
-along the top, under the header, and along the bottom, but none between body rows. The padding of a cell is read by side
-(`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the
-style has four sides of its own): the first line of a row adds the top padding and the last line the bottom padding to
-its height. A line that holds an equation is as high as the equation needs (see *TeX math*), so the height of a line of
-a table row is the line height plus the largest growth of the equations of the cells in it, and the text of the cells of
-that line shares one baseline. A cell with fewer lines than its row is moved down for the middle and bottom alignment by
-half or all of the missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that
-starts in a line of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`),
-because nothing clips the text of a row; a row that holds equations is shifted by whole lines (the shift is rounded down
-to a whole line), so that every line of a cell stays in its own line of the row. The alignment is the same for header
-and body cells, and the text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on
-the first line so that it exists in the structure. A table row is kept whole (all lines but the last keep with the next,
-so a page break falls between table rows), the header stays with the first body row, a last row stays with a caption
-below, and the last line of a body row carries the body index and the body row count as its group position. When the
-style repeats the header, an artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that
-all rows of the table share, for the paginator to draw at the top of a page that continues the table. Every option of
-the table style that is not written has the value of the old behavior (the same arithmetic, so that the output of an
-unchanged theme is byte for byte the same), which the tests state by comparing the rows of a style that states every
-default with those of a style that states none.
+`LineBreaker.NaturalWidthsLadder` (plus the padding) and asks `TableLayouter` for the widths of every column at the five
+rungs of the break ladder (`MeasureColumnTiers`) and for the widths that fit the frame (`Fit`: the relative widths of
+the source when they cover every column; a full-width style fills the frame). The cell text has the `table.break-tokens`
+flag. When the fit is at the character rung (some word has to be broken between characters) a warning (`PM0027`) is
+reported with the message that words are broken between characters. When even one character per line does not fit in
+every column (rung 6) the layout scales the text of the table by the scale of the fit (the size of the text and of the
+header text, letter spacing, rise, inline pictures, and the cell padding: `ScaleTableStyle` and `ScaleItems` on the
+already flattened items, so the structure is not planned twice), measures and fits again, at most four passes (the scale
+is applied with a margin of 0.1 percent so that rounding never leaves the floors wider than the table), and reports
+`PM0027` once with the distinct message that the table cannot fit one character per line in every column, that text is
+scaled, and that a landscape part or fewer columns help. A table whose floors fit is never scaled. The code spans of a
+cell take the `inline-code.break-tokens` flag, other text of a paragraph, heading, or caption the
+`typography.break-tokens` flag (`CreateRunStyle`). Third it places the caption above or below as the style says. A style
+that gives a percentage width makes the frame passed to the column allocation that share of the frame width (the table
+stays at the left edge and its columns fill that width); every other style passes the whole frame. Then it builds the
+rows of every table row: each cell is wrapped to its width less the padding on its left and right, the table row gets
+one row per line of its tallest cell, and every line carries the fills (header fill, stripe on every second body row,
+starting with the second row or, for `stripe-start: odd`, with the first), the lines of the border mode (along the rows,
+frame, grid, or vertical; no vertical line across a spanning cell; header rule and outer border of their own widths; the
+top, bottom, and side lines of the frame in the frame color of the style, which is the color of the lines unless the
+style gives one), and the text of every cell on that line aligned in its column inside the padding. The vertical mode
+draws the lines of the frame and a line between every two columns on every row and the lines along the top, under the
+header, and along the bottom, but none between body rows. The padding of a cell is read by side (`PadTop`, `PadRight`,
+`PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the style has four sides of
+its own): the first line of a row adds the top padding and the last line the bottom padding to its height. A line that
+holds an equation is as high as the equation needs (see *TeX math*), so the height of a line of a table row is the line
+height plus the largest growth of the equations of the cells in it, and the text of the cells of that line shares one
+baseline. A cell with fewer lines than its row is moved down for the middle and bottom alignment by half or all of the
+missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that starts in a line
+of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`), because nothing
+clips the text of a row; a row that holds equations is shifted by whole lines (the shift is rounded down to a whole
+line), so that every line of a cell stays in its own line of the row. The alignment is the same for header and body
+cells, and the text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on the first
+line so that it exists in the structure. A table row is kept whole (all lines but the last keep with the next, so a page
+break falls between table rows), the header stays with the first body row, a last row stays with a caption below, and
+the last line of a body row carries the body index and the body row count as its group position. When the style repeats
+the header, an artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that all rows of the
+table share, for the paginator to draw at the top of a page that continues the table. Every option of the table style
+that is not written has the value of the old behavior (the same arithmetic, so that the output of an unchanged theme is
+byte for byte the same), which the tests state by comparing the rows of a style that states every default with those of
+a style that states none.
 
 ##### Figures
 
@@ -560,7 +567,7 @@ and below the text (`PictureGrowth`); the text of every cell in the slice stands
 `ImageLineItems`, the plain `RowText` of a cell without equations is moved down by the same amount), a cell that is
 aligned to the middle or the bottom is shifted by whole lines in a row that holds equations (it is shifted by half lines
 in every other row, as before), and a row without equations is built exactly as before. The column widths count the
-width of an equation as the width of a word (`LineBreaker.NaturalWidthsWithBreaks`, whose hard minimum counts half of
+width of an equation as the width of a word (`LineBreaker.NaturalWidthsLadder`, whose natural width counts half of
 it), and a picture that is wider than its cell is scaled to the cell, so a cell with math is not squeezed to nothing and
 `PM0027` is not reported for an equation that fits at half its size. The entries of the table of contents and the lists
 lay their titles out as text (see *Table of contents*), so the title of a heading or a caption that holds math is drawn

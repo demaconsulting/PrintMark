@@ -649,6 +649,14 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   name in one row and a paragraph with two IDs is laid out with no diagnostic, no run past the right margin, each ID as
   one run (`REQ-001` in the table and in the paragraph, `REQ-002`) and none as `REQ-`, its digits, or a piece of
   `SYS-1042`, the long name as fragments of the whole name, and the same runs and bounds when paginated twice.
+- `LayoutSubsystem_BreakLadder_WordDescendsAloneAndOtherColumnsStayWhole` (`PrintMark-Layout-BreakTokens`, in the same
+  file): a table with `REQ-001`, `REQ-002`, a hash of 200 characters, and short text is laid out with one `PM0027`, no
+  run past the right margin, both IDs whole without a fragment, the hash in fragments that join to it, and the same text
+  and bounds when paginated twice.
+- `LayoutSubsystem_BreakLadder_FloorScalesTheTableTextAndRoomyTablesKeepTheirSize` (`PrintMark-Layout-BreakTokens`, in
+  the same file): forty columns of ten capitals are laid out through the paginator with one `PM0027` whose message holds
+  "one character per line in every column; text is scaled", no run past the right margin, runs smaller than those of a
+  table that has room, all 400 capitals present, and no report for the table that has room.
 
 #### Appendices
 

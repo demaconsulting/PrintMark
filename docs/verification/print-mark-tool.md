@@ -520,6 +520,14 @@ baselines, which is what the tool did before the fix), and both rows are complet
 writes the same bytes. This scenario is tested by
 `PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly`.
 
+**PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly**: A project of three
+parts (a table of six columns of the ID `SYS-REQ-0001234`, a table with `REQ-001` and a hash of 200 characters, and a
+table of forty columns) built with `--strict` gives exit code 0; the standard error has `PM0027` exactly twice (the hash
+and the forty columns, so the crowded IDs, which break at their hyphens, are not reported), with the words "between
+characters" and "text is scaled"; a second build writes the same bytes; and the extracted text has the six IDs whole and
+the row of the hash table. This scenario is tested by
+`PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly`.
+
 **PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
 `--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
 prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document

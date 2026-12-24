@@ -300,15 +300,20 @@ table style. When the longest source line of a pipe table is more than 72 charac
 dashes in the separator row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row
 repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans
 columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written as plain
-text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path) breaks after
-`_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary; a piece that is still too wide breaks anywhere. No hyphen
-is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as
-the requirement id `REQ-001`, is never broken at its hyphen: the column is at least as wide as the whole id wherever the
-table allows it, even when the dashes of the separator row give the column less, and the columns of long words give up
-their width first. The column widths take the breaks of long words into account. When the columns cannot all be given
-even the width that the pieces of the longest words need, the columns are squeezed and the words that do not fit are
-broken between characters (`PM0027`). The `break-tokens` key of the table style decides what a long word does: `true`
-(the default) keeps a word whole while it fits a line, and breaks it at its natural points when it does not; `false`
+text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path, an id) goes
+down a fixed ladder, each word only as far as it needs: it keeps its spaces, then breaks after `_`, `.`, `/`, `\`, `-`,
+or `:` and at a camelCase boundary (never between a hyphen and the digit after it), then, only when the table is still
+too narrow, a short id such as `REQ-001` breaks at its hyphen, and last a piece that is still too wide breaks anywhere.
+No hyphen is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or
+fewer, such as the requirement id `REQ-001`, is not broken at its hyphen while the table allows it: the column is at
+least as wide as the whole id wherever the table has room, even when the dashes of the separator row give the column
+less, and the columns of long words give up their width first. The column widths take the breaks of long words into
+account, so one column that holds a very long word (a hash) does not break the ids in the other columns. When words must
+be broken between characters the table is reported (`PM0027`, a warning); when the table has so many columns that not
+even one character per line fits in each, the text of the table is made smaller until it fits and `PM0027` says so (use
+a landscape part or fewer columns). The `break-tokens` key of the table style decides what a long word does: `true` (the
+default) keeps a word whole while it fits a line and uses the ladder when it does not; `false` skips the natural points
+and the ids' hyphens (a word that is too wide for its column breaks between characters, so text never overflows) and
 lets a hyphenated word of more than 20 characters wrap after each of its hyphens, as ordinary text does.
 
 ## Figures

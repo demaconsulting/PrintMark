@@ -1755,21 +1755,29 @@ sections:
           - id: PrintMark-Layout-BreakTokens
             title: >-
               The Layout subsystem shall let a long unbroken token (an identifier, test name, path, or id) in a table
-              cell or in inline code break at its natural points, after an underscore, dot, slash, backslash, hyphen, or
-              colon and at camelCase boundaries, and anywhere when a piece is still wider than a line, without a hyphen
-              and keeping the whole token for extraction; never break a token of 20 characters or fewer, such as
-              REQ-001, at a hyphen, and size the columns of a table so that such a token is whole wherever the width
-              allows, long tokens give up width first, and a table is reported as too narrow only when the pieces of its
-              tokens cannot fit; make the break-tokens switches of the typography and of the table style decide the
-              hyphens of tokens longer than 20 characters; leave the layout of text that does not overflow as it was;
-              and give the same layout for the same input.
+              cell or in inline code break down a strict ladder, each word only as far as it needs: spaces first, then
+              the break hints of the author, then its natural points (after an underscore, dot, slash, backslash,
+              hyphen, or colon and at camelCase boundaries, never between a hyphen and a digit), then, only when the
+              table still does not fit, the hyphens of short tokens (20 characters or fewer, such as REQ-001), and last
+              between characters, without a hyphen and keeping the whole token for extraction; never break a short
+              token at its hyphen while the table fits, and size the columns of a table so that such a token is whole
+              wherever the width allows, each column follows the lowest rung that its words need, and long tokens give
+              up width first; report a table (PM0027) only when words had to be broken between characters, and when
+              even one character per line does not fit in every column, scale the text of the table down until it does
+              (never letting glyphs overflow into the next cell) and report that with a distinct message; make the
+              break-tokens switches of the typography and of the table style decide the hyphens of tokens longer than
+              20 characters and skip the natural and hyphen rungs; leave the layout of text that does not overflow as it
+              was; and give the same layout for the same input.
             justification: |
               Generated reports and trace matrices print long names without spaces. A layout that runs them past the
               margin, or squeezes a table that would fit with broken names, cannot replace the pipeline that wrapped
-              them.
+              them; a requirement ID that is split at its hyphen is hard to read, but nothing may be clipped or dropped,
+              so the protection is a preference that gives way before a character break.
             tests:
               - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
               - LayoutSubsystem_ShortIds_StayWholeInATableWithANarrowIdColumn
+              - LayoutSubsystem_BreakLadder_WordDescendsAloneAndOtherColumnsStayWhole
+              - LayoutSubsystem_BreakLadder_FloorScalesTheTableTextAndRoomyTablesKeepTheirSize
             children:
               - PrintMark-LineBreaker-BreakTokens
               - PrintMark-LineBreaker-BreakTokensWhole
@@ -1779,11 +1787,17 @@ sections:
               - PrintMark-LineBreaker-ShortTokensWhole
               - PrintMark-LineBreaker-BreakTokensOffHyphen
               - PrintMark-LineBreaker-TokenTiers
+              - PrintMark-LineBreaker-BreakLadder
+              - PrintMark-LineBreaker-HyphenBeforeDigit
+              - PrintMark-LineBreaker-GlyphFloor
               - PrintMark-TableLayouter-WholeTokenMinimum
               - PrintMark-TableLayouter-BreakTokens
               - PrintMark-TableLayouter-BreakTokensSqueezed
               - PrintMark-TableLayouter-BreakTokensUnchanged
+              - PrintMark-TableLayouter-Ladder
+              - PrintMark-TableLayouter-GlyphFloorScale
               - PrintMark-BlockLayouter-BreakTokens
+              - PrintMark-BlockLayouter-TextScaleFloor
 
           - id: PrintMark-Layout-Appendices
             title: >-

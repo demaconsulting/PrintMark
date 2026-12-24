@@ -4,12 +4,13 @@ This document describes the unit-level verification strategy for the `TableLayou
 
 #### Verification Approach
 
-The unit is pure arithmetic and is verified by unit tests in `Layout/TableLayouterTests.cs` that call `MeasureColumns`
-and `AllocateWidths` directly with numbers (`CellMeasure` values and arrays of widths) and assert on the numbers that
-come back: no fonts, cells, or pages are involved, and nothing is mocked. The tests cover the cases of the allocation
-separately (content fits, redistribution, narrowest widths that do not fit, relative widths) and add one generated set
-of many table shapes that checks the sum of the widths. The use of the unit by the block layouter is verified by the
-table tests of `BlockLayouter`.
+The unit is pure arithmetic and is verified by unit tests in `Layout/TableLayouterTests.cs` (the narrowest and widest
+widths) and `Layout/TableLayouterTokenTests.cs` and `Layout/TableLayouterLadderTests.cs` (the break ladder) that call
+`MeasureColumns`, `MeasureColumnTiers`, `Fit`, and `AllocateWidths` directly with numbers (`CellMeasure` values and
+`ColumnTiers`) and assert on the numbers that come back: no fonts, cells, or pages are involved, and nothing is mocked.
+The tests cover the cases of the allocation separately (content fits, redistribution, narrowest widths that do not fit,
+relative widths, every rung of the ladder and its boundaries) and add one generated set of many table shapes that checks
+the sum of the widths. The use of the unit by the block layouter is verified by the table tests of `BlockLayouter`.
 
 #### Test Environment
 
@@ -19,7 +20,10 @@ No setup beyond the standard test runner.
 
 All scenarios below pass on every target framework. A column narrower than its measured cells allow without being
 reported as squeezed, widths that do not add up to the width of the table where they must, a spanning cell that distorts
-columns that already have room, or an exception for any of the inputs listed is a failure.
+columns that already have room, a column below its floor (one glyph per line) at any rung but the last, a rung that is
+wider than the one before it, a column of short tokens that loses width before the columns of long tokens do, a column
+that fits at the hyphen rung and is cut because another column is far wider than the page, a scale that does not make
+the floors fit, or an exception for any of the inputs listed is a failure.
 
 #### Test Scenarios
 
@@ -42,44 +46,48 @@ columns that already have room, or an exception for any of the inputs listed is 
 - `TableLayouter_AllocateWidths_RelativeWidths_HonoredRenormalizedAndLifted`: relative widths are followed, scaled to
   the width, and a column below its narrowest width is lifted at the cost of the others.
 - `TableLayouter_AllocateWidths_NarrowestDoNotFit_ScaledAndSqueezed`: narrowest widths that do not fit are scaled down
-  and the squeeze is signaled.
-- `TableLayouter_MeasureColumnsWithBreaks_HardMinimum_FollowsTheCellsAndNeverExceedsTheNarrowest`
-  (`PrintMark-TableLayouter-BreakTokens`): the hard minimum of a
-  column is its widest cell's (a cell without one counts with its narrowest width), a spanning cell widens it by the
-  missing width shared evenly, a value above the narrowest width is cut to it, and the other two arrays are those of
-  `MeasureColumns`.
-- `TableLayouter_AllocateWidths_HardMinimumFits_SharesTheWidthAndIsNotSqueezed`,
-  `TableLayouter_AllocateWidths_WholeWordsFit_AreUnchangedByTheHardMinimum`,
-  `TableLayouter_AllocateWidths_HardMinimumDoesNotFit_IsSqueezed`, and
-  `TableLayouter_AllocateWidths_RelativeWidths_LiftToTheHardMinimumBeforeSqueezing`
-  (`PrintMark-TableLayouter-BreakTokens`): columns of 300 and 100
-  points with hard minimums of 100 in a width of 300 get 200 and 100 and are not squeezed (without the hard minimum they
-  are scaled to 225 and 75 and squeezed); tables that fit with whole words, or at their widest widths, are the same with
-  and without the hard minimum; hard minimums that do not fit are scaled down and squeezed; relative widths of 0.5 and
-  0.5 in 400 points are lifted to hard minimums of 100 without a squeeze and squeezed when the hard minimums are 250
-  each.
-- `TableLayouter_MeasureColumnTiers_SoftAndHardMinimum_FollowTheCellsAndAreOrdered`
-  (`PrintMark-TableLayouter-WholeTokenMinimum`): the soft and the hard minimum of a column are decided by its cells (a
-  cell without them counts with its narrowest width), a spanning cell widens each by the missing width shared evenly
-  (150, 120, and 70 points for the narrowest, soft, and hard minimum of the example), the hard is never above the soft
-  and the soft never above the narrowest, a cell that gives no soft minimum leaves the result of
-  `MeasureColumnsWithBreaks` unchanged, and a cell whose hard minimum is above its own narrowest width counts with that.
-- `TableLayouter_AllocateWidths_Tiers_ShortTokenColumnsAreShrunkLast` (`PrintMark-TableLayouter-WholeTokenMinimum`): an
-  ID column of 60 points with nothing to give and a column of long names (300 points, soft minimum 100) in 300 points
-  get 60 and 240: only the long-name column shrinks, and the widths add up to the table.
-- `TableLayouter_AllocateWidths_TierBoundaries_FillTheTableExactly` (`PrintMark-TableLayouter-WholeTokenMinimum`): the
-  same columns in a table exactly as wide as the narrowest widths (360) get 60 and 300, as wide as the soft
-  minimums (160) get 60 and 100, between the soft and the hard minimums (120) get 45 and 75, as wide as the hard
-  minimums (80) get 30 and 50, and none is reported as squeezed.
-- `TableLayouter_AllocateWidths_Tiers_OverflowSqueezesAndReports` (`PrintMark-TableLayouter-WholeTokenMinimum`): a table
-  of 60 points, narrower than the hard minimums (80), gets the narrowest widths scaled down (10 and 50) and is reported
-  as squeezed; one column that fits at the soft minimum gets the width between its narrowest width and its soft minimum;
-  no column gives no widths.
-- `TableLayouter_AllocateWidths_Tiers_WholeTokensFitOrNothingToGive_AreUnchanged`
-  (`PrintMark-TableLayouter-WholeTokenMinimum`): a table that fits with whole tokens is the same with and without the
-  soft minimum, and a table of short tokens only (soft minimum equal to the narrowest width) that does not fit gets the
-  same widths as the table without a soft minimum, 75 and 75.
-- `TableLayouter_AllocateWidths_Tiers_RelativeWidthsLiftThroughTheCascade`
-  (`PrintMark-TableLayouter-WholeTokenMinimum`): an ID column given 10 % of the table is lifted to its whole ID where
-  the width allows (60 and 340 in 400 points), then to the soft minimums (60 and 240 in 300 points), then to the hard
-  minimums (100 points), and is reported as squeezed only in 60 points.
+  and the squeeze is signaled (the legacy allocation, which the signer tables use, is `Fit` with the narrowest width as
+  every rung).
+- `TableLayouter_MeasureColumnTiers_Rungs_FollowTheCellsAndNeverExceedTheOneBefore`
+  (`PrintMark-TableLayouter-BreakTokens`, `PrintMark-TableLayouter-Ladder`): the five widths of a column are its widest
+  cell's at each rung (a cell without one counts with the rung before), a spanning cell widens each rung by the missing
+  width shared evenly (75, 70, 45, and 30 points each for the whole, hint, natural, and hyphen rung of the example,
+  nothing for the floor), each rung is never above the one before, a rung of a cell above the rung before it counts as
+  that, and `MeasureColumns` returns the whole and widest widths.
+- `TableLayouter_Fit_NaturalPointsFit_SharesTheWidthAtRungThreeAndNoCharacterBreaks`
+  (`PrintMark-TableLayouter-BreakTokens`): columns of 300 and 100 points whose natural widths are 100 in a width of 300
+  get 200 and 100 at rung 3 and break no character; the same columns without natural points go to rung 5, add up to
+  300, and are not below their floors.
+- `TableLayouter_Fit_WholeWordsFit_AreUnchangedByTheLowerRungs` (`PrintMark-TableLayouter-BreakTokensUnchanged`): a
+  table that fits with whole words, or at its widest widths, gets the widths of the legacy allocation at rung 1.
+- `TableLayouter_Fit_FloorsDoNotFit_IsScaledAndReportsTheScale` (`PrintMark-TableLayouter-GlyphFloorScale`,
+  `PrintMark-TableLayouter-BreakTokensSqueezed`): floors of 200 and 200 in a table of 300 are rung 6 with the scale 0.75
+  and the widths 150 and 150, and the legacy allocation squeezes the same table.
+- `TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits` (`PrintMark-TableLayouter-BreakTokens`): relative
+  widths of 0.5 and 0.5 in 400 points are lifted to the natural widths (rung 3) or to the floors (rung 5) when those
+  fit, and are rung 6 when even the floors do not.
+- `TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast` (`PrintMark-TableLayouter-WholeTokenMinimum`,
+  `PrintMark-TableLayouter-Ladder`): an ID column of 60 points with nothing to give and a column of long names (300
+  points, natural width 100) in 300 points get 60 and 240: only the long-name column shrinks, and the widths add up to
+  the table.
+- `TableLayouter_Fit_RungBoundaries_FillTheTableExactly` (`PrintMark-TableLayouter-WholeTokenMinimum`): the same columns in
+  a table exactly as wide as the whole widths (360) get 60 and 300 at rung 1, as wide as the natural widths (160) get 60
+  and 100 at rung 3, between the natural and the hyphen widths (120) get 45 and 75 at rung 4, as wide as the hyphen widths
+  (80) get 30 and 50, and none breaks characters.
+- `TableLayouter_Fit_BelowTheHyphenRung_BreaksCharactersThenScales` (`PrintMark-TableLayouter-WholeTokenMinimum`,
+  `PrintMark-TableLayouter-GlyphFloorScale`): a table of 60 points, narrower than the hyphen widths (80), is rung 5,
+  breaks characters, and keeps every column between its floor and its hyphen width; a table exactly as wide as the
+  floors (20) gets them; a narrower one (10) is rung 6 with the scale 0.5 and the floors scaled to 5 and 5; one column
+  fits at the natural rung; no columns give no widths.
+- `TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrProportional`
+  (`PrintMark-TableLayouter-WholeTokenMinimum`): a table that fits with whole tokens is the same as the legacy
+  allocation, and a table of short tokens only, with nothing to give at the middle rungs, that does not fit gets 75 and
+  75 at rung 5.
+- `TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade` (`PrintMark-TableLayouter-WholeTokenMinimum`,
+  `PrintMark-TableLayouter-GlyphFloorScale`): an ID column given 10 % of the table is lifted to its whole ID where the
+  width allows (60 and 340 in 400 points, rung 1), then to the natural widths (60 and 240 in 300 points, rung 3), then
+  to the hyphen widths (100 points, rung 4), then to the floors (60 points, rung 5), and is rung 6 with the scale 0.75
+  in 15 points.
+- `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
+  width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
+  keeps its hyphen rung), and in 100 points both are at one common level, never below their floors.

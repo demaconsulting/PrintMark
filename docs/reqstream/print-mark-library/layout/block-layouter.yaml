@@ -1236,20 +1236,43 @@ sections:
                 title: >-
                   The BlockLayouter shall give the text of table cells the `break-tokens` switch of the table style, the
                   text of inline code that of the `inline-code` style, and other text that of the typography, measure
-                  the cells with the narrowest, soft, and hard minimum of their tokens (a token of 20 characters or
-                  fewer, such as REQ-001, is whole in the first two), keep every such ID on one line in a table whose
-                  columns allow it, also when the source gives the column a width that is narrower than the ID, and
-                  report a table as too narrow (PM0027) only when the columns do not fit even at the hard minimums.
+                  the cells with the widths of their tokens at every rung of the break ladder (a token of 20 characters
+                  or fewer, such as REQ-001, is whole until the hyphen rung), keep every such ID on one line in a table
+                  whose columns allow it, also when the source gives the column a width that is narrower than the ID,
+                  break an ID at its hyphen before any break between characters when the table is crowded, skip the
+                  natural and hyphen rungs when the switch is off, and report a table as too narrow (PM0027, Warning)
+                  only when words are broken between characters, with a message that says so.
                 justification: |
                   The line breaker and the table layouter only act on what the layouter asks of them; the switches of
-                  the
-                  theme must reach the text, and the report must mean that content truly cannot fit.
+                  the theme must reach the text, and the report must mean that content truly cannot fit.
                 tests:
                   - BlockLayouter_Layout_TableWithLongTokens_FitsWithoutReportUnlessSwitchedOff
                   - BlockLayouter_Layout_BreakTokensFlag_FollowsTheThemeSwitches
                   - BlockLayouter_Layout_TableWithShortIds_KeepsEveryIdOnOneLine
                   - BlockLayouter_Layout_TableWhereAllMinimumsExceedTheWidth_BreaksTheIdsLastAndReportsOnlyWhenNothingFits
                   - BlockLayouter_Layout_TypographyBreakTokens_DecidesTheHyphensOfLongTokensInProse
+                  - BlockLayouter_Layout_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak
+                  - BlockLayouter_Layout_LongTestNames_BreakAtNaturalPointsNeverBeforeADigit
+                  - BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole
+                  - BlockLayouter_Layout_BreakTokensFalse_SkipsNaturalAndHyphenRungsButNeverOverflows
+
+              - id: PrintMark-BlockLayouter-TextScaleFloor
+                title: >-
+                  The BlockLayouter shall, when the columns of a table cannot hold one character per line each, scale
+                  the text of the table (the size of the text and of the header text, letter spacing, rise, inline
+                  pictures, and the cell padding) by one factor until they can, report PM0027 as a warning with the
+                  message that the table cannot fit one character per line in every column and that text is scaled, and
+                  advise a landscape part or fewer columns, keep every character and the structure of the table, never
+                  let a glyph overflow into the neighboring cell, leave tables whose floors fit unchanged, and give the
+                  same layout for the same input.
+                justification: |
+                  Nothing may be clipped or dropped, and text must never run into the next cell; for a table with far
+                  too many columns for the page, smaller text is the only layout that holds every character, and the
+                  author is told how to avoid it.
+                tests:
+                  - BlockLayouter_Layout_FortyColumns_ScalesTheTextAndReportsTheFloorMessage
+                  - BlockLayouter_Layout_TableWhoseFloorsFit_KeepsTheThemeTextSize
+                  - BlockLayouter_Layout_FortyColumns_IsDeterministic
 
               - id: PrintMark-BlockLayouter-Appendices
                 title: >-

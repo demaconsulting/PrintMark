@@ -70,4 +70,61 @@ public partial class LayoutSubsystemTests
             layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)),
             again.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)));
     }
+
+    /// <summary>
+    ///     Proves through the paginator that a word descends the break ladder alone: in one table, a short ID that fits its
+    ///     column is placed whole while a hash in the next column breaks between characters (one report), and the IDs of
+    ///     other rows that fit stay whole.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_BreakLadder_WordDescendsAloneAndOtherColumnsStayWhole()
+    {
+        // Arrange
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop. |\n| REQ-002 | short | Another remark. |\n";
+
+        // Act
+        var layout = PaginateMarkdown(markdown);
+        var again = PaginateMarkdown(markdown);
+        var runs = layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs).ToList();
+
+        // Assert
+        Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
+        Assert.Contains(runs, run => run.Text == "REQ-001" && run.Fragment is null);
+        Assert.Contains(runs, run => run.Text == "REQ-002" && run.Fragment is null);
+        Assert.Equal(hash, string.Concat(runs.Where(run => run.Fragment?.Whole == hash).Select(run => run.Text)));
+        Assert.Equal(
+            layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)),
+            again.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)));
+    }
+
+    /// <summary>
+    ///     Proves through the paginator that a table of forty columns, which cannot hold one character per line at the table
+    ///     text size, is laid out with a smaller text size, the floor message, every character, and no run past the margin,
+    ///     while a table whose floors fit keeps the size of the theme.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_BreakLadder_FloorScalesTheTableTextAndRoomyTablesKeepTheirSize()
+    {
+        // Arrange
+        var wide = "| " + string.Join(" | ", Enumerable.Range(1, 40).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", 40))
+            + "\n| " + string.Join(" | ", Enumerable.Repeat("WWWWWWWWWW", 40)) + " |\n";
+        const string Roomy = "| A | B |\n|---|---|\n| one | two |\n";
+
+        // Act
+        var layout = PaginateMarkdown(wide);
+        var roomy = PaginateMarkdown(Roomy);
+        var runs = layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs).ToList();
+        var roomyRuns = roomy.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs).ToList();
+
+        // Assert
+        var report = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Contains("one character per line in every column; text is scaled", report.Message, StringComparison.Ordinal);
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
+        Assert.All(runs, run => Assert.True(run.Size < roomyRuns.Max(r => r.Size), $"{run.Size}"));
+        Assert.Equal(40 * 10, runs.Sum(run => run.Text.Count(c => c == 'W')));
+        Assert.True(runs.Sum(run => run.Text.Length) >= (40 * 10) + Enumerable.Range(1, 40).Sum(i => ("C" + i).Length));
+        Assert.DoesNotContain(roomy.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+    }
 }

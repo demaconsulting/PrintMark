@@ -54,7 +54,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. |
 | PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
-| PM0027 | Warning | Table columns are too narrow even with long words broken. |
+| PM0027 | Warning | A table breaks words between characters, or scales its text. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |

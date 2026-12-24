@@ -437,24 +437,24 @@ public class LineBreakerTests
     }
 
     /// <summary>
-    ///     Proves that a picture (an equation) in a table cell counts for its whole width in the narrowest width and for half of
-    ///     it in the hard minimum, because the layout scales a picture that is wider than its column, so a table is only too narrow
-    ///     for an equation when even half of it does not fit; the text next to the picture counts as it always did.
+    ///     Proves that a picture (an equation) in a table cell counts for its whole width in the whole width and for half of
+    ///     it in the natural width, because the layout scales a picture that is wider than its column, so a table is only too
+    ///     narrow for an equation when even half of it does not fit; the text next to the picture counts as it always did.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum()
+    public void LineBreaker_NaturalWidthsLadder_InlinePicture_CanBeScaledDownToHalfInTheNaturalWidth()
     {
         // Arrange
         var style = Style();
         IInlineItem[] items = [Run("alpha "), new InlineImageItem(80, new InlinePicture(10, null, null, null), style), Run(" beta")];
 
         // Act
-        var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks(items);
+        var ladder = LineBreaker.NaturalWidthsLadder(items);
 
         // Assert
-        Assert.Equal(80, min, 6);
-        Assert.Equal(40, hard, 6);
-        Assert.True(max >= 80 + Width("alpha "));
+        Assert.Equal(80, ladder.Whole, 6);
+        Assert.Equal(40, ladder.Natural, 6);
+        Assert.True(ladder.Max >= 80 + Width("alpha "));
     }
 
     /// <summary>

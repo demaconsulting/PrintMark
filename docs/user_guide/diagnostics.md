@@ -66,7 +66,7 @@ used). See *Command-Line Reference*.
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
 | `PM0025` | Warning (Error, strict) | A figure image is damaged, unsupported, over 8000000 units, or lacks a page |
 | `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; a note, for example low resolution |
-| `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
+| `PM0027` | Warning | A table is too narrow: words are broken between characters, or the table text is scaled down |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
@@ -297,9 +297,13 @@ used). See *Command-Line Reference*.
 ### Layout and Navigation
 
 - `PM0009` is a note that the sources have no content.
-- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word,
-  even where long words of a table break at their natural points (after `_ . / \ - :` and at camelCase boundaries).
-  Shorten the words, use fewer columns, or a smaller table font.
+- `PM0027` is a warning about the width of a table (or of a signatory table). Its message says one of two things. "Some
+  words are broken between characters" means that the columns cannot all have the width of their longest piece even
+  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at
+  their hyphens; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table cannot fit
+  one character per line in every column; text is scaled" means that there are too many columns for the page, so the
+  text and padding of the table were made smaller until one character per line fits in each; use a landscape part or
+  fewer columns.
 - `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
   pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
   part after it.

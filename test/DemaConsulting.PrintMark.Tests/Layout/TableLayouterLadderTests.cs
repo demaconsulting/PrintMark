@@ -1,0 +1,264 @@
+using DemaConsulting.PrintMark.Layout;
+
+namespace DemaConsulting.PrintMark.Tests.Layout;
+
+/// <summary>
+///     Unit tests for the break ladder in table layout: how <see cref="TableLayouter"/> shrinks the columns rung by rung (the
+///     widest column first at the character rung) and how <see cref="BlockLayouter"/> lays out and reports tables at each rung,
+///     including the glyph floor and the scale of the text when even one character per line does not fit.
+/// </summary>
+public class TableLayouterLadderTests
+{
+    /// <summary>
+    ///     Lays out Markdown text with the built-in theme or one given as YAML.
+    /// </summary>
+    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="themeYaml">The theme YAML, or <see langword="null"/>.</param>
+    /// <param name="layouter">Receives the layouter, for its diagnostics.</param>
+    /// <returns>The rows.</returns>
+    private static List<FlowRow> LayOut(string markdown, string? themeYaml, out BlockLayouter layouter)
+    {
+        var theme = themeYaml is null ? LayoutTestSupport.DefaultTheme() : TableTestSupport.BindTheme(themeYaml, out _);
+        layouter = new BlockLayouter(theme, FontLibrary.Default);
+        return [.. layouter.Layout(TableTestSupport.Parse(markdown).Document)];
+    }
+
+    /// <summary>
+    ///     Gets the text items of rows.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The text items in order.</returns>
+    private static List<RowText> Texts(IEnumerable<FlowRow> rows) => [.. rows.SelectMany(row => row.Items.OfType<RowText>())];
+
+    /// <summary>
+    ///     Gets the text segments of rows.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <returns>The segments in order.</returns>
+    private static List<LineSegment> Segments(IEnumerable<FlowRow> rows) => [.. Texts(rows).SelectMany(text => text.Line.Segments)];
+
+    /// <summary>
+    ///     Builds a table of identical rows.
+    /// </summary>
+    /// <param name="columns">The number of columns.</param>
+    /// <param name="cell">The text of every body cell.</param>
+    /// <param name="headerPrefix">The prefix of the header texts.</param>
+    /// <returns>The Markdown table.</returns>
+    private static string Table(int columns, string cell, string headerPrefix = "C") =>
+        "| " + string.Join(" | ", Enumerable.Range(1, columns).Select(i => headerPrefix + i)) + " |\n"
+        + "|" + string.Concat(Enumerable.Repeat("---|", columns)) + "\n"
+        + "| " + string.Join(" | ", Enumerable.Repeat(cell, columns)) + " |\n";
+
+    /// <summary>
+    ///     Proves that the step to the floors shrinks the widest column first: a column whose words fit at the hyphen rung
+    ///     keeps that width while a column that holds a word far wider than the table takes the loss, so a word descends only
+    ///     as far as it needs.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst()
+    {
+        // Arrange: an ID column (hyphen rung 54) and a hash column (nothing to give above one glyph per line)
+        var tiers = new TableLayouter.ColumnTiers([100, 1100], [100, 1100], [100, 1100], [100, 1100], [54, 1100], [15, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+        var tight = TableLayouter.Fit(tiers, null, 100, false);
+
+        // Assert
+        Assert.Equal(5, fit.Rung);
+        Assert.True(fit.BreaksCharacters);
+        Assert.Equal([54.0, 414.0], fit.Widths);
+
+        // Assert: when the table is narrower, the common level goes below the ID column's width, never below a floor
+        Assert.Equal(100, tight.Widths.Sum(), 6);
+        Assert.Equal(5, tight.Rung);
+        Assert.True(tight.Widths[0] >= 15 && tight.Widths[1] >= 10);
+        Assert.Equal(tight.Widths[0], tight.Widths[1], 6);
+    }
+
+    /// <summary>
+    ///     Proves that a table of short IDs that does not fit whole, and has no natural points, breaks the IDs at their hyphens
+    ///     (rung 4) before any character break, that it is not reported, and that the same IDs stay whole in a table that
+    ///     fits.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak()
+    {
+        // Arrange: six columns of 15-character IDs do not fit whole in the text area but fit at their hyphens
+        const string Id = "SYS-REQ-0001234";
+        Assert.Equal(15, Id.Length);
+
+        // Act
+        var crowded = LayOut(Table(6, Id), null, out var crowdedLayouter);
+        var roomy = LayOut(Table(3, Id), null, out var roomyLayouter);
+
+        // Assert: no report; the IDs are cut only after a hyphen, so every piece is one of the three parts
+        Assert.DoesNotContain(crowdedLayouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var pieces = Segments(crowded).Where(segment => segment.Fragment is not null).ToList();
+        Assert.NotEmpty(pieces);
+        Assert.All(pieces, segment => Assert.Contains(segment.Text, new[] { "SYS-", "REQ-", "0001234", "SYS-REQ-" }));
+        Assert.All(pieces, segment => Assert.Equal(Id, segment.Fragment!.Whole));
+
+        // Assert: with room the IDs are whole
+        Assert.DoesNotContain(roomyLayouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(3, Segments(roomy).Count(segment => segment.Text == Id));
+        Assert.DoesNotContain(Segments(roomy), segment => segment.Fragment is not null);
+    }
+
+    /// <summary>
+    ///     Proves that a crowded table of long test names breaks them at their natural points and never between a hyphen and a
+    ///     digit, and does not report.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_LongTestNames_BreakAtNaturalPointsNeverBeforeADigit()
+    {
+        // Arrange
+        const string Name = "PrintMarkLibrary_TableLayout_LongTestNameLadder-001_StaysReadable";
+
+        // Act
+        var rows = LayOut(Table(4, Name), null, out var layouter);
+
+        // Assert
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var pieces = Segments(rows).Where(segment => segment.Fragment is not null).ToList();
+        Assert.NotEmpty(pieces);
+        Assert.All(pieces, segment => Assert.False(segment.Text.EndsWith('-'), segment.Text));
+        var joined = string.Join("|", pieces.Select(segment => segment.Text));
+        Assert.Contains("Ladder-001", joined, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a 200-character hash that cannot fit any column breaks between characters, with exactly one report of
+    ///     the warning, while the short ID and the prose of the same table descend no further than they need: the ID is whole
+    ///     and no prose word is broken.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole()
+    {
+        // Arrange
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        Assert.Equal(200, hash.Length);
+        var markdown = $"| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | {hash} | The pump shall stop quickly. |\n";
+
+        // Act
+        var rows = LayOut(markdown, null, out var layouter);
+
+        // Assert: one warning that names the character breaks
+        var report = Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.DoesNotContain("one character per line", report.Message, StringComparison.Ordinal);
+        Assert.Contains("between characters", report.Message, StringComparison.Ordinal);
+
+        // Assert: the hash is broken into pieces that join back, the others are whole
+        var segments = Segments(rows);
+        var hashPieces = segments.Where(segment => segment.Fragment?.Whole == hash).ToList();
+        Assert.True(hashPieces.Count > 3);
+        Assert.Equal(hash, string.Concat(hashPieces.Select(segment => segment.Text)));
+        Assert.Contains(segments, segment => segment.Text == "REQ-001" && segment.Fragment is null);
+        Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
+        Assert.Equal(1, segments.Count(segment => segment.Fragment is { IsFirst: true } && segment.Fragment.Whole == hash));
+    }
+
+    /// <summary>
+    ///     Proves that with <c>break-tokens: false</c> the natural and hyphen rungs are skipped (a crowded table of short IDs
+    ///     goes straight to character breaks and is reported), a hyphenated word that is short stays whole where it fits, and
+    ///     no text runs past its cell.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_BreakTokensFalse_SkipsNaturalAndHyphenRungsButNeverOverflows()
+    {
+        // Arrange: the same crowded table that breaks at the hyphens when tokens break
+        const string Id = "SYS-REQ-0001234";
+        const string Theme = "styles:\n  table: {break-tokens: false}\n";
+
+        // Act
+        var on = LayOut(Table(6, Id), null, out var onLayouter);
+        var off = LayOut(Table(6, Id), Theme, out var offLayouter);
+
+        // Assert: on breaks at the hyphens without a report; off has no fragments (a plain character break) and is reported
+        Assert.DoesNotContain(onLayouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Single(offLayouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.DoesNotContain(Segments(off), segment => segment.Fragment is not null);
+        Assert.Contains(Segments(on), segment => segment.Fragment is not null);
+
+        // Assert: every cell of the off table still holds the whole ID in pieces, none clipped
+        var chars = Segments(off).Where(segment => segment.Text.All(c => c is not ' ')).Sum(segment => segment.Text.Length);
+        Assert.Equal((6 * Id.Length) + Enumerable.Range(1, 6).Sum(i => ("C" + i).Length), chars);
+    }
+
+    /// <summary>
+    ///     Proves the glyph floor: forty columns that cannot hold even one character per line in the text area scale the text
+    ///     of the table down until they can, report the distinct warning, keep every character, and never let a glyph overflow
+    ///     into the cell next to it.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_FortyColumns_ScalesTheTextAndReportsTheFloorMessage()
+    {
+        // Arrange
+        const string Word = "WWWWWWWWWW";
+        var theme = LayoutTestSupport.DefaultTheme();
+        var sizeBefore = theme.EffectiveTable.Text.Size;
+        var markdown = Table(40, Word);
+
+        // Act
+        var rows = LayOut(markdown, null, out var layouter);
+
+        // Assert: one warning with the floor message and the advice
+        var report = Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
+        Assert.Contains("the table cannot fit one character per line in every column; text is scaled", report.Message, StringComparison.Ordinal);
+        Assert.Contains("landscape", report.Message, StringComparison.Ordinal);
+        Assert.Contains("fewer columns", report.Message, StringComparison.Ordinal);
+
+        // Assert: the text is smaller than the theme's table text, and every character is still there
+        var texts = Texts(rows);
+        Assert.All(texts.SelectMany(text => text.Line.Segments), segment => Assert.True(segment.Style.Size < sizeBefore, $"{segment.Style.Size} >= {sizeBefore}"));
+        var total = texts.SelectMany(text => text.Line.Segments).Sum(segment => segment.Text.Length);
+        Assert.Equal(40 * Word.Length + Enumerable.Range(1, 40).Sum(i => ("C" + i).Length), total);
+
+        // Assert: in every line of cells, a glyph run ends before the run of the next cell starts, and the last one inside the frame
+        var frameRight = theme.Page.Width - theme.Page.Margins.Right;
+        foreach (var slice in rows.Select(row => Texts([row]).OrderBy(text => text.X).ToList()).Where(list => list.Count > 1))
+        {
+            for (var i = 0; i + 1 < slice.Count; i++)
+            {
+                Assert.True(slice[i].X + slice[i].Line.Width <= slice[i + 1].X + 0.001, $"{slice[i].X} + {slice[i].Line.Width} > {slice[i + 1].X}");
+            }
+
+            Assert.True(slice[^1].X + slice[^1].Line.Width <= frameRight + 0.001);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a table whose floors fit is not scaled: its text keeps the size of the theme, with or without character
+    ///     breaks.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_TableWhoseFloorsFit_KeepsTheThemeTextSize()
+    {
+        // Arrange
+        var size = LayoutTestSupport.DefaultTheme().EffectiveTable.Text.Size;
+        var hash = new string('a', 200);
+
+        // Act
+        var rows = LayOut($"| ID | Hash |\n|---|---|\n| REQ-001 | {hash} |\n", null, out var layouter);
+
+        // Assert
+        Assert.Single(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(Segments(rows), segment => Assert.Equal(size, segment.Style.Size, 6));
+    }
+
+    /// <summary>
+    ///     Proves the table width and the text scale are deterministic: the same table gives the same rows twice.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_FortyColumns_IsDeterministic()
+    {
+        // Act
+        var first = Texts(LayOut(Table(40, "WWWWWWWWWW"), null, out _));
+        var second = Texts(LayOut(Table(40, "WWWWWWWWWW"), null, out _));
+
+        // Assert
+        Assert.Equal(first.Select(text => (text.X, text.Line.Text, text.Line.Width)), second.Select(text => (text.X, text.Line.Text, text.Line.Width)));
+    }
+}

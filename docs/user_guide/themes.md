@@ -497,9 +497,11 @@ between a term and its definition, `item-spacing` (default 8) is the space betwe
 `space-after` (default 0 and 8) surround an outermost list.
 
 `inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
-lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries, and
-anywhere when a piece is still too wide; `false` breaks such a word only between characters, or after the hyphens of a
-word of more than 20 characters. A hyphen never breaks a code span of 20 characters or fewer. Without the style a code
+lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries (never
+between a hyphen and a digit), then at the hyphen of a short word, and anywhere when a piece is still too wide, each
+only as far as the word needs; `false` breaks such a word only between characters, or after the hyphens of a
+word of more than 20 characters. A hyphen does not break a code span of 20 characters or fewer while it fits a line.
+Without the style a code
 span is in the font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel.
 `font` is a family (the family of `code` when not written), `color` is the color of the code, and `background` is the
 color of the panel behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and
@@ -550,7 +552,7 @@ styles:
 | `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
-| `break-tokens` | Lets long words in cells break at natural points; `REQ-001` is never broken | `true` |
+| `break-tokens` | Lets long words in cells break down a ladder; `REQ-001` breaks last | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
@@ -558,12 +560,17 @@ styles:
 | `font-variant` | `normal` or `small-caps` for the text of the cells (see *Small Capitals*) | `normal` |
 | `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
 
-`break-tokens` decides what a word that is wider than its column does: `true` breaks it at its natural points (after
-`_ . / \ - :` and at camelCase boundaries), and a hyphenated word that fits a line stays whole; `false` lets a
-hyphenated word of more than 20 characters wrap after each hyphen, as ordinary text does. Under both values a word of 20
-characters or fewer, such as the requirement id `REQ-001`, is never broken at a hyphen, and its column is at least as
-wide as the word wherever the table allows it, also when the dashes of a pipe table give the column less. The same
-switch of the `typography` style does this for ordinary text, where the default is `false`.
+`break-tokens` decides what a word that is wider than its column does. `true` goes down a ladder, each word only as far
+as it needs: the word stays whole while it fits; then it breaks at its natural points (after `_ . / \ - :` and at
+camelCase boundaries, never between a hyphen and a digit); then, only when the table is still too narrow, a short id
+such as `REQ-001` breaks at its hyphen; and last the word breaks between characters, with the report `PM0027`. `false`
+skips the natural points and the hyphens of short ids (a word that is too wide breaks between characters, so text never
+overflows) and lets a hyphenated word of more than 20 characters wrap after each hyphen, as ordinary text does. A word
+of 20 characters or fewer, such as the requirement id `REQ-001`, is not broken at its hyphen while the table allows it,
+and its column is at least as wide as the word wherever the table allows it, also when the dashes of a pipe table give
+the column less. A table with so many columns that not even one character per line fits in each is laid out with smaller
+text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The same switch of the
+`typography` style does this for ordinary text, where the default is `false`.
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
 `grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every

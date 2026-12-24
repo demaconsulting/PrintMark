@@ -160,9 +160,10 @@ internal static class DiagnosticCodes
     public const string DiagramRenderFailed = "PM0026";
 
     /// <summary>
-    ///     The columns of a table cannot all be given the width their longest word needs even when long words break at
-    ///     their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), so the columns were squeezed
-    ///     (Warning); words that do not fit a column are broken between characters.
+    ///     The columns of a table cannot all be given the width that their words need (Warning). Two cases share the code:
+    ///     the words of some column are broken between characters because the width is not enough even where long tokens break
+    ///     at their natural points and at hyphens (the fifth rung of the break ladder), or the table cannot fit one character
+    ///     per line in every column, so its text and padding are scaled down.
     /// </summary>
     public const string TableTooNarrow = "PM0027";
 

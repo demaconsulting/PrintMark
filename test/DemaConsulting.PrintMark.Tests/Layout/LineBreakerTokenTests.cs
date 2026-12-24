@@ -179,31 +179,32 @@ public class LineBreakerTokenTests
     }
 
     /// <summary>
-    ///     Proves the widths for table columns: the hard minimum is the widest piece between natural points, never more than
-    ///     the narrowest width, and equal to it for text without the flag and for words without points; the other two widths
-    ///     are the same as without the flag.
+    ///     Proves the widths for table columns: the natural minimum is the widest piece between natural points, never more
+    ///     than the whole-word width, and equal to it for text without the flag and for words without points; the whole and
+    ///     the widest widths are the same as without the flag.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece()
+    public void LineBreaker_NaturalWidthsLadder_Token_NaturalIsTheWidestPiece()
     {
         // Arrange
         var widest = new[] { "Configuration", "Manager_", "Load", "Settings_", "From", "File_", "And", "Save", "The", "Result" }.Max(piece => Breaking.Measure(piece));
 
         // Act
-        var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks([Run(Token, Breaking)]);
-        var (offMin, offMax, offHard) = LineBreaker.NaturalWidthsWithBreaks([Run(Token)]);
-        var (plainMin, _, plainHard) = LineBreaker.NaturalWidthsWithBreaks([Run("alpha beta", Breaking)]);
+        var ladder = LineBreaker.NaturalWidthsLadder([Run(Token, Breaking)]);
+        var off = LineBreaker.NaturalWidthsLadder([Run(Token)]);
+        var plain = LineBreaker.NaturalWidthsLadder([Run("alpha beta", Breaking)]);
         var (twoMin, twoMax) = LineBreaker.NaturalWidths([Run(Token, Breaking)]);
 
         // Assert
-        Assert.Equal(widest, hard, 6);
-        Assert.Equal(Breaking.Measure(Token), min, 6);
-        Assert.Equal(min, max, 6);
-        Assert.Equal((offMin, offMax), (min, max));
-        Assert.Equal(offMin, offHard, 6);
-        Assert.Equal(plainMin, plainHard, 6);
-        Assert.Equal((min, max), (twoMin, twoMax));
-        Assert.Equal((0.0, 0.0, 0.0), LineBreaker.NaturalWidthsWithBreaks([]));
+        Assert.Equal(widest, ladder.Natural, 6);
+        Assert.Equal(widest, ladder.Hyphen, 6);
+        Assert.Equal(Breaking.Measure(Token), ladder.Whole, 6);
+        Assert.Equal(ladder.Whole, ladder.Max, 6);
+        Assert.Equal((off.Whole, off.Max), (ladder.Whole, ladder.Max));
+        Assert.Equal(off.Whole, off.Natural, 6);
+        Assert.Equal(plain.Whole, plain.Natural, 6);
+        Assert.Equal((ladder.Whole, ladder.Max), (twoMin, twoMax));
+        Assert.Equal(default, LineBreaker.NaturalWidthsLadder([]));
     }
 
     /// <summary>
@@ -232,95 +233,112 @@ public class LineBreakerTokenTests
     }
 
     /// <summary>
-    ///     Proves the three minimum widths of a short ID: it is one unbreakable chunk, so the narrowest and the soft minimum
-    ///     are the whole ID, and only the hard minimum counts it by its parts at the hyphen.
+    ///     Proves the widths of a short ID at the rungs of the ladder: it is one unbreakable chunk, so the whole, hint, and
+    ///     natural widths are the whole ID, and only the hyphen rung counts it by its parts at the hyphen; the floor is one
+    ///     glyph.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithTiers_ShortHyphenatedId_StaysWholeUntilTheHardMinimum()
+    public void LineBreaker_NaturalWidthsLadder_ShortHyphenatedId_StaysWholeUntilTheHyphenRung()
     {
         // Act
-        var (min, max, soft, hard) = LineBreaker.NaturalWidthsWithTiers([Run("REQ-001", Breaking)]);
-        var plain = LineBreaker.NaturalWidthsWithTiers([Run("REQ-001")]);
+        var ladder = LineBreaker.NaturalWidthsLadder([Run("REQ-001", Breaking)]);
+        var plain = LineBreaker.NaturalWidthsLadder([Run("REQ-001")]);
 
         // Assert
-        Assert.Equal(Width("REQ-001"), min, 6);
-        Assert.Equal(min, max, 6);
-        Assert.Equal(min, soft, 6);
-        Assert.Equal(Math.Max(Width("REQ-"), Width("001")), hard, 6);
+        Assert.Equal(Width("REQ-001"), ladder.Whole, 6);
+        Assert.Equal(ladder.Whole, ladder.Max, 6);
+        Assert.Equal(ladder.Whole, ladder.Hint, 6);
+        Assert.Equal(ladder.Whole, ladder.Natural, 6);
+        Assert.Equal(Math.Max(Width("REQ-"), Width("001")), ladder.Hyphen, 6);
+        Assert.Equal("REQ-001".Max(c => Width(c.ToString())), ladder.Glyph, 6);
 
-        // Assert: a style that does not break tokens has no natural points, so the minimums are all the whole ID
-        Assert.Equal((min, max, min, min), plain);
+        // Assert: a style that does not break tokens has no rungs 3 and 4, so the widths down to the hyphen rung are the whole ID
+        Assert.Equal((ladder.Whole, ladder.Max), (plain.Whole, plain.Max));
+        Assert.Equal(plain.Whole, plain.Hint, 6);
+        Assert.Equal(plain.Whole, plain.Natural, 6);
+        Assert.Equal(plain.Whole, plain.Hyphen, 6);
+        Assert.Equal(ladder.Glyph, plain.Glyph, 6);
     }
 
     /// <summary>
-    ///     Proves the three minimum widths of a long token and of a cell that holds both kinds: the long token is whole in
-    ///     the narrowest width and counted by its natural points in the other two, the short ID in the same cell stays whole
-    ///     in the soft minimum.
+    ///     Proves the widths of a long token and of a cell that holds both kinds: the long token is whole in the whole width
+    ///     and counted by its natural points in the natural width, the short ID in the same cell stays whole until the hyphen
+    ///     rung, so a column follows the lowest rung that its words need.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithTiers_LongTokenAndShortId_ShrinkInTiers()
+    public void LineBreaker_NaturalWidthsLadder_LongTokenAndShortId_ShrinkInTiers()
     {
         // Arrange
         var widest = new[] { "Configuration", "Manager_", "Load", "Settings_", "From", "File_", "And", "Save", "The", "Result" }.Max(piece => Breaking.Measure(piece));
 
         // Act
-        var longToken = LineBreaker.NaturalWidthsWithTiers([Run(Token, Breaking)]);
-        var mixed = LineBreaker.NaturalWidthsWithTiers([Run("REQ-001 " + Token, Breaking)]);
+        var longToken = LineBreaker.NaturalWidthsLadder([Run(Token, Breaking)]);
+        var mixed = LineBreaker.NaturalWidthsLadder([Run("REQ-001 " + Token, Breaking)]);
 
-        // Assert: a long token is whole in the narrowest width, by its pieces in the soft and the hard minimum
-        Assert.Equal(Breaking.Measure(Token), longToken.Min, 6);
-        Assert.Equal(widest, longToken.SoftMin, 6);
-        Assert.Equal(widest, longToken.HardMin, 6);
+        // Assert: a long token is whole in the whole width, by its pieces at the natural and hyphen rungs
+        Assert.Equal(Breaking.Measure(Token), longToken.Whole, 6);
+        Assert.Equal(widest, longToken.Natural, 6);
+        Assert.Equal(widest, longToken.Hyphen, 6);
 
-        // Assert: the ID of the same cell is whole in the soft minimum and the long token decides it only when it is wider
-        Assert.Equal(longToken.Min, mixed.Min, 6);
-        Assert.Equal(Math.Max(widest, Width("REQ-001")), mixed.SoftMin, 6);
-        Assert.Equal(Math.Max(widest, Math.Max(Width("REQ-"), Width("001"))), mixed.HardMin, 6);
-        Assert.True(mixed.SoftMin <= mixed.Min && mixed.HardMin <= mixed.SoftMin);
+        // Assert: the ID of the same cell is whole at the natural rung and breaks at its hyphen at the hyphen rung
+        Assert.Equal(longToken.Whole, mixed.Whole, 6);
+        Assert.Equal(Math.Max(widest, Width("REQ-001")), mixed.Natural, 6);
+        Assert.Equal(Math.Max(widest, Math.Max(Width("REQ-"), Width("001"))), mixed.Hyphen, 6);
+        Assert.True(mixed.Glyph <= mixed.Hyphen && mixed.Hyphen <= mixed.Natural && mixed.Natural <= mixed.Hint && mixed.Hint <= mixed.Whole);
     }
 
     /// <summary>
-    ///     Proves the boundary of the short-token limit in the minimum widths: a token of 20 characters is whole in the soft
-    ///     minimum, a token of 21 characters is counted by its natural points.
+    ///     Proves the boundary of the short-token limit in the widths: a token of 20 characters is whole at the natural rung
+    ///     and counted by its hyphens only at the hyphen rung when it has one, a token of 21 characters is counted by its
+    ///     natural points.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithTiers_TokenLengthBoundary_IsTwentyCharacters()
+    public void LineBreaker_NaturalWidthsLadder_TokenLengthBoundary_IsTwentyCharacters()
     {
         // Arrange
         const string twenty = "Configuration_Manage";
         const string twentyOne = "Configuration_Manager";
+        const string hyphenTwenty = "Configuration-Manage";
+        const string hyphenTwentyOne = "Configuration-Manager";
         Assert.Equal(20, twenty.Length);
 
         // Act
-        var short20 = LineBreaker.NaturalWidthsWithTiers([Run(twenty, Breaking)]);
-        var long21 = LineBreaker.NaturalWidthsWithTiers([Run(twentyOne, Breaking)]);
+        var short20 = LineBreaker.NaturalWidthsLadder([Run(twenty, Breaking)]);
+        var long21 = LineBreaker.NaturalWidthsLadder([Run(twentyOne, Breaking)]);
+        var hyphenShort = LineBreaker.NaturalWidthsLadder([Run(hyphenTwenty, Breaking)]);
+        var hyphenLong = LineBreaker.NaturalWidthsLadder([Run(hyphenTwentyOne, Breaking)]);
 
-        // Assert
-        Assert.Equal(short20.Min, short20.SoftMin, 6);
-        Assert.True(short20.HardMin < short20.SoftMin);
-        Assert.Equal(long21.HardMin, long21.SoftMin, 6);
-        Assert.True(long21.SoftMin < long21.Min);
+        // Assert: underscores are natural points of a token of any length
+        Assert.True(short20.Natural < short20.Whole);
+        Assert.True(long21.Natural < long21.Whole);
+
+        // Assert: the hyphen of a short token is a rung 4 point, the hyphen of a long token a rung 3 point
+        Assert.Equal(hyphenShort.Whole, hyphenShort.Natural, 6);
+        Assert.True(hyphenShort.Hyphen < hyphenShort.Natural);
+        Assert.True(hyphenLong.Natural < hyphenLong.Whole);
+        Assert.Equal(hyphenLong.Natural, hyphenLong.Hyphen, 6);
     }
 
     /// <summary>
-    ///     Proves the minimums of empty input and of a picture: nothing gives zeros, a picture counts as a long token (half
-    ///     its width in the soft and the hard minimum, because the layout scales it down).
+    ///     Proves the widths of empty input and of a picture: nothing gives zeros, a picture counts as a long token (half
+    ///     its width at every rung below the whole width, because the layout scales it down).
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithTiers_EmptyInputAndPicture_AreZeroAndScalable()
+    public void LineBreaker_NaturalWidthsLadder_EmptyInputAndPicture_AreZeroAndScalable()
     {
         // Arrange
         IInlineItem[] items = [Run("a-", Breaking), new InlineImageItem(80, new InlinePicture(10, null, null, null), Breaking)];
 
         // Act
-        var empty = LineBreaker.NaturalWidthsWithTiers([]);
-        var picture = LineBreaker.NaturalWidthsWithTiers(items);
+        var empty = LineBreaker.NaturalWidthsLadder([]);
+        var picture = LineBreaker.NaturalWidthsLadder(items);
 
         // Assert
-        Assert.Equal((0.0, 0.0, 0.0, 0.0), empty);
-        Assert.Equal(Width("a-") + 80, picture.Min, 6);
-        Assert.True(picture.SoftMin < picture.Min);
-        Assert.Equal(picture.HardMin, picture.SoftMin, 6);
+        Assert.Equal(default, empty);
+        Assert.Equal(Width("a-") + 80, picture.Whole, 6);
+        Assert.True(picture.Natural < picture.Whole);
+        Assert.Equal(picture.Natural, picture.Hyphen, 6);
+        Assert.Equal(40, picture.Glyph, 6);
     }
 
     /// <summary>

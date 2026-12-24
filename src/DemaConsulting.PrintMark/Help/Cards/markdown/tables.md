@@ -118,20 +118,19 @@ Revision histories and signatory blocks are generated from metadata and not writ
   the header, a multiline table has no closing line of dashes, or a word crosses the boundary of two columns, so the
   text is not aligned with the dashes. The text is written as ordinary Markdown. Complete the table, align its
   text with the dashes, or write a pipe table or a grid table.
-- `PM0027` (warning): the columns are too narrow for their longest words, even though long words (test names,
-  identifiers, paths) already break at their natural points, so words are broken between characters. Shorten the
-  text, use fewer columns, or use a smaller font.
+- `PM0027` (warning): the columns are too narrow, so words are broken between characters even after long words broke
+  at natural points and short ids at hyphens; or the text is scaled ("cannot fit one character per line in every
+  column"). Shorten the text, use fewer columns, or a landscape part.
 
 ## Long words
 
-A word that is wider than its column breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary
-(`aB`, or `ABc` before the `Bc`); when a piece between two such points is still too wide, it breaks anywhere. No
-hyphen is drawn, and copying or extracting the text gives the word back whole. Column widths take this into
-account, so a table of long test names that fits when its words break is not reported. A word of 20 characters or
-fewer, such as the id `REQ-001`, is never broken at a hyphen: its column is at least as wide as the whole id wherever
-the table allows it (also when the dashes of the separator row give it less), and the columns of long words give up
-width first. `break-tokens: false` in the `table` style lets a hyphenated word of more than 20 characters wrap after
-its hyphens instead, see [[theme/tables]].
+A word wider than its column goes down a ladder, only as far as it needs: it breaks after `_`, `.`, `/`, `\`,
+`-`, or `:` and at a camelCase boundary (`aB`, `ABc`), never between a hyphen and a digit; if a piece is still too
+wide, a short id such as `REQ-001` breaks at its hyphen; last it breaks anywhere. No hyphen is drawn, and copying
+gives the word back whole. Column widths take this into account. A word of 20 characters or fewer, such as the id
+`REQ-001`, stays whole while the table allows it: its column is at least as wide as the id wherever there is room
+(also when the dashes of the separator row give it less), and long words give up width first. `break-tokens: false` in
+the `table` style skips the natural points and the id hyphens, see [[theme/tables]].
 
 ## Labels
 

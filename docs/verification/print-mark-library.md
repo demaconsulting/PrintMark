@@ -1291,6 +1291,28 @@ The tests are in `PrintMarkLibraryLongTokenTests.cs`.
   document of the issue compiled at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no
   accessibility finding, passes the PDF/A and PDF/UA checkers, and has the whole ID at the start of its row.
 
+The break ladder tests (`PrintMark-Lib-BreakLadder`, and `PrintMark-Lib-LongTokens`) are in the same file:
+
+- `PrintMarkLibrary_Ladder_RoomForEverything_IdsAndNamesWhole`: a table with room has no diagnostic and each row on one
+  line (`REQ-001 Short_Name`).
+- `PrintMarkLibrary_Ladder_LongTestName_BreaksAtNaturalPointsNeverBeforeADigit`: four columns of a test name with `-001`
+  in it have no `PM0027`, no line past the margin, no name whole on a line, no piece that ends at a hyphen, `Ladder-001`
+  on a line, and the names whole in the extracted text.
+- `PrintMarkLibrary_Ladder_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak`: six columns of the ID
+  `SYS-REQ-0001234` have no `PM0027`, only pieces that end at a hyphen or are the digits, the whole IDs in the extracted
+  text, and no accessibility finding.
+- `PrintMarkLibrary_Ladder_TwoHundredCharacterHash_CharacterBreaksWithPm0027`: a table with `REQ-001`, a hash of 200
+  characters, and a sentence has exactly one `PM0027` warning that names breaking between characters, no line past the
+  margin, the ID at the start of its row, the row whole in the extracted text, and no accessibility finding.
+- `PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs`: with `break-tokens: false` the crowded table is
+  reported once, no line goes past the margin, and every character is drawn.
+- `PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage`: forty columns have one `PM0027` warning with
+  the floor message and the advice for a landscape part, no accessibility finding, every letter smaller than 9.5 points
+  and inside the margins, no two letters of a line overlapping, and every header and word whole in the extracted text.
+- `PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid`: the crowded table, the hash table, and the forty
+  columns at PDF/A-3a and 3b are byte for byte the same when compiled twice, have no PDF/A and no accessibility finding,
+  and pass the PDF/A and PDF/UA checkers.
+
 The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
 which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text
 with the switch off) is extracted as before, with a space after the hyphen.

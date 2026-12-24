@@ -102,6 +102,43 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and --strict, the break ladder at the extremes: a crowded table of IDs breaks at the
+    ///     hyphens without any report, a table with a 200-character hash and a table of forty columns are reported with
+    ///     PM0027 (the second with the message that text is scaled), PM0027 stays a warning (exit code 0), and a second build
+    ///     gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly()
+    {
+        // Arrange
+        static string Grid(int columns, string cell) =>
+            "| " + string.Join(" | ", Enumerable.Range(1, columns).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", columns)) + "\n| " + string.Join(" | ", Enumerable.Repeat(cell, columns)) + " |\n";
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: crowded, files: [crowded.md]}\n  - {id: hash, files: [hash.md]}\n  - {id: wide, files: [wide.md]}\n");
+        Write(folder, "docs/crowded.md", "# Crowded\n\n" + Grid(6, "SYS-REQ-0001234"));
+        Write(folder, "docs/hash.md", "# Hash\n\n| ID | Hash |\n|---|---|\n| REQ-001 | " + hash + " |\n");
+        Write(folder, "docs/wide.md", "# Wide\n\n" + Grid(40, "WWWWWWWWWW"));
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success, two warnings (the hash and the forty columns), none for the crowded IDs
+        Assert.Equal([0, 0], [first, second]);
+        Assert.Equal(2, Regex.Matches(error, "PM0027", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Contains("text is scaled", error, StringComparison.Ordinal);
+        Assert.Contains("between characters", error, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the IDs of the crowded table are whole in the extracted text
+        using var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf")));
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat("SYS-REQ-0001234", 6)), text, StringComparison.Ordinal);
+        Assert.Contains("REQ-001 " + hash, text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.
