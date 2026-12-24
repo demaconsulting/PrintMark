@@ -52,18 +52,76 @@ sections:
 
               - id: PrintMark-LineBreaker-HyphenBreaks
                 title: >-
-                  The LineBreaker shall allow a line to break after a hyphen or dash that follows a letter or digit
-                  inside a word, also when the hyphen starts a piece of text of another style than the letter before
-                  it, and not after any other hyphen.
+                  The LineBreaker shall allow a line to break after a hyphen that follows a letter or digit inside a
+                  word only when the word (the characters between two spaces) is longer than 20 characters and its
+                  style does not break tokens, and shall allow it after an en dash or an em dash that follows a letter
+                  or digit in any word, also when the dash starts a piece of text of another style than the letter
+                  before it, and not after any other hyphen or dash.
                 justification: |
-                  Compound words and ranges are long and common; breaking after the hyphen avoids splitting them in
-                  the middle of a syllable, while a minus sign must stay with its number. Emphasis often ends just
-                  before a hyphen, which must not hide the opportunity.
+                  Long compound words and ranges are common in prose; breaking after the hyphen avoids splitting them
+                  in the middle of a syllable, while a minus sign must stay with its number and a short word or an ID
+                  such as well-known or REQ-001 must stay whole, so that a reader can scan and search it. Emphasis often
+                  ends just before a hyphen, which must not hide the opportunity. This requirement replaces the
+                  earlier one that allowed the break after every hyphen inside a word, whatever its length; a hyphen
+                  of a short token is no break opportunity any more (see the requirements for short tokens).
                 tests:
-                  - LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen
+                  - LineBreaker_Break_HyphenInsideLongWord_AllowsBreakAfterHyphen
                   - LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen
                   - LineBreaker_Break_LeadingHyphen_DoesNotCreateBreakOpportunity
                   - LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity
+
+              - id: PrintMark-LineBreaker-ShortTokensWhole
+                title: >-
+                  The LineBreaker shall never break a token of 20 characters or fewer (a run of characters between
+                  two spaces, such as REQ-001, SYS-1042, or well-known) at a hyphen, and shall break such a token
+                  inside only when it is wider than a whole line (at its natural points for a style that breaks
+                  tokens, between characters otherwise); a token that fits a line, also one of exactly the width of
+                  the line, moves whole to the next line, also when its pieces have different styles, and a token of
+                  21 characters is not short.
+                justification: |
+                  IDs in requirement, trace, and review tables are keyed on tokens such as REQ-001; a hyphen in a short
+                  token that wraps the ID over two lines ("REQ-" over "001") is hard to scan and to search. The limit of
+                  20 characters is a constant of the breaker, not a theme key; long names and paths are not IDs and
+                  keep breaking at natural points.
+                tests:
+                  - LineBreaker_Break_ShortHyphenatedToken_IsNeverBrokenAtTheHyphen
+                  - LineBreaker_Break_TokenLengthBoundary_KeepsShortTokensWholeAndBreaksLongOnes
+                  - LineBreaker_Break_ShortTokenAcrossStyles_StaysWhole
+                  - LineBreaker_Break_ShortIdExactlyTheWidthOrOneCharacterWider_StaysWholeOrBreaks
+                  - LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtTheHyphenWhenTokensBreak
+                  - LineBreaker_Break_TrailingHyphenBeforeSpace_KeepsTheWordAndTheSpaceBreak
+                  - LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces
+
+              - id: PrintMark-LineBreaker-BreakTokensOffHyphen
+                title: >-
+                  The LineBreaker shall make the break-tokens switch of a style decide the hyphens of a token longer
+                  than 20 characters: with the switch off, the line may break after each hyphen of such a token; with
+                  the switch on, a hyphen is no break opportunity, the token moves whole to the next line when it fits
+                  a line, and when it is wider than a line it breaks at its natural points, the hyphens among them.
+                justification: |
+                  The typography and table break-tokens switches were read but made no difference to a hyphen; the
+                  switch now states what it says: on keeps a token whole until it cannot fit, off keeps the legacy
+                  wrapping at the hyphens of long compound words.
+                tests:
+                  - LineBreaker_Break_BreakTokensTrue_HyphenatedTokenMovesWholeUntilWiderThanALine
+                  - LineBreaker_Break_HyphenInsideLongWord_AllowsBreakAfterHyphen
+
+              - id: PrintMark-LineBreaker-TokenTiers
+                title: >-
+                  The LineBreaker shall measure three minimum widths of a text: the narrowest width, where every token
+                  is whole; the soft minimum, where only the tokens longer than 20 characters break at their natural
+                  points and short tokens stay whole; and the hard minimum, where every token breaks at its natural
+                  points; each never wider than the one before it, with a picture counted as a long token.
+                justification: |
+                  A table can keep the IDs of its first column whole while it breaks the long test names of the other
+                  columns only when it knows what each kind of token needs.
+                tests:
+                  - LineBreaker_NaturalWidthsWithTiers_ShortHyphenatedId_StaysWholeUntilTheHardMinimum
+                  - LineBreaker_NaturalWidthsWithTiers_LongTokenAndShortId_ShrinkInTiers
+                  - LineBreaker_NaturalWidthsWithTiers_TokenLengthBoundary_IsTwentyCharacters
+                  - LineBreaker_NaturalWidthsWithTiers_EmptyInputAndPicture_AreZeroAndScalable
+                  - LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak
+                  - LineBreaker_NaturalWidths_HyphenAndForcedBreak_BreakOpportunitiesCount
 
               - id: PrintMark-LineBreaker-InlineStyles
                 title: >-
@@ -295,6 +353,7 @@ sections:
                   A table can only size its columns when it knows how narrow a cell can be made.
                 tests:
                   - LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece
+                  - LineBreaker_NaturalWidthsWithTiers_LongTokenAndShortId_ShrinkInTiers
 
               - id: PrintMark-LineBreaker-BreakTokensOff
                 title: >-

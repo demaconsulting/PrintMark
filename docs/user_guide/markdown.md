@@ -300,12 +300,16 @@ table style. When the longest source line of a pipe table is more than 72 charac
 dashes in the separator row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row
 repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans
 columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written as plain
-text, both with a note (`PM0001`). A word that is wider than its column (a test name, a requirement id, a namespace, a
-path) breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary; a piece that is still too wide breaks
-anywhere. No hyphen is drawn, and copying or extracting the text gives the word back whole. The column widths take these
-breaks into account. When the columns cannot all be given even the width that the pieces of the longest words need, the
-columns are squeezed and the words that do not fit are broken between characters (`PM0027`). The `break-tokens` key of
-the table style turns the breaking off.
+text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path) breaks after
+`_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary; a piece that is still too wide breaks anywhere. No hyphen
+is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as
+the requirement id `REQ-001`, is never broken at its hyphen: the column is at least as wide as the whole id wherever the
+table allows it, even when the dashes of the separator row give the column less, and the columns of long words give up
+their width first. The column widths take the breaks of long words into account. When the columns cannot all be given
+even the width that the pieces of the longest words need, the columns are squeezed and the words that do not fit are
+broken between characters (`PM0027`). The `break-tokens` key of the table style decides what a long word does: `true`
+(the default) keeps a word whole while it fits a line, and breaks it at its natural points when it does not; `false`
+lets a hyphenated word of more than 20 characters wrap after each of its hyphens, as ordinary text does.
 
 ## Figures
 

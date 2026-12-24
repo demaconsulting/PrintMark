@@ -353,6 +353,21 @@ sections:
         tests:
           - PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict
 
+      - id: PrintMark-Tool-ShortIds
+        title: >-
+          The tool shall compile a project whose pipe table has a narrow ID column and a column of long text (the
+          delimiter row gives the ID column a width far below the ID) with `--strict` and exit with code 0 and no
+          diagnostic, writing a PDF file in which each short ID such as REQ-001 is one piece of text on one line beside
+          its row, never split at its hyphen ("REQ-" over "001"), with both rows complete in the extracted text, and
+          the same bytes for the same input.
+        tags: [system]
+        justification: |
+          Requirement and trace tables of controlled documents key on IDs such as REQ-001 and SYS-1042; a split ID is
+          hard to scan and to search, and the pipeline that the tool replaces kept them whole. The command of the
+          issue (a project, confined file access, strict) is the one that a documentation build runs.
+        tests:
+          - PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly
+
       - id: PrintMark-Tool-Theme
         title: >-
           The tool shall style the document with the theme files given with `--theme` (more than once to layer them, the

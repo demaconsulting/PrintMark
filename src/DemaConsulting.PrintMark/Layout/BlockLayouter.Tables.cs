@@ -85,16 +85,16 @@ internal sealed partial class BlockLayouter
         var measures = new List<TableLayouter.CellMeasure>();
         foreach (var cell in plans.SelectMany(plan => plan.Cells))
         {
-            var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks(cell.Items);
-            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides, hard + padSides));
+            var (min, max, soft, hard) = LineBreaker.NaturalWidthsWithTiers(cell.Items);
+            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides, hard + padSides, soft + padSides));
         }
 
-        var (minWidths, maxWidths, hardWidths) = TableLayouter.MeasureColumnsWithBreaks(columnCount, measures, padSides + 1);
+        var (minWidths, maxWidths, softWidths, hardWidths) = TableLayouter.MeasureColumnTiers(columnCount, measures, padSides + 1);
         var relative = table.Columns.Count == columnCount && table.Columns.All(column => column.RelativeWidth is > 0)
             ? table.Columns.Select(column => column.RelativeWidth).ToArray()
             : null;
         var available = style.WidthFraction is { } fraction ? frame.Width * fraction : frame.Width;
-        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed, hardWidths);
+        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed, hardWidths, softWidths);
         if (squeezed)
         {
             _diagnostics.Add(new Diagnostic(

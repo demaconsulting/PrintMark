@@ -37,19 +37,22 @@ public class TableLayoutTests
     }
 
     /// <summary>
-    ///     Proves that a break after a hyphen makes a narrower narrowest width, and that a forced break ends the widest line.
+    ///     Proves that a break after a hyphen of a long token makes a narrower narrowest width, that a short hyphenated token is one unbreakable chunk, and that a forced break ends the widest line.
     /// </summary>
     [Fact]
     public void LineBreaker_NaturalWidths_HyphenAndForcedBreak_BreakOpportunitiesCount()
     {
         // Act
-        var (hyphenMin, hyphenMax) = LineBreaker.NaturalWidths([LayoutTestSupport.Run("well-known")]);
+        var (hyphenMin, hyphenMax) = LineBreaker.NaturalWidths([LayoutTestSupport.Run("straightforward-wellknown")]);
+        var (shortMin, shortMax) = LineBreaker.NaturalWidths([LayoutTestSupport.Run("well-known")]);
         var (_, forcedMax) = LineBreaker.NaturalWidths([LayoutTestSupport.Run("aa bb"), new ForcedBreak(), LayoutTestSupport.Run("cccccccc")]);
         var (emptyMin, emptyMax) = LineBreaker.NaturalWidths([]);
 
         // Assert
-        Assert.Equal(Math.Max(LayoutTestSupport.Width("well-"), LayoutTestSupport.Width("known")), hyphenMin, 6);
-        Assert.Equal(LayoutTestSupport.Width("well-known"), hyphenMax, 6);
+        Assert.Equal(Math.Max(LayoutTestSupport.Width("straightforward-"), LayoutTestSupport.Width("wellknown")), hyphenMin, 6);
+        Assert.Equal(LayoutTestSupport.Width("straightforward-wellknown"), hyphenMax, 6);
+        Assert.Equal(LayoutTestSupport.Width("well-known"), shortMin, 6);
+        Assert.Equal(LayoutTestSupport.Width("well-known"), shortMax, 6);
         Assert.Equal(LayoutTestSupport.Width("cccccccc"), forcedMax, 6);
         Assert.Equal(0, emptyMin);
         Assert.Equal(0, emptyMax);

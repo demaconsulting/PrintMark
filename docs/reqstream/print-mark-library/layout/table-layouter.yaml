@@ -86,6 +86,27 @@ sections:
                   - TableLayouter_AllocateWidths_HardMinimumFits_SharesTheWidthAndIsNotSqueezed
                   - TableLayouter_AllocateWidths_RelativeWidths_LiftToTheHardMinimumBeforeSqueezing
 
+              - id: PrintMark-TableLayouter-WholeTokenMinimum
+                title: >-
+                  The TableLayouter shall, when the whole tokens of a table do not fit, first shrink the columns from
+                  their narrowest widths toward their soft minimums (only tokens longer than 20 characters break) in
+                  proportion to what each column can give, so that a column of short tokens such as REQ-001 keeps its
+                  whole width while a column of long names takes the loss, then shrink them from the soft toward the
+                  hard minimums, lift columns of relative width through the same three steps, always add up to the width
+                  of the table, and scale the columns down and report the table as squeezed only when even the hard
+                  minimums do not fit.
+                justification: |
+                  Requirement and trace tables are keyed on IDs; the ID column must never be narrower than its longest
+                  ID where the page allows it, and the width that a table lacks must come from the columns whose tokens
+                  are long names and paths, which survive being broken.
+                tests:
+                  - TableLayouter_MeasureColumnTiers_SoftAndHardMinimum_FollowTheCellsAndAreOrdered
+                  - TableLayouter_AllocateWidths_Tiers_ShortTokenColumnsAreShrunkLast
+                  - TableLayouter_AllocateWidths_TierBoundaries_FillTheTableExactly
+                  - TableLayouter_AllocateWidths_Tiers_OverflowSqueezesAndReports
+                  - TableLayouter_AllocateWidths_Tiers_WholeTokensFitOrNothingToGive_AreUnchanged
+                  - TableLayouter_AllocateWidths_Tiers_RelativeWidthsLiftThroughTheCascade
+
               - id: PrintMark-TableLayouter-BreakTokensSqueezed
                 title: >-
                   The TableLayouter shall report a table as squeezed only when even the widths of the pieces of its

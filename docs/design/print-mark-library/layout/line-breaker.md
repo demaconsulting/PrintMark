@@ -30,7 +30,9 @@ for code.
   run is never merged with plain text; it moves the drawing only, so `Measure` and every width the breaker computes
   ignore it. The `BreakTokens` flag of the style (the `break-tokens` of the table style for cells, of `inline-code` for
   code spans, and of `typography` for other text) is part of the equality too: a word of such a style that is wider
-  than a line may break at its natural points (see `FindSoftBreaks` below) instead of only between characters.
+  than a line may break at its natural points (see `FindSoftBreaks` below) instead of only between characters, and a
+  hyphen inside a token of such a style is never a place to break a token that fits a line (see *Hyphens inside tokens*
+  below).
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style), `ForcedBreak`, and
   `InlineImageItem` (a picture or an equation with its width, the `InlinePicture` to draw, and the style of the text
   around it). The `InlinePicture` says how high the picture stands above the baseline of the line (`Height`) and how
@@ -61,7 +63,9 @@ dropped; a line feed inside a text is a forced break (the same piece as a `Force
 it is dropped with the line and the white space after it is dropped at the start of the next one); an inline picture is
 a word piece of its own width and no text that sticks to the text next to it until a space or a dash allows a break, and
 the carried character is cleared after it; a word is cut into pieces at style changes; a piece ends with a break
-opportunity after a hyphen, en or em dash that follows a letter or digit. A zero-width space (U+200B) is also a break
+opportunity after a hyphen, en or em dash that follows a letter or digit (the pieces that end at a hyphen-minus or a
+hyphen carry `HyphenBreak`, and a final pass takes the break away from them where the token must stay whole, see
+*Hyphens inside tokens* below). A zero-width space (U+200B) is also a break
 opportunity; it is not part of any piece, so it is neither drawn nor measured (generated reports use it to let long
 identifiers wrap). The previous character of the current word is carried across items, so that a dash at the start of an
 item follows the last letter or digit of the previous item and is a break opportunity; the carried character is cleared
@@ -94,6 +98,21 @@ fallback chain; a word with a symbol that another face draws is one word whose w
 characters of the input appear in order, except that white space is folded and trimmed; every line is no wider than
 `width` (plus a tolerance of 0.001 points) unless a single character alone is wider.
 
+##### Hyphens inside tokens
+
+A token is the run of word pieces between two spaces or forced breaks, whatever the styles of its pieces.
+`ShortTokenLength` is 20 text elements (a constant of the unit, not a theme key); a token that holds a picture counts as
+long. After tokenizing, `DemoteHyphenBreaks` goes through every token and, for every piece that ends at a hyphen-minus
+or a hyphen inside the token (not at its end), clears the break opportunity when the token is short (20 text elements or
+fewer), or when the style of the piece breaks tokens (`BreakTokens`). The en dash and the em dash and the zero-width
+space stay break opportunities everywhere. The result: a short token such as `REQ-001`, `SYS-1042`, or `well-known` is
+one unbreakable chunk under both values of the flag and moves whole to the next line when it does not fit the line it is
+on; a token of 21 or more text elements of a style without the flag still breaks after each of its hyphens, as it did
+(the legacy wrapping of long compound words); a token of a style with the flag stays whole while it fits a line. The
+piece keeps its `HyphenBreak` mark, because the hyphen remains one of the natural break points of a token that is wider
+than a line: the unit `NaturalUnits` closes its segment after such a piece. A chunk of a style without the flag that is
+wider than a line is split between text elements as before.
+
 ##### Breaking long tokens
 
 For a word of a style with `BreakTokens`, tokenizing records the soft break points of the word
@@ -113,7 +132,9 @@ breaks tokens carries `WordContinues` (the mark is taken back when a space or a 
 adds no line-end space after it.
 
 The two fall-backs are the same as before for text without the flag: a chunk that is wider than a line is split between
-text elements.
+text elements. A short token of a style that breaks tokens, when it is wider than a line, is split at its natural
+points, the hyphens among them, so `REQ-001` in a column that is narrower than the whole ID but wider than `REQ-` breaks
+after the hyphen and still gives `REQ-001` when the text is extracted.
 
 ##### LineBreaker.NaturalWidths(items)
 
@@ -128,11 +149,24 @@ null.
 ##### LineBreaker.NaturalWidthsWithBreaks(items)
 
 The same measurement with a third result, the hard minimum: the width of the widest stretch of text that no soft break
-point splits (a chunk of a style without the flag is one stretch). It is never more than the narrowest width, and equal
+point splits (a chunk of a style without the flag is one stretch; the hyphen of a token of a style with the flag ends a
+stretch although it is no break of a token that fits a line). It is never more than the narrowest width, and equal
 to it for text without soft break points. Table layout passes it on so that a column is only called too narrow when even
 the pieces of its long tokens do not fit. An inline picture (an equation) counts for half of its width in the hard
 minimum, because the layout scales a picture that is wider than its column down to the column; it counts for its whole
-width in the narrowest width. `NaturalWidths` is this method without the third result.
+width in the narrowest width. `NaturalWidths` is this method without the third result, and this method is
+`NaturalWidthsWithTiers` without its soft minimum.
+
+##### LineBreaker.NaturalWidthsWithTiers(items)
+
+Returns four numbers: the narrowest width (`Min`), the widest (`Max`), the soft minimum (`SoftMin`), and the hard
+minimum (`HardMin`). The pieces of the input are cut into tokens as in *Hyphens inside tokens*; for each token the unit
+finds the widest unbreakable chunk (`Min` of the token, which is the whole token when its hyphens do not break) and the
+widest stretch that no natural break point splits (`Hard` of the token), and the soft width of the token is its `Min`
+when the token is short (20 text elements or fewer, and no picture) and its `Hard` otherwise. Every result is the widest
+of its kind over all tokens, so `HardMin <= SoftMin <= Min`. A column of IDs therefore has a soft minimum that is the
+whole ID, a column of long test names a soft minimum that is the widest piece between natural points, and a mixed cell
+the larger of the two. Table layout uses the three numbers to shrink the long-token columns first.
 
 ##### LineBreaker.WrapPreformatted(text, style, width)
 

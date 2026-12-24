@@ -51,9 +51,10 @@ sections:
 
           - id: PrintMark-Layout-TextFlow
             title: >-
-              The Layout subsystem shall break running text into lines that fit between the margins, at spaces and
-              after hyphens, without losing or reordering any word, and shall start a new line where the author asked
-              for one.
+              The Layout subsystem shall break running text into lines that fit between the margins, at spaces, after
+              the hyphens of words longer than 20 characters, and after en and em dashes, without losing or reordering
+              any word and never at the hyphen of a short word or id such as well-known or REQ-001, and shall start a
+              new line where the author asked for one.
             justification: |
               Text that runs past the margin cannot be read or printed; breaking only at word boundaries keeps the
               text readable, and honoring explicit line breaks keeps the author's formatting.
@@ -1756,21 +1757,29 @@ sections:
               The Layout subsystem shall let a long unbroken token (an identifier, test name, path, or id) in a table
               cell or in inline code break at its natural points, after an underscore, dot, slash, backslash, hyphen, or
               colon and at camelCase boundaries, and anywhere when a piece is still wider than a line, without a hyphen
-              and keeping the whole token for extraction; size the columns of a table so that it is reported as too
-              narrow only when the pieces of its tokens cannot fit; leave the layout of text that does not overflow as
-              it was; and give the same layout for the same input.
+              and keeping the whole token for extraction; never break a token of 20 characters or fewer, such as
+              REQ-001, at a hyphen, and size the columns of a table so that such a token is whole wherever the width
+              allows, long tokens give up width first, and a table is reported as too narrow only when the pieces of its
+              tokens cannot fit; make the break-tokens switches of the typography and of the table style decide the
+              hyphens of tokens longer than 20 characters; leave the layout of text that does not overflow as it was;
+              and give the same layout for the same input.
             justification: |
               Generated reports and trace matrices print long names without spaces. A layout that runs them past the
               margin, or squeezes a table that would fit with broken names, cannot replace the pipeline that wrapped
               them.
             tests:
               - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
+              - LayoutSubsystem_ShortIds_StayWholeInATableWithANarrowIdColumn
             children:
               - PrintMark-LineBreaker-BreakTokens
               - PrintMark-LineBreaker-BreakTokensWhole
               - PrintMark-LineBreaker-BreakTokensMarked
               - PrintMark-LineBreaker-BreakTokensNarrowest
               - PrintMark-LineBreaker-BreakTokensOff
+              - PrintMark-LineBreaker-ShortTokensWhole
+              - PrintMark-LineBreaker-BreakTokensOffHyphen
+              - PrintMark-LineBreaker-TokenTiers
+              - PrintMark-TableLayouter-WholeTokenMinimum
               - PrintMark-TableLayouter-BreakTokens
               - PrintMark-TableLayouter-BreakTokensSqueezed
               - PrintMark-TableLayouter-BreakTokensUnchanged

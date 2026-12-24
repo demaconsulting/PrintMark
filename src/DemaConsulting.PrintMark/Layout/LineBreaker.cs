@@ -45,9 +45,12 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     through it, so the note stands at the bottom of the page that holds the line. Compared by reference.
 /// </param>
 /// <param name="BreakTokens">
-///     Whether a word that is wider than a line may break inside, at its natural points (after <c>_ . / \ - :</c> and at
-///     camelCase boundaries) and, when nothing else fits, between any two characters. No hyphen is drawn and text
-///     extraction keeps the original word (see <see cref="TokenFragment"/>). Table cells and inline code switch it on.
+///     Whether a token (a word without spaces) that is wider than a line may break inside, at its natural points (after
+///     <c>_ . / \ - :</c> and at camelCase boundaries) and, when nothing else fits, between any two characters. No hyphen
+///     is drawn and text extraction keeps the original word (see <see cref="TokenFragment"/>). A token that fits a line is
+///     never broken at a hyphen when the flag is set (it moves whole to the next line); when it is not set, a hyphen inside
+///     a token longer than <see cref="LineBreaker.ShortTokenLength"/> characters is still a place to break. A token of that
+///     length or less is never broken at a hyphen under either value. Table cells and inline code switch it on.
 /// </param>
 internal sealed record RunStyle(
     FontFace Face,
@@ -237,6 +240,13 @@ internal static class LineBreaker
     private const double ShrinkablePictureShare = 0.5;
 
     /// <summary>
+    ///     The length in text elements up to which a token (a run of characters between spaces) counts as short: a short
+    ///     token such as <c>REQ-001</c> is never broken at a hyphen, it breaks inside only when it is wider than a whole
+    ///     line. The limit is a constant of the breaker, not a theme key.
+    /// </summary>
+    internal const int ShortTokenLength = 20;
+
+    /// <summary>
     ///     The zero-width space (U+200B), which marks a place where a line may break and is not drawn.
     /// </summary>
     private const int ZeroWidthSpace = 0x200B;
@@ -277,6 +287,11 @@ internal static class LineBreaker
     ///     that breaks tokens), so that a line ending here adds no space to the extracted text.
     /// </param>
     /// <param name="Picture">The picture of a piece that is an inline image; <see langword="null"/> for text.</param>
+    /// <param name="HyphenBreak">
+    ///     Whether the piece ends at a hyphen-minus or hyphen inside a token (the place where a line used to break); the
+    ///     flag stays when the break is taken away from a token that is short or of a style that breaks tokens, because the
+    ///     place is still a natural break point of a token that is wider than a line.
+    /// </param>
     private sealed record Piece(
         PieceKind Kind,
         string Text,
@@ -286,7 +301,8 @@ internal static class LineBreaker
         IReadOnlyList<int>? SoftBreaks = null,
         TokenFragment? Fragment = null,
         bool WordContinues = false,
-        InlinePicture? Picture = null);
+        InlinePicture? Picture = null,
+        bool HyphenBreak = false);
 
     /// <summary>
     ///     Breaks text into lines no wider than a width, optionally justifying them.
@@ -295,8 +311,10 @@ internal static class LineBreaker
     ///     <para>
     ///         White space of any kind (except non-breaking spaces and the line feed) between words becomes one ordinary
     ///         space; a line feed inside a text item is a forced break; leading and trailing white space of a line is
-    ///         dropped. A line may break at a space, after a hyphen or dash that follows a letter or digit, and at a
-    ///         forced break. An inline picture is a word of its own width. A word that is wider than a line moves to a
+    ///         dropped. A line may break at a space, after a dash inside a word (a hyphen only inside a token longer than
+    ///         <see cref="ShortTokenLength"/> characters of a style that does not break tokens: a short token such as
+    ///         <c>REQ-001</c> is never broken at a hyphen), and at a forced break. An inline picture is a word of its own
+    ///         width. A word that is wider than a line moves to a
     ///         line of its own and is split between characters, so no line is wider than <paramref name="width"/> unless
     ///         one character alone is.
     ///     </para>
@@ -413,53 +431,184 @@ internal static class LineBreaker
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
     public static (double Min, double Max, double HardMin) NaturalWidthsWithBreaks(IReadOnlyList<IInlineItem> items)
     {
+        var (min, max, _, hardMin) = NaturalWidthsWithTiers(items);
+        return (min, max, hardMin);
+    }
+
+    /// <summary>
+    ///     Measures the narrowest and the widest width that text can take, and two narrower widths for text of a style that
+    ///     breaks tokens: the soft minimum and the hard minimum.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The narrowest width is the width of the widest unbreakable chunk: a short token (see
+    ///         <see cref="ShortTokenLength"/>) is one chunk however many hyphens it holds, so a column that holds
+    ///         <c>REQ-001</c> is never narrower than the whole ID where the width allows it. The soft minimum is the same
+    ///         except that a token longer than <see cref="ShortTokenLength"/> characters counts at its natural break points
+    ///         (long test names and paths shrink first, short IDs stay whole). The hard minimum counts every token at its
+    ///         natural break points.
+    ///     </para>
+    ///     <para>
+    ///         For text of a style that does not break tokens the three minimums are equal except that a hyphenated token
+    ///         longer than <see cref="ShortTokenLength"/> is counted by its parts.
+    ///     </para>
+    /// </remarks>
+    /// <param name="items">The text items and forced breaks in order. Must not be null.</param>
+    /// <returns>
+    ///     The narrowest width, the widest width, the soft minimum, and the hard minimum in points, each of the three
+    ///     minimums never more than the one before; all 0 for input without text.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="items"/> is null.</exception>
+    public static (double Min, double Max, double SoftMin, double HardMin) NaturalWidthsWithTiers(IReadOnlyList<IInlineItem> items)
+    {
         ArgumentNullException.ThrowIfNull(items);
 
         var pieces = Tokenize(items);
         double min = 0;
         double max = 0;
-        double chunk = 0;
+        double softMin = 0;
         double hardMin = 0;
-        double stretch = 0;
         double line = 0;
         double pendingSpace = 0;
         var lineHasWord = false;
-        foreach (var piece in pieces)
+        var index = 0;
+        while (index < pieces.Count)
         {
-            switch (piece.Kind)
+            var piece = pieces[index];
+            if (piece.Kind == PieceKind.Forced)
             {
-                case PieceKind.Forced:
-                    max = Math.Max(max, line);
-                    line = 0;
-                    pendingSpace = 0;
-                    lineHasWord = false;
-                    chunk = 0;
-                    stretch = 0;
-                    break;
-                case PieceKind.Space:
-                    // A space only counts when a word follows on the same line
-                    pendingSpace = lineHasWord ? piece.Width : 0;
-                    chunk = 0;
-                    stretch = 0;
-                    break;
-                default:
-                    line += pendingSpace + piece.Width;
-                    pendingSpace = 0;
-                    lineHasWord = true;
-                    chunk += piece.Width;
-                    min = Math.Max(min, chunk);
-                    stretch = AddStretch(piece, stretch, ref hardMin);
-                    if (piece.BreakAfter)
-                    {
-                        chunk = 0;
-                        stretch = 0;
-                    }
+                max = Math.Max(max, line);
+                line = 0;
+                pendingSpace = 0;
+                lineHasWord = false;
+                index++;
+                continue;
+            }
 
-                    break;
+            if (piece.Kind == PieceKind.Space)
+            {
+                // A space only counts when a word follows on the same line
+                pendingSpace = lineHasWord ? piece.Width : 0;
+                index++;
+                continue;
+            }
+
+            // One token: the word pieces up to the next space or forced break
+            var end = TokenEnd(pieces, index);
+            line += pendingSpace;
+            pendingSpace = 0;
+            lineHasWord = true;
+            double chunk = 0;
+            double stretch = 0;
+            double tokenMin = 0;
+            double tokenHard = 0;
+            for (var i = index; i < end; i++)
+            {
+                var word = pieces[i];
+                line += word.Width;
+                chunk += word.Width;
+                tokenMin = Math.Max(tokenMin, chunk);
+                stretch = AddStretch(word, stretch, ref tokenHard);
+                if (word.BreakAfter)
+                {
+                    chunk = 0;
+                    stretch = 0;
+                }
+                else if (word.HyphenBreak && word.Style!.BreakTokens)
+                {
+                    // The hyphen is no break of a token that fits a line, but it is a natural point of one that does not
+                    stretch = 0;
+                }
+            }
+
+            tokenHard = Math.Min(tokenHard, tokenMin);
+            min = Math.Max(min, tokenMin);
+            hardMin = Math.Max(hardMin, tokenHard);
+            softMin = Math.Max(softMin, IsShortToken(pieces, index, end) ? tokenMin : tokenHard);
+            index = end;
+        }
+
+        hardMin = Math.Min(hardMin, min);
+        softMin = Math.Min(Math.Max(softMin, hardMin), min);
+        return (min, Math.Max(max, line), softMin, hardMin);
+    }
+
+    /// <summary>
+    ///     Finds the end of the token that starts at a word piece: the index after its last word piece.
+    /// </summary>
+    /// <param name="pieces">The pieces.</param>
+    /// <param name="start">The index of the first word piece of the token.</param>
+    /// <returns>The index of the first piece after the token (a space, a forced break, or the end).</returns>
+    private static int TokenEnd(List<Piece> pieces, int start)
+    {
+        var end = start;
+        while (end < pieces.Count && pieces[end].Kind == PieceKind.Word)
+        {
+            end++;
+        }
+
+        return end;
+    }
+
+    /// <summary>
+    ///     Determines whether a token is short: at most <see cref="ShortTokenLength"/> text elements, and no picture.
+    /// </summary>
+    /// <param name="pieces">The pieces.</param>
+    /// <param name="start">The index of the first word piece of the token.</param>
+    /// <param name="end">The index after the last word piece of the token.</param>
+    /// <returns><see langword="true"/> when the token is short.</returns>
+    private static bool IsShortToken(List<Piece> pieces, int start, int end)
+    {
+        var length = 0;
+        for (var i = start; i < end; i++)
+        {
+            if (pieces[i].Picture is not null)
+            {
+                // A picture counts as a long token: it is not something an ID is made of
+                return false;
+            }
+
+            length += StringInfo.ParseCombiningCharacters(pieces[i].Text).Length;
+            if (length > ShortTokenLength)
+            {
+                return false;
             }
         }
 
-        return (min, Math.Max(max, line), Math.Min(hardMin, min));
+        return true;
+    }
+
+    /// <summary>
+    ///     Takes the break away from the hyphens of the tokens that must not break there: a short token never breaks at a
+    ///     hyphen, and a token of a style that breaks tokens breaks inside only when it is wider than a line (at its natural
+    ///     points, the hyphens among them, see <c>LineBuilder.NaturalUnits</c>).
+    /// </summary>
+    /// <param name="pieces">The pieces; changed in place.</param>
+    private static void DemoteHyphenBreaks(List<Piece> pieces)
+    {
+        var start = 0;
+        while (start < pieces.Count)
+        {
+            if (pieces[start].Kind != PieceKind.Word)
+            {
+                start++;
+                continue;
+            }
+
+            var end = TokenEnd(pieces, start);
+            var isShort = IsShortToken(pieces, start, end);
+
+            // The break after the last piece of the token is the end of the token, not a hyphen inside it
+            for (var i = start; i < end - 1; i++)
+            {
+                if (pieces[i].HyphenBreak && (isShort || pieces[i].Style!.BreakTokens))
+                {
+                    pieces[i] = pieces[i] with { BreakAfter = false };
+                }
+            }
+
+            start = end;
+        }
     }
 
     /// <summary>
@@ -663,6 +812,7 @@ internal static class LineBreaker
             }
         }
 
+        DemoteHyphenBreaks(pieces);
         return pieces;
     }
 
@@ -727,10 +877,11 @@ internal static class LineBreaker
             word.Append(rune);
             afterSpace = false;
 
-            // A hyphen or dash inside a word, after a letter or digit, is a place where a line may break
+            // A hyphen or dash inside a word, after a letter or digit, is a place where a line may break (a hyphen only
+            // in a token that is long enough, see DemoteHyphenBreaks)
             if (previous is { } before && IsBreakableDash(rune) && Rune.IsLetterOrDigit(before))
             {
-                FlushWord(word, style, pieces, breakAfter: true);
+                FlushWord(word, style, pieces, breakAfter: true, hyphenBreak: rune.Value is 0x2D or 0x2010);
                 MarkContinuation(pieces, style);
                 previous = null;
                 continue;
@@ -830,7 +981,8 @@ internal static class LineBreaker
     /// <param name="style">The style of the characters.</param>
     /// <param name="pieces">The list that receives the piece.</param>
     /// <param name="breakAfter">Whether a line may break after the piece.</param>
-    private static void FlushWord(StringBuilder word, RunStyle style, List<Piece> pieces, bool breakAfter)
+    /// <param name="hyphenBreak">Whether the word ends at a hyphen inside a token (see <see cref="Piece.HyphenBreak"/>).</param>
+    private static void FlushWord(StringBuilder word, RunStyle style, List<Piece> pieces, bool breakAfter, bool hyphenBreak = false)
     {
         if (word.Length == 0)
         {
@@ -847,7 +999,7 @@ internal static class LineBreaker
         word.Clear();
         if (!style.SmallCaps)
         {
-            pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter, style.BreakTokens ? FindSoftBreaks(text) : null));
+            pieces.Add(new Piece(PieceKind.Word, text, style, style.Measure(text), breakAfter, style.BreakTokens ? FindSoftBreaks(text) : null, HyphenBreak: hyphenBreak));
             return;
         }
 
@@ -856,7 +1008,8 @@ internal static class LineBreaker
         for (var i = 0; i < parts.Count; i++)
         {
             var (partText, partStyle) = parts[i];
-            pieces.Add(new Piece(PieceKind.Word, partText, partStyle, partStyle.Measure(partText), breakAfter && i == parts.Count - 1));
+            var last = i == parts.Count - 1;
+            pieces.Add(new Piece(PieceKind.Word, partText, partStyle, partStyle.Measure(partText), breakAfter && last, HyphenBreak: hyphenBreak && last));
         }
     }
 
@@ -1066,6 +1219,12 @@ internal static class LineBreaker
                 }
 
                 open.Add(start == 0 ? piece : Slice(piece, start, piece.Text.Length));
+                if (piece.HyphenBreak)
+                {
+                    // The hyphen of a token that is wider than a line is one of its natural break points
+                    segments.Add(open);
+                    open = [];
+                }
             }
 
             if (open.Count > 0)

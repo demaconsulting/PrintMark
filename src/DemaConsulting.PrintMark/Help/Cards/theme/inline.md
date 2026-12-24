@@ -84,7 +84,8 @@ lower theme defines keeps the keys that you leave out; `none` as the value remov
 - `background`: a color for a panel behind the text, or `none`. The default is no panel of its own.
 - `break-tokens`: `true` by default. An identifier or path that is wider than a line breaks after `_ . / \ - :` and
   at camelCase boundaries, and anywhere when a piece is still too wide; no hyphen is drawn and extracted text keeps
-  the original. `false` breaks it only between characters.
+  the original. `false` breaks it only between characters, or after the hyphens of a word of more than 20 characters.
+  A code span of 20 characters or fewer is never broken at a hyphen.
 
 Give `size` or `scale`, not both: both in one map is a `PM0012` error at the `scale`, and neither value is
 applied (the previous value stays). A value out of its range is also `PM0012` and is not applied. The snippet

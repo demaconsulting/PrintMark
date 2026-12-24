@@ -216,6 +216,111 @@ public class PrintMarkLibraryLongTokenTests
     }
 
     /// <summary>
+    ///     The document of the issue (pipe table, delimiter dashes 3, 3, and 66): an ID column that the delimiter row makes far
+    ///     narrower than its IDs, a column of identifiers, and a column of long text.
+    /// </summary>
+    private const string IssueBody =
+        "# Requirements\n\n"
+        + "| ID | Subsystem | Requirement |\n"
+        + "| :--- | :--- | :-------------------------------------------------------------- |\n"
+        + "| REQ-001 | pump_driver | The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it. |\n"
+        + "| REQ-002 | pump_driver | The pump driver shall limit the commanded current to 12 A at all times during operation. |\n";
+
+    /// <summary>
+    ///     Proves the exact reproduction of the issue: the IDs <c>REQ-001</c> and <c>REQ-002</c> are drawn as one text line
+    ///     each, beside their row, and not as <c>REQ-</c> over <c>001</c>; both rows are complete in the extracted text; the
+    ///     compile reports nothing, and every line stays inside the margins. The theme switches (the table style and the
+    ///     typography either way) do not change that, because a short token never breaks at a hyphen.
+    /// </summary>
+    /// <param name="themeYaml">The theme YAML, or an empty string for the default theme.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("styles:\n  table: {break-tokens: false}\n")]
+    [InlineData("styles:\n  table: {break-tokens: true}\n")]
+    [InlineData("typography: {break-tokens: false}\n")]
+    [InlineData("typography: {break-tokens: true}\n")]
+    public void PrintMarkLibrary_LongTokens_IssueReproduction_RequirementIdsStayWhole(string themeYaml)
+    {
+        // Act
+        using var pdf = themeYaml.Length == 0 ? Compile(IssueBody, null, out var result) : CompileThemed(IssueBody, themeYaml, out result);
+
+        // Assert: nothing reported, nothing outside the margins
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var lines = pdf.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+
+        // Assert: each ID starts the line of its row, with its subsystem after it, and is never split at the hyphen (a split ID
+        // would give a line that starts with "REQ-" and a line that starts with the digits)
+        foreach (var id in new[] { "REQ-001", "REQ-002" })
+        {
+            Assert.Single(lines, line => line.Text.StartsWith(id + " pump_driver ", StringComparison.Ordinal));
+        }
+
+        Assert.DoesNotContain(lines, line => line.Text.StartsWith("REQ- ", StringComparison.Ordinal) || line.Text.StartsWith("00", StringComparison.Ordinal));
+
+        // Assert: both rows are complete in the extracted text
+        var text = pdf.FoldedAllText;
+        Assert.Contains("REQ-001 pump_driver The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it.", text, StringComparison.Ordinal);
+        Assert.Contains("REQ-002 pump_driver The pump driver shall limit the commanded current to 12 A at all times during operation.", text, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the keeping of short IDs next to the breaking of long names in the same table: the IDs of a trace matrix
+    ///     with a 20-character ID and a 21-character one stay whole in a narrow column, while a name that is far wider than
+    ///     its column still breaks at its natural points, as it did before.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_LongTokens_ShortIdsAndLongNamesInOneTable_IdsWholeNamesBroken()
+    {
+        // Arrange: IDs of 7 and 20 characters in front of test names that cannot fit their columns whole
+        const string Twenty = "PrintMark-Lib-Pdf-ab"; // 20 characters
+        var markdown = "| ID | Verified by | Also |\n| --- | --- | --- |\n"
+            + "| REQ-001 | " + LongTest + " | " + OtherTest + " |\n"
+            + "| " + Twenty + " | " + OtherTest + " | " + LongTest + " |\n";
+        Assert.Equal(20, Twenty.Length);
+
+        // Act
+        using var pdf = Compile(markdown, null, out var result);
+
+        // Assert: no report; the short IDs are whole lines; the long names are broken into several lines each
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var lines = pdf.Lines(0);
+        Assert.Contains(lines, line => line.Text.StartsWith("REQ-001 ", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.StartsWith(Twenty + " ", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Text.Contains(LongTest, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.StartsWith("PrintMarkLibrary_", StringComparison.Ordinal));
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        Assert.Contains("REQ-001 " + LongTest + " " + OtherTest, pdf.FoldedAllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the output of the document of the issue is the same for the same input, and that it is a valid,
+    ///     accessible PDF/A file (the tagged structure of the table is intact with the whole IDs).
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    public void PrintMarkLibrary_LongTokens_IssueDocument_IsDeterministicAndPdfAAndPdfUaValid(PdfALevel level)
+    {
+        // Arrange
+        var options = new CompileOptions { PdfA = level, AttachSources = false, CreationDate = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero) };
+
+        // Act
+        var first = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", IssueBody)], out var result);
+        var second = new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", IssueBody)], out _);
+        using var pdf = PdfReadback.Open(first);
+
+        // Assert
+        Assert.Equal(first, second);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Contains(pdf.Lines(0), line => line.Text.StartsWith("REQ-001 pump_driver ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the output with broken tokens is the same for the same input, and that it stays a valid, accessible
     ///     PDF/A file.
     /// </summary>

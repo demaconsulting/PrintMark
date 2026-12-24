@@ -3365,12 +3365,17 @@ sections:
           hyphen, or colon and at camelCase boundaries, and anywhere when nothing else fits, without a hyphen, so that
           the text stays inside the margins, extracted and copied text keeps the original token, a table is reported as
           too narrow (PM0027) only when its content truly cannot fit, a theme switch controls it (on by default for
-          tables and inline code), and the same input gives the same file, which stays PDF/A and accessible.
+          tables and inline code), and the same input gives the same file, which stays PDF/A and accessible; and shall
+          never break a short token of 20 characters or fewer, such as the id REQ-001, at a hyphen, in a table or in
+          text, give the column of such ids at least their whole width wherever the table allows it, and let the
+          break-tokens switches of the typography and of the table style decide the hyphens of longer tokens.
         tags: [system]
         justification: |
           Generated trace matrices and reports print long names without spaces, and the Pandoc and WeasyPrint pipeline
           wrapped them. A document that ran them past the margin or reported its tables as too narrow could not replace
-          that pipeline, and a reader who copies a name must get the name that was written.
+          that pipeline, and a reader who copies a name must get the name that was written. The same pipeline kept
+          requirement ids such as REQ-001 whole; an id split over two lines ("REQ-" over "001") is hard to scan and to
+          search in a controlled document.
         children:
           - PrintMark-Layout-BreakTokens
           - PrintMark-Rendering-BreakTokens
@@ -3383,6 +3388,9 @@ sections:
           - PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit
           - PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText
           - PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant
+          - PrintMarkLibrary_LongTokens_IssueReproduction_RequirementIdsStayWhole
+          - PrintMarkLibrary_LongTokens_ShortIdsAndLongNamesInOneTable_IdsWholeNamesBroken
+          - PrintMarkLibrary_LongTokens_IssueDocument_IsDeterministicAndPdfAAndPdfUaValid
 
       - id: PrintMark-Lib-Appendices
         title: >-

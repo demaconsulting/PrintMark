@@ -128,19 +128,118 @@ public class LineBreakerTests
     }
 
     /// <summary>
-    ///     Proves that a line may break after a hyphen that follows a letter, so that compound words can wrap.
+    ///     Proves that a line may break after a hyphen that follows a letter inside a token that is longer than the short-token
+    ///     limit (20 characters), so that long compound words can wrap.
     /// </summary>
     [Fact]
-    public void LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen()
+    public void LineBreaker_Break_HyphenInsideLongWord_AllowsBreakAfterHyphen()
     {
-        // Arrange: a width that holds either part ("well-" and "known") but not "well-known"
-        var width = Width("known") + 1;
+        // Arrange: a 25-character compound and a width that holds the first part but not the whole word
+        const string compound = "straightforward-wellknown";
+        var width = Width("straightforward-") + 1;
 
         // Act
-        var lines = LineBreaker.Break([Run("well-known")], width, false);
+        var lines = LineBreaker.Break([Run(compound)], width, false);
 
         // Assert
-        Assert.Equal(["well-", "known"], Texts(lines));
+        Assert.Equal(["straightforward-", "wellknown"], Texts(lines));
+    }
+
+    /// <summary>
+    ///     Proves that a short hyphenated token (an ID such as <c>REQ-001</c>, a word such as <c>well-known</c>) is never
+    ///     broken at its hyphen: it moves whole to the next line, and when it is wider than a whole line it is split between
+    ///     characters (the width cannot hold it), not at the hyphen.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortHyphenatedToken_IsNeverBrokenAtTheHyphen()
+    {
+        // Arrange: a width that holds "REQ-" or "001" but not "REQ-001", and one that holds the ID after a word
+        var idWidth = Width("REQ-001");
+        var narrow = Width("REQ-") + 1;
+
+        // Act
+        var moved = LineBreaker.Break([Run("see REQ-001 now")], idWidth + 1, false);
+        var split = LineBreaker.Break([Run("REQ-001")], narrow, false);
+        var well = LineBreaker.Break([Run("a well-known b")], Width("well-known") + 1, false);
+
+        // Assert: the ID moves whole to its own line; only when it cannot fit it is split between characters
+        Assert.Equal(["see", "REQ-001", "now"], Texts(moved));
+        Assert.True(split.Count > 1);
+        Assert.Equal("REQ-001", string.Concat(Texts(split)));
+        Assert.All(split, line => Assert.True(line.Width <= narrow + 0.001, line.Text));
+        Assert.Equal(["a", "well-known", "b"], Texts(well));
+    }
+
+    /// <summary>
+    ///     Proves the boundary of the short-token limit: a token of exactly 20 characters stays whole, a token of 21
+    ///     characters is a long token that breaks at its hyphens (for a style that does not break tokens), and a token of 19
+    ///     characters stays whole.
+    /// </summary>
+    [Theory]
+    [InlineData(19, true)]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    [InlineData(22, false)]
+    public void LineBreaker_Break_TokenLengthBoundary_KeepsShortTokensWholeAndBreaksLongOnes(int length, bool whole)
+    {
+        // Arrange: "aaaa...a-bbb...b" of the requested length with the hyphen after the first half
+        var first = new string('a', (length - 1) / 2);
+        var token = first + "-" + new string('b', length - 1 - first.Length);
+        Assert.Equal(length, token.Length);
+        var width = Width(token) - 1;
+
+        // Act: the width is one point narrower than the token, so a break at the hyphen is the only way to avoid splitting
+        // between characters
+        var lines = LineBreaker.Break([Run(token)], width, false);
+
+        // Assert
+        if (whole)
+        {
+            Assert.True(lines.Count > 1);
+            Assert.NotEqual(first + "-", lines[0].Text);
+        }
+        else
+        {
+            Assert.Equal([first + "-", token[(first.Length + 1)..]], Texts(lines));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that for a style that breaks tokens a hyphen is never a break opportunity of a token that fits a line, even
+    ///     a long one, while a token wider than a line breaks at its natural points (the hyphens among them).
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_BreakTokensTrue_HyphenatedTokenMovesWholeUntilWiderThanALine()
+    {
+        // Arrange: a 30-character token with hyphens, in a style that breaks tokens
+        const string token = "alpha-bravo-charlie-delta-echo";
+        var breaking = Style() with { BreakTokens = true };
+
+        // Act: the token fits a line of its own, so it moves whole; when it does not, it breaks after a hyphen
+        var whole = LineBreaker.Break([Run("see " + token, breaking)], Width(token) + 1, false);
+        var broken = LineBreaker.Break([Run(token, breaking)], Width("alpha-bravo-charlie-") + 1, false);
+
+        // Assert: broken at hyphens, never mid-word; the style that does not break tokens wraps at the hyphens as it did
+        Assert.Equal(["see", token], Texts(whole));
+        Assert.Equal(["alpha-bravo-charlie-", "delta-echo"], Texts(broken));
+        Assert.Equal(["see alpha-bravo-charlie-delta-", "echo"], Texts(LineBreaker.Break([Run("see " + token)], Width("see alpha-bravo-charlie-delta-") + 1, false)));
+    }
+
+    /// <summary>
+    ///     Proves that a token whose style changes across the hyphen (<c>REQ-</c> plain, <c>001</c> bold) is still one token:
+    ///     it stays whole, its pieces are the two styles, and it moves whole to the next line.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortTokenAcrossStyles_StaysWhole()
+    {
+        // Act
+        var fits = LineBreaker.Break([Run("REQ-", Style()), Run("001", Style(bold: true))], 500, false);
+        var moved = LineBreaker.Break([Run("x ", Style()), Run("REQ-", Style()), Run("001", Style(bold: true))], Width("REQ-001") * 1.1, false);
+
+        // Assert
+        Assert.Equal(["REQ-001"], Texts(fits));
+        Assert.Equal(["REQ-", "001"], fits[0].Segments.Select(segment => segment.Text));
+        Assert.Equal(["x", "REQ-001"], Texts(moved));
     }
 
     /// <summary>
@@ -365,15 +464,15 @@ public class LineBreakerTests
     [Fact]
     public void LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen()
     {
-        // Arrange: "well" is bold and "-known" is plain; the width holds either part but not the whole word
-        var width = Width("well-known") * 0.7;
+        // Arrange: "straightforward" is bold and "-wellknown" is plain; the width holds either part but not the whole word
+        var width = Width("straightforward-wellknown") * 0.7;
 
         // Act
-        var lines = LineBreaker.Break([Run("well", Style(bold: true)), Run("-known")], width, false);
+        var lines = LineBreaker.Break([Run("straightforward", Style(bold: true)), Run("-wellknown")], width, false);
 
         // Assert: every item of the line is merged by style; the line breaks right after the hyphen
-        Assert.Equal(["well-", "known"], Texts(lines));
-        Assert.Equal(["well", "-"], lines[0].Segments.Select(segment => segment.Text).ToArray());
+        Assert.Equal(["straightforward-", "wellknown"], Texts(lines));
+        Assert.Equal(["straightforward", "-"], lines[0].Segments.Select(segment => segment.Text).ToArray());
     }
 
     /// <summary>
@@ -871,25 +970,29 @@ public class LineBreakerTests
     [Fact]
     public void LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces()
     {
-        // Arrange: a width that holds either part ("WELL-" and "KNOWN") but not both
-        var width = CapsWidth("known") + 1;
+        // Arrange: a 25-character compound and a width that holds either part ("STRAIGHTFORWARD-" and "WELLKNOWN") but not both
+        var width = CapsWidth("straightforward-") + 1;
 
         // Act
-        var hyphen = LineBreaker.Break([Run("well-known", Caps())], width, false);
-        var across = LineBreaker.Break([Run("ab", Caps()), Run("-cd", Caps())], CapsWidth("ab-") + 1, false);
-        var whole = LineBreaker.Break([Run("well-known", Caps())], 500, false);
+        var hyphen = LineBreaker.Break([Run("straightforward-wellknown", Caps())], width, false);
+        var across = LineBreaker.Break([Run("straightforward", Caps()), Run("-wellknown", Caps())], width, false);
+        var whole = LineBreaker.Break([Run("straightforward-wellknown", Caps())], 500, false);
+        var shortWord = LineBreaker.Break([Run("well-known", Caps())], CapsWidth("well-known") + 1, false);
         var minus = LineBreaker.Break([Run("a -5", Caps())], CapsWidth("a -") + 0.5, false);
 
         // Assert: the break is after the hyphen; the hyphen is a full size piece after the small capitals of its part
-        Assert.Equal(["WELL-", "KNOWN"], Texts(hyphen));
-        Assert.Equal(["WELL", "-"], hyphen[0].Segments.Select(segment => segment.Text));
+        Assert.Equal(["STRAIGHTFORWARD-", "WELLKNOWN"], Texts(hyphen));
+        Assert.Equal(["STRAIGHTFORWARD", "-"], hyphen[0].Segments.Select(segment => segment.Text));
         Assert.Equal([11 * 0.8, 11], hyphen[0].Segments.Select(segment => segment.Style.Size));
-        Assert.Equal([CapsWidth("well-"), CapsWidth("known")], hyphen.Select(line => line.Width));
+        Assert.Equal([CapsWidth("straightforward-"), CapsWidth("wellknown")], hyphen.Select(line => line.Width));
 
         // Assert: the dash that starts the second item still follows the letter that ended the first
-        Assert.Equal(["AB-", "CD"], Texts(across));
-        Assert.Equal(["WELL-KNOWN"], Texts(whole));
-        Assert.Equal(CapsWidth("well-known"), whole[0].Width, 9);
+        Assert.Equal(["STRAIGHTFORWARD-", "WELLKNOWN"], Texts(across));
+        Assert.Equal(["STRAIGHTFORWARD-WELLKNOWN"], Texts(whole));
+        Assert.Equal(CapsWidth("straightforward-wellknown"), whole[0].Width, 9);
+
+        // Assert: a short word of small capitals stays whole
+        Assert.Equal(["WELL-KNOWN"], Texts(shortWord));
 
         // Assert: a minus before a digit is no break opportunity, the pair moves to its own line
         Assert.Equal(["A", "-5"], Texts(minus));
@@ -947,7 +1050,8 @@ public class LineBreakerTests
     {
         // Arrange
         IInlineItem[] words = [Run("alpha bravo charlie", Caps())];
-        IInlineItem[] compound = [Run("well-known", Caps())];
+        IInlineItem[] compound = [Run("straightforward-wellknown", Caps())];
+        IInlineItem[] shortCompound = [Run("well-known", Caps())];
 
         // Act
         var (min, max) = LineBreaker.NaturalWidths(words);
@@ -959,8 +1063,11 @@ public class LineBreakerTests
         Assert.Equal(CapsWidth("alpha bravo charlie"), max, 9);
         Assert.Equal(CapsWidth("charlie"), min, 9);
         Assert.True(min > CapsWidth("bravo"));
-        Assert.Equal(CapsWidth("well-known"), compoundMax, 9);
-        Assert.Equal(CapsWidth("known"), compoundMin, 9);
+        Assert.Equal(CapsWidth("straightforward-wellknown"), compoundMax, 9);
+        Assert.Equal(CapsWidth("straightforward-"), compoundMin, 9);
+
+        // Assert: a short hyphenated word is one chunk
+        Assert.Equal(CapsWidth("well-known"), LineBreaker.NaturalWidths(shortCompound).Min, 9);
     }
 
     /// <summary>

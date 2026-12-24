@@ -87,8 +87,9 @@ stay at the bottom of a page. There is no hyphenation.
 `script-scale` (0.3 to 1, default 0.7), `superscript-rise` (0 to 1, default 0.35), and `subscript-drop` (0 to 1,
 default 0.15) set the size and shift of superscripts and subscripts, see [[markdown/lists]].
 
-`break-tokens` (`false`) lets long words of text break after `_ . / \ - :` and at camelCase boundaries; tables
-and inline code have their own switch, on by default.
+`break-tokens` (`false`) lets a word wider than a line break after `_ . / \ - :` and at camelCase boundaries;
+`false` wraps a hyphenated word of more than 20 characters after its hyphens, and a word such as `REQ-001` is never
+broken at a hyphen. Tables and inline code have their own switch, on by default.
 
 ## Keys
 

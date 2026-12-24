@@ -230,7 +230,7 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `script-scale` | The size of superscripts and subscripts, as a multiple of the text around; 0.3 to 1, default 0.7 |
 | `superscript-rise` | How far a superscript is raised, as a multiple of the size around it; 0 to 1, default 0.35 |
 | `subscript-drop` | How far a subscript is lowered, as a multiple of the size around it; 0 to 1, default 0.15 |
-| `break-tokens` | `true` lets long words of text break at natural points; default `false` (see *Tables*) |
+| `break-tokens` | `true` lets a word wider than a line break at natural points; default `false`; see *Tables* |
 
 With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
 figure sets one paragraph both ways:
@@ -498,7 +498,8 @@ between a term and its definition, `item-spacing` (default 8) is the space betwe
 
 `inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
 lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries, and
-anywhere when a piece is still too wide; `false` breaks such a word only between characters. Without the style a code
+anywhere when a piece is still too wide; `false` breaks such a word only between characters, or after the hyphens of a
+word of more than 20 characters. A hyphen never breaks a code span of 20 characters or fewer. Without the style a code
 span is in the font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel.
 `font` is a family (the family of `code` when not written), `color` is the color of the code, and `background` is the
 color of the panel behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and
@@ -549,13 +550,20 @@ styles:
 | `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
-| `break-tokens` | Lets long words in cells break at natural points | `true` |
+| `break-tokens` | Lets long words in cells break at natural points; `REQ-001` is never broken | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
 | `text-transform` | `none`, `uppercase`, or `lowercase` for the text of the cells | `none` |
 | `font-variant` | `normal` or `small-caps` for the text of the cells (see *Small Capitals*) | `normal` |
 | `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
+
+`break-tokens` decides what a word that is wider than its column does: `true` breaks it at its natural points (after
+`_ . / \ - :` and at camelCase boundaries), and a hyphenated word that fits a line stays whole; `false` lets a
+hyphenated word of more than 20 characters wrap after each hyphen, as ordinary text does. Under both values a word of 20
+characters or fewer, such as the requirement id `REQ-001`, is never broken at a hyphen, and its column is at least as
+wide as the word wherever the table allows it, also when the dashes of a pipe table give the column less. The same
+switch of the `typography` style does this for ordinary text, where the default is `false`.
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
 `grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every

@@ -1276,6 +1276,20 @@ The tests are in `PrintMarkLibraryLongTokenTests.cs`.
 - `PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-LongTokens`): the matrix compiled
   at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no accessibility finding, and
   passes the PDF/A and accessibility checkers.
+- `PrintMarkLibrary_LongTokens_IssueReproduction_RequirementIdsStayWhole` (`PrintMark-Lib-LongTokens`, issue 59): the
+  exact document of the issue (a heading and a pipe table whose delimiter row has 3, 3, and 66 dashes, with `REQ-001`
+  and `REQ-002`, `pump_driver`, and a long sentence per row) is compiled under the default theme, `break-tokens` on and
+  off on the table style, and on and off on the typography: no diagnostic, no line past the margin, the line of each row
+  starts with its ID followed by `pump_driver` (the ID is not cut at the hyphen: no line starts with `REQ- ` or with the
+  digits), both rows are complete in the extracted text, and the accessibility checker has no finding.
+- `PrintMarkLibrary_LongTokens_ShortIdsAndLongNamesInOneTable_IdsWholeNamesBroken` (`PrintMark-Lib-LongTokens`): a table
+  with the ID `REQ-001` in one row and an ID of exactly 20 characters in another, in front of two test names that cannot
+  fit their columns whole, has no diagnostic, both IDs at the start of their lines, the long names broken (none whole on
+  a line, the first piece begins with `PrintMarkLibrary_`), no line past the margin, and the ID and the names in reading
+  order in the extracted text.
+- `PrintMarkLibrary_LongTokens_IssueDocument_IsDeterministicAndPdfAAndPdfUaValid` (`PrintMark-Lib-LongTokens`): the
+  document of the issue compiled at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no
+  accessibility finding, passes the PDF/A and PDF/UA checkers, and has the whole ID at the start of its row.
 
 The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
 which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text

@@ -52,6 +52,56 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of the issue (--file-access within --allow-root docs --strict),
+    ///     that the IDs of a table with a narrow ID column stay whole: the exit code is 0, nothing is reported on standard
+    ///     error, the extracted text has <c>REQ-001</c> and <c>REQ-002</c> and no <c>REQ-</c> that is cut off, both rows are
+    ///     complete, and a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly()
+    {
+        // Arrange: the project and the document of the issue (delimiter dashes 3, 3, and 66)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: body, files: [body.md]}\n");
+        Write(
+            folder,
+            "docs/body.md",
+            "# Requirements\n\n| ID | Subsystem | Requirement |\n| :--- | :--- | :-------------------------------------------------------------- |\n"
+            + "| REQ-001 | pump_driver | The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it. |\n"
+            + "| REQ-002 | pump_driver | The pump driver shall limit the commanded current to 12 A at all times during operation. |\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var firstBytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.Equal(firstBytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: each ID is whole in the extracted text and drawn on one baseline (a split ID has "REQ-" and its digits on two
+        // baselines); the rows are complete
+        using var document = PdfDocument.Open(firstBytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("REQ-001 pump_driver", text, StringComparison.Ordinal);
+        Assert.Contains("REQ-002 pump_driver", text, StringComparison.Ordinal);
+        var letters = PdfTextExtractor.Extract(document.Pages[0], null, TestContext.Current.CancellationToken).Letters
+            .Where(letter => !string.IsNullOrWhiteSpace(letter.Text))
+            .ToList();
+        var joined = string.Concat(letters.Select(letter => letter.Text));
+        foreach (var id in new[] { "REQ-001", "REQ-002" })
+        {
+            var start = joined.IndexOf(id, StringComparison.Ordinal);
+            Assert.True(start >= 0, id);
+            var idLetters = letters.Skip(start).Take(id.Length).ToList();
+            Assert.All(idLetters, letter => Assert.Equal(idLetters[0].Bounds.Bottom, letter.Bounds.Bottom, 0.5));
+        }
+        Assert.Contains("REQ-001 pump_driver The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it.", text, StringComparison.Ordinal);
+        Assert.Contains("REQ-002 pump_driver The pump driver shall limit the commanded current to 12 A at all times during operation.", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.

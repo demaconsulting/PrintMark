@@ -585,6 +585,19 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
   fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
   fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
   default, and the other way round with the three switches set the other way.
+- `BlockLayouter_Layout_TableWithShortIds_KeepsEveryIdOnOneLine` (`PrintMark-BlockLayouter-BreakTokens`): the table of
+  issue 59 (the delimiter row gives the ID column 3 of 72 parts of the width) and a table sized by its content, each
+  with `REQ-001` and `SYS-1042`, give every ID as one text segment and none as `REQ-`, `SYS-`, or its digits, with no
+  report, under the default theme, `break-tokens: false` on the table style, and either value on the typography.
+- `BlockLayouter_Layout_TableWhereAllMinimumsExceedTheWidth_BreaksTheIdsLastAndReportsOnlyWhenNothingFits`
+  (`PrintMark-BlockLayouter-BreakTokens`): eight columns of an ID of 17 characters, whose whole widths do not fit the
+  text area, are laid out with the IDs broken at their hyphens (fragments) and no `PM0027`; sixty such columns do not
+  fit even broken and are reported.
+- `BlockLayouter_Layout_TypographyBreakTokens_DecidesTheHyphensOfLongTokensInProse`
+  (`PrintMark-BlockLayouter-BreakTokens`): 30 variants of a paragraph with an ID and a 38-character hyphenated token at
+  different places of the lines: the ID is whole in every variant under both values; with
+  `typography: {break-tokens: true}` the long token is whole in every variant, and with `false` it wraps at its hyphens
+  in at least one variant, and the pieces always join to the token.
 
 The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
 

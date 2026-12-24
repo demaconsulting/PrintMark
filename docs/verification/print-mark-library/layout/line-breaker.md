@@ -18,7 +18,12 @@ No setup beyond the standard test runner.
 All scenarios below pass on every target framework. A line wider than the width (other than a single character), a lost,
 reordered, or duplicated character, a line that could have taken the next word, a wrong merge of styles, a justified
 line that does not fill the width, a justified line that should not be stretched, a lost break opportunity at a hyphen
-across styled pieces, or a lost blank line between trailing forced breaks is a failure. For small capitals a lower case
+across styled pieces in a token longer than 20 characters, or a lost blank line between trailing forced breaks is a
+failure. A short token (20 characters or fewer, such as `REQ-001` or `well-known`) that is broken at its hyphen when it
+fits a line, a token of 21 characters that is not a long token, a narrowest, soft, or hard minimum that is wider than
+the one before it, a short ID that is not whole in the soft minimum, and a break-tokens switch that does not decide the
+hyphens of a long token are failures too (`PrintMark-LineBreaker-ShortTokensWhole`,
+`PrintMark-LineBreaker-BreakTokensOffHyphen`, `PrintMark-LineBreaker-TokenTiers`). For small capitals a lower case
 letter that is not a capital at the small size, another character that is not at the full size, a piece that carries the
 flag, a surrogate pair that is cut, a word of pieces that a line breaks inside (other than the characters of a word
 wider than the line), a hyphen that is not a break opportunity after a letter of small capitals, a width that is not the
@@ -37,11 +42,35 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   as a unit.
 - `LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth`: a joined group wider than a line is split to
   fit, losing nothing (the width limit takes precedence).
-- `LineBreaker_Break_HyphenInsideWord_AllowsBreakAfterHyphen`: a compound word breaks after its hyphen.
+- `LineBreaker_Break_HyphenInsideLongWord_AllowsBreakAfterHyphen` (`PrintMark-LineBreaker-HyphenBreaks`): a compound
+  word of 25 characters breaks after its hyphen in a width that holds its first part. The earlier scenario for the
+  10-character word "well-known" is replaced by the next one, because a short word is no longer broken at its hyphen.
+- `LineBreaker_Break_ShortHyphenatedToken_IsNeverBrokenAtTheHyphen` (`PrintMark-LineBreaker-ShortTokensWhole`):
+  `REQ-001` between words moves whole to its own line; in a width that holds only `REQ-` it is split between characters
+  (the pieces join to `REQ-001` and fit), not at the hyphen; "well-known" stays whole.
+- `LineBreaker_Break_TokenLengthBoundary_KeepsShortTokensWholeAndBreaksLongOnes`
+  (`PrintMark-LineBreaker-ShortTokensWhole`): tokens of 19, 20, 21, and 22 characters in a width one point below the
+  token: 19 and 20 stay whole (the first line is not the part before the hyphen), 21 and 22 break after the hyphen.
+- `LineBreaker_Break_BreakTokensTrue_HyphenatedTokenMovesWholeUntilWiderThanALine`
+  (`PrintMark-LineBreaker-BreakTokensOffHyphen`): a 30-character token with hyphens of a style that breaks tokens moves
+  whole to the next line when it fits a line, breaks after the hyphens when it is wider than a line, and the same token
+  of a style that does not break tokens wraps after its hyphens.
+- `LineBreaker_Break_ShortTokenAcrossStyles_StaysWhole` (`PrintMark-LineBreaker-ShortTokensWhole`): `REQ-` plain and
+  `001` bold are one token: one line, two segments, and the whole ID moves to the next line.
+- `LineBreaker_Break_ShortIdExactlyTheWidthOrOneCharacterWider_StaysWholeOrBreaks`
+  (`PrintMark-LineBreaker-ShortTokensWhole`): a width exactly that of `REQ-001` keeps it whole under both values of the
+  flag; one character narrower, the style that breaks tokens breaks after the hyphen and the other between characters,
+  with no line wider than the width.
+- `LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtTheHyphenWhenTokensBreak`
+  (`PrintMark-LineBreaker-ShortTokensWhole`): `REQ-001` of a style that breaks tokens in a width that holds `REQ-` gives
+  `REQ-` and `001`, each a fragment of `REQ-001`.
+- `LineBreaker_Break_TrailingHyphenBeforeSpace_KeepsTheWordAndTheSpaceBreak` (`PrintMark-LineBreaker-ShortTokensWhole`):
+  "pre- and post-war" breaks at the space, a hyphen before a space stays with its word, and "post-war" stays whole.
 - `LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn`: a zero-width space is a break opportunity that leaves no
   trace in the text or the width.
 - `LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen`: a hyphen that starts an item of another style
-  still follows the letter before it and is a break opportunity.
+  still follows the letter before it and is a break opportunity (checked with a bold "straightforward" and a plain
+  "-wellknown": 25 characters in all, so the token is long).
 - `LineBreaker_Break_HyphenAfterSpaceOrForcedBreakAcrossItems_DoesNotCreateBreakOpportunity`: a hyphen that follows a
   space or a forced break at an item boundary stays with the next character.
 - `LineBreaker_Break_LeadingHyphen_DoesNotCreateBreakOpportunity`: a hyphen after a space stays with the next character.
@@ -120,18 +149,20 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   letter, stays whole at the full size between the lower case letters "a" and "b", which become the capitals "A" and "B"
   at the small size.
 - `LineBreaker_Break_SmallCapsHyphenAndDashState_ArePerCharacterAcrossPieces` (`PrintMark-LineBreaker-SmallCaps`):
-  "well-known" in a width that holds "KNOWN" but not both parts breaks after the hyphen into "WELL-" (pieces "WELL" at
-  8.8 and "-" at 11 points) and "KNOWN" with the measured widths, a dash that starts the second of two items still
-  follows the letter that ended the first, the whole word fits on one line in a wide line, and a minus before a digit is
-  not a break.
+  "straightforward-wellknown" (25 characters) in a width that holds "STRAIGHTFORWARD-" but not both parts breaks after
+  the hyphen into "STRAIGHTFORWARD-" (pieces "STRAIGHTFORWARD" at 8.8 and "-" at 11 points) and "WELLKNOWN" with the
+  measured widths, a dash that starts the second of two items still follows the letter that ended the first, the whole
+  word fits on one line in a wide line, the short word "well-known" stays whole in a line that holds it, and a minus
+  before a digit is not a break.
 - `LineBreaker_Break_SmallCapsWord_IsOneChunkAndNeverExceedsTheWidth` (`PrintMark-LineBreaker-SmallCaps`): 30 words in
   150 points break at spaces only, in order and in capitals, no line is wider than 150 and each is as wide as its
   pieces, the first word of the next line would not have fitted, a line of two words is "ALPHA", a space at the full
   size, and "BRAVO" with the measured width, and a word of 20 letters in 40 points is cut between characters into parts
   that fit.
 - `LineBreaker_NaturalWidths_SmallCaps_EqualTheWidthsOfBreak` (`PrintMark-LineBreaker-SmallCaps`): the widest width of
-  three words is the width of the line that `Break` makes of them, the narrowest is the widest word, and for
-  "well-known" the widest is the whole word and the narrowest the longer part.
+  three words is the width of the line that `Break` makes of them, the narrowest is the widest word, for
+  "straightforward-wellknown" the widest is the whole word and the narrowest the longer part, and for the short word
+  "well-known" the narrowest is the whole word.
 - `LineBreaker_Break_RunsThatDifferInSmallCaps_DoNotMergeAndDefaultStyleIsUnchanged`
   (`PrintMark-LineBreaker-SmallCaps`): a plain run and a run of capitals give two segments in their styles with the
   measured width, capitals of two sizes give two segments and of one size one, and a run without small capitals is one
@@ -162,3 +193,12 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
 - `LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues` (`PrintMark-LineBreaker-BreakTokensMarked`): a line
   that ends at a hyphen inside a word of text with the flag says that the word goes on; a hyphen followed by a space, a
   forced break, and text without the flag do not.
+- `LineBreaker_NaturalWidthsWithTiers_ShortHyphenatedId_StaysWholeUntilTheHardMinimum`,
+  `LineBreaker_NaturalWidthsWithTiers_LongTokenAndShortId_ShrinkInTiers`,
+  `LineBreaker_NaturalWidthsWithTiers_TokenLengthBoundary_IsTwentyCharacters`, and
+  `LineBreaker_NaturalWidthsWithTiers_EmptyInputAndPicture_AreZeroAndScalable` (`PrintMark-LineBreaker-TokenTiers`):
+  `REQ-001` has the whole ID as its narrowest width and its soft minimum and the longer of `REQ-` and `001` as its hard
+  minimum (the same three for text without the flag are all the whole ID); a 59-character test name has the widest piece
+  between natural points as its soft and hard minimum; a cell with both has the larger soft minimum; a token of 20
+  characters has a soft minimum equal to its narrowest width and one of 21 characters a soft minimum below it; input
+  without text gives four zeros, and a picture counts as a long token (soft minimum and hard minimum half of its width).

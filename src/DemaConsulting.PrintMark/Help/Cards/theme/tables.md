@@ -110,8 +110,11 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 ## Long words
 
 `break-tokens` (`true` by default) lets a word in a cell that is wider than its column (a test name, an identifier,
-a path) break after `_ . / \ - :` and at camelCase boundaries, and sizes the columns for it; `false` keeps words
-whole.
+a path) break after `_ . / \ - :` and at camelCase boundaries, and sizes the columns for it. A word of 20 characters
+or fewer, such as the id `REQ-001`, is never broken at a hyphen under either value: its column is at least as wide as
+the whole word wherever the table allows it, also when the dashes of a pipe table give it less, and the columns of
+long words give up width first. With `true` a longer hyphenated word stays whole while it fits a line; with `false`
+it wraps after its hyphens and a word without a hyphen is not broken at natural points.
 
 ## Captions
 

@@ -16,7 +16,9 @@ package PrintMarkLibrary_LineBreaker {
         attribute smallCaps : Boolean;
         attribute smallCapsSize : Real;
         // Whether a word wider than a line may break at its natural points (after _ . / \ - : and at camelCase
-        // boundaries) and anywhere when nothing else fits; on for table cells and inline code by default
+        // boundaries) and anywhere when nothing else fits; on for table cells and inline code by default. A token of 20
+        // characters or fewer (REQ-001) is never broken at a hyphen under either value; a longer token still wraps at its
+        // hyphens when the flag is off and stays whole until it is wider than a line when it is on
         attribute breakTokens : Boolean;
     }
 
@@ -66,7 +68,7 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     part def LineBreaker {
-        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after hyphens, and at zero-width spaces, splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The input, run style, and line types are part of this unit. */
+        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after the hyphens of tokens longer than 20 characters and after dashes, and at zero-width spaces, keeping short tokens such as IDs whole and splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take and the soft and hard minimum when long tokens break, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The input, run style, and line types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/LineBreaker.cs");

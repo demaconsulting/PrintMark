@@ -644,6 +644,11 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
   `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
   table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.
+- `LayoutSubsystem_ShortIds_StayWholeInATableWithANarrowIdColumn` (`PrintMark-Layout-BreakTokens`, in the same file):
+  the table of issue 59 (an ID column that the delimiter row makes far narrower than its IDs) with a 75-character test
+  name in one row and a paragraph with two IDs is laid out with no diagnostic, no run past the right margin, each ID as
+  one run (`REQ-001` in the table and in the paragraph, `REQ-002`) and none as `REQ-`, its digits, or a piece of
+  `SYS-1042`, the long name as fragments of the whole name, and the same runs and bounds when paginated twice.
 
 #### Appendices
 

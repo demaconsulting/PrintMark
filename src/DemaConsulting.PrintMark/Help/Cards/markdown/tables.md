@@ -127,8 +127,11 @@ Revision histories and signatory blocks are generated from metadata and not writ
 A word that is wider than its column breaks after `_`, `.`, `/`, `\`, `-`, or `:`, and at a camelCase boundary
 (`aB`, or `ABc` before the `Bc`); when a piece between two such points is still too wide, it breaks anywhere. No
 hyphen is drawn, and copying or extracting the text gives the word back whole. Column widths take this into
-account, so a table of long test names or requirement ids that fits when its words break is not reported.
-`break-tokens: false` in the `table` style switches it off, see [[theme/tables]].
+account, so a table of long test names that fits when its words break is not reported. A word of 20 characters or
+fewer, such as the id `REQ-001`, is never broken at a hyphen: its column is at least as wide as the whole id wherever
+the table allows it (also when the dashes of the separator row give it less), and the columns of long words give up
+width first. `break-tokens: false` in the `table` style lets a hyphenated word of more than 20 characters wrap after
+its hyphens instead, see [[theme/tables]].
 
 ## Labels
 

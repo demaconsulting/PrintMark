@@ -58,3 +58,28 @@ columns that already have room, or an exception for any of the inputs listed is 
   and without the hard minimum; hard minimums that do not fit are scaled down and squeezed; relative widths of 0.5 and
   0.5 in 400 points are lifted to hard minimums of 100 without a squeeze and squeezed when the hard minimums are 250
   each.
+- `TableLayouter_MeasureColumnTiers_SoftAndHardMinimum_FollowTheCellsAndAreOrdered`
+  (`PrintMark-TableLayouter-WholeTokenMinimum`): the soft and the hard minimum of a column are decided by its cells (a
+  cell without them counts with its narrowest width), a spanning cell widens each by the missing width shared evenly
+  (150, 120, and 70 points for the narrowest, soft, and hard minimum of the example), the hard is never above the soft
+  and the soft never above the narrowest, a cell that gives no soft minimum leaves the result of
+  `MeasureColumnsWithBreaks` unchanged, and a cell whose hard minimum is above its own narrowest width counts with that.
+- `TableLayouter_AllocateWidths_Tiers_ShortTokenColumnsAreShrunkLast` (`PrintMark-TableLayouter-WholeTokenMinimum`): an
+  ID column of 60 points with nothing to give and a column of long names (300 points, soft minimum 100) in 300 points
+  get 60 and 240: only the long-name column shrinks, and the widths add up to the table.
+- `TableLayouter_AllocateWidths_TierBoundaries_FillTheTableExactly` (`PrintMark-TableLayouter-WholeTokenMinimum`): the
+  same columns in a table exactly as wide as the narrowest widths (360) get 60 and 300, as wide as the soft
+  minimums (160) get 60 and 100, between the soft and the hard minimums (120) get 45 and 75, as wide as the hard
+  minimums (80) get 30 and 50, and none is reported as squeezed.
+- `TableLayouter_AllocateWidths_Tiers_OverflowSqueezesAndReports` (`PrintMark-TableLayouter-WholeTokenMinimum`): a table
+  of 60 points, narrower than the hard minimums (80), gets the narrowest widths scaled down (10 and 50) and is reported
+  as squeezed; one column that fits at the soft minimum gets the width between its narrowest width and its soft minimum;
+  no column gives no widths.
+- `TableLayouter_AllocateWidths_Tiers_WholeTokensFitOrNothingToGive_AreUnchanged`
+  (`PrintMark-TableLayouter-WholeTokenMinimum`): a table that fits with whole tokens is the same with and without the
+  soft minimum, and a table of short tokens only (soft minimum equal to the narrowest width) that does not fit gets the
+  same widths as the table without a soft minimum, 75 and 75.
+- `TableLayouter_AllocateWidths_Tiers_RelativeWidthsLiftThroughTheCascade`
+  (`PrintMark-TableLayouter-WholeTokenMinimum`): an ID column given 10 % of the table is lifted to its whole ID where
+  the width allows (60 and 340 in 400 points), then to the soft minimums (60 and 240 in 300 points), then to the hard
+  minimums (100 points), and is reported as squeezed only in 60 points.

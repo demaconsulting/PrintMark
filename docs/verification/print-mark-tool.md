@@ -511,6 +511,15 @@ and no `PM` finding with `show-empty: false`, both with exit code 0; a project t
 content part gives a `PM0012` error that names the key, exit code 1, and no file. This scenario is tested by
 `PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict`.
 
+**PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly**: With the exact command line of issue
+59 (`docs/printmark.yaml --file-access within --allow-root docs --strict -o out.pdf`), a project of one body part whose
+Markdown file has a pipe table with delimiter dashes 3, 3, and 66 and the rows `REQ-001` and `REQ-002` gives exit code 0
+and no warning on standard error; the text extracted from the PDF file has `REQ-001 pump_driver` and
+`REQ-002 pump_driver`, the letters of each ID are drawn on one baseline (a split ID has `REQ-` and its digits on two
+baselines, which is what the tool did before the fix), and both rows are complete; a second build with the same input
+writes the same bytes. This scenario is tested by
+`PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly`.
+
 **PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
 `--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
 prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document
