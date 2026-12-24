@@ -222,6 +222,7 @@ src/DemaConsulting.PrintMark/
 │   ├── BuiltInTheme.cs         — Default theme per paper size (BuiltInTheme unit)
 │   ├── BuiltInThemeYaml.cs     — The built-in theme as YAML text (BuiltInTheme unit)
 │   ├── ThemeLayers.cs          — Layered loading of built-in, project, and override themes (ThemeLayers unit)
+│   ├── ThemeAssets.cs          — Resolver of the fonts and images of host themes, by the folder of each theme (ThemeLayers unit)
 │   ├── ThemeBinder.cs          — YAML nodes to theme values with diagnostics (ThemeBinder unit)
 │   ├── ThemeKeys.cs            — The keys that a theme file accepts, by place (ThemeBinder unit)
 │   ├── PageTemplate.cs         — Page masters, slots, rules, layers, and labels (PageTemplate unit)

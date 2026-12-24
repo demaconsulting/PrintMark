@@ -30,7 +30,8 @@ and never lets a bad picture stop the document.
   given twice); the picture is drawn without them, and whoever places the picture reports each as a warning.
 - **`PictureProblem`** (`Code`, `Message`): why a picture cannot be used: the diagnostic code that reports it
   (`PM0024` not found, `PM0025` not decodable, `PM0026` diagram failed) and the reason in words for the author.
-- **`ImageLibrary`**: the content resolver as given (or none) and the same resolver with the limits of the compilation
+- **`ImageLibrary`**: the content resolver as given (or none), the optional layer resolver, and the same resolvers with
+  the limits of the compilation
   (`ResourceLimits`: the size of each resource, the number of distinct resources), which is the only way that any file
   is read; the resource folders; the renderer of vector sources (CanvasNet, or a stand-in that a test supplies); and
   five caches: the images of layers by path, the bytes (or problem) of each source of a figure with the location it was
@@ -64,11 +65,10 @@ and never lets a bad picture stop the document.
   CanvasNet applies them: it applies the theme of a Mermaid diagram, the parameters of a chart, the display of an
   equation, and the scale, the size, and the background to the SVG text of a chart, a diagram, and an equation (so the
   natural size that it gives is already the scaled one), and to the pixels of a page, a slide, a model, and a raster
-  file. It leaves the SVG text of an SVG file at its natural size, so the unit completes that part itself: it reads
-  `scale`, `size`, and `background` again (`PictureOptions.Read`; CanvasNet has already refused a value that cannot be
-  used, so a value that cannot be read is left out and marks the options invalid) and gives `SvgTranslator` a
-  `SvgPlacement` (the size, which is the natural size times `scale` or the `size` box, and the background color) so that
-  the drawing is fitted into the size (centered, proportions kept, as CanvasNet does for the other kinds) and painted
+  file. It applies the scale and the size to the SVG text of an SVG file too, but not the background, so the unit
+  completes that part itself: it reads the `background` again (`PictureOptions.Read`; CanvasNet has already refused a
+  value that cannot be used, so a value that cannot be read is left out and marks the options invalid) and gives
+  `SvgTranslator` a `SvgPlacement` (the size CanvasNet gave, and the background color) so that the drawing is painted
   over the background; a background color that the translator does not understand gives no drawing, and the picture is
   drawn as pixels (which CanvasNet paints) with the reason. A PNG or JPEG file with only a `scale` is still passed to
   the PDF file unchanged and placed at the scaled natural size; with a `size`, a `background`, or a value that cannot be
@@ -123,6 +123,15 @@ file read except through the resolver.
   that the person can read is read, also what an SVG or an include names: that is what a trusted scope means, the same
   as `![](/absolute/file.png)`. With files in memory the logical paths decide. With an overlay of memory over a scope,
   memory serves the files it holds and the scope judges the rest.
+- **The layer resolver.** The images of the layers of the theme (the `src` of a layer, the `image` of a background) may
+  be read through a second resolver that the compiler or the project loader gives (`layers`), the assets of host themes
+  laid over the content resolver (see *ThemeLayers Design*), so that a theme chosen by the invoker finds its images next
+  to it although the content scope is confined elsewhere. Only `TryGet` (the images of layers) uses it, with the same
+  limits as the content resolver; the pictures of figures and every file that a picture names go through the content
+  resolver alone, whatever the layer resolver holds, and a library without a content resolver can still read its layer
+  images through it. The separation is what keeps the folder of a theme out of reach of the document: a Markdown file
+  can name its way to the same text as a reference of the theme, but never to a file that only the theme's resolver
+  serves.
 - **The order of an overlay.** Only a layer of files held in memory above a scope lets a reference by an absolute path,
   or through the parent folder, which memory cannot hold, fall through to the scope below, which then reads it or
   refuses it with its own roots. A scope above memory is final: its refusal is not undone and memory is never asked. The

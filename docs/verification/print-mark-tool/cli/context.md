@@ -159,6 +159,23 @@ missing); an `ArgumentException` is thrown. This scenario is tested by
 are each disposed twice; nothing is thrown and the entry is in the log file. This scenario is tested by
 `Context_Dispose_CalledTwice_DoesNotThrow`.
 
+**Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope**: A context without options and one with
+`--file-access block --allow-root <folder>` each have a host scope that is not the content scope, follows links, has no
+root, and has the base folder of the content scope; the second keeps a blocking content scope with one root. This
+scenario is tested by `Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope`.
+
+**Context_Dispose_ReleasesTheContentScopeAndTheHostScope**: A context is disposed twice; both scopes then refuse every
+operation, and the second disposal does not throw. This scenario is tested by
+`Context_Dispose_ReleasesTheContentScopeAndTheHostScope`.
+
+**Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope**: `--log` names a file outside the only
+allowed root; the log is opened and holds the entry that was written. This scenario is tested by
+`Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope`.
+
+**Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope**: Two spellings of a file outside the only allowed
+root are the same file, and two different files are not, which the content scope could not answer. This scenario is
+tested by `Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope`.
+
 **Context_Dispose_ReleasesFileScope**: A context without options is disposed; the file scope then refuses every
 operation with an `ObjectDisposedException`, so the scope was released. This scenario is tested by
 `Context_Dispose_ReleasesFileScope`.

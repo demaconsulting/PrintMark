@@ -8,10 +8,13 @@
 PrintMark library. It is the unit between the command line and the library: it checks the inputs, builds the compile
 options and the project overrides from the `Context` and the `SOURCE_DATE_EPOCH` environment variable, runs the
 compilation, reports every diagnostic, and writes the PDF file only when there is no error. It decides nothing about the
-appearance of the document; that is the library's work, and nothing about which files it may touch; that is the file
-scope of the `Context`, which holds the link mode and the roots that the user chose. It also decides nothing about the
-content of a project, its parts, or its theme layers: the library loads and layers them, and this unit only names the
-files and passes the command-line values as the highest level.
+appearance of the document; that is the library's work, and nothing about which files it may touch; that is the two file
+scopes of the `Context`: the content scope, which holds the link mode and the roots that the user chose, and the trusted
+host scope for the files that the user chose for the run (the theme, the root project file, the output, the log file,
+and the results file), which those options do not confine (the one deliberate relaxation of confinement; a document
+cannot name a host input). It also decides nothing about the content of a project, its parts, or its theme layers: the
+library loads and layers them, and this unit only names the files and passes the command-line values as the highest
+level.
 
 #### Data Model
 
@@ -26,8 +29,8 @@ error diagnostic, which the library reports for no Markdown today.
 
 The unit reads these values of the `Context`: `InputFiles`, `ProjectFiles`, `OutputFile`, `Title`, `Author`, `Subject`,
 `Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`, `Meta`, `Strict`, and
-`ThemeFiles`, and its `Files` scope and `IsSameFile` decision. It writes only through `WriteLine`, `WriteWarning`, and
-`WriteError`.
+`ThemeFiles`, and its `Files` (content) and `Host` scopes and `IsSameFile` decision. It writes only through `WriteLine`,
+`WriteWarning`, and `WriteError`.
 
 #### Key Methods
 
@@ -60,7 +63,8 @@ Steps:
    message, and the run ends.
 6. Report every diagnostic with `ReportDiagnostics`. When the result is not a success (it has an error diagnostic),
    report that the output file was not written and end the run.
-7. Write the bytes with `context.Files.Write` (see *Output writing* below) and report `Wrote {file} ({n} page|pages)`.
+7. Write the bytes with `context.Host.Write` (the output file is a host output; see *Output writing* below) and report
+   `Wrote {file} ({n} page|pages)`.
 
 **RunProject**: Compiles the project that the context names, a native `printmark.yaml` or a Pandoc defaults file.
 
@@ -68,21 +72,25 @@ Steps:
 - *Returns*: `void`.
 
 Calls `CheckProjectArguments` and `TryGetCreationDate`, stopping after the first that reports an error (the pending log
-is opened first, with nothing to compare, so that the error reaches the log). Then loads the
-project with `PrintMarkProject.Load(context.Files, projectFile, overrides)`, where the overrides come from
-`CreateProjectOverrides`, and hands the loaded project to `CompileLoaded`. The library decides whether the file is
-native or Pandoc defaults and resolves the paths in it; every file it names is read through the scope of the context, so
-`--file-access` governs it.
+is opened first, with nothing to compare, so that the error reaches the log). Then loads the project with
+`PrintMarkProject.Load(context.Host, context.Files, projectFile, overrides)` (the root project file is a host input,
+read through the host scope; everything it names is content), where the overrides come from `CreateProjectOverrides`,
+and hands the loaded project to `CompileLoaded`. The library decides whether the file is native or Pandoc defaults and
+resolves the paths in it; every file it names is read through the content scope of the context, so `--file-access`
+governs it.
 
 **RunThemedFiles**: Compiles Markdown files that need the project machinery: `--theme` files, `--strict`, or `--meta`.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `void`.
 
-Loads the input files as a project of one content part with `PrintMarkProject.LoadFiles(context.Files, inputFiles,
-overrides)`, so that the theme layering, the strict mode, and the `--meta` values of the library apply, and compiles it
-with `CompileLoaded`. The checks of the input files have already been made by `CheckArguments`. There is no project
-file, and the log (not deferred without a project file) is already open.
+Loads the input files as a project of one content part with
+`PrintMarkProject.LoadFiles(context.Files, inputFiles, overrides)` (the `--theme` files are given to the overrides as
+`ThemeSource.FromHostFile(context.Host, path)`, so each is read through the host scope with its assets from its own
+folder; a theme that cannot be read is a PM0012 error of the load), so that the theme layering, the strict mode, and the
+`--meta` values of the library apply, and compiles it with `CompileLoaded`. The checks of the input files have already
+been made by `CheckArguments`. There is no project file, and the log (not deferred without a project file) is already
+open.
 
 **CompileLoaded**: Compiles a loaded project and writes the PDF file.
 
@@ -108,9 +116,9 @@ diagnostics, and writes the file as described under *Output writing*, only when 
 - *Returns*: `bool` — `true` when the project can be loaded; otherwise at least one error was reported.
 
 Reports an error when more than one project file is given ("Only one project file can be given"), when Markdown files
-are given next to it ("Markdown files cannot be listed next to a project file; list them in the project"), when the
-scope refuses the path, and when the project file does not exist ("Project file '{file}' was not found"); every problem
-is reported, so one run shows all of them.
+are given next to it ("Markdown files cannot be listed next to a project file; list them in the project"), when the host
+scope refuses the path, and when the project file does not exist (both questions are put to `context.Host`) ("Project
+file '{file}' was not found"); every problem is reported, so one run shows all of them.
 
 **CreateProjectOverrides**: Builds the `ProjectOverrides` of the library from the context.
 
@@ -120,9 +128,9 @@ is reported, so one run shows all of them.
 Builds the metadata map from the `--meta` pairs in order (the last of a repeated key wins), then sets `subject`,
 `language`, and (joined with `, `) `keywords` from their options, so that the specific options beat `--meta` for the
 same key; passes `Title` and `Author` (which the library lets beat the metadata map), the output file (used literally,
-with no fields expanded), the theme files, the base of Pandoc paths (`DefaultsFileBase`, as the context holds it, so an
-option that was not given leaves the choice to the defaults file), and `Strict` only when the flag was given (`null`
-leaves the decision to the project).
+with no fields expanded), the theme files (each as a `ThemeSource.FromHostFile` source of `Themes`), the base of Pandoc
+paths (`DefaultsFileBase`, as the context holds it, so an option that was not given leaves the choice to the defaults
+file), and `Strict` only when the flag was given (`null` leaves the decision to the project).
 
 The precedence of a metadata value, highest first: for `title` and `author`, the option (`--title`, `--author`), then
 `--meta`, then the project and its metadata files, then the front matter of the Markdown files; for `subject`,
@@ -169,13 +177,15 @@ not '{value}'`.
 - *Postconditions*: Either the output file holds exactly the bytes of the PDF file or, when an exception propagated, the
   output file is as it was before and no temporary file remains.
 
-The unit calls `context.Files.Write(outputFile, stream => stream.Write(pdf))`. FileScope creates the missing folders of
-the output file, streams the bytes into a temporary file in the same folder, and replaces the output file in one step
-when the callback returns; it replaces a symbolic link or hard link at the output path as a name instead of writing
-through it, and in the `within` and `block` modes it refuses a path outside the roots before it creates anything. If
-the write fails (a full disk, no permission, an output path that is an existing folder), the temporary file is removed
-and the exception propagates. The output file is reached only by the final replacement, so a failed compilation or a
-failed write never touches an existing file. The unit has no writer of its own.
+The unit calls `context.Host.Write(outputFile, stream => stream.Write(pdf))` for the `--output` file and
+`context.Files.Write` for the output that a project names (content). FileScope creates the missing folders of the output
+file, streams the bytes into a temporary file in the same folder, and replaces the output file in one step when the
+callback returns; it replaces a symbolic link or hard link at the output path as a name instead of writing through it,
+and, for the content scope in the `within` and `block` modes, it refuses a path outside the roots before it creates
+anything (the host scope has no roots). If the write fails (a full disk, no permission, an output path that is an
+existing folder), the temporary file is removed and the exception propagates. The output file is reached only by the
+final replacement, so a failed compilation or a failed write never touches an existing file. The unit has no writer of
+its own.
 
 **CreateOptions**: Builds the `CompileOptions` from the context.
 
@@ -229,13 +239,13 @@ the compressed streams of another runtime may differ while the decoded content i
 
 #### Dependencies
 
-- **PrintMarkLibrary** — `PrintMarkCompiler`, `PrintMarkProject` (`Load` and `LoadFiles`), `ProjectOverrides`,
-  `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and `DiagnosticSeverity`; the only code that turns
-  Markdown or a project into a PDF file.
-- **Context** — the input values, the output channels, the file scope (`Files`), and `IsSameFile`, which decides whether
-  two input names, or an input name and the output name, reach one file.
-- **FileScope** (Shared Package) — `Scope.TryFileExists`, `Scope.Write`, and (through the library)
-  `Scope.ReadAllText`; the project file and everything it names are read through the scope of the context.
+- **PrintMarkLibrary** — `PrintMarkCompiler`, `PrintMarkProject` (`Load` and `LoadFiles`), `ThemeSource.FromHostFile`,
+  `ProjectOverrides`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `Diagnostic`, and `DiagnosticSeverity`; the
+  only code that turns Markdown or a project into a PDF file.
+- **Context** — the input values, the output channels, the file scopes (`Files` and `Host`), and `IsSameFile`, which
+  decides whether two input names, or an input name and the output name, reach one file.
+- **FileScope** (Shared Package) — `Scope.TryFileExists`, `Scope.Write`, and (through the library) `Scope.ReadAllText`;
+  the project file is read through the host scope of the context and everything it names through the content scope.
 - **HelpCommand** — `ToolName` for the usage message.
 - **.NET BCL** — `Environment` and `DateTimeOffset`.
 

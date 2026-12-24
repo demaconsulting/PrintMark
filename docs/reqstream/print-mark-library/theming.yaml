@@ -307,6 +307,22 @@ sections:
               - PrintMark-ThemeLayers-SourceResources
               - PrintMark-ThemeLayers-ThemeResources
 
+          - id: PrintMark-Theming-HostThemes
+            title: >-
+              The Theming subsystem shall read a theme that the invoker chose (a host theme) and the themes it extends
+              through a host scope, and shall read the fonts and the layer images that each file of it names only from
+              the folder of that file, refusing a path that leaves the folder, so that the assets of a theme are
+              available wherever the theme is while nothing else is reachable through them.
+            justification: |
+              Whoever runs the build chooses the theme, so it is not content and is not confined with the content of the
+              document; its assets are the one thing it brings, and they stay in its folder, so the relaxation reaches
+              exactly the files the invoker pointed at and no further.
+            tests:
+              - ThemingSubsystem_Layers_HostTheme_AssetsComeFromTheFolderOfTheThemeFileAndNowhereElse
+            children:
+              - PrintMark-ThemeLayers-HostThemeChain
+              - PrintMark-ThemeLayers-HostThemeAssets
+
           - id: PrintMark-Theming-LayerPrecedence
             title: >-
               The Theming subsystem shall let a higher layer of a theme (theme file, document overrides, command

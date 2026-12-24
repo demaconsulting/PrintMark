@@ -601,7 +601,6 @@ public class ImageLibraryPictureOptionsTests
         Assert.False(invalid.KeepsPixels);
         Assert.Same(PictureOptions.None, PictureOptions.Read(OptionsOf("theme=dark")));
         Assert.Equal((100, 50), PictureOptions.None.Natural(100, 50));
-        Assert.Null(PictureOptions.None.Placement(100, 50));
     }
 
     // ----- no files -----

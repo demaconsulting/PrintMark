@@ -408,11 +408,12 @@ public sealed class PrintMarkCompiler
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
         var resourceScope = content;
+        var themeAssets = new ThemeAssets();
         var themeTree = project is null
             ? ThemeLayers.Layer(
                 [
                     ThemeLayers.BuiltIn(),
-                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics),
+                    .. ThemeLayers.FromSources(_options.Themes, resourceScope, [], themeDiagnostics, themeAssets),
                     ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)
                 ])
             : ThemeLayers.Layer([project.ThemeTree ?? ThemeLayers.BuiltIn(), ThemeLayers.CommandLine(options.PageSize, options.Justify, options.NumberHeadings)]);
@@ -425,13 +426,16 @@ public sealed class PrintMarkCompiler
 
         // A plain compilation reads the fonts of its theme sources here (a project loaded its fonts), and the images of the
         // layers through the library below. A theme source with a resolver of its own has its assets read through it when
-        // the content resolver does not have them
+        // the content resolver does not have them; the assets that host theme files name are read from the folder of the
+        // theme file first, and only the fonts and the layer images ever are
         var assets = project is null ? WithThemeResources(content, _options.Themes) : content;
+        var themeResolver = themeAssets.In(assets);
         var customFonts = project?.CustomFonts
-            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, assets, diagnostics, _options.ResourceLimits) : null);
+            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
         var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
-        var images = assets is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null);
+        var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
+        var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
             : CreateLayoutOptions(project);

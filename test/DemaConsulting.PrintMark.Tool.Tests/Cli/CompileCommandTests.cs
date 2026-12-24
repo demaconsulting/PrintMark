@@ -1046,24 +1046,27 @@ public class CompileCommandTests
     }
 
     /// <summary>
-    ///     Test that --allow-root alone implies the within mode, which refuses an output outside every root before any
-    ///     file is written.
+    ///     Test that --allow-root alone implies the within mode for the content, but not for the output: the output file is
+    ///     a host output and is written outside every root, while an input outside the root is refused.
     /// </summary>
     [Fact]
-    public void CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused()
+    public void CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten()
     {
-        // Arrange: a Markdown file inside the root, and an output outside it
+        // Arrange: a Markdown file inside the root, an output outside it, and a Markdown file outside the root
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("inside/guide.md", Guide);
+        var outsideInput = folder.WriteText("elsewhere/guide.md", Guide);
         var output = folder.PathOf("outside/out.pdf");
 
         // Act: compile with only the inside folder allowed
-        var exception = Record.Exception(() => Run(input, "-o", output, "--allow-root", folder.PathOf("inside")));
+        var written = Run(input, "-o", output, "--allow-root", folder.PathOf("inside"));
+        var refused = Run(outsideInput, "-o", folder.PathOf("inside/refused.pdf"), "--allow-root", folder.PathOf("inside"));
 
-        // Assert: the scope refuses the output (an access refusal that the program reports as an error), and no file
-        // or folder was created
-        Assert.IsAssignableFrom<UnauthorizedAccessException>(exception);
-        Assert.False(File.Exists(output));
-        Assert.False(Directory.Exists(folder.PathOf("outside")));
+        // Assert: the output outside the roots was written, and the input outside the roots was refused
+        Assert.Equal(0, written.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+        Assert.Equal(1, refused.ExitCode);
+        Assert.Contains("outside the allowed roots", refused.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(folder.PathOf("inside/refused.pdf")));
     }
 }

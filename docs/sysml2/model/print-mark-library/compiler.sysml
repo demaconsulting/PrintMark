@@ -30,7 +30,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def ThemeSource {
-        doc /* A theme given as text instead of as a theme file: the YAML of a theme file under a name that every diagnostic of the theme carries as its source; the base folder is the folder of the resolver that the fonts and images of the theme are looked for in (empty by default, the base folder of the scope), and the resolver of the theme is where its fonts, images, and templates are read when the theme brings its own (otherwise the content resolver of the compilation). */
+        doc /* A theme given as text instead of as a theme file: the YAML of a theme file under a name that every diagnostic of the theme carries as its source; the base folder is the folder of the resolver that the fonts and images of the theme are looked for in (empty by default, the base folder of the scope), and the resolver of the theme is where its fonts, images, and templates are read when the theme brings its own (otherwise the content resolver of the compilation). A theme made from a file that the invoker chose (a host file) is read through a host scope, with the fonts and images of each of its files read only from the folder of that file. */
         attribute name : String;
         attribute text : String;
         attribute baseFolder : String;

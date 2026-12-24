@@ -30,8 +30,12 @@ namespace DemaConsulting.PrintMark.Tool.Cli;
 ///     the <see cref="Context"/> and the <c>SOURCE_DATE_EPOCH</c> environment variable, runs the compilation, reports
 ///     every diagnostic, and writes the PDF file only when there is no error. All problems that the user can fix
 ///     are reported through the context, so <c>--silent</c> and <c>--log</c> apply to them and the exit code is 1.
-///     Every file is read and written through the file scope of the context, so the link mode and roots that the
-///     user chose with <c>--file-access</c> and <c>--allow-root</c> govern each of them.
+///     The files that a document names and the Markdown files of the command line are read through the content scope of
+///     the context (<see cref="Context.Files"/>), so the link mode and roots that the user chose with
+///     <c>--file-access</c> and <c>--allow-root</c> govern each of them. The files that the user chose for the run
+///     (<c>--theme</c> and its assets, <c>--output</c>, <c>--project</c>, <c>--log</c>, <c>--results</c>) are host inputs
+///     and outputs, read and written through the trusted host scope (<see cref="Context.Host"/>), which those options
+///     do not confine.
 /// </remarks>
 internal static class CompileCommand
 {
@@ -143,8 +147,9 @@ internal static class CompileCommand
             return;
         }
 
-        // The scope streams the file into a temporary file next to the output and replaces the output in one step
-        context.Files.Write(context.OutputFile!, stream => stream.Write(pdf));
+        // The output file is a host output (chosen by the invoker, not named by a document), so the host scope writes it: it
+        // streams the file into a temporary file next to the output and replaces the output in one step
+        context.Host.Write(context.OutputFile!, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {context.OutputFile} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -153,9 +158,10 @@ internal static class CompileCommand
     /// </summary>
     /// <param name="context">The context with the command-line arguments and the output channels.</param>
     /// <remarks>
-    ///     The project is loaded through the file scope of the context, so every file it names is subject to
-    ///     <c>--file-access</c>. A project with an error is reported and nothing is written. The output file is the
-    ///     <c>--output</c> option when given (taken literally), else the <c>output</c> of the project.
+    ///     The project file is read through the host scope of the context, and every file it names is loaded through the
+    ///     content scope, so it is subject to <c>--file-access</c>. A project with an error is reported and nothing is
+    ///     written. The output file is the <c>--output</c> option when given (taken literally, written through the host
+    ///     scope), else the <c>output</c> of the project (written through the content scope).
     /// </remarks>
     private static void RunProject(Context context)
     {
@@ -167,7 +173,7 @@ internal static class CompileCommand
             return;
         }
 
-        var project = PrintMarkProject.Load(context.Files, projectFile, CreateProjectOverrides(context));
+        var project = PrintMarkProject.Load(context.Host, context.Files, projectFile, CreateProjectOverrides(context));
         CompileLoaded(context, project, projectFile, projectFile, creationDate);
     }
 
@@ -255,7 +261,9 @@ internal static class CompileCommand
             return;
         }
 
-        context.Files.Write(output, stream => stream.Write(pdf));
+        // The --output option is a host output; the output that a project names is content and is written through the scope
+        // that confines the content
+        (context.OutputFile is not null ? context.Host : context.Files).Write(output, stream => stream.Write(pdf));
         context.WriteLine($"Wrote {output} ({result.PageCount} {(result.PageCount == 1 ? "page" : "pages")})");
     }
 
@@ -282,7 +290,7 @@ internal static class CompileCommand
             valid = false;
         }
 
-        if (!context.Files.TryFileExists(projectFile, out var exists, out var decision))
+        if (!context.Host.TryFileExists(projectFile, out var exists, out var decision))
         {
             context.WriteError($"Error: {decision.Message}");
             valid = false;
@@ -333,7 +341,7 @@ internal static class CompileCommand
             Strict = context.Strict ? true : null,
             DefaultsFileBase = context.PandocBaseDefaultsFile,
             Output = context.OutputFile,
-            ThemeFiles = context.ThemeFiles
+            Themes = [.. context.ThemeFiles.Select(theme => ThemeSource.FromHostFile(context.Host, theme))]
         };
     }
 

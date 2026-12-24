@@ -212,10 +212,11 @@ sections:
             title: >-
               CanvasNet shall apply the options of a picture that are given as attributes or as the parameters of its
               fragment (the parameter of a chart, the theme of a diagram, the scale, the size, and the background) to
-              the SVG text it writes for a chart, a diagram, and an equation, including the natural size that the scale
-              and the size give, shall leave the SVG text of an SVG file at its natural size, shall refuse a size
-              together with a scale with the error code `usage-error` and a value that cannot be used with `usage-error`
-              or `image-fragment-invalid`, and shall list a parameter that the kind does not use as a warning note.
+              the SVG text it writes for a chart, a diagram, an equation, and an SVG file, including the natural size
+              that the scale and the size give, shall leave the background of an SVG file to the caller, shall refuse a
+              size together with a scale with the error code `usage-error` and a value that cannot be used with
+              `usage-error` or `image-fragment-invalid`, and shall list a parameter that the kind does not use as a
+              warning note.
             justification: |
               The options of a picture are written in the attributes of the Pandoc filter of CanvasNet, which existing
               documents use; PrintMark passes them on, maps the notes and the errors to its own diagnostics, and

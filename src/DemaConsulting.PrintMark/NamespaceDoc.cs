@@ -106,8 +106,9 @@ namespace DemaConsulting.PrintMark;
 ///         <c>theme</c>. A host that holds a theme as text, or generates one, wraps it in a <c>ThemeSource</c> (a name
 ///         for diagnostics, the text, and optionally a <c>BaseFolder</c>) and supplies it without writing a file:
 ///         <c>CompileOptions.Themes</c> for a compilation of Markdown sources, and <c>ProjectOverrides.Themes</c> for a
-///         project. <c>ThemeSource.FromStream</c> reads the text from a stream (UTF-8) and <c>ThemeSource.FromFile</c>
-///         from a file through a scope. The themes are layers above the built-in theme, applied in list order (a later
+///         project. <c>ThemeSource.FromStream</c> reads the text from a stream (UTF-8), <c>ThemeSource.FromFile</c>
+///         from a file through a scope, and <c>ThemeSource.FromHostFile</c> refers to a theme file that the invoker chose,
+///         read through a host scope that need not be the scope that confines the content (see Host inputs below). The themes are layers above the built-in theme, applied in list order (a later
 ///         one wins for the keys they share, and keys that a theme does not mention keep the value of the layer below).
 ///         The three layout options of <c>CompileOptions</c> (<c>PageSize</c>, <c>Justify</c>, <c>NumberHeadings</c>) still
 ///         win over every theme. A theme source behaves like a theme file that lies in its <c>BaseFolder</c>: the font
@@ -117,7 +118,15 @@ namespace DemaConsulting.PrintMark;
 ///         loaded the project), or through <c>ThemeSource.Resources</c> when the theme brings its own (a theme in memory
 ///         can carry its fonts and images in a <c>MemoryResources</c>).
 ///         Without a resolver such a file cannot be read and is reported (PM0018 for a font, PM0019 for an image). A theme
-///         that is text can extend only <c>default</c>. A project file itself cannot be given as text: a project is
+///         that is text can extend only <c>default</c>. Host inputs. The files that the invoker of a build chose, the
+///         theme and the root project file, are not content, so a host may read them through a second, host scope: the
+///         one deliberate relaxation of confinement. <c>ThemeSource.FromHostFile(hostScope, path)</c> reads the theme
+///         file (and the themes it extends) through the host scope, with the fonts and images of each file read only from
+///         the folder of that file (a <c>..</c> or a link that leaves it is refused, PM0018 or PM0019), and
+///         <c>PrintMarkProject.Load(hostScope, contentScope, path, overrides)</c> reads the project file through the host
+///         scope and everything it names through the content scope (both scopes share the base folder). A document cannot
+///         name a host input, so it cannot reach one, and what the document names stays confined exactly as before. A
+///         project file itself cannot be given as text: a project is
 ///         built around the path of its file, so a host writes a generated project file into the folder of its scope, or
 ///         compiles sources with <c>CompileOptions</c> and <c>Themes</c>.
 ///     </para>

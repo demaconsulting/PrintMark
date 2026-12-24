@@ -240,8 +240,9 @@ operation for a root that is not displayed), or `false` with a reason and no dra
 The method never throws for the content of the SVG.
 
 The optional `placement` (an `SvgPlacement`: a width and height in pixels, and a CSS background color or none) is how an
-SVG file takes the `scale`, `size`, and `background` of its author, which CanvasNet applies to the SVG text of a
-diagram, a chart, and an equation but leaves alone for an SVG file. When the size differs from the natural size, a
+SVG file takes the `background` of its author, which CanvasNet applies to the SVG text of a diagram, a chart, and an
+equation but leaves alone for an SVG file (it applies the `scale` and the `size` to the SVG file itself, so the
+caller passes the size it gave). When the size differs from the natural size, a
 transform that fits the natural picture into it (the smaller of the two ratios, centered, so the whole picture is
 visible and its proportions are kept, as CanvasNet does for the other kinds) is applied after the root matrix, so every
 coordinate, the size of the text, and the width of the lines follow it, and the drawing has the size of the placement.

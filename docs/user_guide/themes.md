@@ -158,9 +158,10 @@ are never used.
 
 Face files are TrueType (`.ttf`) or CFF OpenType (`.otf`) files. Their paths are relative to the theme file and are then
 looked up in the `resource-path` of the project, and they are read through the file scope (the content resolver, in the
-library), so the file access policy
-applies. Both kinds are subset, so the PDF file embeds only the glyphs that the document shows. A few cases are reported
-as `PM0018`:
+library), so the file access policy applies. For a theme file that you give on the command line with `--theme`, the face
+files are read from the folder of that theme file only (never from the `resource-path`), and the file access policy does
+not apply to them; a path such as `../fonts/brand.ttf` that leaves the folder is refused as `PM0018`. Both kinds are
+subset, so the PDF file embeds only the glyphs that the document shows. A few cases are reported as `PM0018`:
 
 - A file that cannot be read, is not a font, or uses a feature that the PDF library does not support is an error. A font
   collection (`.ttc`) is not supported: use a single font file.
@@ -807,3 +808,9 @@ The `--theme` option is repeatable, and the files apply in the order given, afte
 `overrides`. The last theme wins key by key: a value that a later theme does not give stays as the earlier theme set it.
 A theme file that cannot be read or is not valid is an error and the document is not written; an unknown key in a theme
 is a warning that names the file and the line, which `--strict` turns into an error.
+
+A theme on the command line is your choice and not part of the document, so it may be anywhere, also outside the folders
+that `--allow-root` allows for the content, and so may the fonts and images that sit beside it, as *Paths and File
+Access* explains. Each theme, and each theme that it extends, reads its fonts and images from its own folder only. Keep
+them in or below the folder of the theme file: an image that a theme draws on every page needs no `resource-path` to be
+found.

@@ -1391,6 +1391,91 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the host scope is a trusted scope over the same base folder as the content scope, by default and
+    ///     whatever the file access options make of the content scope.
+    /// </summary>
+    [Fact]
+    public void Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+
+        // Act
+        using var byDefault = Context.Create([]);
+        using var confined = Context.Create(["--file-access", "block", "--allow-root", folder.PathOf("root")]);
+
+        // Assert: the host scope follows links and enforces no root, with the base folder of the content scope
+        foreach (var context in new[] { byDefault, confined })
+        {
+            Assert.NotSame(context.Files, context.Host);
+            Assert.Equal(LinkMode.Follow, context.Host.LinkMode);
+            Assert.Empty(context.Host.Roots);
+            Assert.Equal(context.Files.BaseDirectory, context.Host.BaseDirectory, PathIdentity.Comparer);
+        }
+
+        Assert.Equal(LinkMode.Block, confined.Files.LinkMode);
+        Assert.Single(confined.Files.Roots);
+    }
+
+    /// <summary>
+    ///     Test that Dispose releases both scopes, so that a later use of either is refused.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_ReleasesTheContentScopeAndTheHostScope()
+    {
+        // Arrange
+        var context = Context.Create([]);
+
+        // Act
+        context.Dispose();
+        context.Dispose();
+
+        // Assert: both scopes refuse every operation after the disposal
+        Assert.Throws<ObjectDisposedException>(() => context.Files.Resolve("a.md"));
+        Assert.Throws<ObjectDisposedException>(() => context.Host.Resolve("a.md"));
+    }
+
+    /// <summary>
+    ///     Test that the log file is a host output: it is opened outside the allowed roots, which confine the content only.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope()
+    {
+        // Arrange: a root, and a log file outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+        var log = folder.PathOf("outside/run.log");
+
+        // Act
+        using (var context = Context.Create(["--silent", "--allow-root", folder.PathOf("root"), "--log", log]))
+        {
+            context.WriteLine("kept");
+        }
+
+        // Assert
+        Assert.Equal("kept", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
+    ///     Test that two paths are compared through the host scope, so that the same file is recognized also outside the
+    ///     allowed roots, where the content scope would refuse the question.
+    /// </summary>
+    [Fact]
+    public void Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope()
+    {
+        // Arrange: a file outside the only root, spelled in two ways
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.CreateFolder("root");
+        var file = folder.WriteText("outside/a.pdf", "x");
+        using var context = Context.Create(["--allow-root", folder.PathOf("root")]);
+
+        // Act & Assert
+        Assert.True(context.IsSameFile(file, folder.PathOf("outside/../outside/a.pdf")));
+        Assert.False(context.IsSameFile(file, folder.PathOf("outside/b.pdf")));
+    }
+
+    /// <summary>
     ///     Test that the project, strict, theme, PDF/A, and attachment settings are unset or empty by default.
     /// </summary>
     [Fact]

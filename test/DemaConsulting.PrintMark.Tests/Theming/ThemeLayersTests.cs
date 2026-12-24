@@ -743,4 +743,131 @@ public class ThemeLayersTests
         Assert.Equal("lower", Scalar(layers[0], "text"));
         Assert.Equal("false", Scalar(layers[0], "enabled"));
     }
+
+    /// <summary>
+    ///     Proves that the assets of a host theme file are rewritten to references that lie in the folder of the file
+    ///     (never searched along the resource path of the project), are registered with the assets, and can be read
+    ///     through them; this covers fonts, layer images, background images, and an image path with a field.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_HostSource_RewritesAssetsRelativeToItsFolderAndRegistersThem()
+    {
+        // Arrange: a theme with every kind of asset, a resource folder that holds a font of the same name, and no font beside the theme
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.ttf}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: img/logo.png, box: {left: 1, top: 1, width: 2, height: 2}}\n      - {id: hero, kind: image, src: 'img/{part.hero}.png', box: {left: 1, top: 1, width: 2, height: 2}}\n    background: {image: bg.png}\n");
+        Write(scratch, "themes/img/logo.png", "logo");
+        Write(scratch, "res/brand.ttf", "font");
+        using var host = Scope.Trusted(scratch.Path);
+        var source = ThemeSource.FromHostFile(host, "themes/t.yaml");
+        var assets = new ThemeAssets();
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var tree = ThemeLayers.FromSource(source, null, ["res"], diagnostics, assets);
+
+        // Assert: every reference starts at the folder of the theme, the resource folder was not used, and the assets read the logo
+        Assert.Empty(diagnostics);
+        Assert.Equal("themes/brand.ttf", Scalar(tree, "fonts", "Brand", "regular"));
+        var layers = ((YamlSequence)Node(tree, "page-templates", "default", "layers")!).Items;
+        Assert.Equal("themes/img/logo.png", Scalar(layers[0], "src"));
+        Assert.Equal("themes/img/{part.hero}.png", Scalar(layers[1], "src"));
+        Assert.Equal("themes/bg.png", Scalar(tree, "page-templates", "default", "background", "image"));
+        Assert.False(assets.IsEmpty);
+        Assert.True(assets.TryOpen("themes/img/logo.png", ContentLocation.Root, out var logo, out _));
+        logo.Dispose();
+        Assert.False(assets.TryOpen("res/brand.ttf", ContentLocation.Root, out _, out _));
+    }
+
+    /// <summary>
+    ///     Proves that a host theme file that extends another file reads the assets of each file from the folder of that
+    ///     file, so that the merged tree holds the right reference for each, and that the cycle and depth rules apply to the
+    ///     chain.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_HostSourceExtendsChain_EachFileKeepsItsOwnFolder()
+    {
+        // Arrange: a child in one folder that extends a base in another, and two files that extend each other
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "themes/base/b.yaml", "printmark-theme: 1\nfonts:\n  Base: {regular: base.ttf}\n");
+        Write(scratch, "themes/base/base.ttf", "base font");
+        Write(scratch, "themes/child/c.yaml", "printmark-theme: 1\nextends: ../base/b.yaml\nfonts:\n  Child: {regular: child.ttf}\n");
+        Write(scratch, "themes/child/child.ttf", "child font");
+        Write(scratch, "themes/a.yaml", "printmark-theme: 1\nextends: b.yaml\n");
+        Write(scratch, "themes/b.yaml", "printmark-theme: 1\nextends: a.yaml\n");
+        using var host = Scope.Trusted(scratch.Path);
+        var assets = new ThemeAssets();
+        var diagnostics = new List<Diagnostic>();
+        var cycleDiagnostics = new List<Diagnostic>();
+
+        // Act
+        var tree = ThemeLayers.FromSource(ThemeSource.FromHostFile(host, "themes/child/c.yaml"), null, [], diagnostics, assets);
+        var cycle = ThemeLayers.FromSource(ThemeSource.FromHostFile(host, "themes/a.yaml"), null, [], cycleDiagnostics, new ThemeAssets());
+
+        // Assert: each font is named beside its own file, and the assets read both
+        Assert.Empty(diagnostics);
+        Assert.Equal("themes/base/base.ttf", Scalar(tree, "fonts", "Base", "regular"));
+        Assert.Equal("themes/child/child.ttf", Scalar(tree, "fonts", "Child", "regular"));
+        foreach (var reference in new[] { "themes/base/base.ttf", "themes/child/child.ttf" })
+        {
+            Assert.True(assets.TryOpen(reference, ContentLocation.Root, out var opened, out _));
+            opened.Dispose();
+        }
+
+        Assert.Null(cycle);
+        Assert.Equal(DiagnosticCodes.ThemeCycle, Assert.Single(cycleDiagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a host theme file that cannot be read does not throw when its source is made, and is reported as a
+    ///     PM0012 error that names the file when the source is applied, with no layer.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_HostSourceOfAMissingFile_ReportsPm0012AndGivesNoLayer()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "work"));
+        Write(scratch, "outside.yaml", "printmark-theme: 1\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var narrow = Scope.Create(new ScopeOptions { BaseDirectory = scratch.Path, LinkMode = LinkMode.Within, Roots = ["work"] });
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var missing = ThemeLayers.FromSource(ThemeSource.FromHostFile(host, "nope.yaml"), null, [], diagnostics, new ThemeAssets());
+        var refused = ThemeLayers.FromSource(ThemeSource.FromHostFile(narrow, "outside.yaml"), null, [], diagnostics, new ThemeAssets());
+
+        // Assert
+        Assert.Null(missing);
+        Assert.Null(refused);
+        Assert.Equal(2, diagnostics.Count);
+        Assert.All(diagnostics, d => Assert.Equal(DiagnosticCodes.ProjectFileProblem, d.Code));
+        Assert.Equal("nope.yaml", diagnostics[0].Source);
+        Assert.Contains("was not found", diagnostics[0].Message, StringComparison.Ordinal);
+        Assert.Equal("outside.yaml", diagnostics[1].Source);
+    }
+
+    /// <summary>
+    ///     Proves that a parent segment in the path of an asset of a host theme is kept in the reference (not resolved
+    ///     away), so that the real path of the opened file refuses it, also when the file is inside the base folder.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_FromSource_HostSourceWithParentSegment_KeepsItSoTheAssetsRefuseIt()
+    {
+        // Arrange: the font is beside the folder of the theme, in the base folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts:\n  Up: {regular: ../up.ttf}\n");
+        Write(scratch, "up.ttf", "font");
+        using var host = Scope.Trusted(scratch.Path);
+        var assets = new ThemeAssets();
+        var tree = ThemeLayers.FromSource(ThemeSource.FromHostFile(host, "themes/t.yaml"), null, [], [], assets);
+
+        // Act
+        var reference = Scalar(tree, "fonts", "Up", "regular")!;
+        var opened = assets.TryOpen(reference, ContentLocation.Root, out _, out var decision);
+
+        // Assert
+        Assert.Equal("themes/../up.ttf", reference);
+        Assert.False(opened);
+        Assert.Equal(PathFault.Denied, decision.Fault);
+    }
 }

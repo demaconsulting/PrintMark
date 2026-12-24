@@ -324,8 +324,48 @@ project. A theme source follows the rules of a theme file:
   `default` is a `PM0012` error that names the theme; that theme is skipped and the others still apply. An unknown key
   is a warning with the line. In a project an error makes `HasErrors` true. To use a theme that extends another file,
   give that file in `ProjectOverrides.ThemeFiles`.
-- **Attachments.** A project that sets `attachments.project-files` embeds its theme files by path, so a theme source,
-  which has no path, is not embedded.
+- **Attachments.** A project that sets `attachments.project-files` embeds its theme files by path, so a theme source
+  that has no file (made from text or from a stream) is not embedded; one made with `ThemeSource.FromHostFile` is.
+
+## Host Inputs: a Theme and a Project outside the Content Folders
+
+The scope that you pass in decides what the content of a document may read. The theme and the project file are often
+chosen by whoever runs the build, and a document cannot name them, so they need not lie in the folders that confine the
+content. Give them a second, host scope. This is the one deliberate relaxation of confinement in the library, and it is
+safe because a document cannot name a host input and a theme can read only the folder of its own file:
+
+```csharp
+using System;
+using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark;
+
+using var host = Scope.Trusted();
+using var content = Scope.Contained(host.BaseDirectory, ["docs"]);
+
+// The theme, with the fonts and images beside it, is read through the host scope; the project too
+var overrides = new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/company.theme.yaml")] };
+PrintMarkProject project = PrintMarkProject.Load(host, content, "build/printmark.yaml", overrides);
+if (!project.HasErrors)
+{
+    new PrintMarkCompiler().Compile(project, out CompileResult result);
+    Console.WriteLine($"{result.PageCount} pages");
+}
+```
+
+- **Which scope reads what.** `PrintMarkProject.Load(host, content, path, overrides)` reads the project file through the
+  host scope and everything that it names (the Markdown files, the metadata files, the `theme` list, the attachments,
+  and the pictures) through the content scope, so a project file cannot widen what a build may read. Both scopes must
+  have the same base folder (an `ArgumentException` otherwise). `Load(scope, path, overrides)` is
+  `Load(scope, scope, ...)`.
+- **A host theme.** `ThemeSource.FromHostFile(host, path)` reads the theme file through the host scope, and a file that
+  cannot be read is a `PM0012` error when the theme is applied, not an exception. The theme may `extends` other theme
+  files, read through the host scope too. The fonts, the images of the page layers, and the background images that it
+  names are read from the folder of the theme file that names them, and from nowhere else: not the `resource-path`, and
+  not through a `..` or a link that leaves the folder (`PM0018` for a font, `PM0019` for an image). The pictures of the
+  document never use them, so a Markdown file that names a file in the theme folder is still refused by the content
+  scope.
+- **Lifetime.** Keep the host scope open for as long as the project or the compilation that uses the theme runs: the
+  fonts and images of a theme are read while the pages are laid out.
 
 A project given as text is not offered: the project is tied to its folder (the output name, the link root, and the files
 that it names). A host that builds a project from generated YAML writes it into the folder of its scope.

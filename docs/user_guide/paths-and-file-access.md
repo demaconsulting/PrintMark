@@ -1,11 +1,11 @@
 # Paths and File Access
 
-Every file that PrintMark reads or writes goes through one file scope, and the files that a document names (pictures,
-the data file of a chart, the files that an SVG links to or a diagram includes) go through its content resolver, which
-is that scope in the tool. The scope is the whole policy: no file is read or made behind it. This chapter explains where
-each kind of path
-starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
-tree that you do not fully trust.
+Every file that PrintMark reads or writes goes through a file scope. The files that a document names (Markdown files,
+the files of a project, pictures, the data file of a chart, the files that an SVG links to or a diagram includes) go
+through the content scope, which is the whole policy for them: no file is read or made behind it. The few files that you
+choose for the run (the theme, the project file, and the output, log, and results files) go through a second, trusted
+scope that the policy does not confine. This chapter explains where each kind of path starts, how patterns match
+files, and how to limit what a build may touch, which matters most when you compile a tree that you do not fully trust.
 
 ## Where a Path Starts
 
@@ -29,6 +29,7 @@ the path, decides whether it may be used.
 | Links to other files | A Markdown file | The Markdown file that holds the link |
 | `--output`, `--theme`, `--log` | The command line | The working folder |
 | Markdown files and `--project` | The command line | The working folder |
+| `fonts` faces, `src` and `image` of layers | A `--theme` file | Only the folder of that theme file |
 
 The *working folder* is the folder in which the tool was started. The tool reads it once, at the start, and resolves
 every relative path of the command line against it.
@@ -55,6 +56,12 @@ a font or an image that it names is found next to the project file, or in the `r
 folder in which you run the tool. Keep the fonts and images of a design in a theme file, and use `overrides` for the few
 values that a build changes.
 
+The theme files that you give with `--theme` are the exception: a font or an image that such a theme writes is read from
+the folder of that theme file only (and the same for each theme that it extends, from the folder of that file), and
+never from a `resource-path` folder. A path that leaves the folder, such as `../fonts/brand.ttf`, is refused (`PM0018`
+for a font, `PM0019` for an image), so a theme keeps its fonts and images in or below its own folder. See *Host Inputs
+and Content* below.
+
 ## Patterns
 
 An entry of `files` that contains `*`, `?`, or `[` is a pattern that is matched against the files below the folder that
@@ -77,9 +84,10 @@ file that more than one entry names is an error: every input file may appear onc
 By default the tool acts with the permissions of the person who runs it, follows symbolic links and junctions wherever
 they lead, and enforces no folder. That is right for your own repository. When you compile a tree that you do not fully
 trust, such as a pull request from a fork, a link inside it could make the tool read a file outside the tree, or write
-the PDF file or the log over a file elsewhere. `--file-access` lets you decide, for every file that the tool reads or
-writes: the Markdown files, the project, theme, and font files, the images, the attachments, the PDF file, the log
-file, and the results file.
+the PDF file or the log over a file elsewhere. `--file-access` lets you decide, for every file that the content of a
+document can reach: the Markdown files, the files that a project names (its parts, metadata files, theme files, and
+attachments), and the pictures and the files that they name. The files that you choose for the run are not confined;
+see *Host Inputs and Content* below.
 
 | Value | Meaning |
 | ---------- | --------------------------------------------------------------------------------------- |
@@ -87,7 +95,7 @@ file, and the results file.
 | `within` | A link is followed only when its final target is inside an allowed root; every path must be in a root |
 | `block` | Every link is refused; every path must be in a root |
 
-`--allow-root <folder>` names a folder that files may be in. Repeat it for several folders. These rules apply:
+`--allow-root <folder>` names a folder that the content may be in. Repeat it for several folders. These rules apply:
 
 - A relative root is relative to the working folder, and a root must exist.
 - `--allow-root` alone implies `within`. It cannot be combined with `--file-access follow`.
@@ -95,17 +103,16 @@ file, and the results file.
 - The values are not case-sensitive, and if you give `--file-access` twice, the last value wins.
 
 ```bash
-# Read and write only below the working folder, and follow only links that stay inside it
+# Read the content only below the working folder, and follow only links that stay inside it
 printmark docs/guide.md -o build/guide.pdf --file-access within
 
 # Allow two folders, and refuse every link
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-A path that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written: this holds for the PDF
-file, the log file, and the results file as well as for the inputs, and a refused log file stops the run before the PDF
-file is written. A mistake in the options
-(an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input is read:
+A path of the content that the policy refuses is an error (`Error: ...`, exit code 1) and nothing is written. A mistake
+in the options (an unknown value, a root that does not exist, `--allow-root` with `follow`) is reported before any input
+is read:
 
 ```text
 Error: Path '../notes.md' is outside the allowed roots; add a folder that contains it to the allowed roots.
@@ -115,6 +122,33 @@ Whatever the mode, the tool never overwrites an input. The output file, the log 
 the same file as an input file, the project file, or a theme file, also through a link or a hard link, and the results
 file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
+
+## Host Inputs and Content
+
+The policy protects you from the content of a document, not from yourself. Some files are chosen by whoever runs the
+tool, and a document cannot name them, so the policy does not confine them. This is the one deliberate relaxation of
+the policy:
+
+| Kind | Files | Confined? |
+| ------------ | ---------------------------------------------------------------------- | --------- |
+| Content | Markdown files, files that a project names, pictures, diagram data | Yes |
+| Host input | `--theme` files with their fonts and images, the `--project` file | No |
+| Host output | The `--output`, `--log`, and `--results` files | No |
+
+It is safe because only the person who runs the tool can name a host file, so a document cannot reach it: a picture,
+a link, or a `files` entry that names the folder of a theme is still content, and is refused outside the roots. A theme
+can read only the folder of its own file, so a `--theme` file does not open any other folder to the build. Under `block`
+a host file is even used through a link, because you chose it. The project is still a project: the files it names (its
+Markdown files, metadata files, `theme` list, and the `output` key of the project) are content and stay confined,
+so a project file cannot widen what the build may read.
+
+```bash
+# The project, the theme, and the output are outside the one folder that the content may use
+printmark --project docs/printmark.yaml --allow-root docs --theme themes/brand.theme.yaml -o build/guide.pdf
+```
+
+The theme in this example may keep its fonts and images in `themes/`, and the document may not read from there. A
+`--theme` that cannot be read is an error (`PM0012`) like any other theme.
 
 ## What a Picture May Read
 

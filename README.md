@@ -168,15 +168,25 @@ The tool prints diagnostics for Markdown it cannot render, such as HTML, and exi
 an error such as a missing input file, which exits `1`.
 
 Choose how the tool treats symbolic links and junctions with `--file-access` (`follow`, the default, `within`, or
-`block`) and the folders that files may be in with `--allow-root`, for example when you compile a tree that you do not
-fully trust:
+`block`) and the folders that the content of a document may be in with `--allow-root`, for example when you compile a
+tree that you do not fully trust:
 
 ```bash
-# Read and write only below the working folder, and follow only links that stay inside it
+# Read the content only below the working folder, and follow only links that stay inside it
 printmark guide.md -o guide.pdf --file-access within
 
 # Allow two folders, and refuse every link
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
+```
+
+These options confine the content of a document (Markdown files, the files a project names, pictures, diagram data).
+The files that you choose for the run are not confined, because a document cannot name them: the `--theme` files with
+the fonts and images beside them, the project file of `--project`, and the `--output`, `--log`, and `--results` files.
+A theme reads only the folder of its own file. This is the one deliberate relaxation of the policy:
+
+```bash
+# The project, the theme, and the output may be outside the one folder that the content may use
+printmark --project docs/printmark.yaml --allow-root docs --theme themes/brand.theme.yaml -o build/guide.pdf
 ```
 
 Diagrams are written as vector graphics in memory (no temporary folder), under every file access mode (`follow`,
@@ -184,7 +194,9 @@ Diagrams are written as vector graphics in memory (no temporary folder), under e
 link of an SVG) are read through the same scope, so a confined mode refuses one outside the allowed roots.
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create, so you choose the base folder, the link mode, and the roots for every file it touches:
+create, so you choose the base folder, the link mode, and the roots for every file it touches. A theme and a project
+file that the invoker chose can be read through a second, host scope (`ThemeSource.FromHostFile`,
+`PrintMarkProject.Load(host, content, ...)`), with a theme's assets limited to its own folder:
 
 ```csharp
 using DemaConsulting.FileScope;

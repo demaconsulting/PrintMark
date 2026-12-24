@@ -286,6 +286,10 @@ memory, and memory over a contained scope.
   search and is the reason, even when a later place has the picture: another folder does not work around it.
 - `ImageLibrary_PictureSearch_NoResolver_NamesTheMissingResolver`: a library with no resolver says that there is none,
   and what to do about it.
+- `ImageLibrary_LayerResolver_ServesTheImagesOfLayersAndNeverThePicturesOfTheDocument`: with a layer resolver that holds
+  a theme picture over a content resolver, the images of layers read the theme picture and the content picture, also
+  with no content resolver at all, while a figure that names the theme picture is refused (PM0024) and a library without
+  the layer resolver does not find the theme picture.
 - `ImageLibrary_Overlay_MemoryOnTop_AbsolutePathReachesTheLowerScope` (a theory of a trusted and a contained scope below
   memory): a path that memory does not hold and that is absolute reaches the scope below, which a trusted scope reads
   and a scope that confines file access refuses with the reason of its roots, and the files that memory holds win over

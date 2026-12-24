@@ -586,6 +586,106 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that the root project file is a host input: a project outside the allowed roots is read, and compiles the
+    ///     files it names inside the roots, to an output outside them.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput()
+    {
+        // Arrange: the project is outside the root and names a Markdown file inside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        var project = folder.WriteText("build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        var output = folder.PathOf("out/o.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--allow-root", folder.PathOf("docs"));
+
+        // Assert
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(PdfFile.HasPdfSignature(output));
+    }
+
+    /// <summary>
+    ///     Test that what a host project file names stays content: an input outside the roots is refused, and so is the
+    ///     output that the project names itself (only <c>--output</c> is a host output).
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent()
+    {
+        // Arrange: a project outside the root that names an input outside the root, and one that names its own output
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        folder.WriteText("elsewhere/b.md", "# Two\n");
+        var outsideInput = folder.WriteText("build/outside.yaml", "printmark: 1\nfiles: [../elsewhere/b.md]\n");
+        var ownOutput = folder.WriteText("build/own.yaml", "printmark: 1\nfiles: [../docs/a.md]\noutput: own.pdf\n");
+        var root = folder.PathOf("docs");
+
+        // Act
+        var input = Run(outsideInput, "-o", folder.PathOf("out/i.pdf"), "--allow-root", root);
+        var own = Record.Exception(() => Run(ownOutput, "--allow-root", root));
+
+        // Assert: the input is refused and nothing is written; the output that the project names is refused by the scope
+        Assert.Equal(1, input.ExitCode);
+        Assert.Contains("b.md", input.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(folder.PathOf("out/i.pdf")));
+        Assert.IsAssignableFrom<UnauthorizedAccessException>(own);
+        Assert.False(File.Exists(folder.PathOf("build/own.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a theme file with a font beside it, outside the allowed roots, is read for plain Markdown files, and
+    ///     that the files of two --theme options are each read from their own folder.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder()
+    {
+        // Arrange: two themes in different folders outside the root, each naming a font beside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        folder.WriteText("one/one.yaml", "printmark-theme: 1\nfonts:\n  One: {regular: one.otf}\nstyles:\n  body: {font: One}\n");
+        folder.WriteText("two/two.yaml", "printmark-theme: 1\nfonts:\n  Two: {regular: two.otf}\nstyles:\n  h1: {font: Two}\n");
+        var font = Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf");
+        File.Copy(font, folder.PathOf("one/one.otf"));
+        File.Copy(font, folder.PathOf("two/two.otf"));
+        var output = folder.PathOf("out/o.pdf");
+
+        // Act
+        var result = Run(folder.PathOf("docs/a.md"), "-o", output, "--allow-root", folder.PathOf("docs"), "--theme", folder.PathOf("one/one.yaml"), "--theme", folder.PathOf("two/two.yaml"));
+
+        // Assert: both fonts were found and embedded
+        Assert.Equal(0, result.ExitCode);
+        Assert.DoesNotContain("PM0018", result.Error, StringComparison.Ordinal);
+        var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(output));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, @"/FontName\s*/[A-Z]{6}\+EmbeddedFont").Count);
+    }
+
+    /// <summary>
+    ///     Test that a theme file that the project loads with <c>attachments</c> and the project file itself are embedded,
+    ///     also when both are host inputs outside the allowed roots.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded()
+    {
+        // Arrange: a project that attaches its files, with the project and the theme outside the root
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        var project = folder.WriteText("build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nattachments: {project-files: true}\n");
+        var theme = folder.WriteText("themes/t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        var output = folder.PathOf("out/o.pdf");
+
+        // Act
+        var result = Run(project, "-o", output, "--allow-root", folder.PathOf("docs"), "--theme", theme, "--pdfa", "a3u");
+
+        // Assert: both files were embedded
+        Assert.Equal(0, result.ExitCode);
+        using var document = PdfFile.Open(output);
+        var names = document.EmbeddedFiles.Select(file => file.Name).ToArray();
+        Assert.Contains(names, name => name!.EndsWith("printmark.yaml", StringComparison.Ordinal));
+        Assert.Contains(names, name => name!.EndsWith("t.yaml", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Test that --strict applies to plain Markdown files without a project: the broken link is an error, nothing is
     ///     written, and without --strict the same files compile with a warning.
     /// </summary>

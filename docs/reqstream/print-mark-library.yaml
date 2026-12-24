@@ -107,6 +107,27 @@ sections:
           - PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead
           - PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks
 
+      - id: PrintMark-Lib-HostInputs
+        title: >-
+          The library shall let a caller read the files that the invoker of a build chose (the root project file and
+          the theme files with the fonts and images next to them) through a host scope that is not the scope that
+          confines the content of the document, while every file that a document names (Markdown, metadata, attachments,
+          pictures, and diagram data) stays read through the content resolver with exactly its confinement, and a
+          theme can read only from the folder of its own file.
+        tags: [system]
+        justification: |
+          Confinement exists to stop the content of a document from reading files outside the project; the theme and
+          the project file are chosen by whoever runs the build and not by the content, so forcing them into the folders
+          that confine the content only moves the theme into the content folder. It is the one deliberate relaxation of
+          confinement in the library, and it is safe because a document cannot name a host input, the theme's own assets
+          are limited to its folder, and the pictures of the document never use the host scope.
+        children:
+          - PrintMark-Theming-HostThemes
+          - PrintMark-Compiler-ThemeSourceHost
+          - PrintMark-Project-HostAndContentScopes
+        tests:
+          - PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined
+
       - id: PrintMark-Lib-Headings
         title: >-
           The library shall render the six levels of Markdown headings (written with number signs or with

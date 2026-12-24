@@ -294,19 +294,18 @@ written through a link to a folder with the default mode, and the results file w
 exit with code 0 and the three files are in the real folder. This scenario is tested by
 `PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles`.
 
-**PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing**: The same three paths
-through the link are given with `--file-access block --allow-root <folder>`; each run exits with code 1 with one
-`Error:` line (for the log file `Failed to open log file`, for the results file `Failed to write results file`) and no
-`Unexpected error`, the real folder stays empty, and the PDF file is not written when the log file is refused (the
-refusal comes before every write). This scenario is tested by
-`PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing`.
+**PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten**: The same three paths
+through the link are given with `--file-access block --allow-root <folder>`; each run exits with code 0 (the PDF file,
+the log file, and the results file are host outputs, which the link policy of the content does not apply to) and the
+three files are in the real folder, while a Markdown input reached through the link is refused with one `Error:` line
+and exit code 1 and its PDF file is not written. This scenario is tested by
+`PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten`.
 
-**PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite**: With `--file-access within` and
-a root that holds the input, a PDF file, a log file, and a results file that lie outside the root are each refused (exit
-code 1, an error that names the allowed roots, no `Unexpected error`); none of the files is written, and the PDF file
-that would be inside the root is not written when the log file is refused. No link is needed, so this scenario runs on
-every machine. This scenario is tested by
-`PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite`.
+**PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten**: With `--file-access within`
+and a root that holds the input, a PDF file, a log file, and a results file that lie outside the root are each written
+(exit code 0, no `Error:`), while a Markdown input outside the root is refused (exit code 1, an error that names the
+allowed roots) and its PDF file is not written. No link is needed, so this scenario runs on every machine. This scenario
+is tested by `PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten`.
 
 **PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode**: A document with a Mermaid fence and a Mermaid file is
 compiled with `--strict` and no file access option, with `--file-access within`, with `--allow-root .`, and with
@@ -561,9 +560,36 @@ output file appears. This scenario is tested by
 and `--file-access within` is passed; the tool exits with code 1, names the file, and writes no output. This scenario is
 tested by `PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused`.
 
-**PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused**: A theme file outside the working folder is named with
-`--theme` and `--file-access within` is passed; the tool exits with code 1, names the roots in the error, and writes no
-output. This scenario is tested by `PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused`.
+**PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsAHostInputAndIsApplied**: A theme file outside the working folder
+(it sets A4) is named with `--theme` and `--file-access within` is passed; the tool exits with code 0 without an error
+and the PDF file has A4 pages: the theme is a host input, which the roots do not confine. This scenario is tested by
+`PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsAHostInputAndIsApplied`.
+
+**PrintMarkTool_HostInputs_ThemeFontAndOutputOutsideTheRoots_ProjectCompilesWithTheFont**: The command of the issue is
+run: a project `docs/p.yaml` with `--allow-root docs`, `--theme themes/t.yaml` (A4, a custom body font that lies beside
+the theme), `-o out/x.pdf`, and `--log out/run.log`, with the theme, the output, and the log outside the root; the tool
+exits with code 0 without an error, the file has A4 pages and embeds the font of the theme, and the log names the file.
+This scenario is tested by `PrintMarkTool_HostInputs_ThemeFontAndOutputOutsideTheRoots_ProjectCompilesWithTheFont`.
+
+**PrintMarkTool_HostInputs_ThemeAssetOutsideItsFolder_IsRefused**: Two themes name a font through `..` (one inside the
+allowed root, one beside the project, both readable by the content scope); each run exits with code 1 with a `PM0018`
+error that says the font lies outside the folder of the theme, and no file is written. This scenario is tested by
+`PrintMarkTool_HostInputs_ThemeAssetOutsideItsFolder_IsRefused`.
+
+**PrintMarkTool_HostInputs_ThemeExtendsChain_EachThemeReadsItsOwnFolder**: A child theme in one folder extends a base
+theme in another, each naming a font beside it; the tool exits with code 0 and embeds both fonts. This scenario is
+tested by `PrintMarkTool_HostInputs_ThemeExtendsChain_EachThemeReadsItsOwnFolder`.
+
+**PrintMarkTool_HostInputs_ContentOutsideTheRootsOrInTheThemeFolder_IsStillRefused**: With a host theme that draws a
+logo from its own folder, a document names a picture outside the roots and a picture in the folder of the theme: both
+are refused with a `PM0024` warning each and the file has as many image objects as a document without pictures (the logo
+of the theme only), and a project that names a Markdown file outside the roots exits with code 1 and writes no file.
+This scenario is tested by `PrintMarkTool_HostInputs_ContentOutsideTheRootsOrInTheThemeFolder_IsStillRefused`.
+
+**PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked**: With `--file-access
+block --allow-root docs`, a theme and the output are reached through linked folders and compile (exit code 0, A4 pages),
+while a Markdown file reached through a link inside the root is refused (exit code 1). This scenario is tested by
+`PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked`.
 
 **PrintMarkTool_Help_ListsProjectOptions**: `--help` is passed; the usage text names `--project`, `--meta`, `--strict`,
 `--theme`, and the project argument, with exit code 0. This scenario is tested by

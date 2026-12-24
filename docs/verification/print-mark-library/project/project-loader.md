@@ -128,7 +128,18 @@ diagnostic is a failure.
   folder and a source whose base folder is outside it, the project loads without an exception or an error, the
   compilation reports the image as `PM0019` naming the file, and nothing is drawn.
 - `ProjectLoader_Load_ThemeSources_AreNotAttached`: a project that attaches its project files embeds the project file
-  and its theme file, and the same names with and without a theme source.
+  and its theme file, and the same names with and without a theme source that has no file.
+- `ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent`: a native project and a Pandoc
+  defaults file outside the content root load through the host scope; a project that names a Markdown file outside the
+  root, and one that names a theme file outside it, are refused (the sentinel text is never read); one scope for both
+  gives the same result as the older overload, and a confined scope alone refuses the project file.
+- `ProjectLoader_Load_HostAndContentScopes_ValidatesArgumentsAndSharedBaseFolder`: a null host scope, a null content
+  scope, and a blank path are rejected, and two scopes with different base folders are an `ArgumentException` for
+  `contentScope` that names the shared base folder.
+- `ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached`: a host theme source in the
+  overrides has its font loaded and its layer image read from its own folder with a confined content scope, and the
+  project file (a host input) and the theme file are embedded with names relative to the project; a theme whose font
+  path leaves its folder is a PM0018 error of the load.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

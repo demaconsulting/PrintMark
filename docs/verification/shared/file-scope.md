@@ -58,7 +58,8 @@ scope that was chosen, whatever the working directory is, by the library and by 
 whose target is inside a root and refuses one that leaves it, `block` refuses every link, a path outside the roots is
 refused for reading and writing, and the options of a scope are validated when it is created. The library and the tool
 apply the choice of the caller or the user to every file: a link inside the root is followed or refused as the mode
-says, an output outside the roots creates nothing, and the options of the tool select the mode and the roots. Tested by
+says, a file of the content outside the roots is not read, and the options of the tool select the mode and the roots
+of the content scope (the host inputs and outputs of the tool use a trusted scope). Tested by
 `FileScope_LinkModes_FollowWithinBlock_DecideLinksAndRoots`,
 `PrintMarkLibrary_MarkdownSource_FromFile_LinkPolicyOfScope_GovernsWhichFilesAreRead`,
 `PrintMarkLibrary_Compile_FilePath_ScopeGovernsOutput_RefusesOutsideRootAndNeverWritesThroughLinks`,
@@ -67,7 +68,7 @@ says, an output outside the roots creates nothing, and the options of the tool s
 `CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile`,
 `CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed`,
 `CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`,
-`CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`,
+`CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused`,
 `PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing`, and
 `PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside`.
 

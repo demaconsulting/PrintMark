@@ -493,7 +493,9 @@ reviews:
       - "docs/design/print-mark-library/theming/theme-layers.md"                      # unit design
       - "docs/verification/print-mark-library/theming/theme-layers.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs"                         # unit source
+      - "src/DemaConsulting.PrintMark/Theming/ThemeAssets.cs"                         # unit source (host theme assets)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeAssetsTests.cs"             # unit tests (host theme assets)
 
   # PrintMarkLibrary-Theming-ThemeBinder Review (one per unit)
   - id: PrintMarkLibrary-Theming-ThemeBinder

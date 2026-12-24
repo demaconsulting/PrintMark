@@ -4,11 +4,12 @@
 
 #### Purpose
 
-`Context` handles command-line argument parsing and program output for one tool invocation. Its single responsibility
-is to parse the argument list, expose the parsed values as read-only properties (an option that the user did not give is
-unset, never a default, so that a project or a theme can decide), own the file scope of the run (the
-link mode and roots that the user chose), own the three output channels (standard output, standard error, and the log
-file), decide whether two paths name one file, and derive the exit code from whether any errors were reported.
+`Context` handles command-line argument parsing and program output for one tool invocation. Its single responsibility is
+to parse the argument list, expose the parsed values as read-only properties (an option that the user did not give is
+unset, never a default, so that a project or a theme can decide), own the two file scopes of the run (the content scope
+with the link mode and roots that the user chose, and the trusted host scope for the files that the user chose for the
+run), own the three output channels (standard output, standard error, and the log file), decide whether two paths name
+one file, and derive the exit code from whether any errors were reported.
 
 #### Data Model
 
@@ -23,9 +24,17 @@ and on Windows an open log cannot be queried through its own path); both `null` 
 whose opening is deferred until the files of the project are known, and the entries written meanwhile (see *Create*);
 `null` and empty otherwise.
 
-**Files**: `Scope` — the FileScope scope through which every file of the run is read and written: a trusted scope
-(links followed, no roots, base folder the working directory taken once when the scope is created) by default, or a
-contained scope for `--file-access within` and `block`. The context owns it and disposes it.
+**Files**: `Scope` — the content scope: the FileScope scope through which every file that a document names (and the
+Markdown files of the command line) is read: a trusted scope (links followed, no roots, base folder the working
+directory taken once when the scope is created) by default, or a contained scope for `--file-access within` and
+`block`. The context owns it and disposes it.
+
+**Host**: `Scope` — the host scope: a trusted scope (links followed, no roots) with the base folder of `Files`,
+through which the tool reads what the person who runs it chose (the `--theme` files with their assets and the root
+project file) and writes the `--output`, `--log`, and `--results` files. `--file-access` and `--allow-root` do not
+confine it: those files are chosen by the invoker and cannot be named by a document, which is the one deliberate
+relaxation of confinement (the content scope is not touched, and a document cannot reach a host input through it).
+The context owns it and disposes it.
 
 **_hasErrors**: `bool` — Set to `true` on the first `WriteError` call; once set, cannot return to `false` within the
 same invocation.
@@ -98,51 +107,54 @@ or `block`, in any letter case; none when absent) and the folders of every `--al
 - *Parameters*: `string[] args` — raw command-line argument array.
 - *Returns*: `Context` — a new instance with all properties set.
 - *Preconditions*: `args` is not null (`ArgumentNullException` otherwise).
-- *Postconditions*: All properties reflect the parsed argument state; the file scope exists; the log file is open if
+- *Postconditions*: All properties reflect the parsed argument state; both file scopes exist; the log file is open if
   `--log` was supplied and no project file is named (with a project file its opening is pending, see below), and no
   input file, project file, theme file, or output file was replaced by it.
 
-Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the file scope with `CreateScope`
-and opens the log file by calling `OpenLogFile` if `--log` was present. `CreateScope` follows the command-line contract
-of FileScope: without `--file-access` and `--allow-root` the scope is trusted (`Scope.Trusted()`, which reads the
-working directory once); `--allow-root` alone implies `within`; `--allow-root` with an explicit `--file-access follow`
-is an error; for `within` and `block` the scope is created with `Scope.Create` from the base folder of the trusted
-scope, the link mode, and the roots (a relative root is resolved against the working directory, and without a root the
-only root is the working directory), and FileScope refuses a root that does not exist. All of this happens before any
-input is read. Opening the log replaces the file at its path, so `OpenLogFile` first checks with `FindCollision` that
-the log file is not an input file, a project file, a theme file, or the output file of the command line, and throws
-before anything is opened or created when it is. For Markdown files the check needs only the parsed arguments, so the
-log is opened at once. A project file names its inputs itself, and they are known only after `PrintMarkProject.Load`, so
-for a run with a project file `DeferLogFile` makes the same check against the arguments, records the path, and opens
-nothing: the entries written before the project is loaded (the banner, for instance) are kept in `_pendingLogEntries`,
-and `OpenPendingLog` (called by `CompileCommand` once the project is loaded) compares the log path with the project
-file, every input the project lists, and the output file before opening it, writes the kept entries first, and then
-continues as an open log. If the comparison finds a collision, no log is created, the entries are dropped, and the
-reason is returned; `CompileCommand` reports it as an error and compiles nothing, so no file of the project is replaced.
-A run that ends before the project is loaded (a missing project file) leaves the opening to `Dispose`, which opens a
-pending log so that no entry of the run is lost. `OpenLogFile` opens the log with `Scope.CreateOrReplace`, which creates
-the folders that do not exist yet, keeps the previous log when the open fails, and replaces a link or hard link at the
-path as a name instead of writing through it, and wraps the stream in a `StreamWriter` with `AutoFlush`; after the open
-it records the real path of the new log (`LogRealPath`: the real path of the folder and the name as written), so that a
-path to the former target of a replaced link is not taken for the log. If the open fails, a `finally` block disposes the
-half-built context so that its scope is not leaked. The parser reads the arguments left to right. An argument that names
-an option sets the matching value, taking the next argument as its value when the option has one (`--project`,
-`--theme`, `--meta`, `--pdfa`, and `--pandoc-base` among them, with their value checks described under *Error Handling*;
-`--strict`, `--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and
-is not a known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input
-file otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the
-log file is an input file, a project file, a theme file, or the output file, if the scope refuses the path (including a
-malformed path, which FileScope reports as a `PathException`), if the folder cannot be created, or if the log file
-cannot be opened. That is the one contract for a log file that cannot be opened: every failure to open it reaches the
-caller as an `InvalidOperationException` with the text "Failed to open log file '{path}': {detail}", and the original
-exception (`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner exception.
+Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the content scope with
+`CreateScope` and, from its base folder, the trusted host scope (`Scope.Trusted(BaseDirectory)`, so a relative path
+names one file for both; if that fails the content scope is disposed), and opens the log file by calling `OpenLogFile`
+if `--log` was present. `CreateScope` follows the command-line contract of FileScope: without `--file-access` and
+`--allow-root` the scope is trusted (`Scope.Trusted()`, which reads the working directory once); `--allow-root` alone
+implies `within`; `--allow-root` with an explicit `--file-access follow` is an error; for `within` and `block` the scope
+is created with `Scope.Create` from the base folder of the trusted scope, the link mode, and the roots (a relative root
+is resolved against the working directory, and without a root the only root is the working directory), and FileScope
+refuses a root that does not exist. All of this happens before any input is read. Opening the log replaces the file at
+its path, so `OpenLogFile` first checks with `FindCollision` that the log file is not an input file, a project file, a
+theme file, or the output file of the command line, and throws before anything is opened or created when it is. For
+Markdown files the check needs only the parsed arguments, so the log is opened at once. A project file names its inputs
+itself, and they are known only after `PrintMarkProject.Load`, so for a run with a project file `DeferLogFile` makes the
+same check against the arguments, records the path, and opens nothing: the entries written before the project is loaded
+(the banner, for instance) are kept in `_pendingLogEntries`, and `OpenPendingLog` (called by `CompileCommand` once the
+project is loaded) compares the log path with the project file, every input the project lists, and the output file
+before opening it, writes the kept entries first, and then continues as an open log. If the comparison finds a
+collision, no log is created, the entries are dropped, and the reason is returned; `CompileCommand` reports it as an
+error and compiles nothing, so no file of the project is replaced. A run that ends before the project is loaded (a
+missing project file) leaves the opening to `Dispose`, which opens a pending log so that no entry of the run is lost.
+`OpenLogFile` opens the log through the host scope with `Scope.CreateOrReplace`, which creates the folders that do not
+exist yet, keeps the previous log when the open fails, and replaces a link or hard link at the path as a name instead of
+writing through it, and wraps the stream in a `StreamWriter` with `AutoFlush`; after the open it records the real path
+of the new log (`LogRealPath`: the real path of the folder and the name as written), so that a path to the former target
+of a replaced link is not taken for the log. If the open fails, a `finally` block disposes the half-built context so
+that its scopes are not leaked. The parser reads the arguments left to right. An argument that names an option sets the
+matching value, taking the next argument as its value when the option has one (`--project`, `--theme`, `--meta`,
+`--pdfa`, and `--pandoc-base` among them, with their value checks described under *Error Handling*; `--strict`,
+`--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and is not a
+known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input file
+otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the log
+file is an input file, a project file, a theme file, or the output file, if the host scope refuses the path (a malformed
+path, which FileScope reports as a `PathException`), if the folder cannot be created, or if the log file cannot be
+opened. That is the one contract for a log file that cannot be opened: every failure to open it reaches the caller as an
+`InvalidOperationException` with the text "Failed to open log file '{path}': {detail}", and the original exception
+(`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner exception.
 
 **IsSameFile**: Decides whether two paths name the same file.
 
 - *Parameters*: `string first`, `string second` — paths as the user wrote them.
 - *Returns*: `bool`.
 - *Preconditions*: Neither path is malformed (`ArgumentException`, a `PathException`, otherwise).
-- *Postconditions*: True when the real paths are equal under `PathIdentity.Comparer` (`Scope.TryGetRealPath`, which
+- *Postconditions*: The question is put to the host scope, so it is answered for a file outside the roots of the content
+  scope too. True when the real paths are equal under `PathIdentity.Comparer` (`Scope.TryGetRealPath`, which
   resolves links, junctions, dot segments, and the on-disk spelling, also for a file that does not exist yet; the
   lexically resolved path when the scope cannot report one), or when both exist and `Scope.TryIsSameFile` finds the same
   file identity (two hard links of one file). A path that the scope refuses is the same as nothing; the operation that
@@ -193,15 +205,15 @@ project.
 - *Postconditions*: `_hasErrors` is true; message is on stderr in red (unless `Silent`) and in the log file (if
   open).
 
-**Dispose**: Disposes the log file writer and the file scope.
+**Dispose**: Disposes the log file writer and both file scopes.
 
 - *Parameters*: None.
 - *Returns*: `void`.
 - *Preconditions*: None.
 - *Postconditions*: A log whose opening was still pending is opened first (so that no entry is lost; a failure to open
   it is ignored here), `_logWriter` is disposed and set to null, and the scope is released even when closing the log
-  failed. Every log entry was flushed when it was written (`AutoFlush`), so closing the file loses nothing. May be
-  called more than once.
+  failed (and the host scope is released even when releasing the content scope failed). Every log entry was flushed when
+  it was written (`AutoFlush`), so closing the file loses nothing. May be called more than once.
 
 #### Error Handling
 
@@ -223,25 +235,26 @@ missing value, so `--log --silent` is an error rather than a log file named `--s
 that starts with `-`, is accepted. The exception is created without a parameter name, so its message is exactly the text
 above with no `(Parameter 'args')` suffix. It throws `InvalidOperationException` ("Failed to open log file '{path}':
 {detail}") when the `--log` file is also an input file (`{detail}` is "the file is also an input file"), a project file,
-a theme file, or the output file ("the file is also the output file"), when the scope refuses the log path (a path
-outside the roots, a link that the mode refuses, or a malformed path), when the folder of the `--log` file cannot be
-created, or when the file cannot be opened; an input file, a project file, a theme file, or an output file is never
-opened or changed by the log. The exception that FileScope or the file system raised is kept as the inner exception.
-These exceptions propagate to `Program.Main`.
+a theme file, or the output file ("the file is also the output file"), when the host scope refuses the log path (a
+malformed path; the roots and the link mode of the content do not apply to a log), when the folder of the `--log` file
+cannot be created, or when the file cannot be opened; an input file, a project file, a theme file, or an output file is
+never opened or changed by the log. The exception that FileScope or the file system raised is kept as the inner
+exception. These exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteWarning`, and `WriteError` do not throw for the console channels. A failure to write the log file
 (for example a full disk) is not hidden: it surfaces as an `IOException` from the method that wrote the entry, because
 the log is audit evidence and losing it silently would be worse than failing; `WriteError` has set the error state
 before it writes, so the exit code stays 1. `Program.Main` reports the exception as an expected failure.
 
-`Dispose` never throws: a failure while opening a pending log, while closing the log file, or while releasing the scope
-(an `IOException` or `UnauthorizedAccessException`) is ignored, since every entry was already flushed and the scope
-holds nothing that is still pending; the scope is released in a `finally` block, so a failure to close the log never
-keeps it open.
+`Dispose` never throws: a failure while opening a pending log, while closing the log file, or while releasing a scope
+(an `IOException` or `UnauthorizedAccessException`) is ignored, since every entry was already flushed and a scope holds
+nothing that is still pending; the scopes are released in nested `finally` blocks, so a failure to close the log or the
+first scope never keeps another open.
 
 #### Dependencies
 
-- **FileScope** (Shared Package) — `Scope.Trusted`, `Scope.Create`, `Scope.CreateOrReplace`, `Scope.TryGetRealPath`,
+- **FileScope** (Shared Package) — `Scope.Trusted`, `Scope.Create`, `Scope.CreateOrReplace` (through the host
+  scope), `Scope.TryGetRealPath`,
   `Scope.TryIsSameFile`, `Scope.Resolve`, `LinkMode`, `ScopeOptions`, and `PathIdentity`.
 - **PrintMarkLibrary** — the `PageSize` and `PdfALevel` enumerations are the types of the `PageSize` and `PdfA`
   properties.
@@ -251,7 +264,7 @@ keeps it open.
 
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
 - **CompileCommand** — reads the input files, the project files, the output file, the options (including `Meta`,
-  `Strict`, `ThemeFiles`, `PdfA`, and `AttachSources`), and the file scope, and calls `IsSameFile`, `WriteLine`,
-  `WriteWarning`, and `WriteError`.
-- **Validation** — receives `Context` from `Program` and calls `WriteLine`, `WriteError`, `FindCollision`, and `Files`;
-  it also creates a `Context` of its own for each self-validation test.
+  `Strict`, `ThemeFiles`, `PdfA`, and `AttachSources`), and both file scopes (`Files` and `Host`), and calls
+  `IsSameFile`, `WriteLine`, `WriteWarning`, and `WriteError`.
+- **Validation** — receives `Context` from `Program` and calls `WriteLine`, `WriteError`, `FindCollision`, and `Host`
+  (the results file); it also creates a `Context` of its own for each self-validation test.

@@ -124,23 +124,37 @@ tool parses `--file-access` and `--allow-root` itself, following the command-lin
   `memory.Overlay(scope)`: memory serves what it holds and the scope judges the rest, including an absolute path or a
   path through the parent folder, by its roots and links. `scope.Overlay(memory)` would let the scope refuse such a path
   with no chance for memory. The library tests prove both orders.
-- **One scope per run in the tool.** `Context` creates one scope from the command line (`--file-access` and
-  `--allow-root`, see below), exposes it as `Context.Files`, and disposes it with the context. Every later path is
-  resolved by the scope, so the tool never depends on hidden process state. The commands receive the scope through the
-  context.
+- **Two scopes per run in the tool.** `Context` creates the content scope from the command line (`--file-access` and
+  `--allow-root`, see below), exposes it as `Context.Files`, and disposes it with the context; it also creates a trusted
+  host scope with the same base folder, exposed as `Context.Host`, for the files that the invoker chose (`--theme`, the
+  root project file, `--output`, `--log`, and `--results`), which those options do not confine. That is the one
+  deliberate relaxation of confinement: a document cannot name a host input, a theme can read only the folder of its own
+  file, and the content scope is unchanged (see *Host inputs* below). Every later path is resolved by a scope, so the
+  tool never depends on hidden process state. The commands receive the scopes through the context.
+- **Host inputs in the library.** `ThemeSource.FromHostFile(hostScope, path)` and
+  `PrintMarkProject.Load(hostScope, contentScope, path, overrides)` take a host scope next to the content scope that the
+  caller already gives (they must share the base folder). The host scope reads the theme file, the themes that it
+  extends, and the root project file; the fonts and the layer images of a theme are read from the folder of its own file
+  through `ThemeAssets`, an `IResourceResolver` over the host scope that opens only the references that the theme named
+  and only files that lie in the folder of that theme (the real path of the opened handle decides,
+  `Scope.TryGetRealPath` gives the folder, and a refusal is a `PathFault.Denied`), and is layered over the content
+  resolver with `Overlay` for the fonts and the layer images only. Everything else that a document names goes through
+  the content resolver as before.
 - **The file access options.** Without options the scope is trusted (`Scope.Trusted()`: follow, no roots, base folder
   the working directory taken once). `--file-access follow|within|block` selects the link mode (values in any letter
   case, the last one wins, default `follow`), and `--allow-root <folder>` (repeatable) names the roots; `--allow-root`
   alone implies `within`, and `--allow-root` with `--file-access follow` is an error. Without a root, `within` and
   `block` use the working directory as the only root. A contained scope is created with
   `Scope.Create(new ScopeOptions { BaseDirectory, LinkMode, Roots })`, with the base folder taken from the trusted scope
-  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only. The options, values, default, and
+  (`Scope.BaseDirectory`), so the tool reads the working directory in one place only; the host scope is
+  `Scope.Trusted(BaseDirectory)` of that folder. The options, values, default, and
   messages follow the command-line contract of FileScope for every tool of DEMA Consulting; PdfKit.Tool, the other tool
   of the program that adopts FileScope, uses the trusted scope only and offers no option yet.
-- **Units that use the package.** `Context` owns the scope, opens the log (`CreateOrReplace`), and decides whether two
-  paths name one file (`TryGetRealPath`, `Resolve`, `PathIdentity.Comparer`, and `TryIsSameFile`). `CompileCommand` asks
-  whether the inputs exist (`TryFileExists`), reads them through `MarkdownSource.FromFile`, and saves the PDF file
-  (`Write` with a stream callback). `Validation` writes the results file (`WriteAllText`) and creates a
+- **Units that use the package.** `Context` owns the scopes, opens the log through the host scope (`CreateOrReplace`),
+  and decides with the host scope whether two paths name one file (`TryGetRealPath`, `Resolve`, `PathIdentity.Comparer`,
+  and `TryIsSameFile`). `CompileCommand` asks whether the inputs exist (`TryFileExists`), reads them through
+  `MarkdownSource.FromFile` with the content scope, and saves the PDF file (`Write` with a stream callback) through the
+  host scope for `--output`. `Validation` writes the results file (`WriteAllText`) through the host scope and creates a
   `ScratchDirectory` for each self-test. The `Compiler` unit of the library reads and writes through the scope of the
   caller. The project loader reads the project, theme, metadata, and attachment files (`TryFileExists`,
   `TryReadAllText`, `TryReadAllBytes`), expands file patterns (`Glob`), and writes a matched path relative to the base

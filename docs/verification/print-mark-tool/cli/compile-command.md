@@ -155,9 +155,27 @@ a link to a folder inside the root is compiled. This scenario is tested by
 folder as the root, an input reached through a link to a folder outside the root is refused, the exit code is 1, and
 nothing is written. This scenario is tested by `CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused`.
 
-**CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused**: With `--allow-root` alone (which implies `within`) and
-an output outside the root, the scope refuses the output with an access error before any file or folder is created. This
-scenario is tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused`.
+**CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten**: With `--allow-root` alone (which
+implies `within`) and an output outside the root, the output is written (the `--output` file is a host output), and an
+input outside the root is refused with the error about the allowed roots, exit code 1, and no output. This scenario is
+tested by `CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten`.
+
+**CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput**: A project outside the only allowed root names a
+Markdown file inside it; the project is read through the host scope, the exit code is 0, and the output outside the root
+is written. This scenario is tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput`.
+
+**CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent**: A project outside the root names
+an input outside the root: the run exits with 1, names the input, and writes nothing. Another project names its own
+output outside the root: the content scope refuses it with an access error and nothing is written. This scenario is
+tested by `CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent`.
+
+**CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder**: Two `--theme` files in two folders
+outside the root each name a font beside them; plain Markdown inside the root compile with both fonts embedded and no
+`PM0018`. This scenario is tested by `CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder`.
+
+**CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded**: A project that attaches its
+project files, with the project file and the `--theme` file outside the root, embeds both files. This scenario is tested
+by `CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded`.
 
 **CompileCommand_Run_OutputInLinkedFolderOfInput_ReportsError**: The input file lies in a real folder, and the output
 path names the same file through a symbolic link to that folder; the run is refused with the error that the output file

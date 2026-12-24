@@ -133,6 +133,16 @@ Compiles through a contained scope whose root holds a hard link to a file outsid
 outside the root is refused (an `UnauthorizedAccessException`) and creates nothing, and that compiling onto the hard
 link inside the root replaces the name with the PDF file while the file that it shared content with keeps its content.
 
+### Host Inputs: Host Project And Theme Outside The Content Roots
+
+**Test**: `PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined`
+
+Through the public API only: the content (a Markdown file with a picture outside the roots) lies in `docs`, the project
+file in `build`, and the theme with its font and logo in `themes`, with a trusted host scope and a content scope
+confined to `docs`. Asserts that the project loads with no diagnostic, the text is set in the font of the theme, the
+logo of the theme is the only image of the file, and the picture outside the content roots is refused with one PM0024
+diagnostic while the compilation succeeds.
+
 ### Diagnostics: Source And Line Are Reported Through The Whole Pipeline
 
 **Test**: `PrintMarkLibrary_Diagnostics_SeveralSources_NameSourceAndLineOfEachConstruct`

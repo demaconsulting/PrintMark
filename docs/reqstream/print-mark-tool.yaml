@@ -122,35 +122,64 @@ sections:
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
           (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
-          apply the choice to every file that the user names or that the tool writes for the user (the Markdown files,
-          the files of a project, the theme files, the pictures and the files that a picture names, the PDF file, the
-          log file, and the results file), shall refuse a
-          file that the choice does not allow before it writes anything, and shall report a mistake in the options
-          before it reads any input.
+          apply the choice to every file that the content of a document can reach (the Markdown files, the files that a
+          project names, the pictures and the files that a picture names, and the attachments), shall refuse a file that
+          the choice does not allow before it writes anything, and shall report a mistake in the options before it reads
+          any input.
         tags: [system]
         justification: |
           The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
           with the permissions of that person and follows links, as before. Build servers and agent hosts that compile
           untrusted trees choose `within` or `block`, so that a link planted in the tree cannot make the tool read or
           overwrite a file outside it. The options and their values are the shared command-line contract of the tools
-          of DEMA Consulting, and are provided by FileScope. The system tests cover every class of file: the inputs, the
-          project and theme files, and each of the three outputs, with a path outside the roots and with a path through
-          a link. The tool has no file access of its own: even the drawing of a diagram is made in memory, and the files
-          that a picture names are read through the same scope, so its roots and links decide on them (see
-          PrintMark-Tool-DiagramVector).
+          of DEMA Consulting, and are provided by FileScope. The system tests cover every class of content file: the
+          inputs, the files that a project names, and the pictures, with a path outside the roots and with a path
+          through a link. The files that the user chose for the run (the theme, the root project file, and the output,
+          log, and results files) are host inputs and outputs, which the options do not confine (see
+          PrintMark-Tool-HostInputs). The tool has no file access of its own: even the drawing of a diagram is made in
+          memory, and the files that a picture names are read through the content scope, so its roots and links decide
+          on them (see PrintMark-Tool-DiagramVector).
         children:
           - PrintMark-Cli-FileAccess
         tests:
           - PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf
           - PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles
           - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
-          - PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreRefusedAndWriteNothing
           - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
-          - PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreRefusedBeforeAnyWrite
           - PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused
-          - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsRefused
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
 
+      - id: PrintMark-Tool-HostInputs
+        title: >-
+          The tool shall treat the files that the user chose for the run as host inputs and outputs that
+          `--file-access` and `--allow-root` do not confine: the `--theme` files with the fonts and images next to them
+          (each theme reads only the folder of its own file, and a path that leaves it is refused), the root project
+          file (`--project`), the `--output` file, the `--log` file, and the `--results` file; and shall keep everything
+          that a document names (Markdown files, files named by a project, attachments, pictures, and diagram data)
+          confined exactly as the options say, so that a file of the content outside the roots is refused whatever the
+          host inputs are.
+        tags: [system]
+        justification: |
+          Confinement stops the content of a document from reading files outside the project. The theme, the project
+          file, and the output paths are chosen by whoever runs the tool, not by the content, so applying the roots to
+          them only forces the theme into the content folder and the output into the source tree (the reason for the
+          issue that asked for this). This is the one deliberate relaxation of confinement. It is safe because only the
+          invoker can name a host input and a document cannot reach it, a theme can read only the folder of its own
+          file, and the content scope is unchanged. The system tests run the command of the issue (a project and a
+          theme with a font next to it and an output outside the roots), a theme that leaves its folder, a chain of
+          themes, a picture and a Markdown file outside the roots, and `--file-access block` with host inputs behind a
+          link.
+        children:
+          - PrintMark-Cli-HostInputs
+        tests:
+          - PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten
+          - PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten
+          - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsAHostInputAndIsApplied
+          - PrintMarkTool_HostInputs_ThemeFontAndOutputOutsideTheRoots_ProjectCompilesWithTheFont
+          - PrintMarkTool_HostInputs_ThemeAssetOutsideItsFolder_IsRefused
+          - PrintMarkTool_HostInputs_ThemeExtendsChain_EachThemeReadsItsOwnFolder
+          - PrintMarkTool_HostInputs_ContentOutsideTheRootsOrInTheThemeFolder_IsStillRefused
+          - PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked
       - id: PrintMark-Tool-DiagramVector
         title: >-
           The tool shall draw a diagram as a vector graphic with real text by default and under every file access mode

@@ -548,6 +548,49 @@ public partial class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves, through the layers and the binder, that a host theme names its fonts and layer images beside its own file
+    ///     (so the typed theme holds those references although the resource folder of the project has files of the same
+    ///     names), that the assets read them from there, and that nothing else in the base folder is reachable through them.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Layers_HostTheme_AssetsComeFromTheFolderOfTheThemeFileAndNowhereElse()
+    {
+        // Arrange: the theme files in "themes" with an image beside them, a same-named image in a resource folder, and a secret
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        WriteFile(scratch, "themes/t.yaml", BrandTheme);
+        WriteFile(scratch, "themes/logo.png", "theme logo");
+        WriteFile(scratch, "res/logo.png", "resource logo");
+        WriteFile(scratch, "secret.txt", "secret");
+        using var host = Scope.Trusted(scratch.Path);
+        var assets = new ThemeAssets();
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var tree = ThemeLayers.Layer([ThemeLayers.BuiltIn(), .. ThemeLayers.FromSources([ThemeSource.FromHostFile(host, "themes/t.yaml")], null, ["res"], diagnostics, assets)]);
+        var theme = ThemeBinder.Bind(tree, diagnostics);
+        var logo = theme.Templates["default"].Layers.OfType<ImageLayer>().First().Src;
+
+        // Assert: the layer names the image beside the theme file, and the assets read it from there
+        Assert.Empty(diagnostics);
+        Assert.Equal("themes/logo.png", logo);
+        Assert.True(assets.TryOpen(logo, ContentLocation.Root, out var opened, out _));
+        using (var reader = new StreamReader(opened.Stream))
+        {
+            Assert.Equal("theme logo", reader.ReadToEnd());
+        }
+
+        opened.Dispose();
+
+        // Assert: the resource folder and the other files of the base folder are not reachable through the assets
+        Assert.False(assets.TryOpen("res/logo.png", ContentLocation.Root, out _, out var resourceDecision));
+        Assert.True(resourceDecision.IsMissing());
+        Assert.False(assets.TryOpen("secret.txt", ContentLocation.Root, out _, out var secretDecision));
+        Assert.True(secretDecision.IsMissing());
+        Assert.False(assets.TryOpen("themes/../secret.txt", ContentLocation.Root, out _, out var parentDecision));
+        Assert.True(parentDecision.IsMissing());
+    }
+
+    /// <summary>
     ///     Proves that every text-bearing style of the built-in theme has enough contrast against the background it is
     ///     drawn on: body, headings, running text, links, quotations, table cells and headers, captions, table of
     ///     contents entries, admonition titles, and code and its tokens.

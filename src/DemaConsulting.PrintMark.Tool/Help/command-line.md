@@ -86,7 +86,7 @@ folder. Metadata, lowest level first: front matter, metadata files, the project 
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
 | `--log <file>` | Also write the output to a file; an existing log is replaced. |
-| `--file-access <mode>` | Link handling: `follow` (default), `within`, or `block`; see *File access*. |
+| `--file-access <mode>` | Link handling of the content: `follow` (default), `within`, or `block`; see *File access*. |
 | `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`); see *File access*. |
 | `--validate` | Run the self-tests; see [[self-validation]]. |
 | `--results <file>` | With `--validate`, also write the outcome as `.trx` or `.xml`. |
@@ -99,9 +99,9 @@ the project, its metadata, and its themes are loaded (such as an unknown key), a
 file name, and a PDF/A finding. An error exits 1 and writes no PDF file. Other layout warnings (such as a character the
 fonts lack) stay warnings.
 
-**File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that may
-be used, as [[files]] explains. A refused path is an `Error:` and nothing is written. The output, the log, and the
-results file never replace an input, a project, a theme, or each other.
+**File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that the
+content may use, as [[files]] explains. The theme, project, output, log, and results files are not confined, and the
+last three never replace an input or each other.
 
 **Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) is replaced by
 readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have `PM` codes too.

@@ -184,7 +184,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   emoji do render through the font fallback chain, so replace the character (for example a private-use code point or
   CJK text) or give the theme a font that has it (`help theme/typography`).
 - *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`, also for the data file of
-  a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`.
+  a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`. The `--theme`,
+  `--project`, `-o`, `--log`, and `--results` files are not confined, but a font or image that a `--theme` file names
+  must stay in the folder of that theme file (`PM0018`, `PM0019`).
 - *No PDF appears*: an `Error:` line was printed (a PDF is not written when the compile fails),
   or the project sets no `output` and `-o` was not given.
 - *The tool seems broken*: `dotnet printmark --validate` runs the built-in self-tests

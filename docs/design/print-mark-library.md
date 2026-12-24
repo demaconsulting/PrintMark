@@ -73,14 +73,20 @@ and rendering only reads the layout, which is why those are plain immutable valu
   non-null (empty text is reported when the theme is applied); the `BaseFolder` property (default the base folder of the
   scope) is non-null. **`ThemeSource.FromStream(name, stream)`** reads UTF-8 from a readable stream and leaves it open;
   **`ThemeSource.FromFile(scope, path)`** reads a UTF-8 file through the scope like `MarkdownSource.FromFile` and sets
-  the base folder to the folder of the file. A theme source is a theme file in memory: the fonts and images it names are
-  found in its base folder through the scope of the compilation.
+  the base folder to the folder of the file. **`ThemeSource.FromHostFile(hostScope, path)`** refers to a theme file that
+  the invoker chose (a host input): it is read through the host scope, which need not be the scope that confines the
+  content, and a file that cannot be read is a PM0012 diagnostic when the theme is applied, not an exception. A theme
+  source is a theme file in memory: the fonts and images it names are found in its base folder through the scope of the
+  compilation; those of a host file are read from the folder of the file (and of each theme it extends) only.
 - **`CompileOptions`** (inbound, immutable object with `init` properties): title, author, subject, keywords, language,
   paper size, justification, heading numbers, creation date, stream compression, PDF/A level, attaching the sources, the
   scope for pictures, the base address for links, and the themes given as text (for compilations without a project),
   all optional.
-- **`PrintMarkProject.Load(scope, path, overrides)`** and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
-  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope):
+- **`PrintMarkProject.Load(scope, path, overrides)`**, **`PrintMarkProject.Load(hostScope, contentScope, path,
+  overrides)`**, and **`PrintMarkProject.LoadFiles(scope, paths)`** (inbound,
+  method calls reading a native project file or a Pandoc defaults file, or a list of Markdown files, through the scope;
+  the second form reads the root project file through the host scope and everything it names through the content scope,
+  and requires both to share their base folder):
   the result carries its diagnostics (a project with errors cannot be compiled); `ProjectOverrides` carries the settings
   of the command line (title, author, metadata values, strict mode, output, theme files, and themes given as text) that
   win over the project.
@@ -134,12 +140,15 @@ packages, and the library ships no font file of its own):
   creates and owns, so the base folder, the link mode, and the roots of the caller govern it, and the content of a
   document (pictures, the files that pictures name, theme fonts and images) is read through one content resolver of the
   compilation (`CompileOptions.Resources`: a `Scope` is one, so is `MemoryResources`, and so is an overlay of the two or
-  a resolver of the caller), limited by `CompileOptions.ResourceLimits`; see *FileScope Integration Design*
-  (`docs/design/shared/file-scope.md`). The library has no file access of its own: the vector drawing of a diagram is
-  made in memory (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*), so a diagram is
-  drawn under every file access, and a compilation of Markdown given as text from files in memory touches no file. The
-  library project enables the banned-API list of FileScope, so the build fails when library code uses a `System.IO` file
-  API that bypasses a scope.
+  a resolver of the caller), limited by `CompileOptions.ResourceLimits`. The one deliberate relaxation of confinement is
+  a host input: the theme and the root project file that the invoker chose may be read through a host scope
+  (`ThemeSource.FromHostFile`, `PrintMarkProject.Load(hostScope, contentScope, ...)`), with the assets of a theme
+  limited to the folder of its own file and nothing else of the document reachable through it; see *FileScope
+  Integration Design* (`docs/design/shared/file-scope.md`). The library has no file access of its own: the vector
+  drawing of a diagram is made in memory (see *Vector pictures* in the quality attributes and *CanvasNet Integration
+  Design*), so a diagram is drawn under every file access, and a compilation of Markdown given as text from files in
+  memory touches no file. The library project enables the banned-API list of FileScope, so the build fails when library
+  code uses a `System.IO` file API that bypasses a scope.
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
   draws as vector graphics, reading every file that a picture names through the resolver of the compilation; see

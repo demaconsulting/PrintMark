@@ -571,8 +571,9 @@ sections:
           - id: PrintMark-Project-FileAccess
             title: >-
               The Project subsystem shall read every file of a project (the project file, metadata files, theme files,
-              Markdown files, and attachments) only through the file scope that the caller supplies, and read nothing
-              that the scope refuses.
+              Markdown files, and attachments) only through the file scopes that the caller supplies, the content scope
+              for every file that the project names and the host scope, when the caller gives one, for the root project
+              file and the theme files of the invoker only, and read nothing that the scope responsible for it refuses.
             justification: |
               The caller, not the project file, knows whether the files that a project names can be trusted; a project
               from an untrusted source must not be able to read files outside the roots that the caller allows.
@@ -583,6 +584,24 @@ sections:
               - PrintMark-ProjectLoader-FileScope
               - PrintMark-Shared-FileScope-LinkPolicy
               - PrintMark-Shared-FileScope-ReadFile
+              - PrintMark-Project-HostAndContentScopes
+
+          - id: PrintMark-Project-HostAndContentScopes
+            title: >-
+              The Project subsystem shall let a caller load a project with a host scope and a content scope that share
+              their base folder, reading the root project file and the theme files of the invoker through the host scope
+              and every file that the project names (Markdown files, metadata files, theme files of the project,
+              attachments, and the files that the compilation reads for the document) through the content scope, and
+              reject a missing scope, a blank path, and scopes with different base folders with an exception.
+            justification: |
+              The root project file is chosen by whoever runs the build and need not lie in the folders that confine the
+              document; what the project names is the document's content and stays confined exactly as before, so a
+              project file cannot widen what it may read. Giving one scope for both keeps every existing caller working.
+            tests:
+              - ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent
+            children:
+              - PrintMark-ProjectLoader-HostAndContentScopes
+              - PrintMark-ProjectLoader-HostFilesAttached
 
           - id: PrintMark-Project-FileAccessRefusal
             title: >-

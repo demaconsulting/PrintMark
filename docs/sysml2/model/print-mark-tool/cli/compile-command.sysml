@@ -2,7 +2,7 @@ package PrintMarkTool_CompileCommand {
     private import SoftwareItemMetadata::*;
 
     part def CompileCommand {
-        doc /* Compile command: checks the input files or the project file and the output file, builds the compile options and the project overrides from the context, runs the PrintMark library (also for themes, strict mode, PDF/A, attachments, and the base of Pandoc paths), reports its diagnostics, and writes the PDF file. */
+        doc /* Compile command: checks the input files or the project file and the output file, builds the compile options and the project overrides from the context, runs the PrintMark library (also for themes, strict mode, PDF/A, attachments, and the base of Pandoc paths), reports its diagnostics, and writes the PDF file. The theme files, the root project file, and the --output file are host inputs and outputs read and written through the host scope of the context; every other file goes through its content scope. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs");

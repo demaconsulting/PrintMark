@@ -135,6 +135,17 @@ internal sealed class ImageLibrary
     private readonly IResourceResolver _resources;
 
     /// <summary>
+    ///     The resolver that the images of the layers of the theme are read through as given (before the limits): the
+    ///     assets that host themes name layered over the content resolver; or <see langword="null"/> to read them through
+    ///     the content resolver. The pictures of the document are never read through it.
+    /// </summary>
+    private readonly IResourceResolver? _layerSource;
+
+    /// <summary>
+    ///     The resolver of the images of layers with the limits, or <see langword="null"/> when they use <see cref="_resources"/>.
+    /// </summary>
+    private readonly IResourceResolver? _layers;
+    /// <summary>
     ///     Draws a vector source into SVG text; CanvasNet unless a test supplies another.
     /// </summary>
     private readonly PictureRenderer.VectorRenderer _renderer;
@@ -222,12 +233,18 @@ internal sealed class ImageLibrary
     /// <param name="folders">The resource folders searched after the path as written.</param>
     /// <param name="limits">The limits on what is read, or <see langword="null"/> for the defaults (16 MiB for each resource, no limit on the number).</param>
     /// <param name="renderer">Draws a vector source into SVG text, or <see langword="null"/> for CanvasNet.</param>
-    internal ImageLibrary(IResourceResolver? resources, IReadOnlyList<string> folders, ResourceLimits? limits, PictureRenderer.VectorRenderer? renderer)
+    /// <param name="layers">
+    ///     The resolver the images of the layers of the theme are read through (the assets of host themes over the content
+    ///     resolver), or <see langword="null"/> to read them through <paramref name="resources"/>.
+    /// </param>
+    internal ImageLibrary(IResourceResolver? resources, IReadOnlyList<string> folders, ResourceLimits? limits, PictureRenderer.VectorRenderer? renderer, IResourceResolver? layers = null)
     {
         _content = resources;
         _folders = folders;
         _limits = limits ?? new ResourceLimits();
         _resources = (resources ?? NoResources.Instance).WithLimits(_limits);
+        _layerSource = layers;
+        _layers = layers?.WithLimits(_limits);
         _renderer = renderer ?? PictureRenderer.Vector;
     }
 
@@ -261,7 +278,7 @@ internal sealed class ImageLibrary
     /// <returns>A new library for one compilation.</returns>
     public ImageLibrary ForCompilation()
     {
-        var copy = new ImageLibrary(_content, _folders, _limits, _renderer);
+        var copy = new ImageLibrary(_content, _folders, _limits, _renderer, _layerSource);
         foreach (var (source, entry) in _cache)
         {
             copy._cache[source] = entry;
@@ -445,12 +462,11 @@ internal sealed class ImageLibrary
 
         var (notes, refusals) = PictureRenderer.Split(rendered.Diagnostics);
 
-        // CanvasNet applies the scale, the size, and the background to the SVG that it makes of a diagram, a chart, or an
-        // equation, but not to an SVG file, whose text keeps its natural size: the drawing of an SVG file is fitted to the
-        // size the options give and painted over the background here
-        var placement = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase)
-            ? PictureOptions.Read(data.Options).Placement(rendered.Width, rendered.Height)
-            : null;
+        // CanvasNet applies the scale and the size to the SVG that it gives (so its natural size is the size the options
+        // give), and the background to everything it draws but an SVG file: the drawing of an SVG file is painted over the
+        // background here
+        var background = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase) ? PictureOptions.Read(data.Options).Background : null;
+        var placement = background is null ? null : new SvgPlacement(rendered.Width, rendered.Height, background);
         return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement)
             ? new VectorOutcome(new Picture(null, (int)Math.Round(drawing.Width), (int)Math.Round(drawing.Height), true, notes, drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason);
@@ -723,7 +739,7 @@ internal sealed class ImageLibrary
     /// <returns>The image, or the reason it cannot be used.</returns>
     private (PdfImage? Image, string Problem) Load(string source)
     {
-        if (_content is null)
+        if (_content is null && _layers is null)
         {
             return (null, $"The image '{source}' cannot be read: there is no file scope or resource resolver.");
         }
@@ -778,7 +794,7 @@ internal sealed class ImageLibrary
             }
         }
 
-        var (bytes, _) = ReadFirst(candidates, source, out var problem);
+        var (bytes, _) = ReadFirst(candidates, source, _layers ?? _resources, out var problem);
         return (bytes, problem);
     }
 
@@ -790,7 +806,19 @@ internal sealed class ImageLibrary
     /// <param name="source">The path as the author wrote it, for messages.</param>
     /// <param name="problem">Receives the reason when nothing was read.</param>
     /// <returns>The bytes with the location they were found at, or <see langword="null"/> bytes when no candidate could be read.</returns>
-    private (byte[]? Bytes, ContentLocation Location) ReadFirst(IReadOnlyList<string> candidates, string source, out string problem)
+    private (byte[]? Bytes, ContentLocation Location) ReadFirst(IReadOnlyList<string> candidates, string source, out string problem) =>
+        ReadFirst(candidates, source, _resources, out problem);
+
+    /// <summary>
+    ///     Reads the first of several candidate paths that is a file through a resolver: a miss goes on to the next
+    ///     candidate, and any other refusal stops the search and is the reason.
+    /// </summary>
+    /// <param name="candidates">The paths in the order they are tried.</param>
+    /// <param name="source">The path as the author wrote it, for messages.</param>
+    /// <param name="resolver">The resolver the files are read through.</param>
+    /// <param name="problem">Receives the reason when nothing was read.</param>
+    /// <returns>The bytes with the location they were found at, or <see langword="null"/> bytes when no candidate could be read.</returns>
+    private static (byte[]? Bytes, ContentLocation Location) ReadFirst(IReadOnlyList<string> candidates, string source, IResourceResolver resolver, out string problem)
     {
         problem = string.Empty;
         string? unreadable = null;
@@ -798,7 +826,7 @@ internal sealed class ImageLibrary
         {
             try
             {
-                if (_resources.TryOpen(candidate, ContentLocation.Root, out var resource, out var decision))
+                if (resolver.TryOpen(candidate, ContentLocation.Root, out var resource, out var decision))
                 {
                     using (resource)
                     {

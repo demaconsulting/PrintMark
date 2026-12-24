@@ -105,6 +105,11 @@ is named and not defined without one error for each text, or a field that does n
   base folder beside it that holds the image is refused and counts as not holding it, so the image of the resource
   folder is used and nothing is thrown or reported by this stage, while a trusted scope finds the image in the base
   folder (the later stages report a file that cannot be read when the compilation uses it).
+- `ThemingSubsystem_Layers_HostTheme_AssetsComeFromTheFolderOfTheThemeFileAndNowhereElse`: a host theme (made from a
+  file with a trusted host scope) is layered and bound with a resource folder that holds a logo of the same name; the
+  typed theme names the logo beside the theme file, the assets read it from there with the text of that file, and
+  neither the logo of the resource folder, nor a file of the base folder, nor a parent-segment path to it is reachable
+  through the assets (a miss for each).
 - `ThemingSubsystem_Binder_UnknownKeyAndBadValue_AreReportedAndThemeStillBinds`: an unknown key is a warning, a size
   that is not a number is an error, the good key applies, and the bad value keeps the built-in size.
 - `ThemingSubsystem_Binder_Diagnostics_NameSourceLineHintSeverityAndCountOfEachProblem`: a misspelled section is a

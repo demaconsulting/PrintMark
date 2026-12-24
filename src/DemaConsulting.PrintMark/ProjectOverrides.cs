@@ -15,7 +15,7 @@ namespace DemaConsulting.PrintMark;
 ///     </para>
 ///     <para>
 ///         <b>Defaults and precedence.</b> Every value is optional, and the default of each is "no override": the project
-///         file decides. The overrides apply to a project that is loaded (<see cref="PrintMarkProject.Load"/> and
+///         file decides. The overrides apply to a project that is loaded (<see cref="PrintMarkProject.Load(DemaConsulting.FileScope.Scope, string, ProjectOverrides?)"/> and
 ///         <see cref="PrintMarkProject.LoadFiles"/>); a compilation of Markdown sources has no project and takes its
 ///         settings from <see cref="CompileOptions"/> instead. Of the theme, the order is the built-in theme, the theme
 ///         files of the project, <see cref="ThemeFiles"/>, <see cref="Themes"/>, the heading numbering of the project, and
@@ -181,7 +181,9 @@ public sealed class ProjectOverrides
     ///     and images that a theme names are read through
     ///     the scope that the project is loaded with, from <see cref="ThemeSource.BaseFolder"/> and then the
     ///     <c>resource-path</c> of the project. A theme that has an error makes <see cref="PrintMarkProject.HasErrors"/>
-    ///     true, as a bad theme file does. The themes are not embedded when the project attaches its files.
+    ///     true, as a bad theme file does. A theme that has no file is not embedded when the project attaches its files.
+    ///     A theme made with <see cref="ThemeSource.FromHostFile"/> is a host input: it is read through its own host scope,
+    ///     reads its fonts and images only from the folder of its file, and is embedded.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when the list that is set is null.</exception>
     /// <exception cref="ArgumentException">Thrown when the list that is set contains a null entry.</exception>

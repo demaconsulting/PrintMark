@@ -29,8 +29,15 @@ namespace DemaConsulting.PrintMark;
 ///     <para>
 ///         <b>Limits.</b> A theme read from text can extend only <c>default</c>, because there is no file to resolve another
 ///         theme name against; any other value of <c>extends</c> is reported as PM0012. To use a theme that extends another
-///         theme file, name that file in <see cref="ProjectOverrides.ThemeFiles"/> instead. A source is not embedded as an
-///         attachment when a project attaches its files, because it has no path relative to the project folder.
+///         theme file, name that file in <see cref="ProjectOverrides.ThemeFiles"/> instead, or make the source with
+///         <see cref="FromHostFile"/>, which follows <c>extends</c>. A source that has no file is not embedded as an
+///         attachment when a project attaches its files, because it has no path relative to the project folder; one made
+///         with <see cref="FromHostFile"/> is.
+///     </para>
+///     <para>
+///         <b>Host files.</b> A source made with <see cref="FromHostFile"/> refers to a theme file that the invoker of the
+///         build chose. It is read through a host scope, and the fonts and images of each file of its <c>extends</c> chain
+///         are read only from the folder of that file, never from the resource path or the content resolver.
 ///     </para>
 ///     <para>
 ///         Instances are immutable and safe to share between threads.
@@ -123,6 +130,18 @@ public sealed record ThemeSource
     ///     <c>{part.hero}</c>) is looked for in <see cref="BaseFolder"/> only, not in the resource folders of a project.
     /// </remarks>
     public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the host scope that a theme made by <see cref="FromHostFile"/> reads its <c>extends</c> chain and its assets
+    ///     through, or <see langword="null"/> for every other theme source.
+    /// </summary>
+    internal Scope? HostScope { get; init; }
+
+    /// <summary>
+    ///     Gets the problems that reading the file of a theme made by <see cref="FromHostFile"/> met, reported when the
+    ///     theme is applied.
+    /// </summary>
+    internal IReadOnlyList<Diagnostic> HostProblems { get; init; } = [];
 
     /// <summary>
     ///     Reads a theme from a stream into a source.
@@ -218,5 +237,65 @@ public sealed record ThemeSource
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return new ThemeSource(path, scope.ReadAllText(path)) { BaseFolder = ProjectPaths.FolderOf(path) };
+    }
+
+    /// <summary>
+    ///     Refers to a theme file that the person or the program that runs the compilation chose (a host input), read
+    ///     through a host scope instead of the scope that confines the content of the document.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <b>The one deliberate relaxation of confinement.</b> A theme named by the invoker (the <c>--theme</c> option
+    ///         of the tool) is not content: the invoker, not the document, chose it, so it is read through
+    ///         <paramref name="hostScope"/> (usually <see cref="Scope.Trusted()"/>) and may lie outside the roots of the
+    ///         scope that confines the files the document names. This is safe because only the invoker can name the theme
+    ///         and a document still cannot reach it or anything next to it: the fonts, template images, and background
+    ///         images that the theme names are read through a resolver confined to the folder of the theme file (a
+    ///         <c>..</c>, an absolute path, or a link that leaves that folder is refused and reported as PM0018 or
+    ///         PM0019), and only the fonts and layer images, never a picture or a file of the document. A theme file that
+    ///         <c>extends</c> another theme file is read the same way, each file with its own folder.
+    ///     </para>
+    ///     <para>
+    ///         <b>Reading.</b> The file is read now as UTF-8 (a byte order mark is honored). Unlike
+    ///         <see cref="FromFile(Scope, string)"/>, a file that is missing or that the scope refuses does not throw: the
+    ///         problem is reported as PM0012 when the theme is applied, as it is for a theme file of a project. The
+    ///         <see cref="Name"/> is <paramref name="path"/> and <see cref="BaseFolder"/> is its folder. Because the
+    ///         resources are read through the host scope, a project with an <c>attachments</c> block that embeds its files
+    ///         embeds this file too.
+    ///     </para>
+    ///     <para>
+    ///         The host scope must share its base folder with the scope the content is read through (the paths of a theme
+    ///         that extends other themes are relative to the theme file) and stays owned by the caller, who must not
+    ///         dispose it before the project or compilation that uses this source is finished.
+    ///     </para>
+    /// </remarks>
+    /// <param name="hostScope">The scope through which the theme file and its assets are read. Must not be null; the caller owns it.</param>
+    /// <param name="path">Path of the theme file. Must not be null, empty, or white space.</param>
+    /// <returns>A source named <paramref name="path"/> with the text of the file.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostScope"/> or <paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is empty or white space.</exception>
+    /// <example>
+    ///     Style a project with a theme that lies outside the folders the content is confined to.
+    ///     <code language="csharp">
+    /// using System;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// using var host = Scope.Trusted();
+    /// using var content = Scope.Contained(host.BaseDirectory, ["docs"]);
+    /// var overrides = new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/company.yaml")] };
+    /// var project = PrintMarkProject.Load(host, content, "docs/printmark.yaml", overrides);
+    /// Console.WriteLine($"{project.InputFiles.Count} input files, errors: {project.HasErrors}");
+    /// </code>
+    /// </example>
+    public static ThemeSource FromHostFile(Scope hostScope, string path)
+    {
+        // Validate first so that a null argument is reported against the right parameter name
+        ArgumentNullException.ThrowIfNull(hostScope);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var problems = new List<Diagnostic>();
+        var text = Theming.ThemeLayers.TryRead(hostScope, path, FsPath.ToForwardSlashes(path), problems, out var read) ? read : string.Empty;
+        return new ThemeSource(path, text) { BaseFolder = ProjectPaths.FolderOf(path), HostScope = hostScope, HostProblems = problems };
     }
 }

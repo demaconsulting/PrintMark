@@ -4165,4 +4165,40 @@ public class PrintMarkLibraryFeatureTests
         Assert.NotNull(merged.Find("project"));
         Assert.Contains("other", mergedQualified.Roots.Select(root => root.Id));
     }
+
+    /// <summary>
+    ///     Proves, through the public API only, that a project, a theme with its font, and a figure of the theme that lie
+    ///     outside the folders the content is confined to compile into one document (the host inputs), while a picture of
+    ///     the document outside those folders is refused and the file that the theme named stays out of reach of the
+    ///     document.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined()
+    {
+        // Arrange: the content in "docs", and the project, the theme with its font and logo, and a picture in other folders
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# Handbook\n\nCustom font text.\n\n![outside](../secret/pic.png)\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata: {title: Handbook}\n");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {body: {regular: Body-Regular.ttf}}\nstyles: {body: {font: body}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 10, top: 10, width: 30, height: 30}}\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "Body-Regular.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "logo.png"), TestImages.Png(8, 8));
+        Directory.CreateDirectory(Path.Join(scratch.Path, "secret"));
+        File.WriteAllBytes(Path.Join(scratch.Path, "secret", "pic.png"), TestImages.Png(8, 8));
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
+        var bytes = new PrintMarkCompiler(Uncompressed).Compile(project, out var result);
+
+        // Assert: the project loaded and compiled with the theme's font and logo
+        Assert.Empty(project.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("LiberationSerif", pdf.Lines(0).First(line => line.Text.Contains("Custom", StringComparison.Ordinal)).FontName, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(pdf.Raw, "/Subtype /Image"));
+
+        // Assert: the picture outside the content roots was refused, and nothing else
+        Assert.Single(result.Diagnostics, d => d.Code == "PM0024");
+        Assert.True(result.Success);
+    }
 }

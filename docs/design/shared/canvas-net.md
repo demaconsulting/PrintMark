@@ -55,8 +55,8 @@ under the OTS tools).
   code that starts with `image-fragment-`, while the picture is drawn.
 - **Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`): the attributes `theme`, `scale`, `size`,
   `background`, and `param-NAME` (also the parameters of the fragment) change the SVG text of a chart, a diagram, and an
-  equation, with the natural size that `scale` and `size` give; the SVG text of an SVG file keeps its natural size and
-  its background, which PrintMark completes in the `ImageLibrary` and `SvgTranslator` units; `size` together with
+  equation, and of an SVG file, with the natural size that `scale` and `size` give; the SVG text of an SVG file
+  keeps its background, which PrintMark completes in the `ImageLibrary` and `SvgTranslator` units; `size` together with
   `scale` is the error `usage-error`; and a parameter that the kind does not use is the warning note
   `image-fragment-unknown-parameter` (a chart parameter that the chart does not declare, `vl-param-unknown`), which
   PrintMark reports as `PM0044`.

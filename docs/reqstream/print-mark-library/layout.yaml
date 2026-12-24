@@ -986,6 +986,7 @@ sections:
               - PrintMark-ImageLibrary-DiagramFiles
               - PrintMark-ImageLibrary-ResourceOverlay
               - PrintMark-ImageLibrary-InMemory
+              - PrintMark-ImageLibrary-LayerResources
 
           - id: PrintMark-Layout-VectorPictures
             title: >-

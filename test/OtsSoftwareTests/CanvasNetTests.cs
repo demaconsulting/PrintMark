@@ -879,8 +879,8 @@ public class CanvasNetTests
     ///     Proves that the options of a picture (the parameter of a chart, the theme, the scale, the size, and the background)
     ///     given as attributes change the drawing of a chart, a Mermaid diagram, and an equation, that the fragment form
     ///     of the same is the same drawing, that a size together with a scale and a value that is not a theme are refused,
-    ///     that a parameter that the kind does not use is a warning note, and that an SVG file keeps its natural size (the
-    ///     size and the background of an SVG file are left to the caller).
+    ///     that a parameter that the kind does not use is a warning note, and that an SVG file takes the scale but not the
+    ///     background (which is left to the caller).
     /// </summary>
     [Fact]
     public void CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts()
@@ -915,7 +915,7 @@ public class CanvasNetTests
         Assert.Equal((plain.Width / 2, plain.Height / 2), (half.Width, half.Height));
         Assert.Equal((200, 100), (sized.Width, sized.Height));
         Assert.Contains("#ff0000", tinted.Svg, StringComparison.Ordinal);
-        Assert.Equal((100, 50), (fileScaled.Width, fileScaled.Height));
+        Assert.Equal((200, 100), (fileScaled.Width, fileScaled.Height));
         Assert.DoesNotContain("#ff0000", fileScaled.Svg, StringComparison.Ordinal);
         Assert.Equal("image-fragment-unknown-parameter", Assert.Single(unused.Diagnostics).Code);
         Assert.Equal("usage-error", conflict.Code);

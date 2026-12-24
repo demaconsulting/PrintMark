@@ -301,21 +301,22 @@ sections:
 
               - id: PrintMark-Context-Dispose
                 title: >-
-                  The Context class shall close the log file when it is disposed, release its file scope, never throw
-                  from the disposal, and allow the disposal to be repeated.
+                  The Context class shall close the log file when it is disposed, release its file scopes (the content
+                  scope and the host scope), never throw from the disposal, and allow the disposal to be repeated.
                 justification: |
                   Every log entry is flushed when it is written, so closing the file loses nothing; a failure to
-                  close must not hide the real result of the run, and must not keep the scope open.
+                  close must not hide the real result of the run, and must not keep a scope open.
                 tests:
                   - Context_Dispose_CalledTwice_DoesNotThrow
                   - Context_WriteLine_AfterDispose_DoesNotThrowAndKeepsNoLateEntry
                   - Context_Dispose_ReleasesFileScope
+                  - Context_Dispose_ReleasesTheContentScopeAndTheHostScope
 
               - id: PrintMark-Context-LogFailure
                 title: >-
                   The Context class shall report an error, as an `InvalidOperationException` that names the log file and
                   keeps the cause as its inner exception, when the specified log file cannot be opened (a malformed
-                  path, a folder, a folder that cannot be created, or a path that the file scope refuses).
+                  path, a folder, a folder that cannot be created, or a path that the host scope refuses).
                 justification: |
                   Failure to open a log file must be surfaced immediately so that users know their
                   log output will not be captured, preventing silent data loss in audit or
@@ -385,8 +386,9 @@ sections:
 
               - id: PrintMark-Context-FileAccess
                 title: >-
-                  The Context class shall let the `--file-access` and `--allow-root` options decide, for every file of
-                  the run, how links are treated and which folders files may be in: links are followed and no root is
+                  The Context class shall let the `--file-access` and `--allow-root` options decide, for every file that
+                  a document names and every Markdown file of the command line (the content), how links are treated and
+                  which folders files may be in: links are followed and no root is
                   enforced by default; `within` follows a link only when its target is inside an allowed root and
                   requires every path to be inside a root; `block` refuses every link and requires every path to be
                   inside a root; `--allow-root` alone implies `within`; the default root is the working directory; it
@@ -394,7 +396,8 @@ sections:
                   value, a missing value, `--allow-root` with `follow`, and a root that does not exist, before any input
                   is read.
                 justification: |
-                  The user chooses how links are treated, and the choice must be the same for every file of the run. The
+                  The user chooses how links are treated, and the choice must be the same for every file the content
+                  of a document can reach. The
                   options, values, default, and messages are the shared command-line contract of FileScope, so every
                   tool of DEMA Consulting behaves alike. How the context builds the one scope that every other unit uses
                   is a matter of the design (the Context design document).
@@ -412,6 +415,40 @@ sections:
                   - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
+
+              - id: PrintMark-Context-ContentConfinement
+                title: >-
+                  The Context class shall keep the file scope of the content (`Files`) exactly as the `--file-access`
+                  and `--allow-root` options describe it, whatever host scope it also holds: a contained scope over the
+                  allowed roots with the chosen link mode, or a trusted scope by default, with the base folder of the
+                  working directory at the time the context was created.
+                justification: |
+                  Adding a scope for the files that the invoker chose must not loosen what the content may read: the
+                  content scope has to stay the one that the options configure, so that a document cannot reach a file
+                  that it could not reach before.
+                tests:
+                  - Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope
+                  - Context_Create_FileAccessFlag_SelectsLinkMode
+                  - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+
+              - id: PrintMark-Context-HostInputs
+                title: >-
+                  The Context class shall provide a trusted file scope for the host inputs and outputs (`Host`) next to
+                  the content scope, with the same base folder, that follows links and enforces no root whatever
+                  `--file-access` and `--allow-root` say, shall open the log file through it, write the results file
+                  through it, decide which paths name the same file through it, and shall dispose both scopes with the
+                  context, also when it is disposed twice.
+                justification: |
+                  The theme, the root project file, the output, the log file, and the results file are chosen by whoever
+                  runs the tool and not named by a document, so the options that confine the content must not apply to
+                  them; one trusted scope with the base folder of the content scope makes a relative path name one file
+                  for both, and the comparison of two paths has to be able to answer for a path that the content scope
+                  would refuse.
+                tests:
+                  - Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope
+                  - Context_Dispose_ReleasesTheContentScopeAndTheHostScope
+                  - Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope
+                  - Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope
 
               - id: PrintMark-Context-SameFile
                 title: >-

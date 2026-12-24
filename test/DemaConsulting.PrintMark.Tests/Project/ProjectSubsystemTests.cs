@@ -960,6 +960,50 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves, through the public API, that a project outside the roots of the content scope is read through the host
+    ///     scope and loads and compiles the content inside them, while a project that names a Markdown file, a metadata
+    ///     file, or a theme file outside the roots has each refused as an error and never read.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent()
+    {
+        // Arrange: the root project files in "build", the content root "docs", and files outside it that the projects name
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n\nHello.\n");
+        Write(scratch, "secret/b.md", "SENTINEL\n");
+        Write(scratch, "secret/meta.yaml", "title: SENTINEL\n");
+        Write(scratch, "secret/t.yaml", "printmark-theme: 1\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata: {title: Handbook}\n");
+        Write(scratch, "build/markdown.yaml", "printmark: 1\nfiles: [../secret/b.md]\n");
+        Write(scratch, "build/metadata.yaml", "printmark: 1\nfiles: [../docs/a.md]\nmetadata-files: [../secret/meta.yaml]\n");
+        Write(scratch, "build/theme.yaml", "printmark: 1\nfiles: [../docs/a.md]\ntheme: [../secret/t.yaml]\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml");
+        var markdown = PrintMarkProject.Load(host, content, "build/markdown.yaml");
+        var metadata = PrintMarkProject.Load(host, content, "build/metadata.yaml");
+        var theme = PrintMarkProject.Load(host, content, "build/theme.yaml");
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert: the host project loads and compiles
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["docs/a.md"], project.InputFiles);
+        Assert.Equal("Handbook", Scalar(project, "title"));
+        Assert.True(result.Success);
+        Assert.NotEmpty(bytes);
+
+        // Assert: each file that a project names outside the roots is an error that names it, and nothing was read
+        Assert.True(markdown.HasErrors);
+        Assert.Contains(markdown.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("b.md", StringComparison.Ordinal));
+        Assert.Empty(markdown.Sources);
+        Assert.Contains(metadata.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("meta.yaml", StringComparison.Ordinal));
+        Assert.False(metadata.Metadata.TryGet("title", out _));
+        Assert.Contains(theme.Diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.Message.Contains("t.yaml", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the <c>toc</c> key of a part is read for content, signatories, and revisions parts (also through
     ///     <c>each-file</c> expansion), defaults to listed, and is refused with the file and line on a part kind that has
     ///     no headings to leave out and on a value that is not true or false.

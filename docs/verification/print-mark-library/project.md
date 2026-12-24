@@ -101,6 +101,10 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   attachment outside the roots are errors that name the file, and only the permitted attachment is embedded.
 - `ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts`: a project file outside the roots of the scope gives
   a project with an error, no parts, and no input files, and no exception.
+- `ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent`: a project outside the content
+  root, read through a trusted host scope, loads and compiles the Markdown inside the root with its inline metadata; a
+  project that names a Markdown file, a metadata file, and a theme file outside the root has each refused as an error
+  that names it, with no source read and no metadata taken from the refused file.
 - `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
   anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
   and invalid syntax each give an error of the project file with a line and no exception.

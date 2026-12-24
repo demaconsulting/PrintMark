@@ -418,4 +418,43 @@ public class ImageLibraryResourceTests
         Assert.NotNull(linkedPicture);
         Assert.All(recording.Accesses, access => Assert.True(access.Decision.IsAllowed || access.Decision.IsMissing()));
     }
+
+    // ----- the layer resolver -----
+
+    /// <summary>
+    ///     Proves that the images of the layers of a theme are read through the layer resolver (the assets of a host theme
+    ///     over the content resolver), also when the library has no content resolver, while the pictures of a document are
+    ///     never read through it: a document cannot reach a file that only the layer resolver serves.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_LayerResolver_ServesTheImagesOfLayersAndNeverThePicturesOfTheDocument()
+    {
+        // Arrange: the theme's picture is held only by the layer resolver, the document's in the content resolver
+        var content = new MemoryResources().Add("docs/pic.png", TestImages.Png(10, 10));
+        var theme = new MemoryResources().Add("themes/logo.png", TestImages.Png(20, 20));
+        var layered = new ImageLibrary(content, [], null, null, theme.Overlay(content));
+        var layersOnly = new ImageLibrary(null, [], null, null, theme);
+        var plain = new ImageLibrary(content, []);
+
+        // Act
+        var logo = layered.TryGet("themes/logo.png", out var logoImage, out var logoProblem);
+        var contentLayer = layered.TryGet("docs/pic.png", out _, out var contentProblem);
+        var withoutContent = layersOnly.TryGet("themes/logo.png", out _, out var withoutProblem);
+        var plainLogo = plain.TryGet("themes/logo.png", out _, out _);
+        var picture = Get(layered, File("../themes/logo.png"), "docs/doc.md", out _, out var pictureProblem);
+        var noContent = Get(layersOnly, File("themes/logo.png"), "doc.md", out _, out var noContentProblem);
+
+        // Assert: the layers read the theme's picture, the content's picture, and work with no content resolver
+        Assert.True(logo, logoProblem);
+        Assert.Equal(20, logoImage.Width);
+        Assert.True(contentLayer, contentProblem);
+        Assert.True(withoutContent, withoutProblem);
+        Assert.False(plainLogo);
+
+        // Assert: the document's pictures never see the layer resolver
+        Assert.False(picture);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, pictureProblem.Code);
+        Assert.False(noContent);
+        Assert.Equal(DiagnosticCodes.ImageNotFound, noContentProblem.Code);
+    }
 }

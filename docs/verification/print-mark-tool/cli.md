@@ -249,10 +249,17 @@ alone, with one extra A4 theme, and with an A4 theme and a Letter theme in both 
 and A4, so the themes layer in the order given, the last wins, and they beat the theme of the project. This scenario is
 tested by `CliSubsystem_ThemeFlow_RepeatedThemes_LastWinsAndBeatsProjectTheme`.
 
-**CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot**: With `--allow-root` for the folder of the input, an
-output inside the root is written; an output outside the root, and a log file outside the root, are refused with exit
-code 1 and nothing is created; `--file-access follow` together with `--allow-root` is an error that names
-`--allow-root`. This scenario is tested by `CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot`.
+**CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot**: With `--allow-root` for the folder of
+the input, an output inside the root and an output and a log file outside the root are all written (host outputs; exit
+code 0), an input outside the root is refused (exit code 1), and `--file-access follow` together with `--allow-root` is
+an error that names `--allow-root`. This scenario is tested by
+`CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot`.
+
+**CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined**: `Program.Main` is run with a
+project, a theme, an output, and a log file outside the only allowed root, the project naming a Markdown file inside it:
+the PDF file and the log file are written and the exit code is 0; the same run with a project that names a Markdown file
+outside the root exits with 1 and writes nothing. This scenario is tested by
+`CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined`.
 
 **CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles**:
 `Program.Main` is run for a project with one input and an existing output, with the `--log` file named as the project

@@ -53,6 +53,11 @@ All public types are immutable and safe to share between threads.
   fonts, images, and templates are read through, when the theme brings its own, for example in memory).
   `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the stream open; `FromFile(scope, path)`
   reads UTF-8 through the scope, sets `BaseFolder` to the folder of the path, and sets `Resources` to the scope.
+  `FromHostFile(hostScope, path)` refers to a theme file that the invoker chose (a host input): it reads the file now
+  through the host scope, sets `Name` to the path and `BaseFolder` to its folder, and does not throw for a file that is
+  missing or refused (the problem is kept, internally, and reported as PM0012 when the theme is applied); it also keeps
+  the host scope (internal), so that the theme and the themes it extends are read through it and the fonts and layer
+  images of each file are read from the folder of that file only (see *Host themes* below).
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
@@ -62,7 +67,8 @@ All public types are immutable and safe to share between threads.
   apply in order, a list index setting an item, appending, or creating a list, a numeric key of an existing map being
   that key, and any other index ignored with PM0037),
   `Strict`, `Output`,
-  `ThemeFiles` (a copy), and `Themes` (the themes given as text for a project, a copy, null entries rejected).
+  `ThemeFiles` (a copy), and `Themes` (the themes given as text or as host files for a project, a copy, null entries
+  rejected).
 - `Diagnostic` (record): `Severity`, `Code`, `Message`, and the optional `Source` and `Line`. It enforces its
   invariants when it is created and when a property is changed with a `with` expression: the code is `PM` followed by
   four digits (`ArgumentException`), the source is null or not empty and not white space (`ArgumentException`), and the
@@ -312,6 +318,17 @@ as a theme file, and it is read by `ThemeLayers.FromSource` (see *ThemeLayers De
   read: `CustomFonts.Load` takes a null resolver, reports PM0018 for each face, and marks the family unusable, so the
   bundled sans-serif face is used; the layer image is reported by the empty `ImageLibrary`. `BaseFolder` that does not
   exist is not an error by itself.
+- **Host themes.** A source made by `ThemeSource.FromHostFile` is the one deliberate relaxation of confinement: the
+  person or program that runs the compilation chose the theme file, so it is not content and is read through the host
+  scope, not the scope that confines the content. The compiler creates a `ThemeAssets` for the compilation (see
+  *ThemeLayers Design*), has `ThemeLayers.FromSources` register the references that the files of the chain name, and
+  reads the custom fonts and the layer images through `ThemeAssets.In(content resolver)`: a registered reference is
+  opened from the folder of the theme file that named it, and every other reference is the content resolver's. The
+  `ImageLibrary` is given that resolver for the images of the layers only, never for the pictures of the document (see
+  *ImageLibrary Design*). A path that leaves the folder of the theme (a `..`, a link) is refused with the reason, as
+  PM0018 or PM0019, whatever the content scope is, and the output is the same as for the theme read as a content theme
+  from a trusted scope. The host scope belongs to the caller, who keeps it open until the compilation (or, for a
+  project, every compilation of the loaded project) is finished.
 - **Problems** (no new codes). Invalid YAML, a missing or other header, a root that is not a map, `extends` other than
   `default`, and text that holds nothing are PM0012 errors with the name of the theme as `Source`; the layer is skipped
   and the others still apply. Unknown keys and bad values are PM0013 and the other codes of the theme binder, with the

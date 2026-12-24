@@ -237,8 +237,9 @@ internal static class Program
         context.WriteLine("  --result <file>            Legacy alias for --results");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output, 1 to 6 (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
-        context.WriteLine("  --file-access <mode>       How links are treated: follow (default), within, or block");
-        context.WriteLine("  --allow-root <folder>      A folder files may be in (repeatable; implies within)");
+        context.WriteLine("  --file-access <mode>       How links in the content are treated: follow (default), within, or block");
+        context.WriteLine("  --allow-root <folder>      A folder the content may be in (repeatable; implies within)");
+        context.WriteLine("                             --theme, --project, --output, --log, and --results files are not confined");
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

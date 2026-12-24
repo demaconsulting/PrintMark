@@ -372,13 +372,42 @@ sections:
 
               - id: PrintMark-ProjectLoader-ThemeSourcesNotAttached
                 title: >-
-                  The ProjectLoader shall not embed a theme source as an attachment when the project attaches its
-                  project files.
+                  The ProjectLoader shall not embed a theme source that has no file (a theme read from text or from a
+                  stream) as an attachment when the project attaches its project files.
                 justification: |
                   Attachment names are paths relative to the project folder, which keeps the file reproducible; a theme
                   that exists only in memory has no such path.
                 tests:
                   - ProjectLoader_Load_ThemeSources_AreNotAttached
+
+              - id: PrintMark-ProjectLoader-HostAndContentScopes
+                title: >-
+                  The ProjectLoader shall read the root project file through the host scope and every file that the
+                  project names through the content scope, so that a root project file outside the roots of the content
+                  scope is read while a Markdown file, a metadata file, or a theme file that it names outside those
+                  roots is refused and never read, for a native project file and for Pandoc defaults, and shall load
+                  the fonts and the layer images of the host theme sources of the overrides from the folder of the theme
+                  file.
+                justification: |
+                  The project file is a host input chosen by whoever runs the build; what it names is the content of the
+                  document. Splitting the two lets the invoker keep the project and the theme outside the content
+                  folders without letting a project file reach one file more than before. The unit does not decide what
+                  the scopes allow; it only chooses which scope reads which file.
+                tests:
+                  - ProjectLoader_Load_HostAndContentScopes_RootFileIsHostAndEverythingItNamesIsContent
+                  - ProjectLoader_Load_HostAndContentScopes_ValidatesArgumentsAndSharedBaseFolder
+                  - ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached
+
+              - id: PrintMark-ProjectLoader-HostFilesAttached
+                title: >-
+                  The ProjectLoader shall embed, when the project attaches its project files, a root project file and a
+                  host theme source of the overrides through the host scope that read them, with names relative to the
+                  project folder like the other attachments.
+                justification: |
+                  The files that were used must be the files that are embedded, wherever the invoker kept them; reading
+                  them through the content scope would fail for exactly the files that the host scope exists for.
+                tests:
+                  - ProjectLoader_Load_HostThemeSource_AssetsComeFromTheThemeFolderAndTheFilesAreAttached
 
               - id: PrintMark-ProjectLoader-ThemeResources
                 title: >-

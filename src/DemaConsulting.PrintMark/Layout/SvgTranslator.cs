@@ -266,7 +266,7 @@ internal sealed partial class SvgTranslator
     /// <param name="maxOperations">The most operations (shapes, path segments, text runs) that the drawing may have; a larger picture returns no drawing.</param>
     /// <param name="drawing">Receives the drawing when the translation is exact.</param>
     /// <param name="reason">Receives why no drawing could be made, worded to complete "is drawn as pixels, not as vectors: ..." (empty on success).</param>
-    /// <param name="placement">How the picture sits in the size it is given (the <c>scale</c>, <c>size</c>, and <c>background</c> of an SVG file, which CanvasNet does not apply to the text of a drawing), or <see langword="null"/> to draw it at its natural size on no background.</param>
+    /// <param name="placement">How the picture sits in the size it is given (the <c>background</c> of an SVG file, which CanvasNet does not apply to the text of a drawing), or <see langword="null"/> to draw it at its natural size on no background.</param>
     /// <returns><see langword="true"/> when <paramref name="drawing"/> is set.</returns>
     public static bool TryTranslate(
         string svg,

@@ -297,6 +297,31 @@ sections:
             tests:
               - PrintMarkCompiler_ThemeSource_FromFile_ReadsThroughScopeAndSetsBaseFolder
 
+          - id: PrintMark-Compiler-ThemeSourceHost
+            title: >-
+              The Compiler shall accept a theme source made from a host file (ThemeSource.FromHostFile), which refers
+              to a theme file that the invoker chose and is read through a host scope that need not be the scope that
+              confines the content, with the path as the name and the folder of the file as the base folder; shall
+              report a file that is missing or that the host scope refuses as a PM0012 error when the theme is applied
+              and not as an exception; shall read the fonts and the layer images of the theme from the folder of the
+              theme file (and of each theme it extends) although the content scope is confined elsewhere, refusing a
+              path that leaves that folder as a font problem (PM0018) or an image problem (PM0019) whatever the content
+              scope is; shall read nothing else that the document names through the host scope; and shall give the
+              same output as the theme read as a content theme from a trusted scope.
+            justification: |
+              This is the one deliberate relaxation of confinement: a theme named by whoever runs the build is chosen by
+              that person and not by the document, so confining it with the document's content only forces the theme
+              into the content folder. It stays safe because the document cannot name the theme, a theme cannot read
+              beyond its own folder, and the pictures and files of the document never go through the host scope. The
+              output must not change, or archived documents would differ by where their theme was kept.
+            tests:
+              - PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied
+              - PrintMarkCompiler_Compile_HostThemeSource_FontAndImageBesideTheTheme_AreReadWhileTheContentScopeIsConfined
+              - PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope
+              - PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder
+              - PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined
+              - PrintMarkCompiler_Compile_HostThemeSource_IsDeterministicAndKeepsPdfAAndAccessibilityChecks
+
           - id: PrintMark-Compiler-ThemeSourceOptions
             title: >-
               The Compiler shall take theme sources as a list in its options, apply them to a compilation of Markdown

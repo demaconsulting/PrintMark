@@ -17,12 +17,12 @@ internal sealed record SvgPlacement(int Width, int Height, string? Background);
 /// <remarks>
 ///     <para>
 ///         CanvasNet reads and checks every picture option, and applies these three itself to everything it draws: the pixels of
-///         a page, a slide, a model, and a raster file, and the SVG text of a diagram, a chart, and an equation (so their
-///         natural size is the size that the options give). It does not apply them to an SVG file, whose text keeps its natural
-///         size. This type reads the same values again for the two things that PrintMark does itself: the natural size and the
-///         background of an SVG file drawn as a vector (<see cref="Placement"/>), and the size of a PNG or JPEG file that is
-///         passed through to the PDF file unchanged (<see cref="Natural"/>). Because CanvasNet has already refused a value
-///         that cannot be used, a value that cannot be read here is simply left out.
+///         a page, a slide, a model, and a raster file, and the SVG text of a diagram, a chart, an equation, and an SVG file
+///         (so their natural size is the size that the options give); only the background of an SVG file is left to
+///         PrintMark, which paints it behind the drawing (<see cref="SvgPlacement"/>). This type reads the same values again
+///         for what PrintMark does itself: the background of an SVG file drawn as a vector, and the size of a PNG or JPEG file
+///         that is passed through to the PDF file unchanged (<see cref="Natural"/>). Because CanvasNet has already refused a
+///         value that cannot be used, a value that cannot be read here is simply left out.
 ///     </para>
 ///     <para>
 ///         The names are not case sensitive, a later attribute of the same name wins, and the value of <c>size</c> is the
@@ -118,23 +118,6 @@ internal sealed record PictureOptions(double? Scale, (int Width, int Height)? Si
         return Scale is { } factor
             ? (Math.Clamp((int)Math.Round(width * factor), 1, MaxSide), Math.Clamp((int)Math.Round(height * factor), 1, MaxSide))
             : (width, height);
-    }
-
-    /// <summary>
-    ///     Gets how an SVG drawing sits in the size the options give it.
-    /// </summary>
-    /// <param name="width">The natural width of the drawing in pixels.</param>
-    /// <param name="height">The natural height of the drawing in pixels.</param>
-    /// <returns>The placement, or <see langword="null"/> when the options change neither the size nor the background.</returns>
-    public SvgPlacement? Placement(int width, int height)
-    {
-        if (!ChangesSize && Background is null)
-        {
-            return null;
-        }
-
-        var (placedWidth, placedHeight) = Natural(width, height);
-        return new SvgPlacement(placedWidth, placedHeight, Background);
     }
 
     /// <summary>

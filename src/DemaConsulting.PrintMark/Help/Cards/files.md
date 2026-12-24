@@ -70,18 +70,22 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
   `assets`. The search goes on past a missing file and stops at the first file that the scope refuses; the message
   of `PM0024` gives the reason.
 - Fonts and images of a theme: the folder of the theme file, then `resource-path`.
-- Plain sources compiled without a project read the files that they name through the resolver in the compiler options
-  (`Resources`); without one, no file is readable.
+- Plain sources read the files that they name through `Resources` of the compiler options.
 
 ## Content resolver
 
 A resolver is the one policy for every file that a document names: pictures, the data file of a Vega-Lite chart, a
 file that an SVG links to or a diagram includes, linked files, and the fonts and images of a theme. A scope is a
-resolver, with its roots and link mode as the policy. A host can also hold files in memory (`MemoryResources`), so
-that a document is compiled with no file at all: the Markdown as named text, the resources in memory, and the PDF as
-a stream or bytes. To serve some files from memory and the rest from a scope, the memory goes first
+resolver, with its roots and link mode as the policy. A host can also hold files in memory (`MemoryResources`) and
+compile with no file at all. To serve some files from memory and the rest from a scope, the memory goes first
 (`memory.Overlay(scope)`); with the scope first, its refusal of a rooted path is final. Every file is limited
-(16 MiB by default). A project reads every file through its own scope.
+(16 MiB by default). A project reads every file that it names through its own scope.
+
+## Host inputs
+
+A theme or project file that the invoker chose is not content: read it through a second scope with
+`ThemeSource.FromHostFile(host, path)` or `PrintMarkProject.Load(host, content, path)`. A host theme reads its fonts
+and images only from the folder of its own file.
 
 ## What a picture may read
 
@@ -93,16 +97,15 @@ OpenSCAD model includes, and a file that an SVG links to (also a page of a PDF f
 (`within`, `block`) refuses a file outside the allowed roots, and `Scope.Trusted` reads any readable file.
 
 A chart or diagram whose data or include is refused is `PM0026` with the reason, and its source is shown as code. A
-link of a picture that is refused is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is
-still drawn as pixels (`PM0038`), also when the link is read.
+refused link of a picture is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is still
+drawn as pixels (`PM0038`).
 
 ## Writing
 
 The compiler writes the PDF file through the scope, completely or not at all, so an existing file is replaced only by a
 finished one. The `output` key of a project is refused (`PM0012`) when it names an input Markdown file, whatever the
-spelling of the path. A path that the host passes to the compiler is used as written, so the host must choose one that
-is not a source, project, or theme file; the command-line tool of PrintMark makes that check for its own runs.
-Remote addresses are never fetched.
+spelling of the path. A path that the host passes to the compiler is used as written, so the host must not choose a
+source, project, or theme file. Remote addresses are never fetched.
 
 ## Diagnostics
 

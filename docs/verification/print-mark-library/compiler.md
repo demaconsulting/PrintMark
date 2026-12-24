@@ -124,6 +124,27 @@ others, or a diagnostic out of the order of the stages is a failure.
   outside the roots is refused, a missing file is a `FileNotFoundException`, a path with an invalid character (a NUL) is
   an `ArgumentException` (a `PathException` of the file scope, as for a Markdown file), and null and empty
   arguments are rejected.
+- `PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied`: the name is
+  the path, the text the file, the base folder the folder of the file, and the source has no resolver of its own; a file
+  that is missing and a file that a narrow host scope refuses make a source without an exception, and each compiles to a
+  document with a PM0012 error that names the theme; a null scope, a null path, and a blank path are rejected.
+- `PrintMarkCompiler_Compile_HostThemeSource_FontAndImageBesideTheTheme_AreReadWhileTheContentScopeIsConfined`: with a
+  content scope confined to `docs` and a theme with a font and a logo in `themes`, the host theme draws the text in the
+  font and draws the logo with no diagnostic, while the same theme read as a content theme (`FromFile`) has both refused
+  by the content scope (PM0018 and PM0019).
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope`: fonts named
+  through `..` (one inside the content roots, one beside the base folder) and an image named through `..` are refused as
+  PM0018 and PM0019 whose message says they lie outside the folder of the theme, with a confined and with a trusted
+  content scope, and the text is not drawn in those fonts.
+- `PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder`: a host theme in one folder that
+  extends a host theme in another folder finds the font beside the base and the image beside the child, with no
+  diagnostic.
+- `PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined`: a document that names a picture of the
+  theme folder and a picture outside the content roots has both refused (PM0024) while the logo that the theme draws is
+  the only image of the file.
+- `PrintMarkCompiler_Compile_HostThemeSource_IsDeterministicAndKeepsPdfAAndAccessibilityChecks`: compiled twice, and as
+  a content theme from a trusted scope, the same PDF/A-3 options give identical bytes; the compilation succeeds with no
+  diagnostic above Info, the file has no accessibility issue, and it names the PDF/A identification.
 - `PrintMarkCompiler_Compile_ThemeSource_ChangesTheOutput`: a theme that sets A4 changes the media box for the byte, the
   stream, and the file overload, with no file scope for the first two.
 - `PrintMarkCompiler_Compile_ThemeSources_LayerInOrderBelowTheScalarOptions`: of two themes the later wins for a key

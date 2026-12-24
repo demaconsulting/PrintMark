@@ -68,7 +68,7 @@ sections:
               - CompileCommand_Run_FileAccessBlock_PlainFilesBelowRoot_Compile
               - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
               - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
-              - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsRefused
+              - CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused
               - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
               - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
 

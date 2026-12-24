@@ -1195,16 +1195,17 @@ public class CliSubsystemTests
     }
 
     /// <summary>
-    ///     Test the file access policy for the paths of the run: an output inside the allowed root is written, an output
-    ///     outside it is refused with nothing written, an incompatible option combination is an error, and a log file
-    ///     outside the root is refused.
+    ///     Test the file access policy for the paths of the run: the output and the log file are host outputs, so they are
+    ///     written outside the allowed root, an input outside the root is still refused (content), and an incompatible
+    ///     option combination is an error.
     /// </summary>
     [Fact]
-    public void CliSubsystem_FileAccess_AllowRoot_OutputAndLogMustBeInsideRoot()
+    public void CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot()
     {
-        // Arrange: an input inside the root, and outputs inside and outside it
+        // Arrange: an input inside the root, an input outside it, and outputs inside and outside the root
         using var folder = ScratchDirectory.Create("printmark_test_");
         var input = folder.WriteText("work/guide.md", "# Guide\n\nHello world.\n");
+        var outsideInput = folder.WriteText("guide-outside.md", "# Guide\n\nHello world.\n");
         var root = folder.PathOf("work");
         var inside = folder.PathOf("work/inside.pdf");
         var outside = folder.PathOf("outside.pdf");
@@ -1215,16 +1216,48 @@ public class CliSubsystemTests
         RunMainCapturingError(["--silent", input, "-o", outside, "--allow-root", root], out var outsideExit);
         var conflictError = RunMainCapturingError(["--silent", input, "-o", inside, "--file-access", "follow", "--allow-root", root], out var conflictExit);
         RunMainCapturingError(["--silent", input, "-o", inside, "--allow-root", root, "--log", outsideLog], out var logExit);
+        RunMainCapturingError(["--silent", outsideInput, "-o", inside, "--allow-root", root], out var contentExit);
 
-        // Assert: only the output inside the root was written, the conflict is reported, and no log was created outside
+        // Assert: both outputs were written, the conflict is reported, and the input outside the root is refused
         Assert.Equal(0, insideExit);
         Assert.True(PdfFile.HasPdfSignature(inside));
-        Assert.Equal(1, outsideExit);
-        Assert.False(File.Exists(outside));
+        Assert.Equal(0, outsideExit);
+        Assert.True(PdfFile.HasPdfSignature(outside));
         Assert.Equal(1, conflictExit);
         Assert.Contains("--allow-root", conflictError);
-        Assert.Equal(1, logExit);
-        Assert.False(File.Exists(outsideLog));
+        Assert.Equal(0, logExit);
+        Assert.True(File.Exists(outsideLog));
+        Assert.Equal(1, contentExit);
+    }
+
+    /// <summary>
+    ///     Test, through Program.Main, that the host inputs and outputs (the root project file, the theme, the output, and
+    ///     the log file) are used outside the allowed roots while a file that the project names stays confined.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined()
+    {
+        // Arrange: the content in docs (the only root), and the project, theme, output, and log outside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("docs/a.md", "# One\n\nHello.\n");
+        folder.WriteText("elsewhere/b.md", "# Two\n");
+        var project = folder.WriteText("build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        var refusing = folder.WriteText("build/refusing.yaml", "printmark: 1\nfiles: [../elsewhere/b.md]\n");
+        var theme = folder.WriteText("themes/t.yaml", "printmark-theme: 1\npage-templates:\n  default:\n    size: a4\n");
+        var output = folder.PathOf("out/o.pdf");
+        var log = folder.PathOf("out/run.log");
+        var root = folder.PathOf("docs");
+
+        // Act
+        RunMainCapturingError(["--silent", "--project", project, "--allow-root", root, "--theme", theme, "-o", output, "--log", log], out var hostExit);
+        RunMainCapturingError(["--silent", "--project", refusing, "--allow-root", root, "--theme", theme, "-o", folder.PathOf("out/refused.pdf")], out var contentExit);
+
+        // Assert: the host inputs and outputs worked, and the file that the project names outside the root was refused
+        Assert.Equal(0, hostExit);
+        Assert.True(PdfFile.HasPdfSignature(output));
+        Assert.True(File.Exists(log));
+        Assert.Equal(1, contentExit);
+        Assert.False(File.Exists(folder.PathOf("out/refused.pdf")));
     }
 
     /// <summary>

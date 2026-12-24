@@ -536,3 +536,17 @@ sections:
                   - PrintMarkCompiler_Compile_Composition_PageOutsideTheRoots_NeverDrawnWhenConfined
                   - PrintMarkCompiler_Compile_PictureOutsideTheRoots_NeverReadWhenConfined
                   - PrintMarkCompiler_Compile_EveryKind_InMemory_AsksOnlyForTheFilesOfTheDocument
+
+              - id: PrintMark-ImageLibrary-LayerResources
+                title: >-
+                  The ImageLibrary shall read the images of the layers of a theme through the layer resolver that it is
+                  given (the resolver of the assets of host themes laid over the content resolver), also when it has no
+                  content resolver, and shall never read a picture of a document, or a file that a picture names,
+                  through it.
+                justification: |
+                  The assets of a host theme are readable wherever the theme is; that must not make the folder of the
+                  theme reachable for the document. Keeping layer images and pictures on separate resolvers makes
+                  the difference structural: a Markdown file cannot name its way to a file that only the theme's
+                  resolver serves.
+                tests:
+                  - ImageLibrary_LayerResolver_ServesTheImagesOfLayersAndNeverThePicturesOfTheDocument

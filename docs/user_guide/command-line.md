@@ -66,8 +66,10 @@ braces. The `output` key of a project is a template that is written relative to 
 Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
 only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
 `--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
-as well. The themes layer in the order given, and the last one wins key by key, see *Themes*; a theme file that cannot
-be read or is not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
+as well. The themes layer in the order given, and the last one wins key by key, see *Themes*. A `--theme` file is your
+choice, so `--file-access` and `--allow-root` do not apply to it, and the fonts and images that it names are read from
+its own folder only, see *Host Inputs and Content* in *Paths and File Access*. A theme file that cannot be read or is
+not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
 line (an error with `--strict`).
 
 ## Options That Set Document Values
@@ -172,14 +174,15 @@ nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, R
 | `-?`, `-h`, `--help` | Prints the usage text |
 | `--silent` | Suppresses console output; errors still set exit code 1 |
 | `--log <file>` | Writes the output to a log file; an existing log file is replaced |
-| `--file-access <mode>` | How links are treated: `follow` (default), `within`, or `block` |
-| `--allow-root <folder>` | A folder that files may be in; repeatable, implies `within` |
+| `--file-access <mode>` | How links in the content are treated: `follow` (default), `within`, or `block` |
+| `--allow-root <folder>` | A folder that the content may be in; repeatable, implies `within` |
 | `--validate` | Runs the self-tests |
 | `--results <file>` | Writes the self-test results as `.trx` (TRX) or `.xml` (JUnit); `--result` also works |
 | `--depth <#>` | First heading level of the self-test report, 1 to 6; default 1 |
 
-`--file-access` and `--allow-root` are described in *Paths and File Access*; they do not change how diagrams are drawn
-(vector graphics in every mode). The order of the actions is
+`--file-access` and `--allow-root` are described in *Paths and File Access*; they confine the content of a document and
+not the files that you chose for the run (`--theme`, `--project`, `--output`, `--log`, and `--results`), and they do not
+change how diagrams are drawn (vector graphics in every mode). The order of the actions is
 fixed: `--version`, when all arguments are valid, prints only the version and skips everything else. Without it, the
 tool prints its banner and then handles the first of `--help`, `--validate`, or the compilation.
 

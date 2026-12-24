@@ -74,7 +74,7 @@
     <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are
          drawn to pixels. -->
     <!-- TODO(release): the dev version of CanvasNet.Viewer comes from the local feed of nuget.config; use the released version -->
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1-dev.1" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1-dev.2" />
     <!-- DemaConsulting.FileScope is a Shared Package, used here to prove the file-access features that the library and the tool rely on. -->
     <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->

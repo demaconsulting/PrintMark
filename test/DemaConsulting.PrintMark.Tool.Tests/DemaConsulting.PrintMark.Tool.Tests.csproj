@@ -72,4 +72,9 @@
     <ProjectReference Include="..\..\src\DemaConsulting.PrintMark.Tool\DemaConsulting.PrintMark.Tool.csproj" />
   </ItemGroup>
 
+  <!-- Fixtures: the small test font of the library tests, which the host input tests put beside a theme -->
+  <ItemGroup>
+    <Content Include="..\DemaConsulting.PrintMark.Tests\Fixtures\Fonts\PrintMarkTestCff-Regular.otf" Link="Fixtures\Fonts\PrintMarkTestCff-Regular.otf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

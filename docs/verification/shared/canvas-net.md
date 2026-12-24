@@ -75,10 +75,10 @@ that names the parameter, `page=9` is refused with the error code `page-out-of-r
 **Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`): the parameter `param-cutoff=4` (as an attribute and
 as the fragment `param.cutoff=4`) gives a chart with one bar where the chart without it has two, `theme=dark` (as an
 attribute and as the fragment) changes the SVG text of a Mermaid diagram, `scale=0.5` halves its size, `size=200x100`
-makes it 200 by 100 pixels, and `background=red` adds a red rectangle; the same `scale` and `background` leave the SVG
-text of an SVG file at its natural size without a rectangle (the unit completes that); a `size` together with a `scale`
-is the error `usage-error`, a theme that does not exist is `image-fragment-invalid`, and `page=2` on a diagram is a
-warning note `image-fragment-unknown-parameter`. Tested by
+makes it 200 by 100 pixels, and `background=red` adds a red rectangle; the same `scale` gives the SVG text of an SVG
+file twice its size, and `background` leaves it without a rectangle (the unit completes that); a `size` together with a
+`scale` is the error `usage-error`, a theme that does not exist is `image-fragment-invalid`, and `page=2` on a diagram
+is a warning note `image-fragment-unknown-parameter`. Tested by
 `CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts`,
 `ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess`, and
 `ImageLibrary_TryGetPicture_UnusableValues_ArePM0025`.
