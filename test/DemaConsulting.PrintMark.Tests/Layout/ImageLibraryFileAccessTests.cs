@@ -195,9 +195,10 @@ public class ImageLibraryFileAccessTests
         var found = workspace.Library.TryGetPicture(File("link.svg"), FigureWorkspace.Source, 200, Style, FontLibrary.Default, out var picture, out var problem);
         var pdf = workspace.Pdf("![Linked](link.svg)\n");
 
-        // Assert: the picture is there (pixels, because it uses an element that is not drawn as vectors) and has none of the file
+        // Assert: the picture is there (pixels when the reference stays in the SVG and cannot be drawn as vectors, a drawing
+        // when the refused element was left out) and has none of the file
         Assert.True(found, problem?.Message);
-        Assert.NotNull(picture.Image);
+        Assert.True(picture.Image is not null || picture.Drawing is not null);
         Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
     }
 
@@ -477,7 +478,7 @@ public class ImageLibraryFileAccessTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("data.csv", "a,b\nAlpha,3\nBeta,5\nGamma,2\n");
         using var contained = scope == "trusted" ? null : Scope.Contained(scratch.Path, [scratch.Path], ModeOf(scope));
-        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>";
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>";
         var library = new ImageLibrary(contained ?? scratch.Scope, [], null, (_, _, _) => new ViewerSvg(svg, 100, 50, "svg", []));
         var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.csv\"");
 
@@ -488,7 +489,7 @@ public class ImageLibraryFileAccessTests
         Assert.True(found, problem?.Message);
         Assert.Null(picture.Drawing);
         Assert.NotNull(picture.Image);
-        Assert.Contains("gradient", picture.FallbackReason, StringComparison.Ordinal);
+        Assert.Contains("pattern", picture.FallbackReason, StringComparison.Ordinal);
     }
 
     /// <summary>

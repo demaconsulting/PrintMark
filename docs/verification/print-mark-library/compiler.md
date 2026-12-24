@@ -254,8 +254,8 @@ others, or a diagnostic out of the order of the stages is a failure.
   attribute of the parser and on the option of the layout, while the same project that is not strict succeeds with the
   warning. `PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025`: a size together with a scale and a theme that does
   not exist are the warning `PM0025` and the text of the image is written.
-- `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
-  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
+- `PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails` (system test in
+  `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a pattern in a project that is
   not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and
   the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038`
   (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a diagram whose SVG the translator cannot draw exactly:

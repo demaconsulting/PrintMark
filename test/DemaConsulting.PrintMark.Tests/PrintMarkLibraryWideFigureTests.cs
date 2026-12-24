@@ -28,11 +28,11 @@ public class PrintMarkLibraryWideFigureTests
     public static TheoryData<string> Modes => new() { "trusted", "within", "block", "memory", "memory-over-scope", "resources-only" };
 
     /// <summary>
-    ///     Makes a wide SVG that the translator cannot draw (a gradient), so that it is pixels.
+    ///     Makes a wide SVG that the translator cannot draw (a pattern), so that it is pixels.
     /// </summary>
-    private static string Gradient(int width, int height) =>
+    private static string Pattern(int width, int height) =>
         ImageLibraryWidePictureTests.WideSvg(width, height)
-            .Replace("<defs>", "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#ffc\"/><stop offset=\"1\" stop-color=\"#cff\"/></linearGradient>", StringComparison.Ordinal)
+            .Replace("<defs>", "<defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#ffc\"/></pattern>", StringComparison.Ordinal)
             .Replace("fill=\"#fff\"", "fill=\"url(#g)\"", StringComparison.Ordinal);
 
     private static CompileOptions Options(IResourceResolver? resources, PdfALevel? pdfa = null) =>
@@ -136,14 +136,14 @@ public class PrintMarkLibraryWideFigureTests
     ///     Proves that the same bytes come out every time for a wide drawing and for wide pixels, and that the file does not
     ///     depend on the way the files were given.
     /// </summary>
-    /// <param name="gradient">Whether the picture is pixels.</param>
+    /// <param name="pattern">Whether the picture is pixels.</param>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun(bool gradient)
+    public void PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun(bool pattern)
     {
         // Arrange
-        var svg = gradient ? Gradient(46446, 3870) : ImageLibraryWidePictureTests.WideSvg(46446, 3870);
+        var svg = pattern ? Pattern(46446, 3870) : ImageLibraryWidePictureTests.WideSvg(46446, 3870);
 
         // Act
         var first = CompileMode("memory", svg).Pdf;
@@ -182,17 +182,17 @@ public class PrintMarkLibraryWideFigureTests
     // ----- pixels at the placed width -----
 
     /// <summary>
-    ///     Proves that a wide picture that has to be pixels (the SVG paints with a gradient) is not dropped: it is pixels at the
+    ///     Proves that a wide picture that has to be pixels (the SVG paints with a pattern) is not dropped: it is pixels at the
     ///     width it is placed at times 300 dpi (1950 pixels for the width of the page, 1875 for 600 pixels, never the natural
     ///     12000), under every way of giving the compiler its files, and each figure has its own PM0038 warning with its line.
     /// </summary>
     /// <param name="mode">The way of giving the compiler its files.</param>
     [Theory]
     [MemberData(nameof(Modes))]
-    public void PrintMarkLibrary_WideFigures_WideSvgWithGradient_EveryFileAccess_PixelsAtThePlacedWidth(string mode)
+    public void PrintMarkLibrary_WideFigures_WideSvgWithPattern_EveryFileAccess_PixelsAtThePlacedWidth(string mode)
     {
         // Act
-        var (pdf, result) = CompileMode(mode, Gradient(12000, 600));
+        var (pdf, result) = CompileMode(mode, Pattern(12000, 600));
 
         // Assert: three figures, three warnings at three lines, and no figure dropped
         Assert.True(result.Success, Describe(result));
@@ -214,14 +214,14 @@ public class PrintMarkLibraryWideFigureTests
     ///     pixels at the placed size too, within the limits, never refused for their natural size.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithGradient_PixelsWithinTheLimits()
+    public void PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits()
     {
         // Arrange
         var markdown = "# Sizes\n\n![Wide](img/wide.svg)\n\n![Tall](img/tall.svg)\n";
         MarkdownSource[] sources = [new("docs/a.md", markdown)];
         var resources = new MemoryResources()
-            .Add("docs/img/wide.svg", Encoding.UTF8.GetBytes(Gradient(46446, 3870)))
-            .Add("docs/img/tall.svg", Encoding.UTF8.GetBytes(Gradient(3870, 46446)));
+            .Add("docs/img/wide.svg", Encoding.UTF8.GetBytes(Pattern(46446, 3870)))
+            .Add("docs/img/tall.svg", Encoding.UTF8.GetBytes(Pattern(3870, 46446)));
 
         // Act
         var pdf = new PrintMarkCompiler(Options(resources)).Compile(sources, out var result);
@@ -249,7 +249,7 @@ public class PrintMarkLibraryWideFigureTests
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
-        folder.WriteText("img/wide.svg", Gradient(12000, 600));
+        folder.WriteText("img/wide.svg", Pattern(12000, 600));
         folder.WriteText("img/vector.svg", ImageLibraryWidePictureTests.WideSvg(12000, 600));
         folder.WriteText("a.md", Figures);
         folder.WriteText("b.md", Figures.Replace("img/wide.svg", "img/vector.svg", StringComparison.Ordinal));
@@ -313,7 +313,7 @@ public class PrintMarkLibraryWideFigureTests
         var markdown = "# Wide\n\n![Vector view](img/vector.svg)\n\n![Pixel view](img/wide.svg)\n";
         var resources = new MemoryResources()
             .Add("docs/img/vector.svg", Encoding.UTF8.GetBytes(ImageLibraryWidePictureTests.WideSvg(46446, 3870)))
-            .Add("docs/img/wide.svg", Encoding.UTF8.GetBytes(Gradient(46446, 3870)));
+            .Add("docs/img/wide.svg", Encoding.UTF8.GetBytes(Pattern(46446, 3870)));
 
         // Act
         var pdf = new PrintMarkCompiler(Options(resources, level)).Compile([new MarkdownSource("docs/a.md", markdown)], out var result);

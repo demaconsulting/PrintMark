@@ -203,11 +203,15 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   always on one page.
 - `LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster` (`PrintMark-Layout-VectorPictures`, in
   `Layout/FigureLayoutTests.cs`): the same 200 by 100 picture, once as an SVG that can be drawn as vectors and once with
-  a gradient (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
-  with exactly the same bounds, no diagnostic for the drawing, and one warning `PM0038` that names the gradient for
+  a pattern (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
+  with exactly the same bounds, no diagnostic for the drawing, and one warning `PM0038` that names the pattern for
   the pixels.
+- `LayoutSubsystem_FigureVector_SvgFeatures_PlacedAsDrawingWithNoNote` (`PrintMark-Layout-VectorPictures`, in the same
+  file): an SVG file with a style sheet, a clip path, `use`, two gradients, and three embedded images, placed 3 inches
+  wide, is a drawing (no image of the picture) with exactly the width and the height that its proportions give, holds
+  the three images as drawing operations, and has no diagnostic.
 - `LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth` (`PrintMark-Layout-VectorFallback`, in the same
-  file): an SVG that a vector drawing cannot show (a gradient), placed 3 inches wide, is drawn as pixels at about 300
+  file): an SVG that a vector drawing cannot show (a pattern), placed 3 inches wide, is drawn as pixels at about 300
   dots per inch of the placed width (900 pixels), at 450 pixels when the figure style says 150 dots per inch, and at 500
   when its maximum pixel width is 500: the pixel settings apply to the picture that falls back.
 - `PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing` (`PrintMark-Layout-VectorPictures`, in
@@ -220,7 +224,7 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   `PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038`,
   `PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote`, and
   `PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced` (`PrintMark-Layout-VectorFallback`, in
-  `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a gradient, an image, a
+  `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a pattern, an image, a
   character that no font face can show, or a missing marker, and a diagram whose SVG the translator cannot draw exactly
   (made with a renderer that gives such an SVG) are each drawn as
   pixels with exactly one warning `PM0038` that names the reason, the source, and the line (made an error by the strict
@@ -238,7 +242,7 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   as the content) with their proportions and no diagnostic.
 - `LayoutSubsystem_FigureWide_Pixels_DpiAndMaxPixelWidthApply` and
   `LayoutSubsystem_FigureWide_Pixels_NeverDroppedForTheNaturalSize` (`PrintMark-Layout-WideFigures`, in the same file):
-  the same picture with a gradient, so that it is pixels, placed 3 inches wide is 900 pixels across at 300 dots per
+  the same picture with a pattern, so that it is pixels, placed 3 inches wide is 900 pixels across at 300 dots per
   inch, 450 at 150, and 500 when the maximum pixel width is 500, in which case an information diagnostic `PM0026` says
   that the resolution was lowered by `max-pixel-width` (the pixels across, the 900 that were asked for, the 300 dots per
   inch) beside the one warning `PM0038`; the 12000 by 600 picture with no width, with 600 pixels, and with the full

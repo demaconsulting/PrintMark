@@ -14,9 +14,9 @@ public class ImageLibraryPictureTests
     private const string Svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><rect width=\"200\" height=\"100\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     /// <summary>
-    ///     An SVG that cannot be drawn as vectors (it paints with a gradient), so that it is drawn as pixels at the resolution of its placed size.
+    ///     An SVG that cannot be drawn as vectors (it has a pattern), so that it is drawn as pixels at the resolution of its placed size.
     /// </summary>
-    private const string GradientSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
+    private const string PatternSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/><circle cx=\"100\" cy=\"50\" r=\"30\" fill=\"#ffffff\"/></svg>";
 
     private static readonly FigureStyle Style = FigureStyle.Default;
 
@@ -208,14 +208,14 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an SVG file that cannot be drawn as vectors (a gradient) is drawn as pixels once, at about 300 dpi of the width it is placed at, and never at its natural size.
+    ///     Proves that an SVG file that cannot be drawn as vectors (a pattern) is drawn as pixels once, at about 300 dpi of the width it is placed at, and never at its natural size.
     /// </summary>
     [Fact]
     public void ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act: natural size, then 3 inches wide (900 pixels at 300 dpi)
@@ -227,7 +227,7 @@ public class ImageLibraryPictureTests
         Assert.True(natural.IsVector);
         Assert.Null(natural.Drawing);
         Assert.Null(natural.Image);
-        Assert.Contains("gradient", placed.FallbackReason, StringComparison.Ordinal);
+        Assert.Contains("pattern", placed.FallbackReason, StringComparison.Ordinal);
         Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
         Assert.Equal((200, 100), (placed.PixelWidth, placed.PixelHeight));
         Assert.Equal(900, placed.Image!.Width);
@@ -245,7 +245,7 @@ public class ImageLibraryPictureTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
         var style = Style with { MaxPixelWidth = maxPixelWidth };
 
@@ -267,7 +267,7 @@ public class ImageLibraryPictureTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        scratch.WriteText("logo.svg", GradientSvg);
+        scratch.WriteText("logo.svg", PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act: 150 points at 96 dpi is 200 pixels (the natural width); at 192 dpi it is 400

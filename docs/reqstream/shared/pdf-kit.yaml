@@ -246,8 +246,9 @@ sections:
           - id: PrintMark-Shared-PdfKit-VectorContent
             title: >-
               PdfKit shall write the vector content of a page (paths of lines, curves, rectangles, and circles, filled
-              or stroked with a fill rule, a line width, caps, joins, and dash patterns, clip paths, transformations of
-              the coordinate system, and graphics states with an opacity) and text with an embedded font at a text
+              or stroked with a fill rule, a line width, caps, joins, and dash patterns, clip paths with either fill
+              rule, gradients as axial and radial shadings (with the opacity of their stops), images, transformations
+              of the coordinate system, and graphics states with an opacity) and text with an embedded font at a text
               matrix, inside the marked content of a structure element or an artifact, such that the saved document
               holds the operators that were written, the text can be extracted again, and the PDF/A-3 checker finds
               nothing.
@@ -261,7 +262,11 @@ sections:
               - VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule
               - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
               - VectorPainter_Draw_Text_FontSizeMatrixAndText
+              - VectorPainter_Draw_GradientFill_PathClipTransformAndShadingInOneSavedState
+              - VectorPainter_Draw_GradientFill_FileHasTheAxialAndTheRadialShadingExtendedAndAMaskForOpacity
+              - VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity
               - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+              - PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings
 
           - id: PrintMark-Shared-PdfKit-NamedDestinations
             title: >-

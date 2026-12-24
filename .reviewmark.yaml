@@ -169,6 +169,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
@@ -722,12 +723,23 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs"                   # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs"                # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Styles.cs"                 # unit source (style sheets)
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Paint.cs"                  # unit source (gradients)
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Clip.cs"                   # unit source (clip paths)
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Use.cs"                    # unit source (use)
+      - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Images.cs"                 # unit source (images)
       - "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs"                        # unit source (the drawing)
       - "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs"                       # unit source (placement)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs"   # unit tests (size and background)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorStyleTests.cs"       # unit tests (style sheets)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorClipTests.cs"        # unit tests (clip paths)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorUseTests.cs"         # unit tests (use)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPaintTests.cs"       # unit tests (gradients)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorImageTests.cs"       # unit tests (images)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTestKit.cs"                    # test support
 
   # PrintMarkLibrary-Layout-SignatoryModel Review (one per unit)
   - id: PrintMarkLibrary-Layout-SignatoryModel
@@ -884,6 +896,7 @@ reviews:
       - "docs/verification/print-mark-library/rendering/vector-painter.md"            # unit verification
       - "src/DemaConsulting.PrintMark/Rendering/VectorPainter.cs"                     # unit source
       - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Rendering/VectorPainterShadingTests.cs"  # unit tests (shadings, images)
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PageContentReadback.cs"        # test support
 
   # PrintMarkLibrary-Rendering-StructureTagger Review (one per unit)

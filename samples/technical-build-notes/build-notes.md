@@ -115,6 +115,12 @@ shown as it is saved.
 
 ![Boot sequence of a signed image](images/boot-sequence.vsdx){#fig:boot width=90%}
 
+The evidence for a build is kept on one sheet, shown in @fig:evidence. The sheet is a small SVG file that has its own
+style sheet and gradients, and it links the build-time chart and the data-sheet page above. PrintMark draws the sheet as
+vector graphics with real text, and it draws the linked chart and page as images inside it.
+
+![Build evidence sheet: the data-sheet page and the build-time chart](images/build-evidence.svg){#fig:evidence width=90%}
+
 ## Preparing the machine
 
 Create the virtual machine from the approved image, install the pinned tools, and confirm their versions with the

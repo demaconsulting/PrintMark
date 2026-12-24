@@ -235,7 +235,7 @@ public class BlockLayouterInlineImageTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("fade.svg", FigureWorkspace.GradientSvg);
+        workspace.WriteText("fade.svg", FigureWorkspace.PatternSvg);
 
         // Act
         var (rows, layouter) = Run(workspace, "A ![Fade](fade.svg) b\n");

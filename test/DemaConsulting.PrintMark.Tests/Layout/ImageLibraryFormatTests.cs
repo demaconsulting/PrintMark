@@ -460,8 +460,8 @@ public class ImageLibraryFormatTests
 
     /// <summary>
     ///     Proves that an SVG composition whose links are inside the roots reads each linked page through the resolver: a page
-    ///     of a PDF file is embedded as pixels, so the composition is drawn as pixels with the reason (the vector drawing of an
-    ///     embedded picture is not drawn yet), and no link is reported as refused.
+    ///     of a PDF file is embedded as an image, so the composition is a vector drawing that holds that image, and no link is
+    ///     reported as refused.
     /// </summary>
     /// <param name="mode">The way of giving the library its files.</param>
     [Theory]
@@ -478,10 +478,68 @@ public class ImageLibraryFormatTests
 
             // Assert
             Assert.True(found, problem?.Message);
-            Assert.NotNull(picture.Image);
-            Assert.Null(picture.Drawing);
-            Assert.Contains("image", picture.FallbackReason, StringComparison.Ordinal);
+            Assert.Null(picture.Image);
+            Assert.NotNull(picture.Drawing);
+            Assert.Null(picture.FallbackReason);
+            Assert.Single(picture.Drawing.Ops.OfType<VectorImage>());
             Assert.Empty(picture.Problems);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an SVG file that uses a style sheet, a clip path, <c>use</c>, gradients, and embedded images is one vector
+    ///     drawing (no pixels, no reason, no problem) under every way of giving the library its files, with a gradient that
+    ///     fills a shape, a clip, and an image for each embedded picture.
+    /// </summary>
+    /// <param name="mode">The way of giving the library its files.</param>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ImageLibrary_TryGetPicture_SvgWithStyleClipUseGradientAndImages_EveryFileAccess_IsADrawing(string mode)
+    {
+        // Arrange
+        var (library, owner) = Library(mode, ("features.svg", Bytes(PrintMarkCompilerSvgFeatureTests.Features)));
+        using (owner)
+        {
+            // Act
+            var found = Get(library, File("features.svg"), 300, out var picture, out var problem);
+
+            // Assert
+            Assert.True(found, problem?.Message);
+            Assert.Null(picture.Image);
+            Assert.Null(picture.FallbackReason);
+            Assert.Empty(picture.Problems);
+            Assert.NotNull(picture.Drawing);
+            var ops = picture.Drawing.Ops;
+            Assert.Equal(2, ops.OfType<VectorPath>().Count(path => path.FillGradient is not null));
+            Assert.Contains(ops, op => op is VectorClipStart);
+            Assert.Equal(3, ops.OfType<VectorImage>().Count());
+            Assert.Contains(ops, op => op is VectorText { Text: "Styled gradient picture" });
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an SVG composition that links a PNG file and a page of a PDF file reads both through the resolver, under
+    ///     every way of giving the library its files, and is a vector drawing that holds two images.
+    /// </summary>
+    /// <param name="mode">The way of giving the library its files.</param>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void ImageLibrary_TryGetPicture_Composition_LinkedPngAndPdfPage_DrawingWithTwoImages(string mode)
+    {
+        // Arrange
+        const string composition = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"420\" height=\"160\" viewBox=\"0 0 420 160\"><rect width=\"420\" height=\"160\" fill=\"#eeeeee\"/><image href=\"spec.pdf#page=2\" x=\"5\" y=\"2\" width=\"144\" height=\"96\"/><image href=\"photo.png\" x=\"200\" y=\"10\" width=\"200\" height=\"100\"/></svg>";
+        var (library, owner) = Library(mode, ("comp.svg", Bytes(composition)), ("spec.pdf", TestFormats.Pdf()), ("photo.png", TestImages.Png(40, 20)));
+        using (owner)
+        {
+            // Act
+            var found = Get(library, File("comp.svg"), 300, out var picture, out var problem);
+
+            // Assert
+            Assert.True(found, problem?.Message);
+            Assert.Null(picture.FallbackReason);
+            Assert.Empty(picture.Problems);
+            Assert.NotNull(picture.Drawing);
+            Assert.Equal(2, picture.Drawing.Ops.OfType<VectorImage>().Count());
         }
     }
 

@@ -2,10 +2,11 @@
 # Software Unit Requirements for VectorPainter
 #
 # These requirements describe what the VectorPainter unit must do: draw a vector drawing that layout placed in a box of
-# a page as the paths and text of the PDF file (never as an image), scaled to its box, clipped to it, and backed with
-# white, with the exact line, color, and opacity that the drawing states and with real text in the embedded fonts, and
-# give the same operations for the same drawing. Each is a child of the Rendering subsystem requirement it helps
-# satisfy, states one criterion that a unit test can show, and links down to the PdfKit requirement it relies on.
+# a page as the paths, text, gradients, and embedded images of the PDF file (never as one image of the whole drawing),
+# scaled to its box, clipped to it, and backed with white, with the exact line, color, gradient, and opacity that the
+# drawing states and with real text in the embedded fonts, and give the same operations for the same drawing. Each is a
+# child of the Rendering subsystem requirement it helps satisfy, states one criterion that a unit test can show, and
+# links down to the PdfKit requirement it relies on.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -16,11 +17,11 @@ sections:
             requirements:
               - id: PrintMark-VectorPainter-Placement
                 title: >-
-                  The VectorPainter shall draw a drawing as the paths and text of the page content (and not as an
-                  image), scaled to fill the box that layout gave it and turned upright, so that every coordinate of the
-                  drawing lands at the same fraction of the box as in the drawing, its top-left corner is the top-left
-                  corner of the box, and text starts at its place and runs in its direction without being mirrored, and
-                  shall refuse a missing page content or drawing.
+                  The VectorPainter shall draw a drawing as the paths and text of the page content (and not as one
+                  image of the whole drawing), scaled to fill the box that layout gave it and turned upright, so that
+                  every coordinate of the drawing lands at the same fraction of the box as in the drawing, its
+                  top-left corner is the top-left corner of the box, and text starts at its place and runs in its
+                  direction without being mirrored, and shall refuse a missing page content or drawing.
                 justification: |
                   A drawing that is scaled or turned wrongly would be mirrored, misplaced, or the wrong size on the
                   page, and an image object would take away the sharpness and the searchable text that a vector drawing
@@ -104,8 +105,9 @@ sections:
               - id: PrintMark-VectorPainter-Clip
                 title: >-
                   The VectorPainter shall confine the part of a drawing that the drawing marks as clipped (for example
-                  the box of an arrowhead) to the clip, and then lift the clip, with every setting that it remembers
-                  valid again, and shall keep the page content balanced for a drawing whose clips are not.
+                  the box of an arrowhead or the window of a plot) to the inside of the clip path by the fill rule that
+                  the clip states (non-zero winding or even-odd), and then lift the clip, with every setting that it
+                  remembers valid again, and shall keep the page content balanced for a drawing whose clips are not.
                 justification: |
                   A clip that stayed in force would hide the rest of the picture, and a clip that was lifted too early
                   would show what it should hide; unbalanced content would corrupt the page that follows.
@@ -113,8 +115,46 @@ sections:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
                   - VectorPainter_Draw_Clip_SavedStateClipPathAndRestoredSettings
+                  - VectorPainter_Draw_Clip_UsesTheRuleOfTheClipPath
                   - VectorPainter_Draw_UnbalancedClips_StillBalancedContent
 
+              - id: PrintMark-VectorPainter-Shadings
+                title: >-
+                  The VectorPainter shall fill the path of a drawing that states a gradient with that gradient: an
+                  axial shading between two points or a radial shading between two circles, in the coordinate system
+                  that the drawing states for it (so that every transform of the gradient is exact, a stretch or skew
+                  included), with its stops (offsets, colors, and opacities, an opacity below one being drawn with a
+                  soft mask), continuing with its end colors beyond its ends, limited to the inside of the path by the
+                  fill rule of the path and nothing else, and then draw the stroke of the path, if it has one, with
+                  its own settings; and shall draw nothing for a path of a single point.
+                justification: |
+                  Gradients are the common fill of charts and diagrams; written as shadings they stay vector and exact
+                  at every zoom. A gradient that spilled outside its shape, or whose transform was applied in the
+                  wrong order, would change the picture, and a state that stayed in force after the fill would change
+                  what follows.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_GradientFill_PathClipTransformAndShadingInOneSavedState
+                  - VectorPainter_Draw_GradientFill_FileHasTheAxialAndTheRadialShadingExtendedAndAMaskForOpacity
+                  - VectorPainter_Draw_GradientFill_WithAStrokeTheStrokeIsDrawnAfterTheGradient
+                  - VectorPainter_Draw_GradientFill_UsesTheFillRuleOfThePathAndNothingForAPoint
+
+              - id: PrintMark-VectorPainter-Images
+                title: >-
+                  The VectorPainter shall draw an image of a drawing into the place that the drawing states for it (a
+                  transform of its unit square, with its top edge at the top), with the opacity that the drawing
+                  states applied to that image only, and shall write the image once into the file however often it is
+                  drawn, with the soft mask of an image that has an alpha channel.
+                justification: |
+                  A composition of pictures keeps the page of a PDF file or a photograph as an image inside the
+                  drawing; an image turned over or misplaced would be wrong without any sign, an opacity that stayed
+                  on would make what follows faint, and a copy of the image for every use would make the file large.
+                children:
+                  - PrintMark-Shared-PdfKit-VectorContent
+                tests:
+                  - VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity
+                  - VectorPainter_Draw_Image_FileHasTheImageObjectOnceAndTheMaskOfAnAlphaChannel
               - id: PrintMark-VectorPainter-Deterministic
                 title: >-
                   The VectorPainter shall write the same operations, in the order of the drawing, whenever it draws the
@@ -124,3 +164,4 @@ sections:
                   drawing would make the PDF file vary from run to run.
                 tests:
                   - VectorPainter_Draw_SameDrawing_SameOperations
+                  - VectorPainter_Draw_GradientImageAndClip_SameDrawingSameFile

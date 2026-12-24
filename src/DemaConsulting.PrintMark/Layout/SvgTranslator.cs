@@ -24,8 +24,8 @@ internal sealed class SvgUnsupportedException : Exception
 }
 
 /// <summary>
-///     Translates the SVG of a picture into a <see cref="VectorDrawing"/>: the paths and the real text that the SVG draws, or
-///     the reason that it cannot be done exactly.
+///     Translates the SVG of a picture into a <see cref="VectorDrawing"/>: the paths, the real text, the gradients, the clips,
+///     and the embedded images that the SVG draws, or the reason that it cannot be done exactly.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -38,12 +38,17 @@ internal sealed class SvgUnsupportedException : Exception
 ///         the fonts by their family list (resolved by the font library: a bundled family, a custom family of the theme, or a
 ///         common name such as Arial that maps to a bundled family, with the fallback chain for symbols). It also
 ///         draws the markers of shapes (arrowheads and other end shapes, see the markers part of this class) and the one filter
-///         that diagrams use for the background of a label (a flat color box behind text, see the filters part).
+///         that diagrams use for the background of a label (a flat color box behind text, see the filters part). The look
+///         that tools write into a <c>style</c> element is resolved first (see the styles part), and the translator draws
+///         <c>linearGradient</c> and <c>radialGradient</c> fills (the paint part), <c>clip-path</c> (the clip part),
+///         <c>use</c> with the <c>symbol</c> and <c>svg</c> that it uses (the use part), and <c>image</c> elements with PNG
+///         or JPEG data addresses, which is what CanvasNet writes for a composition of other pictures (the images part).
 ///     </para>
 ///     <para>
-///         The rule is translate or fall back: whatever the translator cannot draw exactly (a gradient, a pattern, a clip path, a
-///         mask, any other filter, a marker used in a way that cannot be drawn exactly, an image, a style sheet, <c>use</c>, a
-///         line join of SVG 2, a number that is out of range after the transforms, a
+///         The rule is translate or fall back: whatever the translator cannot draw exactly (a pattern, a mask, any other
+///         filter, a gradient used as a stroke or as the fill of text, a spread method other than pad, a clip path with several
+///         shapes, a marker used in a way that cannot be drawn exactly, an image that is not embedded, a style sheet with a
+///         combinator, a pseudo-class, or an at-rule, a <c>use</c> of another file, a line join of SVG 2, a number that is out of range after the transforms, a
 ///         character that no bundled font has, or a picture with more operations than the limit) returns a reason and
 ///         no drawing at all, so that the caller draws the whole picture as pixels. A picture is never drawn in part. The input
 ///         is never trusted: the XML is read with no DTD and no resolver, nesting, size, and operation counts are limited, and
@@ -108,7 +113,14 @@ internal sealed partial class SvgTranslator
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
 
     /// <summary>
-    ///     The properties whose use means that the picture cannot be drawn exactly (unless the value says "nothing").
+    ///     The namespace of the <c>xlink:href</c> attribute of SVG 1.1.
+    /// </summary>
+    private const string XLinkNamespace = "http://www.w3.org/1999/xlink";
+
+    /// <summary>
+    ///     The properties whose use means that the picture cannot be drawn exactly (unless the value says "nothing"). The
+    ///     <c>clip-path</c> of a group, shape, text, use, or image is taken out of the properties before this check and drawn;
+    ///     on any other element (the root, a part of a text, a marker and what it sits in) it is listed here.
     /// </summary>
     private static readonly string[] UnsupportedProperties =
     [
@@ -154,6 +166,82 @@ internal sealed partial class SvgTranslator
     ///     The filters that were read, by id.
     /// </summary>
     private readonly Dictionary<string, FloodFilter> _filters = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The style sheet of the SVG (all its <c>style</c> elements), or <see langword="null"/> when it has none.
+    /// </summary>
+    private StyleSheet? _sheet;
+
+    /// <summary>
+    ///     The gradients that the SVG defines, by id.
+    /// </summary>
+    private readonly Dictionary<string, DefinitionElement> _gradientDefinitions = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The gradients that were read, by id: a gradient is read once and then used as often as it is referred to.
+    /// </summary>
+    private readonly Dictionary<string, GradientTemplate> _gradients = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The clip paths that the SVG defines, by id.
+    /// </summary>
+    private readonly Dictionary<string, DefinitionElement> _clipDefinitions = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The clip paths that were read, by id.
+    /// </summary>
+    private readonly Dictionary<string, ClipTemplate> _clips = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The ids that <c>use</c> elements refer to, found before anything is defined.
+    /// </summary>
+    private readonly HashSet<string> _useIds = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The elements that <c>use</c> elements refer to, by id.
+    /// </summary>
+    private readonly Dictionary<string, UseTarget> _useTargets = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The ids of the elements that are being used at this point of the drawing, outermost first, which is how a reference
+    ///     that leads back to itself is found.
+    /// </summary>
+    private readonly List<string> _useStack = [];
+
+    /// <summary>
+    ///     How many more elements the uses may expand before the drawing asks for too much.
+    /// </summary>
+    private int _useWork = MaxUseWork;
+
+    /// <summary>
+    ///     How many more elements may be copied for definitions and reused elements.
+    /// </summary>
+    private int _copyBudget = MaxCopiedElements;
+
+    /// <summary>
+    ///     How many definitions (markers, filters, gradients, clip paths, and reused elements) were found.
+    /// </summary>
+    private int _definitionCount;
+
+    /// <summary>
+    ///     The images that were decoded, by the text of their address, so that an image that is drawn again is decoded once.
+    /// </summary>
+    private readonly Dictionary<string, DemaConsulting.PdfKit.PdfImage> _images = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     How many images were read and how many bytes they have, against the limits of an SVG.
+    /// </summary>
+    private (int Count, long Bytes) _imageTotals;
+
+    /// <summary>
+    ///     The size of the viewport of the picture in user units (what a percentage of a gradient in user space is of).
+    /// </summary>
+    private (double Width, double Height) _viewport;
+
+    /// <summary>
+    ///     How many used <c>symbol</c> and <c>svg</c> viewports the drawing is inside (0 at the top).
+    /// </summary>
+    private int _viewportDepth;
 
     /// <summary>
     ///     How deep inside a marker the reading is (0 outside every marker); a marker may not use a marker.
@@ -207,6 +295,7 @@ internal sealed partial class SvgTranslator
     /// <param name="ColorAlpha">The opacity that the <c>color</c> itself carries.</param>
     /// <param name="FillIsCurrent">Whether the fill is <c>currentColor</c> (inherited as that keyword, so that it follows the <c>color</c> of the element that is painted).</param>
     /// <param name="StrokeIsCurrent">Whether the stroke is <c>currentColor</c>.</param>
+    /// <param name="FillPaintId">The id of the gradient that fills (when the fill is <c>url(#id)</c>, in which case <paramref name="Fill"/> is <see langword="null"/>), or <see langword="null"/>.</param>
     private sealed record Style(
         Rgb? Fill,
         double FillColorAlpha,
@@ -235,7 +324,8 @@ internal sealed partial class SvgTranslator
         Rgb Color,
         double ColorAlpha,
         bool FillIsCurrent,
-        bool StrokeIsCurrent)
+        bool StrokeIsCurrent,
+        string? FillPaintId = null)
     {
         /// <summary>
         ///     Gets the initial values that SVG defines (black fill, no stroke, 16 unit sans-serif text, no markers).
@@ -352,8 +442,20 @@ internal sealed partial class SvgTranslator
                 0));
         }
 
-        // Markers and filters are found first, because a shape may refer to one that is defined further on
-        if (svg.Contains("marker", StringComparison.Ordinal) || svg.Contains("filter", StringComparison.Ordinal))
+        // The style sheets (which change how every element is drawn) and the ids that use elements refer to are found first, then
+        // markers, filters, gradients, clip paths, and reused elements, because a shape may refer to one that is defined further on
+        var hasStyle = svg.Contains("<style", StringComparison.Ordinal) || svg.Contains(":style", StringComparison.Ordinal);
+        var hasUse = svg.Contains("<use", StringComparison.Ordinal) || svg.Contains(":use", StringComparison.Ordinal);
+        if (hasStyle || hasUse)
+        {
+            ScanDocument(svg, hasStyle, hasUse);
+        }
+
+        if (svg.Contains("marker", StringComparison.Ordinal)
+            || svg.Contains("filter", StringComparison.Ordinal)
+            || svg.Contains("Gradient", StringComparison.Ordinal)
+            || svg.Contains("clipPath", StringComparison.Ordinal)
+            || _useIds.Count > 0)
         {
             CollectDefinitions(svg);
         }
@@ -389,6 +491,7 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException("the SVG has a transform on the root element");
         }
         var matrix = RootMatrix(props, naturalWidth, naturalHeight);
+        _viewport = ViewportSize(props, naturalWidth, naturalHeight);
 
         // A placement size that differs from the natural size fits the natural picture into it (centered, the whole picture
         // visible, with the proportions kept), which is what CanvasNet does for the other kinds of picture
@@ -467,6 +570,25 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
+    ///     Finds the size of the viewport of the picture in its user units: the size of its <c>viewBox</c>, or the natural size
+    ///     when it has none. A percentage of a gradient in user space is a part of it.
+    /// </summary>
+    /// <param name="props">The properties of the root element (already checked by <see cref="RootMatrix"/>).</param>
+    /// <param name="naturalWidth">The natural width in pixels.</param>
+    /// <param name="naturalHeight">The natural height in pixels.</param>
+    /// <returns>The width and height in user units.</returns>
+    private static (double Width, double Height) ViewportSize(Dictionary<string, string> props, int naturalWidth, int naturalHeight)
+    {
+        if (props.TryGetValue("viewBox", out var viewBox))
+        {
+            var box = ParseNumberList(viewBox, "viewBox", ViewBoxNumbers);
+            return (box[2], box[3]);
+        }
+
+        return (naturalWidth, naturalHeight);
+    }
+
+    /// <summary>
     ///     Reads the content of the element the reader is on, element by element, and leaves the reader after its end tag.
     /// </summary>
     /// <param name="r">The reader, on a start element.</param>
@@ -513,16 +635,16 @@ internal sealed partial class SvgTranslator
 
         // Elements of other namespaces (editor data) and the elements that draw nothing are skipped with their content
         var name = r.LocalName;
-        if (r.NamespaceURI == SvgNamespace && name is "defs" or "marker" or "filter")
+        if (r.NamespaceURI == SvgNamespace && name is "defs" or "marker" or "filter" or "linearGradient" or "radialGradient" or "clipPath" or "symbol")
         {
-            // Nothing in definitions is drawn unless it is used, and every use (a paint server, a clip path, use) returns a
-            // reason; markers and filters were found before the drawing began and are drawn where a shape refers to them. A
-            // style sheet in them would change how shapes are drawn without being used
+            // Nothing in definitions is drawn unless it is used: markers, filters, gradients, clip paths, and the elements that a
+            // use refers to were found before the drawing began, and are drawn where a shape, a paint, or a use refers to them.
+            // The style sheets were read before as well
             SkipDefinitions(r);
             return;
         }
 
-        if (r.NamespaceURI != SvgNamespace || name is "title" or "desc" or "metadata")
+        if (r.NamespaceURI != SvgNamespace || name is "title" or "desc" or "metadata" or "style")
         {
             r.Skip();
             return;
@@ -536,6 +658,7 @@ internal sealed partial class SvgTranslator
         }
 
         var filter = TakeFilter(name, props);
+        var clipId = TakeClipReference(props);
         RejectUnsupported(props);
         var style = Inherit(parent, props);
         var matrix = props.TryGetValue("transform", out var transform) ? parentMatrix.Then(ParseTransform(transform)) : parentMatrix;
@@ -546,6 +669,7 @@ internal sealed partial class SvgTranslator
             return;
         }
 
+        ClipScope clip;
         switch (name)
         {
             case "g":
@@ -554,7 +678,15 @@ internal sealed partial class SvgTranslator
                     throw new SvgUnsupportedException("the SVG has an opacity on a group");
                 }
 
+                clip = BeginClip(clipId, matrix, false, null);
+                if (clip.Hidden)
+                {
+                    r.Skip();
+                    return;
+                }
+
                 ReadChildren(r, style, matrix, depth);
+                EndClip(clip);
                 return;
             case "text":
                 if (filter is not null && opacity < 1)
@@ -562,21 +694,61 @@ internal sealed partial class SvgTranslator
                     throw new SvgUnsupportedException("the SVG has an opacity on text with a filter");
                 }
 
+                clip = BeginClip(clipId, matrix, false, null);
+                if (clip.Hidden)
+                {
+                    r.Skip();
+                    return;
+                }
+
                 ReadText(r, props, style, matrix, opacity, depth, filter);
+                EndClip(clip);
+                return;
+            case "use":
+                if (opacity < 1)
+                {
+                    throw new SvgUnsupportedException("the SVG has an opacity on a use");
+                }
+
+                clip = BeginClip(clipId, matrix, false, null);
+                if (!clip.Hidden)
+                {
+                    ExpandUse(props, style, matrix, depth);
+                    EndClip(clip);
+                }
+
+                r.Skip();
+                return;
+            case "image":
+                clip = BeginClip(clipId, matrix, false, null);
+                if (!clip.Hidden)
+                {
+                    DrawImage(props, style, matrix, opacity);
+                    EndClip(clip);
+                }
+
+                r.Skip();
                 return;
             default:
-                DrawShape(name, props, style, matrix, opacity);
+                var shape = BuildShape(name, props, out var fillable);
+                clip = BeginClip(clipId, matrix, true, clipId is null || shape is null ? null : PathBounds(shape));
+                if (!clip.Hidden)
+                {
+                    DrawShape(name, shape, fillable, style, matrix, opacity);
+                    EndClip(clip);
+                }
+
                 r.Skip();
                 return;
         }
     }
 
     /// <summary>
-    ///     Skips an element with its content, after checking that it holds no style sheet and is not nested too deeply: a
-    ///     <c>defs</c> element, or a root element that is not displayed.
+    ///     Skips an element with its content, after checking that it is not nested too deeply: a <c>defs</c> element, a
+    ///     definition that is drawn only where it is used, or a root element that is not displayed.
     /// </summary>
     /// <param name="r">The reader, on the start element; it is after the end tag afterwards.</param>
-    /// <exception cref="SvgUnsupportedException">Thrown when the element contains a <c>style</c> element, whose rules the translator does not apply.</exception>
+    /// <exception cref="SvgUnsupportedException">Thrown when the element is nested too deeply.</exception>
     private static void SkipDefinitions(XmlReader r)
     {
         using (var subtree = r.ReadSubtree())
@@ -589,11 +761,6 @@ internal sealed partial class SvgTranslator
                 {
                     throw new SvgUnsupportedException("the SVG is nested too deeply");
                 }
-
-                if (subtree.NodeType == XmlNodeType.Element && subtree.NamespaceURI == SvgNamespace && subtree.LocalName == "style")
-                {
-                    throw new SvgUnsupportedException("the SVG uses the element 'style'");
-                }
             }
         }
 
@@ -602,18 +769,17 @@ internal sealed partial class SvgTranslator
     }
 
     /// <summary>
-    ///     Draws a shape element of the given name.
+    ///     Builds the path of a shape element of the given name in the coordinates of the element.
     /// </summary>
     /// <param name="name">The local name of the element.</param>
     /// <param name="props">The attributes and style properties of the element.</param>
-    /// <param name="style">The style of the element.</param>
-    /// <param name="matrix">The transform of the element.</param>
-    /// <param name="opacity">The opacity of the element.</param>
+    /// <param name="fillable">Receives whether the element has an area that a fill paints (not a line).</param>
+    /// <returns>The path, or <see langword="null"/> when the shape has no extent or no data.</returns>
     /// <exception cref="SvgUnsupportedException">Thrown for an element that is not a supported shape.</exception>
-    private void DrawShape(string name, Dictionary<string, string> props, Style style, Matrix matrix, double opacity)
+    private PathData? BuildShape(string name, Dictionary<string, string> props, out bool fillable)
     {
         PathData? path;
-        var fillable = true;
+        fillable = true;
         switch (name)
         {
             case "rect":
@@ -657,6 +823,20 @@ internal sealed partial class SvgTranslator
                 throw new SvgUnsupportedException($"the SVG uses the element '{name}'");
         }
 
+        return path;
+    }
+
+    /// <summary>
+    ///     Draws a shape element: its path with its fill and stroke, and its markers.
+    /// </summary>
+    /// <param name="name">The local name of the element.</param>
+    /// <param name="path">The path that <see cref="BuildShape"/> made, or <see langword="null"/> for a shape that draws nothing.</param>
+    /// <param name="fillable">Whether the element has an area that a fill paints (not a line).</param>
+    /// <param name="style">The style of the element.</param>
+    /// <param name="matrix">The transform of the element.</param>
+    /// <param name="opacity">The opacity of the element.</param>
+    private void DrawShape(string name, PathData? path, bool fillable, Style style, Matrix matrix, double opacity)
+    {
         if (path is not null)
         {
             EmitPath(path, style, matrix, opacity, fillable);
@@ -706,6 +886,14 @@ internal sealed partial class SvgTranslator
         var stroke = style.Stroke is not null && style.StrokeWidth > 0 ? style.Stroke : null;
         var fillAlpha = style.FillColorAlpha * style.FillOpacity * opacity;
         var strokeAlpha = style.StrokeColorAlpha * style.StrokeOpacity * opacity;
+
+        // A fill that refers to a gradient is a color (a gradient of one stop), a gradient, or nothing
+        VectorGradient? gradient = null;
+        if (fillable && style.FillPaintId is { } paintId && style.Visible && style.FillOpacity * opacity > 0)
+        {
+            (fill, fillAlpha, gradient) = ResolveGradientFill(paintId, path, matrix, style.FillOpacity * opacity);
+        }
+
         if (fillAlpha <= 0)
         {
             fill = null;
@@ -716,13 +904,13 @@ internal sealed partial class SvgTranslator
             stroke = null;
         }
 
-        if (!style.Visible || path.Verbs.Count == 0 || (fill is null && stroke is null))
+        if (!style.Visible || path.Verbs.Count == 0 || (fill is null && gradient is null && stroke is null))
         {
             return;
         }
 
         // The opacity of a shape is applied to fill and stroke alike, which is exact only when only one of them is painted
-        if (opacity < 1 && fill is not null && stroke is not null)
+        if (opacity < 1 && (fill is not null || gradient is not null) && stroke is not null)
         {
             throw new SvgUnsupportedException("the SVG has an opacity on a shape that has a fill and a stroke");
         }
@@ -758,7 +946,8 @@ internal sealed partial class SvgTranslator
             style.Join,
             CheckCoordinate(style.MiterLimit),
             dash,
-            stroke is null || dash.Length == 0 ? 0 : CheckCoordinate(style.DashOffset * scale)));
+            stroke is null || dash.Length == 0 ? 0 : CheckCoordinate(style.DashOffset * scale),
+            gradient));
     }
 
     /// <summary>
@@ -806,11 +995,18 @@ internal sealed partial class SvgTranslator
         lengths.Select(length => CheckCoordinate(length * scale)).ToArray();
 
     /// <summary>
-    ///     Reads the attributes of the element the reader is on, then the declarations of its <c>style</c> attribute, which win.
+    ///     Reads the properties of the element the reader is on: its attributes, then the declarations of the rules of the style
+    ///     sheet that select it, then the declarations of its <c>style</c> attribute, which win.
     /// </summary>
+    /// <remarks>
+    ///     The order is the cascade of CSS for what an SVG can state: a presentation attribute is the weakest, a rule of the
+    ///     style sheet beats it (the more specific rule, and of equal specificity the later one, wins), the <c>style</c>
+    ///     attribute beats the rules, and a declaration marked <c>!important</c> beats every declaration that is not (an
+    ///     important declaration of the style attribute beats an important rule).
+    /// </remarks>
     /// <param name="r">The reader, on a start element; it is back on the element afterwards.</param>
-    /// <returns>The properties by name (<c>xml:space</c> for the white space attribute).</returns>
-    private static Dictionary<string, string> ReadProperties(XmlReader r)
+    /// <returns>The properties by name (<c>xml:space</c> for the white space attribute, <c>xlink:href</c> for the link attribute of the old namespace).</returns>
+    private Dictionary<string, string> ReadProperties(XmlReader r)
     {
         if (r.AttributeCount > MaxAttributes)
         {
@@ -830,26 +1026,48 @@ internal sealed partial class SvgTranslator
                 {
                     props["xml:space"] = r.Value;
                 }
+                else if (r.NamespaceURI == XLinkNamespace && r.LocalName == "href")
+                {
+                    props["xlink:href"] = r.Value;
+                }
             }
             while (r.MoveToNextAttribute());
             r.MoveToElement();
         }
 
-        if (props.TryGetValue("style", out var declarations))
+        var rules = _sheet?.Select(r.LocalName, props);
+        var inline = props.TryGetValue("style", out var declarations) ? ParseStyleAttribute(declarations) : null;
+        if (rules is null && inline is null)
         {
-            // A declaration that is marked important wins over the others of the attribute whatever their order (CSS); of
-            // equal priority the last one wins
-            var important = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (name, value, isImportant) in ParseStyleAttribute(declarations))
-            {
-                if (isImportant || !important.Contains(name))
-                {
-                    props[name] = value;
-                }
+            return props;
+        }
 
-                if (isImportant)
+        // Of equal importance the later declaration wins, and every important declaration wins over the others
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var important = pass == 1;
+            if (rules is not null)
+            {
+                foreach (var rule in rules)
                 {
-                    important.Add(name);
+                    foreach (var (name, value, isImportant) in rule.Declarations)
+                    {
+                        if (isImportant == important)
+                        {
+                            props[name] = value;
+                        }
+                    }
+                }
+            }
+
+            if (inline is not null)
+            {
+                foreach (var (name, value, isImportant) in inline)
+                {
+                    if (isImportant == important)
+                    {
+                        props[name] = value;
+                    }
                 }
             }
         }
@@ -1023,11 +1241,21 @@ internal sealed partial class SvgTranslator
     /// </summary>
     /// <param name="style">The style so far.</param>
     /// <param name="value">The value of the property.</param>
-    /// <returns>The style with the fill; <c>currentColor</c> is kept as that keyword and resolved with the color of the element.</returns>
-    private static Style WithFill(Style style, string value) =>
-        value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)
-            ? style with { FillIsCurrent = true }
-            : style with { Fill = ParsePaint(value, out var alpha), FillColorAlpha = alpha, FillIsCurrent = false };
+    /// <returns>The style with the fill; <c>currentColor</c> is kept as that keyword and resolved with the color of the element, and a reference to a paint server (a gradient) is kept as the id to resolve where the shape is drawn.</returns>
+    private static Style WithFill(Style style, string value)
+    {
+        if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
+        {
+            return style with { FillIsCurrent = true, FillPaintId = null };
+        }
+
+        if (value.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
+        {
+            return style with { Fill = null, FillColorAlpha = 1, FillIsCurrent = false, FillPaintId = ParseUrlReference(value, "fill") };
+        }
+
+        return style with { Fill = ParsePaint(value, out var alpha), FillColorAlpha = alpha, FillIsCurrent = false, FillPaintId = null };
+    }
 
     /// <summary>
     ///     Applies the <c>stroke</c> property.
@@ -1035,10 +1263,21 @@ internal sealed partial class SvgTranslator
     /// <param name="style">The style so far.</param>
     /// <param name="value">The value of the property.</param>
     /// <returns>The style with the stroke; <c>currentColor</c> is kept as that keyword and resolved with the color of the element.</returns>
-    private static Style WithStroke(Style style, string value) =>
-        value.Equals("currentColor", StringComparison.OrdinalIgnoreCase)
-            ? style with { StrokeIsCurrent = true }
-            : style with { Stroke = ParsePaint(value, out var alpha), StrokeColorAlpha = alpha, StrokeIsCurrent = false };
+    /// <exception cref="SvgUnsupportedException">Thrown for a stroke that is a gradient or another paint server, which cannot be drawn as vectors.</exception>
+    private static Style WithStroke(Style style, string value)
+    {
+        if (value.Equals("currentColor", StringComparison.OrdinalIgnoreCase))
+        {
+            return style with { StrokeIsCurrent = true };
+        }
+
+        if (value.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SvgUnsupportedException("the SVG strokes with a gradient or other paint server, which cannot be drawn as vectors");
+        }
+
+        return style with { Stroke = ParsePaint(value, out var alpha), StrokeColorAlpha = alpha, StrokeIsCurrent = false };
+    }
 
     /// <summary>
     ///     Gives a fill or stroke of <c>currentColor</c> the color of the element that it belongs to, which is how CSS inherits

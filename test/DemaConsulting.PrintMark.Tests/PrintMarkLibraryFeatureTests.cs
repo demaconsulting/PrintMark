@@ -559,16 +559,16 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that an SVG file that a vector drawing cannot show exactly (a gradient) is drawn as pixels with one Warning
+    ///     Proves that an SVG file that a vector drawing cannot show exactly (a pattern) is drawn as pixels with one Warning
     ///     PM0038 that names the reason, which a strict project makes an error (no PDF), while the same file in a project
     ///     that is not strict still builds.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails()
+    public void PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        Write(scratch, "fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
         Write(scratch, "a.md", "# Alpha\n\n![A fade](fade.svg)\n");
 
         // Act
@@ -579,7 +579,7 @@ public class PrintMarkLibraryFeatureTests
         Assert.True(laxResult.Success, string.Join("; ", laxResult.Diagnostics.Select(d => d.Message)));
         var note = Assert.Single(laxResult.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
-        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
+        Assert.Contains("pattern", note.Message, StringComparison.Ordinal);
         Assert.Equal(3, note.Line);
         Assert.Equal(1, ImageObjectCount(lax));
         Assert.Equal("A fade", Assert.Single(lax.Elements, e => e.Type == "Figure").Alt);

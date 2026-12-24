@@ -97,8 +97,9 @@ OpenSCAD model includes, and a file that an SVG links to (also a page of a PDF f
 (`within`, `block`) refuses a file outside the allowed roots, and `Scope.Trusted` reads any readable file.
 
 A chart or diagram whose data or include is refused is `PM0026` with the reason, and its source is shown as code. A
-refused link of a picture is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is still
-drawn as pixels (`PM0038`).
+refused link of a picture is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is one
+vector drawing that holds the picture as an image; a link that is refused or missing is `PM0024`, and the SVG is then
+pixels (`PM0038`).
 
 ## Writing
 

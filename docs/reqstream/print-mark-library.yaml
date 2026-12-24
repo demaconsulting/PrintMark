@@ -1553,7 +1553,7 @@ sections:
         tests:
           - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
           - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
-          - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
+          - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
 
       - id: PrintMark-Lib-WideFigures
         title: >-
@@ -1574,8 +1574,8 @@ sections:
         tests:
           - PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors
           - PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors
-          - PrintMarkLibrary_WideFigures_WideSvgWithGradient_EveryFileAccess_PixelsAtThePlacedWidth
-          - PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithGradient_PixelsWithinTheLimits
+          - PrintMarkLibrary_WideFigures_WideSvgWithPattern_EveryFileAccess_PixelsAtThePlacedWidth
+          - PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits
           - PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun
           - PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings
           - PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass

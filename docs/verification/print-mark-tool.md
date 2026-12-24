@@ -321,13 +321,13 @@ with `PM0026` that names the confinement and not a missing base directory, and w
 `Error:`, the exit code is 1, and no PDF file is written. This scenario is tested by
 `PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails`.
 
-**PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict**: A document with a Vega-Lite fence and a
+**PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict**: A document with a Vega-Lite fence and a
 `.vl.json` file, both with inline data, is compiled with `--strict` under `--file-access within`, `--allow-root .`, and
 `--file-access block`: each run exits with code 0 with no `PM0038`, and the PDF file has no image object and holds the
-title of the chart as text. A document with an SVG that has a gradient (a vector drawing that is lost to pixels) builds
-with a `Warning:` line with `PM0038` that names the gradient and exit code 0, and with `--strict` the same line is an
+title of the chart as text. A document with an SVG that has a pattern (a vector drawing that is lost to pixels) builds
+with a `Warning:` line with `PM0038` that names the pattern and exit code 0, and with `--strict` the same line is an
 `Error:`, the exit code is 1, and no PDF file is written. This scenario is tested by
-`PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict`.
+`PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict`.
 
 **PrintMarkTool_UnexpectedError_Raised_ReportsUnexpectedErrorAndCrashesWithRuntimeCode**: The tool runs with the test
 assembly as a managed startup hook, which makes the standard output fail with an exception that is not an expected

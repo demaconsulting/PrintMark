@@ -7,20 +7,24 @@ This document describes the unit-level verification strategy for the `SvgTransla
 The unit is verified by unit tests that call `SvgTranslator.TryTranslate` with SVG text written inline in the test, so
 that every scenario is about one feature of the SVG and its exact result: `Layout/SvgTranslatorTests.cs` (shapes, paths,
 transforms, paint, text, unsupported features, limits, robustness, and determinism),
-`Layout/SvgTranslatorMarkerTests.cs` (markers), `Layout/SvgTranslatorFilterTests.cs` (the label background), and
-`Layout/SvgTranslatorPlacementTests.cs` (the size and the background that an SVG file is placed with). The
-tests assert on the `VectorDrawing` that comes out: the verbs and coordinates of the paths after the transforms are
-applied (to a small tolerance), the colors, opacities, and line settings, the text runs with their face, size, matrix,
-and color, the clips of markers, the size of the drawing, and, for every unsupported or hostile input, that there is no
-drawing and that the reason names the feature. The real `FontLibrary` (the Liberation faces and the fallback chain of
-the font packages) is used because the text strategy is part of the unit; nothing else is mocked, and PdfKit is not
-involved: the unit knows neither PdfKit nor CanvasNet, so the tests need no files and no scratch folder (one scenario
-calls the public arc converter of CanvasNet as the reference for the arcs that the pixel drawing uses, and the table of
-color names is checked against the table of the platform, which the test enumerates itself). The SVG that CanvasNet
-writes for diagrams is covered by tests that feed the unit the text of that shape
-(`SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`), and the real export of every diagram kind is
-translated in the tests of the `ImageLibrary` unit, which prove that the diagrams the package writes are drawable (see
-*ImageLibrary Verification*).
+`Layout/SvgTranslatorMarkerTests.cs` (markers), `Layout/SvgTranslatorFilterTests.cs` (the label background),
+`Layout/SvgTranslatorPlacementTests.cs` (the size and the background that an SVG file is placed with),
+`Layout/SvgTranslatorStyleTests.cs` (style sheets), `Layout/SvgTranslatorClipTests.cs` (clip paths),
+`Layout/SvgTranslatorUseTests.cs` (the `use` element), `Layout/SvgTranslatorPaintTests.cs` (gradients), and
+`Layout/SvgTranslatorImageTests.cs` (embedded images), which share the helpers of `Layout/SvgTestKit.cs`. The tests
+assert on the `VectorDrawing` that comes out: the verbs and coordinates of the paths after the transforms are applied
+(to a small tolerance), the colors, opacities, and line settings, the gradients with their points, transforms, and
+stops, the text runs with their face, size, matrix, and color, the images with their transforms, the clips, the size of
+the drawing, and, for every unsupported or hostile input, that there is no drawing and that the reason names the
+feature. The real `FontLibrary` (the Liberation faces and the fallback chain of the font packages) is used because the
+text strategy is part of the unit; nothing else is mocked, and PdfKit is not involved: the unit knows no CanvasNet and
+no file (it holds a `PdfImage` only for an embedded image, which the tests make from the byte arrays of the test
+images), so the tests need no files and no scratch folder (one scenario calls the public arc converter of CanvasNet as
+the reference for the arcs that the pixel drawing uses, and the table of color names is checked against the table of the
+platform, which the test enumerates itself). The SVG that CanvasNet writes for diagrams is covered by tests that feed
+the unit the text of that shape (`SvgTranslator_TryTranslate_Text_AsCanvasNetWritesIt_PlacedByTheGroup`), and the real
+export of every diagram kind is translated in the tests of the `ImageLibrary` unit, which prove that the diagrams the
+package writes are drawable (see *ImageLibrary Verification*).
 
 #### Test Environment
 
@@ -125,7 +129,8 @@ of 0 and of 1001 give a reason.
 `SvgTranslator_TryTranslate_Root_DisplayNoneOrHidden_DrawsNothing` (a root with `display` as an attribute or in the
 style, and with `visibility` hidden, has no operation but keeps its size, and a root with `display="inline"` is drawn)
 and `SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg` (a visible child of a
-hidden root is drawn, and a style sheet in a root that is not displayed is a reason).
+hidden root is drawn, a rule of a style sheet that selects a root that is not displayed and displays it is drawn, and a
+rule that does not select it leaves it hidden).
 
 **Text** (`PrintMark-SvgTranslator-Text`):
 
@@ -200,11 +205,87 @@ its text in the color and opacity of the flood
 (`SvgTranslator_TryTranslate_Filter_NotTheFlatBackground_ReasonNoDrawing` and
 `SvgTranslator_TryTranslate_Filter_UseThatCannotBeDrawn_ReasonNoDrawing`).
 
+**Style sheets** (`PrintMark-SvgTranslator-StyleSheets`), in `Layout/SvgTranslatorStyleTests.cs`:
+
+- `SvgTranslator_TryTranslate_StyledSvg_ClassRuleResolvedToTheShape_StaysVector`: the picture of the issue (a class rule
+  with a fill and a stroke, and a label) is a drawing with the fill and stroke of the rule and the label as text.
+- `SvgTranslator_TryTranslate_StyleSheet_SelectorsSelectTheirElementsOnly` (eight cases): a type, a class (also among
+  several), an id, `*`, a list, a type with a class and an id, and two classes select the elements that they name and no
+  other.
+- `SvgTranslator_TryTranslate_StyleSheet_AnyPlaceCdataCommentsAndType_Applies`: a `style` element in `defs`, in the
+  middle of the picture, after the shapes, with CDATA, comments, and `text/css` in any letter case.
+- `SvgTranslator_TryTranslate_StyleSheet_SpecificityIdOverClassOverType_LaterRuleOfEqualSpecificity` and
+  `SvgTranslator_TryTranslate_StyleSheet_RuleBeatsAttributeInlineStyleBeatsRuleImportantBeatsInline`: the cascade, with
+  rules written in the order that a "last wins" reading would get wrong.
+- `SvgTranslator_TryTranslate_StyleSheet_InheritedAndFontPropertiesAndDisplay` and
+  `SvgTranslator_TryTranslate_StyleSheet_UnknownAndCustomPropertiesIgnored_EmptySheetChangesNothing`: a rule on a group
+  is inherited, the font properties and `display` of a rule apply, custom and unknown properties are ignored.
+- `SvgTranslator_TryTranslate_StyleSheet_UnsupportedConstruct_ReasonNamesIt` (sixteen cases: descendant and child and
+  sibling combinators, pseudo-classes and pseudo-elements, attribute selectors, namespaces, an escape, and the at-rules
+  `@import`, `@font-face`, `@media`, `@keyframes`, `@charset`), `..._NotUnderstood_ReasonAndNoDrawing` (another type, a
+  medium, blocks that are not closed or nested, declarations without a colon or a value, a comment or string that is not
+  closed, selectors that are empty or have two ids, and text that is not a rule), and
+  `SvgTranslator_TryTranslate_StyleSheet_ReferenceToAFile_ReasonNoDrawing`: a reason that names the construct.
+- `SvgTranslator_TryTranslate_StyleSheet_Limits_AtTheLimitReadOneMoreRefused`: the sheet with the most rules and the
+  most declarations that are allowed is read, one more of each, a sheet one comment too long, a selector of 301
+  characters, and 65 `style` elements are refused.
+- `SvgTranslator_TryTranslate_StyleSheet_Hostile_NeverThrowsAndIsBounded` (a hundred thousand open braces, parentheses,
+  quotes, commas, unclosed comments, at signs) and `..._ManyRulesManyElements_Translated` (2,000 rules and 5,000
+  shapes), `..._ElementWithVeryManyClasses_SelectedOnce` (a class list of 100,000 names is looked up as a set), and
+  `SvgTranslator_TryTranslate_StyleSheet_SameInput_SameDrawing`.
+
+**Clip paths** (`PrintMark-SvgTranslator-ClipPaths`), in `Layout/SvgTranslatorClipTests.cs`: a rectangle clip is a clip
+around the shape with the coordinates of the rectangle (`..._Rectangle_ClipAroundTheShape`); a path, circle, ellipse,
+polygon, and polyline with the clip rule of the shape or the clip path, and a shape that is not displayed adds nothing
+(`..._PathCircleEllipsePolygon_ShapeAndRule`, nine cases); the transforms of the groups above, of the element, of the
+clip path, and of its shape (`..._Group_NestedTransformsApplyToTheClip` and
+`..._TransformsOfTheClipPathItsShapeAndTheElement`, with exact coordinates); the units of the bounding box with the
+exact box of a rectangle, a circle, and a path of no width (`..._ObjectBoundingBox_FractionOfTheBoxOfTheShape`); a clip
+around nothing is left out, `none` is no clip, a clip defined later is found, an empty clip path hides, and clips nest
+(`..._EmptyNoneForwardReferenceAndNesting`); text is clipped (`..._TextIsClipped`); and thirteen cases that give a
+reason that names what is wrong (`..._CannotBeDrawnExactly_ReasonNamesIt`) and one for the root
+(`..._OnTheRoot_ReasonNoDrawing`); `..._SameInput_SameDrawing`.
+
+**Use** (`PrintMark-SvgTranslator-Use`), in `Layout/SvgTranslatorUseTests.cs`: the referenced element moved by `x` and
+`y` for `href` and `xlink:href`, before or after its definition (`..._SimpleElement_MovedByXAndY`); the transform of the
+use, the position, and the own transform in that order; the properties that come from the use and not from the
+definition; the subtree of a group and nested uses; a `symbol` with a `viewBox` and a size is fitted and cut off, and a
+`symbol` without a size, with `overflow: visible`, and a nested `svg` with a size of its own are drawn in their
+viewports; a use that cannot be drawn gives a reason (fourteen cases: another file or address, an element that is not
+defined, cycles directly and through two uses, a `symbol` with a transform or another alignment or an overflow that is
+not understood, a size inside another symbol, a marker, an opacity, a position in percent); a use without a reference
+or of a hidden element draws nothing; a chain of twelve groups that use the next ten times and a nest of uses deeper
+than the nesting limit end in a reason (`..._ExponentialExpansionAndDeepNesting_BoundedWithAReason`), and 300 elements
+that are used and operations beyond the limit are refused.
+
+**Gradients** (`PrintMark-SvgTranslator-Gradients`), in `Layout/SvgTranslatorPaintTests.cs`: a linear gradient in the
+units of the bounding box is the unit square carried to the box of the shape with its stops; seven cases of the line and
+the transform (fractions, percentages, user space, percentages of the viewport, a `gradientTransform`, a
+`gradientTransform` in user space, and the transform of the shape); radial gradients with the defaults, a focal point
+and a focal radius, in user space, and with a radius of 0; the stops with offsets as numbers and percentages that never
+decrease, colors and opacities from attributes, the `style` attribute, and a style sheet, multiplied with the fill
+opacity and the opacity of the shape; inheritance of stops and attributes through `href` (also `xlink:href`, and not
+from a gradient of another kind); no stop, one stop, a line of no length, a shape of no extent in the units of the box,
+and a fill that a group gives; one gradient used by two shapes with a stroke kept; the transform of the root and of the
+groups; twenty cases that give a reason (`..._CannotBeDrawnExactly_ReasonNamesIt`: the spread methods `repeat` and
+`reflect`, a stroke, text, a focal circle outside its circle, a negative radius, units, a color, a reference that leads
+back to itself or to another file or to nothing, another element among the stops, a color space, a transform that cannot
+be inverted, a missing gradient, a pattern, a fallback color, and a marker); and the stop and chain limits.
+
+**Images** (`PrintMark-SvgTranslator-Images`), in `Layout/SvgTranslatorImageTests.cs`: a PNG in a data address fitted
+into the box and centered; a JPEG and a PNG with an alpha channel; thirteen alignments of `preserveAspectRatio` (meet,
+slice with its clip, `none`) with exact coordinates; images without a size or with `auto`; the transforms, the opacity,
+and hidden images; the same address decoded once (the same image object) and an image with a clip path; thirteen cases
+that give a reason (a file, a web address, another media type, data that is not base64 or not valid or not the kind that
+it says), a damaged PNG, five attributes that are not understood, and a marker; an image of more than 16 MiB (refused
+before it is decoded), 257 images (refused) and 256 (read); `..._SameInput_SameDrawing`.
+
 **Unsupported features** (`PrintMark-SvgTranslator-Unsupported`):
 `SvgTranslator_TryTranslate_UnsupportedFeature_ReasonNamesItNoDrawing` and its companion over text features (a
-parameterized scenario each: gradients, patterns, masks, clip paths, filters, a missing marker, images, `use`, style
-sheets, `foreignObject`, nested `svg`, `switch`, colors and values that are not understood, the joins `miter-clip` and
-`arcs`, a font weight outside 1 through 1000, a stray exclamation mark in a style, and text with an outline, a
+parameterized scenario each: patterns, masks, filters, a missing marker, a missing clip path or gradient, a gradient as
+a stroke or as the fill of text, an image that is not embedded, a `use` of another file, an unsupported selector of a
+style sheet, `foreignObject`, nested `svg`, `switch`, colors and values that are not understood, the joins `miter-clip`
+and `arcs`, a font weight outside 1 through 1000, a stray exclamation mark in a style, and text with an outline, a
 position for each character, letter spacing, decoration, or a baseline that is not understood: no drawing and a reason
 that names the feature), `SvgTranslator_TryTranslate_RootThatCannotBePlaced_ReasonNoDrawing`,
 `SvgTranslator_TryTranslate_StyleSheetReference_ReasonNoDrawing`, and
@@ -224,7 +305,8 @@ and two million, is refused), `SvgTranslator_TryTranslate_UnknownTransformFuncti
 `SvgTranslator_TryTranslate_ListsOfTheLargestValidLength_AreRead` (a `matrix` of six numbers, a `rotate` of three, and a
 `viewBox` of four, with mixed separators, are still read), `SvgTranslator_TryTranslate_DeepNesting_ReasonNoDrawing` (the
 depth), and `SvgTranslator_TryTranslate_Marker_NestedTooDeeplyOrTooManyDefinitions_ReasonNoDrawing` and
-`SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing` (the number of markers and filters).
+`SvgTranslator_TryTranslate_Marker_HugeCounts_ReasonNoDrawing` (the number of definitions: markers, filters, gradients,
+clip paths, and reused elements).
 
 **Malformed input** (`PrintMark-SvgTranslator-MalformedInput`):
 `SvgTranslator_TryTranslate_NotXmlEmptyOrTooLarge_ReasonNoDrawing` (text that is not well-formed, empty text, text one
@@ -268,5 +350,6 @@ argument is an argument exception).
   limit, and the same input and placement give equal drawings.
 
 **Determinism** (`PrintMark-SvgTranslator-Determinism`): `SvgTranslator_TryTranslate_SameInput_SameDrawing` and
-`SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings`: translating the same text twice gives equal drawings
-(every field of every operation, clips and text included, is compared in a dump of the drawing).
+`SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings` (and the same-input tests of each feature above):
+translating the same text twice gives equal drawings (every field of every operation, clips and text included, is
+compared in a dump of the drawing).

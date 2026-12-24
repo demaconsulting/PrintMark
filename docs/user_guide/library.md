@@ -261,8 +261,9 @@ These rules apply to the resolver:
   a refused data file or include of a diagram is `PM0026` with the reason (an error in a strict project). The picture
   is drawn without a file that it links to. The search for a picture (next to the Markdown file, then the resource
   folders, then as written) goes on past a file that is missing, and stops at the first refusal.
-- **Pixels.** An SVG that links to a picture is still drawn as pixels (`PM0038`), also when the file is read, until the
-  vector drawing can embed pictures.
+- **Pixels.** An SVG that links to a picture is one vector drawing that holds the picture as an image when the file is
+  read (nothing is reported); a link that is refused or missing is `PM0024`, and the SVG is then drawn as pixels
+  (`PM0038`).
 - **Projects.** `PrintMarkProject.Load` takes a `Scope` and has no resolver overload: a project reads every file through
   its own scope, so only the compilation of plain sources is fully in memory.
 

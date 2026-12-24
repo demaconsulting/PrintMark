@@ -26,7 +26,8 @@ namespace DemaConsulting.PrintMark.Layout;
 internal sealed partial class SvgTranslator
 {
     /// <summary>
-    ///     The most markers and filters that one SVG may define.
+    ///     The most definitions (markers, filters, gradients, clip paths, and elements that <c>use</c> refers to) that one SVG may
+    ///     have.
     /// </summary>
     private const int MaxDefinitions = 256;
 
@@ -47,6 +48,13 @@ internal sealed partial class SvgTranslator
     /// <param name="Element">A copy of the element with its content.</param>
     /// <param name="AncestorProperties">The properties of the elements that contain it, the root first.</param>
     private sealed record DefinitionElement(XElement Element, IReadOnlyList<Dictionary<string, string>> AncestorProperties);
+
+    /// <summary>
+    ///     An element that a <c>use</c> element refers to, with the number of elements in it (what using it once costs).
+    /// </summary>
+    /// <param name="Element">A copy of the element with its content.</param>
+    /// <param name="Elements">The number of elements in the copy, including itself.</param>
+    private sealed record UseTarget(XElement Element, int Elements);
 
     /// <summary>
     ///     Reads the <c>filter</c> property of an element and takes it out of the properties.
@@ -91,7 +99,7 @@ internal sealed partial class SvgTranslator
     /// <param name="element">The <c>filter</c> element.</param>
     /// <returns>The filter.</returns>
     /// <exception cref="SvgUnsupportedException">Thrown when the filter is anything else.</exception>
-    private static FloodFilter ReadFilter(string id, XElement element)
+    private FloodFilter ReadFilter(string id, XElement element)
     {
         var props = PropertiesOf(element);
         RejectOtherAttributes(props, $"the filter '{Shorten(id)}'", "id", "x", "y", "width", "height", "filterUnits", "primitiveUnits", "color-interpolation-filters", "style");
@@ -237,7 +245,7 @@ internal sealed partial class SvgTranslator
     /// </summary>
     /// <param name="element">The element.</param>
     /// <returns>The properties by name.</returns>
-    private static Dictionary<string, string> PropertiesOf(XElement element)
+    private Dictionary<string, string> PropertiesOf(XElement element)
     {
         using var reader = element.CreateReader();
         reader.MoveToContent();

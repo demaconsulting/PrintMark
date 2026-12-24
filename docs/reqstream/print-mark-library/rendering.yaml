@@ -378,10 +378,11 @@ sections:
 
           - id: PrintMark-Rendering-VectorFigures
             title: >-
-              The Rendering subsystem shall draw a picture that layout gave as a vector drawing as paths and text of the
-              page, with no image in the file, inside its figure element with its alternative text (or as an artifact
-              when it is decoration), with the text in embedded fonts so that it can be selected and searched, such that
-              the checks of the PDF library for accessibility and for PDF/A find nothing in it.
+              The Rendering subsystem shall draw a picture that layout gave as a vector drawing as paths, text,
+              gradients, and embedded images of the page, with no image of the whole drawing in the file, inside its
+              figure element with its alternative text (or as an artifact when it is decoration), with the text in
+              embedded fonts so that it can be selected and searched, such that the checks of the PDF library for
+              accessibility and for PDF/A find nothing in it.
             justification: |
               A drawing is sharp at any zoom and print resolution and its labels are text only when it is written as
               paths and text; it must still be described for readers who cannot see it, must not clutter the reading
@@ -401,6 +402,8 @@ sections:
               - PdfRenderer_Render_FigureVector_Decorative_EveryDiagramGlyphIsALayoutArtifactOutsideTheStructure
               - PdfRenderer_Render_FigureVector_SvgFile_OpacityValuesAreThoseOfTheSvgAndDoNotLeak
               - PdfRenderer_Render_FigureVector_PdfA_NoFindings
+              - PdfRenderer_Render_FigureVector_SvgFeatures_ShadingsClipsAndImagesInsideTheFigure
+              - PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings
             children:
               - PrintMark-PdfRenderer-FigureDrawings
               - PrintMark-VectorPainter-Placement
@@ -409,6 +412,8 @@ sections:
               - PrintMark-VectorPainter-Text
               - PrintMark-VectorPainter-Alpha
               - PrintMark-VectorPainter-Clip
+              - PrintMark-VectorPainter-Shadings
+              - PrintMark-VectorPainter-Images
 
           - id: PrintMark-Rendering-TableOfContents
             title: >-

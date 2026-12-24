@@ -77,11 +77,11 @@ public class ImageLibraryCompilationCopyTests
         scratch.Write("logo.png", TestImages.Png(10, 10));
         scratch.Write("figure.png", TestImages.Png(40, 20));
         scratch.WriteText("shapes.svg", FigureWorkspace.Svg);
-        scratch.WriteText("gradient.svg", FigureWorkspace.GradientSvg);
+        scratch.WriteText("pattern.svg", FigureWorkspace.PatternSvg);
         var library = new ImageLibrary(scratch.Scope, []);
         Assert.True(library.TryGet("logo.png", out _, out _));
         var diagram = new PictureRef(null, "flowchart LR\n  A[Start] --> B{Check}\n", ".mmd", null, null, null);
-        var sources = new[] { File("figure.png"), File("shapes.svg"), File("gradient.svg"), diagram };
+        var sources = new[] { File("figure.png"), File("shapes.svg"), File("pattern.svg"), diagram };
 
         // Act
         var outcomes = new (bool Found, int Width, int Height, bool Drawing)[32][];

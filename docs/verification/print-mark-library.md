@@ -926,13 +926,13 @@ reads the PDF file back.
   (within and block), memory, memory over a scope, and memory alone through the overload that returns the bytes.
 - `PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`): A diagram of 120
   boxes in a row, written in the Markdown and compiled with no resolver, is drawn as vectors with no diagnostic.
-- `PrintMarkLibrary_WideFigures_WideSvgWithGradient_EveryFileAccess_PixelsAtThePlacedWidth`
-  (`PrintMark-Lib-WideFigures`): The same three figures with a gradient (so that they are pixels) are images of 1950,
+- `PrintMarkLibrary_WideFigures_WideSvgWithPattern_EveryFileAccess_PixelsAtThePlacedWidth`
+  (`PrintMark-Lib-WideFigures`): The same three figures with a pattern (so that they are pixels) are images of 1950,
   1875, and 1950 pixels across (the width of the page and 600 pixels at 300 dots per inch, never the natural 12000)
   under every way of giving the files, each with its own warning `PM0038` at its own line (3, 5, and 7), no `PM0025`,
   and no information diagnostic.
-- `PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithGradient_PixelsWithinTheLimits` (`PrintMark-Lib-WideFigures`):
-  A 46446 by 3870 and a 3870 by 46446 picture with a gradient are two images, none more than 8192 pixels on a side or 16
+- `PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits` (`PrintMark-Lib-WideFigures`):
+  A 46446 by 3870 and a 3870 by 46446 picture with a pattern are two images, none more than 8192 pixels on a side or 16
   million pixels in all, a wide one and a tall one, with a `PM0038` for each and no refusal.
 - `PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun` (`PrintMark-Lib-WideFigures`): The 46446 by 3870 picture,
   drawn and as pixels, gives the same bytes when compiled twice and from memory, a trusted scope, and memory over a
@@ -998,8 +998,8 @@ reads the PDF file back.
 - `PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector` (`PrintMark-Lib-VectorFallback`): Through
   a scope that confines file access (the link modes within and block, two cases of one parameterized scenario), the
   three diagrams and the SVG file are vector drawings: no image object, the labels in the text, and no `PM0038`.
-- `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (`PrintMark-Lib-VectorFallback`): An
-  SVG with a gradient is one image, with one `PM0038` of severity warning that names the gradient and the line, a figure
+- `PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails` (`PrintMark-Lib-VectorFallback`): An
+  SVG with a pattern is one image, with one `PM0038` of severity warning that names the pattern and the line, a figure
   with its alternative text, and a successful compile when the project is not strict; the same project with
   `strict: true` has the `PM0038` as an error and the compile is not successful.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two

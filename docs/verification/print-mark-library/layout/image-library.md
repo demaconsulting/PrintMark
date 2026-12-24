@@ -86,7 +86,7 @@ project shares with another is a failure.
   `ImageLibrary_TryGet_PlainPngJpegAndDamagedPng_PassThroughOrReportTheFigureProblem`: the image of a layer goes the
   same way as a picture of a figure: a PNG with alpha is decoded and keeps its alpha, a plain PNG and a JPEG are
   embedded unchanged, and a damaged PNG is reported with the reason that the figure path gives for it.
-- `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG that cannot be a drawing (it has a gradient,
+- `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG that cannot be a drawing (it has a pattern,
   which the vector drawing refuses) has only its size when asked without a width, and is drawn as pixels once, at the
   resolution of the placed width; the picture keeps the natural size and the image has the pixels.
 - `ImageLibrary_TryGetPicture_Svg_WidthIsCapped`: the pixel width of such a picture is limited by the style and by the
@@ -173,7 +173,7 @@ project shares with another is a failure.
 - `ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt`: a mistake in the diagram that the
   renderer reports is a problem and the pixel route is not tried.
 - `ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason`: SVG text of a diagram that cannot be
-  drawn as vectors (a gradient, a character outside the fonts) is pixels with the reason.
+  drawn as vectors (a pattern, a character outside the fonts) is pixels with the reason.
 - `ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason`: a drawing with more operations than the
   limit is pixels with the reason.
 - `ImageLibrary_TryGetPicture_Diagram_SameTextTwice_ExportedOnce`: the same diagram text is rendered once however often
@@ -217,7 +217,7 @@ project shares with another is a failure.
   reading the files again; a figure is read once by each library that is asked for it, so what one compilation reads is
   neither in the library of the project nor in another compilation's (a counting resolver proves the reads).
 - `ImageLibrary_ForCompilation_ManyThreadsEachWithItsOwnLibrary_GetTheSamePictures`: thirty-two threads that each take
-  their own library from one library of a project draw a picture, a vector SVG, a gradient SVG as pixels, and a diagram
+  their own library from one library of a project draw a picture, a vector SVG, a pattern SVG as pixels, and a diagram
   as a vector drawing through a trusted scope, and every thread gets the same four pictures with no exception.
 
 ##### The picture options (`Layout/ImageLibraryPictureOptionsTests.cs`)
@@ -278,12 +278,12 @@ memory, and memory over a contained scope.
   folder and no file access policy).
 - `ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile` (in
   `Layout/ImageLibraryFileAccessTests.cs`): an SVG file of the scope that names a real, readable file outside the roots
-  (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is a picture (pixels, because it
-  uses an element that is not drawn as vectors) with a scope that confines file access (within and block), and the
-  PDF file made from it has no pixel of the unique color of the file, and the refusal is reported with its reason. The
-  `OutsideSentinel` helper makes the real files in a folder of their own, next to the folder of the scope, and counts
-  pixels of a color in every stream of a PDF file. A trusted scope reads such a file (that is what a trusted scope
-  means), which the compiler tests show.
+  (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is a picture (pixels when the
+  reference stays in the SVG and the translator refuses it, a drawing when CanvasNet left the refused element out) with
+  a scope that confines file access (within and block), and the PDF file made from it has no pixel of the unique color
+  of the file, and the refusal is reported with its reason. The `OutsideSentinel` helper makes the real files in a
+  folder of their own, next to the folder of the scope, and counts pixels of a color in every stream of a PDF file. A
+  trusted scope reads such a file (that is what a trusted scope means), which the compiler tests show.
 - `ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndSoAreTheirLinks`: the positive control: a picture file
   inside the roots and an SVG that draws the color itself are drawn (the count is above zero, so the check sees a drawn
   file), and a file that an SVG names inside the roots is read through the resolver and drawn too, in every kind of
@@ -390,9 +390,24 @@ memory, and memory over a contained scope.
   `ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey`: an equation is a vector drawing with no reason,
   the fragment `display=block` is accepted, and the attributes of a diagram are part of its key.
 - `ImageLibrary_TryGetPicture_PdfWithoutAResolver_NotFound`: a library with no files reports a page as not found.
-- `ImageLibrary_TryGetPicture_Composition_LinkedPdfPage_ReadThroughTheResolver` (a theory of five ways of giving the
-  files): an SVG that links a PDF page has the file read through the resolver, is drawn as pixels with the reason that
-  its embedded picture is not drawn as vectors yet, and has no refused link.
+- `ImageLibrary_TryGetPicture_Composition_LinkedPdfPage_ReadThroughTheResolver` and
+  `ImageLibrary_TryGetPicture_Composition_LinkedPngAndPdfPage_DrawingWithTwoImages` (theories of five ways of giving the
+  files): an SVG that links a PDF page (and a PNG file) has the files read through the resolver, is one vector drawing
+  that holds one image for each link (no pixels, no reason, no refused link).
+- `ImageLibrary_TryGetPicture_SvgWithStyleClipUseGradientAndImages_EveryFileAccess_IsADrawing` (a theory of five ways of
+  giving the files, `PrintMark-ImageLibrary-SvgFeatures`): an SVG file with a style sheet, a clip path, `use`, a linear
+  and a radial gradient, and PNG and JPEG data addresses is a drawing under every way, with a gradient on two shapes, a
+  clip, three images, the text of its label, no fallback reason, and no problem. The same file and compositions are
+  compiled through the public compiler in `PrintMarkCompilerSvgFeatureTests.cs` (system tests, linked as evidence of the
+  same requirements): the SVG file is a vector drawing (two `sh`, three `Do`, a clip, selectable text, no `PM0038`) with
+  no resolver (the file is reported as not found), a trusted scope, a scope that follows links or blocks them, files in
+  memory, and memory over a scope, with the same bytes on every run and in every way; the PDF/A-3 files of every level
+  and their accessibility checks have no finding (the gradient with a stop opacity and the image with an alpha channel
+  are in the file as soft masks); a composition that links a PNG and a page of a PDF file has both read through the
+  resolver and is a drawing with two images and a shading; the same links outside the roots of a confining scope are
+  never opened (the sentinel color is not in the file, a recording resolver sees only refused accesses) and are reported
+  as `PM0024`, while a trusted scope reads and draws them; and an image that names a file that is not embedded is the
+  one thing that still gives `PM0038`, with the missing file reported as well.
 - `ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined` and
   `ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined`: an SVG that links a page, a slide, or a
   Visio page outside the roots (by an absolute path, a `file:` reference, or through `..`), and a model that includes a

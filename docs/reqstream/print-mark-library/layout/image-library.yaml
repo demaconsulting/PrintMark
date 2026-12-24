@@ -107,9 +107,10 @@ sections:
               - id: PrintMark-ImageLibrary-VectorFallback
                 title: >-
                   The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
-                  vector drawing exactly (it uses a feature that a vector drawing cannot show, a character that no font
-                  face can show, or too many drawing operations), and shall never give a partly drawn vector picture and
-                  never fail a picture for that reason alone.
+                  vector drawing exactly (it uses a feature that a vector drawing cannot show, such as a pattern, a
+                  mask, a filter other than the background of a label, or an image that is not embedded in the SVG, a
+                  character that no font face can show, or too many drawing operations), and shall never give a partly
+                  drawn vector picture and never fail a picture for that reason alone.
                 justification: |
                   No picture may be lost because it cannot be a vector drawing: pixels can show every picture that
                   CanvasNet can draw, so they are the complete way to draw the rest. The reason lets the author change
@@ -121,6 +122,26 @@ sections:
                   - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
                   - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
 
+              - id: PrintMark-ImageLibrary-SvgFeatures
+                title: >-
+                  The ImageLibrary shall draw an SVG file that uses a style sheet, clip paths, the use element, linear
+                  and radial gradients, and embedded PNG and JPEG images as one vector drawing (with no pixels and no
+                  reason for a fallback) under every way of giving it its files (a scope that follows links or
+                  confines them, a trusted scope, files in memory, files in memory over a scope), and shall report as
+                  a fallback to pixels (with the reason) the picture whose image is a file that is not embedded in the
+                  SVG.
+                justification: |
+                  Pictures that tools export use these features by default; a picture that is pixels because of them
+                  prints without selectable text and larger than it needs to, and the choice between a drawing and
+                  pixels must not depend on how the files of the document are provided.
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgWithStyleClipUseGradientAndImages_EveryFileAccess_IsADrawing
+                  - ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason
+                  - PrintMarkCompiler_Compile_SvgFeatures_EveryWayOfProvidingFiles_DrawnAsVectors
+                  - PrintMarkCompiler_Compile_SvgFeatures_NoResolver_FileNotFoundIsReportedAndTheDocumentIsMade
+                  - PrintMarkCompiler_Compile_SvgFeatures_SameBytesEveryRunAndEveryWayOfProvidingFiles
+                  - PrintMarkCompiler_Compile_SvgFeatures_PdfAAndPdfUaPass
+                  - PrintMarkCompiler_Compile_SvgFeatures_ImageByFileAddress_PixelsWithPM0038
               - id: PrintMark-ImageLibrary-PixelFallback
                 title: >-
                   The ImageLibrary shall draw a picture that is drawn as pixels (an SVG or a diagram that cannot be a
@@ -557,7 +578,7 @@ sections:
                   to the folder of the SVG and without the fragment of the link, so that a file outside the roots of a
                   confining scope, under any link mode and however its path is written, is never opened and is reported
                   as a refused link (PM0024) while the composition is drawn without it, and a composition with an
-                  embedded picture is drawn as pixels with the reason that its vector drawing is not possible yet.
+                  embedded picture is drawn as a vector drawing that holds that picture as an image.
                 justification: |
                   An SVG that is a composition of other files is the one way for a picture to name a file by another
                   picture kind; the caller's resolver must judge each of those files exactly as it judges the files that
@@ -566,10 +587,13 @@ sections:
                   - PrintMark-Shared-CanvasNet-ResourceLinks
                 tests:
                   - ImageLibrary_TryGetPicture_Composition_LinkedPdfPage_ReadThroughTheResolver
+                  - ImageLibrary_TryGetPicture_Composition_LinkedPngAndPdfPage_DrawingWithTwoImages
                   - ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined
                   - ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined
                   - PrintMarkCompiler_Compile_Composition_LinkedPage_ReadThroughTheResolver
                   - PrintMarkCompiler_Compile_Composition_PageOutsideTheRoots_NeverDrawnWhenConfined
+                  - PrintMarkCompiler_Compile_SvgComposition_LinkedPngAndPdfPage_ReadThroughTheResolverAndDrawnAsVectors
+                  - PrintMarkCompiler_Compile_SvgComposition_LinksOutsideTheRoots_NeverReadWhenConfined
                   - PrintMarkCompiler_Compile_PictureOutsideTheRoots_NeverReadWhenConfined
                   - PrintMarkCompiler_Compile_EveryKind_InMemory_AsksOnlyForTheFilesOfTheDocument
 

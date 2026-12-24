@@ -70,8 +70,10 @@ internal sealed record PictureProblem(string Code, string Message);
 ///         The vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are drawn as vectors when they can be: CanvasNet returns
 ///         their SVG text in memory (<see cref="PictureRenderer.Vector"/>, under every file access: no scratch folder and no
 ///         file is made) and <see cref="SvgTranslator"/> translates it. The drawing has the natural size that CanvasNet gives
-///         the picture, so the layout is identical. A source that cannot be drawn as vectors (a gradient, a pattern, a
-///         character that no bundled font has, too many operations) is drawn into pixels by CanvasNet, and the reason is
+///         the picture, so the layout is identical. A composition of other pictures (an SVG whose linked files CanvasNet
+///         embeds as images) is one drawing that holds them as images. A source that cannot be drawn as vectors (a pattern,
+///         a mask, an image that is a file, a character that no bundled font has, too many operations) is drawn into pixels
+///         by CanvasNet, and the reason is
 ///         kept in <see cref="Picture.FallbackReason"/> for the caller to report. A mistake in the source is a problem, not a
 ///         fallback. A picture is never given a file path or a folder: the file that it names is read through the resolver
 ///         relative to the location that the picture has, and a refusal is a note that the caller reports.
@@ -971,6 +973,31 @@ internal sealed class ImageLibrary
             or PdfErrorCodes.ImagePngInterlaced
             or PdfErrorCodes.ImagePngPaletteTransparency
             or PdfErrorCodes.ImageUnsupported;
+
+    /// <summary>
+    ///     Decodes a PNG or JPEG file that an SVG embeds, with the same code as the pictures of a figure.
+    /// </summary>
+    /// <remarks>
+    ///     A file that the PDF library embeds as it is stays exact and small; a PNG with an alpha channel, interlacing, or
+    ///     palette transparency and a JPEG the PDF library cannot embed are decoded to pixels by CanvasNet at their own size.
+    ///     The file is the whole input: no file is read (the library of the picture has no resolver for the bytes) and a damaged
+    ///     or hostile file ends in a reason, never in an exception.
+    /// </remarks>
+    /// <param name="bytes">The bytes of the file; the caller has checked that they start like the kind that <paramref name="extension"/> names.</param>
+    /// <param name="extension">The extension that names the kind: <c>.png</c> or <c>.jpg</c>.</param>
+    /// <returns>The image, or the reason that it cannot be used (the image is <see langword="null"/> then).</returns>
+    internal static (PdfImage? Image, string Problem) DecodeEmbedded(byte[] bytes, string extension)
+    {
+        try
+        {
+            var (picture, problem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 1, false);
+            return picture?.Image is { } image ? (image, string.Empty) : (null, problem?.Message ?? "the image cannot be used");
+        }
+        catch (Exception ex) when (PictureRenderer.IsRendererFailure(ex))
+        {
+            return (null, ex.Message);
+        }
+    }
 
     /// <summary>
     ///     Finds and decodes the image of a layer.

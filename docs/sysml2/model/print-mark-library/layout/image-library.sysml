@@ -35,7 +35,8 @@ package PrintMarkLibrary_ImageLibrary {
                 "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/image-library.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/image-library.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/image-library.yaml");

@@ -200,6 +200,12 @@ decoration text that is in the structure is a failure.
   transparency) has no `PM0034` and no `PM0011`, no image object, no finding of the PDF/A checker and none of the
   accessibility checker, and is identified as part 3 with the conformance letter that was asked for next to PDF/UA
   part 1.
+- `PdfRenderer_Render_FigureVector_SvgFeatures_ShadingsClipsAndImagesInsideTheFigure` and
+  `PdfRenderer_Render_FigureVector_SvgFeatures_PdfA_NoFindings` (same file): a drawing with two gradients (one with a
+  stop opacity), a clip, and three embedded images (one with an alpha channel) is inside its figure element with its
+  alternative text (two `sh`, three `Do`, and a clip in the page content, no untagged letter, no accessibility finding),
+  and for PDF/A-3a, 3u, and 3b the file has the soft masks, no PM0038, and no finding of the PDF/A checker or the
+  accessibility checker.
 - `RenderingSubsystem_Render_TableOfContents_IsTaggedWithItemsAndLinks`: a project with a table of contents and a list
   of tables gives two `TOC` elements whose entries are `TOCI` items that each hold a link, and no finding.
 

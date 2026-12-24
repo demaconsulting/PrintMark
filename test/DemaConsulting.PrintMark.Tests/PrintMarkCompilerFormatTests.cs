@@ -297,8 +297,8 @@ public class PrintMarkCompilerFormatTests
 
     /// <summary>
     ///     Proves that an SVG composition reads the page that it links through the resolver of the compile, under every way of
-    ///     giving the compiler its files, and draws it (as pixels, with the reason, until the translator draws an embedded
-    ///     picture).
+    ///     giving the compiler its files, and draws the composition as a vector drawing that holds the page as an embedded
+    ///     image, with nothing reported.
     /// </summary>
     /// <param name="mode">The way of giving the compiler its files.</param>
     [Theory]
@@ -312,8 +312,9 @@ public class PrintMarkCompilerFormatTests
         var (pdf, result, _) = CompileMode(mode, "![Composition](comp.svg)", null, composition);
 
         // Assert
-        var warning = Assert.Single(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
-        Assert.Equal(DiagnosticCodes.VectorFallback, warning.Code);
+        Assert.True(result.Success, Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.True(OutsideSentinel.CountPixels(pdf, TestFormats.Second.Red, TestFormats.Second.Green, TestFormats.Second.Blue) > 500, mode);
     }
 

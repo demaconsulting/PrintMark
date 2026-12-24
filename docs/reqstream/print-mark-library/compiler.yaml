@@ -764,7 +764,7 @@ sections:
               - PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
-              - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
+              - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
               - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
 
           - id: PrintMark-Compiler-StrictModePictureOptions

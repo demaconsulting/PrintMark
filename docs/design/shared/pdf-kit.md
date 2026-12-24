@@ -64,12 +64,14 @@ package.
 - **Vector content** (`PrintMark-Shared-PdfKit-VectorContent`): `PdfContentBuilder` writes the content of a vector
   drawing: saving and restoring the graphics state, transformations of the coordinate system, paths of lines, curves,
   rectangles, and circles, filled with either fill rule and/or stroked with a line width, caps, joins, a miter limit,
-  and a dash pattern, clip paths, graphics states with a constant fill and stroke opacity (`PdfExtGState`, shared
-  between equal states), and text objects with an embedded font at a text matrix, all inside the marked content of a
-  structure element or an artifact. The saved document holds the operators that were written, the text extracts again,
-  and the PDF/A-3 checker finds nothing. PrintMark draws diagrams and SVG pictures with it (the `VectorPainter` unit).
-  PdfKit cannot write shadings (gradients), tiling patterns, or soft masks, which is why pictures that use them are
-  drawn as pixels.
+  and a dash pattern, clip paths with either fill rule, graphics states with a constant fill and stroke opacity
+  (`PdfExtGState`, shared between equal states), gradients as axial and radial shadings (`PdfShading`, painted over a
+  clip with the shading operator; a stop with an opacity below one makes PdfKit write a luminosity soft mask, which
+  PDF/A-2 and later allow), images, and text objects with an embedded font at a text matrix, all inside the marked
+  content of a structure element or an artifact. The saved document holds the operators that were written, the text
+  extracts again, and the PDF/A-3 checker finds nothing. PrintMark draws diagrams and SVG pictures with it (the
+  `VectorPainter` unit). PdfKit writes no tiling patterns, which is why a picture that uses a pattern is drawn as
+  pixels.
 - **Named destinations** (`PrintMark-Shared-PdfKit-NamedDestinations`): `NamedDestinationBuilder.Set` registers a name
   for a position on a page (`PdfDestinationTarget.Position`) in the name tree of the catalog; link annotations and
   outline items lead to a name (`PdfDestinationTarget.Named`), and a reader resolves the name to its page.

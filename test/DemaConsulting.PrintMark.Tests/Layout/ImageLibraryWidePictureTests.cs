@@ -18,10 +18,10 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 public class ImageLibraryWidePictureTests
 {
     /// <summary>
-    ///     Appended to the SVG that CanvasNet gives, so that the translator refuses it for a paint server and the picture has to
+    ///     Appended to the SVG that CanvasNet gives, so that the translator refuses it for an attribute that cannot be drawn as vectors and the picture has to
     ///     be pixels, while CanvasNet still draws the real file.
     /// </summary>
-    private const string Poison = "<defs><linearGradient id=\"poison\"/></defs><rect width=\"1\" height=\"1\" fill=\"url(#poison)\"/>";
+    private const string Poison = "<defs><pattern id=\"poison\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"1\" height=\"1\" fill=\"url(#poison)\"/>";
 
     private static readonly FigureStyle Style = FigureStyle.Default;
 

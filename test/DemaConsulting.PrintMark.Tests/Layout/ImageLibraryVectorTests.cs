@@ -8,7 +8,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// <summary>
 ///     Tests for the pictures that the image library draws as vectors: SVG files, and diagrams (Mermaid, PlantUML,
 ///     Vega-Lite) through the export of CanvasNet, with the size that the pixel drawing has, and for everything that falls
-///     back to pixels with a reason (a failing export, a gradient, an image, a character
+///     back to pixels with a reason (a failing export, a pattern, an image, a character
 ///     outside the bundled fonts, too many operations), and for the errors that stay errors.
 /// </summary>
 public class ImageLibraryVectorTests
@@ -158,11 +158,11 @@ public class ImageLibraryVectorTests
     [Fact]
     public void ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels()
     {
-        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a gradient)
+        // Arrange: the same middle-aligned text in a picture that is a drawing and in one that is not (a pattern)
         const string Text = "<text x=\"100\" y=\"50\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-size=\"12\">Middle</text>";
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("vector.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\">{Text}</svg>");
-        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"/></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
+        scratch.WriteText("pixels.svg", $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>{Text}</svg>");
         var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
@@ -202,7 +202,7 @@ public class ImageLibraryVectorTests
     ///     same as the drawing would have had.
     /// </summary>
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "pattern")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\" filter=\"url(#f)\"/>", "filter")]
@@ -468,11 +468,11 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that an export whose SVG cannot be drawn as vectors (a gradient, a character outside the fonts) falls back
+    ///     Proves that an export whose SVG cannot be drawn as vectors (a pattern, a character outside the fonts) falls back
     ///     to pixels of the diagram with the reason.
     /// </summary>
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><rect width=\"2\" height=\"2\"/></pattern></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/>", "pattern")]
     [InlineData("<text x=\"1\" y=\"10\">\u65E5</text>", "U+65E5")]
     public void ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason(string body, string expected)
     {

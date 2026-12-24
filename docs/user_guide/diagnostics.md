@@ -234,12 +234,13 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
   Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  gradient, a pattern, a mask, a clip path, a filter, an embedded image (also a linked picture that is read), a style
-  sheet, or a line join of SVG 2
-  (`miter-clip` or `arcs`), it has text in a character that no bundled font has, it has more than 200,000 drawing
-  operations, or a diagram could not be drawn as vector graphics. The picture is
-  complete and has the same size and place. If you want vector graphics, change the picture (remove the feature that
-  the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
+  pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
+  embedded in the SVG, also when it is a link that cannot be read), a gradient on an outline or on text, a repeating
+  gradient, a style sheet with a combinator, a pseudo-class, an attribute selector, or an at-rule, a `use` of another
+  file, a clip path with several shapes, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text in a character
+  that no bundled font has, it has more than 200,000 drawing operations, or a diagram could not be drawn as vector
+  graphics. The picture is complete and has the same size and place. If you want vector graphics, change the picture
+  (remove the feature that the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
 - `PM0042` is a warning that stays a warning in a strict build. It means that an appendix marker did nothing: the class
   `{.appendix}` is on a heading below level 1 (it starts appendices only on a level-1 heading), or the headings are not
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the

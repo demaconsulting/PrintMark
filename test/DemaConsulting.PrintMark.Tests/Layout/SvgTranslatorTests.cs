@@ -828,18 +828,22 @@ public class SvgTranslatorTests
     [InlineData("<text x=\"0\" y=\"10\" dominant-baseline=\"ideographic\">A</text>", "dominant-baseline")]
     [InlineData("<text x=\"0\" y=\"10\"><textPath href=\"#p\">A</textPath></text>", "textPath")]
     [Theory]
-    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", "gradient")]
-    [InlineData("<rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#g)\"/>", "gradient")]
+    [InlineData("<defs><pattern id=\"g\"/></defs><rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", "pattern")]
+    [InlineData("<defs><linearGradient id=\"g\" spreadMethod=\"reflect\"><stop offset=\"0\"/><stop offset=\"1\"/></linearGradient></defs><rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>", "spreadMethod")]
+    [InlineData("<defs><linearGradient id=\"g\"/></defs><rect width=\"9\" height=\"9\" fill=\"none\" stroke=\"url(#g)\"/>", "strokes with a gradient")]
+    [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\"/><stop offset=\"1\"/></linearGradient></defs><text x=\"0\" y=\"10\" fill=\"url(#g)\">A</text>", "text with a gradient")]
     [InlineData("<rect width=\"9\" height=\"9\" style=\"fill:url(#g)\"/>", "gradient")]
     [InlineData("<pattern id=\"p\"/>", "pattern")]
-    [InlineData("<rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>", "clip-path")]
+    [InlineData("<rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>", "clip path 'c'")]
+    [InlineData("<rect width=\"9\" height=\"9\" clip-path=\"inset(1px)\"/>", "clip-path")]
     [InlineData("<rect width=\"9\" height=\"9\" mask=\"url(#m)\"/>", "mask")]
     [InlineData("<rect width=\"9\" height=\"9\" filter=\"url(#f)\"/>", "filter")]
     [InlineData("<path d=\"M0 0 L5 5\" stroke=\"#000\" marker-end=\"url(#a)\"/>", "marker 'a'")]
     [InlineData("<image href=\"x.png\" width=\"9\" height=\"9\"/>", "image")]
     [InlineData("<use href=\"#a\"/>", "use")]
-    [InlineData("<style>.a{fill:red}</style>", "style")]
-    [InlineData("<defs><g><style>.a{fill:red}</style></g></defs>", "style")]
+    [InlineData("<use href=\"other.svg#a\"/>", "outside the picture")]
+    [InlineData("<style>g rect{fill:red}</style>", "descendant combinator")]
+    [InlineData("<defs><g><style>@import url(x.css);</style></g></defs>", "@-rule")]
     [InlineData("<foreignObject width=\"9\" height=\"9\"/>", "foreignObject")]
     [InlineData("<svg width=\"9\" height=\"9\"/>", "svg")]
     [InlineData("<switch/>", "switch")]
@@ -1304,18 +1308,21 @@ public class SvgTranslatorTests
 
     /// <summary>
     ///     Proves that a child of a hidden root that says it is visible is drawn (visibility, unlike display, can be overridden),
-    ///     and that a root that is not displayed still returns a reason when it holds a style sheet, which could display it.
+    ///     and that a root that is not displayed is displayed by a rule of its style sheet that says so (a rule beats the
+    ///     attribute), while a rule that does not select the root leaves it hidden.
     /// </summary>
     [Fact]
     public void SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg()
     {
         // Act
         var drawing = Translate(Svg("<rect width=\"9\" height=\"9\" visibility=\"visible\"/><rect width=\"9\" height=\"9\"/>", " visibility=\"hidden\""));
-        var reason = Refused(Svg("<style>svg{display:block}</style>", " display=\"none\""));
+        var shown = Translate(Svg("<style>svg{display:block}</style><rect width=\"9\" height=\"9\"/>", " display=\"none\""));
+        var hidden = Translate(Svg("<style>.other{display:block}</style><rect width=\"9\" height=\"9\"/>", " display=\"none\""));
 
         // Assert
         Assert.Single(drawing.Ops);
-        Assert.Contains("style", reason, StringComparison.Ordinal);
+        Assert.Single(shown.Ops);
+        Assert.Empty(hidden.Ops);
     }
 
     // ----- derived numbers and the size of shapes -----

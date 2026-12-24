@@ -16,9 +16,9 @@ public class FigureWideLayoutTests
 
     private static Theme Bind(string yaml) => TableTestSupport.BindTheme(yaml, out _);
 
-    private static string Gradient(int width, int height) =>
+    private static string Pattern(int width, int height) =>
         ImageLibraryWidePictureTests.WideSvg(width, height)
-            .Replace("<defs>", "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#ffc\"/><stop offset=\"1\" stop-color=\"#cff\"/></linearGradient>", StringComparison.Ordinal)
+            .Replace("<defs>", "<defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#ffc\"/></pattern>", StringComparison.Ordinal)
             .Replace("fill=\"#fff\"", "fill=\"url(#g)\"", StringComparison.Ordinal);
 
     private static PlacedImage OnlyImage(PageLayout layout) => Assert.Single(FigureWorkspace.Images(layout)).Image;
@@ -80,7 +80,7 @@ public class FigureWideLayoutTests
     // ----- the placed size of wide pixels -----
 
     /// <summary>
-    ///     Proves that wide pixels (a gradient) are drawn at the placed width times the dpi of the figure style, limited by
+    ///     Proves that wide pixels (a pattern) are drawn at the placed width times the dpi of the figure style, limited by
     ///     <c>max-pixel-width</c>, and that a limit that lowers the resolution is an Information note (not a warning, so it
     ///     does not fail a strict build) together with the one warning that the picture is pixels.
     /// </summary>
@@ -89,7 +89,7 @@ public class FigureWideLayoutTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("wide.svg", Gradient(12000, 600));
+        workspace.WriteText("wide.svg", Pattern(12000, 600));
         const string Markdown = "![Wide](wide.svg){width=3in}\n";
 
         // Act
@@ -119,9 +119,9 @@ public class FigureWideLayoutTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("wide.svg", Gradient(12000, 600));
-        workspace.WriteText("huge.svg", Gradient(46446, 3870));
-        workspace.WriteText("tall.svg", Gradient(3870, 46446));
+        workspace.WriteText("wide.svg", Pattern(12000, 600));
+        workspace.WriteText("huge.svg", Pattern(46446, 3870));
+        workspace.WriteText("tall.svg", Pattern(3870, 46446));
 
         // Act
         var layout = workspace.Layout("![Wide](wide.svg)\n\n![Wide](wide.svg){width=600px}\n\n![Wide](wide.svg){width=100%}\n\n![Huge](huge.svg)\n\n![Tall](tall.svg)\n");
@@ -151,7 +151,7 @@ public class FigureWideLayoutTests
     {
         // Arrange
         using var workspace = new FigureWorkspace();
-        workspace.WriteText("wide.svg", Gradient(12000, 600));
+        workspace.WriteText("wide.svg", Pattern(12000, 600));
         var parsed = MarkdownParser.Parse(
         [
             new MarkdownSource("a.md", "![One](wide.svg)\n\nText.\n\n![Two](wide.svg){width=600px}\n"),
@@ -170,7 +170,7 @@ public class FigureWideLayoutTests
         // Assert
         var fallbacks = layout.Diagnostics.Where(d => d.Code == DiagnosticCodes.VectorFallback).ToList();
         Assert.Equal([("a.md", 1), ("a.md", 5), ("b.md", 1)], fallbacks.Select(d => (d.Source!, d.Line!.Value)).ToArray());
-        Assert.All(fallbacks, d => Assert.Contains("gradient", d.Message, StringComparison.Ordinal));
+        Assert.All(fallbacks, d => Assert.Contains("pattern", d.Message, StringComparison.Ordinal));
         Assert.Equal(3, FigureWorkspace.Images(layout).Count);
     }
 }

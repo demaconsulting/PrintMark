@@ -4,18 +4,18 @@ This document describes the unit-level verification strategy for the `VectorPain
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Rendering/VectorPainterTests.cs` that build a `VectorDrawing` by hand (paths,
-text runs, and clips with known numbers and the bundled font faces), draw it with `VectorPainter.Draw` into the page of
-a real `PdfDocument` of PdfKit, save the document, and read the page back in two ways: the operators of the page content
+The unit is verified by unit tests in `Rendering/VectorPainterTests.cs` and `Rendering/VectorPainterShadingTests.cs`
+(gradients, images, and the clip rule) that build a `VectorDrawing` by hand (paths, text runs, gradients, images, and
+clips with known numbers and the bundled font faces), draw it with `VectorPainter.Draw` into the page of a real
+`PdfDocument` of PdfKit, save the document, and read the page back in two ways: the operators of the page content
 (`PdfReadback.cs`, the operator list of the page and its operands), and the effect of those operators, with the
-transforms and the graphics states applied (`Rendering/PageContentReadback.cs`, which interprets the content stream
-from the PDF specification and resolves the graphics states in the resources of the page, and the glyphs of the saved
-file with their origin and direction from the text extraction of PdfKit). Writing the drawing by hand makes each
-scenario about one operation at a known place, and reading the file back shows what a reader of the file would see,
-independently of the code under test. PdfKit
-and the font faces are used for real; the drawing has no other dependency, so nothing is mocked. How the painter is used
-inside the figure element, the tagging, and the accessibility and PDF/A checks are verified at the level of the renderer
-(see *PdfRenderer Verification*) and of the system.
+transforms and the graphics states applied (`Rendering/PageContentReadback.cs`, which interprets the content stream from
+the PDF specification and resolves the graphics states in the resources of the page, and the glyphs of the saved file
+with their origin and direction from the text extraction of PdfKit). Writing the drawing by hand makes each scenario
+about one operation at a known place, and reading the file back shows what a reader of the file would see, independently
+of the code under test. PdfKit and the font faces are used for real; the drawing has no other dependency, so nothing is
+mocked. How the painter is used inside the figure element, the tagging, and the accessibility and PDF/A checks are
+verified at the level of the renderer (see *PdfRenderer Verification*) and of the system.
 
 #### Test Environment
 
@@ -23,14 +23,16 @@ No setup beyond the standard test runner. The tests need no files, network, or i
 
 #### Acceptance Criteria
 
-All scenarios below pass on every target framework. A drawing that is written as an image, that is not scaled to its
-box, that is mirrored, that is not clipped to its box or not backed with white, a path with a paint operator that does
-not match its fill and stroke, a setting that leaks from one path to the next, a setting that is written again without
-having changed, a text run that is mirrored, in a font that is not embedded, or that is not at its position or does not
-run in its direction, a coordinate that lands at another place of the box than the drawing gives it, an opacity that has
-another value than the drawing states for its item (or is applied to the stroke instead of the fill) or that stays on
-after its item, a clip that is not lifted or that leaves the page content unbalanced, or two different operator lists
-for one drawing is a failure.
+All scenarios below pass on every target framework. A drawing that is written as one image of the whole drawing, that is
+not scaled to its box, that is mirrored, that is not clipped to its box or not backed with white, a path with a paint
+operator that does not match its fill and stroke, a setting that leaks from one path to the next, a setting that is
+written again without having changed, a text run that is mirrored, in a font that is not embedded, or that is not at its
+position or does not run in its direction, a coordinate that lands at another place of the box than the drawing gives
+it, an opacity that has another value than the drawing states for its item (or is applied to the stroke instead of the
+fill) or that stays on after its item, a clip that is not lifted or that leaves the page content unbalanced, a clip with
+the wrong fill rule, a gradient that is not clipped to its path, whose transform is not the one of the drawing, or that
+leaves a setting in force, an image that is not turned upright or is written twice or whose opacity stays on, or two
+different operator lists for one drawing is a failure.
 
 #### Test Scenarios
 
@@ -73,5 +75,23 @@ for one drawing is a failure.
   remembered settings are valid again after it ends.
 - `VectorPainter_Draw_UnbalancedClips_StillBalancedContent`: a clip that is not closed is closed at the end, and an end
   without a start is ignored, so every saved state is restored.
-- `VectorPainter_Draw_SameDrawing_SameOperations`: drawing the same drawing twice writes the same operators.
+- `VectorPainter_Draw_Clip_UsesTheRuleOfTheClipPath` (`PrintMark-VectorPainter-Clip`, in
+  `Rendering/VectorPainterShadingTests.cs`): a clip is `W` by default and `W*` when the clip says even-odd, after the
+  clip of the box.
+- `VectorPainter_Draw_GradientFill_PathClipTransformAndShadingInOneSavedState` (`PrintMark-VectorPainter-Shadings`): a
+  gradient fill is the segments of the path, `W`, `n`, the transform of the gradient (the numbers of the drawing), and
+  `sh`, inside one saved state, with no fill operator.
+- `VectorPainter_Draw_GradientFill_FileHasTheAxialAndTheRadialShadingExtendedAndAMaskForOpacity`: the saved file has an
+  axial and a radial shading, extended at both ends, and a luminosity soft mask for the stops that are not opaque.
+- `VectorPainter_Draw_GradientFill_WithAStrokeTheStrokeIsDrawnAfterTheGradient` and
+  `VectorPainter_Draw_GradientFill_UsesTheFillRuleOfThePathAndNothingForAPoint`: the stroke of a path with a gradient
+  comes after the shading, the clip has the fill rule of the path, and a path of one point draws nothing.
+- `VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity` (`PrintMark-VectorPainter-Images`): an
+  image is a saved state with its transform, the turn that makes its top edge the top, and `Do`; a translucent image has
+  its graphics state first, and the next image is opaque.
+- `VectorPainter_Draw_Image_FileHasTheImageObjectOnceAndTheMaskOfAnAlphaChannel`: an image that is drawn twice is one
+  image object in the file, and an image with an alpha channel has its soft mask.
+- `VectorPainter_Draw_SameDrawing_SameOperations` and `VectorPainter_Draw_GradientImageAndClip_SameDrawingSameFile`:
+  drawing the same drawing twice writes the same operators (the second with a gradient, an image, and a clip: the same
+  file).
 - `VectorPainter_Draw_NullArguments_Throw`: a missing content builder or drawing is refused.

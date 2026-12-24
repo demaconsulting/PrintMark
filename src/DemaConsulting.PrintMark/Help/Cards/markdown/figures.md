@@ -68,13 +68,14 @@ same diagram, also with `.plantuml`, `.puml`, and `.vega-lite`. The attributes t
 
 ## Vector or pixels
 
-Diagrams, equations, and SVG pictures are written as vector graphics: paths and real text, sharp at any zoom, with
-labels that can be selected and searched, at the size and place that pixels would take. A picture is a vector drawing
-only when all of it can be drawn exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in
-strict mode) says why. What falls back: gradients, patterns, masks, clip paths, filters other than a plain background
-behind a label, embedded images, style sheets, `use`, the SVG 2 line joins `miter-clip` and `arcs`, text with a
-character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is used as
-made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
+Diagrams, equations, and SVG pictures are written as vector graphics (paths and real text, sharp at any zoom,
+selectable), at the size and place that pixels would take. A picture is a vector drawing only when all of it can be
+drawn exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. Style
+sheets (type, class, and id selectors), clip paths, `use`, gradients, and embedded PNG or JPEG images stay vector. What
+falls back: patterns, masks, filters other than a plain background behind a label, an image that is a file or web
+address, a gradient on an outline or on text, other style sheet constructs, the SVG 2 joins `miter-clip` and `arcs`,
+text with a character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG
+is used as made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
 
 A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and a
 file that an SVG links to are read through the file scope from the folder of the picture, see [[files]]. Pixel
@@ -93,7 +94,7 @@ Markdown file, then in `resource-path`.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
   an error, or its data file or include is missing or refused. A diagram in a footnote is reported with it too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
-  names the reason and the picture is complete, but a vector drawing was lost.
+  names the reason.
 - `PM0044` (warning; error in strict mode): an option of the picture does nothing, see
   [[markdown/figures/options]].
 

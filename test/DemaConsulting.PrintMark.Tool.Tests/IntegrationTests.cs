@@ -1766,10 +1766,10 @@ public class IntegrationTests
     /// <summary>
     ///     Test that a Vega-Lite chart with inline data (a fence and a .vl.json file) is a vector drawing under --file-access
     ///     within, --allow-root, and --file-access block, with --strict, and that a diagram that cannot be drawn as vectors (an
-    ///     SVG with a gradient) is the warning PM0038, which --strict makes an error that writes no PDF.
+    ///     SVG with a pattern) is the warning PM0038, which --strict makes an error that writes no PDF.
     /// </summary>
     [Fact]
-    public void PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict()
+    public void PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict()
     {
         // Arrange
         const string Chart = "{\"title\":\"Quarterly\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
@@ -1777,7 +1777,7 @@ public class IntegrationTests
         folder.WriteText("guide.md", "# Guide\n\n```vega-lite\n" + Chart + "\n```\n\n![Chart](chart.vl.json)\n");
         folder.WriteText("chart.vl.json", Chart);
         folder.WriteText("fade.md", "# Fade\n\n![Fade](fade.svg)\n");
-        folder.WriteText("fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+        folder.WriteText("fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><rect width=\"10\" height=\"10\" fill=\"#2060c0\"/></pattern></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
 
         // Act
         var results = new[] { "--file-access within", "--allow-root .", "--file-access block" }
@@ -1801,9 +1801,9 @@ public class IntegrationTests
 
         // Assert: the lost vector drawing is a warning, and an error under --strict
         Assert.Equal(0, laxExit);
-        Assert.Matches(@"(?m)^Warning: .*fade\.md:\d+: PM0038: .*gradient", laxConsole);
+        Assert.Matches(@"(?m)^Warning: .*fade\.md:\d+: PM0038: .*pattern", laxConsole);
         Assert.Equal(1, strictExit);
-        Assert.Matches(@"(?m)^Error: .*fade\.md:\d+: PM0038: .*gradient", strictConsole);
+        Assert.Matches(@"(?m)^Error: .*fade\.md:\d+: PM0038: .*pattern", strictConsole);
         Assert.False(File.Exists(folder.PathOf("fade-strict.pdf")));
     }
 }

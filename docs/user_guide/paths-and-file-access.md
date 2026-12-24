@@ -171,8 +171,9 @@ decides, as for an image in the Markdown:
 A refusal is not a failure of the whole document. A chart or diagram whose data file or include is refused is reported
 as `PM0026` with the reason of the scope (an error with `--strict`), and its source is shown as code. A link of an SVG
 or picture that is refused is reported as `PM0024`, and the picture is drawn without it. A diagram that cannot be drawn
-as vector graphics is drawn as pixels, with the warning `PM0038` that says why; an SVG that links to a picture is drawn
-as pixels for now, also when the linked file is read. A page, a slide, a Visio page, or a model that the Markdown names
+as vector graphics is drawn as pixels, with the warning `PM0038` that says why; an SVG that links to a picture is one
+vector drawing that holds the picture as an image when the linked file is read, and is drawn as pixels, with `PM0038`
+and the refusal `PM0024`, when it is not. A page, a slide, a Visio page, or a model that the Markdown names
 is pixels by nature and is never `PM0038`. The search for a picture (next to the Markdown file, then the
 `resource-path` folders, then as written) goes on past a file that is missing, and stops at the first file that the
 scope refuses, so the message names the reason. A file larger than 16 MiB is refused as too large.

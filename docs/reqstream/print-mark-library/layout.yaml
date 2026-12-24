@@ -990,19 +990,23 @@ sections:
 
           - id: PrintMark-Layout-VectorPictures
             title: >-
-              The Layout subsystem shall give the diagrams and SVG pictures of a document as vector drawings of paths
-              and text, wherever they can be drawn exactly, placed at the same size and in the same place as the same
-              picture drawn as pixels would be, so that a document has the same pages whichever way its pictures are
-              drawn.
+              The Layout subsystem shall give the diagrams and SVG pictures of a document as vector drawings of paths,
+              text, gradients, clips, and embedded images, wherever they can be drawn exactly (including an SVG with a
+              style sheet, clip paths, the use element, linear and radial gradients, and PNG and JPEG images in data
+              addresses, which is what CanvasNet writes for a composition of other pictures), placed at the same size
+              and in the same place as the same picture drawn as pixels would be, so that a document has the same pages
+              whichever way its pictures are drawn.
             justification: |
               Diagrams and drawings are sharp at any zoom and print resolution, small, and searchable only when they
               are vector graphics; the pages of a document must not depend on how a picture is drawn, or a change in
               the picture would move the text that follows it.
             tests:
               - LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster
+              - LayoutSubsystem_FigureVector_SvgFeatures_PlacedAsDrawingWithNoNote
               - PdfRenderer_Render_FigureVector_Layout_SameAsThePixelDrawing
             children:
               - PrintMark-ImageLibrary-VectorSources
+              - PrintMark-ImageLibrary-SvgFeatures
               - PrintMark-SvgTranslator-Shapes
               - PrintMark-SvgTranslator-Paths
               - PrintMark-SvgTranslator-Transforms
@@ -1015,6 +1019,11 @@ sections:
               - PrintMark-SvgTranslator-Text
               - PrintMark-SvgTranslator-Markers
               - PrintMark-SvgTranslator-LabelBackground
+              - PrintMark-SvgTranslator-StyleSheets
+              - PrintMark-SvgTranslator-ClipPaths
+              - PrintMark-SvgTranslator-Use
+              - PrintMark-SvgTranslator-Gradients
+              - PrintMark-SvgTranslator-Images
 
           - id: PrintMark-Layout-VectorFallback
             title: >-

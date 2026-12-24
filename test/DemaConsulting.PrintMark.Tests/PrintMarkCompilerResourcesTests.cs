@@ -120,12 +120,9 @@ public class PrintMarkCompilerResourcesTests
         // Act
         var (pdf, result, _) = CompileMode(mode);
 
-        // Assert: the only thing reported is that the SVG with a linked picture is drawn as pixels (until the translator draws a
-        // picture that an SVG embeds)
+        // Assert: nothing is reported (the SVG with a linked picture is a vector drawing that holds the picture)
         Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Code} {d.Message}")));
-        var warning = Assert.Single(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
-        Assert.Equal(DiagnosticCodes.VectorFallback, warning.Code);
-        Assert.Contains("img/link.svg", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
         Assert.True(OutsideSentinel.CountSentinelPixels(pdf) > 2000, mode);
         using var readback = PdfReadback.Open(pdf);
         Assert.Contains("AlphaItem", readback.AllText, StringComparison.Ordinal);

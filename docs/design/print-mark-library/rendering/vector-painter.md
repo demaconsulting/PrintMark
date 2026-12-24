@@ -1,22 +1,23 @@
 ### VectorPainter
 
-The VectorPainter unit draws a vector drawing into a box of a page as the paths and the text of the PDF file. Its source
-file is `Rendering/VectorPainter.cs`. It is the second half of the vector figures: `SvgTranslator` of the Layout
-subsystem makes the drawing (see *SvgTranslator Design*, which also records the investigation and the decisions about
-vector figures), and this unit writes it. The unit was added with the vector figures.
+The VectorPainter unit draws a vector drawing into a box of a page as the paths, the text, the gradients, and the
+embedded images of the PDF file. Its source file is `Rendering/VectorPainter.cs`. It is the second half of the vector
+figures: `SvgTranslator` of the Layout subsystem makes the drawing (see *SvgTranslator Design*, which also records the
+investigation and the decisions about vector figures), and this unit writes it. The unit was added with the vector
+figures.
 
 #### Purpose
 
-A drawing that layout placed in a box has to become PDF content: filled and stroked paths and real text in the embedded
-fonts, scaled to the box and upright. The unit knows how to write the operations of a drawing and nothing else. It does
-not decide tagging (`PdfRenderer` wraps the call in the marked content of the figure element, or in an artifact for a
-decorative picture), reads no layout, and touches no file, which keeps the rule that all knowledge of what is content
-and what is decoration stays in the renderer.
+A drawing that layout placed in a box has to become PDF content: filled and stroked paths, gradients, images, and real
+text in the embedded fonts, scaled to the box and upright. The unit knows how to write the operations of a drawing and
+nothing else. It does not decide tagging (`PdfRenderer` wraps the call in the marked content of the figure element, or
+in an artifact for a decorative picture), reads no layout, and touches no file, which keeps the rule that all knowledge
+of what is content and what is decoration stays in the renderer.
 
 #### Data Model
 
 The unit has no data of its own: it is a static class whose methods hold no state between calls. The input is a
-`VectorDrawing` (Layout; paths, text runs, and clips in the units of the natural size of the picture, y growing
+`VectorDrawing` (Layout; paths, text runs, images, and clips in the units of the natural size of the picture, y growing
 downward), the box in page coordinates, and the page height. Inside one call a private structure `PenState` remembers
 the values that are currently set in the page content (fill color, stroke color, line width, cap, join, miter limit, and
 dash pattern and phase), each unknown until written, so that a setting that has not changed is not written again;
@@ -37,13 +38,13 @@ Preconditions: the content builder and the drawing are not null (`ArgumentNullEx
 3. Apply one transformation that scales the drawing to the box and flips the vertical axis (`width / drawing.Width`,
    `-height / drawing.Height`, origin at the top-left of the box), so every coordinate of the drawing is written as it
    is.
-4. Replay the operations in the order of the drawing: a path (below), a text run (below), the start of a clip (save the
-   state, remember the pen settings, write the clip path and make it the clip), and the end of a clip (restore the state
-   and the remembered pen settings).
+4. Replay the operations in the order of the drawing: a path (below), a text run (below), an image (below), the start of
+   a clip (save the state, remember the pen settings, write the clip path and make it the clip, with the fill rule that
+   the clip states: `W` or `W*`), and the end of a clip (restore the state and the remembered pen settings).
 5. Close any clip that the drawing left open, so that the content stays balanced, and restore the graphics state.
 
 Postcondition: the page content holds the same operators for the same drawing and box, every saved state is restored,
-and no image object is written.
+and an image object is written only for an image that the drawing holds.
 
 ##### Drawing a path (`DrawPath`)
 
@@ -55,6 +56,26 @@ limit, and dash pattern are written only when they differ from the remembered va
 one resets the dash. The segments are written in order (`m`, `l`, `c`, `h`), and the path is painted with the operator
 that fits: fill and stroke together, fill alone, or stroke alone, with the fill rule of the path (non-zero winding or
 even-odd).
+
+##### Drawing a gradient fill (`DrawGradientFill`)
+
+A path that has a gradient is filled by painting the shading over the path as a clip, inside one saved graphics state:
+the segments of the path, the clip with the fill rule of the path (`W` or `W*`, then `n`), the transform of the gradient
+(`cm`, which is the transform from the system that the shading is written in into the drawing, so every stretch and skew
+of the SVG is exact, also for a radial gradient that becomes an ellipse), and the shading (`sh`) that PdfKit makes from
+the stops (`PdfShading.Axial` or `PdfShading.Radial`, extended beyond both ends, which is the spread method `pad`). A
+stop with an opacity below one makes PdfKit write a luminosity soft mask for the shading; the opacity of the fill is
+already in the stops, so no constant opacity is set. The state is restored at the end, so nothing the fill sets outlives
+it and the remembered pen settings stay valid. If the path also has a stroke, the stroke is drawn afterwards like that
+of any path, with its own settings, and the fill color of such a path is none.
+
+##### Drawing an image (`DrawImage`)
+
+An image is drawn inside a saved graphics state: the graphics state with its opacity when that is below one, the
+transform of the image (the transform of its unit square, y growing downward, into the drawing), a turn that puts the
+top edge of the image at the top of that square (`1 0 0 -1 0 1`), and the image (`Do` through
+`PdfContentBuilder.DrawImage`). PdfKit writes the image object (and its soft mask for an alpha channel) once per
+document however often it is drawn.
 
 ##### Drawing text (`DrawText`)
 
@@ -80,8 +101,9 @@ renderer: they would be a defect to see, not content to hide.
 
 - **PageLayout and VectorDrawing** (Layout): the drawing, its operations, and the `FontFace` of a text run.
 - **Theme** (Theming): the `Rgb` color type.
-- **PdfKit** (Shared Package): the content builder (saving and restoring the state, transforms, clips, paths, fill and
-  stroke, line settings, dashes, graphics states with opacity, text objects with an embedded font and a text matrix).
+- **PdfKit** (Shared Package): the content builder (saving and restoring the state, transforms, clips with both rules,
+  paths, fill and stroke, line settings, dashes, graphics states with opacity, shadings, images, text objects with an
+  embedded font and a text matrix).
 
 #### Callers
 

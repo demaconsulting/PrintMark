@@ -195,7 +195,7 @@ sections:
           Mermaid fence and file, and a Vega-Lite chart with inline data, with every mode and with `--strict`.
         tests:
           - PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode
-          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict
+          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict
           - PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails
 
       - id: PrintMark-Tool-Title
@@ -426,7 +426,7 @@ sections:
           - PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
           - PrintMarkTool_Strict_MissingImage_WarnsOrFails
-          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict
+          - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
       - id: PrintMark-Tool-StrictLayout

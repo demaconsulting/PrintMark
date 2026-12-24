@@ -231,9 +231,10 @@ embedded as data), so the picture is the same wherever the files came from. The 
   files and the warnings about the options (the notes `image-fragment-unknown-parameter`,
   `image-fragment-duplicate-parameter`, and `vl-param-unknown`, which are `PM0044`) are split off into `Problems`. For
   a picture that falls back to pixels the notes of the pixel drawing are used instead.
-- When the translator gives a reason (a gradient, a pattern, a character that no font face has, too many operations, an
-  embedded `image`, and so on) there is no drawing and the reason is the fallback reason; the pixels decide whether the
-  picture is fine (a mistake is the same on both routes).
+- When the translator gives a reason (a pattern, a mask, a filter other than the background of a label, an image that is
+  not embedded in the SVG, a character that no font face has, too many operations, and so on) there is no drawing and
+  the reason is the fallback reason; the pixels decide whether the picture is fine (a mistake is the same on both
+  routes).
 - A mistake in the source (`ViewerException` whose code ends in `-error`) is a `PM0026` problem and no pixel attempt
   follows, because it would fail the same way; any other failure of the renderer on hostile or damaged input (an input
   or output, argument, format exception, and the like) is a `PM0026` problem of that picture with the message of the
@@ -244,11 +245,17 @@ embedded as data), so the picture is the same wherever the files came from. The 
 - A MathML equation is a vector source like the diagrams: CanvasNet gives its SVG text and the translator draws it with
   the math font that PrintMark bundles.
 - An SVG composition (an SVG whose `image` elements link PDF pages, slides, Visio pages, models, or rasters) comes back
-  flattened: linked vector sources are spliced in, every other kind is embedded as a PNG at the scale of the figure
-  style (`RasterScale`, the dots per inch over 96). The translator draws neither an embedded image nor a clip path, so
-  such a composition is drawn as pixels with the reason for `PM0038` until the translator can draw them. The files that
-  it links are read through the resolver, relative to the SVG and without the fragment of the link, so a file outside
-  the roots of a confining scope is refused (`PM0024`) and never opened, whatever its kind.
+  flattened: linked vector sources are spliced in (as groups with a clip path of their placement), every other kind is
+  embedded as a PNG at the scale of the figure style (`RasterScale`, the dots per inch over 96) in an `image` with a
+  data address. The translator draws the clip paths, gradients, and style sheets of such a composition and the embedded
+  images (a PNG or JPEG data address), so a composition is one vector drawing that holds the linked pages and pictures
+  as images, and no fallback is reported for it; the images are decoded by `DecodeEmbedded`, which is `DecodeUncached`
+  for bytes with no resolver and no options. The files that it links are read through the resolver, relative to the SVG
+  and without the fragment of the link, so a file outside the roots of a confining scope is refused (`PM0024`) and never
+  opened, whatever its kind: CanvasNet leaves the element out of the flattened SVG (or leaves its reference, which the
+  translator refuses without reading it), and the picture is drawn without the file.
+- An SVG file that uses a `style` element, clip paths, `use`, gradients, and embedded images is translated as it is,
+  with no file read by the translator, so the picture is a drawing under every way of giving the library its files.
 
 ##### Natural size beyond a surface (`RenderVector`)
 
@@ -338,8 +345,8 @@ drawn.
 
 - **ProjectFile** (the path helpers `ProjectPaths` that resolve a path against a folder) and **Theme** (the figure style
   for the resolution of pictures drawn as pixels).
-- **SvgTranslator** (this subsystem): the translation of an SVG into a drawing. **FontLibrary**: the faces that the
-  drawing's text uses, which the caller passes in.
+- **SvgTranslator** (this subsystem): the translation of an SVG into a drawing; it calls back `DecodeEmbedded` for the
+  images that an SVG embeds. **FontLibrary**: the faces that the drawing's text uses, which the caller passes in.
 - **DocumentModel** (`PictureRef`, the source of a picture) and **Compiler** (`DiagnosticCodes`).
 - **FileScope** (Shared Package): the resolver interface (`IResourceResolver`, `Resource`, `ContentLocation`,
   `PathDecision`), the limits (`ResourceLimits`, `WithLimits`), the scope, and the files held in memory; all reads go
