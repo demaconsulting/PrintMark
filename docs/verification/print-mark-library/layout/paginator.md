@@ -13,7 +13,9 @@ frame, fields by side, and vertical alignment). The destinations, outline, link 
 numbers of generated parts are verified by the `Paginator_Paginate_*` tests of `Layout/PaginatorTests.cs` that call the
 paginator directly (they are unit tests of this unit: the tests of the navigation feature in `Navigation/` verify the
 Navigation subsystem). `BlockLayouter`, `LineBreaker`, `FontLibrary`, `PageLayerPainter`, `PageNumbering`, the theme and
-its binder, and the document model are documented dependencies and are used for real. Nothing is mocked.
+its binder, and the document model are documented dependencies and are used for real. Nothing is mocked. The diagnostics
+that the paginator returns (what is the same and is reported once, what differs in its place and is kept) are verified
+in `Layout/PaginatorDiagnosticsTests.cs`.
 
 #### Test Environment
 
@@ -248,3 +250,12 @@ The repeated runs for cross-references are in `Layout/PaginatorCrossReferenceTes
   `Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun` (`PrintMark-Paginator-CrossReferenceRuns`): a document
   of three pages names the page of a table that the text before it pushed down ("on page 3") and of a heading on the
   first page, with no "?" and no `PM0029`; a part in a run of lower-case Roman numerals is named "on page i".
+- `Paginator_Paginate_SameMessageInThreePlaces_KeepsEveryDiagnostic` (`PrintMark-Paginator-DiagnosticsPerPlace`, in
+  `Layout/PaginatorDiagnosticsTests.cs`): three pictures that are not found, two in the first Markdown source and one in
+  the second, are three diagnostics with the same message and the places `a.md` 1, `a.md` 5, and `b.md` 1, in that
+  order.
+- `Paginator_Paginate_SameMessageAtTheSamePlace_IsReportedOnce`: two pictures of one paragraph that are not found are
+  one diagnostic, because it is the same in everything.
+- `Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce`: a theme whose page template has an image layer that
+  is not found and a text layer that does not fit its box, on three pages, gives one diagnostic of each, with no source
+  and no line.

@@ -8,6 +8,7 @@ children:
   - inline-images
   - options
   - other-formats
+  - wide-pictures
 see-also:
   - markdown
   - project/schema
@@ -60,11 +61,10 @@ The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, JPEG 2
 `.scad` models, which take a fragment such as `#page=2`, see [[markdown/figures/other-formats]]. A fence with the
 language `mermaid`, `plantuml` (`puml`), or `vega-lite` (`vegalite`, `vl`), or `openscad` with the class `draw`, is a
 diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays readable as
-code when the diagram cannot be drawn. The Pandoc form puts the language in braces as a class,
-```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, and is the same diagram: `{.mermaid}`, `{.plantuml}`,
-`{.puml}`, and `{.vega-lite}` all work, with the label of the figure in the braces. The attributes that only a Pandoc
-filter reads (`imageClass`, `format`) are ignored and reported as a note (`PM0014`, information that never
-fails a strict build). A raster file may have at most {{maxRasterPixels}} pixels.
+code when the diagram cannot be drawn. The Pandoc form, ```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, is the
+same diagram, also with `.plantuml`, `.puml`, and `.vega-lite`. The attributes that only a Pandoc filter reads
+(`imageClass`, `format`) are ignored with a note (`PM0014`, information). A raster file may have at most
+{{maxRasterPixels}} pixels.
 
 ## Vector or pixels
 
@@ -76,10 +76,10 @@ behind a label, embedded images, style sheets, `use`, the SVG 2 line joins `mite
 character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is used as
 made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
 
-A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and a file
-that an SVG links to are read through the file scope from the folder of the picture, see [[files]]. The `dpi` and
-`max-pixel-width` of the figure style and the limit of {{maxVectorPixels}} pixels apply only to pictures drawn as
-pixels, see [[theme/figures]]. Files are searched in the folder of the Markdown file, then in `resource-path`.
+A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and a
+file that an SVG links to are read through the file scope from the folder of the picture, see [[files]]. Pixel
+settings and very wide pictures: [[markdown/figures/wide-pictures]]. Files are searched in the folder of the
+Markdown file, then in `resource-path`.
 
 ## Diagnostics
 
@@ -88,8 +88,8 @@ pixels, see [[theme/figures]]. Files are searched in the folder of the Markdown 
 - `PM0024` (warning; error in strict mode): the file is missing, unreadable, or refused by the scope (the message says
   why), and `[Image: alt text]` takes its place. A refused file that a picture links to is reported too; the picture
   is drawn without it.
-- `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged or too large file, a page
-  or fragment that does not exist, or an option value that cannot be used.
+- `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged file, a declared size beyond
+  8000000 units, a page or fragment that does not exist, or an option value that cannot be used.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
   an error, or its data file or include is missing or refused. A diagram in a footnote is reported with it too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message

@@ -91,6 +91,20 @@ internal sealed class ImageLibrary
     internal const long MaxVectorPixels = 16_000_000;
 
     /// <summary>
+    ///     The most pixels across, and the most pixels high, that a picture is drawn with (the limit of CanvasNet for the
+    ///     surface of one picture).
+    /// </summary>
+    internal const int MaxPixelSide = 8192;
+
+    /// <summary>
+    ///     The largest natural width or height, in user units, that a picture may declare: a sanity bound that keeps the
+    ///     arithmetic of the layout finite, far beyond any real drawing (the size that the picture is placed at is what
+    ///     decides everything else, never the natural size). It is a little below what the smallest scale that CanvasNet takes
+    ///     (0.001) makes of its largest surface (8192 pixels), which is the largest size that can be learned.
+    /// </summary>
+    internal const int MaxNaturalSize = 8_000_000;
+
+    /// <summary>
     ///     The most pixels that CanvasNet may decode for one raster file.
     /// </summary>
     internal const long MaxDecodedPixels = 40_000_000;
@@ -100,6 +114,12 @@ internal sealed class ImageLibrary
     ///     picture is drawn as pixels.
     /// </summary>
     internal const int MaxVectorOperations = SvgTranslator.DefaultMaxOperations;
+
+    /// <summary>
+    ///     The divisors of the size of a picture that CanvasNet refuses for its size, tried in this order to find the size it has
+    ///     (the last is the smallest scale that CanvasNet takes, 0.001).
+    /// </summary>
+    private static readonly int[] SizeDivisors = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1000];
 
     /// <summary>
     ///     The fraction by which the wanted resolution of a vector picture may differ from the one it was drawn at before
@@ -209,7 +229,9 @@ internal sealed class ImageLibrary
     /// <param name="Picture">The picture that is a drawing, or <see langword="null"/>.</param>
     /// <param name="Problem">The problem with the source, or <see langword="null"/>.</param>
     /// <param name="Reason">Why the source is drawn as pixels (when neither of the others is set).</param>
-    private sealed record VectorOutcome(Picture? Picture, PictureProblem? Problem, string Reason);
+    /// <param name="NaturalWidth">The natural width that CanvasNet gave the picture, known when the source is drawn as pixels for a reason.</param>
+    /// <param name="NaturalHeight">The natural height that CanvasNet gave the picture, known when the source is drawn as pixels for a reason.</param>
+    private sealed record VectorOutcome(Picture? Picture, PictureProblem? Problem, string Reason, int NaturalWidth = 0, int NaturalHeight = 0);
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ImageLibrary"/> class.
@@ -317,11 +339,14 @@ internal sealed class ImageLibrary
     ///         will be placed at. A raster picture is the same for both asks (the PDF file scales it). A vector source (SVG,
     ///         Mermaid, PlantUML, Vega-Lite) is a drawing with the natural size that CanvasNet gives it whenever
     ///         <see cref="SvgTranslator"/> can draw it exactly (under every file access), and then both asks give the same
-    ///         drawing, which is sharp at any size. Otherwise the picture is drawn into pixels and
-    ///         <see cref="Picture.FallbackReason"/> tells why: the pixels are drawn again when those needed at the dpi of the
-    ///         style differ from the ones it has by more than ten percent; the width is limited by the style, by 8192 pixels,
-    ///         and by 16 million pixels in all. Pictures are cached by their source and width, so the same diagram used twice
-    ///         is drawn once.
+    ///         drawing, which is sharp at any size, whatever its natural size. Otherwise the picture is drawn into pixels and
+    ///         <see cref="Picture.FallbackReason"/> tells why: the asked-for natural size of such a picture is only its size (CanvasNet
+    ///         gives it without drawing it, so a drawing that is tens of thousands of units wide has one), and the pixels are
+    ///         drawn once, at the width it is placed at times the dpi of the style, never at the natural size; the width is
+    ///         limited by the style, by 8192 pixels on a side, and by 16 million pixels in all, and a note says so when the
+    ///         limit lowers the resolution. The picture keeps the natural size. A raster picture, a PDF page, and the like
+    ///         are drawn at the natural size and again when the pixels needed differ from the ones it has by more than ten
+    ///         percent. Pictures are cached by their source and width, so the same diagram used twice is drawn once.
     ///     </para>
     ///     <para>
     ///         Nothing is thrown for a bad picture: the problem is returned, with the diagnostic code that reports it. A
@@ -371,7 +396,6 @@ internal sealed class ImageLibrary
         // A source that CanvasNet draws as SVG is a drawing when it can be one; otherwise the reason goes with the pixels
         // that are drawn instead. A source that is pixels by nature (a PDF page, a slide, a Visio page, a model, a raster
         // file) is not a vector that was lost, so it has no reason
-        string? fallbackReason = null;
         if (!RasterExtensions.Contains(extension))
         {
             if (!_drawings.TryGetValue(renderKey, out var drawn))
@@ -392,11 +416,15 @@ internal sealed class ImageLibrary
                 return true;
             }
 
-            fallbackReason = drawn.Reason;
+            if (drawn.Reason.Length > 0)
+            {
+                // A vector drawing that cannot be translated is drawn as pixels at the size it is placed at, and never at its
+                // natural size, which may be far beyond what a surface holds (the natural size is only the proportions)
+                return TryGetPixelFallback(renderKey, data, extension, drawn, placedWidthPoints, style, rasterScale, out picture, out problem);
+            }
         }
 
-        var isDiagram = !string.IsNullOrEmpty(fallbackReason);
-        var natural = Decode(renderKey, data, extension, 0, rasterScale, isDiagram);
+        var natural = Decode(renderKey, data, extension, 0, rasterScale, false);
         if (natural.Picture is null)
         {
             problem = natural.Problem!;
@@ -408,18 +436,63 @@ internal sealed class ImageLibrary
         {
             var target = TargetWidth(picture, placedWidthPoints.Value, style);
             if (Math.Abs(target - picture.PixelWidth) > RedrawTolerance * picture.PixelWidth
-                && Decode(renderKey, data, extension, target, rasterScale, isDiagram).Picture is { } redrawn)
+                && Decode(renderKey, data, extension, target, rasterScale, false).Picture is { } redrawn)
             {
                 // A failed second drawing keeps the first one, which is only less sharp
                 picture = redrawn;
             }
         }
 
-        if (isDiagram)
+        return true;
+    }
+
+    /// <summary>
+    ///     Gets the picture of a vector source that cannot be a drawing: its natural size, which is all the layout needs, or
+    ///     pixels at the size it is placed at.
+    /// </summary>
+    /// <remarks>
+    ///     The natural size is the one CanvasNet gave the SVG, which needs no surface, so a picture of any size is placed. The
+    ///     pixels are drawn at the placed width and the dpi of the style, limited by the style, by 8192 pixels on each side,
+    ///     and by 16 million pixels in all (see <see cref="TargetWidth"/>); when a limit lowers the resolution, the picture
+    ///     has a note that says so. The picture keeps the natural size, because the placed size is worked out from it.
+    /// </remarks>
+    /// <param name="key">The key of the source with the resolution of the style.</param>
+    /// <param name="data">The source.</param>
+    /// <param name="extension">The extension of the source, in lower case.</param>
+    /// <param name="drawn">The outcome of the attempt to draw the source as vectors, with the natural size.</param>
+    /// <param name="placedWidthPoints">The width in points the picture will be placed at, or <see langword="null"/> for the natural size alone.</param>
+    /// <param name="style">The figure style that gives the resolution.</param>
+    /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels.</param>
+    /// <param name="picture">Receives the picture: the size alone when there is no placed width, else the pixels.</param>
+    /// <param name="problem">Receives the problem when the pixels cannot be drawn.</param>
+    /// <returns><see langword="true"/> when the picture is available.</returns>
+    private bool TryGetPixelFallback(string key, Source data, string extension, VectorOutcome drawn, double? placedWidthPoints, FigureStyle style, double rasterScale, out Picture picture, out PictureProblem problem)
+    {
+        var size = new Picture(null, drawn.NaturalWidth, drawn.NaturalHeight, true, []) { FallbackReason = drawn.Reason };
+        picture = size;
+        problem = null!;
+        if (placedWidthPoints is not > 0)
         {
-            picture = picture with { FallbackReason = fallbackReason };
+            return true;
         }
 
+        var wanted = placedWidthPoints.Value / 72 * style.Dpi;
+        var target = TargetWidth(size, placedWidthPoints.Value, style);
+        var pixels = Decode(key, data, extension, target, rasterScale, true);
+        if (pixels.Picture is null)
+        {
+            problem = pixels.Problem!;
+            return false;
+        }
+
+        // The picture keeps the natural size for the layout; the pixels are in the image
+        var notes = pixels.Picture.Notes;
+        if (ResolutionNote(size, wanted, target, style) is { } note)
+        {
+            notes = [.. notes, note];
+        }
+
+        picture = pixels.Picture with { PixelWidth = size.PixelWidth, PixelHeight = size.PixelHeight, Notes = notes, FallbackReason = drawn.Reason };
         return true;
     }
 
@@ -440,10 +513,11 @@ internal sealed class ImageLibrary
     private VectorOutcome Draw(Source data, FontLibrary fonts, double rasterScale)
     {
         ViewerSvg rendered;
+        int naturalWidth;
+        int naturalHeight;
         try
         {
-            using var stream = new MemoryStream(data.Bytes!, false);
-            rendered = _renderer(stream, data.Location, PictureRenderer.Options(data.Request(rasterScale), 0));
+            (rendered, naturalWidth, naturalHeight) = RenderVector(data, rasterScale);
         }
         catch (ViewerException ex) when (ex.Code == "unsupported-format")
         {
@@ -468,19 +542,132 @@ internal sealed class ImageLibrary
         var background = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase) ? PictureOptions.Read(data.Options).Background : null;
         var placement = background is null ? null : new SvgPlacement(rendered.Width, rendered.Height, background);
         return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement)
-            ? new VectorOutcome(new Picture(null, (int)Math.Round(drawing.Width), (int)Math.Round(drawing.Height), true, notes, drawing) { Problems = refusals }, null, string.Empty)
-            : new VectorOutcome(null, null, reason);
+            ? new VectorOutcome(new Picture(null, naturalWidth, naturalHeight, true, notes, drawing) { Problems = refusals }, null, string.Empty)
+            : new VectorOutcome(null, null, reason, naturalWidth, naturalHeight);
     }
 
+    /// <summary>
+    ///     Gets the SVG of a vector source and its natural size, whatever the natural size is.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         CanvasNet gives the SVG at the size of the pixels that it would draw, and it draws no more than 8192 pixels on a
+    ///         side, so it refuses a drawing that is wider or taller at its natural size (<c>size-limit</c>) even though the SVG
+    ///         has no pixels. The drawing itself has no such limit (the size it is placed at is what matters), so a source
+    ///         that CanvasNet refuses for its size is asked again at a half, a quarter, and so on of its size until CanvasNet
+    ///         gives it. The SVG of that size has the same <c>viewBox</c>, so the drawing is the same, and the natural size is
+    ///         the size of the reduced SVG times the divisor (known to within half the divisor, which is at most one part in 8192
+    ///         of the longer side: the divisor is the smallest that makes the SVG small enough). The sizing options of the picture
+    ///         (<c>scale</c> and <c>size</c>) are left out of the asks, because CanvasNet refuses them together with the scale
+    ///         that is asked for, and they are applied to the natural size here.
+    ///     </para>
+    ///     <para>
+    ///         Only a natural size beyond <see cref="MaxNaturalSize"/> is refused, with the size that it is.
+    ///     </para>
+    /// </remarks>
+    /// <param name="data">The source.</param>
+    /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels.</param>
+    /// <returns>The SVG that CanvasNet gave, and the natural width and height of the picture in user units.</returns>
+    /// <exception cref="ViewerException">Thrown when CanvasNet refuses the source, or the natural size is beyond the sanity bound.</exception>
+    private (ViewerSvg Rendered, int Width, int Height) RenderVector(Source data, double rasterScale)
+    {
+        var request = data.Request(rasterScale);
+        ViewerSvg? natural = null;
+        try
+        {
+            natural = Render(data, PictureRenderer.Options(request, 0));
+        }
+        catch (ViewerException ex) when (ex.Code == ErrorCodes.SizeLimit)
+        {
+            // Wider or taller than a surface holds: ask again at a fraction of the size
+        }
+
+        if (natural is not null)
+        {
+            return (natural, CheckedSize(data, natural.Width), CheckedSize(data, natural.Height));
+        }
+
+        var sizing = PictureOptions.Read(data.Options);
+        var kept = (request.Attributes ?? []).Where(pair => !pair.Key.Equals("scale", StringComparison.OrdinalIgnoreCase) && !pair.Key.Equals("size", StringComparison.OrdinalIgnoreCase)).ToList();
+        var reduced = request with { Attributes = kept.Count == 0 ? null : kept };
+        foreach (var divisor in SizeDivisors)
+        {
+            ViewerSvg rendered;
+            try
+            {
+                rendered = Render(data, PictureRenderer.Options(reduced, 0) with { Scale = 1.0 / divisor });
+            }
+            catch (ViewerException ex) when (ex.Code == ErrorCodes.SizeLimit)
+            {
+                continue;
+            }
+
+            // The sizing options apply to the natural size (the scale is not limited here, as it is for the size of a raster file,
+            // because the picture is not placed at it: only the proportions of a picture of this size matter)
+            var width = (double)rendered.Width * divisor;
+            var height = (double)rendered.Height * divisor;
+            if (sizing.Size is { } box)
+            {
+                (width, height) = box;
+            }
+            else if (sizing.Scale is { } factor)
+            {
+                (width, height) = (width * factor, height * factor);
+            }
+
+            return (rendered, CheckedSize(data, (int)Math.Round(Math.Min(width, int.MaxValue))), CheckedSize(data, (int)Math.Round(Math.Min(height, int.MaxValue))));
+        }
+
+        throw SizeRefusal(data, $"more than {8192L * SizeDivisors[^1]}");
+    }
+
+    /// <summary>
+    ///     Asks the renderer for the SVG of a source.
+    /// </summary>
+    /// <param name="data">The source.</param>
+    /// <param name="options">What to render.</param>
+    /// <returns>The SVG that the renderer gave.</returns>
+    private ViewerSvg Render(Source data, ViewerRenderOptions options)
+    {
+        using var stream = new MemoryStream(data.Bytes!, false);
+        return _renderer(stream, data.Location, options);
+    }
+
+    /// <summary>
+    ///     Checks one side of a natural size against the sanity bound.
+    /// </summary>
+    /// <param name="data">The source, for its name.</param>
+    /// <param name="side">The width or height in user units.</param>
+    /// <returns>The side, when it is within the bound.</returns>
+    /// <exception cref="ViewerException">Thrown when the side is more than <see cref="MaxNaturalSize"/>.</exception>
+    private static int CheckedSize(Source data, int side) =>
+        side <= MaxNaturalSize ? side : throw SizeRefusal(data, side.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>
+    ///     Makes the refusal of a natural size that is beyond the sanity bound: the one refusal for the size of a picture, and
+    ///     it does not advise a smaller width, because the width that a picture is placed at has no effect on it.
+    /// </summary>
+    /// <param name="data">The source, for its name.</param>
+    /// <param name="size">The size that was found, as text.</param>
+    /// <returns>The exception to throw.</returns>
+    private static ViewerException SizeRefusal(Source data, string size)
+    {
+        return new ViewerException(
+            ErrorCodes.SizeLimit,
+            $"'{data.Location.Name}' declares a side of {size} units, and a picture may declare at most {MaxNaturalSize}.",
+            "Correct the width, height, or viewBox of the drawing: it is the size that the drawing declares that is too large, not the size it is placed at.");
+    }
     /// <summary>
     ///     Chooses the pixel width to draw a vector picture at.
     /// </summary>
     /// <remarks>
     ///     The width follows the size the picture is placed at and the dpi of the style, between 64 pixels and the upper
-    ///     limit. The upper limit is the smallest of the style, 8192 pixels, and the width at which the picture (with its
-    ///     proportions) has 16 million pixels in all; the limit on the pixels is never raised for a minimum width, so a very
-    ///     tall or very wide picture is drawn narrower rather than larger than the limit (the width is rounded to whole
-    ///     pixels, so the area can exceed the limit by less than one pixel row or column).
+    ///     limit (see <see cref="WidthLimit"/>): the smallest of the style, 8192 pixels, the width at which the picture (with
+    ///     its proportions) is 8192 pixels high, and the width at which it has 16 million pixels in all. The limits are never
+    ///     raised for a minimum width, so a very tall or very wide picture is drawn narrower rather than larger than the
+    ///     limit (the width is rounded to whole pixels, so the area can exceed the limit by less than one pixel row or
+    ///     column). The natural size of the picture only gives the proportions: a picture of any natural size is drawn at
+    ///     the size it is placed at.
     /// </remarks>
     /// <param name="natural">The picture at its natural size, which gives the proportions.</param>
     /// <param name="placedWidthPoints">The width in points the picture is placed at.</param>
@@ -489,13 +676,66 @@ internal sealed class ImageLibrary
     internal static int TargetWidth(Picture natural, double placedWidthPoints, FigureStyle style)
     {
         var wanted = placedWidthPoints / 72 * style.Dpi;
-        var byPixels = Math.Sqrt(MaxVectorPixels * (double)natural.PixelWidth / Math.Max(natural.PixelHeight, 1));
-
-        // The area limit is applied last and the minimum of one pixel never raises it
-        var upper = Math.Max(Math.Min(Math.Min(style.MaxPixelWidth, 8192), byPixels), 1);
+        var (upper, _) = WidthLimit(natural, style);
         return (int)Math.Round(Math.Clamp(wanted, Math.Min(64, upper), upper));
     }
 
+    /// <summary>
+    ///     Gets the widest that a picture is drawn in pixels, and which limit it is.
+    /// </summary>
+    /// <param name="natural">The picture at its natural size, which gives the proportions.</param>
+    /// <param name="style">The figure style, whose <see cref="FigureStyle.MaxPixelWidth"/> is one of the limits.</param>
+    /// <returns>The width, at least 1, and the words that name the limit that applies.</returns>
+    private static (double Width, string Limit) WidthLimit(Picture natural, FigureStyle style)
+    {
+        var ratio = (double)Math.Max(natural.PixelWidth, 1) / Math.Max(natural.PixelHeight, 1);
+        var limits = new (double Width, string Limit)[]
+        {
+            (MaxPixelSide, $"the limit of {MaxPixelSide} pixels on a side"),
+
+            // The height of the pixels is the width over the ratio, and is limited as the width is; a whole number of
+            // pixels that does not pass the limit
+            (Math.Floor(MaxPixelSide * ratio), $"the limit of {MaxPixelSide} pixels on a side, because the picture is tall"),
+            (Math.Sqrt(MaxVectorPixels * ratio), $"the limit of {MaxVectorPixels / 1_000_000} million pixels in all"),
+
+            // Last, so that a style that allows what the others do not is not blamed for it
+            (style.MaxPixelWidth, $"the 'max-pixel-width' of the figure style, {style.MaxPixelWidth} pixels")
+        };
+
+        var upper = limits[0];
+        foreach (var limit in limits.Skip(1))
+        {
+            if (limit.Width < upper.Width)
+            {
+                upper = limit;
+            }
+        }
+
+        return (Math.Max(upper.Width, 1), upper.Limit);
+    }
+
+    /// <summary>
+    ///     Makes the note that says a picture is drawn at a lower resolution than the style asks for.
+    /// </summary>
+    /// <param name="natural">The picture at its natural size, which gives the proportions.</param>
+    /// <param name="wanted">The pixel width that the dpi of the style asks for at the size it is placed at.</param>
+    /// <param name="target">The pixel width the picture is drawn at.</param>
+    /// <param name="style">The figure style.</param>
+    /// <returns>The note, or <see langword="null"/> when the picture has the resolution that was asked for.</returns>
+    private static string? ResolutionNote(Picture natural, double wanted, int target, FigureStyle style)
+    {
+        // A picture placed so small that it is drawn at the minimum width is more sharp than asked for, never less
+        if (target >= Math.Round(wanted))
+        {
+            return null;
+        }
+
+        var (_, limit) = WidthLimit(natural, style);
+        var dpi = target / Math.Max(wanted, 1) * style.Dpi;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"the pixels are drawn at {target} pixels across (about {dpi:0} dpi at the size the picture is placed at), not the {Math.Round(wanted)} pixels that {style.Dpi} dpi asks for, because of {limit}.");
+    }
     /// <summary>
     ///     Makes the key under which the source of a picture is remembered.
     /// </summary>

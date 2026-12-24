@@ -219,13 +219,16 @@ public class ImageLibraryVectorTests
         Assert.True(library.TryGetPicture(File("pic.svg"), "doc.md", null, Style, FontLibrary.Default, out var natural, out _));
         var found = library.TryGetPicture(File("pic.svg"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
-        // Assert: pixels (drawn again at the placed width), with the natural size that a drawing would have had
+        // Assert: pixels at the placed width (300 points at 300 dpi), and the natural size that a drawing would have had, which is
+        // all that the picture asked for without a width holds
         Assert.True(found, problem?.Message);
         Assert.Null(picture.Drawing);
         Assert.NotNull(picture.Image);
         Assert.Contains(expected, picture.FallbackReason, StringComparison.Ordinal);
+        Assert.Null(natural.Image);
         Assert.Equal((200, 100), (natural.PixelWidth, natural.PixelHeight));
-        Assert.Equal(1250, picture.PixelWidth);
+        Assert.Equal((200, 100), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal((1250, 625), (picture.Image.Width, picture.Image.Height));
     }
 
     /// <summary>

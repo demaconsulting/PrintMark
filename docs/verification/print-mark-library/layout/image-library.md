@@ -4,6 +4,14 @@ This document describes the unit-level verification strategy for the `ImageLibra
 
 #### Verification Approach
 
+The pictures that are far wider or taller than a surface of pixels holds are verified in
+`Layout/ImageLibraryWidePictureTests.cs` with the issue's SVG (a frame, a line with a marker, and a label with a
+background filter) at 12000 by 600, 46446 by 3870, 3870 by 46446, and 20000 by 20000 units, and with a Mermaid diagram
+of 120 boxes. A picture that the translator would draw is forced into pixels by a renderer (the test seam of the
+library) that adds a paint server to the SVG that CanvasNet really gives, so the file that CanvasNet draws is the real
+one. The renderer seam also stands in for CanvasNet where a size is needed that CanvasNet does not give (a natural size
+beyond what any divisor reaches, a renderer that refuses every size).
+
 The unit is verified by unit tests in `Layout/ImageLibraryFormatTests.cs` (every kind that CanvasNet draws besides the
 rasters and SVG: a PDF page, a slide, a Visio page in a vsdx and a vsdm file, a model, and an equation, under every way
 of giving the library its files, with the fragment and the attributes, and with the files that a composition or a model
@@ -45,14 +53,18 @@ everywhere.
 #### Acceptance Criteria
 
 All scenarios below pass on every target framework. An exception for a bad file, a file read outside the resolver, a
-picture drawn twice for the same source and width, a diagram drawn twice for the same text, a vector picture drawn as
-pixels at a resolution that differs from the wanted one by more than ten percent, a missing report code or reason, a
-raster picture that is redrawn, a vector drawing whose natural size differs from the size of the pixel drawing of the
-same picture, a diagram that touches a file when the resolver is missing or confines file access, a message that holds a
-folder name, a picture that is drawn in part, a picture that is lost because it cannot be a drawing, a file that a
-picture names that is read when the resolver refuses it (outside the roots of a scope) or that is not read when the
-resolver allows it (inside the roots, or under a trusted scope), a search that goes on after a refusal, a file system
-access when the files are in memory, or a cache that a compilation of a loaded project shares with another is a failure.
+picture drawn twice for the same source and width, a diagram drawn twice for the same text, a page, slide, or model
+drawn as pixels at a resolution that differs from the wanted one by more than ten percent, a missing report code or
+reason, a raster picture that is redrawn, a vector drawing whose natural size differs from the natural size that
+CanvasNet gives the same picture, a wide or tall vector picture that is dropped or refused for its natural size, a
+vector picture that cannot be a drawing and is drawn as pixels at its natural size (or in more pixels than 8192 on a
+side or 16 million in all, or than the style allows), a lowered resolution that is not noted, a note that fails a strict
+build, a refusal for size that advises a smaller width, a diagram that touches a file when the resolver is missing or
+confines file access, a message that holds a folder name, a picture that is drawn in part, a picture that is lost
+because it cannot be a drawing, a file that a picture names that is read when the resolver refuses it (outside the roots
+of a scope) or that is not read when the resolver allows it (inside the roots, or under a trusted scope), a search that
+goes on after a refusal, a file system access when the files are in memory, or a cache that a compilation of a loaded
+project shares with another is a failure.
 
 #### Test Scenarios
 
@@ -75,15 +87,50 @@ access when the files are in memory, or a cache that a compilation of a loaded p
   same way as a picture of a figure: a PNG with alpha is decoded and keeps its alpha, a plain PNG and a JPEG are
   embedded unchanged, and a damaged PNG is reported with the reason that the figure path gives for it.
 - `ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth`: an SVG that cannot be a drawing (it has a gradient,
-  which the vector drawing refuses) is drawn as pixels at its natural size and again at the resolution of the placed
-  width.
+  which the vector drawing refuses) has only its size when asked without a width, and is drawn as pixels once, at the
+  resolution of the placed width; the picture keeps the natural size and the image has the pixels.
 - `ImageLibrary_TryGetPicture_Svg_WidthIsCapped`: the pixel width of such a picture is limited by the style and by the
   total pixels.
 - `ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit`: for a picture of 10 by 2 million pixels the width is
-  9 (what the limit of 16 million pixels allows), not the former minimum of 16, and an ordinary picture is limited by
-  the style only.
-- `ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle`: a pixel drawing within ten percent is kept and the
-  dots per inch of the style are used.
+  1 (what 8192 pixels in height allow), not the former minimum of 16, and an ordinary picture is limited by the style
+  only.
+- `ImageLibrary_TryGetPicture_Svg_PixelsFollowTheDpiOfTheStyle`: the pixels of such a picture are drawn at the
+  resolution that the dots per inch of the style give for the placed width, whether or not that is the natural width.
+- `ImageLibrary_TryGetPicture_WideSvg_IsADrawingAtItsNaturalSize` (`PrintMark-ImageLibrary-WideVectorPictures`): the SVG
+  of the issue at four sizes, up to 46446 and 20000 units a side, is a drawing with no fallback, no note, and no
+  problem, with the natural size kept (to one part in 8192 of the longer side where CanvasNet will not give it at its
+  natural size), asked with no width and at 450 points.
+- `ImageLibrary_TryGetPicture_SvgWithinTheSurfaceLimit_KeepsItsExactNaturalSize`: a picture within 8192 units has
+  exactly its natural size, asked once of the renderer.
+- `ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_IsADrawing`: the 12000 by 600 SVG is a drawing, and the same
+  drawing twice, from a trusted scope, a contained scope with each link mode, memory alone, and memory over a scope.
+- `ImageLibrary_TryGetPicture_WideDiagram_NoResolver_IsADrawing`: a diagram of 120 boxes (more than 8192 pixels wide) is
+  a drawing in a library without a resolver.
+- `ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_PixelsAtThePlacedWidth`: for each size, asked with no width
+  the picture is the size alone (neither image nor drawing) with the natural size and the reason, and asked with the
+  placed width it has the natural size and the pixels of 450 points at 300 dpi (1875 pixels across; a tall picture at 40
+  points: 167).
+- `ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_PixelsWhenTheTranslatorRefuses`: the 46446 by 3870 picture is 1950
+  pixels across at 468 points under every way of giving the files.
+- `ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_CapsAndNote`: the pixel width follows the dots per inch of
+  the style, is limited by `max-pixel-width` and by 8192 pixels, and a lowered resolution has one note that names the
+  pixels across, the dots per inch that come of it, the pixels that were asked for, and the limit; there is no note
+  otherwise.
+- `ImageLibrary_TryGetPicture_TallSvg_RefusedByTheTranslator_CappedByHeight`: a picture of 3870 by 46446 placed 4000
+  points wide is 682 pixels across and about 8192 high, within 16 million pixels, with a note that the picture is tall.
+- `ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_SamePlacedWidthIsServedFromTheCache`: the pixels of a
+  picture are drawn once for one placed width.
+- `ImageLibrary_TryGetPicture_SizeLimitOfTheRenderer_IsAskedAgainAtAFraction`: a renderer that refuses the natural size
+  (`size-limit`) is asked again at half, with the same drawing and the natural size twice the reduced one, and a `scale`
+  of the picture is applied to the natural size and left out of the asks.
+- `ImageLibrary_TryGetPicture_NaturalSizeBeyondTheBound_IsRefusedWithoutAdviceOnTheWidth`: a natural size of 20 million
+  units is a `PM0025` problem that names the size and the bound and does not advise a smaller width or scale.
+- `ImageLibrary_TryGetPicture_RendererRefusesEverySize_IsTheSameRefusal`: a renderer that refuses every size is asked at
+  the natural size and at each of the ten divisors, none below 0.001, and gives the same refusal.
+- `ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce`: a picture of an ordinary size is asked of the renderer once.
+- `ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit`: the width limit for a wide, a square, a tall, and an
+  extreme picture is the smallest of the style, 8192 pixels, the width at which the height is 8192, and the width at
+  which the area is 16 million pixels.
 - `ImageLibrary_TryGetPicture_Raster_NotRedrawn`: a raster picture is the same for every placed width.
 - `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn as vector
   drawings without a file or resolver.

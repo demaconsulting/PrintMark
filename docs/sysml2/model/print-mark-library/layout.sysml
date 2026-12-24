@@ -28,6 +28,7 @@ package PrintMarkLibrary_LayoutSubsystem {
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FigureWideLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs");
             designFiles = ("docs/design/print-mark-library/layout.md");

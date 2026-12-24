@@ -125,9 +125,10 @@ sections:
                 title: >-
                   The ImageLibrary shall draw a picture that is drawn as pixels (an SVG or a diagram that cannot be a
                   vector drawing) at a resolution that fits the width it is placed at and the dots per inch of the
-                  figure style, limited to a maximum width in pixels and in total pixels (a very tall or very wide
-                  picture is drawn narrower than the usual minimum rather than larger than the limit), shall keep a
-                  drawing whose resolution is close to the wanted one, and shall never redraw a raster picture.
+                  figure style, limited to a maximum width in pixels, a maximum on each side, and in total pixels (a
+                  very tall or very wide picture is drawn narrower than the usual minimum rather than larger than the
+                  limit), shall keep a page, slide, or model whose resolution is close to the wanted one, and shall
+                  never redraw a raster picture.
                 justification: |
                   A picture that is pixels must be sharp in print without drawing more pixels than a page can use, and
                   drawing it again for every use wastes time.
@@ -137,8 +138,43 @@ sections:
                   - ImageLibrary_TryGetPicture_Svg_DrawnAtResolutionOfPlacedWidth
                   - ImageLibrary_TryGetPicture_Svg_WidthIsCapped
                   - ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit
-                  - ImageLibrary_TryGetPicture_Svg_CloseResolutionKept_DpiFromStyle
+                  - ImageLibrary_TryGetPicture_Svg_PixelsFollowTheDpiOfTheStyle
                   - ImageLibrary_TryGetPicture_Raster_NotRedrawn
+
+              - id: PrintMark-ImageLibrary-WideVectorPictures
+                title: >-
+                  The ImageLibrary shall place a vector picture (an SVG file or a diagram) of any natural size, tens of
+                  thousands of user units wide or tall included, at the size it is placed at and never refuse it for
+                  being large, drawing it as a vector drawing whenever it can be drawn exactly, and otherwise as pixels
+                  at the placed width times the dots per inch of the figure style, limited by the maximum pixel width of
+                  the style, by 8192 pixels on each side (for a very tall picture too), and by 16 million pixels in
+                  all, and never at the natural size; shall keep the natural size of the picture for the layout; shall
+                  say so in a note (information, which does not fail a strict build) when a limit lowers the
+                  resolution below the one that the placed width and the dots per inch ask for; and shall refuse
+                  only a natural size beyond 8000000 user units on a side, with a message that names the size and
+                  gives no advice about the placed width, which cannot help.
+                justification: |
+                  The design views that diagram tools write are tens of thousands of units wide, and a picture that
+                  is dropped because of its natural size takes a whole diagram from a controlled document, with advice
+                  that does not work; what a page shows is decided by the size the picture is placed at. A surface of
+                  pixels is limited, a drawing is not, so the natural size is learned without drawing pixels, and the
+                  pixels are drawn at the placed size. A lower resolution that the author did not ask for must be
+                  told, but it is a note, because the picture is complete.
+                tests:
+                  - ImageLibrary_TryGetPicture_WideSvg_IsADrawingAtItsNaturalSize
+                  - ImageLibrary_TryGetPicture_SvgWithinTheSurfaceLimit_KeepsItsExactNaturalSize
+                  - ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_IsADrawing
+                  - ImageLibrary_TryGetPicture_WideDiagram_NoResolver_IsADrawing
+                  - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_PixelsAtThePlacedWidth
+                  - ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_PixelsWhenTheTranslatorRefuses
+                  - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_CapsAndNote
+                  - ImageLibrary_TryGetPicture_TallSvg_RefusedByTheTranslator_CappedByHeight
+                  - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_SamePlacedWidthIsServedFromTheCache
+                  - ImageLibrary_TryGetPicture_SizeLimitOfTheRenderer_IsAskedAgainAtAFraction
+                  - ImageLibrary_TryGetPicture_NaturalSizeBeyondTheBound_IsRefusedWithoutAdviceOnTheWidth
+                  - ImageLibrary_TryGetPicture_RendererRefusesEverySize_IsTheSameRefusal
+                  - ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce
+                  - ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit
 
               - id: PrintMark-ImageLibrary-Diagrams
                 title: >-

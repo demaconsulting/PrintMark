@@ -1488,11 +1488,14 @@ internal static partial class Paginator
     }
 
     /// <summary>
-    ///     Removes repeated diagnostics (the furniture of every page reports the same missing field).
+    ///     Removes repeated diagnostics: the furniture of every page reports the same missing field. A diagnostic is the same
+    ///     as another only when it has the same severity, code, message, and place (source and line), so the same problem in
+    ///     two places is reported twice, once for each place, and the diagnostics of the furniture (which have no place) are
+    ///     reported once.
     /// </summary>
     private static List<Diagnostic> RemoveDuplicates(List<Diagnostic> diagnostics)
     {
-        var seen = new HashSet<(DiagnosticSeverity, string, string)>();
-        return diagnostics.Where(d => seen.Add((d.Severity, d.Code, d.Message))).ToList();
+        var seen = new HashSet<(DiagnosticSeverity, string, string, string?, int?)>();
+        return diagnostics.Where(d => seen.Add((d.Severity, d.Code, d.Message, d.Source, d.Line))).ToList();
     }
 }

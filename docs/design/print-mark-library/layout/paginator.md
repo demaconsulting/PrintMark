@@ -282,7 +282,12 @@ too tall is placed anyway (alone on its page, extending beyond the content area)
 is forced, and the settling loop stops after a fixed number of passes. Problems found in the content or the templates
 (characters that cannot be shown, unknown blocks, unknown templates, templates of unequal width, text that does not fit
 a layer, pictures that cannot be found, table-of-contents numbers that do not settle) are returned as diagnostics, not
-as exceptions; repeated diagnostics (the furniture of every page reports the same missing field) are removed.
+as exceptions. Repeated diagnostics are removed (`RemoveDuplicates`), and only those that are the same in everything: a
+diagnostic is dropped when an earlier one has the same severity, code, message, source, and line. The furniture of every
+page reports the same problem on every page (a missing image of a layer, text that does not fit its box, a missing
+field), and those diagnostics have no source and no line, so they are one; the same problem of the content at two places
+(three pictures that cannot be drawn for the same reason, in one file or in several) differs in its place and is
+reported for each place, so that the author finds every one of them and a strict build is judged by all of them.
 
 #### Dependencies
 

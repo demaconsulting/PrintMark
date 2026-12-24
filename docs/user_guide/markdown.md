@@ -427,11 +427,11 @@ of a bitmap. They stay sharp at any zoom and at the resolution of the printer, t
 labels are real text that a reader can select and search and that assistive technology reads inside the figure. The
 picture has the same size and place as it would have as pixels, so the pages of the document do not change.
 
-A picture is drawn as a vector graphic only when all of it can be drawn exactly. Otherwise the whole picture is drawn
-as pixels, at the resolution that fits its size on the page (300 pixels per inch by default, at most 3600 pixels wide;
-see `dpi` and `max-pixel-width` of the figure style, which apply to these pictures only), and a warning (`PM0038`)
-says why. The picture is complete, but a vector drawing was lost, so a strict build fails on it. What is drawn as
-pixels:
+A picture is drawn as a vector graphic only when all of it can be drawn exactly. Otherwise the whole picture is drawn as
+pixels, at the resolution that fits the size it is placed at on the page (300 pixels per inch by default, at most 3600
+pixels wide; see `dpi` and `max-pixel-width` of the figure style, which apply to these pictures only), and a warning
+(`PM0038`) says why. The picture is complete, but a vector drawing was lost, so a strict build fails on it. What is
+drawn as pixels:
 
 - an SVG that uses a gradient, a pattern, a mask, a clip path, or a filter other than a plain background behind a label;
 - an SVG with an embedded or linked image (also a linked file that is read), a style sheet (a `style` element), `use`,
@@ -440,6 +440,20 @@ pixels:
 - a picture with text in a character that no bundled font has, for example Japanese;
 - a picture with more than 200,000 drawing operations;
 - a diagram that cannot be drawn as vector graphics (rare).
+
+### Very Wide and Tall Pictures
+
+Tools that draw architecture diagrams write SVG files that are tens of thousands of units wide (12000 by 600, 46446 by
+3870). Such a picture is judged by the size it is placed at, never by its natural size, so it is not dropped or refused
+for being large: `![Design](design.svg)` scales it to the width of the page, `{width=600px}` places it 600 pixels wide,
+and `{width=100%}` places it at the full width, in each case with its proportions kept. When the picture can be drawn
+exactly it is a vector graphic at any size. When it cannot (it is in the list above), the pixels are drawn once, at the
+width it is placed at times the `dpi` of the figure style, and never at the natural size. They are also limited by
+`max-pixel-width`, by 8192 pixels on a side (a very tall picture is drawn narrower), and by 16 million pixels in all.
+When one of these limits lowers the resolution below what `dpi` asks for, a note (`PM0026`, information) says so; a note
+does not fail a strict build, but the warning `PM0038` that the picture is pixels does. Only a picture that declares
+more than 8000000 units on a side is refused (`PM0025`): correct its `width`, `height`, or `viewBox`. Each figure that
+has a problem is reported at its own file and line.
 
 A PNG or JPEG file is never redrawn: it is embedded as it is. A picture that is pixels by nature (a PDF page, a slide, a
 Visio page, a model, a raster file) is not on this list: no vector drawing was lost, so it is not reported.

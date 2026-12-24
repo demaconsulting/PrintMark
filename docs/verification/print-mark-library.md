@@ -919,6 +919,35 @@ reads the PDF file back.
   the build in a strict project.
 - `PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn` (`PrintMark-Lib-PictureOptionsReported`):
   A size together with a scale is the warning `PM0025`, no image is drawn, and the line that names the image is written.
+- `PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`, in
+  `PrintMarkLibraryWideFigureTests.cs`): The three figures of the issue (a 12000 by 600 SVG with a marker and a label
+  filter, with no width, with a width of 600 pixels, and with the full width) are drawn as vectors with no diagnostic,
+  no image object, and the label three times as text, with files from a trusted scope, a scope that confines file access
+  (within and block), memory, memory over a scope, and memory alone through the overload that returns the bytes.
+- `PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`): A diagram of 120
+  boxes in a row, written in the Markdown and compiled with no resolver, is drawn as vectors with no diagnostic.
+- `PrintMarkLibrary_WideFigures_WideSvgWithGradient_EveryFileAccess_PixelsAtThePlacedWidth`
+  (`PrintMark-Lib-WideFigures`): The same three figures with a gradient (so that they are pixels) are images of 1950,
+  1875, and 1950 pixels across (the width of the page and 600 pixels at 300 dots per inch, never the natural 12000)
+  under every way of giving the files, each with its own warning `PM0038` at its own line (3, 5, and 7), no `PM0025`,
+  and no information diagnostic.
+- `PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithGradient_PixelsWithinTheLimits` (`PrintMark-Lib-WideFigures`):
+  A 46446 by 3870 and a 3870 by 46446 picture with a gradient are two images, none more than 8192 pixels on a side or 16
+  million pixels in all, a wide one and a tall one, with a `PM0038` for each and no refusal.
+- `PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun` (`PrintMark-Lib-WideFigures`): The 46446 by 3870 picture,
+  drawn and as pixels, gives the same bytes when compiled twice and from memory, a trusted scope, and memory over a
+  scope.
+- `PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings` (`PrintMark-Lib-WideFigures`): In a strict project
+  the three figures with a gradient fail the build with exactly three errors, all `PM0038`, the three figures drawn as
+  vectors pass with nothing reported, and the lax project of the first succeeds with three warnings.
+- `PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass` (`PrintMark-Lib-WideFigures`): A document with a vector and a pixel
+  figure of 46446 by 3870 units is a PDF/A-3a, -3b, and -3u file with no PDF/A or accessibility finding, and one image.
+- `PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice` (`PrintMark-Lib-WideFigures`):
+  A picture that declares 30 million units is the one `PM0025` of its line that names the file and the bound of 8000000
+  and does not advise a smaller width, and the document is still written.
+- `PrintMarkLibrary_WideFigures_ThreeFailingFigures_InTwoFiles_AreThreeDiagnostics`
+  (`PrintMark-Lib-DiagnosticsPerPlace`): Three pictures that are not found in two Markdown sources are three `PM0024`
+  diagnostics, `docs/a.md` lines 3 and 7 and `docs/b.md` line 3, not one.
 - `PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine` (`PrintMark-Lib-InlineImages`): In a strict
   project, pictures in a sentence, in a list item, and in a quotation are drawn on their lines with no diagnostic: one
   image object (the raster file used three times) and one vector picture, three `Figure` elements with their

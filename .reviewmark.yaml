@@ -87,6 +87,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPictureOptionsTests.cs"  # integration (picture options)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryWideFigureTests.cs"  # integration (wide figures)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPandocParityTests.cs"  # integration tests (Pandoc)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs"  # integration tests (text fidelity)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs"  # integration tests (polish)
@@ -577,6 +578,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"    # subsystem tests (vector figures)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FigureWideLayoutTests.cs"         # subsystem tests (wide figures)
 
   # PrintMarkLibrary-Layout-FontLibrary Review (one per unit)
   - id: PrintMarkLibrary-Layout-FontLibrary
@@ -691,6 +693,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFormatTests.cs"       # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryWidePictureTests.cs"  # unit tests (wide pictures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs"     # unit tests (resolver)
@@ -759,6 +762,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs"     # unit tests (diagnostics)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
   - id: PrintMarkLibrary-Layout-PageNumbering

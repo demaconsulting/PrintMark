@@ -452,29 +452,32 @@ state by comparing the rows of a style that states every default with those of a
 
 `LayoutFigure` asks `ImageLibrary.TryGetPicture` for the picture twice: first without a width to learn its natural size,
 then with the width in points that it will be placed at, so that a picture that is drawn as pixels is drawn sharply (a
-vector drawing is the same for both asks and is sharp at any size). The size is `FigureSize`: the size the author asked
-for (a width and/or height, as a length or percentage of the frame or content height), or the natural size at 0.75
-points per pixel, scaled to keep the proportions, never wider than the frame and never taller than the maximum height of
-the figure style. The natural size of a vector drawing is the size of the pixel drawing of the same picture, so the row
-has the same size, and the pages the same breaks, whichever way a picture is drawn. Notes of the renderer become
-informational diagnostics. When the library says that a picture could not be a vector drawing
-(`Picture.FallbackReason`), one warning with the code `PM0038` is reported once for the figure: the message "The image
-'name' is drawn as pixels, not as vectors: ..." (or "The diagram (.mmd) is ..." for a diagram) with the reason, and the
-source and line of the figure. It is a warning, not information, because a vector drawing was lost although the picture
-is complete; the compiler makes it an error in a strict project (`ApplyStrictToLayout`). When the picture is drawn
-without a file that it links (an image of an SVG that the content resolver refused or that is missing:
-`Picture.Problems`), one warning with the code `PM0024` per file is reported, with the reason that CanvasNet gave ("A
-file that the picture links cannot be used: ..."), and so is a parameter or an attribute that the kind of picture does
-not use (`PM0044`); the figure is still placed, and a strict project makes each an error as well. The messages name the
-picture with its fragment ("The image 'report.pdf#page=2'"), and an image in a line of text reports the same. A picture
-with alternative text (or a caption, which then serves as the text) gets a figure element; a picture with neither is
-decoration without an element. The picture is one row (holding the image or the drawing) that stays with a caption below
-it; a caption above is laid out first and stays with the picture. The picture is aligned as the style says. A picture
-that cannot be used is replaced by `FallBack`: a warning with the code of the problem (`PM0024`, `PM0025`, or `PM0026`),
-source, and line is reported and the source of a diagram is laid out as a code block, or a line `[Image: name]` as a
-paragraph; such a figure takes no number. The natural size that the library gives a picture already includes the `scale`
-or `size` of its options, so `FigureSize` needs nothing more: a figure is placed at the scaled size unless the author
-asked for a width or a height.
+vector drawing is the same for both asks and is sharp at any size). The first ask of a picture that cannot be a drawing
+is answered with the natural size alone and nothing is drawn, so that a picture of any natural size is placed, and the
+pixels are drawn once, for the second. The size is `FigureSize`: the size the author asked for (a width and/or height,
+as a length or percentage of the frame or content height), or the natural size at 0.75 points per pixel, scaled to keep
+the proportions, never wider than the frame and never taller than the maximum height of the figure style. The natural
+size of a vector drawing, and of the pixels of a vector source that could not be a drawing, is the natural size that
+CanvasNet gives the picture, so the row has the same size, and the pages the same breaks, whichever way a picture is
+drawn. Notes of the renderer become informational diagnostics (the note of a picture whose pixels are drawn at a lower
+resolution than the style asks for, because of a limit, is one of them, an information that does not fail a strict
+build). When the library says that a picture could not be a vector drawing (`Picture.FallbackReason`), one warning with
+the code `PM0038` is reported once for the figure: the message "The image 'name' is drawn as pixels, not as vectors:
+..." (or "The diagram (.mmd) is ..." for a diagram) with the reason, and the source and line of the figure. It is a
+warning, not information, because a vector drawing was lost although the picture is complete; the compiler makes it an
+error in a strict project (`ApplyStrictToLayout`). When the picture is drawn without a file that it links (an image of
+an SVG that the content resolver refused or that is missing: `Picture.Problems`), one warning with the code `PM0024` per
+file is reported, with the reason that CanvasNet gave ("A file that the picture links cannot be used: ..."), and so is a
+parameter or an attribute that the kind of picture does not use (`PM0044`); the figure is still placed, and a strict
+project makes each an error as well. The messages name the picture with its fragment ("The image 'report.pdf#page=2'"),
+and an image in a line of text reports the same. A picture with alternative text (or a caption, which then serves as the
+text) gets a figure element; a picture with neither is decoration without an element. The picture is one row (holding
+the image or the drawing) that stays with a caption below it; a caption above is laid out first and stays with the
+picture. The picture is aligned as the style says. A picture that cannot be used is replaced by `FallBack`: a warning
+with the code of the problem (`PM0024`, `PM0025`, or `PM0026`), source, and line is reported and the source of a diagram
+is laid out as a code block, or a line `[Image: name]` as a paragraph; such a figure takes no number. The natural size
+that the library gives a picture already includes the `scale` or `size` of its options, so `FigureSize` needs nothing
+more: a figure is placed at the scaled size unless the author asked for a width or a height.
 
 ##### Inline images
 

@@ -15,7 +15,11 @@ prints the table of every code with its cause and its fix, and the library serve
 
 The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagnostic that belongs to no file has no
 `file:line:` part. Warnings go to standard error and notes to standard output. Codes are never reused or renumbered once
-released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
+released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text. A
+problem that is found at several places of the document is reported once for each place, with its own file and line
+(three figures that cannot be drawn for the same reason are three diagnostics, so a strict build is judged by all of
+them and you can correct each one); a problem of the running header, footer, or layers of a page template, which belongs
+to no place and would be found again on every page, is reported once.
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
@@ -56,8 +60,8 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0022` | Warning (Error, strict) | A layer's text does not fit its box, or a signer block is taller than a page |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
-| `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, unsupported, or lacks a page |
-| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn |
+| `PM0025` | Warning (Error, strict) | A figure image is damaged, unsupported, over 8000000 units, or lacks a page |
+| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; a note, for example low resolution |
 | `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
@@ -205,15 +209,21 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
   picture links to and the scope refuses: the picture is drawn without it. A line such as `[Image: alt text]` takes the
   place of a picture that is lost. It is a warning, so a draft still builds, and an error in a strict build, so a
   document with a missing figure is not published.
-- `PM0025` means that the picture is damaged, is too large, is a kind that CanvasNet does not draw, or is a page, slide,
-  or view that the file does not have (`spec.pdf#page=9` when the file has two pages) or a fragment or option value that
-  cannot be used (a theme that does not exist, `size` together with `scale`). The message for an unsupported kind lists
-  the file extensions that are drawn: PNG, JPEG, GIF, BMP, TIFF, JPEG 2000, SVG, PDF, PowerPoint, Visio (`.vsdx` and
-  `.vsdm`), OpenSCAD, Mermaid, PlantUML, Vega-Lite, and MathML. Like `PM0024` it is an error in a strict build.
-- `PM0026` means that a diagram cannot be drawn: its source has an error, or a data file or include of it (the data
-  file of a Vega-Lite chart, a file that a PlantUML diagram includes) is missing or refused by the file scope, and the
-  message gives the reason. The source is shown as a code block.
-  It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing.
+- `PM0025` means that the picture is damaged, declares a size of more than 8000000 units on a side, is a kind that
+  CanvasNet does not draw, or is a page, slide, or view that the file does not have (`spec.pdf#page=9` when the file has
+  two pages) or a fragment or option value that cannot be used (a theme that does not exist, `size` together with
+  `scale`). The message for an unsupported kind lists the file extensions that are drawn: PNG, JPEG, GIF, BMP, TIFF,
+  JPEG 2000, SVG, PDF, PowerPoint, Visio (`.vsdx` and `.vsdm`), OpenSCAD, Mermaid, PlantUML, Vega-Lite, and MathML. A
+  picture is never refused because it is wide: the size it has on the page decides, and a drawing of tens of thousands
+  of units is placed like any other, so the one refusal for size is for a declared size beyond 8000000 units, and
+  correcting the `width`, `height`, or `viewBox` of the drawing is what helps (a smaller width on the image does not).
+  Like `PM0024` it is an error in a strict build.
+- `PM0026` means that a diagram cannot be drawn: its source has an error, or a data file or include of it (the data file
+  of a Vega-Lite chart, a file that a PlantUML diagram includes) is missing or refused by the file scope, and the
+  message gives the reason. The source is shown as a code block. It is an error in a strict build. As a note it carries
+  a message of the renderer that did not stop the drawing, or says that a picture drawn as pixels has a lower resolution
+  than `dpi` asks for because a limit applies (`max-pixel-width`, 8192 pixels on a side, or 16 million pixels in all); a
+  note never fails a strict build.
 - `PM0044` means that an option of a picture did nothing, and the picture is drawn without it. Either an attribute
   after an image or a fence is neither PrintMark's (`width`, `height`, `alt`, `caption`, `#label`, `.class`) nor an
   option of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`,

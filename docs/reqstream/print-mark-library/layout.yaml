@@ -1048,6 +1048,39 @@ sections:
               - PrintMark-SvgTranslator-NeverThrows
               - PrintMark-SvgTranslator-Arguments
 
+          - id: PrintMark-Layout-WideFigures
+            title: >-
+              The Layout subsystem shall place a figure whose picture is far wider or taller than a surface of pixels
+              holds (tens of thousands of user units) at the size it is placed at, as a vector drawing whenever the
+              picture can be drawn exactly and otherwise as pixels at the placed width and the dots per inch of the
+              figure style, limited by the figure style and by the size of a surface, and shall not drop such a figure
+              or judge it by its natural size.
+            justification: |
+              Whole architecture diagrams are tens of thousands of units wide; a document that loses them, or refuses
+              them for their natural size, is missing its most important figures, and the size a figure has on the page
+              is what decides how it is drawn.
+            tests:
+              - LayoutSubsystem_FigureWide_Drawing_PlacedAtTheAskedSize
+              - LayoutSubsystem_FigureWide_VeryWideAndVeryTallDrawings_FitThePage
+              - LayoutSubsystem_FigureWide_Pixels_DpiAndMaxPixelWidthApply
+              - LayoutSubsystem_FigureWide_Pixels_NeverDroppedForTheNaturalSize
+            children:
+              - PrintMark-ImageLibrary-WideVectorPictures
+
+          - id: PrintMark-Layout-DiagnosticsPerPlace
+            title: >-
+              The Layout subsystem shall report a problem of the document at every place where it is found, with the
+              source and the line of that place, so that figures that fail in the same way in several places are one
+              diagnostic for each place, and shall report once a problem of the furniture of the pages that has no place
+              and is found on every page.
+            justification: |
+              An author corrects a problem where it is reported, and a strict build is judged by what it reports; a
+              diagnostic that stands for several places hides all but one of them.
+            tests:
+              - LayoutSubsystem_FigureWide_ThreeFiguresInTwoFiles_AreThreeDiagnostics
+            children:
+              - PrintMark-Paginator-DiagnosticsPerPlace
+
           - id: PrintMark-Layout-PictureProblems
             title: >-
               The Layout subsystem shall report a picture that cannot be found, read, or drawn with its source and line

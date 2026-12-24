@@ -1555,6 +1555,47 @@ sections:
           - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
           - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
 
+      - id: PrintMark-Lib-WideFigures
+        title: >-
+          The library shall place a figure whose picture is far wider or taller than 8192 pixels (a design view of
+          tens of thousands of user units) at the size it is placed at, instead of dropping it: as a vector drawing
+          where it can be drawn exactly (with no width, a width of 600 pixels, or the full width), and otherwise as
+          pixels at the placed width and the dots per inch of the figure style, limited by the figure style, by 8192
+          pixels on each side, and by 16 million pixels in all, with a note when a limit lowers the resolution that does
+          not fail a strict build, under every way of giving the compiler its files and in memory, with the same file
+          for the same input, a valid PDF/A file, and an accessible structure.
+        tags: [system]
+        justification: |
+          SysML2Tools and similar tools write diagrams that are tens of thousands of units wide; they belong in the
+          design documents that are built with this library, and a build that drops them, or fails on their size with
+          advice that does not work, cannot publish those documents.
+        children:
+          - PrintMark-Layout-WideFigures
+        tests:
+          - PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors
+          - PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors
+          - PrintMarkLibrary_WideFigures_WideSvgWithGradient_EveryFileAccess_PixelsAtThePlacedWidth
+          - PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithGradient_PixelsWithinTheLimits
+          - PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun
+          - PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings
+          - PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass
+          - PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice
+
+      - id: PrintMark-Lib-DiagnosticsPerPlace
+        title: >-
+          The library shall report a problem of the document once for each place where it is found, with the source
+          and the line, so that three figures in two files that fail in the same way are three diagnostics and a strict
+          build fails for each of them, and shall report once a problem of the running header, footer, or layers that
+          has no place.
+        tags: [system]
+        justification: |
+          An author corrects a problem where it is reported; a single diagnostic for several figures leaves the others
+          to be found one build at a time.
+        children:
+          - PrintMark-Layout-DiagnosticsPerPlace
+        tests:
+          - PrintMarkLibrary_WideFigures_ThreeFailingFigures_InTwoFiles_AreThreeDiagnostics
+
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-
           The library shall number figures, tables, and listings in order, with a label and numbering that the theme

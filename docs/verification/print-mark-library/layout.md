@@ -229,6 +229,24 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   an SVG file stays a vector drawing through a contained scope, that
   pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still
   gives a document.
+- `LayoutSubsystem_FigureWide_Drawing_PlacedAtTheAskedSize` and
+  `LayoutSubsystem_FigureWide_VeryWideAndVeryTallDrawings_FitThePage` (`PrintMark-Layout-WideFigures`, in
+  `Layout/FigureWideLayoutTests.cs`): the SVG of the issue (12000 by 600 units, with a marker and a label filter) with
+  no width, with a width of 600 pixels, and with the full width is three drawings placed at the width of the page, 450
+  points, and the width of the page with the proportions of 20 to 1 and no diagnostic; a 46446 by 3870 and a 3870 by
+  46446 drawing are drawings placed within the page (the wide one at the width of the page, the tall one at most as high
+  as the content) with their proportions and no diagnostic.
+- `LayoutSubsystem_FigureWide_Pixels_DpiAndMaxPixelWidthApply` and
+  `LayoutSubsystem_FigureWide_Pixels_NeverDroppedForTheNaturalSize` (`PrintMark-Layout-WideFigures`, in the same file):
+  the same picture with a gradient, so that it is pixels, placed 3 inches wide is 900 pixels across at 300 dots per
+  inch, 450 at 150, and 500 when the maximum pixel width is 500, in which case an information diagnostic `PM0026` says
+  that the resolution was lowered by `max-pixel-width` (the pixels across, the 900 that were asked for, the 300 dots per
+  inch) beside the one warning `PM0038`; the 12000 by 600 picture with no width, with 600 pixels, and with the full
+  width, the 46446 by 3870 picture, and the 3870 by 46446 picture are five images of 1950, 1875, 1950, 1950 pixels
+  across and a tall one within 8192 pixels, five `PM0038` warnings with five lines, and no `PM0025` or `PM0024`.
+- `LayoutSubsystem_FigureWide_ThreeFiguresInTwoFiles_AreThreeDiagnostics` (`PrintMark-Layout-DiagnosticsPerPlace`, in
+  the same file): three figures of two Markdown files that are pixels for the same reason (the same message) are three
+  `PM0038` diagnostics with the files and lines `a.md` 1, `a.md` 5, and `b.md` 1, and three images.
 - `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows`
   (`PrintMark-Layout-PictureFileAccess`, in `Layout/FigureLayoutTests.cs`): with the image library of a scope that
   confines file access and of a trusted scope, an SVG picture that links to a real, readable PNG outside the folder of

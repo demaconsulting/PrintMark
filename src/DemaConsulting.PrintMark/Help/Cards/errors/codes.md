@@ -53,8 +53,8 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
 | PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. Shorten it. |
 | PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. Fix the path. |
-| PM0025 | Warning, Error in strict | An image is damaged, too large, of an unsupported kind, or a page is missing. |
-| PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning), or the renderer has a note (Info). |
+| PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
+| PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
 | PM0027 | Warning | Table columns are too narrow even with long words broken. Shorten the text. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |

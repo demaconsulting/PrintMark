@@ -550,3 +550,19 @@ sections:
                   - Paginator_CrossReferences_ForwardReference_ResolvesWithoutReport
                   - Paginator_CrossReferences_PageForm_WritesThePageOfTheTarget
                   - Paginator_CrossReferences_PageForm_UsesTheLabelOfThePageRun
+
+              - id: PrintMark-Paginator-DiagnosticsPerPlace
+                title: >-
+                  The Paginator shall remove a diagnostic only when it is the same as an earlier one in severity, code,
+                  message, source, and line, so that the same problem at several places of the document is reported
+                  once for each place, and shall report once a problem of the running header, footer, or a layer, which
+                  has no place and is found again on every page.
+                justification: |
+                  An author fixes a problem at the place it is reported; three figures that fail in the same way are
+                  three places to fix, and a strict build must not hide two of them behind the message of the first. The
+                  furniture of every page finds the same problem again and again, which is one problem, not one for each
+                  page.
+                tests:
+                  - Paginator_Paginate_SameMessageInThreePlaces_KeepsEveryDiagnostic
+                  - Paginator_Paginate_SameMessageAtTheSamePlace_IsReportedOnce
+                  - Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce

@@ -69,10 +69,13 @@ fonts, pictures, and the files that pictures name are read (the library has no f
 the SVG text of a diagram in memory).
 
 The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the faces of the font library, with
-no PDF
-type) whenever they can be drawn exactly, at the same size and in the same place as the pixels that they replace would
-be, so that the pages of a document do not depend on how a picture is drawn; the renderer writes the drawing. A picture
-that cannot be a drawing is drawn as pixels and reported by the warning `PM0038`.
+no PDF type) whenever they can be drawn exactly, at the same size and in the same place as the pixels that they replace
+would be, so that the pages of a document do not depend on how a picture is drawn; the renderer writes the drawing. A
+picture that cannot be a drawing is drawn as pixels and reported by the warning `PM0038`. A picture is placed at the
+size it has on the page, whatever its natural size: a design view that is tens of thousands of units wide is a drawing
+like any other, and when it has to be pixels they are drawn at the placed width and the resolution of the figure style
+(limited by the style and by the size of a surface), never at the natural size. The problems of the document are
+reported once for each place, so that figures that fail in the same way are one diagnostic for each figure.
 
 All coordinates are in points (1/72 inch) from the top-left corner of the page with the vertical axis pointing down.
 

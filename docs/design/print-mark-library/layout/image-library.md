@@ -19,8 +19,10 @@ and never lets a bad picture stop the document.
 - **`Picture`** (`Image`, `PixelWidth`, `PixelHeight`, `IsVector`, `Notes`, `Drawing`, `FallbackReason`,
   `Problems`): a picture ready to be placed. Exactly one of `Image` (the PDF image of a raster picture or of a
   vector source drawn as pixels) and `Drawing` (the `VectorDrawing` of paths and text, see *SvgTranslator Design*) is
-  set. `PixelWidth` and `PixelHeight` are the size in pixels; for a drawing they are the size of the pixel drawing of
-  the same picture, which is the natural size, so that the layout is the same whichever way a picture is drawn.
+  set (or neither, for the size alone of a picture that is not yet drawn, see *TryGetPicture*). `PixelWidth` and
+  `PixelHeight` are the size in pixels; for a drawing, and for the pixels of a vector source that could not be a
+  drawing, they are the natural size of the picture (never the size of the pixels, which is `Image.Width` and
+  `Image.Height`), so that the layout is the same whichever way a picture is drawn.
   `IsVector` says that the picture can be drawn again at another resolution (it comes from a source that CanvasNet
   draws at any size: an SVG or a diagram, a page of a PDF file, a slide, a Visio page, a model; a raster file is not),
   `Notes` are notes of the renderer that do not stop its use, `FallbackReason` tells why a vector source is drawn as
@@ -167,11 +169,13 @@ the problem says so. A file that was found is copied to memory (within the size 
 location it was found at.
 
 Every source that is not a raster file then goes the vector route first (see *Drawing a vector source*): when it gives a
-drawing, the picture is that drawing, the same for the natural size and for any placed width; when CanvasNet reports a
-mistake in the source, or a page, slide, or view that does not exist, or a fragment value that cannot be used, that is
-the problem; when CanvasNet says that the source is pixels by nature (`unsupported-format` of `RenderSvg`), there is no
-reason and the picture is decoded as pixels; otherwise the reason is kept and the picture is decoded as pixels. The
-pixel route decodes the picture at its natural size: a PNG or JPEG that the PDF library can embed goes in unchanged (a
+drawing, the picture is that drawing, the same for the natural size and for any placed width, whatever its natural size
+(a drawing is never refused for being large); when CanvasNet reports a mistake in the source, or a page, slide, or view
+that does not exist, or a fragment value that cannot be used, that is the problem; when CanvasNet says that the source
+is pixels by nature (`unsupported-format` of `RenderSvg`), there is no reason and the picture is decoded as pixels;
+otherwise the reason is kept and the picture is drawn as pixels at the size it is placed at (*Pixels of a vector source*
+below), and never at its natural size. The pixel route of a source that is pixels by nature decodes the picture at its
+natural size: a PNG or JPEG that the PDF library can embed goes in unchanged (a
 PNG the library finds damaged is reported as damaged without decoding); a PNG with an alpha channel, interlacing,
 palette transparency, or an unknown critical chunk, a JPEG the library cannot embed, every other raster format, and the
 vector sources that are not drawings are decoded or drawn by CanvasNet into pixels (`PictureRenderer.Rasterize`, which
@@ -179,11 +183,27 @@ converts the surface to a PDF image and splits the notes). When a placed width i
 again (`IsVector`: a vector source drawn as pixels, a page, a slide, a model), the width in pixels that fits that width
 at the dots per inch of the figure style is chosen (limited by the maximum width of the style, by 8192 pixels, and by 16
 million pixels in all: the limit on the pixels is never raised for a minimum width, so a very tall or very wide picture,
-for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 16 pixels rather than larger than the
+for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 64 pixels rather than larger than the
 limit; `TargetWidth`), and the picture is drawn again when that differs from the natural drawing by more than ten
 percent (a failed second drawing keeps the first). Raster files and vector drawings are never drawn again. The reason
 for a fallback is attached to the picture (`FallbackReason`) for the caller to report. Postcondition: `true` with the
 picture, or `false` with the problem; nothing is thrown for a bad picture.
+
+##### Pixels of a vector source (`TryGetPixelFallback`)
+
+A vector source that the translator cannot draw is the case of the very wide design view: its natural size may be tens
+of thousands of user units, far beyond the 8192 pixels that CanvasNet draws on a side, and the natural size says nothing
+about the size it has on the page. The unit therefore never draws such a picture at its natural size. Asked without a
+width, it answers with the size alone: a picture with the natural size, the `FallbackReason`, and neither an image nor a
+drawing, which is all the layout needs to work out the placed size. Asked with the placed width, it draws the pixels
+once, at `placed / 72 x dpi` pixels across, limited (`WidthLimit`) by the smallest of the following: the 8192 pixels of
+a side, the width at which the picture (with its proportions) is 8192 pixels high (so a very tall picture is drawn
+narrow), the width at which it has 16 million pixels in all, and `max-pixel-width` of the figure style (named last, so
+that a style that allows what the others do not is not blamed). The picture that comes back has the **natural** size in
+`PixelWidth` and `PixelHeight` and the pixels in `Image`. When a limit lowers the resolution below the one that the dpi
+of the style asks for, the picture has a note (`ResolutionNote`) that gives the pixels across, the dpi that comes of it,
+the pixels the dpi asks for, and the limit; the block layouter reports it as an information diagnostic `PM0026`, which
+does not fail a strict build, together with the warning `PM0038` that the picture is pixels.
 
 The cache key of a source is the folder of the Markdown file, the path, the fragment, and the normalized options (a file
 is looked for next to the Markdown file) or the folder, the extension, the normalized options, and a hash of the text
@@ -196,7 +216,8 @@ the drawings are remembered per resolution.
 ##### Drawing a vector source (`Draw`)
 
 The natural size and the check that CanvasNet accepts the source come from CanvasNet, so that the layout is the one that
-pixels would have and the errors are the ones that the pixel route reports. Every source that is not a raster file (an
+pixels would have and the errors are the ones that the pixel route reports (see *Natural size beyond a surface* for a
+picture that CanvasNet will not give at its natural size). Every source that is not a raster file (an
 SVG file, a Mermaid, PlantUML, or Vega-Lite diagram, a MathML equation, a file or inline) is given to the renderer in
 memory (`PictureRenderer.Vector`, which is `CanvasNetViewer.RenderSvg`) as a stream with its location, the fragment, the
 attributes, and the options above; for a source that is pixels by nature `RenderSvg` answers `unsupported-format`, the
@@ -217,6 +238,9 @@ embedded as data), so the picture is the same wherever the files came from. The 
   follows, because it would fail the same way; any other failure of the renderer on hostile or damaged input (an input
   or output, argument, format exception, and the like) is a `PM0026` problem of that picture with the message of the
   failure, never an exception.
+- Only a natural size beyond 8000000 units on a side (`MaxNaturalSize`, a little below the largest size that can be
+  learned) is refused for its size, as `PM0025`, with a message that names the file and does not advise a smaller width
+  or scale, because the width that a picture is placed at has no effect on a size that a drawing declares.
 - A MathML equation is a vector source like the diagrams: CanvasNet gives its SVG text and the translator draws it with
   the math font that PrintMark bundles.
 - An SVG composition (an SVG whose `image` elements link PDF pages, slides, Visio pages, models, or rasters) comes back
@@ -225,6 +249,21 @@ embedded as data), so the picture is the same wherever the files came from. The 
   such a composition is drawn as pixels with the reason for `PM0038` until the translator can draw them. The files that
   it links are read through the resolver, relative to the SVG and without the fragment of the link, so a file outside
   the roots of a confining scope is refused (`PM0024`) and never opened, whatever its kind.
+
+##### Natural size beyond a surface (`RenderVector`)
+
+CanvasNet gives the SVG of a source at the size of the pixels that it would draw, and a surface has at most 8192 pixels
+on a side, so `RenderSvg` refuses a drawing that is larger at its natural size (`size-limit`), even though the SVG holds
+no pixels and the drawing has no such limit. The unit asks again for that source at one half, one quarter, and so on of
+its size (the divisors 2, 4, 8, 16, 32, 64, 128, 256, 512, and 1000, the last being the smallest scale that CanvasNet
+takes), stopping at the first that CanvasNet gives. The SVG of that size keeps the `viewBox`, so the drawing is the
+same, and the natural size of the picture is the size of that SVG times the divisor, known to within half the divisor,
+which is one part in 8192 of the longer side (the shorter side of an extreme picture is known to the same number of
+units, which does not matter to the layout, which only scales the picture to the page). The `scale` and `size` options
+of the picture are left out of these asks, because CanvasNet refuses a size together with a scale, and are applied to
+the natural size here. If no divisor is enough, or the natural size is beyond `MaxNaturalSize`, the picture is refused
+(`PM0025`). The seam of the renderer (`PictureRenderer.VectorRenderer`) is called for each ask, so a test can give it
+any size.
 
 ##### PictureRenderer
 
@@ -284,7 +323,9 @@ reason of the resolver, also when it is over a limit), is damaged, of an unsuppo
 has an error or a file that it needs is refused (diagram failed). The exceptions of the PDF library and of CanvasNet for
 hostile or damaged input are caught by type and turned into a problem with the message of the library; a CanvasNet
 failure carries its own location and hint into the message. Only the codes, not the exceptions, leave the unit. The
-caller (the block layouter) reports the problem once per use and chooses the fallback.
+caller (the block layouter) reports the problem once per use and chooses the fallback. The problem is reported at the
+file and line of the figure; the paginator removes a diagnostic only when it is the same in severity, code, message,
+source, and line, so three figures that fail in the same way are three diagnostics.
 
 A picture that cannot be a vector drawing is not an error. The reason (the translator's reason) travels in
 `FallbackReason` with a picture that is drawn as pixels, and the block layouter reports it as the warning `PM0038` (an

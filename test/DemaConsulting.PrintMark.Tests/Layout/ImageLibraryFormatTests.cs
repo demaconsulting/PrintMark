@@ -474,7 +474,7 @@ public class ImageLibraryFormatTests
         using (owner)
         {
             // Act
-            var found = Get(library, File("comp.svg"), null, out var picture, out var problem);
+            var found = Get(library, File("comp.svg"), 195, out var picture, out var problem);
 
             // Assert
             Assert.True(found, problem?.Message);
@@ -516,7 +516,7 @@ public class ImageLibraryFormatTests
         var library = new ImageLibrary(recording, []);
 
         // Act
-        var found = Get(library, File("comp.svg"), null, out var picture, out var problem);
+        var found = Get(library, File("comp.svg"), 150, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);

@@ -89,8 +89,10 @@ places it, and the `caption` style styles the caption text. The theme [[#theme]]
 - `caption`: `above` or `below` (default); `number`: `true` (default) numbers the captions; `label`: the text before
   the caption, default `Figure {n}: `.
 - `space-before` and `space-after`: 0 to 1000 points; default 8 and 12.
-- `dpi` (36 to 1200, default 300): the resolution of a picture that is drawn as pixels.
-- `max-pixel-width` (64 to 8192, default 3600): the most pixels across for such a picture.
+- `dpi` (36 to 1200, default 300): the resolution of a picture that is drawn as pixels, at the size it is placed at.
+- `max-pixel-width` (64 to 8192, default 3600): the most pixels across for such a picture, which is also limited to 8192
+  pixels on a side and {{maxVectorPixels}} in all; a note (`PM0026`, information) tells when a limit lowers the
+  resolution.
 
 Diagrams and SVG pictures are vector graphics when they can be, so these two keys do not change them. They
 apply only to a picture that falls back to pixels (`PM0038`, warning), see [[markdown/figures]]; a PNG or
