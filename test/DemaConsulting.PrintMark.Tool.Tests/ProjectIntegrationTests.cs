@@ -342,6 +342,48 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the exact command line of issue 58, that a revisions part with
+    ///     <c>show-empty: false</c> in a document without revisions leaves the part out (one page under --strict, with no
+    ///     diagnostic), that without the key the same document has two pages, and that the key stays an error on another
+    ///     kind of part.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict()
+    {
+        // Arrange: the project of the issue, with and without the key, and a project that puts the key on a content part
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string Project = "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: revisions, kind: revisions, start: next KEY}\n  - {id: body, files: [body.md], start: next}\n";
+        Write(folder, "docs/body.md", "# Introduction\n\nThis document has no revisions metadata.\n");
+        Write(folder, "docs/printmark.yaml", Project.Replace(" KEY", string.Empty, StringComparison.Ordinal));
+        Write(folder, "docs/omit.yaml", Project.Replace("KEY", ", show-empty: false", StringComparison.Ordinal));
+        Write(folder, "docs/wrong.yaml", "printmark: 1\nparts:\n  - {id: body, files: [body.md], show-empty: false}\n");
+
+        // Act
+        var kept = Runner.RunSeparately(out _, out var keptError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "kept.pdf");
+        var omitted = Runner.RunSeparately(out _, out var omittedError, folder.Path, "dotnet", _dllPath, "docs/omit.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "omitted.pdf");
+        var wrong = Runner.RunSeparately(out _, out var wrongError, folder.Path, "dotnet", _dllPath, "docs/wrong.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "wrong.pdf");
+
+        // Assert: two pages without the key, one page with it and nothing reported, and an error for the other kind of part
+        Assert.Equal(0, kept);
+        Assert.DoesNotContain("PM00", keptError, StringComparison.Ordinal);
+        using var keptDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "kept.pdf")));
+        Assert.Equal(2, keptDocument.PageCount);
+        Assert.Contains("No revisions recorded.", PdfFile.AllText(keptDocument), StringComparison.Ordinal);
+        Assert.Equal(0, omitted);
+        Assert.DoesNotContain("PM00", omittedError, StringComparison.Ordinal);
+        using var omittedDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "omitted.pdf")));
+        Assert.Equal(1, omittedDocument.PageCount);
+        var text = PdfFile.AllText(omittedDocument);
+        Assert.Contains("This document has no revisions metadata.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("No revisions recorded.", text, StringComparison.Ordinal);
+        Assert.Equal(1, wrong);
+        Assert.Contains("PM0012", wrongError, StringComparison.Ordinal);
+        Assert.Contains("'show-empty'", wrongError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "wrong.pdf")));
+    }
+
+    /// <summary>
     ///     Test that a missing picture (PM0024) is a warning that leaves a PDF file without --strict, and an error that
     ///     leaves none with it, for plain Markdown files and for a project (issue 28).
     /// </summary>

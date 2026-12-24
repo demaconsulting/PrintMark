@@ -90,6 +90,16 @@ The XML documentation of `DocumentSpec` and `ProjectFile` states what the code d
 are used by the compiler, and every kind of part, not only the content kind, is laid out and rendered (finding
 ProjectFile#5). This is checked by review of the source comments, as no test can observe a comment.
 
+#### Revisions show-empty key
+
+- `ProjectFile_Parse_RevisionsShowEmpty_IsReadAndDefaultsToTrue` (`PrintMark-ProjectFile-RevisionsShowEmpty`):
+  `show-empty: false` and `show-empty: true` on revisions parts are read as written with no diagnostic (the key was an
+  unknown key, `PM0013`, before), a revisions part without the key and a signatories part hold true.
+- `ProjectFile_Parse_RevisionsShowEmpty_BadValueOrOtherKind_IsErrorWithLine`
+  (`PrintMark-ProjectFile-RevisionsShowEmpty`): `maybe`, a quoted `"false"`, and `0` are one `PM0012` error at the line
+  of the value, and the key on a content, signatories, cover, or contents part is the one `PM0012` error that names the
+  kind; there is no `PM0013`, and no project results.
+
 #### Appendix key
 
 - `ProjectFile_Parse_AppendixKey_IsReadForContentParts` (`PrintMark-ProjectFile-PartAppendix`, in

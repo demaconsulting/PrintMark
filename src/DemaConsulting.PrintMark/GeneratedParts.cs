@@ -23,6 +23,15 @@ internal static class GeneratedParts
         new([], [TitleHeading(part, part.Title ?? theme.Signatories.Title, true)]);
 
     /// <summary>
+    ///     Tells whether the metadata lists at least one revision (a missing key and an empty list both have none).
+    /// </summary>
+    /// <param name="theme">The theme that names the metadata key of the revisions.</param>
+    /// <param name="metadata">The metadata that holds the list of revisions.</param>
+    /// <returns><see langword="true"/> when there is at least one revision.</returns>
+    public static bool HasRevisions(Theme theme, MetaMap metadata) =>
+        metadata.TryGet(theme.Revisions.Key, out var value) && (value is not MetaList list || list.Items.Count > 0);
+
+    /// <summary>
     ///     Builds the document of a revision history part: its heading and the table of revisions.
     /// </summary>
     /// <param name="part">The part.</param>

@@ -134,6 +134,7 @@ so on by its position. The keys that a kind accepts are:
 | `groups` | `signatories` | The ids of the groups of signers to print |
 | `anchors` | `signatories` | `true` or `false` for the e-signature anchors |
 | `signature-fields` | `signatories` | `true` or `false` for empty PDF signature fields |
+| `show-empty` | `revisions` | `false` leaves the part out when the document has no revisions; default `true` |
 
 A key that is valid for another kind but not for this one is an error. A `content` part needs `files`, and every input
 file may be listed once in the whole document. The `toc` key of a part only decides whether the headings of that part

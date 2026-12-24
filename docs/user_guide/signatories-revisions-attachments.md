@@ -412,6 +412,21 @@ The heading of the part ("Revision History" by default) is listed in the table o
 `toc: false` on the part it is left out of the contents, while the part is still in the document, with its place in the
 bookmarks. The same key works on a `signatories` part and on a `content` part.
 
+A document that has no revisions yet prints the heading and the text of the `empty` key on a page of its own. To leave
+that page out, write `show-empty: false` on the part:
+
+```yaml
+parts:
+  - {id: history, kind: revisions, start: next, show-empty: false}
+  - {id: body, files: [guide.md], start: next}
+```
+
+When the document has no revisions (no `revisions` key, or an empty list), the part is omitted entirely: it has no page,
+no heading, no entry in the table of contents, and no bookmark, and the page count, `{pages}`, and the page numbers of
+the later parts follow the pages that remain. As soon as there is one revision (also one that `--meta` or the host
+adds), the part is printed as usual. The default is `true`, which keeps today's page with the text for no revisions. The
+key is valid on `revisions` parts only; on any other kind it is an error (`PM0012`) that names the kind.
+
 An entry is a map of keys, or a plain text, which is taken as the description. A description with several lines keeps
 its line breaks inside the cell. The table is an ordinary table of the document, so the style `table` decides the look,
 and the header row repeats on every page that continues it. The `revisions` key of the theme controls the rest:

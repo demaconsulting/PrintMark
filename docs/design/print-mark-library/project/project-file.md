@@ -77,6 +77,10 @@ signatories or revisions part reads its own keys; a content part needs `files`, 
 A content, signatories, or revisions part also reads `toc` (`ReadInToc`: `true` or `false`, true when it is not written;
 a value that is not one is a `PM0012` error at the value, and the key on a cover, back cover, table of contents, or list
 is the existing error that names the kind), and `ProjectLoader` keeps it when it expands an `each-file` part.
+A revisions part also reads `show-empty` (`true` or `false`, true when it is not written; `PartSpec.ShowEmpty`): `false`
+asks the compiler to leave the part out when the document has no revisions. A value that is not a switch is a `PM0012`
+error at the value, and the key on any other kind of part is the existing `PM0012` error that names the kind; the key
+is never an unknown key (`PM0013`). `ProjectLoader` copies the part unchanged, so the key survives loading.
 A missing `id` becomes `part-{index}`; an `id` that is empty or only white space is an error at the line of the `id`
 (an empty identifier could not name the part in diagnostics or fields), and a repeated `id` is an error.
 

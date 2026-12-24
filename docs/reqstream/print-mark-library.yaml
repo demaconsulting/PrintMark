@@ -2189,19 +2189,27 @@ sections:
       - id: PrintMark-Lib-RevisionHistory
         title: >-
           The library shall generate a revision history table from the revisions in the metadata, repeat its header on
-          every page, and show a text when there are no revisions.
+          every page, show a text when there are no revisions, and leave the part out of the document when there are
+          none and the project says show-empty: false.
         tags: [system]
         justification: |
           A controlled document states how it changed. Generating the table from the metadata keeps it equal to the
-          version recorded in the headers and the file properties.
+          version recorded in the headers and the file properties. A document that has no revisions yet must be able to
+          leave out a page that only says so, without a second project file.
         children:
           - PrintMark-Compiler-GeneratedParts
+          - PrintMark-Compiler-OmitEmptyRevisions
+          - PrintMark-ProjectFile-RevisionsShowEmpty
           - PrintMark-Layout-Tables
           - PrintMark-Theming-ContentStyles
           - PrintMark-Theming-RevisionStyles
         tests:
           - PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading
           - PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_IssueReproduction_OneNotTwoPages
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_Omitted_LeavesNoContentsEntryAndMovesPageNumbers
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_Output_IsDeterministicAndPdfAAndPdfUaValid
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_MetaOverrideCreatesTheFirstRevision_KeepsThePart
 
       - id: PrintMark-Lib-Attachments
         title: >-

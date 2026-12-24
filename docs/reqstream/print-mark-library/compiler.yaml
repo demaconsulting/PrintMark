@@ -1194,6 +1194,25 @@ sections:
             tests:
               - PrintMarkCompiler_CompileProject_RevisionsAndSignatoriesParts_PrintTheMetadata
 
+          - id: PrintMark-Compiler-OmitEmptyRevisions
+            title: >-
+              The Compiler shall leave a revisions part whose project entry says show-empty: false out of the document
+              when the metadata has no revisions (a missing key or an empty list), so that it has no page, heading,
+              contents entry, bookmark, or destination and the page count, the page numbers, and the numbering of the
+              later parts follow the pages that remain, and shall keep the part, with its page and heading, when there
+              is at least one revision, when show-empty is true, and when it is not written.
+            justification: |
+              A document without a revision table must not print a page that only says there is none, and the omission
+              must leave no trace (an empty contents entry, a bookmark to nowhere, or a wrong page count) that a reader
+              or a conformance check would find.
+            tests:
+              - PrintMarkCompiler_GeneratedParts_HasRevisions_ZeroOneAndManyEntries
+              - PrintMarkCompiler_Revisions_ShowEmptyFalse_NoRevisions_OmitsThePart
+              - PrintMarkCompiler_Revisions_ShowEmptyFalse_OneRevision_KeepsThePartAndItsTable
+              - PrintMarkCompiler_Revisions_ShowEmptyTrueOrAbsent_KeepsHeadingAndEmptyText
+              - PrintMarkCompiler_Revisions_OmittedPart_NoContentsEntryBookmarkOrAnchorAndPagesFollow
+              - PrintMarkCompiler_Revisions_ShowEmptyFalse_ManyRevisions_ContinueOverPagesWithTheHeader
+
           - id: PrintMark-Compiler-GeneratedSignatories
             title: >-
               The Compiler shall produce the signatories part of a project as a titled block of the signers listed in

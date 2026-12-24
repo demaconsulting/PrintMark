@@ -1096,6 +1096,19 @@ reads the PDF file back.
   prints the heading and the table of the revisions of the metadata; the second repeats the table header on every page
   for many revisions and shows the text of the theme when there are none. These scenarios, and the signatory ones, are
   in `SignatoryTests.cs` and `SignatureFieldTests.cs` and carry the system prefix.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_IssueReproduction_OneNotTwoPages` (`PrintMark-Lib-RevisionHistory`): The
+  exact project of issue 58 (a revisions part and a body, no `revisions` metadata) has two pages without the key (the
+  page of "No revisions recorded." and the body, footers "Page 2 of 2") and one page with `show-empty: false` (footer
+  "Page 1 of 1", no heading or empty text, one outline item), with no diagnostic in either.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_Omitted_LeavesNoContentsEntryAndMovesPageNumbers`
+  (`PrintMark-Lib-RevisionHistory`): With a contents part before it, the omitted part has no contents entry and the
+  body is listed on page 2; with one revision the contents list "Revision History" on page 2 and the body on page 3.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_Output_IsDeterministicAndPdfAAndPdfUaValid`
+  (`PrintMark-Lib-RevisionHistory`): For every PDF/A-3 level, the document with the omitted part is identical for two
+  compilations, has no PDF/A or accessibility finding, and passes the accessibility check of the file.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_MetaOverrideCreatesTheFirstRevision_KeepsThePart`
+  (`PrintMark-Lib-RevisionHistory`): A revision that the host creates with `Meta` (`revisions.0.*`) keeps the part of a
+  `show-empty: false` project; without the override the part is omitted.
 - `PrintMarkLibrary_Attachments_Sources_AreEmbeddedAsAssociatedFiles` (`PrintMark-Lib-Attachments`): The two sources
   `docs/a.md` and `docs/b.md` are embedded as `a.md` and `b.md` (relative to their common folder, never to the working
   folder), as UTF-8 text without a byte-order mark, with the media type of Markdown, the relationship Source, the

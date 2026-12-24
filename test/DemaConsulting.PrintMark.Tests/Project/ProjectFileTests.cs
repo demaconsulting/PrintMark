@@ -173,6 +173,47 @@ public class ProjectFileTests
     }
 
     /// <summary>
+    ///     Proves that <c>show-empty</c> on a revisions part is read (<c>false</c> leaves an empty part out), that it defaults
+    ///     to <c>true</c>, and that a part of another kind does not take it.
+    /// </summary>
+    [Fact]
+    public void ProjectFile_Parse_RevisionsShowEmpty_IsReadAndDefaultsToTrue()
+    {
+        // Act
+        var (model, diagnostics) = Parse("printmark: 1\nparts:\n  - {id: a, files: [a.md]}\n  - {id: off, kind: revisions, show-empty: false}\n  - {id: on, kind: revisions, show-empty: true}\n  - {id: plain, kind: revisions}\n  - {id: sign, kind: signatories}\n");
+
+        // Assert: no diagnostic (the key was PM0013 before), and the three revisions parts hold false, true and the default true
+        Assert.Empty(diagnostics);
+        Assert.NotNull(model);
+        Assert.Equal([true, false, true, true, true], model.Parts.Select(part => part.ShowEmpty));
+    }
+
+    /// <summary>
+    ///     Proves that a value of <c>show-empty</c> that is not <c>true</c> or <c>false</c> is a project file error (PM0012)
+    ///     with file and line, and that the key is an error that names the kind on every part that is not a revisions part.
+    /// </summary>
+    [Theory]
+    [InlineData("{id: r, kind: revisions, show-empty: maybe}", "true or false")]
+    [InlineData("{id: r, kind: revisions, show-empty: \"false\"}", "true or false")]
+    [InlineData("{id: r, kind: revisions, show-empty: 0}", "true or false")]
+    [InlineData("{id: r, files: [a.md], show-empty: false}", "not valid for a part of kind 'content'")]
+    [InlineData("{id: r, kind: signatories, show-empty: false}", "not valid for a part of kind 'signatories'")]
+    [InlineData("{id: r, kind: cover, show-empty: false}", "not valid for a part of kind 'cover'")]
+    [InlineData("{id: r, kind: toc, show-empty: false}", "not valid for a part of kind 'toc'")]
+    public void ProjectFile_Parse_RevisionsShowEmpty_BadValueOrOtherKind_IsErrorWithLine(string part, string expected)
+    {
+        // Act
+        var (model, diagnostics) = Parse($"printmark: 1\nparts:\n  - {{id: a, files: [a.md]}}\n  - {part}\n");
+
+        // Assert: PM0012 (never PM0013 unknown key) at the line of the part
+        Assert.Null(model);
+        var error = Assert.Single(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal((DiagnosticCodes.ProjectFileProblem, 4), (error.Code, error.Line ?? 0));
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(diagnostics, d => d.Code == DiagnosticCodes.UnknownKey);
+    }
+
+    /// <summary>
     ///     Proves that unknown keys warn with a suggestion and free-form keys do not.
     /// </summary>
     [Fact]

@@ -94,7 +94,7 @@ examples before writing a key.
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
 | Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
 | Signature page and signatories | `signatures`, `theme/signatories` |
-| Revision history | `revisions` |
+| Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |
 | Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |

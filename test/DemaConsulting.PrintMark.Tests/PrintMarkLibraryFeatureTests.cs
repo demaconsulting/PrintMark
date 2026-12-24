@@ -4027,6 +4027,143 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves the reproduction of issue 58 end to end: a document without revisions metadata whose revisions part says
+    ///     <c>show-empty: false</c> has one page, with no heading, bookmark, or text of the part, and the footer counts one
+    ///     page; the same project without the key has the two pages that it always had (the page of "No revisions
+    ///     recorded." and the body), and the footer counts two.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Revisions_ShowEmptyFalse_IssueReproduction_OneNotTwoPages()
+    {
+        // Arrange: the project and the body of the issue, with the key and without it
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/body.md", "# Introduction\n\nThis document has no revisions metadata.\n");
+        const string Project = "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: revisions, kind: revisions, start: next KEY}\n  - {id: body, files: [body.md], start: next}\n";
+        Write(scratch, "docs/printmark.yaml", Project.Replace(" KEY", string.Empty, StringComparison.Ordinal));
+        Write(scratch, "docs/omit.yaml", Project.Replace("KEY", ", show-empty: false", StringComparison.Ordinal));
+
+        // Act
+        using var kept = CompileProject(scratch, "docs/printmark.yaml", out var keptResult);
+        using var omitted = CompileProject(scratch, "docs/omit.yaml", out var omittedResult);
+
+        // Assert: no diagnostic in either (so none under --strict), and 2 pages against 1
+        Assert.DoesNotContain(keptResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(omittedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, kept.PageCount);
+        Assert.Contains("Revision History", kept.Text(0), StringComparison.Ordinal);
+        Assert.Contains("No revisions recorded.", kept.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Page 2 of 2", kept.Text(1), StringComparison.Ordinal);
+        Assert.Equal(1, omitted.PageCount);
+        Assert.Contains("This document has no revisions metadata.", omitted.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", omitted.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("No revisions recorded.", omitted.AllText, StringComparison.Ordinal);
+        Assert.Contains("Page 1 of 1", omitted.Text(0), StringComparison.Ordinal);
+        Assert.Equal(["Introduction"], omitted.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Equal(["Revision History", "Introduction"], kept.Document.Outline.Descendants().Select(item => item.Title));
+    }
+
+    /// <summary>
+    ///     Proves that an omitted revisions part leaves no entry in the table of contents of the document and moves the
+    ///     page numbers that the contents print: the same project lists "Revision History" with the page of the part when a
+    ///     revision exists, and lists only the body, on the page that follows the contents, when none does.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Revisions_ShowEmptyFalse_Omitted_LeavesNoContentsEntryAndMovesPageNumbers()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+        const string Project = "printmark: 1\nmetadata:\n  title: Guide\n  METADATA\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: rev, kind: revisions, start: next, show-empty: false}\n  - {id: body, files: [a.md], start: next}\n";
+
+        // Act
+        using var none = Build(scratch, Project.Replace("METADATA", "author: Ann", StringComparison.Ordinal), out var noneResult);
+        using var one = Build(scratch, Project.Replace("METADATA", "revisions: [{version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}]", StringComparison.Ordinal), out var oneResult);
+
+        // Assert
+        Assert.DoesNotContain(noneResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(oneResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, none.PageCount);
+        var contentsOfNone = none.Text(0);
+        Assert.Contains("Alpha", contentsOfNone, StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", contentsOfNone, StringComparison.Ordinal);
+        Assert.Matches(@"Alpha[\s.]*\b2\b", contentsOfNone);
+        Assert.Single(none.Links(0));
+        Assert.Equal(3, one.PageCount);
+        var contentsOfOne = one.Text(0);
+        Assert.Matches(@"Revision History[\s.]*\b2\b", contentsOfOne);
+        Assert.Matches(@"Alpha[\s.]*\b3\b", contentsOfOne);
+        Assert.Equal(2, one.Links(0).Count);
+        Assert.Contains("Page 2 of 2", none.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Page 3 of 3", one.Text(2), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a document whose empty revisions part is omitted is a valid PDF/A-3 file at every level, passes the
+    ///     accessibility check, and is identical for identical input, with and without compressed streams.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Revisions_ShowEmptyFalse_Output_IsDeterministicAndPdfAAndPdfUaValid(PdfALevel level)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nmetadata: {title: Guide}\nparts:\n  - {id: contents, kind: toc, title: Contents}\n  - {id: rev, kind: revisions, start: next, show-empty: false}\n  - {id: body, files: [a.md], start: next}\n");
+        var options = new CompileOptions { PdfA = level, CreationDate = GivenDate };
+        using var scope = Scope.Trusted(scratch.Path);
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
+
+        // Act
+        var first = new PrintMarkCompiler(options).Compile(loaded, out var result);
+        var second = new PrintMarkCompiler(options).Compile(loaded, out _);
+        using var pdf = PdfReadback.Open(first);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal(first, second);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the omission looks at the metadata that the document has after the host's overrides: a revision that
+    ///     the host creates from code (<c>revisions.0.*</c>) keeps a <c>show-empty: false</c> part in the document, and
+    ///     without the override the part is omitted.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Revisions_ShowEmptyFalse_MetaOverrideCreatesTheFirstRevision_KeepsThePart()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Release\n\nBody text.\n");
+        Write(scratch, "none.yaml", "printmark: 1\nmetadata: {title: Release}\nparts:\n  - {id: body, files: [a.md]}\n  - {id: rev, kind: revisions, start: next, show-empty: false}\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var plain = PrintMarkProject.Load(scope, "none.yaml");
+        var created = PrintMarkProject.Load(scope, "none.yaml", new ProjectOverrides
+        {
+            Meta = new Dictionary<string, string> { ["revisions.0.version"] = "1.0", ["revisions.0.description"] = "Created from code." }
+        });
+        using var plainPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(plain, out var plainResult));
+        using var createdPdf = PdfReadback.Open(new PrintMarkCompiler(Uncompressed).Compile(created, out var createdResult));
+
+        // Assert
+        Assert.Empty(plainResult.Diagnostics);
+        Assert.Empty(createdResult.Diagnostics);
+        Assert.Equal(1, plainPdf.PageCount);
+        Assert.DoesNotContain("Revision History", plainPdf.AllText, StringComparison.Ordinal);
+        Assert.Equal(2, createdPdf.PageCount);
+        Assert.Contains("Created from code.", createdPdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves what a host can rely on when it supplies the revision history from code: an index within the history sets
     ///     a field of that entry, the index one past the end appends an entry that shows in the document, an index past that
     ///     is reported as PM0037 and leaves the three rows of the table as they were, a project with no history gets a

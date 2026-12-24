@@ -503,6 +503,14 @@ nothing; standard error has exactly one `PM0012` warning for the pattern, the to
 file; with `--strict` there is exactly one `PM0012` error, exit code 1, and no file. This scenario is tested by
 `PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce`.
 
+**PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict**: With the exact command line of issue 58
+(`docs/printmark.yaml --file-access within --allow-root docs --strict -o out.pdf`), a project of a revisions part and
+a body with no `revisions` metadata gives a PDF file of two pages ("No revisions recorded." and the body) and no `PM`
+finding without the key, and a PDF file of one page with the body text only (no "Revision History" and no empty text)
+and no `PM` finding with `show-empty: false`, both with exit code 0; a project that puts `show-empty: false` on a
+content part gives a `PM0012` error that names the key, exit code 1, and no file. This scenario is tested by
+`PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict`.
+
 **PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
 `--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
 prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document

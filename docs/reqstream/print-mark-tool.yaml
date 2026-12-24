@@ -336,6 +336,23 @@ sections:
           - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
+      - id: PrintMark-Tool-RevisionsShowEmpty
+        title: >-
+          The tool shall, for a project whose revisions part says `show-empty: false` and whose metadata has no
+          revisions, write a PDF file without that part (no page, heading, contents entry, or bookmark, so one page for
+          a one-page body) and exit with code 0 with no diagnostic under `--strict`, shall keep the page of the part
+          when the key is not written, and shall report the key on a part of any other kind as an error (PM0012) with
+          exit code 1.
+        tags: [system]
+        justification: |
+          A document that has no revision table yet must not print an empty page, and the build that checks the
+          document with `--strict` must accept the key instead of failing on an unknown key, so that the page count and
+          the numbering of the printed document match the documents that other tools produce.
+        children:
+          - PrintMark-Cli-Project
+        tests:
+          - PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict
+
       - id: PrintMark-Tool-Theme
         title: >-
           The tool shall style the document with the theme files given with `--theme` (more than once to layer them, the

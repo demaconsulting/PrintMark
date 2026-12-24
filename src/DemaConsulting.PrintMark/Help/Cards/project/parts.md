@@ -81,7 +81,7 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
 | `toc` | The page keys, `title`, and `depth` |
 | `list-of-figures`, `list-of-tables` | The page keys and `title` |
 | `signatories` | The page keys, `title`, `groups`, `anchors`, `signature-fields`, `toc` |
-| `revisions` | The page keys, `title`, and `toc` |
+| `revisions` | The page keys, `title`, `toc`, and `show-empty` |
 
 ## Values and defaults
 
@@ -96,6 +96,10 @@ The page keys are `template`, `first-template`, `start`, `run`, and `restart`.
   `PM0042`.
 - `toc`: `false` leaves the part out of the contents but keeps its bookmarks (default `true`); cover, back-cover,
   contents, and list parts cannot have it.
+- `show-empty` (revisions parts only): `false` leaves the part out when the document has no revisions: no page, no
+  heading, no contents entry, no bookmark, and the page count and `{pages}` follow (default `true`, which keeps the
+  page with the text for no revisions). A part with at least one revision is always kept; any other kind cannot have
+  the key. See [[revisions]].
 - `depth` (contents parts only): 1 to 6; the order is the part, then the project `toc`, then the theme, default 3.
 - `template`, `first-template`: names of page templates of the theme; an undefined name is `PM0023`, and a first-page
   template whose content width differs from the part template is `PM0021`.
