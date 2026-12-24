@@ -4,11 +4,13 @@ This document describes the unit-level verification strategy for the `ThemeLayer
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Theming/ThemeLayersTests.cs` and `Theming/ThemeAssetsTests.cs`. The tests read
-theme text and theme files into trees and inspect the trees as they are (the keys and their text values), so that no
-theme is bound and the unit is verified without the `ThemeBinder` unit. Theme files are written to a scratch folder and
-opened through a trusted file scope; the YAML reader, the path helpers of the project file, the theme file of
-`BuiltInTheme`, `Diagnostic`, and the file scope are documented dependencies and are used for real. Nothing is mocked.
+The unit is verified by unit tests in `Theming/ThemeLayersTests.cs` and `Theming/ThemeAssetsTests.cs` (`ThemeAssets`,
+the resolver of the assets of host themes, is a part of this unit and not a unit of its own, see the *Unit boundary* of
+the design). The tests read theme text and theme files into trees and inspect the trees as they are (the keys and their
+text values), so that no theme is bound and the unit is verified without the `ThemeBinder` unit. Theme files are written
+to a scratch folder and opened through a trusted file scope; the YAML reader, the path helpers of the project file, the
+theme file of `BuiltInTheme`, `Diagnostic`, and the file scope are documented dependencies and are used for real.
+Nothing is mocked.
 
 The tests of `Theming/ThemeFileTests.cs` are not tests of this unit: they bind the merged trees with `ThemeBinder` and
 lay out pages, so they exercise `ThemeLayers` together with `ThemeBinder`, `FontLibrary`, `Paginator`, and

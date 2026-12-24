@@ -54,31 +54,33 @@ by `CanvasNet_RenderPicture_VectorAndRasterSources_SvgTextOrPixelsWithTheNatural
 `CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize`, and
 `ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile`.
 
-**Formats** (`PrintMark-Shared-CanvasNet-Formats`): a PDF file, a PowerPoint presentation, and a Visio drawing (as vsdx
-and as vsdm), each of two pages or slides filled with one color, come back as pixels of the natural size of a page (192
-by 128, 480 by 360, and 384 by 288) with the color of the first page in the middle; an OpenSCAD model comes back as
-pixels; a MathML equation comes back as SVG text; and `CanvasNetViewer.Extensions` names every kind that PrintMark
-accepts and neither `.tex` nor `.webp`. Tested by
+**Formats** (`PrintMark-Shared-CanvasNet-Formats`, `-FormatsMathMl`, and `-FormatsExtensions`): a PDF file, a PowerPoint
+presentation, and a Visio drawing (as vsdx and as vsdm), each of two pages or slides filled with one color, come back as
+pixels of the natural size of a page (192 by 128, 480 by 360, and 384 by 288) with the color of the first page in the
+middle; an OpenSCAD model comes back as pixels; a MathML equation comes back as SVG text; and
+`CanvasNetViewer.Extensions` names every kind that PrintMark accepts and neither `.tex` nor `.webp`. Tested by
 `CanvasNet_RenderPicture_PagedAndModelFormats_DrawPdfPptxVisioAndOpenScadAsPixels`,
 `CanvasNet_Extensions_NameEveryKindThatPrintMarkAccepts`, and
 `ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess`.
 
-**Fragments** (`PrintMark-Shared-CanvasNet-Fragments`): the page 2 of a PDF file is chosen by the fragment `page=2` and
-by the attribute `page=2` (the color of the second page, `Page` 2 of 2, no note), the fragment `page=1` wins over the
-attribute `page=2`, the fragment `page=2&bogus=1` draws page 2 with one warning note `image-fragment-unknown-parameter`
-that names the parameter, `page=9` is refused with the error code `page-out-of-range`, and `page=abc` with
-`image-fragment-invalid`. Tested by `CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed`,
+**Fragments** (`PrintMark-Shared-CanvasNet-Fragments`, `-FragmentsRefused`, and `-FragmentsUnused`): the page 2 of a PDF
+file is chosen by the fragment `page=2` and by the attribute `page=2` (the color of the second page, `Page` 2 of 2, no
+note), the fragment `page=1` wins over the attribute `page=2`, the fragment `page=2&bogus=1` draws page 2 with one
+warning note `image-fragment-unknown-parameter` that names the parameter, `page=9` is refused with the error code
+`page-out-of-range`, and `page=abc` with `image-fragment-invalid`. Tested by
+`CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed`,
 `ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage`,
 `ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025`, and
 `ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn`.
 
-**Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`): the parameter `param-cutoff=4` (as an attribute and
-as the fragment `param.cutoff=4`) gives a chart with one bar where the chart without it has two, `theme=dark` (as an
-attribute and as the fragment) changes the SVG text of a Mermaid diagram, `scale=0.5` halves its size, `size=200x100`
-makes it 200 by 100 pixels, and `background=red` adds a red rectangle; the same `scale` gives the SVG text of an SVG
-file twice its size, and `background` leaves it without a rectangle (the unit completes that); a `size` together with a
-`scale` is the error `usage-error`, a theme that does not exist is `image-fragment-invalid`, and `page=2` on a diagram
-is a warning note `image-fragment-unknown-parameter`. Tested by
+**Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`, `-PictureOptionsRefused`, and
+`-PictureOptionsUnused`): the parameter `param-cutoff=4` (as an attribute and as the fragment `param.cutoff=4`) gives a
+chart with one bar where the chart without it has two, `theme=dark` (as an attribute and as the fragment) changes the
+SVG text of a Mermaid diagram, `scale=0.5` halves its size, `size=200x100` makes it 200 by 100 pixels, and
+`background=red` adds a red rectangle; the same `scale` gives the SVG text of an SVG file twice its size, and
+`background` leaves it without a rectangle (the unit completes that); a `size` together with a `scale` is the error
+`usage-error`, a theme that does not exist is `image-fragment-invalid`, and `page=2` on a diagram is a warning note
+`image-fragment-unknown-parameter`. Tested by
 `CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts`,
 `ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess`, and
 `ImageLibrary_TryGetPicture_UnusableValues_ArePM0025`.

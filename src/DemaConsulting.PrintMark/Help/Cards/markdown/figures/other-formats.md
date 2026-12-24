@@ -71,8 +71,8 @@ limit of {{maxVectorPixels}} pixels. Equations, diagrams, and SVG are vectors, s
 
 ## Files that a drawing links
 
-An SVG may link files: `<image href="spec.pdf#page=2"/>`. They are read through the file scope from the
-folder of the SVG, so a scope that confines file access refuses one outside its roots (`PM0024`, drawn
-without it), see [[files]]. The linked files become images inside one vector drawing whose text stays text, and
-nothing is reported for them. A link that is refused or missing is `PM0024`, and the SVG is then drawn as pixels
-(`PM0038`).
+An SVG may link files: `<image href="spec.pdf#page=2"/>`. They are read through the content resolver (a file
+scope, or what the host provides) from the folder of the SVG, so a scope that confines file access refuses
+one outside its roots (`PM0024`, drawn without it), see [[files]]. The linked files become images inside one
+vector drawing whose text stays text, and nothing is reported for them. A link that is refused or missing is
+`PM0024`, and the SVG is then drawn as pixels (`PM0038`).

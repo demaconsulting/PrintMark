@@ -946,24 +946,26 @@ reads the PDF file back.
 - `PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`): A diagram of 120
   boxes in a row, written in the Markdown and compiled with no resolver, is drawn as vectors with no diagnostic.
 - `PrintMarkLibrary_WideFigures_WideSvgWithPattern_EveryFileAccess_PixelsAtThePlacedWidth`
-  (`PrintMark-Lib-WideFigures`): The same three figures with a pattern (so that they are pixels) are images of 1950,
-  1875, and 1950 pixels across (the width of the page and 600 pixels at 300 dots per inch, never the natural 12000)
-  under every way of giving the files, each with its own warning `PM0038` at its own line (3, 5, and 7), no `PM0025`,
-  and no information diagnostic.
-- `PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits` (`PrintMark-Lib-WideFigures`):
-  A 46446 by 3870 and a 3870 by 46446 picture with a pattern are two images, none more than 8192 pixels on a side or 16
-  million pixels in all, a wide one and a tall one, with a `PM0038` for each and no refusal.
-- `PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun` (`PrintMark-Lib-WideFigures`): The 46446 by 3870 picture,
-  drawn and as pixels, gives the same bytes when compiled twice and from memory, a trusted scope, and memory over a
-  scope.
-- `PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings` (`PrintMark-Lib-WideFigures`): In a strict project
-  the three figures with a gradient fail the build with exactly three errors, all `PM0038`, the three figures drawn as
-  vectors pass with nothing reported, and the lax project of the first succeeds with three warnings.
-- `PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass` (`PrintMark-Lib-WideFigures`): A document with a vector and a pixel
-  figure of 46446 by 3870 units is a PDF/A-3a, -3b, and -3u file with no PDF/A or accessibility finding, and one image.
-- `PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice` (`PrintMark-Lib-WideFigures`):
-  A picture that declares 30 million units is the one `PM0025` of its line that names the file and the bound of 8000000
-  and does not advise a smaller width, and the document is still written.
+  (`PrintMark-Lib-WideFiguresPixels`): The same three figures with a pattern (so that they are pixels) are images of
+  1950, 1875, and 1950 pixels across (the width of the page and 600 pixels at 300 dots per inch, never the
+  natural 12000) under every way of giving the files, each with its own warning `PM0038` at its own line (3, 5, and 7),
+  no `PM0025`, and no information diagnostic.
+- `PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits`
+  (`PrintMark-Lib-WideFiguresPixels`): A 46446 by 3870 and a 3870 by 46446 picture with a pattern are two images, none
+  more than 8192 pixels on a side or 16 million pixels in all, a wide one and a tall one, with a `PM0038` for each and
+  no refusal.
+- `PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun` (`PrintMark-Lib-WideFiguresOutput`): The 46446 by 3870
+  picture, drawn and as pixels, gives the same bytes when compiled twice and from memory, a trusted scope, and memory
+  over a scope.
+- `PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings` (`PrintMark-Lib-WideFiguresPixels`): In a strict
+  project the three figures with a gradient fail the build with exactly three errors, all `PM0038`, the three figures
+  drawn as vectors pass with nothing reported, and the lax project of the first succeeds with three warnings.
+- `PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass` (`PrintMark-Lib-WideFiguresOutput`): A document with a vector and a
+  pixel figure of 46446 by 3870 units is a PDF/A-3a, -3b, and -3u file with no PDF/A or accessibility finding, and one
+  image.
+- `PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice`
+  (`PrintMark-Lib-WideFiguresBound`): A picture that declares 30 million units is the one `PM0025` of its line that
+  names the file and the bound of 8000000 and does not advise a smaller width, and the document is still written.
 - `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped` (`PrintMark-Lib-ExtremeFigures`):
   The repro of the review (an SVG one unit across and 10000 high with a blur filter, which the translator refuses), the
   same on its side, and the same at 1 million units are each one image of at most 8192 pixels on each side (one pixel
@@ -1269,7 +1271,8 @@ with the switch off) is extracted as before, with a space after the hyphen.
 #### Lettered appendices
 
 The system tests of lettered appendices are in `PrintMarkLibraryAppendixTests.cs` and use only the public API and the
-readback of the PDF file (`PrintMark-Lib-Appendices`):
+readback of the PDF file (`PrintMark-Lib-Appendices`, `-AppendicesContents`, `-AppendicesLinks`, `-AppendicesCounters`,
+`-AppendicesIgnored`, and `-AppendicesOutput`):
 
 - `PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks`: a project with a body part and a part with
   `appendix: true` prints "1 Purpose" and "1.1 Scope" in the body and "Appendix A Pinned toolchain", "A.1 Compiler",
@@ -1311,19 +1314,20 @@ appendix, a contents page, and the lists of figures and tables) and `CrossRefere
   accessibility check has no finding.
 - `PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject` and
   `PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten`
-  (`PrintMark-Lib-CrossReferences`): in a strict project an unknown figure is `PM0039` and a label used twice `PM0040`,
-  both errors with the file and line and the label in the message; without a strict project the same is a warning and
-  the file has "Figure ??", and a reference to a heading without a number is `PM0041` and writes the title.
+  (`PrintMark-Lib-CrossReferencesReported`): in a strict project an
+  unknown figure is `PM0039` and a label used twice `PM0040`, both errors with the file and line and the label in the
+  message; without a strict project the same is a warning and the file has "Figure ??", and a reference to a heading
+  without a number is `PM0041` and writes the title.
 - `PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf` (`PrintMark-Lib-CrossReferences`): a theme that sets
-  every key (short words, `/`, no ranges, a page template, no links) compiles in a strict project without a warning,
-  the text has the words, the delimiter, and the template, and the paragraph has no link.
-- `PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-CrossReferences`): the file
-  compiled twice at PDF/A-3a, 3b, and 3u is byte for byte the same, has no PDF/A and no accessibility finding, and has
-  the conformance of the level.
+  every key (short words, `/`, no ranges, a page template, no links) compiles in a strict project without a warning, the
+  text has the words, the delimiter, and the template, and the paragraph has no link.
+- `PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-CrossReferencesOutput`): the
+  file compiled twice at PDF/A-3a, 3b, and 3u is byte for byte the same, has no PDF/A and no accessibility finding, and
+  has the conformance of the level.
 - `PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers` and
-  `PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-CrossReferences`): the
-  tool compiles a document with references with `--strict` (exit code 0) and writes the numbers; an unknown label is a
-  warning with exit code 0 and a file without `--strict`, and an error with exit code 1 and no file with it.
+  `PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-CrossReferencesReported`):
+  the tool compiles a document with references with `--strict` (exit code 0) and writes the numbers; an unknown label is
+  a warning with exit code 0 and a file without `--strict`, and an error with exit code 1 and no file with it.
 
 The brace form of diagram fences and the links to headings of other files are in
 `PrintMarkLibraryFenceAndLinkParityTests.cs` (`PrintMark-Lib-BraceDiagrams` and `PrintMark-Lib-DocumentWideLinks`):
@@ -1354,33 +1358,34 @@ The brace form of diagram fences and the links to headings of other files are in
 
 The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and through a contained scope),
 `PrintMarkCompilerMathContextTests.cs` (math in every place that lays text out, and the plain places; the scenarios are
-described with the Compiler unit, which verifies them: `PrintMark-Lib-TexMathEveryPlace`,
-`PrintMark-Lib-TexMathPlainText`, and `PrintMark-Lib-TexMathReported`), and `MathIntegrationTests.cs` (the tool as a
-process):
+described with the Compiler unit, which verifies them: `PrintMark-Lib-TexMathEveryPlace`, `-TexMathTableRows`,
+`-TexMathLinks`, `-TexMathBackground`, and `-TexMathEveryPlaceOutput`, `PrintMark-Lib-TexMathPlainText`, and
+`PrintMark-Lib-TexMathReported` and `-TexMathSwitch`), and `MathIntegrationTests.cs` (the tool as a process):
 
-- `PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations` (`PrintMark-Lib-TexMath`, a theory of PDF/A-3a, 3b,
-  and 3u): a chapter with inline equations, an unnumbered display equation, two numbered ones, a reference ahead
-  (`@eq:kinetic`), a reference back, and a price (`$5, or $6`) compiles in memory, with no file, and no diagnostic; the
-  file has one formula element for each equation with the TeX as its alternative text, the numbers `(1)` and `(2)` (and
-  no `(3)`), the references "Equation 2" and "Equation 1", the price as text, no finding of the accessibility checker,
-  and the same bytes when compiled again.
+- `PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations` (`PrintMark-Lib-TexMath`, `-TexMathNumbered`,
+  `-TexMathFormula`, and `-TexMathOutput`, a theory of PDF/A-3a, 3b, and 3u): a chapter with inline equations, an
+  unnumbered display equation, two numbered ones, a reference ahead (`@eq:kinetic`), a reference back, and a price
+  (`$5, or $6`) compiles in memory, with no file, and no diagnostic; the file has one formula element for each equation
+  with the TeX as its alternative text, the numbers `(1)` and `(2)` (and no `(3)`), the references "Equation 2" and
+  "Equation 1", the price as text, no finding of the accessibility checker, and the same bytes when compiled again.
 - `PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff` (`PrintMark-Lib-TexMath` and
-  `PrintMark-Lib-TexMathReported`): a strict PDF/A-3u project that reads its file through a contained scope has the same
-  eight formula elements and no diagnostic, and with `canvasnet-math: false` in its metadata the same text has no
-  formula, shows `$E = mc^2$` and `$$E = mc^2$$ {#eq:energy}` as typed, reports nothing, and has no accessibility
-  finding.
-- `PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers` (`PrintMark-Lib-TexMath`, a theory of three PDF/A
-  levels): the tool compiles a document with equations and references with `--strict --pdfa` with exit code 0, nothing
-  on the standard error, the text "see Equation 1 and Equation 2." with the numbers `(1)` and `(2)` and the price as
-  text, and the same bytes on a second run.
-- `PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly` (`PrintMark-Lib-TexMathEveryPlace`, a
-  theory of three PDF/A levels): the tool compiles a document with an equation in a heading, a table header and body
-  cell, a caption, a term, and link text with `--strict --pdfa` with exit code 0 and nothing on the standard error (no
-  `PM0045`), and the only dollar signs in the text of the file are those of the title in the running header, which is
-  plain text.
+  `-TexMathOutput` and `PrintMark-Lib-TexMathReported` and `-TexMathSwitch`): a strict PDF/A-3u project that reads its
+  file through a contained scope has the same eight formula elements and no diagnostic, and with `canvasnet-math: false`
+  in its metadata the same text has no formula, shows `$E = mc^2$` and `$$E = mc^2$$ {#eq:energy}` as typed, reports
+  nothing, and has no accessibility finding.
+- `PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers` (`PrintMark-Lib-TexMath`, `-TexMathNumbered`, and
+  `-TexMathOutput`, a theory of three PDF/A levels): the tool compiles a document with equations and references with
+  `--strict --pdfa` with exit code 0, nothing on the standard error, the text "see Equation 1 and Equation 2." with the
+  numbers `(1)` and `(2)` and the price as text, and the same bytes on a second run.
+- `PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly` (`PrintMark-Lib-TexMathEveryPlace`
+  and `-TexMathTableRows`, a theory of three PDF/A levels): the tool compiles a document with an equation in a heading,
+  a table header and body cell, a caption, a term, and link text with `--strict --pdfa` with exit code 0 and nothing on
+  the standard error (no `PM0045`), and the only dollar signs in the text of the file are those of the title in the
+  running header, which is plain text.
 - `PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-TexMathReported`): an equation
   with an unsupported command is the warning `PM0045` with the file, the line, and the command, exit code 0, and a file
   that shows the TeX source in its place; with `--strict` it is an error, exit code 1, and no file.
-- `PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText` (`PrintMark-Lib-TexMathReported`): with
-  `canvasnet-math: false` in the metadata of the project, and with `--meta canvasnet-math=false`, both with `--strict`,
-  the exit code is 0, `PM0045` is not reported, and the text of the file shows the dollar signs and the TeX as typed.
+- `PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText` (`PrintMark-Lib-TexMathSwitch`):
+  with `canvasnet-math: false` in the metadata of the project, and with `--meta canvasnet-math=false`, both with
+  `--strict`, the exit code is 0, `PM0045` is not reported, and the text of the file shows the dollar signs and the TeX
+  as typed.

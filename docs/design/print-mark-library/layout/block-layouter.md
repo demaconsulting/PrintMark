@@ -15,6 +15,18 @@ registry and formatter types are in `CrossReferences.cs`), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
 produces).
 
+**Unit boundary.** `LabelRegistry`, `LabelEntry`, `ReferenceTarget`, `ReferencePiece`, and `CrossReferenceFormatter`
+(`CrossReferences.cs`) and the partial class file `BlockLayouter.CrossReferences.cs` are parts of this unit, not units
+of their own, unlike `MathRenderer`. A unit is a class or a tightly coupled set of types that is specified, tested, and
+reviewed as one. These types have no behavior that is specified apart from the cross-reference behavior of the
+BlockLayouter (the requirements `PrintMark-BlockLayouter-CrossReferences` and its siblings `-CrossReferencesFormat`,
+`-CrossReferencesLinks`, `-CrossReferencesForward`, `-CrossReferencesReported`, `-CrossReferencesInTitles`, and
+`-CrossReferencesReset` state what the registry and the formatter do as behavior of the layouter); one `BlockLayouter`
+instance creates, fills, and resets the registry, and no other unit uses these types. Their source and their tests
+(`Layout/CrossReferenceTests.cs`) are in the review set of this unit. `MathRenderer` is a unit because it is a
+collaborator behind a narrow contract (one call that answers a drawing and its measures or the reasons) with
+requirements, a design, a verification design, tests, and a review set of its own that can be read without the layouter.
+
 #### Purpose
 
 Everything that depends on *what a block is* lives here: how a list is indented and marked, how a quotation is set

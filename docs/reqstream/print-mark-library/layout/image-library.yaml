@@ -81,27 +81,38 @@ sections:
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
                   The ImageLibrary shall draw a diagram as a vector drawing under every file access of the compilation
-                  (no resolver, a resolver that confines file access, a trusted one, or files held in memory), in
-                  memory and without making a file or a folder of its own, shall give the renderer no folder and no
-                  file access policy of its own, so that the content resolver is the only judge of every file, and shall
-                  report a diagram with a mistake with the same message whichever way it is drawn, without the name of
-                  any folder.
+                  (no resolver, a resolver that confines file access, a trusted one, or files held in memory), in memory
+                  and without making a file or a folder of its own.
                 justification: |
-                  Drawing a diagram as vectors needs no file access of the tool: the renderer returns the drawing as
-                  text in memory, and every file that the diagram names (a chart's data, an include) is read through the
-                  content resolver of the caller, as the images are. A caller that compiles untrusted trees, or that
-                  promised to touch no file, can therefore rely on that promise for everything, and still gets vector
-                  diagrams under any file scope. A folder name in a message would make the output differ from run to
-                  run.
+                  A diagram needs no file; it must be drawn the same way whatever the caller allows, and a library that
+                  makes no file of its own has no file access to audit.
                 children:
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
                 tests:
                   - ImageLibrary_TryGetPicture_Diagram_NoScope_IsADrawing
                   - ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing
+                  - ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing
+
+              - id: PrintMark-ImageLibrary-DiagramRendererPolicy
+                title: >-
+                  The ImageLibrary shall give the renderer of a diagram no folder and no file access policy of its own,
+                  so that the content resolver is the only judge of every file.
+                justification: |
+                  A second policy next to the resolver would be a second way to read a file that the caller never
+                  decided on.
+                tests:
+                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
+
+              - id: PrintMark-ImageLibrary-DiagramMistakes
+                title: >-
+                  The ImageLibrary shall report a diagram with a mistake with the same message whichever way it is
+                  drawn, without the name of any folder.
+                justification: |
+                  The author needs to see the mistake in the diagram, not the path of a private folder, and the two
+                  routes must not disagree.
+                tests:
                   - ImageLibrary_TryGetPicture_Diagram_RendererFailure_IsAProblemNotAnException
                   - ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath
-                  - ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing
-                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
                   - PictureRenderer_ProblemOf_MistakeInTheDiagram_ProblemWithLocation
 
               - id: PrintMark-ImageLibrary-VectorFallback
@@ -148,11 +159,10 @@ sections:
                   vector drawing) at a resolution that fits the width it is placed at and the dots per inch of the
                   figure style, limited to a maximum width in pixels, a maximum on each side, and in total pixels (a
                   very tall or very wide picture is drawn narrower than the usual minimum rather than larger than the
-                  limit), shall keep a page, slide, or model whose resolution is close to the wanted one, and shall
-                  never redraw a raster picture.
+                  limit), and shall keep a page, slide, or model whose resolution is close to the wanted one.
                 justification: |
-                  A picture that is pixels must be sharp in print without drawing more pixels than a page can use, and
-                  drawing it again for every use wastes time.
+                  Pixels must be sharp at the size they are printed and no more than that; a limit protects the memory
+                  of the machine.
                 children:
                   - PrintMark-Shared-CanvasNet-VectorPictures
                 tests:
@@ -160,42 +170,69 @@ sections:
                   - ImageLibrary_TryGetPicture_Svg_WidthIsCapped
                   - ImageLibrary_TargetWidth_ExtremeProportions_KeepsTheAreaLimit
                   - ImageLibrary_TryGetPicture_Svg_PixelsFollowTheDpiOfTheStyle
+
+              - id: PrintMark-ImageLibrary-PixelFallbackRaster
+                title: >-
+                  The ImageLibrary shall never redraw a raster picture.
+                justification: |
+                  A PNG or JPEG file already is pixels; drawing it again would only lose quality.
+                tests:
                   - ImageLibrary_TryGetPicture_Raster_NotRedrawn
 
               - id: PrintMark-ImageLibrary-WideVectorPictures
                 title: >-
                   The ImageLibrary shall place a vector picture (an SVG file or a diagram) of any natural size, tens of
                   thousands of user units wide or tall included, at the size it is placed at and never refuse it for
-                  being large, drawing it as a vector drawing whenever it can be drawn exactly, and otherwise as pixels
-                  at the placed width times the dots per inch of the figure style, limited by the maximum pixel width of
-                  the style, by 8192 pixels on each side (for a very tall picture too), and by 16 million pixels in
-                  all, and never at the natural size; shall keep the natural size of the picture for the layout; shall
-                  say so in a note (information, which does not fail a strict build) when a limit lowers the
-                  resolution below the one that the placed width and the dots per inch ask for; and shall refuse
-                  only a natural size beyond 8000000 user units on a side, with a message that names the size and
-                  gives no advice about the placed width, which cannot help.
+                  being large, drawing it as a vector drawing whenever it can be drawn exactly, and shall keep the
+                  natural size of the picture for the layout.
                 justification: |
-                  The design views that diagram tools write are tens of thousands of units wide, and a picture that
-                  is dropped because of its natural size takes a whole diagram from a controlled document, with advice
-                  that does not work; what a page shows is decided by the size the picture is placed at. A surface of
-                  pixels is limited, a drawing is not, so the natural size is learned without drawing pixels, and the
-                  pixels are drawn at the placed size. A lower resolution that the author did not ask for must be
-                  told, but it is a note, because the picture is complete.
+                  A design view or a wide chart is a legitimate picture; as a vector drawing its size costs nothing, and
+                  the layout must know the true proportions to place it.
                 tests:
                   - ImageLibrary_TryGetPicture_WideSvg_IsADrawingAtItsNaturalSize
                   - ImageLibrary_TryGetPicture_SvgWithinTheSurfaceLimit_KeepsItsExactNaturalSize
                   - ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_IsADrawing
                   - ImageLibrary_TryGetPicture_WideDiagram_NoResolver_IsADrawing
+                  - ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce
+
+              - id: PrintMark-ImageLibrary-WidePixelFallback
+                title: >-
+                  The ImageLibrary shall draw a vector picture that cannot be drawn exactly as pixels at the placed
+                  width times the dots per inch of the figure style, limited by the maximum pixel width of the style, by
+                  8192 pixels on each side (for a very tall picture too), and by 16 million pixels in all, and never at
+                  the natural size.
+                justification: |
+                  Pixels at the natural size of a very wide picture would exhaust memory; the placed width is what the
+                  page can show.
+                tests:
                   - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_PixelsAtThePlacedWidth
                   - ImageLibrary_TryGetPicture_WideSvg_EveryFileAccess_PixelsWhenTheTranslatorRefuses
-                  - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_CapsAndNote
                   - ImageLibrary_TryGetPicture_TallSvg_RefusedByTheTranslator_CappedByHeight
                   - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_SamePlacedWidthIsServedFromTheCache
                   - ImageLibrary_TryGetPicture_SizeLimitOfTheRenderer_IsAskedAgainAtAFraction
+                  - ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit
+
+              - id: PrintMark-ImageLibrary-WideResolutionNote
+                title: >-
+                  The ImageLibrary shall say so in a note (information, which does not fail a strict build) when a limit
+                  lowers the resolution of a picture drawn as pixels below the one that the placed width and the dots
+                  per inch ask for.
+                justification: |
+                  The author should know that a picture is less sharp than asked for, but a limit of the machine is not
+                  a fault of the document that a strict build should reject.
+                tests:
+                  - ImageLibrary_TryGetPicture_WideSvg_RefusedByTheTranslator_CapsAndNote
+
+              - id: PrintMark-ImageLibrary-WideSizeBound
+                title: >-
+                  The ImageLibrary shall refuse only a natural size beyond 8000000 user units on a side, with a message
+                  that names the size and gives no advice about the placed width, which cannot help.
+                justification: |
+                  Some bound must exist so that a hostile picture cannot ask for unbounded work; advice that cannot help
+                  would send the author in the wrong direction.
+                tests:
                   - ImageLibrary_TryGetPicture_NaturalSizeBeyondTheBound_IsRefusedWithoutAdviceOnTheWidth
                   - ImageLibrary_TryGetPicture_RendererRefusesEverySize_IsTheSameRefusal
-                  - ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce
-                  - ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit
 
               - id: PrintMark-ImageLibrary-ExtremeProportions
                 title: >-
@@ -334,36 +371,24 @@ sections:
               - id: PrintMark-ImageLibrary-PictureFileAccess
                 title: >-
                   The ImageLibrary shall let the content resolver be the whole file policy of a picture: whatever the
-                  resolver is (none, a file scope that confines file access or a trusted one, files held in memory, or
-                  a resolver of the caller), a file that a picture names (the image or nested SVG that an SVG picture
-                  links to, the file that a PlantUML diagram includes, the data file of a Vega-Lite chart) shall be
-                  read only through it, relative to the folder of the picture, and shall be read exactly when the
-                  resolver allows it (the roots, the link mode, links, junctions, hard links, a link swapped in during
-                  the check, and the limits of the resolver all apply, and a trusted scope allows what a trusted scope
-                  allows), and refused when it does not, without reading it; a refusal shall draw the picture without
-                  the file and report it as a warning that names the file and the reason (an SVG link), or shall be a
-                  diagram failure whose message names the confinement (a diagram), and a picture that names no file
-                  shall be drawn as before. The renderer shall be given the resolver and no folder and no file access
-                  policy of its own, on the vector route and on the pixel route alike.
+                  resolver is (none, a file scope that confines file access or a trusted one, files held in memory, or a
+                  resolver of the caller), a file that a picture names (the image or nested SVG that an SVG picture
+                  links to, the file that a PlantUML diagram includes, the data file of a Vega-Lite chart) shall be read
+                  only through it, relative to the folder of the picture, and exactly when the resolver allows it (the
+                  roots, the link mode, links, junctions, hard links, a link swapped in during the check, and the limits
+                  of the resolver all apply, and a trusted scope allows what a trusted scope allows), and shall stay
+                  unread when it does not.
                 justification: |
-                  The text of a picture comes from the author of the document, which may be an untrusted tree, and may
-                  name any file of the machine. The caller chose the resolver (the roots and link policy of a scope, or
-                  the files in memory), so that choice must govern every file a picture names exactly as it governs the
-                  pictures themselves: neither wider (a file outside the roots must stay unread) nor narrower (a file
-                  that the caller allowed, such as the data file of a chart next to it, must be drawn). Giving the
-                  renderer only the resolver, and never a folder or a policy that could widen it, means the guarantee
-                  does not rest on a default of the renderer or on a decision about a path that is not the file that
-                  was opened.
+                  A caller who confines file access, or who compiles an untrusted tree, relies on the resolver as the
+                  only way that a picture reads a file; a picture is text that the author of the document controls, so
+                  it must never be a way to read a file that the resolver would refuse.
                 children:
                   - PrintMark-Shared-CanvasNet-RenderFileAccess
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
                   - PrintMark-Shared-CanvasNet-ResourceLinks
                 tests:
-                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
-                  - ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad
                   - ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile
                   - ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndSoAreTheirLinks
-                  - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
                   - ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile
                   - ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn
                   - ImageLibrary_TryGetPicture_IdenticalChartFencesInTwoFolders_EachReadItsOwnData
@@ -371,8 +396,38 @@ sections:
                   - ImageLibrary_TryGetPicture_ChartDataOnThePixelRoute_ApprovedFileIsLoaded
                   - ImageLibrary_TryGetPicture_ChartDataThroughALinkOutOfTheRoots_RefusedWhenConfinedAndLoadedWhenFollowing
                   - ImageLibrary_TryGetPicture_ChartDataThroughALinkInsideTheRoots_FollowedByWithinRefusedByBlock
+                  - ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad
+
+              - id: PrintMark-ImageLibrary-PictureFileRefusal
+                title: >-
+                  The ImageLibrary shall, for a file that the resolver refuses, draw an SVG picture without the file and
+                  report a warning that names the file and the reason, and shall fail a diagram with a message that
+                  names the confinement (PM0026, which a strict build makes an error).
+                justification: |
+                  A refusal is the expected answer to an untrusted document; it must be visible to the author with the
+                  reason, and must not stop the build or leave the picture half drawn without a word.
+                tests:
+                  - ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile
+                  - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
                   - ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError
+
+              - id: PrintMark-ImageLibrary-PictureWithoutFiles
+                title: >-
+                  The ImageLibrary shall draw a picture that names no file as before, whatever the resolver is.
+                justification: |
+                  A diagram with its own content needs no file; a confined or missing resolver must not take it away.
+                tests:
                   - ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn
+
+              - id: PrintMark-ImageLibrary-PictureRendererPolicy
+                title: >-
+                  The ImageLibrary shall give the picture renderer the resolver and no folder and no file access policy
+                  of its own, on the vector route and on the pixel route alike.
+                justification: |
+                  A second policy next to the resolver would be a second way to read a file that the caller never
+                  decided on.
+                tests:
+                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
 
               - id: PrintMark-ImageLibrary-ContentResolver
                 title: >-
@@ -401,18 +456,25 @@ sections:
                 title: >-
                   The ImageLibrary shall look for the picture of a figure next to the Markdown file that names it, then
                   in each resource folder in order, then as written, and for the image of a layer as written, then in
-                  the resource folders; a place where the file is not there shall lead on to the next place, and any
-                  other refusal (outside the roots, a link that is not followed, over a limit) shall end the search and
-                  be reported with its reason, so that a file that the caller refused is never found in another place.
+                  the resource folders; a place where the file is not there shall lead on to the next place.
                 justification: |
-                  Authors expect the nearest copy of a picture to win, and the caller who refused a file must be able to
-                  rely on that refusal: a search that went on to a second place after a refusal could read a file that
-                  the first refusal was meant to protect, and would hide the reason from the author.
+                  A document finds its pictures where Markdown tools expect them, then where the project says, and a
+                  layer image where the theme names it.
                 tests:
                   - ImageLibrary_PictureSearch_Memory_ReferrerFolderThenResourceFolderThenAsWritten
-                  - ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason
                   - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
                   - ImageLibrary_TryGet_LayerImageInMemory_FoundAsWrittenThenInTheResourceFolders
+
+              - id: PrintMark-ImageLibrary-SearchRefusal
+                title: >-
+                  The ImageLibrary shall end the search at any refusal other than a missing file (outside the roots, a
+                  link that is not followed, over a limit) and report it with its reason, so that a file that the caller
+                  refused is never found in another place.
+                justification: |
+                  A refusal is the policy of the caller; a search that went on to another place would find the same file
+                  by another path and defeat it.
+                tests:
+                  - ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason
 
               - id: PrintMark-ImageLibrary-InMemory
                 title: >-
@@ -497,6 +559,8 @@ sections:
                   with it.
                 children:
                   - PrintMark-Shared-CanvasNet-Formats
+                  - PrintMark-Shared-CanvasNet-FormatsMathMl
+                  - PrintMark-Shared-CanvasNet-FormatsExtensions
                 tests:
                   - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess
                   - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
@@ -511,78 +575,144 @@ sections:
                 title: >-
                   The ImageLibrary shall pass the fragment of the address of a picture, and the parameters written as
                   attributes after it, to CanvasNet so that they choose the page, slide, or view (the fragment wins over
-                  an attribute of the same name), shall remember each choice as a picture of its own, shall report a
-                  page, slide, or view that does not exist, and a value that cannot be used, as not decodable, and shall
-                  report a parameter that the kind of picture does not use or that is given twice as a warning of the
-                  picture while drawing it.
+                  an attribute of the same name).
                 justification: |
-                  The pages of a data sheet and the views of a model are chosen in the address, as in an SVG link, or in
-                  the attributes of the Pandoc filter, and the author must be told when what was asked for did not
-                  happen, because a figure of the wrong page is a silent mistake in a published document.
+                  A page of a PDF file, a slide of a deck, or a view of a model is chosen where the picture is named,
+                  with one rule for a conflict.
                 children:
                   - PrintMark-Shared-CanvasNet-Fragments
+                  - PrintMark-Shared-CanvasNet-FragmentsRefused
+                  - PrintMark-Shared-CanvasNet-FragmentsUnused
                 tests:
                   - ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage
-                  - ImageLibrary_TryGetPicture_SameFileTwoPages_TwoPictures
                   - ImageLibrary_TryGetPicture_Pptx_SecondSlide_Accepted
-                  - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
-                  - ImageLibrary_TryGetPicture_InvalidFragment_IsPM0025
-                  - ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn
                   - ImageLibrary_TryGetPicture_Scad_ViewByFragmentAndAttribute_Accepted
                   - ImageLibrary_TryGetPicture_MathMl_DisplayFragment_VectorDrawing
-                  - ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey
                   - PrintMarkCompiler_Compile_PagedPicture_DrawsTheSecondPageWithNothingReported
                   - PrintMarkCompiler_Compile_PagedPicture_FragmentWinsOverAttribute
-                  - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
                   - PrintMarkCompiler_Compile_PagedPictureInText_IsDrawnOnTheLine
+
+              - id: PrintMark-ImageLibrary-FragmentsKey
+                title: >-
+                  The ImageLibrary shall remember each choice of page, slide, or view as a picture of its own.
+                justification: |
+                  Two figures of one file with different pages must not share a drawing.
+                tests:
+                  - ImageLibrary_TryGetPicture_SameFileTwoPages_TwoPictures
+                  - ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey
+
+              - id: PrintMark-ImageLibrary-FragmentsInvalid
+                title: >-
+                  The ImageLibrary shall report a page, slide, or view that does not exist, and a value that cannot be
+                  used, as not decodable (PM0025).
+                justification: |
+                  A fragment that points nowhere must be reported, not replaced by the first page.
+                tests:
+                  - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
+                  - ImageLibrary_TryGetPicture_InvalidFragment_IsPM0025
+
+              - id: PrintMark-ImageLibrary-FragmentsUnused
+                title: >-
+                  The ImageLibrary shall report a parameter that the kind of picture does not use, or that is given
+                  twice, as a warning of the picture while drawing it.
+                justification: |
+                  A parameter that changes nothing is a mistake of the author that must be reported, but the picture is
+                  still worth drawing.
+                tests:
+                  - ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn
+                  - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
 
               - id: PrintMark-ImageLibrary-PictureOptions
                 title: >-
                   The ImageLibrary shall apply the options of a picture to every kind that uses them, through CanvasNet,
                   under every way of giving the library its files and for a diagram written in the Markdown: the
                   parameter of a chart, the theme of a diagram, the display of an equation, the scale, the size, and the
-                  background, given as attributes or as the fragment of the address; shall give the picture the natural
-                  size that a scale or a size gives (the size is the box that the picture is fitted into, and a picture
-                  that is drawn again at the width it is placed at keeps it); shall fit the vector drawing of an SVG
-                  file to that size and paint its background itself, because CanvasNet leaves both to the caller,
-                  drawing the picture as pixels, which CanvasNet paints, when the color is not one it understands; shall
-                  pass a PNG or JPEG file that has only a scale to the PDF file unchanged at the scaled size; shall
-                  remember two sets of options of one file as two pictures and one set written in another order as one;
-                  shall report a parameter that the kind of picture does not use, that a chart does not declare, or that
-                  is given twice with different values (also for a PNG or JPEG file that CanvasNet is not asked to draw)
-                  as a warning of the picture with the code PM0044 while drawing it; and shall report a value that
-                  cannot be used, such as a size together with a scale, a theme that does not exist, or a color that is
-                  not CSS, as a picture that cannot be drawn (PM0025).
+                  background, given as attributes or as the fragment of the address.
                 justification: |
-                  The theme of a diagram, the parameter of a chart, and the size of a picture are chosen by the author
-                  in attributes or in the address, and the picture that is drawn must be the one that was asked for,
-                  whichever way the files reach the compiler; the notes of CanvasNet about what it did not use are the
-                  author's only way to learn that an option had no effect, so they carry a code of their own that a
-                  strict build can fail on, and what CanvasNet leaves to the caller must not be silently dropped.
+                  An author states how a picture looks next to it, the same way for every kind of picture and wherever
+                  the files come from; an option that works for one kind or one way of reading files only is a trap.
                 children:
                   - PrintMark-Shared-CanvasNet-PictureOptions
+                  - PrintMark-Shared-CanvasNet-PictureOptionsRefused
+                  - PrintMark-Shared-CanvasNet-PictureOptionsUnused
                 tests:
                   - ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess
                   - ImageLibrary_TryGetPicture_MermaidTheme_ChangesTheColorsUnderEveryFileAccess
-                  - ImageLibrary_TryGetPicture_MermaidThemeThatDoesNotExist_IsPM0025
+                  - ImageLibrary_TryGetPicture_InlineDiagram_OptionsAppliedWithoutAnyFile
+                  - PrintMarkCompiler_Compile_TheReproOfTheIssue_AppliesTheOptionsUnderEveryFileAccess
+                  - PrintMarkCompiler_Compile_PictureOption_ChangesTheFile
+                  - PrintMarkCompiler_Compile_PicturesWithOptions_ArePdfAAndAccessible
+
+              - id: PrintMark-ImageLibrary-PictureOptionsSize
+                title: >-
+                  The ImageLibrary shall give the picture the natural size that a scale or a size gives (the size is the
+                  box that the picture is fitted into), and a picture that is drawn again at the width it is placed at
+                  shall keep that size.
+                justification: |
+                  A scale or a size is a statement about how large the picture is; the layout must receive that size for
+                  every kind of picture, or the figure is the wrong size on the page.
+                tests:
                   - ImageLibrary_TryGetPicture_Scale_ChangesTheNaturalSizeOfEveryKind
                   - ImageLibrary_TryGetPicture_MathMl_Scale_ChangesTheNaturalSize
                   - ImageLibrary_TryGetPicture_Size_IsTheNaturalSizeOfEveryKind
                   - ImageLibrary_TryGetPicture_PixelKindWithScaleOrSize_DrawnAgainAtThePlacedWidth
+
+              - id: PrintMark-ImageLibrary-PictureOptionsFit
+                title: >-
+                  The ImageLibrary shall fit the vector drawing of an SVG file to the size of the options and paint its
+                  background itself, because CanvasNet leaves both to the caller, and shall draw the picture as pixels,
+                  which CanvasNet paints, when the color is not one it understands.
+                justification: |
+                  A background or a size that is silently dropped changes the figure; the vector route must give the
+                  same result as the pixel route.
+                tests:
                   - ImageLibrary_TryGetPicture_Background_IsPaintedBehindTheVectorDrawing
                   - ImageLibrary_TryGetPicture_SvgFile_ScaleAndSize_FitTheDrawing
                   - ImageLibrary_TryGetPicture_Background_OnPixels_IsAppliedByCanvasNet
+
+              - id: PrintMark-ImageLibrary-PictureOptionsPassThrough
+                title: >-
+                  The ImageLibrary shall pass a PNG or JPEG file that has only a scale to the PDF file unchanged, at the
+                  scaled size.
+                justification: |
+                  A scaled photograph needs no new pixels; decoding and re-encoding it would only cost quality and size.
+                tests:
                   - ImageLibrary_TryGetPicture_PngWithScale_StaysTheFileAtTheScaledSize
-                  - ImageLibrary_TryGetPicture_UnusableValues_ArePM0025
+
+              - id: PrintMark-ImageLibrary-PictureOptionsKey
+                title: >-
+                  The ImageLibrary shall remember two sets of options of one file as two pictures, and one set written
+                  in another order as one picture.
+                justification: |
+                  Two figures of one file with different options must not share a drawing, and the same options in
+                  another order must not draw the picture twice.
+                tests:
+                  - ImageLibrary_TryGetPicture_OptionsOfOneFile_AreTwoPicturesAndOneSetIsOne
+                  - PictureOptions_KeyOf_NormalizesOrderCaseAndRepeats
+
+              - id: PrintMark-ImageLibrary-PictureOptionsUnused
+                title: >-
+                  The ImageLibrary shall report a parameter that the kind of picture does not use, that a chart does not
+                  declare, or that is given twice with different values (also for a PNG or JPEG file that CanvasNet is
+                  not asked to draw) as a warning of the picture with the code PM0044 while drawing it.
+                justification: |
+                  A misspelled or misplaced option would otherwise change nothing without a word; the author needs to
+                  know, and the picture is still worth drawing.
+                tests:
                   - ImageLibrary_TryGetPicture_ParameterThatTheKindDoesNotUse_IsPM0044AndStillDrawn
                   - ImageLibrary_TryGetPicture_ParametersThatTheKindUses_AreNotReported
-                  - ImageLibrary_TryGetPicture_OptionsOfOneFile_AreTwoPicturesAndOneSetIsOne
-                  - ImageLibrary_TryGetPicture_InlineDiagram_OptionsAppliedWithoutAnyFile
-                  - PictureOptions_KeyOf_NormalizesOrderCaseAndRepeats
+
+              - id: PrintMark-ImageLibrary-PictureOptionsInvalid
+                title: >-
+                  The ImageLibrary shall report a value that cannot be used, such as a size together with a scale, a
+                  theme that does not exist, or a color that is not CSS, as a picture that cannot be drawn (PM0025).
+                justification: |
+                  A value that cannot be honored must not be replaced by a guess; the author is told which picture has
+                  the problem.
+                tests:
+                  - ImageLibrary_TryGetPicture_UnusableValues_ArePM0025
+                  - ImageLibrary_TryGetPicture_MermaidThemeThatDoesNotExist_IsPM0025
                   - PictureOptions_Read_ReadsTheThreeOptionsAndMarksInvalidValues
-                  - PrintMarkCompiler_Compile_TheReproOfTheIssue_AppliesTheOptionsUnderEveryFileAccess
-                  - PrintMarkCompiler_Compile_PictureOption_ChangesTheFile
-                  - PrintMarkCompiler_Compile_PicturesWithOptions_ArePdfAAndAccessible
                   - PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025
 
               - id: PrintMark-ImageLibrary-PixelKinds
@@ -596,6 +726,8 @@ sections:
                   for a lost vector drawing would fail a strict build for a figure that is as good as it can be.
                 children:
                   - PrintMark-Shared-CanvasNet-Formats
+                  - PrintMark-Shared-CanvasNet-FormatsMathMl
+                  - PrintMark-Shared-CanvasNet-FormatsExtensions
                   - PrintMark-Shared-CanvasNet-PixelLimit
                 tests:
                   - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess

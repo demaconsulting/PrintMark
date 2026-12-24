@@ -51,10 +51,10 @@ examples:
 ---
 The library never touches the file system by itself. Every file that it reads or writes goes through a `Scope` of
 DemaConsulting.FileScope that the host creates and owns, so the host decides the base folder, the way links are treated,
-and the allowed roots. The snippet [[#open]] uses `Scope.Trusted`, which follows links like a
-command-line tool; `Scope.Create` gives a boundary with the link modes `follow`, `within` (a link must stay inside an
-allowed root), and `block` (no links at all). A host that compiles plain sources can give a resolver instead of a
-scope (see *Content resolver*), for example files held in memory.
+and the allowed roots. A host can give a resolver for the content of a document instead, such as files held in
+memory; the scope that writes the PDF file then only writes. The
+snippet [[#open]] uses `Scope.Trusted`, which follows links like a command-line tool; `Scope.Create` gives a
+boundary with the link modes `follow`, `within` (a link must stay inside an allowed root), and `block` (no links).
 
 ## Where paths start
 

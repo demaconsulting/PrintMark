@@ -364,8 +364,12 @@ namespace DemaConsulting.PrintMark;
 /// </code>
 ///     <para>
 ///         File access. The library reads and writes a file only through a <c>Scope</c> of DemaConsulting.FileScope that
-///         the caller creates, owns, and disposes (keep it open until the compilation ends). Everything goes through it:
-///         Markdown, metadata files, project files, themes, fonts, images, attachments, and the PDF file. A relative path
+///         the caller creates, owns, and disposes (keep it open until the compilation ends), or, for the content of a
+///         document, through a resolver that the caller provides in <c>CompileOptions.Resources</c> (a <c>Scope</c>, a
+///         <c>MemoryResources</c>, or a resolver of its own). The content is the pictures, the files that they name, and
+///         the fonts and images of themes; when the compiler is also given a scope to write the PDF file, the resolver
+///         reads the content and that scope only writes the PDF destination. Everything else goes through a scope:
+///         Markdown files, metadata files, project files, theme files, attachments, and the PDF file. A relative path
 ///         is resolved against the base folder of the scope, never against the working folder of the process.
 ///         <c>Scope.Trusted()</c> follows links and enforces no roots, which is how a command-line tool works. A host that
 ///         reads files it does not trust (documents from users, a repository checkout, an agent) uses

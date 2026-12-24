@@ -5,8 +5,9 @@ starting a process. The tool is a thin command line over the same types.
 
 ## Compile a File
 
-Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, which the library reads and writes
-every file through), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
+Create a `Scope` (a [FileScope](https://github.com/demaconsulting/FileScope) type, through which the library reads and
+writes the files of this example; the content of a document can also come from a resolver that you provide, see
+*Compile Text in Memory*), create a `PrintMarkCompiler` with the options you want, and call `Compile` with the Markdown
 sources, the scope, and the PDF file to write:
 
 ```csharp
@@ -135,9 +136,10 @@ after `Meta`.
 
 The library never reads or writes a file except through the `Scope` that you pass in, or the resolver that you give as
 `CompileOptions.Resources` for the files that the content names (see *Compile Text in Memory*), and never uses the
-working directory of the process. Drawing a diagram makes no temporary file or folder. The scope holds three choices,
-which govern
-every file the library touches through it:
+working directory of the process. When a compilation has both, the resolver reads the content (the pictures, the files
+that they name, and the fonts and images of themes) and the scope of the overload that writes a file is used only to
+write the PDF destination. Drawing a diagram makes no temporary file or folder. The scope holds three choices, which
+govern every file the library touches through it:
 
 - the **base folder** that relative paths are resolved against (`Scope.Trusted()` takes the working directory once, and
   `Scope.Trusted(folder)` takes a folder that you name);

@@ -242,25 +242,16 @@ sections:
 
               - id: PrintMark-SvgTranslator-StyleSheets
                 title: >-
-                  The SvgTranslator shall draw a picture whose look is stated in the style elements that it contains
-                  (of the type text/css or of no type) as the SVG defines it: the rules whose selectors are an element
-                  type, a class, an id, the star, a list of them, or a type, classes, and an id written together are
-                  resolved into the properties of the elements that they select, the more specific rule winning (an id
-                  over a class over a type) and of equal specificity the later one, a rule beating a presentation
-                  attribute, the style attribute of an element beating the rules, and a declaration marked important
-                  beating those that are not; and shall give no drawing, and a reason that names the construct, for a
-                  selector with a combinator, a pseudo-class or pseudo-element, an attribute selector, or a namespace,
-                  for an at-rule, for a style element of another type or for another medium, for a reference to a style
-                  sheet file, and for a style sheet that it cannot read, and shall limit the length of the style sheet,
-                  its rules, its declarations, the length of a selector, and the number of style elements, and shall
-                  not throw whatever the style sheet holds.
+                  The SvgTranslator shall draw a picture whose look is stated in the style elements that it contains (of
+                  the type text/css or of no type) as the SVG defines it: the rules whose selectors are an element type,
+                  a class, an id, the star, a list of them, or a type, classes, and an id written together are resolved
+                  into the properties of the elements that they select, the more specific rule winning (an id over a
+                  class over a type) and of equal specificity the later one, a rule beating a presentation attribute,
+                  the style attribute of an element beating the rules, and a declaration marked important beating those
+                  that are not.
                 justification: |
-                  Pictures that editors, plotting libraries, and drawing tools write keep the look of their shapes in a
-                  style element with class selectors; a picture drawn as pixels because of one prints without
-                  selectable text and larger than it needs to. What a rule says must be exactly what is drawn, a
-                  construct that would be guessed at must send the picture to pixels with a reason that tells the author
-                  what to change, and a style sheet is input that cannot be trusted, so the work that it asks for is
-                  bounded.
+                  Diagram tools state colors, fonts, and line styles in a style sheet; a picture drawn without its rules
+                  would show the wrong colors and text, so the rules must apply exactly as in a browser.
                 tests:
                   - SvgTranslator_TryTranslate_StyledSvg_ClassRuleResolvedToTheShape_StaysVector
                   - SvgTranslator_TryTranslate_StyleSheet_SelectorsSelectTheirElementsOnly
@@ -269,31 +260,46 @@ sections:
                   - SvgTranslator_TryTranslate_StyleSheet_RuleBeatsAttributeInlineStyleBeatsRuleImportantBeatsInline
                   - SvgTranslator_TryTranslate_StyleSheet_InheritedAndFontPropertiesAndDisplay
                   - SvgTranslator_TryTranslate_StyleSheet_UnknownAndCustomPropertiesIgnored_EmptySheetChangesNothing
-                  - SvgTranslator_TryTranslate_StyleSheet_UnsupportedConstruct_ReasonNamesIt
-                  - SvgTranslator_TryTranslate_StyleSheet_NotUnderstood_ReasonAndNoDrawing
-                  - SvgTranslator_TryTranslate_StyleSheet_ReferenceToAFile_ReasonNoDrawing
-                  - SvgTranslator_TryTranslate_StyleSheet_Limits_AtTheLimitReadOneMoreRefused
-                  - SvgTranslator_TryTranslate_StyleSheet_Hostile_NeverThrowsAndIsBounded
                   - SvgTranslator_TryTranslate_StyleSheet_ManyRulesManyElements_Translated
                   - SvgTranslator_TryTranslate_StyleSheet_ElementWithVeryManyClasses_SelectedOnce
                   - SvgTranslator_TryTranslate_StyleSheet_SameInput_SameDrawing
                   - SvgTranslator_TryTranslate_Root_VisibilityOverriddenOrStyleSheetInHiddenRoot_FollowsTheSvg
 
+              - id: PrintMark-SvgTranslator-StyleSheetsUnsupported
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason that names the construct, for a style sheet with
+                  a selector that has a combinator, a pseudo-class or pseudo-element, an attribute selector, or a
+                  namespace, for an at-rule, for a style element of another type or for another medium, for a reference
+                  to a style sheet file, and for a style sheet that it cannot read.
+                justification: |
+                  A rule that is ignored would show the wrong picture without a word; the whole picture falls back
+                  instead, with the reason, so that nothing is drawn wrongly.
+                tests:
+                  - SvgTranslator_TryTranslate_StyleSheet_UnsupportedConstruct_ReasonNamesIt
+                  - SvgTranslator_TryTranslate_StyleSheet_NotUnderstood_ReasonAndNoDrawing
+                  - SvgTranslator_TryTranslate_StyleSheet_ReferenceToAFile_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-StyleSheetsLimits
+                title: >-
+                  The SvgTranslator shall limit the length of a style sheet, its rules, its declarations, the length of
+                  a selector, and the number of style elements, and shall not throw whatever the style sheet holds.
+                justification: |
+                  A hostile style sheet must cost a bounded amount of work and must never stop the compilation of the
+                  document.
+                tests:
+                  - SvgTranslator_TryTranslate_StyleSheet_Limits_AtTheLimitReadOneMoreRefused
+                  - SvgTranslator_TryTranslate_StyleSheet_Hostile_NeverThrowsAndIsBounded
+
               - id: PrintMark-SvgTranslator-ClipPaths
                 title: >-
-                  The SvgTranslator shall draw an element that has a clip path (a group, shape, text, use, or image
-                  with a clip-path that refers to a clipPath of a rectangle, path, circle, ellipse, polygon, or
-                  polyline) limited to the inside of the clip path, in the user space of the element after its
-                  transform or in the units of the bounding box of a shape, with the transforms of the clipPath and of
-                  its shape and the clip rule, and with clips of groups that nest; and shall give no drawing, and a
-                  reason, for a clip path that is not defined, that has more than one shape, text, or a use in it, that
-                  is itself clipped, whose units or clip rule are not understood, that is in the units of the bounding
-                  box of an element whose box is not known, that is not a reference, or that is used on the root, on a
-                  part of a text, or inside a marker.
+                  The SvgTranslator shall draw an element that has a clip path (a group, shape, text, use, or image with
+                  a clip-path that refers to a clipPath of a rectangle, path, circle, ellipse, polygon, or polyline)
+                  limited to the inside of the clip path, in the user space of the element after its transform or in the
+                  units of the bounding box of a shape, with the transforms of the clipPath and of its shape and the
+                  clip rule, and with clips of groups that nest.
                 justification: |
-                  Plots and design views clip their contents to a window; a clip that was ignored would show what is
-                  meant to be hidden, and one that was drawn from the wrong space would hide what is meant to be shown.
-                  What cannot be drawn exactly must be drawn as pixels, with the reason, and not approximated.
+                  Diagram tools cut shapes, labels, and images to a boundary; a clip that is ignored or misplaced shows
+                  what the author meant to hide.
                 tests:
                   - SvgTranslator_TryTranslate_ClipPath_Rectangle_ClipAroundTheShape
                   - SvgTranslator_TryTranslate_ClipPath_PathCircleEllipsePolygon_ShapeAndRule
@@ -302,27 +308,31 @@ sections:
                   - SvgTranslator_TryTranslate_ClipPath_ObjectBoundingBox_FractionOfTheBoxOfTheShape
                   - SvgTranslator_TryTranslate_ClipPath_EmptyNoneForwardReferenceAndNesting
                   - SvgTranslator_TryTranslate_ClipPath_TextIsClipped
+                  - SvgTranslator_TryTranslate_ClipPath_SameInput_SameDrawing
+
+              - id: PrintMark-SvgTranslator-ClipPathsUnsupported
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for a clip path that is not defined, that has
+                  more than one shape, text, or a use in it, that is itself clipped, whose units or clip rule are not
+                  understood, that is in the units of the bounding box of an element whose box is not known, that is not
+                  a reference, or that is used on the root, on a part of a text, or inside a marker.
+                justification: |
+                  A clip that cannot be applied exactly would show what should be hidden; the whole picture falls back
+                  with the reason instead.
+                tests:
                   - SvgTranslator_TryTranslate_ClipPath_CannotBeDrawnExactly_ReasonNamesIt
                   - SvgTranslator_TryTranslate_ClipPath_OnTheRoot_ReasonNoDrawing
-                  - SvgTranslator_TryTranslate_ClipPath_SameInput_SameDrawing
 
               - id: PrintMark-SvgTranslator-Use
                 title: >-
                   The SvgTranslator shall draw the element that a use element refers to (by href or xlink:href to an
                   element of the same picture, defined before or after it) moved by the x and y of the use after its
-                  transform, with the properties that the use inherits, with the whole subtree of a group and with
-                  uses that nest, and a symbol or svg element in a viewport (its viewBox fitted into it and what is
-                  outside cut off unless it is visible) when the size of the viewport is known; and shall give no
-                  drawing, and a reason, for a reference to another file or address, to an element that is not
-                  defined, or back to an element that is being drawn (also through other uses), for uses that expand
-                  to more than a fixed amount of work or are nested deeper than the nesting limit or refer to more
-                  than a fixed number of elements, and for a symbol or svg that has a transform, another
-                  preserve-aspect-ratio, an overflow that is not understood, or a size that is not known inside
-                  another viewport, and for a use inside a marker.
+                  transform, with the properties that the use inherits, with the whole subtree of a group and with uses
+                  that nest, and a symbol or svg element in a viewport (its viewBox fitted into it and what is outside
+                  cut off unless it is visible) when the size of the viewport is known.
                 justification: |
-                  Icons, repeated marks, and the symbols of a library are drawn with use; a use that was left out would
-                  lose them, and a use that could be made to expand without bound, or to read another file, would let a
-                  picture cost unbounded time and memory or read what it must not.
+                  Diagram tools define a shape once and use it many times; a use that is not expanded exactly would
+                  leave out or misplace every copy.
                 tests:
                   - SvgTranslator_TryTranslate_Use_SimpleElement_MovedByXAndY
                   - SvgTranslator_TryTranslate_Use_TransformOfTheUseThenPositionThenTheOwnTransform
@@ -330,31 +340,44 @@ sections:
                   - SvgTranslator_TryTranslate_Use_GroupSubtreeAndNestedUses
                   - SvgTranslator_TryTranslate_Use_SymbolWithViewBoxAndSize_FittedAndCutOff
                   - SvgTranslator_TryTranslate_Use_SymbolWithoutSizeOverflowAndSvgElement
-                  - SvgTranslator_TryTranslate_Use_CannotBeDrawnExactly_ReasonNamesIt
                   - SvgTranslator_TryTranslate_Use_NoReferenceOrHiddenElement_DrawsNothing
+                  - SvgTranslator_TryTranslate_Use_SameInput_SameDrawing
+
+              - id: PrintMark-SvgTranslator-UseUnsupported
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for a use that refers to another file or
+                  address, to an element that is not defined, or back to an element that is being drawn (also through
+                  other uses), for a symbol or svg that has a transform, another preserve-aspect-ratio, an overflow that
+                  is not understood, or a size that is not known inside another viewport, and for a use inside a marker.
+                justification: |
+                  A reference that cannot be followed exactly must not be drawn by a guess; the whole picture falls back
+                  with the reason.
+                tests:
+                  - SvgTranslator_TryTranslate_Use_CannotBeDrawnExactly_ReasonNamesIt
+
+              - id: PrintMark-SvgTranslator-UseLimits
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for uses that expand to more than a fixed
+                  amount of work, that are nested deeper than the nesting limit, or that refer to more than a fixed
+                  number of elements.
+                justification: |
+                  A use can multiply its target exponentially; a hostile picture must cost a bounded amount of work.
+                tests:
                   - SvgTranslator_TryTranslate_Use_ExponentialExpansionAndDeepNesting_BoundedWithAReason
                   - SvgTranslator_TryTranslate_Use_TooManyReusedElementsAndOperations_ReasonNoDrawing
-                  - SvgTranslator_TryTranslate_Use_SameInput_SameDrawing
 
               - id: PrintMark-SvgTranslator-Gradients
                 title: >-
                   The SvgTranslator shall draw the fill of a shape that refers to a linearGradient or a radialGradient
-                  as that gradient, with its units (the bounding box of the shape or user space, with percentages),
-                  its gradientTransform, the transform of the shape, its stops (offsets, colors, and the opacity of
-                  the stop and its color, also from a style sheet) and the opacity of the fill and the shape, the
-                  stops and attributes that a gradient takes over by href, the focal point and focal radius of a
-                  radial gradient, the color of the last stop for a gradient with no extent, and nothing for a
-                  gradient without stops, continuing with its end colors beyond its ends (the spread method pad); and
-                  shall give no drawing, and a reason, for another spread method, a gradient used as a stroke or as
-                  the fill of text or inside a marker, a focal circle outside its circle, a negative radius, units,
-                  colors, or a color space that are not understood, a transform that cannot be inverted, a chain of
-                  references that leads back to itself or to another file or is too long, more stops than a fixed
-                  number, a paint that is a pattern or not defined, and for anything else that is not a gradient.
+                  as that gradient, with its units (the bounding box of the shape or user space, with percentages), its
+                  gradientTransform, the transform of the shape, its stops (offsets, colors, and the opacity of the stop
+                  and its color, also from a style sheet), the opacity of the fill and the shape, the stops and
+                  attributes that a gradient takes over by href, the focal point and focal radius of a radial gradient,
+                  the color of the last stop for a gradient with no extent, and nothing for a gradient without stops,
+                  continuing with its end colors beyond its ends (the spread method pad).
                 justification: |
-                  Gradients are the common fill of charts and diagrams; drawn exactly as shadings they stay vector, and
-                  a gradient that were approximated or drawn in the wrong place would change the picture. What a PDF
-                  shading cannot say exactly (a repeating gradient, a gradient on an outline) must go to pixels with
-                  the reason.
+                  Charts and diagrams paint bars, bands, and backgrounds with gradients; a gradient that is flattened to
+                  one color or lost changes the picture, so it must be drawn as the SVG defines it.
                 tests:
                   - SvgTranslator_TryTranslate_LinearGradient_BoundingBoxUnits_UnitSquareCarriedToTheBox
                   - SvgTranslator_TryTranslate_LinearGradient_UnitsAndTransforms
@@ -365,28 +388,41 @@ sections:
                   - SvgTranslator_TryTranslate_Gradient_ZeroOneStopNoLengthNoBoxAndInheritedFill
                   - SvgTranslator_TryTranslate_Gradient_ReusedGradientHasEachBoxAndTheStrokeIsKept
                   - SvgTranslator_TryTranslate_Gradient_RootAndGroupTransformsAreInTheGradientTransform
+
+              - id: PrintMark-SvgTranslator-GradientsUnsupported
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for a paint that it cannot draw exactly:
+                  another spread method, a gradient used as a stroke or as the fill of text or inside a marker, a focal
+                  circle outside its circle, a negative radius, units, colors, or a color space that are not understood,
+                  a transform that cannot be inverted, a chain of references that leads back to itself or to another
+                  file, a paint that is a pattern or not defined, and anything else that is not a gradient.
+                justification: |
+                  A picture is never drawn in part or with a guess: what cannot be drawn exactly falls back, with the
+                  reason, so that the caller draws the whole picture another way and says why.
+                tests:
                   - SvgTranslator_TryTranslate_Gradient_CannotBeDrawnExactly_ReasonNamesIt
+
+              - id: PrintMark-SvgTranslator-GradientsLimits
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for a chain of gradient references that is too
+                  long and for a gradient that has more stops than a fixed number.
+                justification: |
+                  A hostile picture must cost a bounded amount of work; a limit that is exceeded refuses the picture
+                  instead of stalling the build.
+                tests:
                   - SvgTranslator_TryTranslate_Gradient_StopAndChainLimits
 
               - id: PrintMark-SvgTranslator-Images
                 title: >-
-                  The SvgTranslator shall draw an image element whose address is a base64 data address of a PNG or
-                  JPEG file as that image, decoded as the pictures of a figure are (a file that the PDF library embeds
-                  as it is stays as it is, a PNG with an alpha channel is decoded to pixels), placed in the box that
-                  the x, y, width, and height state (the size of the picture where they are absent) by the
-                  preserve-aspect-ratio of the element (the nine alignments with meet or slice, and none), cut off at
-                  the box for slice, with the transform and opacity of the element, and decoded once for an address
-                  that is used again; and shall give no drawing, and a reason, for an address that is not embedded (a
-                  file or a web address), for another media type, data that is not base64 or not the kind it says or
-                  damaged, a preserve-aspect-ratio or image-rendering that is not understood, and an image inside a
-                  marker, and for an image of more than a fixed number of bytes, or more than a fixed number of images
-                  or bytes of images in a picture.
+                  The SvgTranslator shall draw an image element whose address is a base64 data address of a PNG or JPEG
+                  file as that image, decoded as the pictures of a figure are (a file that the PDF library embeds as it
+                  is stays as it is, a PNG with an alpha channel is decoded to pixels), placed in the box that the x, y,
+                  width, and height state (the size of the picture where they are absent) by the preserve-aspect-ratio
+                  of the element (the nine alignments with meet or slice, and none), cut off at the box for slice, with
+                  the transform and opacity of the element, and decoded once for an address that is used again.
                 justification: |
-                  A composition of other pictures, which CanvasNet writes as one SVG with the linked files embedded as
-                  data addresses, is the way a document shows a page of a PDF file or a photograph inside a drawing; it
-                  must stay one vector drawing with its text, and the pictures in it must be exact. The translator reads
-                  nothing but the text it is given, so a picture that names a file cannot be drawn, and the size of what
-                  it embeds is bounded.
+                  Diagram tools embed icons and logos as data addresses; they must stand where and as large as the SVG
+                  puts them, or the picture is wrong.
                 tests:
                   - SvgTranslator_TryTranslate_Image_PngDataAddress_FitInsideTheBoxCentered
                   - SvgTranslator_TryTranslate_Image_JpegAndPngWithAlpha_AreImages
@@ -394,12 +430,31 @@ sections:
                   - SvgTranslator_TryTranslate_Image_MissingOrAutoSize_FollowsThePictureAndItsProportions
                   - SvgTranslator_TryTranslate_Image_TransformOpacityAndHidden
                   - SvgTranslator_TryTranslate_Image_SameAddressDecodedOnceAndClippedByAClipPath
+                  - SvgTranslator_TryTranslate_Image_SameInput_SameDrawing
+
+              - id: PrintMark-SvgTranslator-ImagesUnsupported
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for an image whose address is not embedded (a
+                  file or a web address), for another media type, for data that is not base64 or not the kind it says or
+                  is damaged, for a preserve-aspect-ratio or image-rendering that is not understood, and for an image
+                  inside a marker.
+                justification: |
+                  A picture that names a file or a web address cannot be drawn without reading it; the whole picture
+                  falls back with the reason instead of showing a hole where the image belongs.
+                tests:
                   - SvgTranslator_TryTranslate_Image_CannotBeDrawnAsVectors_ReasonNamesIt
                   - SvgTranslator_TryTranslate_Image_DamagedPng_ReasonNoDrawing
                   - SvgTranslator_TryTranslate_Image_Attributes_NotUnderstood_ReasonNamesIt
                   - SvgTranslator_TryTranslate_Image_InsideAMarker_ReasonNoDrawing
+
+              - id: PrintMark-SvgTranslator-ImagesLimits
+                title: >-
+                  The SvgTranslator shall give no drawing, and a reason, for an image of more than a fixed number of
+                  bytes and for a picture with more than a fixed number of images or bytes of images.
+                justification: |
+                  A hostile picture must not make the translator decode an unbounded amount of image data.
+                tests:
                   - SvgTranslator_TryTranslate_Image_Limits_TooLargeAndTooMany
-                  - SvgTranslator_TryTranslate_Image_SameInput_SameDrawing
 
               - id: PrintMark-SvgTranslator-Unsupported
                 title: >-
@@ -501,23 +556,36 @@ sections:
                 title: >-
                   The SvgTranslator shall, when it is given a size other than the natural size of the picture, fit the
                   whole picture into that size, centered and with its proportions kept, scaling the coordinates, the
-                  text, and the widths of the lines with it, and shall, when it is given a background color, draw a
-                  filled rectangle of that color and opacity over the whole size before everything else (nothing for a
-                  transparent background), counting it as an operation, and shall refuse with a reason a background
-                  color that it does not understand.
+                  text, and the widths of the lines with it.
                 justification: |
-                  CanvasNet leaves the size and the background of an SVG file to the caller; the author's scale, size,
-                  and background of such a picture must change the drawing, and a color that cannot be drawn exactly
-                  must not be dropped silently.
+                  A figure is placed at the size the author asked for; the drawing must fill that size without
+                  distorting the picture.
                 tests:
                   - SvgTranslator_TryTranslate_NoPlacementOrNaturalPlacement_IsTheNaturalDrawing
                   - SvgTranslator_TryTranslate_PlacementOfTwiceTheSize_ScalesCoordinatesAndStrokes
                   - SvgTranslator_TryTranslate_PlacementInAnotherBox_FitsTheWholePictureCentered
                   - SvgTranslator_TryTranslate_PlacementOfAPictureWithoutAViewBox_Scales
+
+              - id: PrintMark-SvgTranslator-PictureBackground
+                title: >-
+                  The SvgTranslator shall, when it is given a background color, draw a filled rectangle of that color
+                  and opacity over the whole size before everything else (nothing for a transparent background),
+                  counting it as an operation.
+                justification: |
+                  CanvasNet leaves the background of an SVG to the caller; the drawing must show it behind the picture,
+                  and a limit on operations must count it.
+                tests:
                   - SvgTranslator_TryTranslate_Background_IsTheFirstFilledRectangleOverThePlacement
                   - SvgTranslator_TryTranslate_TransparentBackground_DrawsNothingExtra
-                  - SvgTranslator_TryTranslate_BackgroundColorNotUnderstood_NoDrawingAndAReason
                   - SvgTranslator_TryTranslate_Background_CountsAsAnOperationAndIsRepeatable
+
+              - id: PrintMark-SvgTranslator-PictureBackgroundRefused
+                title: >-
+                  The SvgTranslator shall refuse with a reason a background color that it does not understand.
+                justification: |
+                  A color that is guessed at would paint the wrong background; the picture falls back with the reason.
+                tests:
+                  - SvgTranslator_TryTranslate_BackgroundColorNotUnderstood_NoDrawingAndAReason
 
               - id: PrintMark-SvgTranslator-Determinism
                 title: >-

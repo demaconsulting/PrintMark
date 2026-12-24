@@ -77,10 +77,10 @@ address, a gradient on an outline or on text, other style sheet constructs, the 
 text with a character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG
 is used as made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
 
-A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and a
-file that an SVG links to are read through the file scope from the folder of the picture, see [[files]]. Pixel
-settings and very wide pictures: [[markdown/figures/wide-pictures]]. Files are searched in the folder of the
-Markdown file, then in `resource-path`.
+A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and
+a file that an SVG links to are read through the content resolver from the folder of the picture, see
+[[files]]. Pixel settings and very wide pictures: [[markdown/figures/wide-pictures]]. Files are
+searched in the folder of the Markdown file, then in `resource-path`.
 
 ## Diagnostics
 

@@ -511,13 +511,10 @@ sections:
                 title: >-
                   The CompileCommand class shall read every Markdown input file, and every file that a project or a
                   document names, through the content file scope of the context, so that the link mode and the roots of
-                  the user govern all of them: an input that the scope refuses (also one that a project names) is an
-                  error and compiles nothing, and the output that a project names is written through that scope and
-                  refused before any file or folder is created when it is outside the roots.
+                  the user govern all of them, and an input that the scope refuses (also one that a project names) is an
+                  error and compiles nothing.
                 justification: |
-                  The user chose with `--file-access` and `--allow-root` what a document's content may touch. A file
-                  access of the command that bypassed the scope would silently ignore that choice. The files that the
-                  user chose for the run are host inputs and outputs, handled by PrintMark-CompileCommand-HostInputs.
+                  The user, not the document, decides how much of the file system a build may reach.
                 children:
                   - PrintMark-Shared-FileScope-LinkPolicy
                 tests:
@@ -527,24 +524,49 @@ sections:
                   - CompileCommand_Run_FileAccessWithin_LinkInsideRoot_IsFollowed
                   - CompileCommand_Run_FileAccessWithin_LinkLeadsOutsideRoot_IsRefused
                   - CompileCommand_Run_ProjectFileAccessWithin_InputOutsideRoot_IsRefused
+
+              - id: PrintMark-CompileCommand-FileAccessOutput
+                title: >-
+                  The CompileCommand class shall write the output that a project names through the content scope, and
+                  refuse it before any file or folder is created when it is outside the roots.
+                justification: |
+                  An output that a project names is chosen by the project, not by the invoker, and must stay inside what
+                  the user allows; a refusal must leave nothing behind.
+                tests:
                   - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent
 
               - id: PrintMark-CompileCommand-HostInputs
                 title: >-
                   The CompileCommand class shall read the root project file, check that it exists, and read every
                   `--theme` file through the host scope of the context (a theme that cannot be read is a PM0012 error
-                  that names it), write the `--output` file through the host scope (and compare it with the input and
-                  project files through the host scope), write the output that a project names through the content
-                  scope, and apply the options that confine the content to nothing that the invoker chose, so that a
-                  project, a theme with its fonts and images, and an output outside the allowed roots are used while a
-                  file that the project names outside them is refused.
+                  that names it), so that a project and a theme with its fonts and images outside the allowed roots are
+                  used.
                 justification: |
-                  These are the files that whoever runs the tool chose, which a document cannot name, so the roots that
-                  confine the document must not apply to them; the output that a project names is the document's own
-                  choice and stays content. Each theme reads its own folder, so two themes in two folders both work.
+                  The project and the theme are chosen by whoever runs the tool; the roots that confine the content must
+                  not keep them out.
                 tests:
-                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten
                   - CompileCommand_Run_ProjectFileOutsideAllowedRoots_IsAHostInput
-                  - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent
                   - CompileCommand_Run_ThemeOptionsOutsideAllowedRoots_EachThemeReadsItsOwnFolder
                   - CompileCommand_Run_AttachProjectFiles_HostProjectAndThemeOutsideRoots_AreEmbedded
+
+              - id: PrintMark-CompileCommand-HostOutput
+                title: >-
+                  The CompileCommand class shall write the `--output` file through the host scope (and compare it with
+                  the input and project files through the host scope), so that an output outside the allowed roots is
+                  written.
+                justification: |
+                  The output path is chosen by whoever runs the tool; applying the roots of the content to it only
+                  forces the output into the source tree.
+                tests:
+                  - CompileCommand_Run_AllowRootOnly_OutputOutsideRoot_IsAHostOutputAndIsWritten
+
+              - id: PrintMark-CompileCommand-ProjectContentConfined
+                title: >-
+                  The CompileCommand class shall write the output that a project names through the content scope, and
+                  apply the options that confine the content to nothing that the invoker chose, so that a file that the
+                  project names outside the allowed roots is refused.
+                justification: |
+                  What a project names is the content of the document; it must stay confined whatever the host inputs
+                  are.
+                tests:
+                  - CompileCommand_Run_ProjectFileOutsideAllowedRoots_NamedInputAndOutputStayContent

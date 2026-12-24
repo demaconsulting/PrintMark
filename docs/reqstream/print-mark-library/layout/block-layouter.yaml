@@ -521,17 +521,29 @@ sections:
               - id: PrintMark-BlockLayouter-PictureOptionSizes
                 title: >-
                   The BlockLayouter shall place a figure at the natural size that the scale or the size of its options
-                  gives (the width and height that the author asks for still win), and shall draw a picture inside a
-                  line of text at that size, not at the height of a line of text, when its options give it a scale or a
-                  size, and shall report the parameters of a picture that its kind does not use once for the picture,
-                  with the source and line of the figure or of the paragraph, as PM0044.
+                  gives (the width and height that the author asks for still win).
                 justification: |
-                  A scale or a size that does not change the size of the picture would be an option that does nothing,
-                  and the author who gave it a size of its own did not mean it to be the height of a line of text.
+                  A scale or a size is a statement about how large the figure is.
                 tests:
                   - BlockLayouter_Layout_FigureWithScale_IsPlacedAtTheScaledNaturalSize
                   - BlockLayouter_Layout_FigureWithSize_IsPlacedAtThatSize
+
+              - id: PrintMark-BlockLayouter-PictureOptionSizesInline
+                title: >-
+                  The BlockLayouter shall draw a picture inside a line of text at the size that its scale or size gives,
+                  not at the height of a line of text.
+                justification: |
+                  An inline picture with a scale is a deliberate size; shrinking it to the line would ignore it.
+                tests:
                   - BlockLayouter_Layout_InlineImageWithScaleOrSize_KeepsItsOwnSize
+
+              - id: PrintMark-BlockLayouter-PictureOptionsUnused
+                title: >-
+                  The BlockLayouter shall report the parameters of a picture that its kind does not use once for the
+                  picture, with the source and line of the figure or of the paragraph, as PM0044.
+                justification: |
+                  The author needs to find the picture with the option that does nothing.
+                tests:
                   - BlockLayouter_Layout_ParameterThatThePictureDoesNotUse_IsPM0044WithTheLine
 
               - id: PrintMark-BlockLayouter-InlineImageStructure
@@ -1238,64 +1250,135 @@ sections:
                 title: >-
                   The BlockLayouter shall letter the headings of an appendix part and of the rest of a part after a
                   level-1 heading with the class appendix (A, B, C, then AA after Z, going on from part to part, with
-                  the sub-levels A.1 and A.1.1 following the heading number format and depth), put the prefix of the
-                  theme before the letter of a level-1 heading and in the label of its navigation mark (which the
-                  contents and the bookmarks read) with the appendix flag, end the appendices with the part, give a part
-                  that begins below the top of its outline the first letter, list every numbered heading with its
-                  anchor, destination, printed number, plain number and flag for the cross-references of a later step,
-                  forget all of it on a reset, and report a marker that has no effect once for each part (PM0042).
+                  the sub-levels A.1 and A.1.1 following the heading number format and depth), end the appendices with
+                  the part, and give a part that begins below the top of its outline the first letter.
                 justification: |
-                  The labels of the headings are made here and read by everything that lists the headings, so the layout
-                  must make the letter, the prefix, and the plain number once and hand all three over.
+                  Appendices are lettered, not numbered, and the letters must follow the document wherever the author
+                  starts them.
                 tests:
                   - BlockLayouter_Appendix_HeadingClass_LettersTheRestOfThePart
                   - BlockLayouter_Appendix_PartFlag_LettersWholePartsAndContinuesAcrossParts
                   - BlockLayouter_Appendix_FirstHeadingBelowTop_AndMoreThanTwentySix_UseTheFirstLetterThenAa
                   - BlockLayouter_Appendix_Theme_SetsPrefixStyleFormatAndDepth
+
+              - id: PrintMark-BlockLayouter-AppendicesPrefix
+                title: >-
+                  The BlockLayouter shall put the prefix of the theme before the letter of a level-1 heading of an
+                  appendix, and in the label of its navigation mark (which the contents and the bookmarks read) with the
+                  appendix flag.
+                justification: |
+                  The word Appendix before the letter, in the text and in the contents and bookmarks alike, is what
+                  makes an appendix recognizable.
+                tests:
                   - BlockLayouter_Appendix_PrefixAndStyle_ChangeTheFirstLevel
                   - BlockLayouter_Appendix_NavigationMark_CarriesTheLabelAndTheFlag
+
+              - id: PrintMark-BlockLayouter-AppendicesNumberedHeadings
+                title: >-
+                  The BlockLayouter shall list every numbered heading with its anchor, destination, printed number,
+                  plain number, and appendix flag for the cross-references of a later step.
+                justification: |
+                  A reference to an appendix must use the letter that the heading printed.
+                tests:
                   - BlockLayouter_Appendix_NumberedHeadings_ExposeThePlainNumberAndTheFlag
+
+              - id: PrintMark-BlockLayouter-AppendicesReset
+                title: >-
+                  The BlockLayouter shall forget the appendix letters on a reset.
+                justification: |
+                  An instance that is used again must letter like a new one.
+                tests:
                   - BlockLayouter_Appendix_Reset_StartsOverAtTheFirstLetter
+
+              - id: PrintMark-BlockLayouter-AppendicesIgnored
+                title: >-
+                  The BlockLayouter shall report an appendix marker that has no effect once for each part (PM0042).
+                justification: |
+                  A marker that is silently ignored leaves the author wondering why the headings are not lettered.
+                tests:
                   - BlockLayouter_Appendix_NumberingOff_ReportsOnceAndPrintsNoNumber
                   - BlockLayouter_Appendix_UnnumberedPart_IsReportedAndTheLettersGoOn
 
               - id: PrintMark-BlockLayouter-CrossReferences
                 title: >-
                   The BlockLayouter shall register the label of a figure, table, listing, and heading (a `sec:`
-                  identifier) where its number is made, offer a call that registers the label of another kind of target
-                  (equations), write each cross-reference as the prefix and number of the theme (singular, plural,
-                  capitalized, suppressed, of its own, as a range of three or more consecutive numbers, with the
-                  delimiter, and with the page template), as links that are `Reference` structure elements with a `Link`
-                  inside, resolve a label that is registered later in a second run that keeps the labels, report an
-                  unknown label (PM0039), a duplicate label (PM0040), and a target without a number (PM0041), write the
-                  references in the text of headings and captions as they print for the contents and the lists, and
-                  forget it all on a reset.
+                  identifier) where its number is made, and offer a call that registers the label of another kind of
+                  target (equations).
                 justification: |
-                  The number of a reference must be the number of the target, so both are made in one place, and the
-                  report of a label that does not exist must name the place.
+                  A reference can only use the number that the target printed, so the number must be recorded where it
+                  is made, for every kind of target.
                 tests:
                   - LabelRegistry_Register_KeepsTheFirstAndSeparatesKinds
                   - LabelRegistry_BeginRun_KeepsEarlierLabelsForLookupOnly
                   - LabelEntry_Ordinal_IsTheWholeNumberOfCountedTargetsOnly
+                  - BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks
+                  - BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers
+                  - BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption
+                  - BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings
+
+              - id: PrintMark-BlockLayouter-CrossReferencesFormat
+                title: >-
+                  The BlockLayouter shall write each cross-reference as the prefix and number of the theme (singular,
+                  plural, capitalized, suppressed, of its own, as a range of three or more consecutive numbers, with the
+                  delimiter, and with the page template).
+                justification: |
+                  The look of a reference is the choice of the theme and the author's syntax, not of the layout.
+                tests:
                   - CrossReferenceFormatter_Format_SingularPluralCapitalizedSuppressedAndCustom
                   - CrossReferenceFormatter_Capitalize_CapitalizesTheFirstLetterOfEachWord
                   - CrossReferenceFormatter_Format_Ranges_CollapseThreeOrMoreConsecutiveNumbers
-                  - CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup
-                  - CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets
                   - CrossReferenceFormatter_Format_AppendixUsesTheAppendixPrefixAtLevelOne
                   - CrossReferenceFormatter_Format_PageForm_UsesTheTemplateAndStandsAlone
-                  - BlockLayouter_CrossReferences_TablesListingsAndSections_UseThePrintedNumbers
-                  - BlockLayouter_CrossReferences_Figure_UsesTheNumberOfItsCaption
+                  - BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels
+
+              - id: PrintMark-BlockLayouter-CrossReferencesLinks
+                title: >-
+                  The BlockLayouter shall write a cross-reference as a link that is a `Reference` structure element with
+                  a `Link` inside.
+                justification: |
+                  A reader and an assistive technology must be able to follow a reference to its target.
+                tests:
+                  - CrossReferenceFormatter_Format_LinksTheWholeSingleReferenceAndEachNumberOfAGroup
+
+              - id: PrintMark-BlockLayouter-CrossReferencesForward
+                title: >-
+                  The BlockLayouter shall resolve a label that is registered later in the document in a second run that
+                  keeps the labels.
+                justification: |
+                  Authors refer to figures and sections that come later in the text; the number is known only after the
+                  first run.
+                tests:
                   - BlockLayouter_CrossReferences_ForwardReference_ResolvesInTheSecondRun
+
+              - id: PrintMark-BlockLayouter-CrossReferencesReported
+                title: >-
+                  The BlockLayouter shall report an unknown label (PM0039), a duplicate label (PM0040), and a target
+                  without a number (PM0041).
+                justification: |
+                  A reference that points nowhere, or to two things, must be found by the author before readers do.
+                tests:
                   - BlockLayouter_CrossReferences_UnknownLabel_IsReportedOnceAndWrittenWithQuestionMarks
                   - BlockLayouter_CrossReferences_DuplicateLabel_IsReportedAndTheFirstWins
                   - BlockLayouter_CrossReferences_TargetWithoutNumber_IsReportedAndWrittenAsItsTitle
-                  - BlockLayouter_CrossReferences_Appendices_UseTheLettersOfTheHeadings
-                  - BlockLayouter_RegisterLabel_SyntheticEquation_ResolvesAndLinks
-                  - BlockLayouter_CrossReferences_PageReference_SettlesWithThePageLabels
+                  - CrossReferenceFormatter_Format_UnknownAndUnnumberedTargets
+
+              - id: PrintMark-BlockLayouter-CrossReferencesInTitles
+                title: >-
+                  The BlockLayouter shall write the references in the text of headings and captions as they print for
+                  the contents and the lists.
+                justification: |
+                  The contents and the lists must show the same words as the heading and the caption do.
+                tests:
                   - BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText
-                  - BlockLayouter_Reset_ForgetsLabelsAndPendingReferences
                   - BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText
+
+              - id: PrintMark-BlockLayouter-CrossReferencesReset
+                title: >-
+                  The BlockLayouter shall forget its labels and pending references on a reset.
+                justification: |
+                  An instance that is used again must number and resolve like a new one.
+                tests:
+                  - BlockLayouter_Reset_ForgetsLabelsAndPendingReferences
 
               - id: PrintMark-BlockLayouter-InlineMath
                 title: >-
@@ -1303,63 +1386,118 @@ sections:
                   kind, a quotation, an admonition, a footnote, and emphasis, strong, and struck text, and after a
                   footnote reference in the same paragraph) as vector graphics on the line it stands in, at the font
                   size and in the color of the text around it, as a word that is never split and that stands on the
-                  baseline of the line, with the part above the baseline as high as the equation says and the part
-                  below it hanging under the baseline; shall make the row grow upward by what the equation rises above
-                  the text and downward by what it hangs below the line, moving the text down by the first, so that no
-                  row is drawn over another; shall scale an equation that is wider than the line to the line; shall
-                  leave a line without math as it was; and shall give the same rows for the same input.
+                  baseline of the line, with the part above the baseline as high as the equation says and the part below
+                  it hanging under the baseline.
                 justification: |
-                  A symbol or a formula in a sentence belongs on the line, standing on its baseline as it does in a
-                  typeset document; a fraction or a sum with limits is taller than the text and must not be drawn over
-                  the line above or below it, and a line of plain text must not change because the feature exists.
+                  An equation in a sentence must read as part of it: on the baseline, at the size of the words around
+                  it, and never broken over two lines.
                 tests:
                   - BlockLayouter_Layout_InlineMath_StandsOnTheBaselineOfTheText
-                  - BlockLayouter_Layout_LinesWithoutMath_AreUnchanged
-                  - BlockLayouter_Layout_TallInlineMath_GrowsTheRowUpAndDownWithoutOverlap
-                  - BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines
-                  - BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine
                   - BlockLayouter_Layout_MathInListQuoteAndEmphasis_IsDrawn
                   - BlockLayouter_Layout_ListQuoteAdmonitionAndSpans_DrawTheirMath
                   - BlockLayouter_Layout_MathAfterAFootnoteReference_IsStillDrawn
+
+              - id: PrintMark-BlockLayouter-InlineMathRowGrowth
+                title: >-
+                  The BlockLayouter shall make the row of a line with inline math grow upward by what the equation rises
+                  above the text and downward by what it hangs below the line, moving the text down by the first, so
+                  that no row is drawn over another.
+                justification: |
+                  A tall equation such as a fraction or an integral must not overlap the line above or below it.
+                tests:
+                  - BlockLayouter_Layout_TallInlineMath_GrowsTheRowUpAndDownWithoutOverlap
+                  - BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines
+
+              - id: PrintMark-BlockLayouter-InlineMathScaled
+                title: >-
+                  The BlockLayouter shall scale an inline equation that is wider than the line to the line.
+                justification: |
+                  An equation that cannot be broken must not run off the page; scaling it keeps all of it visible.
+                tests:
+                  - BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine
+
+              - id: PrintMark-BlockLayouter-InlineMathUnchanged
+                title: >-
+                  The BlockLayouter shall leave a line without math as it was.
+                justification: |
+                  Documents without equations must not change because the feature exists.
+                tests:
+                  - BlockLayouter_Layout_LinesWithoutMath_AreUnchanged
+
+              - id: PrintMark-BlockLayouter-InlineMathDeterministic
+                title: >-
+                  The BlockLayouter shall give the same rows for the same input with math.
+                justification: |
+                  Identical input must give an identical document.
+                tests:
                   - BlockLayouter_Layout_Math_IsDeterministic
 
               - id: PrintMark-BlockLayouter-MathInHeadings
                 title: >-
-                  The BlockLayouter shall draw TeX math in a heading as an equation on the baseline of the heading
-                  text, at the font size and in the color of the heading (so that the equation of a heading is bigger
-                  than the same equation in the body text), as a formula inside the heading element, shall make the
-                  row of a line with a tall equation grow up and down with the number of a numbered heading and its
-                  text on one baseline, shall wrap a heading with math and keep it with the next block as a heading
-                  without math, and shall report nothing for math that can be drawn.
+                  The BlockLayouter shall draw TeX math in a heading as an equation on the baseline of the heading text,
+                  at the font size and in the color of the heading (so that the equation of a heading is bigger than the
+                  same equation in the body text), as a formula inside the heading element, and shall report nothing for
+                  math that can be drawn.
                 justification: |
-                  A heading such as "The $O(n)$ bound" or "Energy $E=mc^2$" is part of every technical document, and the
-                  old pipeline drew the math in it; a heading that shows the TeX source instead looks broken and fails a
-                  strict build.
+                  A heading with an equation is common in technical documents; it must look like the rest of the
+                  heading.
                 tests:
                   - BlockLayouter_Layout_HeadingMath_IsDrawnAtHeadingSizeOnTheBaseline
-                  - BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow
-                  - BlockLayouter_Layout_NumberedHeadingWithTallMath_KeepsTheNumberOnTheBaseline
                   - BlockLayouter_Layout_MathInHeadingCellTermAndLink_IsDrawn
+
+              - id: PrintMark-BlockLayouter-MathInHeadingsRow
+                title: >-
+                  The BlockLayouter shall make the row of a heading line with a tall equation grow up and down, with the
+                  number of a numbered heading and its text on one baseline.
+                justification: |
+                  A tall equation must not overlap the line above, and the number of the heading must stand on the same
+                  line as its words.
+                tests:
+                  - BlockLayouter_Layout_NumberedHeadingWithTallMath_KeepsTheNumberOnTheBaseline
+                  - BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow
+
+              - id: PrintMark-BlockLayouter-MathInHeadingsWrap
+                title: >-
+                  The BlockLayouter shall wrap a heading with math and keep it with the next block as a heading without
+                  math.
+                justification: |
+                  A heading with an equation is still a heading; it must not be left alone at the bottom of a page.
+                tests:
+                  - BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow
 
               - id: PrintMark-BlockLayouter-MathInTables
                 title: >-
                   The BlockLayouter shall draw TeX math in the cells of a table (header and body cells of pipe, grid,
                   and multi-line tables) on the baseline of the text of the row, at the size and in the color of the
-                  table text, as a formula inside the cell element; shall make a row with a tall equation as high as its
-                  tallest line needs, with the text of every cell of the row on one baseline and the equation inside its
-                  row, also for a middle or bottom aligned cell; shall give a column the width that its equation needs
-                  when the table has the room, and scale an equation that is wider than its cell to the cell; and shall
-                  keep every other row of the table as high as before.
+                  table text, as a formula inside the cell element.
                 justification: |
-                  Tables are where formulas and values are compared; a cell that shows the TeX, a row that is drawn over
-                  the one above it, or a column that is squeezed to nothing by an equation is a table that cannot be
-                  used.
+                  A table of formulas is a common technical document; the equation must stand in its cell as the text
+                  does and be part of the structure of the table.
                 tests:
                   - BlockLayouter_Layout_PipeTableMath_IsDrawnInHeaderAndBodyCells
-                  - BlockLayouter_Layout_TallMathInATableCell_GrowsTheRowWithoutOverlap
-                  - BlockLayouter_Layout_MathInATableCell_CountsForTheColumnWidth
                   - BlockLayouter_Layout_GridAndMultilineTableMath_IsDrawnInTheCells
+
+              - id: PrintMark-BlockLayouter-MathInTablesRows
+                title: >-
+                  The BlockLayouter shall make a table row with a tall equation as high as its tallest line needs, with
+                  the text of every cell of the row on one baseline and the equation inside its row, also for a middle
+                  or bottom aligned cell, and shall keep every other row of the table as high as before.
+                justification: |
+                  A tall fraction in one cell must neither overlap the next row nor push the text of the other cells off
+                  the common baseline, and rows without equations must not change.
+                tests:
+                  - BlockLayouter_Layout_TallMathInATableCell_GrowsTheRowWithoutOverlap
                   - BlockLayouter_Layout_MathInAMiddleAlignedTable_StaysInsideItsSlices
+
+              - id: PrintMark-BlockLayouter-MathInTablesWidth
+                title: >-
+                  The BlockLayouter shall give a column the width that its equation needs when the table has the room,
+                  and scale an equation that is wider than its cell to the cell.
+                justification: |
+                  An equation cannot be broken over lines; the column must be wide enough to show it, and when no column
+                  can be, scaling keeps all of it visible.
+                tests:
+                  - BlockLayouter_Layout_MathInATableCell_CountsForTheColumnWidth
 
               - id: PrintMark-BlockLayouter-MathInCaptionsAndTerms
                 title: >-
@@ -1382,15 +1520,19 @@ sections:
                   The BlockLayouter shall lay the entries of the table of contents and of the lists of figures and
                   tables out as lines of text that draw the math of the heading or caption (as a formula inside the link
                   of the entry, on the baseline of the entry, at the size of the style of its level, with the row of the
-                  entry as high as the equation needs), shall report a problem of that math once, where the heading or
-                  caption is, and not again for the entry (the entry shows the source), and shall lay out an entry of a
-                  title without math as before.
+                  entry as high as the equation needs), and shall lay out an entry of a title without math as before.
                 justification: |
-                  The table of contents shows the titles of the document as lines of text, so a title with a formula
-                  must show the formula there too, and one equation with a problem is one problem, not one for each
-                  place that shows its title.
+                  A contents list must show a heading as the heading shows it.
                 tests:
                   - BlockLayouter_Paginate_TocEntryMath_IsDrawnAndTheOutlineIsPlain
+
+              - id: PrintMark-BlockLayouter-MathInContentsReported
+                title: >-
+                  The BlockLayouter shall report a problem of the math of a heading or caption once, where the heading
+                  or caption is, and not again for the entry in the contents or a list (the entry shows the source).
+                justification: |
+                  One mistake in an equation must be one message, not one for each place where the title appears.
+                tests:
                   - BlockLayouter_Paginate_ListOfTablesMath_IsDrawnAndAProblemIsReportedOnce
 
               - id: PrintMark-BlockLayouter-MathPlainText

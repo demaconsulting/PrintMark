@@ -80,11 +80,18 @@ aggregated so that one run reports every option that is missing. This scenario i
 `HelpCommand_TryRun_CommandLineTopic_ListsEveryOption`.
 
 **HelpCommand_TryRun_CommandLineTopic_StatesStrictScope**: `TryRun` is called with `help command-line`; the answer
-states that a link or anchor without a target, a missing or unreadable image (a figure or a page layer), the warnings
-found while the project, its metadata, and its themes are loaded, a field without a value in the `output` file name,
-and a PDF/A finding are errors that exit 1 and write no PDF file, and that other layout warnings stay warnings. This
-scenario is tested by
-`HelpCommand_TryRun_CommandLineTopic_StatesStrictScope`.
+states that a link or anchor without a target, an image that is not drawn, missing, or unreadable (in a figure or a
+page layer), the warnings found while the project, its metadata, and its themes are loaded, a field without a value in
+the `output` file name, and a PDF/A finding are errors that exit 1 and write no PDF file, that other warnings and raw
+HTML stay warnings, and not the earlier statement that a character the fonts lack stays a warning. This scenario is
+tested by `HelpCommand_TryRun_CommandLineTopic_StatesStrictScope`.
+
+**HelpCommand_TryRun_CommandLineTopic_NamesEveryCodeThatStrictModeMakesAnError**: `TryRun` is called with
+`help command-line`; the section "What becomes an error" of the strict card of the library is read (the library tests
+prove that card against the compiler), and the answer names every code in it (including `PM0035`, `PM0038`, `PM0044`,
+and `PM0045`) except the warnings of loading a project, which it states as a group, and says that information stays
+information (`PM0046`). This scenario is tested by
+`HelpCommand_TryRun_CommandLineTopic_NamesEveryCodeThatStrictModeMakesAnError`.
 
 **HelpCommand_TryRun_SelfValidationTopic_NamesTheResultAlias**: `TryRun` is called with `help self-validation`; the
 answer names `--results <file>` and its alias `--result`. This scenario is tested by

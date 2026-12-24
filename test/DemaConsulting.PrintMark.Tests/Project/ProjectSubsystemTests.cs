@@ -1004,6 +1004,56 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves, through the public API, that a load with a host scope and a content scope is refused with an exception
+    ///     when a scope is missing, when the path is blank, and when the two scopes have different base folders.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_HostAndContentScopes_InvalidScopesAndPath_AreRejectedWithExceptions()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "other"));
+        using var host = Scope.Trusted(scratch.Path);
+        using var elsewhere = Scope.Trusted(Path.Join(scratch.Path, "other"));
+
+        // Act & Assert
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(null!, host, "p.yaml"));
+        Assert.Throws<ArgumentNullException>(() => PrintMarkProject.Load(host, null!, "p.yaml"));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, host, " "));
+        Assert.Throws<ArgumentException>(() => PrintMarkProject.Load(host, elsewhere, "p.yaml"));
+    }
+
+    /// <summary>
+    ///     Proves, through the public API, that the font and the layer image of a host theme given by the caller are read
+    ///     from the folder of the theme file while the content scope is confined to another folder, and that a font path
+    ///     that leaves the folder of the theme is an error of the load.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_HostThemeSource_FontAndImageComeFromTheThemeFolder()
+    {
+        // Arrange: a theme with a font and a layer image beside it outside the content root, and a theme that leaves its folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        Write(scratch, "themes/t.yaml", "printmark-theme: 1\nfonts: {Brand: {regular: brand.ttf}}\npage-templates:\n  default:\n    layers:\n      - {id: logo, kind: image, src: logo.png, box: {left: 1, top: 1, width: 5, height: 5}}\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "brand.ttf"), DemaConsulting.Fonts.Liberation.LiberationFonts.SerifRegular.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(scratch.Path, "themes", "logo.png"), TestImages.Png(8, 8));
+        Write(scratch, "themes/up.yaml", "printmark-theme: 1\nfonts: {Brand: {regular: ../docs/a.md}}\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/t.yaml")] });
+        var leaving = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/up.yaml")] });
+
+        // Assert
+        Assert.Empty(project.Diagnostics);
+        Assert.True(project.CustomFonts.Contains("Brand"));
+        Assert.True(project.Images.TryGet("themes/logo.png", out _, out var problem), problem);
+        Assert.Contains(leaving.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
     ///     Proves, through the public API, that a loaded project lists the files that configure it (the project file, the
     ///     theme files of the project and of a host theme, and the files they extend) in <c>ConfigurationFiles</c>, each once.
     /// </summary>

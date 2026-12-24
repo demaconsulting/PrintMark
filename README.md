@@ -205,7 +205,11 @@ Diagrams are written as vector graphics in memory (no temporary folder), under e
 link of an SVG) are read through the same scope, so a confined mode refuses one outside the allowed roots.
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create, so you choose the base folder, the link mode, and the roots for every file it touches. A theme and a project
+create, or, for the content of a document, through a resolver that you provide: the resolver of
+`CompileOptions.Resources` (a `Scope`, a `MemoryResources` that holds files in memory, or a resolver of your own) reads
+the pictures, the files that they name, and the fonts and images of themes, and the optional scope of the overload that
+writes a file is used only to write the PDF destination. So you choose the base folder, the link mode, and the roots of
+every file it touches, or you serve the content yourself. A theme and a project
 file that the invoker chose can be read through a second, host scope (`ThemeSource.FromHostFile`,
 `PrintMarkProject.Load(host, content, ...)`), with a theme's assets limited to its own folder:
 

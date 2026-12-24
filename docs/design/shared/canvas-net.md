@@ -44,32 +44,36 @@ under the OTS tools).
   also lists notes of the renderer (`Diagnostics`) that did not stop the drawing, such as an embedded picture that could
   not be loaded.
 
-- **Formats** (`PrintMark-Shared-CanvasNet-Formats`): a page of a PDF file, a slide of a PowerPoint presentation, a page
-  of a Visio drawing (vsdx and vsdm), and an OpenSCAD model are drawn as pixels of the natural size of the page or view,
-  a MathML equation is given as SVG text, and `CanvasNetViewer.Extensions` names every extension that the package draws;
-  PrintMark accepts exactly those extensions and keeps no list of kinds of its own.
-- **Fragments** (`PrintMark-Shared-CanvasNet-Fragments`): `ViewerRenderOptions.Fragment` (the text after the `#` of the
-  link) and `Attributes` (the Pandoc form) choose the page, slide, or view, the fragment winning over an attribute of
-  the same name; a page that does not exist is the error `page-out-of-range`, a value that cannot be used is
-  `image-fragment-invalid`, and a parameter that the kind does not use, or that is given twice, is a warning note with a
-  code that starts with `image-fragment-`, while the picture is drawn.
-- **Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`): the attributes `theme`, `scale`, `size`,
-  `background`, and `param-NAME` (also the parameters of the fragment) change the SVG text of a chart, a diagram, and an
-  equation, and of an SVG file, with the natural size that `scale` and `size` give; the SVG text of an SVG file
-  keeps its background, which PrintMark completes in the `ImageLibrary` and `SvgTranslator` units; `size` together with
-  `scale` is the error `usage-error`; and a parameter that the kind does not use is the warning note
-  `image-fragment-unknown-parameter` (a chart parameter that the chart does not declare, `vl-param-unknown`), which
-  PrintMark reports as `PM0044`.
-- **TeX math** (`PrintMark-Shared-CanvasNet-TexMath`): `MathMlDocument.ParseTex(tex, display, options)` of the
-  `DemaConsulting.CanvasNet.MathMl` package (reached through the viewer package) reads TeX math, inline or display, and
-  `RenderSvg(options)` writes it as SVG text of paths and text of its math font at the font size, scale, and color that
-  the options give, as a `MathMlSvgPicture` with the `Width`, the `Height`, the `Baseline` (the whole-pixel row of the
-  baseline, from the top), the `Ascent`, and the `Descent`, with the same SVG for the same input. A command or
-  environment that is not supported is given to the `UnsupportedFeatureHandler` (and a warning to the
-  `WarningHandler`) with its place and is drawn as a marker, a malformed text throws `MathMlSyntaxException` with a code
-  and a location, an equation beyond a limit of `MathMlLimits` throws `MathMlRenderException` or
-  `InvalidDataException`, and a character that no bundled font has is a warning. PrintMark reports what the handlers
-  give as `PM0045`.
+- **Formats** (`PrintMark-Shared-CanvasNet-Formats`, `-FormatsMathMl`, and `-FormatsExtensions`): a page of a PDF file,
+  a slide of a PowerPoint presentation, a page of a Visio drawing (vsdx and vsdm), and an OpenSCAD model are drawn as
+  pixels of the natural size of the page or view, a MathML equation is given as SVG text, and
+  `CanvasNetViewer.Extensions` names every extension that the package draws; PrintMark accepts exactly those extensions
+  and keeps no list of kinds of its own.
+- **Fragments** (`PrintMark-Shared-CanvasNet-Fragments`, `-FragmentsRefused`, and `-FragmentsUnused`):
+  `ViewerRenderOptions.Fragment` (the text after the `#` of the link) and `Attributes` (the Pandoc form) choose the
+  page, slide, or view, the fragment winning over an attribute of the same name; a page that does not exist is the error
+  `page-out-of-range`, a value that cannot be used is `image-fragment-invalid`, and a parameter that the kind does not
+  use, or that is given twice, is a warning note with a code that starts with `image-fragment-`, while the picture is
+  drawn.
+- **Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`, `-PictureOptionsRefused`, and
+  `-PictureOptionsUnused`): the attributes `theme`, `scale`, `size`, `background`, and `param-NAME` (also the parameters
+  of the fragment) change the SVG text of a chart, a diagram, and an equation, and of an SVG file, with the natural size
+  that `scale` and `size` give; the SVG text of an SVG file keeps its background, which PrintMark completes in the
+  `ImageLibrary` and `SvgTranslator` units; `size` together with `scale` is the error `usage-error`; and a parameter
+  that the kind does not use is the warning note `image-fragment-unknown-parameter` (a chart parameter that the chart
+  does not declare, `vl-param-unknown`), which PrintMark reports as `PM0044`.
+- **TeX math** (`PrintMark-Shared-CanvasNet-TexMath`): the requirement states the observable capability (TeX math,
+  inline or display, drawn as vector graphics with its measures, reproducibly, with unsupported, malformed, and
+  over-limit TeX reported); the calls named here are the integration design that PrintMark uses to obtain it, and are
+  not part of the requirement. `MathMlDocument.ParseTex(tex, display, options)` of the `DemaConsulting.CanvasNet.MathMl`
+  package (reached through the viewer package) reads TeX math, inline or display, and `RenderSvg(options)` writes it as
+  SVG text of paths and text of its math font at the font size, scale, and color that the options give, as a
+  `MathMlSvgPicture` with the `Width`, the `Height`, the `Baseline` (the whole-pixel row of the baseline, from the top),
+  the `Ascent`, and the `Descent`, with the same SVG for the same input. A command or environment that is not supported
+  is given to the `UnsupportedFeatureHandler` (and a warning to the `WarningHandler`) with its place and is drawn as a
+  marker, a malformed text throws `MathMlSyntaxException` with a code and a location, an equation beyond a limit of
+  `MathMlLimits` throws `MathMlRenderException` or `InvalidDataException`, and a character that no bundled font has is a
+  warning. PrintMark reports what the handlers give as `PM0045`.
 
 The package can also edit and compare images, and offers help cards about its formats. PrintMark does not use these
 features and does not claim them. One regression check

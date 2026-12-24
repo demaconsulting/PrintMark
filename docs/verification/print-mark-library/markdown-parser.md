@@ -129,17 +129,17 @@ strict mode, or a missing or extra diagnostic is a failure.
   figure and an image in a line of text, and the fragment and the attributes are both kept.
 - `MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched`: a remote address with a fragment is still text
   with `PM0002`.
-- The attributes after a picture (`PrintMark-MarkdownParser-PictureAttributes`, in
-  `MarkdownParserPictureAttributesTests.cs`): `MarkdownParser_Parse_FigureWithPictureOptions_KeepsThemAndReportsNothing`
-  (each of `theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`, `slide`, the view
-  parameters, and a name in capitals is kept in order and case, with nothing reported),
-  `MarkdownParser_Parse_AttributesOfPrintMark_AreNotUnknown` (`width`, `height`, `alt`, `caption`, an id, a class, and
-  the word `draw` of a model fence are not unknown, for a figure, an image in a line of text, and both forms of a
-  fence), `MarkdownParser_Parse_UnknownAttribute_IsPM0044` (an unknown attribute is PM0044 for a figure, an image in a
-  line of text, and a fence in both forms, naming the attribute and what it belongs to and listing what a picture takes,
-  a warning, and an error when the project is strict, with the line, and the option that is read is not named),
-  `MarkdownParser_Parse_SeveralUnknownAttributes_AreOneDiagnosticNamingEach` (one diagnostic names each attribute once,
-  in the order and case written, with a bare word, at the line of the picture),
+- The attributes after a picture (`PrintMark-MarkdownParser-PictureAttributes`, `-PictureAttributesUnknown`, and
+  `-PictureAttributesPandocOnly`, in `MarkdownParserPictureAttributesTests.cs`):
+  `MarkdownParser_Parse_FigureWithPictureOptions_KeepsThemAndReportsNothing` (each of `theme`, `scale`, `size`,
+  `background`, `param-NAME`, `define-NAME`, `display`, `page`, `slide`, the view parameters, and a name in capitals is
+  kept in order and case, with nothing reported), `MarkdownParser_Parse_AttributesOfPrintMark_AreNotUnknown` (`width`,
+  `height`, `alt`, `caption`, an id, a class, and the word `draw` of a model fence are not unknown, for a figure, an
+  image in a line of text, and both forms of a fence), `MarkdownParser_Parse_UnknownAttribute_IsPM0044` (an unknown
+  attribute is PM0044 for a figure, an image in a line of text, and a fence in both forms, naming the attribute and what
+  it belongs to and listing what a picture takes, a warning, and an error when the project is strict, with the line, and
+  the option that is read is not named), `MarkdownParser_Parse_SeveralUnknownAttributes_AreOneDiagnosticNamingEach` (one
+  diagnostic names each attribute once, in the order and case written, with a bare word, at the line of the picture),
   `MarkdownParser_Parse_PandocOnlyAttributesWithAnUnknownOne_KeepTheirNote` and
   `MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown` (`imageClass` and `format` stay an Info PM0014 on a fence beside
   an unknown attribute, `background` is an option, and `imageClass` on an image is unknown),
@@ -449,7 +449,8 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
 
 #### TeX Math
 
-These scenarios are in `MarkdownParserMathTests.cs` (`PrintMark-MarkdownParser-TexMath`).
+These scenarios are in `MarkdownParserMathTests.cs` (`PrintMark-MarkdownParser-TexMath`, `-TexMathDisplayBlocks`,
+`-TexMathPlaces`, `-TexMathPlainText`, `-TexMathLinear`, and `-TexMathOff`).
 
 - `MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex` (a theory): `$x$`, an equation with underscores and a star
   (`$a_b*c$`, not emphasis), a fraction, an escaped dollar sign inside math, a text over two lines, `$$x$$`, display

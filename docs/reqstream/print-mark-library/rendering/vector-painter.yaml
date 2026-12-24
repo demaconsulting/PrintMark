@@ -28,6 +28,10 @@ sections:
                   is for.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
                   - VectorPainter_Draw_Box_EveryCoordinateLandsAtTheScaledPlaceInThePage
@@ -47,6 +51,10 @@ sections:
                   would be seen on every colored background.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
                   - VectorPainter_Draw_TransparentDrawing_HasNoWhiteBacking
@@ -63,6 +71,10 @@ sections:
                   design decision (see the design of the unit), not a behavior that a user of the file can see.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule
                   - VectorPainter_Draw_Path_CurveWritesSixNumbers
@@ -83,6 +95,10 @@ sections:
                   break the PDF/A identification.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Text_FontSizeMatrixAndText
                   - VectorPainter_Draw_Text_FirstGlyphAtTheTransformedPointAndBaselineInTheTransformedDirection
@@ -99,6 +115,10 @@ sections:
                   decision (see the design of the unit), not a behavior that a user of the file can see.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared
                   - VectorPainter_Draw_Opacity_ValuesAreExactForFillStrokeBothAndTextAndDoNotLeak
@@ -116,6 +136,10 @@ sections:
                   would show what it should hide; unbalanced content would corrupt the page that follows.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Clip_SavedStateClipPathAndRestoredSettings
                   - VectorPainter_Draw_Clip_UsesTheRuleOfTheClipPath
@@ -137,6 +161,10 @@ sections:
                   what follows.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_GradientFill_PathClipTransformAndShadingInOneSavedState
                   - VectorPainter_Draw_GradientFill_FileHasTheAxialAndTheRadialShadingExtendedAndAMaskForOpacity
@@ -155,6 +183,10 @@ sections:
                   on would make what follows faint, and a copy of the image for every use would make the file large.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - VectorPainter_Draw_Image_TransformedAndTurnedInASavedStateWithItsOpacity
                   - VectorPainter_Draw_Image_FileHasTheImageObjectOnceAndTheMaskOfAnAlphaChannel

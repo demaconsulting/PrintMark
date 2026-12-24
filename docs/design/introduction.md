@@ -136,6 +136,14 @@ with its three units (`Context`, `HelpCommand`, and `CompileCommand`), and the `
 `Validation`; its runtime OTS items are HelpCards and TestResults, and its Shared Package is FileScope. The tool uses
 the library only through its public API: the `Compiler` unit and the help of the `PrintMarkHelp` unit.
 
+A unit is a class or a tightly coupled set of types that is specified, tested, and reviewed as one, and it has its own
+requirements, design, verification design, and review set. Helper types that no requirement specifies apart from their
+unit are parts of that unit: `LabelRegistry` and the other types of `Layout/CrossReferences.cs` are parts of
+`BlockLayouter`, `ThemeAssets` is a part of `ThemeLayers`, and the style sheet code of `SvgTranslator.Styles.cs` is a
+partial file of `SvgTranslator`. Each of those design documents states this in its *Unit boundary* paragraph.
+`MathRenderer`, which has requirements, a design, a verification design, and a review set of its own and is called
+through a narrow contract, is a unit.
+
 The diagram below complements the structure view by showing the library in its run-time context: the `printmark` tool or
 an application calls the public entry point of the library (`Compiler`) with Markdown files, a project file or Pandoc
 defaults, theme files, and options. The `Compiler` runs four stages in order: the `Project` subsystem loads the document

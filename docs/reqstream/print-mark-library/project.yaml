@@ -125,6 +125,8 @@ sections:
               - ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint
             children:
               - PrintMark-PandocImport-PathBase
+              - PrintMark-PandocImport-PathBaseInvalid
+              - PrintMark-PandocImport-PathBaseDollarDot
               - PrintMark-ProjectLoader-PandocBase
 
           - id: PrintMark-Project-PandocFrame
@@ -140,6 +142,8 @@ sections:
               - ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject
             children:
               - PrintMark-PandocImport-Frame
+              - PrintMark-PandocImport-FrameProject
+              - PrintMark-PandocImport-FrameBody
               - PrintMark-PandocImport-FrameInput
               - PrintMark-PandocImport-FrameMerge
               - PrintMark-ProjectFile-InputFilesToken
@@ -600,23 +604,61 @@ sections:
               - PrintMark-Shared-FileScope-LinkPolicy
               - PrintMark-Shared-FileScope-ReadFile
               - PrintMark-Project-HostAndContentScopes
+              - PrintMark-Project-ContentScopeReads
+              - PrintMark-Project-HostScopeArguments
+              - PrintMark-Project-HostThemeAssets
 
           - id: PrintMark-Project-HostAndContentScopes
             title: >-
               The Project subsystem shall let a caller load a project with a host scope and a content scope that share
-              their base folder, reading the root project file and the theme files of the invoker through the host scope
-              and every file that the project names (Markdown files, metadata files, theme files of the project,
-              attachments, and the files that the compilation reads for the document) through the content scope, and
-              reject a missing scope, a blank path, and scopes with different base folders with an exception.
+              their base folder, and read the root project file and the theme files of the invoker through the host
+              scope.
             justification: |
               The root project file is chosen by whoever runs the build and need not lie in the folders that confine the
-              document; what the project names is the document's content and stays confined exactly as before, so a
-              project file cannot widen what it may read. Giving one scope for both keeps every existing caller working.
+              document. Giving one scope for both keeps every existing caller working.
             tests:
               - ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent
             children:
               - PrintMark-ProjectLoader-HostAndContentScopes
               - PrintMark-ProjectLoader-HostFilesAttached
+
+          - id: PrintMark-Project-ContentScopeReads
+            title: >-
+              The Project subsystem shall read every file that the project names (Markdown files, metadata files, theme
+              files of the project, attachments, and the files that the compilation reads for the document) through the
+              content scope, so that a project file cannot widen what may be read.
+            justification: |
+              What a project names is the document's content and stays confined exactly as before: a project file
+              chosen by an untrusted author must not reach one file more than the content scope allows.
+            tests:
+              - ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent
+            children:
+              - PrintMark-ProjectLoader-ContentScopeReads
+
+          - id: PrintMark-Project-HostScopeArguments
+            title: >-
+              The Project subsystem shall reject a missing scope, a blank path, and scopes with different base folders
+              with an exception when a project is loaded with a host scope and a content scope.
+            justification: |
+              Relative paths mean the same file for both scopes only when they share a base folder; a mismatch is a
+              programming error of the caller that must surface at once, not later as a misplaced read.
+            tests:
+              - ProjectSubsystem_Load_HostAndContentScopes_InvalidScopesAndPath_AreRejectedWithExceptions
+            children:
+              - PrintMark-ProjectLoader-HostScopeArguments
+
+          - id: PrintMark-Project-HostThemeAssets
+            title: >-
+              The Project subsystem shall read the fonts and the layer images of a host theme that the caller gives from
+              the folder of the theme file while the content scope is confined elsewhere, and report a font path that
+              leaves that folder as an error of the load.
+            justification: |
+              A host theme keeps its fonts and logo beside it, outside the content folders; the theme may read its own
+              folder and nothing more.
+            tests:
+              - ProjectSubsystem_Load_HostThemeSource_FontAndImageComeFromTheThemeFolder
+            children:
+              - PrintMark-ProjectLoader-HostThemeAssets
 
           - id: PrintMark-Project-FileAccessRefusal
             title: >-

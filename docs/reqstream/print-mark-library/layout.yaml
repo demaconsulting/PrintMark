@@ -980,6 +980,7 @@ sections:
               - PrintMark-ImageLibrary-Rasters
               - PrintMark-ImageLibrary-OtherRasters
               - PrintMark-ImageLibrary-PixelFallback
+              - PrintMark-ImageLibrary-PixelFallbackRaster
               - PrintMark-ImageLibrary-Reuse
               - PrintMark-ImageLibrary-Independence
               - PrintMark-ImageLibrary-CompilationIndependence
@@ -1002,6 +1003,9 @@ sections:
               - LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows
             children:
               - PrintMark-ImageLibrary-PictureFileAccess
+              - PrintMark-ImageLibrary-PictureFileRefusal
+              - PrintMark-ImageLibrary-PictureWithoutFiles
+              - PrintMark-ImageLibrary-PictureRendererPolicy
               - PrintMark-ImageLibrary-ContentResolver
               - PrintMark-ImageLibrary-DiagramFiles
               - PrintMark-ImageLibrary-ResourceOverlay
@@ -1040,10 +1044,19 @@ sections:
               - PrintMark-SvgTranslator-Markers
               - PrintMark-SvgTranslator-LabelBackground
               - PrintMark-SvgTranslator-StyleSheets
+              - PrintMark-SvgTranslator-StyleSheetsUnsupported
+              - PrintMark-SvgTranslator-StyleSheetsLimits
               - PrintMark-SvgTranslator-ClipPaths
+              - PrintMark-SvgTranslator-ClipPathsUnsupported
               - PrintMark-SvgTranslator-Use
+              - PrintMark-SvgTranslator-UseUnsupported
+              - PrintMark-SvgTranslator-UseLimits
               - PrintMark-SvgTranslator-Gradients
+              - PrintMark-SvgTranslator-GradientsUnsupported
+              - PrintMark-SvgTranslator-GradientsLimits
               - PrintMark-SvgTranslator-Images
+              - PrintMark-SvgTranslator-ImagesUnsupported
+              - PrintMark-SvgTranslator-ImagesLimits
 
           - id: PrintMark-Layout-VectorFallback
             title: >-
@@ -1067,6 +1080,8 @@ sections:
             children:
               - PrintMark-ImageLibrary-VectorFallback
               - PrintMark-ImageLibrary-DiagramScope
+              - PrintMark-ImageLibrary-DiagramRendererPolicy
+              - PrintMark-ImageLibrary-DiagramMistakes
               - PrintMark-ImageLibrary-ConfinedVector
               - PrintMark-BlockLayouter-FigurePixelFallback
               - PrintMark-SvgTranslator-Unsupported
@@ -1095,6 +1110,9 @@ sections:
               - LayoutSubsystem_FigureWide_Pixels_NeverDroppedForTheNaturalSize
             children:
               - PrintMark-ImageLibrary-WideVectorPictures
+              - PrintMark-ImageLibrary-WidePixelFallback
+              - PrintMark-ImageLibrary-WideResolutionNote
+              - PrintMark-ImageLibrary-WideSizeBound
 
           - id: PrintMark-Layout-ExtremeFigures
             title: >-
@@ -1145,6 +1163,7 @@ sections:
               - PrintMark-BlockLayouter-FigureFallback
               - PrintMark-ImageLibrary-Lookup
               - PrintMark-ImageLibrary-SearchOrder
+              - PrintMark-ImageLibrary-SearchRefusal
               - PrintMark-ImageLibrary-Problems
 
           - id: PrintMark-Layout-Diagrams
@@ -1748,7 +1767,13 @@ sections:
               - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
             children:
               - PrintMark-LineBreaker-BreakTokens
+              - PrintMark-LineBreaker-BreakTokensWhole
+              - PrintMark-LineBreaker-BreakTokensMarked
+              - PrintMark-LineBreaker-BreakTokensNarrowest
+              - PrintMark-LineBreaker-BreakTokensOff
               - PrintMark-TableLayouter-BreakTokens
+              - PrintMark-TableLayouter-BreakTokensSqueezed
+              - PrintMark-TableLayouter-BreakTokensUnchanged
               - PrintMark-BlockLayouter-BreakTokens
 
           - id: PrintMark-Layout-Appendices
@@ -1765,6 +1790,10 @@ sections:
               - LayoutSubsystem_Appendices_PartsAndHeadingClass_AreLetteredInTheContentsAndOutline
             children:
               - PrintMark-BlockLayouter-Appendices
+              - PrintMark-BlockLayouter-AppendicesPrefix
+              - PrintMark-BlockLayouter-AppendicesNumberedHeadings
+              - PrintMark-BlockLayouter-AppendicesReset
+              - PrintMark-BlockLayouter-AppendicesIgnored
 
           - id: PrintMark-Layout-CrossReferences
             title: >-
@@ -1781,4 +1810,10 @@ sections:
               - LayoutSubsystem_CrossReferences_AcrossPartsAndForward_UseThePrintedNumbersAndPages
             children:
               - PrintMark-BlockLayouter-CrossReferences
+              - PrintMark-BlockLayouter-CrossReferencesFormat
+              - PrintMark-BlockLayouter-CrossReferencesLinks
+              - PrintMark-BlockLayouter-CrossReferencesForward
+              - PrintMark-BlockLayouter-CrossReferencesReported
+              - PrintMark-BlockLayouter-CrossReferencesInTitles
+              - PrintMark-BlockLayouter-CrossReferencesReset
               - PrintMark-Paginator-CrossReferenceRuns

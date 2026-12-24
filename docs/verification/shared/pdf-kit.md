@@ -170,13 +170,13 @@ fully transparent palette entry is a color key mask. The PNG files are built by 
 `ImageLibrary_TryGetPicture_PngSubset_PassesThroughWhatPdfKitTakesAndDecodesTheRest`, and
 `ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged`.
 
-**Vector Content** (`PrintMark-Shared-PdfKit-VectorContent`): a figure element with alternative text and a bounding box
-is drawn with a clip, a flipping transformation, a filled and stroked rectangle, a dashed rounded line, a circle with a
-translucent graphics state, and a text with an embedded font at a text matrix, all inside the marked content of the
-figure; the saved document, opened again, has the operators of the clip, the fill and stroke, the dash, the curves, the
-graphics state, the text object, and the marked content, no image, the text `Label` extracted as text, and no finding of
-the accessibility checker or of the PDF/A-3 checker. Tested by
-`PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText`,
+**Vector Content** (`PrintMark-Shared-PdfKit-VectorContent`, `-VectorShadings`, `-VectorImages`, `-VectorText`, and
+`-VectorPdfA`): a figure element with alternative text and a bounding box is drawn with a clip, a flipping
+transformation, a filled and stroked rectangle, a dashed rounded line, a circle with a translucent graphics state, and a
+text with an embedded font at a text matrix, all inside the marked content of the figure; the saved document, opened
+again, has the operators of the clip, the fill and stroke, the dash, the curves, the graphics state, the text object,
+and the marked content, no image, the text `Label` extracted as text, and no finding of the accessibility checker or of
+the PDF/A-3 checker. Tested by `PdfKit_ContentBuilder_VectorOperations_WriteTaggedPathsAndEmbeddedText`,
 `VectorPainter_Draw_Path_PaintOperatorFollowsFillStrokeAndRule`,
 `VectorPainter_Draw_Opacity_GraphicsStateInsideSavedStateAndShared`, `VectorPainter_Draw_Text_FontSizeMatrixAndText`,
 and `PdfRenderer_Render_FigureVector_PdfA_NoFindings`.

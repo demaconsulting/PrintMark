@@ -639,53 +639,80 @@ sections:
             title: >-
               The MarkdownParser shall split the address of an image at its first hash into the path of the file and the
               fragment that chooses a page, slide, or view (the path is percent-decoded and the kind is taken from the
-              path alone, the fragment is kept as written), shall keep the parameters of the picture that follow the
-              image in braces (page, slide, view, azimuth, elevation, projection, theme, display, and the define- and
-              param- names) in the order and case written, for a figure and for an image in a line of text, and shall
-              read a fenced block of the language openscad as a model figure only when it has the class or the word
-              draw, with the same parameters.
+              path alone, the fragment is kept as written).
             justification: |
-              A page of a PDF file, a slide, or a view of a model is named by the fragment of its address, as in an SVG
-              link, or by the attributes of a Pandoc filter; the file must be looked for without the fragment, and a
-              model written in the Markdown must not turn a highlighted listing into a picture unless the author asks
-              for it.
+              A page of a PDF file or a slide of a deck is chosen by a fragment, as in a web address; the path must find
+              the file whatever the fragment says.
             tests:
               - MarkdownParser_Parse_PictureAddress_SplitsTheFragmentAtTheFirstHash
               - MarkdownParser_Parse_PictureAddress_DecodesThePathButNotTheFragment
               - PictureRef_DisplayPath_NamesThePathAndTheFragment
+              - MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched
+
+          - id: PrintMark-MarkdownParser-PictureParameters
+            title: >-
+              The MarkdownParser shall keep the parameters of the picture that follow the image in braces (page, slide,
+              view, azimuth, elevation, projection, theme, display, and the define- and param- names) in the order and
+              case written, for a figure and for an image in a line of text, and for a diagram fence.
+            justification: |
+              The parameters are read by CanvasNet, which knows what they mean; the parser must hand them over exactly
+              as written.
+            tests:
               - MarkdownParser_Parse_PictureAttributes_KeepsTheParametersInOrderAndCase
               - MarkdownParser_Parse_PictureFragmentAndAttributes_BothKept
               - MarkdownParser_Parse_InlinePicture_KeepsTheFragmentAndTheAttributes
-              - MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched
-              - MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure
-              - MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode
               - MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored
               - MarkdownParser_Parse_MermaidFenceWithTheme_PassesTheTheme
+
+          - id: PrintMark-MarkdownParser-ModelFences
+            title: >-
+              The MarkdownParser shall read a fenced block of the language openscad as a model figure only when it has
+              the class or the word draw, with the same parameters, and otherwise keep it as code.
+            justification: |
+              A fence of OpenSCAD source is usually code to be shown; it is a picture only when the author asks for it.
+            tests:
+              - MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure
+              - MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode
 
           - id: PrintMark-MarkdownParser-PictureAttributes
             title: >-
               The MarkdownParser shall keep the options of a picture (theme, scale, size, background, display, page,
               slide, view, azimuth, elevation, projection, and the define- and param- names) that follow an image or a
-              diagram fence, for a figure, an image in a line of text, and a fence in either form, and shall report each
-              attribute that is neither one of its own (width, height, alt, caption, an id, a class, and the word draw
-              of a model fence) nor one of these options as PM0044, once for the picture, naming the attributes in the
-              order and case written, as a warning and as an error when the project is strict, while it keeps the
-              attributes imageClass and format of a diagram fence as information (PM0014) and reports nothing for an
-              image that is written as its alternative text.
+              diagram fence, for a figure, an image in a line of text, and a fence in either form, and shall report
+              nothing for an image that is written as its alternative text.
             justification: |
-              An attribute that nothing reads is a mistake or a feature that does not exist; the author must be told
-              when the picture is not what was written, and the attributes of the Pandoc form of a fence that have no
-              meaning here are part of that form and are not a mistake.
+              The options of a picture are written next to it; they must reach the drawing of the picture whatever form
+              of image or fence carries them.
             tests:
               - MarkdownParser_Parse_FigureWithPictureOptions_KeepsThemAndReportsNothing
               - MarkdownParser_Parse_AttributesOfPrintMark_AreNotUnknown
+              - MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet
+
+          - id: PrintMark-MarkdownParser-PictureAttributesUnknown
+            title: >-
+              The MarkdownParser shall report each attribute of a picture that is neither one of its own (width, height,
+              alt, caption, an id, a class, and the word draw of a model fence) nor one of the options of a picture as
+              PM0044, once for the picture, naming the attributes in the order and case written, as a warning and as an
+              error when the project is strict.
+            justification: |
+              A mistyped option would otherwise change nothing without a word; one report that names every attribute
+              tells the author what to correct.
+            tests:
               - MarkdownParser_Parse_UnknownAttribute_IsPM0044
               - MarkdownParser_Parse_SeveralUnknownAttributes_AreOneDiagnosticNamingEach
-              - MarkdownParser_Parse_PandocOnlyAttributesWithAnUnknownOne_KeepTheirNote
               - MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown
               - MarkdownParser_Parse_RemoteImageWithUnknownAttribute_IsReportedOnceAsTheLostPicture
-              - MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet
+
+          - id: PrintMark-MarkdownParser-PictureAttributesPandocOnly
+            title: >-
+              The MarkdownParser shall keep the attributes imageClass and format of a diagram fence as information
+              (PM0014), also when an unknown attribute is reported with them.
+            justification: |
+              These attributes steer Pandoc filters and have no effect here; a note is the honest answer, and it must
+              not make a strict build fail.
+            tests:
               - MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly
+              - MarkdownParser_Parse_PandocOnlyAttributesWithAnUnknownOne_KeepTheirNote
           - id: PrintMark-MarkdownParser-FigureRemote
             title: >-
               The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic that
@@ -1066,36 +1093,70 @@ sections:
 
           - id: PrintMark-MarkdownParser-TexMath
             title: >-
-              The MarkdownParser shall read TeX math with the rules of the Pandoc extension `tex_math_dollars`:
-              `$...$` is inline math when the opening dollar sign has a non-space character directly to its right and
-              the closing one has a non-space character directly to its left and no digit after it (the first dollar
-              sign after the opening one that is not escaped decides, so that `costs $5 and $6` stays text), a backslash
+              The MarkdownParser shall read TeX math with the rules of the Pandoc extension `tex_math_dollars`: `$...$`
+              is inline math when the opening dollar sign has a non-space character directly to its right and the
+              closing one has a non-space character directly to its left and no digit after it (the first dollar sign
+              after the opening one that is not escaped decides, so that `costs $5 and $6` stays text), a backslash
               inside math escapes the next character, `$$...$$` is display math that may span soft line breaks of its
-              paragraph, and `$$...$$ {#eq:name}` is a numbered display equation (any other attribute block stays text);
-              shall end the paragraph before a display equation and start a new one after it, so that the equation is
-              a block of its own (a labeled equation also when it is alone); shall read math wherever text is read (a
-              heading, a list item, a quotation, a table cell, a caption, a definition term, a footnote, a link) and
-              never inside code; shall not read the underscores and stars of math as emphasis; shall keep the math as
-              typed, which is its plain text for the places that only hold plain text (the identifier of a heading, the
-              title, the outline); shall read a text of hostile length in linear time; and shall read the dollar signs
-              as plain text when math is switched off.
+              paragraph, and `$$...$$ {#eq:name}` is a numbered display equation (any other attribute block stays text).
             justification: |
-              Documents of the Pandoc pipeline write equations as TeX between dollar signs, and prices, amounts, and
-              shell variables that contain a dollar sign must not turn into equations; the rules of Pandoc are what
-              the authors of those documents know, and a display equation must not stay inside the paragraph that
-              wraps it.
+              Documents written for Pandoc use these exact rules; currency such as $5 and $6 must never turn into an
+              equation, and every real equation must be read the way the author wrote it.
             tests:
               - MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex
               - MarkdownParser_Math_RejectedForms_AreText
-              - MarkdownParser_Math_InCode_IsNeverMath
               - MarkdownParser_Math_AmongText_KeepsTheTextAroundIt
               - MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock
               - MarkdownParser_Math_DisplayWithOtherAttributes_HasNoLabel
+              - TexMathSyntax_TryRead_EdgeCases_FollowTheRules
+
+          - id: PrintMark-MarkdownParser-TexMathDisplayBlocks
+            title: >-
+              The MarkdownParser shall end the paragraph before a display equation and start a new one after it, so that
+              the equation is a block of its own (a labeled equation also when it is alone).
+            justification: |
+              A display equation stands on a row of its own; the layout can only center it and number it if the model
+              gives it as a block.
+            tests:
               - MarkdownParser_Math_DisplayInParagraph_SplitsTheParagraph
               - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
+
+          - id: PrintMark-MarkdownParser-TexMathPlaces
+            title: >-
+              The MarkdownParser shall read math wherever text is read (a heading, a list item, a quotation, a table
+              cell, a caption, a definition term, a footnote, a link), never inside code, and shall not read the
+              underscores and stars of math as emphasis.
+            justification: |
+              An equation is part of the text wherever it stands; code must show its dollar signs, and a subscript must
+              not become emphasis.
+            tests:
               - MarkdownParser_Math_InContainers_IsReadWhereverTextIs
               - MarkdownParser_Math_InCaptionsTermsAndDefinitions_IsRead
+              - MarkdownParser_Math_InCode_IsNeverMath
+
+          - id: PrintMark-MarkdownParser-TexMathPlainText
+            title: >-
+              The MarkdownParser shall keep the math as typed, which is its plain text for the places that only hold
+              plain text (the identifier of a heading, the title, the outline).
+            justification: |
+              An anchor or an outline entry cannot hold a drawing; the TeX source as typed is the stable text for it, so
+              that links to a heading do not change when the equation is drawn.
+            tests:
               - MarkdownParser_Math_InHeading_AnchorFollowsTheTypedText
-              - MarkdownParser_Math_Off_LeavesDollarSignsAsText
+
+          - id: PrintMark-MarkdownParser-TexMathLinear
+            title: >-
+              The MarkdownParser shall read a text of hostile length with dollar signs in linear time.
+            justification: |
+              Documents may come from outside the organization; a text with very many dollar signs must not make the
+              compilation take quadratic time.
+            tests:
               - MarkdownParser_Math_HostileText_IsLinear
-              - TexMathSyntax_TryRead_EdgeCases_FollowTheRules
+
+          - id: PrintMark-MarkdownParser-TexMathOff
+            title: >-
+              The MarkdownParser shall read the dollar signs as plain text when math is switched off.
+            justification: |
+              A document that uses the dollar sign for something else must be able to keep its text exactly.
+            tests:
+              - MarkdownParser_Math_Off_LeavesDollarSignsAsText

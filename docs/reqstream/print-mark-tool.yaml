@@ -139,63 +139,82 @@ sections:
       - id: PrintMark-Tool-FileAccess
         title: >-
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
-          (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
-          apply the choice to every file that the content of a document can reach (the Markdown files, the files that a
-          project names, the pictures and the files that a picture names, and the attachments), shall refuse a file that
-          the choice does not allow before it writes anything, and shall report a mistake in the options before it reads
-          any input.
+          (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, and
+          shall apply the choice to every file that the content of a document can reach (the Markdown files, the files
+          that a project names, the pictures and the files that a picture names, and the attachments).
         tags: [system]
         justification: |
-          The person who runs the tool, not its author, decides whether a link may be followed. By default the tool acts
-          with the permissions of that person and follows links, as before. Build servers and agent hosts that compile
-          untrusted trees choose `within` or `block`, so that a link planted in the tree cannot make the tool read or
-          overwrite a file outside it. The options and their values are the shared command-line contract of the tools
-          of DEMA Consulting, and are provided by FileScope. The system tests cover every class of content file: the
-          inputs, the files that a project names, and the pictures, with a path outside the roots and with a path
-          through a link. The files that the user chose for the run (the theme, the root project file, and the output,
-          log, and results files) are host inputs and outputs, which the options do not confine (see
-          PrintMark-Tool-HostInputs). The tool has no file access of its own: even the drawing of a diagram is made in
-          memory, and the files that a picture names are read through the content scope, so its roots and links decide
-          on them (see PrintMark-Tool-DiagramVector).
+          The user, not the document, decides how much of the file system a build may reach.
         children:
           - PrintMark-Cli-FileAccess
         tests:
           - PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf
           - PrintMarkTool_FileAccessDefault_OutputLogResultsThroughLinkedFolder_WritesFiles
-          - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
           - PrintMarkTool_FileAccessWithin_LinkInsideAndOutsideRoot_FollowsOnlyInside
+
+      - id: PrintMark-Tool-FileAccessRefusal
+        title: >-
+          The tool shall refuse a file that the choice does not allow before it writes anything.
+        tags: [system]
+        justification: |
+          A refused input must not leave a partial output behind that looks like a result.
+        tests:
+          - PrintMarkTool_FileAccessBlock_InputThroughLinkedFolder_ReportsErrorAndWritesNothing
           - PrintMarkTool_FileAccessWithin_InputOutsideRoot_IsRefused
+
+      - id: PrintMark-Tool-FileAccessMistakes
+        title: >-
+          The tool shall report a mistake in the file access options before it reads any input.
+        tags: [system]
+        justification: |
+          A mistyped confinement option must stop the build at once, not after some input was read without the
+          confinement that the user asked for.
+        tests:
           - PrintMarkTool_FileAccessOptions_Mistakes_ReportErrorBeforeReadingInputs
 
       - id: PrintMark-Tool-HostInputs
         title: >-
-          The tool shall treat the files that the user chose for the run as host inputs and outputs that
-          `--file-access` and `--allow-root` do not confine: the `--theme` files with the fonts and images next to them
-          (each theme reads only the folder of its own file, and a path that leaves it is refused), the root project
-          file (`--project`), the `--output` file, the `--log` file, and the `--results` file; and shall keep everything
-          that a document names (Markdown files, files named by a project, attachments, pictures, and diagram data)
-          confined exactly as the options say, so that a file of the content outside the roots is refused whatever the
-          host inputs are.
+          The tool shall treat the `--theme` files that the user chose for the run, with the fonts and images next to
+          them, as host inputs that `--file-access` and `--allow-root` do not confine, each theme reading only the
+          folder of its own file (a path that leaves it is refused).
         tags: [system]
         justification: |
-          Confinement stops the content of a document from reading files outside the project. The theme, the project
-          file, and the output paths are chosen by whoever runs the tool, not by the content, so applying the roots to
-          them only forces the theme into the content folder and the output into the source tree (the reason for the
-          issue that asked for this). This is the one deliberate relaxation of confinement. It is safe because only the
-          invoker can name a host input and a document cannot reach it, a theme can read only the folder of its own
-          file, and the content scope is unchanged. The system tests run the command of the issue (a project and a
-          theme with a font next to it and an output outside the roots), a theme that leaves its folder, a chain of
-          themes, a picture and a Markdown file outside the roots, and `--file-access block` with host inputs behind a
-          link.
+          Confinement stops the content of a document from reading files outside the project. A theme is chosen by
+          whoever runs the tool, not by the content, so applying the roots to it only forces the theme into the content
+          folder. This is the one deliberate relaxation of confinement. It is safe because only the invoker can name a
+          theme and a document cannot reach it, and a theme can read only the folder of its own file.
         children:
           - PrintMark-Cli-HostInputs
+          - PrintMark-Cli-HostInputsContentConfined
         tests:
-          - PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten
-          - PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten
           - PrintMarkTool_FileAccessWithin_ThemeOutsideRoot_IsAHostInputAndIsApplied
           - PrintMarkTool_HostInputs_ThemeFontAndOutputOutsideTheRoots_ProjectCompilesWithTheFont
           - PrintMarkTool_HostInputs_ThemeAssetOutsideItsFolder_IsRefused
           - PrintMarkTool_HostInputs_ThemeExtendsChain_EachThemeReadsItsOwnFolder
+
+      - id: PrintMark-Tool-HostInputsProjectAndOutputs
+        title: >-
+          The tool shall treat the root project file (`--project`), the `--output` file, the `--log` file, and the
+          `--results` file as host inputs and outputs that `--file-access` and `--allow-root` do not confine.
+        tags: [system]
+        justification: |
+          The project file and the output paths are chosen by whoever runs the tool, not by the content, so applying the
+          roots to them only forces the output into the source tree.
+        tests:
+          - PrintMarkTool_FileAccessWithin_OutputLogResultsOutsideRoot_AreHostOutputsAndAreWritten
+          - PrintMarkTool_FileAccessBlock_OutputLogResultsThroughLinkedFolder_AreHostOutputsAndAreWritten
+          - PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked
+
+      - id: PrintMark-Tool-HostInputsContentConfined
+        title: >-
+          The tool shall keep everything that a document names (Markdown files, files named by a project, attachments,
+          pictures, and diagram data) confined exactly as the options say, so that a file of the content outside the
+          roots is refused whatever the host inputs are.
+        tags: [system]
+        justification: |
+          The relaxation for the files of the invoker must not widen what a document may read; a document cannot name a
+          host input.
+        tests:
           - PrintMarkTool_HostInputs_ContentOutsideTheRootsOrInTheThemeFolder_IsStillRefused
           - PrintMarkTool_FileAccessBlock_HostThemeAndOutputThroughLink_AreUsedWhileContentLinkIsBlocked
       - id: PrintMark-Tool-DiagramVector
@@ -444,26 +463,74 @@ sections:
       - id: PrintMark-Tool-Strict
         title: >-
           The tool shall, with `--strict` (or `strict: true` in a project), treat an unresolved link or anchor of the
-          Markdown files, a picture or page-layer image that was not found or cannot be read, a diagram or SVG picture
-          that lost its vector drawing (PM0038), and the warnings found while a project or theme is loaded (such as an
-          unknown key or a file pattern that matches no file; the Pandoc keys that only steer Pandoc or its templates
-          are notes and are not among them), as errors, exit with code 1, and write no PDF file, for Markdown files with
-          no project as well as for a project, and shall keep exit code 0 for the same warnings without the flag.
+          Markdown files and the warnings found while a project or theme is loaded (such as an unknown key or a file
+          pattern that matches no file; the Pandoc keys that only steer Pandoc or its templates are notes and are not
+          among them) as errors, exit with code 1, and write no PDF file, for Markdown files with no project as well as
+          for a project, and shall keep exit code 0 for the same warnings without the flag.
         tags: [system]
         justification: |
           A build that must be clean must be able to fail on a link that points nowhere, which would otherwise be
-          printed as plain text and found by a reader, and on a picture that is missing, which would otherwise be
-          printed as a line of text where the figure belongs and published. The check must not depend on whether the
-          document is described by a project file, because the same Markdown files are compiled either way.
+          printed as plain text and found by a reader. The check must not depend on whether the document is described by
+          a project file, because the same Markdown files are compiled either way.
         children:
           - PrintMark-Cli-Strict
         tests:
           - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
           - PrintMarkTool_Strict_PlainFilesUnresolvedLinkAndAnchor_WarnsOrFails
           - PrintMarkTool_Strict_ProjectKey_UnresolvedAnchorFailsWithoutTheOption
+          - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
+
+      - id: PrintMark-Tool-StrictPictures
+        title: >-
+          The tool shall, with `--strict`, treat a picture or page-layer image that was not found or cannot be read, and
+          a diagram or SVG picture that lost its vector drawing (PM0038), as errors, exit with code 1, and write no PDF
+          file, and shall keep exit code 0 for the same warnings without the flag.
+        tags: [system]
+        justification: |
+          A missing picture would otherwise be printed as a line of text where the figure belongs and published; a
+          vector drawing that was lost to pixels changes the file and must not pass unseen.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
           - PrintMarkTool_Strict_MissingImage_WarnsOrFails
           - PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndPatternPixelsFailStrict
-          - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
+
+      - id: PrintMark-Tool-StrictDiagrams
+        title: >-
+          The tool shall, with `--strict`, treat a diagram or chart that cannot be drawn because its data file or
+          include is refused or missing (PM0026) as an error, exit with code 1, and write no PDF file.
+        tags: [system]
+        justification: |
+          A chart without its drawing is a document with a hole in it; a controlled build must not publish it.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails
+
+      - id: PrintMark-Tool-StrictCrossReferences
+        title: >-
+          The tool shall, with `--strict`, treat a cross-reference to a label that does not exist, a label that two
+          targets have, and a target without a number (PM0039, PM0040, PM0041) as errors, exit with code 1, and write no
+          PDF file, and shall report them as warnings without the flag.
+        tags: [system]
+        justification: |
+          A reference that points nowhere is printed as `Figure ??`; a controlled build must not publish it.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict
+
+      - id: PrintMark-Tool-StrictMath
+        title: >-
+          The tool shall, with `--strict`, treat TeX math that is shown as its source (PM0045) as an error, exit with
+          code 1, and write no PDF file, and shall report it as a warning without the flag.
+        tags: [system]
+        justification: |
+          An equation shown as TeX text is a loss of content; a controlled build must not publish it.
+        children:
+          - PrintMark-Cli-Strict
+        tests:
+          - PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict
 
       - id: PrintMark-Tool-StrictLayout
         title: >-

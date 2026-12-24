@@ -457,8 +457,11 @@ sections:
               outputs (see PrintMark-Cli-HostInputs).
             children:
               - PrintMark-Context-FileAccess
+              - PrintMark-Context-FileAccessRoots
+              - PrintMark-Context-FileAccessInvalid
               - PrintMark-Context-ContentConfinement
               - PrintMark-CompileCommand-FileAccess
+              - PrintMark-CompileCommand-FileAccessOutput
             tests:
               - CliSubsystem_FileAccess_ContextAndCompileCommand_BlockRefusesLinkedInput
               - CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot
@@ -467,20 +470,28 @@ sections:
             title: >-
               The Cli subsystem shall read the `--theme` files (with the fonts and images next to them) and the root
               project file, and write the `--output`, `--log`, and `--results` files, through a trusted host scope that
-              `--file-access` and `--allow-root` do not confine, and shall keep every file that a document names
-              confined by them: a Markdown file, a picture, or a file named by a project outside the roots is refused
-              whatever the host inputs are.
+              `--file-access` and `--allow-root` do not confine.
             justification: |
-              Confinement stops the content of a document from reading files outside the project. The theme, the
-              project file, and the output paths are chosen by whoever runs the tool, not by the content, so applying
-              the roots to them only forces a theme into the content folder and the output into the source tree. This is
-              the one deliberate relaxation of confinement; it is safe because a document cannot name a host input, a
-              theme reads only the folder of its own file, and the content scope is untouched.
+              The files of the invoker must be usable wherever the invoker keeps them.
             children:
               - PrintMark-Context-HostInputs
+              - PrintMark-Context-HostInputsUse
+              - PrintMark-Context-Dispose
               - PrintMark-CompileCommand-HostInputs
+              - PrintMark-CompileCommand-HostOutput
+              - PrintMark-CompileCommand-ProjectContentConfined
             tests:
               - CliSubsystem_FileAccess_AllowRoot_OutputAndLogAreHostOutputsOutsideTheRoot
+              - CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined
+
+          - id: PrintMark-Cli-HostInputsContentConfined
+            title: >-
+              The Cli subsystem shall keep every file that a document names confined by `--file-access` and
+              `--allow-root`: a Markdown file, a picture, or a file named by a project outside the roots is refused
+              whatever the host inputs are.
+            justification: |
+              The relaxation for the files of the invoker must not widen what a document may read.
+            tests:
               - CliSubsystem_HostInputs_ProjectThemeOutputAndLogOutsideRoots_ContentStaysConfined
 
           - id: PrintMark-Cli-ArgumentParsing
@@ -646,6 +657,7 @@ sections:
               - PrintMark-HelpCommand-LocalToolInvocation
               - PrintMark-HelpCommand-DeterminismContract
               - PrintMark-HelpCommand-StrictScope
+              - PrintMark-HelpCommand-StrictCodes
               - PrintMark-HelpCommand-OptionInventory
               - PrintMark-HelpCommand-LibraryCards
               - PrintMark-HelpCommand-LibraryTopic

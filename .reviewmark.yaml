@@ -24,6 +24,10 @@ needs-review:
   - "!**/.venv/**"                # Exclude Python virtual environment
   - "!src/**/api/**"              # Exclude ApiMark-generated API reference (git-ignored build output)
   - "!TestResults/**"             # Exclude local test results and scratch output (git-ignored)
+  # CanvasNetSvgExport.cs was deleted in 0.1.3 and replaced by Layout/PictureRenderer.cs (ImageLibrary set). The
+  # path is in no review set; the exclusion keeps a pull-request run of `reviewmark --affected` (which counts
+  # deleted files) from reporting the deleted file as unreviewed. Remove it once the 0.1.3 changes are merged.
+  - "!src/DemaConsulting.PrintMark/Layout/CanvasNetSvgExport.cs"
 
 # Evidence source: review data and index.json are located in the 'reviews' branch
 # of this repository, accessed through the GitHub public HTTPS raw content access.

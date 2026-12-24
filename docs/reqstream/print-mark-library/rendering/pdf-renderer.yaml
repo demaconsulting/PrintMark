@@ -424,6 +424,10 @@ sections:
                   and its text must be real text of embedded fonts for the file to stay accessible and archivable.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
+                  - PrintMark-Shared-PdfKit-VectorShadings
+                  - PrintMark-Shared-PdfKit-VectorImages
+                  - PrintMark-Shared-PdfKit-VectorText
+                  - PrintMark-Shared-PdfKit-VectorPdfA
                 tests:
                   - PdfRenderer_Render_FigureDrawings_AreTaggedWithAlternativeTextOrDrawnAsArtifacts
                   - PdfRenderer_Render_FigureVector_Tagged_FigureWithAltCaptionAndNoFindings

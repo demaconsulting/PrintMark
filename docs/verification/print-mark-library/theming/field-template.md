@@ -39,7 +39,7 @@ is a failure.
 - `FieldTemplate_Expand_BrVariants_BecomeLineFeed`, `FieldTemplate_Expand_TemplateBr_Untouched`,
   `FieldTemplate_Expand_BlockScalarTrailingNewline_Dropped`,
   `FieldTemplate_Expand_OtherConsumers_MetadataKeepsTheTextAsWritten`, and
-  `FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal` (`PrintMark-FieldTemplate-LineBreaks`): the tags
+  `FieldTemplate_WithLineBreaks_CopiesTheTreeAndKeepsTheOriginal` (`PrintMark-FieldTemplate-LineBreaksCopy`): the tags
   `<br>`, `<br/>`, and `<br />` in any case and the line endings of a value become line feeds, the one line feed at the
   end of a block scalar is dropped, a tag in the template or in a theme constant stays as written, the metadata keeps
   the text as written, and the copy of a tree made for the signers has the same line feeds without changing the

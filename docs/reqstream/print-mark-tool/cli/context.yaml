@@ -400,21 +400,14 @@ sections:
 
               - id: PrintMark-Context-FileAccess
                 title: >-
-                  The Context class shall let the `--file-access` and `--allow-root` options decide, for every file that
-                  a document names and every Markdown file of the command line (the content), how links are treated and
-                  which folders files may be in: links are followed and no root is
-                  enforced by default; `within` follows a link only when its target is inside an allowed root and
-                  requires every path to be inside a root; `block` refuses every link and requires every path to be
-                  inside a root; `--allow-root` alone implies `within`; the default root is the working directory; it
-                  shall accept the values in any letter case, let the last `--file-access` win, and reject an unknown
-                  value, a missing value, `--allow-root` with `follow`, and a root that does not exist, before any input
-                  is read.
+                  The Context class shall let the `--file-access` option decide, for every file that a document names
+                  and every Markdown file of the command line (the content), how links are treated: links are followed
+                  by default; `within` follows a link only when its target is inside an allowed root and requires every
+                  path to be inside a root; `block` refuses every link and requires every path to be inside a root; the
+                  values are accepted in any letter case, and the last `--file-access` wins.
                 justification: |
-                  The user chooses how links are treated, and the choice must be the same for every file the content
-                  of a document can reach. The
-                  options, values, default, and messages are the shared command-line contract of FileScope, so every
-                  tool of DEMA Consulting behaves alike. How the context builds the one scope that every other unit uses
-                  is a matter of the design (the Context design document).
+                  The user, not the document, decides how much of the file system a document may reach; the default
+                  keeps ordinary builds working, and the stricter modes are for trees that cannot be trusted.
                 children:
                   - PrintMark-Shared-FileScope-TrustedScope
                   - PrintMark-Shared-FileScope-BaseFolder
@@ -424,8 +417,26 @@ sections:
                 tests:
                   - Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory
                   - Context_Create_FileAccessFlag_SelectsLinkMode
+
+              - id: PrintMark-Context-FileAccessRoots
+                title: >-
+                  The Context class shall let `--allow-root` name the folders that files may be in, imply `within` when
+                  it is given alone, and use the working directory as the default root of `within` and `block`.
+                justification: |
+                  A confined build needs a stated set of folders; naming them is the natural way to ask for confinement,
+                  and the working directory is the least surprising default.
+                tests:
                   - Context_Create_FileAccessWithin_WithoutRoot_RootIsWorkingDirectory
                   - Context_Create_AllowRootFlag_ImpliesWithinWithEveryRoot
+
+              - id: PrintMark-Context-FileAccessInvalid
+                title: >-
+                  The Context class shall reject an unknown `--file-access` value, a missing value, `--allow-root` with
+                  `follow`, and a root that does not exist, before any input is read.
+                justification: |
+                  A mistyped confinement option must stop the build at once; a build that goes on without the
+                  confinement the user asked for is worse than no build.
+                tests:
                   - Context_Create_FileAccessFlag_BadValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_WithFollowOrWithoutValue_ThrowsArgumentException
                   - Context_Create_AllowRootFlag_MissingFolder_ThrowsArgumentException
@@ -449,18 +460,20 @@ sections:
                 title: >-
                   The Context class shall provide a trusted file scope for the host inputs and outputs (`Host`) next to
                   the content scope, with the same base folder, that follows links and enforces no root whatever
-                  `--file-access` and `--allow-root` say, shall open the log file through it, write the results file
-                  through it, decide which paths name the same file through it, and shall dispose both scopes with the
-                  context, also when it is disposed twice.
+                  `--file-access` and `--allow-root` say.
                 justification: |
-                  The theme, the root project file, the output, the log file, and the results file are chosen by whoever
-                  runs the tool and not named by a document, so the options that confine the content must not apply to
-                  them; one trusted scope with the base folder of the content scope makes a relative path name one file
-                  for both, and the comparison of two paths has to be able to answer for a path that the content scope
-                  would refuse.
+                  The log, the results, and the theme are chosen by the user, not by the document; confining them with
+                  the content only moves them into the content folder.
                 tests:
                   - Context_Create_HostScope_IsTrustedOverTheBaseFolderOfTheContentScope
-                  - Context_Dispose_ReleasesTheContentScopeAndTheHostScope
+
+              - id: PrintMark-Context-HostInputsUse
+                title: >-
+                  The Context class shall open the log file through the host scope, write the results file through it,
+                  and decide which paths name the same file through it.
+                justification: |
+                  The files of the user must be read and written the way the user chose, wherever they are.
+                tests:
                   - Context_Create_LogFlag_OutsideAllowedRoots_IsOpenedThroughTheHostScope
                   - Context_IsSameFile_OutsideAllowedRoots_IsAnsweredByTheHostScope
 

@@ -24,9 +24,11 @@ to no place and would be found again on every page, is reported once.
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
-of a page layer that cannot be used (`PM0019`), an option of a picture that does nothing (`PM0044`), a character that no
-font has (`PM0035`), a cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is
-shown as its TeX source (`PM0045`) are errors, the
+of a page layer that cannot be used (`PM0019`), a diagram or chart that cannot be drawn (`PM0026`), a picture that lost
+its vector drawing and is drawn as pixels (`PM0038`), an option of a picture that does nothing (`PM0044`), a character
+that no font has (`PM0035`), text that is clipped or a signer block that cannot be placed (`PM0022`), a cross-reference
+that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is shown as its TeX source (`PM0045`) are
+errors, the
 warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
 file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
 (`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field

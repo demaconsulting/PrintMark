@@ -6,6 +6,17 @@ The ThemeLayers unit reads theme files and theme text into trees of keys and mer
 half of building a theme, which works on YAML trees before any value is typed. Its source files are
 `Theming/ThemeLayers.cs` and `Theming/ThemeAssets.cs` (the resolver of the assets of host themes).
 
+**Unit boundary.** `ThemeAssets` is a part of this unit, not a unit of its own, unlike `MathRenderer`. A unit is a class
+or a tightly coupled set of types that is specified, tested, and reviewed as one. `ThemeAssets` has no behavior that is
+specified apart from the host theme behavior of ThemeLayers: its rules (references that start in the folder of the
+theme file, a refusal for a path that leaves the folder, a miss for a reference that no host theme named, and the
+layering over the content resolver) are the requirements `PrintMark-ThemeLayers-HostThemeAssets`,
+`-HostThemeAssetConfinement`, `-HostThemeAssetScope`, and `-HostThemeAssetMissing` of this unit. The class is internal
+and exists only to hold what `ThemeLayers` registers while it reads a host theme: the project loader and the compiler
+create one object for each load or compilation, hand it to `ThemeLayers`, and call only `In` and `IsEmpty` to obtain the
+layered resolver, so the behavior they rely on is the one that this unit specifies. Its source and its tests
+(`Theming/ThemeAssetsTests.cs`) are in the review set of this unit.
+
 #### Purpose
 
 A document's theme is the result of several sources: the built-in default, the theme files of a project, theme files of

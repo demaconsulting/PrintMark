@@ -44,15 +44,17 @@ columns that already have room, or an exception for any of the inputs listed is 
 - `TableLayouter_AllocateWidths_NarrowestDoNotFit_ScaledAndSqueezed`: narrowest widths that do not fit are scaled down
   and the squeeze is signaled.
 - `TableLayouter_MeasureColumnsWithBreaks_HardMinimum_FollowsTheCellsAndNeverExceedsTheNarrowest`
-  (`PrintMark-TableLayouter-BreakTokens`): the hard minimum of a column is its widest cell's (a cell without one counts
-  with its narrowest width), a spanning cell widens it by the missing width shared evenly, a value above the narrowest
-  width is cut to it, and the other two arrays are those of `MeasureColumns`.
+  (`PrintMark-TableLayouter-BreakTokens`): the hard minimum of a
+  column is its widest cell's (a cell without one counts with its narrowest width), a spanning cell widens it by the
+  missing width shared evenly, a value above the narrowest width is cut to it, and the other two arrays are those of
+  `MeasureColumns`.
 - `TableLayouter_AllocateWidths_HardMinimumFits_SharesTheWidthAndIsNotSqueezed`,
   `TableLayouter_AllocateWidths_WholeWordsFit_AreUnchangedByTheHardMinimum`,
   `TableLayouter_AllocateWidths_HardMinimumDoesNotFit_IsSqueezed`, and
   `TableLayouter_AllocateWidths_RelativeWidths_LiftToTheHardMinimumBeforeSqueezing`
-  (`PrintMark-TableLayouter-BreakTokens`): columns of 300 and 100 points with hard minimums of 100 in a width of 300 get
-  200 and 100 and are not squeezed (without the hard minimum they are scaled to 225 and 75 and squeezed); tables that
-  fit with whole words, or at their widest widths, are the same with and without the hard minimum; hard minimums that do
-  not fit are scaled down and squeezed; relative widths of 0.5 and 0.5 in 400 points are lifted to hard minimums of 100
-  without a squeeze and squeezed when the hard minimums are 250 each.
+  (`PrintMark-TableLayouter-BreakTokens`): columns of 300 and 100
+  points with hard minimums of 100 in a width of 300 get 200 and 100 and are not squeezed (without the hard minimum they
+  are scaled to 225 and 75 and squeezed); tables that fit with whole words, or at their widest widths, are the same with
+  and without the hard minimum; hard minimums that do not fit are scaled down and squeezed; relative widths of 0.5 and
+  0.5 in 400 points are lifted to hard minimums of 100 without a squeeze and squeezed when the hard minimums are 250
+  each.

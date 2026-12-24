@@ -10,6 +10,14 @@ the placement that an SVG file is drawn in (its size and background) in `Layout/
 with the vector figures; the investigation and the decisions that led to it are recorded in this document, in
 *Investigation and Decisions*.
 
+**Unit boundary.** The files named `SvgTranslator.*.cs` are partial class files of one class, so the style sheet reader
+and resolver of `SvgTranslator.Styles.cs` is an inseparable part of this unit, not a unit of its own, unlike
+`MathRenderer`. A unit is a class or a tightly coupled set of types that is specified, tested, and reviewed as one; the
+style sheet code shares the state and the limits of the translator, runs as a pass of one translation, and has no
+interface that anything else calls. Its behavior is specified by the requirements `PrintMark-SvgTranslator-StyleSheets`,
+`-StyleSheetsUnsupported`, and `-StyleSheetsLimits` of this unit, and its tests (`Layout/SvgTranslatorStyleTests.cs`)
+and source are in the review set of this unit.
+
 #### Purpose
 
 A diagram or an SVG picture is a drawing: lines, curves, filled shapes, and labels. Written into the PDF file as pixels

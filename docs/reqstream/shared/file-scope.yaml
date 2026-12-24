@@ -316,13 +316,12 @@ sections:
 
           - id: PrintMark-Shared-FileScope-MemoryResources
             title: >-
-              FileScope shall hold files in memory under logical paths and serve them through the same resolver
-              interface as a scope, so that a document and everything it names can be compiled without any file.
-            justification: |
-              A service that builds documents from content that never was a file (a database, an upload, a generated
-              tree) needs a store that behaves like a folder to the code that reads files, with no file system
-              involved.
+              FileScope shall hold files in memory under logical paths and serve them in the same way as a scope serves
+              files, so that a document and everything it names can be compiled without any file.
             tags: [shared]
+            justification: |
+              A service that builds documents from content that never was a file needs every read to be answered from
+              memory by the same means as a read of a file.
             tests:
               - FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop
               - ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile

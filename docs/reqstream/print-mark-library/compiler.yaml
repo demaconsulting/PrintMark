@@ -299,27 +299,68 @@ sections:
 
           - id: PrintMark-Compiler-ThemeSourceHost
             title: >-
-              The Compiler shall accept a theme source made from a host file (ThemeSource.FromHostFile), which refers
-              to a theme file that the invoker chose and is read through a host scope that need not be the scope that
-              confines the content, with the path as the name and the folder of the file as the base folder; shall
-              report a file that is missing or that the host scope refuses as a PM0012 error when the theme is applied
-              and not as an exception; shall read the fonts and the layer images of the theme from the folder of the
-              theme file (and of each theme it extends) although the content scope is confined elsewhere, refusing a
-              path that leaves that folder as a font problem (PM0018) or an image problem (PM0019) whatever the content
-              scope is; shall read nothing else that the document names through the host scope; and shall give the
-              same output as the theme read as a content theme from a trusted scope.
+              The Compiler shall accept a theme source made from a host file, which refers to a theme file that the
+              invoker chose and is read through a host scope that need not be the scope that confines the content, with
+              the path as the name and the folder of the file as the base folder.
             justification: |
               This is the one deliberate relaxation of confinement: a theme named by whoever runs the build is chosen by
               that person and not by the document, so confining it with the document's content only forces the theme
-              into the content folder. It stays safe because the document cannot name the theme, a theme cannot read
-              beyond its own folder, and the pictures and files of the document never go through the host scope. The
-              output must not change, or archived documents would differ by where their theme was kept.
+              into the content folder. The name and the base folder make the fonts and images beside the file work as
+              they do for any theme file.
             tests:
               - PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied
+
+          - id: PrintMark-Compiler-ThemeSourceHostProblems
+            title: >-
+              The Compiler shall report a host theme file that is missing or that the host scope refuses as a PM0012
+              error when the theme is applied, and not as an exception, and still produce the document.
+            justification: |
+              A theme that cannot be read is a problem of the build that the caller wants in the report with the other
+              problems; an exception at the moment the theme source is made would stop a service that compiles many
+              documents.
+            tests:
+              - PrintMarkCompiler_ThemeSource_FromHostFile_ReadsThroughTheHostScopeAndReportsFileProblemsWhenApplied
+
+          - id: PrintMark-Compiler-ThemeSourceHostAssets
+            title: >-
+              The Compiler shall read the fonts and the layer images of a host theme from the folder of the theme file
+              (and, for each theme that it extends, from the folder of that theme) although the content scope is
+              confined elsewhere.
+            justification: |
+              A theme keeps its fonts and logo beside it; reading them through the confined content scope would refuse
+              exactly the files that the invoker's choice of a theme outside the content folders requires.
+            tests:
               - PrintMarkCompiler_Compile_HostThemeSource_FontAndImageBesideTheTheme_AreReadWhileTheContentScopeIsConfined
-              - PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope
               - PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder
+
+          - id: PrintMark-Compiler-ThemeSourceHostAssetConfinement
+            title: >-
+              The Compiler shall refuse a font or layer image path of a host theme that leaves the folder of the theme
+              file, as a font problem (PM0018) or an image problem (PM0019), whatever the content scope is.
+            justification: |
+              A host theme may read beyond the content roots only within its own folder; a theme that could name any
+              file would turn the relaxation of confinement into a way to read the whole machine.
+            tests:
+              - PrintMarkCompiler_Compile_HostThemeSource_AssetOutsideItsFolder_IsRefusedWhateverTheContentScope
+
+          - id: PrintMark-Compiler-ThemeSourceHostContentConfined
+            title: >-
+              The Compiler shall read nothing that the document names (pictures and the files they name) through the
+              host scope of a host theme, so that the document stays confined by the content scope.
+            justification: |
+              The document cannot name the theme, so it must not be able to use the host scope that the theme is read
+              through; the pictures and files of the document keep exactly the confinement of the content scope.
+            tests:
               - PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined
+
+          - id: PrintMark-Compiler-ThemeSourceHostSameOutput
+            title: >-
+              The Compiler shall give the same output for a host theme as for the same theme read as a content theme
+              from a trusted scope, the same output on every run, and a PDF/A and accessibility check that passes.
+            justification: |
+              The output must not change, or archived documents would differ by where their theme was kept; an
+              identical result on every run is the basis of reproducible builds.
+            tests:
               - PrintMarkCompiler_Compile_HostThemeSource_IsDeterministicAndKeepsPdfAAndAccessibilityChecks
 
           - id: PrintMark-Compiler-ThemeSourceOptions
@@ -455,68 +496,145 @@ sections:
 
           - id: PrintMark-Compiler-PictureFileAccess
             title: >-
-              The Compiler shall let the content resolver of the compilation be the whole file policy of the pictures
-              of a document, with no resolver, with a resolver that confines file access, with a trusted scope, and
-              with files held in memory, through every overload and through a loaded project: a file that a picture
-              names (the images that an SVG picture links to, the file that a diagram includes, the data file of a
-              Vega-Lite chart), resolved against the folder of the picture (the Markdown file for a fence), shall be
-              read when the resolver allows it (anywhere under a trusted scope, inside the roots and without a link out
-              of them under a scope that confines file access, and never with no resolver) and shall stay unread when
-              it does not; the document shall be produced with the picture drawn without a refused file (a refused
-              SVG link is a warning, PM0024), or with a diagram that needs the refused file reported as a diagram that
-              cannot be drawn (PM0026) with a message that names the confinement, and PM0026 shall be an error in a
-              strict project; the pictures that are files of the resolver, and the diagrams that name no file, shall be
-              drawn as before.
+              The Compiler shall let the content resolver of the compilation be the whole file policy of the pictures of
+              a document, with no resolver, with a resolver that confines file access, with a trusted scope, and with
+              files held in memory, through every overload and through a loaded project: a file that a picture names
+              (the images that an SVG picture links to, the file that a diagram includes, the data file of a Vega-Lite
+              chart), resolved against the folder of the picture (the Markdown file for a fence), shall be read when the
+              resolver allows it (anywhere under a trusted scope, inside the roots and without a link out of them under
+              a scope that confines file access, and never with no resolver) and shall stay unread when it does not.
             justification: |
               A caller who confines file access, or who compiles an untrusted tree, relies on the resolver as the only
               way that a compilation reads a file. A picture is text that the author of the document controls, so it
               must never be a way to read a file that the resolver would refuse; but a file that the resolver allows,
               such as the data file of a chart next to it, is what the author asked for, and a trusted scope means
-              exactly that everything may be read. A chart that cannot be drawn must not pass a strict build.
+              exactly that everything may be read.
             children:
               - PrintMark-Layout-PictureFileAccess
             tests:
-              - PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile
               - PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheBase_TrustedScopeReadsIt
               - PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndSoAreTheirLinks
-              - PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead
               - PrintMarkCompiler_Compile_PlantUmlIncludeOutsideTheBase_TrustedScopeReadsIt
-              - PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError
               - PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay
               - PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow
+
+          - id: PrintMark-Compiler-PictureFileRefusal
+            title: >-
+              The Compiler shall produce the document with the picture drawn without a file that the resolver refuses (a
+              refused SVG link is a warning, PM0024), or with a diagram that needs the refused file reported as a
+              diagram that cannot be drawn (PM0026) with a message that names the confinement.
+            justification: |
+              A chart that cannot be drawn is reported with the reason, so that the author can fix the folder or the
+              policy; the rest of the document is still produced.
+            tests:
+              - PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile
+              - PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead
+
+          - id: PrintMark-Compiler-PictureFileRefusalStrict
+            title: >-
+              The Compiler shall report a diagram that cannot be drawn because of a refused file (PM0026) as an error in
+              a strict project.
+            justification: |
+              A chart that cannot be drawn must not pass a strict build.
+            tests:
               - PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails
+
+          - id: PrintMark-Compiler-PictureWithoutFiles
+            title: >-
+              The Compiler shall draw the pictures that are files of the resolver, and the diagrams that name no file,
+              as before.
+            justification: |
+              Confining file access must not change a document that names no file outside the resolver.
+            tests:
+              - PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError
+              - PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndSoAreTheirLinks
 
           - id: PrintMark-Compiler-Resources
             title: >-
               The Compiler shall compile a document from the content resolver of its options (a file scope, files held
-              in memory, an overlay of the two, or a resolver of the caller), reading every picture, every file that a
-              picture names, and every font and image of a theme only through it, and shall give the same document, byte
-              for byte, from files held in memory as from the same files in a folder, for the modes no resolver (every
-              file reported as missing), a trusted scope, a scope that confines file access (within and block), files in
-              memory, and files in memory over a scope; with Markdown given as text and the PDF written to a stream or
-              bytes, the compilation shall make no file, and the resolver shall be asked only for the files that the
-              document names (and never when it names none); when the compiler is also given a scope to write the PDF
-              file, the resolver shall read the content and the scope shall only write; the older image scope option
-              shall still work and shall lose to the resolver; and the PDF/A and accessibility checks shall pass for a
-              document compiled from memory.
+              in memory, an overlay of the two, or a resolver of the caller), reading every picture and every file that
+              a picture names only through it.
             justification: |
               A service that builds documents from content that never was a file, or that keeps its content under its
               own storage and access rules, needs a compilation whose every read goes through one resolver that it
-              controls, and whose result does not depend on where the bytes come from. The older option must keep
-              working so that callers are not broken by the new one.
+              controls.
             tests:
               - PrintMarkCompiler_Compile_Resources_EveryWayOfProvidingFiles_DrawsTheWholeDocument
-              - PrintMarkCompiler_Compile_Resources_None_ReportsEveryFileThatTheDocumentNames
-              - PrintMarkCompiler_Compile_Resources_SameBytesEveryRun
-              - PrintMarkCompiler_Compile_Resources_MemoryAndFiles_SameBytes
-              - PrintMarkCompiler_Compile_Resources_InMemory_PdfAAndAccessibilityPass
-              - PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument
-              - PrintMarkCompiler_Compile_Resources_DocumentWithoutFiles_NeverAsksTheResolver
-              - PrintMarkCompiler_Compile_Resources_WithAScopeThatWrites_ResolverReadsAndScopeWrites
-              - PrintMarkCompiler_Compile_Resources_ImageScopeStillWorksAndTheResolverWinsOverIt
+              - PrintMarkCompiler_Compile_Resources_MarkdownSourceFromResource_PicturesAreNextToIt
+
+          - id: PrintMark-Compiler-ResourcesThemeAssets
+            title: >-
+              The Compiler shall read every font and image of a theme only through the content resolver of its
+              options, or through the resolver that the theme source itself carries.
+            justification: |
+              A theme held in memory, or kept in the storage of the caller, names fonts and images that are not files;
+              they must come from where the caller keeps them and from nowhere else.
+            tests:
               - PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed
               - PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed
-              - PrintMarkCompiler_Compile_Resources_MarkdownSourceFromResource_PicturesAreNextToIt
+
+          - id: PrintMark-Compiler-ResourcesNone
+            title: >-
+              The Compiler shall, when its options give no content resolver, report every file that the document names
+              as missing and still produce the document.
+            justification: |
+              A caller that gives no way to read files has said that the document has none; a picture must then be
+              reported, never found by a default that the caller did not choose.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_None_ReportsEveryFileThatTheDocumentNames
+
+          - id: PrintMark-Compiler-ResourcesSameBytes
+            title: >-
+              The Compiler shall give the same document, byte for byte, from files held in memory as from the same
+              files in a folder (read through a trusted scope, and through files in memory over a scope), and the same
+              bytes on every run, also from several threads at once.
+            justification: |
+              The place that the bytes come from is not a part of the document; archived and reproducible documents
+              must not differ by where their pictures were kept.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_SameBytesEveryRun
+              - PrintMarkCompiler_Compile_Resources_MemoryAndFiles_SameBytes
+
+          - id: PrintMark-Compiler-ResourcesOnlyNamedFiles
+            title: >-
+              The Compiler shall, with Markdown given as text and the PDF written to a stream or to bytes, make no
+              file, and ask the resolver only for the files that the document names, and never when it names none.
+            justification: |
+              A resolver that bills, logs, or denies each read must see exactly the reads that the document needs; a
+              document that names no file must work with a resolver that refuses everything.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument
+              - PrintMarkCompiler_Compile_Resources_DocumentWithoutFiles_NeverAsksTheResolver
+
+          - id: PrintMark-Compiler-ResourcesScopeWrites
+            title: >-
+              The Compiler shall, when it is given a scope to write the PDF file as well as a content resolver, read the
+              content only through the resolver and use the scope only to write.
+            justification: |
+              A caller that keeps its content in memory but writes the result to a confined folder must not find the
+              folder of the output read as content.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_WithAScopeThatWrites_ResolverReadsAndScopeWrites
+
+          - id: PrintMark-Compiler-ResourcesImageScope
+            title: >-
+              The Compiler shall keep the image scope option of earlier versions working, and let the content resolver
+              win when both are given.
+            justification: |
+              The older option must keep working so that callers are not broken by the new one, and one answer is
+              needed when a caller sets both.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_ImageScopeStillWorksAndTheResolverWinsOverIt
+
+          - id: PrintMark-Compiler-ResourcesPdfAChecks
+            title: >-
+              The Compiler shall produce, for a document compiled from files held in memory, a PDF file that passes the
+              PDF/A and accessibility checks.
+            justification: |
+              A document that never was a file must be as archivable and accessible as one that was; the source of the
+              pictures must not change the quality of the output.
+            tests:
+              - PrintMarkCompiler_Compile_Resources_InMemory_PdfAAndAccessibilityPass
 
           - id: PrintMark-Compiler-ResourceLimits
             title: >-
@@ -748,24 +866,42 @@ sections:
             title: >-
               The Compiler shall report a picture of a figure that is not found, cannot be read, or is damaged (PM0024,
               PM0025), a picture that lost its vector drawing and is drawn as pixels (PM0038), and an image of a page
-              layer, such as a logo on a cover, that cannot be used (PM0019), as an
-              error when the project is strict, so that the result is not successful, and as a warning otherwise, and
-              shall write the line that names the missing image in both cases. Without a project it shall report a
-              warning. The other warnings of the layout stage shall stay warnings in strict mode, except the character
-              that no font face can show (PM0035, see the next requirement) and the text or signer block that cannot
-              be placed (PM0022, see the requirement after it).
+              layer, such as a logo on a cover, that cannot be used (PM0019), as an error when the project is strict, so
+              that the result is not successful, and as a warning otherwise, and shall write the line that names the
+              missing image in both cases.
             justification: |
-              A build that publishes controlled documents must not publish a document with a missing figure or logo
-              just because the placeholder text looks like content, nor hide a vector drawing that was lost to pixels.
-              An author who is still writing wants the document with a warning, and strict mode is a property of a
-              project, as it is for links.
+              A build that publishes controlled documents must not publish a document with a missing figure or logo just
+              because the placeholder text looks like content, nor hide a vector drawing that was lost to pixels. An
+              author who is still writing wants the document with a warning, and strict mode is a property of a project,
+              as it is for links.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_MissingOrDamagedFigureImageIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning
-              - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
-              - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
               - PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails
               - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
+
+          - id: PrintMark-Compiler-StrictModeImagesPlain
+            title: >-
+              The Compiler shall report a picture that is missing, when it compiles Markdown sources without a project,
+              as a warning, and still succeed.
+            justification: |
+              Strict mode is a property of a project; a list of files compiled without one has not asked for it.
+            tests:
+              - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+
+          - id: PrintMark-Compiler-StrictModeOthersStay
+            title: >-
+              The Compiler shall leave the other warnings of the layout stage as warnings in strict mode, except those
+              that the requirements of strict mode name: the image problems (PM0019, PM0024, PM0025), the diagram that
+              cannot be drawn (PM0026), the character that no font face can show (PM0035), the text or signer block that
+              cannot be placed (PM0022), the vector drawing lost to pixels (PM0038), the cross-reference problems
+              (PM0039, PM0040, PM0041), the option of a picture that does nothing (PM0044), and the TeX math that is
+              shown as its source (PM0045).
+            justification: |
+              Strict mode must fail a build for a loss of content and for nothing else; a warning that only informs must
+              not stop a release, and a host that must fail on it checks the result itself.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
 
           - id: PrintMark-Compiler-StrictModePictureOptions
             title: >-
@@ -956,27 +1092,48 @@ sections:
 
           - id: PrintMark-Compiler-SystemFonts
             title: >-
-              The Compiler shall use installed fonts only when the options set `UseSystemFonts` (off by default), for
-              the compilation of Markdown sources and of a loaded project alike, shall leave the output of a document
-              that the bundled and theme fonts cover the same bytes with and without the option, shall consult nothing
-              about the installed fonts when the option is off, and shall report each installed font that was used once
-              as information (PM0046) after the document is rendered, which a strict project accepts, while a character
-              that no installed font has stays PM0035.
+              The Compiler shall use installed fonts for a character that no bundled or theme font has only when the
+              options set `UseSystemFonts` (off by default), for the compilation of Markdown sources and of a loaded
+              project alike.
             justification: |
-              Whether the machine takes part in a build is the choice of whoever runs it, as for strict mode, so
-              the option belongs to the compilation and not to a project file; by default nothing about the machine may
-              change the output, and with the option the author must be told which fonts were used, without a strict
-              build failing for the note.
+              A character that no bundled font has would otherwise be lost; installed fonts are a last resort that the
+              caller must choose, because they make the output depend on the machine.
+            tests:
+              - PrintMarkCompiler_SystemFonts_On_InstalledFontDrawsTheCharacterOnlyItHas
+              - PrintMarkCompiler_SystemFonts_Project_OptionOfTheCompilerApplies
+
+          - id: PrintMark-Compiler-SystemFontsOff
+            title: >-
+              The Compiler shall consult nothing about the installed fonts when the option is off.
+            justification: |
+              The output must not depend on the fonts of the machine unless the caller asked for it.
             tests:
               - PrintMarkCompiler_SystemFonts_Off_NeverConsultsTheInstalledFonts
-              - PrintMarkCompiler_SystemFonts_On_InstalledFontDrawsTheCharacterOnlyItHas
-              - PrintMarkCompiler_SystemFonts_On_UsedManyTimes_IsReportedOnce
-              - PrintMarkCompiler_SystemFonts_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest
-              - PrintMarkCompiler_SystemFonts_Project_OptionOfTheCompilerApplies
+
+          - id: PrintMark-Compiler-SystemFontsBundledFirst
+            title: >-
+              The Compiler shall leave the output of a document that the bundled and theme fonts cover the same bytes
+              with and without the option, a theme font and a bundled font winning over an installed font for a
+              character that both have, and a valid PDF/A and accessible file.
+            justification: |
+              Installed fonts are a last resort; they must never change what the fonts of the document already show.
+            tests:
               - PrintMarkCompiler_SystemFonts_On_OutputIsDeterministicAndBundledTextIsUnchanged
               - PrintMarkCompiler_SystemFonts_On_BundledFontWinsForACharacterBothHave
               - PrintMarkCompiler_SystemFonts_On_ThemeFontStillWins
               - PrintMarkCompiler_SystemFonts_On_PdfAAndAccessibilityPass
+
+          - id: PrintMark-Compiler-SystemFontsReported
+            title: >-
+              The Compiler shall report each installed font that was used once as information (PM0046) after the
+              document is rendered, which a strict project accepts, while a character that no installed font has stays
+              PM0035.
+            justification: |
+              The author must be able to see which machine fonts shaped the document, but a note is not a loss of
+              content and must not fail a strict build.
+            tests:
+              - PrintMarkCompiler_SystemFonts_On_UsedManyTimes_IsReportedOnce
+              - PrintMarkCompiler_SystemFonts_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest
 
           - id: PrintMark-Compiler-Attachments
             title: >-

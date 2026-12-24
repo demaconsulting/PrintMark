@@ -101,10 +101,18 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   attachment outside the roots are errors that name the file, and only the permitted attachment is embedded.
 - `ProjectSubsystem_Load_RefusedProjectFile_IsAnErrorWithoutParts`: a project file outside the roots of the scope gives
   a project with an error, no parts, and no input files, and no exception.
-- `ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent`: a project outside the content
-  root, read through a trusted host scope, loads and compiles the Markdown inside the root with its inline metadata; a
-  project that names a Markdown file, a metadata file, and a theme file outside the root has each refused as an error
-  that names it, with no source read and no metadata taken from the refused file.
+- `ProjectSubsystem_Load_HostAndContentScopes_RootProjectIsHostAndNamedFilesAreContent`
+  (`PrintMark-Project-HostAndContentScopes` and `-ContentScopeReads`): a project outside the content root, read through
+  a trusted host scope, loads and compiles the Markdown inside the root with its inline metadata; a project that names a
+  Markdown file, a metadata file, and a theme file outside the root has each refused as an error that names it, with no
+  source read and no metadata taken from the refused file.
+- `ProjectSubsystem_Load_HostAndContentScopes_InvalidScopesAndPath_AreRejectedWithExceptions`
+  (`PrintMark-Project-HostScopeArguments`): through the public API, a missing host scope, a missing content scope, a
+  blank path, and two scopes with different base folders are each rejected with an exception.
+- `ProjectSubsystem_Load_HostThemeSource_FontAndImageComeFromTheThemeFolder` (`PrintMark-Project-HostThemeAssets`):
+  through the public API, a host theme given in the overrides has its font and its layer image read from the folder of
+  the theme file while the content scope is confined to another folder, with no diagnostic, and a font path that leaves
+  the folder of the theme is a font error of the load.
 - `ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains`: through the public API, a project
   with a theme that extends a theme and a host theme that extends another lists its project file, both themes, and both
   parents in `ConfigurationFiles`, each once.

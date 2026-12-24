@@ -144,21 +144,21 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   `https://`), at `aB` and before the last capital of `HTTPServer`, none for a plain or all-capital word, a word that
   ends in the punctuation, a single letter, a base letter with a combining mark, or a surrogate pair.
 - `LineBreaker_Break_TokenWiderThanALine_BreaksAtNaturalPointsAndKeepsFragments` and
-  `LineBreaker_Break_TokenThatFitsALine_MovesWholeToTheNextLine` (`PrintMark-LineBreaker-BreakTokens`): a token of 59
-  characters in a line that holds its first piece fills each line with as many pieces as fit, no line is wider than the
-  width or has a space or a hyphen, the lines join to the token, each ends after an underscore or before a capital, each
-  is one merged segment, and the segments are fragments of the token that start with the first and end with the last; a
-  token that fits a line moves whole to the next line with no fragment.
+  `LineBreaker_Break_TokenThatFitsALine_MovesWholeToTheNextLine` (`PrintMark-LineBreaker-BreakTokensWhole`): a token of
+  59 characters in a line that holds its first piece fills each line with as many pieces as fit, no line is wider than
+  the width or has a space or a hyphen, the lines join to the token, each ends after an underscore or before a capital,
+  each is one merged segment, and the segments are fragments of the token that start with the first and end with the
+  last; a token that fits a line moves whole to the next line with no fragment.
 - `LineBreaker_Break_PieceWiderThanALine_BreaksAnywhere` and `LineBreaker_Break_FlagOff_BreaksBetweenCharactersAsBefore`
-  (`PrintMark-LineBreaker-BreakTokens`): forty capitals in a line of twelve, and a token whose first piece is too wide,
-  break between characters with no line wider than the width and every character kept; without the flag the first line
-  of the same token ends in the middle of a piece, as before, with no fragment.
-- `LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments` (`PrintMark-LineBreaker-BreakTokens`): a token in a
-  plain and a bold run is one token for the fragments, with one first and one last.
-- `LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece` (`PrintMark-LineBreaker-BreakTokens`): the
-  hard minimum is the widest piece between natural points, the narrowest is the width of the token and the widest the
-  same, they equal those of the text without the flag (whose hard minimum is the narrowest), a word without points has
-  the same two, and input without text gives zeros.
-- `LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues` (`PrintMark-LineBreaker-BreakTokens`): a line that
-  ends at a hyphen inside a word of text with the flag says that the word goes on; a hyphen followed by a space, a
+  (`PrintMark-LineBreaker-BreakTokensOff`): forty capitals in a line of twelve, and a token whose first piece is too
+  wide, break between characters with no line wider than the width and every character kept; without the flag the first
+  line of the same token ends in the middle of a piece, as before, with no fragment.
+- `LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments` (`PrintMark-LineBreaker-BreakTokensMarked`): a token
+  in a plain and a bold run is one token for the fragments, with one first and one last.
+- `LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece`
+  (`PrintMark-LineBreaker-BreakTokensNarrowest`): the hard minimum is the widest piece between natural points, the
+  narrowest is the width of the token and the widest the same, they equal those of the text without the flag (whose hard
+  minimum is the narrowest), a word without points has the same two, and input without text gives zeros.
+- `LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues` (`PrintMark-LineBreaker-BreakTokensMarked`): a line
+  that ends at a hyphen inside a word of text with the flag says that the word goes on; a hyphen followed by a space, a
   forced break, and text without the flag do not.

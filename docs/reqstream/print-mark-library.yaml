@@ -97,7 +97,17 @@ sections:
           - PrintMark-Compiler-ResourceReads
           - PrintMark-Compiler-VectorScope
           - PrintMark-Compiler-PictureFileAccess
+          - PrintMark-Compiler-PictureFileRefusal
+          - PrintMark-Compiler-PictureFileRefusalStrict
+          - PrintMark-Compiler-PictureWithoutFiles
           - PrintMark-Compiler-Resources
+          - PrintMark-Compiler-ResourcesThemeAssets
+          - PrintMark-Compiler-ResourcesNone
+          - PrintMark-Compiler-ResourcesSameBytes
+          - PrintMark-Compiler-ResourcesOnlyNamedFiles
+          - PrintMark-Compiler-ResourcesScopeWrites
+          - PrintMark-Compiler-ResourcesImageScope
+          - PrintMark-Compiler-ResourcesPdfAChecks
           - PrintMark-Compiler-ResourceLimits
           - PrintMark-Compiler-ResourceOverlay
           - PrintMark-Project-FileAccess
@@ -124,7 +134,15 @@ sections:
         children:
           - PrintMark-Theming-HostThemes
           - PrintMark-Compiler-ThemeSourceHost
+          - PrintMark-Compiler-ThemeSourceHostProblems
+          - PrintMark-Compiler-ThemeSourceHostAssets
+          - PrintMark-Compiler-ThemeSourceHostAssetConfinement
+          - PrintMark-Compiler-ThemeSourceHostContentConfined
+          - PrintMark-Compiler-ThemeSourceHostSameOutput
           - PrintMark-Project-HostAndContentScopes
+          - PrintMark-Project-ContentScopeReads
+          - PrintMark-Project-HostScopeArguments
+          - PrintMark-Project-HostThemeAssets
         tests:
           - PrintMarkLibrary_HostInputs_HostProjectAndThemeOutsideContentRoots_CompileWhileContentStaysConfined
 
@@ -684,6 +702,9 @@ sections:
         children:
           - PrintMark-Layout-SystemFonts
           - PrintMark-Compiler-SystemFonts
+          - PrintMark-Compiler-SystemFontsOff
+          - PrintMark-Compiler-SystemFontsBundledFirst
+          - PrintMark-Compiler-SystemFontsReported
           - PrintMark-Rendering-Fonts
         tests:
           - PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion
@@ -1387,8 +1408,13 @@ sections:
           written for another tool that already shows them must build here without being rewritten.
         children:
           - PrintMark-MarkdownParser-PictureFragments
+          - PrintMark-MarkdownParser-PictureParameters
+          - PrintMark-MarkdownParser-ModelFences
           - PrintMark-ImageLibrary-PictureKinds
           - PrintMark-ImageLibrary-Fragments
+          - PrintMark-ImageLibrary-FragmentsKey
+          - PrintMark-ImageLibrary-FragmentsInvalid
+          - PrintMark-ImageLibrary-FragmentsUnused
           - PrintMark-ImageLibrary-PixelKinds
           - PrintMark-ImageLibrary-Compositions
         tests:
@@ -1410,8 +1436,16 @@ sections:
         children:
           - PrintMark-MarkdownParser-PictureAttributes
           - PrintMark-ImageLibrary-PictureOptions
+          - PrintMark-ImageLibrary-PictureOptionsSize
+          - PrintMark-ImageLibrary-PictureOptionsFit
+          - PrintMark-ImageLibrary-PictureOptionsPassThrough
+          - PrintMark-ImageLibrary-PictureOptionsKey
           - PrintMark-SvgTranslator-PicturePlacement
+          - PrintMark-SvgTranslator-PictureBackground
+          - PrintMark-SvgTranslator-PictureBackgroundRefused
           - PrintMark-BlockLayouter-PictureOptionSizes
+          - PrintMark-BlockLayouter-PictureOptionSizesInline
+          - PrintMark-BlockLayouter-PictureOptionsUnused
         tests:
           - PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject
 
@@ -1429,8 +1463,10 @@ sections:
           silent error in a controlled document; every option that is not applied must be told to the author, and a
           build that must be clean must be able to fail on it.
         children:
-          - PrintMark-MarkdownParser-PictureAttributes
-          - PrintMark-ImageLibrary-PictureOptions
+          - PrintMark-MarkdownParser-PictureAttributesUnknown
+          - PrintMark-MarkdownParser-PictureAttributesPandocOnly
+          - PrintMark-ImageLibrary-PictureOptionsUnused
+          - PrintMark-ImageLibrary-PictureOptionsInvalid
           - PrintMark-Compiler-StrictModePictureOptions
         tests:
           - PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject
@@ -1438,30 +1474,73 @@ sections:
 
       - id: PrintMark-Lib-TexMath
         title: >-
-          The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a
-          list item, a quotation, an admonition, and a footnote, and also a heading, a table cell, a caption, a
-          definition term, link text, and the table of contents and the lists), with the rules of the Pandoc
-          extension `tex_math_dollars` (`$...$` inline, standing on the baseline of its line, and `$$...$$` display,
-          centered on a row of its own where it stands alone, so that currency such as `$5 and $6` stays text),
-          number the display equations that have a label (`$$...$$ {#eq:name}`) and let `@eq:name` refer to them
-          with the number and a link, tag every equation as a formula with its TeX as alternative and replacement
-          text, and give the same file for the same input, a valid PDF/A file, and an accessible structure.
+          The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a list
+          item, a quotation, an admonition, and a footnote, and also a heading, a table cell, a caption, a definition
+          term, link text, and the table of contents and the lists), with the rules of the Pandoc extension
+          `tex_math_dollars` (`$...$` inline, standing on the baseline of its line, and `$$...$$` display, centered on a
+          row of its own where it stands alone, so that currency such as `$5 and $6` stays text).
         tags: [system]
         justification: |
-          Technical and scientific documents are full of formulas; they are written as TeX between dollar signs in the
-          Pandoc pipeline that the authors know, and they must be sharp at any zoom, stand on the line they belong to,
-          be numbered and referred to like figures and tables, and be understood by a person who cannot see them,
-          without a TeX installation, a browser, or an image that is made by another program.
+          Technical documents are full of equations; they must be drawn sharply, on the baseline of the text, by the
+          rules that Pandoc authors already know, without turning prices into equations.
         children:
           - PrintMark-MarkdownParser-TexMath
+          - PrintMark-MarkdownParser-TexMathDisplayBlocks
+          - PrintMark-MarkdownParser-TexMathPlaces
+          - PrintMark-MarkdownParser-TexMathPlainText
+          - PrintMark-MarkdownParser-TexMathLinear
+          - PrintMark-MarkdownParser-TexMathOff
           - PrintMark-DocumentModel-Math
           - PrintMark-MathRenderer-Vector
+          - PrintMark-MathRenderer-VectorMetrics
+          - PrintMark-MathRenderer-VectorTransparent
+          - PrintMark-MathRenderer-VectorCached
           - PrintMark-BlockLayouter-InlineMath
+          - PrintMark-BlockLayouter-InlineMathRowGrowth
+          - PrintMark-BlockLayouter-InlineMathScaled
+          - PrintMark-BlockLayouter-InlineMathUnchanged
+          - PrintMark-BlockLayouter-InlineMathDeterministic
           - PrintMark-BlockLayouter-DisplayMath
-          - PrintMark-BlockLayouter-EquationNumbers
           - PrintMark-LineBreaker-InlineMathDescent
+        tests:
+          - PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations
+          - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
+          - PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers
+
+      - id: PrintMark-Lib-TexMathNumbered
+        title: >-
+          The library shall number the display equations that have a label (`$$...$$ {#eq:name}`) and let `@eq:name`
+          refer to them with the number and a link.
+        tags: [system]
+        justification: |
+          Equations are cited by number; a number that is not printed, or a reference that does not link to it, makes a
+          technical document hard to use.
+        children:
+          - PrintMark-BlockLayouter-EquationNumbers
+        tests:
+          - PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations
+          - PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers
+
+      - id: PrintMark-Lib-TexMathFormula
+        title: >-
+          The library shall tag every equation as a formula with its TeX as alternative text and replacement text.
+        tags: [system]
+        justification: |
+          A reader who cannot see a drawing must still be able to read the equation; accessibility checks expect an
+          alternative text for a formula.
+        children:
           - PrintMark-StructureTagger-Formula
           - PrintMark-PdfRenderer-FormulaText
+        tests:
+          - PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations
+
+      - id: PrintMark-Lib-TexMathOutput
+        title: >-
+          The library shall give the same file for the same input with math, a valid PDF/A file, and an accessible
+          structure.
+        tags: [system]
+        justification: |
+          Equations must not make the document differ between runs or fail the archive and accessibility checks.
         tests:
           - PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations
           - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
@@ -1469,42 +1548,83 @@ sections:
 
       - id: PrintMark-Lib-TexMathEveryPlace
         title: >-
-          The library shall draw TeX math in every place that lays inline text out, each equation on the baseline of
-          its text at the size and in the color of that text and as a formula inside the element of its place (a
-          heading, a table header or body cell, a caption of a table or a figure, a list item, an admonition, a
-          quotation, a footnote, a definition term and definition, the text of a link, and the entries of the table of
-          contents and the lists), shall let a table row grow for a tall equation without overlap and count the width
-          of an equation for the column of its cell, shall keep the link of link text with an equation in it one link
-          whose clickable area covers the equation, shall draw an equation without a background of its own, and shall
-          give a valid PDF/A file that passes the accessibility checks with the same reading order as the same
-          document without the equations.
+          The library shall draw TeX math in every place that lays inline text out, each equation on the baseline of its
+          text at the size and in the color of that text and as a formula inside the element of its place (a heading, a
+          table header or body cell, a caption of a table or a figure, a list item, an admonition, a quotation, a
+          footnote, a definition term and definition, the text of a link, and the entries of the table of contents and
+          the lists).
         tags: [system]
         justification: |
-          The Pandoc pipeline that the authors know draws math everywhere; a document whose headings, tables, and
-          captions show TeX source, or fail a strict build, is a document that cannot be moved to PrintMark. An
-          equation is part of the sentence it is in, so it must follow the style, the element, and the link of the text
-          around it, and must not change the structure that assistive technology reads.
+          An equation is part of the sentence, the heading, or the cell that holds it; every place that holds text must
+          hold it the same way, as a drawing in the structure of its place.
         children:
           - PrintMark-BlockLayouter-MathInHeadings
-          - PrintMark-BlockLayouter-MathInTables
+          - PrintMark-BlockLayouter-MathInHeadingsRow
+          - PrintMark-BlockLayouter-MathInHeadingsWrap
           - PrintMark-BlockLayouter-MathInCaptionsAndTerms
           - PrintMark-BlockLayouter-MathInContents
+          - PrintMark-BlockLayouter-MathInContentsReported
           - PrintMark-BlockLayouter-MathDisplayInline
           - PrintMark-LineBreaker-InlineMathNarrowest
-          - PrintMark-Paginator-MathInTableRows
-          - PrintMark-PdfRenderer-FormulaLinkArea
-          - PrintMark-VectorPainter-Backing
         tests:
           - PrintMarkCompiler_Compile_MathInEveryPlace_IsAFormulaInTheElementOfItsPlace
-          - PrintMarkCompiler_Compile_MathInEveryPlace_KeepsTheReadingOrderOfTheStructure
           - PrintMarkCompiler_Compile_MathInEveryPlace_IsDrawnWithOperationsInTheContentStream
+          - PrintMarkCompiler_Compile_FootnoteDefinitionAndAdmonitionMath_AreFormulasInTheirElements
+          - PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly
+
+      - id: PrintMark-Lib-TexMathTableRows
+        title: >-
+          The library shall let a table row grow for a tall equation without overlap and count the width of an equation
+          for the column of its cell.
+        tags: [system]
+        justification: |
+          A fraction in a table cell must neither overlap the row above nor be cut off, and the column must be wide
+          enough to show it.
+        children:
+          - PrintMark-BlockLayouter-MathInTables
+          - PrintMark-BlockLayouter-MathInTablesRows
+          - PrintMark-BlockLayouter-MathInTablesWidth
+          - PrintMark-Paginator-MathInTableRows
+        tests:
+          - PrintMarkCompiler_Compile_MathInEveryPlace_IsDrawnWithOperationsInTheContentStream
+          - PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly
+
+      - id: PrintMark-Lib-TexMathLinks
+        title: >-
+          The library shall keep the link of link text with an equation in it one link whose clickable area covers the
+          equation.
+        tags: [system]
+        justification: |
+          A reader who clicks the equation in a link must follow the link.
+        children:
+          - PrintMark-PdfRenderer-FormulaLinkArea
+        tests:
+          - PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation
+
+      - id: PrintMark-Lib-TexMathBackground
+        title: >-
+          The library shall draw an equation without a background of its own.
+        tags: [system]
+        justification: |
+          An equation in a shaded cell or a panel must show the color of its place, not a white box.
+        children:
+          - PrintMark-VectorPainter-Backing
+        tests:
           - PrintMarkCompiler_Compile_MathOnAColoredBackground_DrawsNoWhiteBox
+
+      - id: PrintMark-Lib-TexMathEveryPlaceOutput
+        title: >-
+          The library shall give a valid PDF/A file that passes the accessibility checks for a document with math in
+          every place, with the same reading order as the same document without the equations.
+        tags: [system]
+        justification: |
+          Equations must not change how an assistive technology reads the document or fail the archive and accessibility
+          checks.
+        tests:
+          - PrintMarkCompiler_Compile_MathInEveryPlace_KeepsTheReadingOrderOfTheStructure
           - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible
           - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsDeterministic
           - PrintMarkCompiler_Compile_InMemoryMathInEveryPlace_IsPdfAAndAccessible
-          - PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation
-          - PrintMarkCompiler_Compile_FootnoteDefinitionAndAdmonitionMath_AreFormulasInTheirElements
-          - PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly
 
       - id: PrintMark-Lib-TexMathPlainText
         title: >-
@@ -1532,24 +1652,34 @@ sections:
           where math is laid out (a paragraph, a heading, a table cell, a caption, a term, link text, a list item, a
           footnote, and an admonition), and report it as PM0045, a warning that names the reason and the equation and
           that is an error in a strict project, shall report nothing for math in a place that cannot carry a picture,
-          shall draw no equation whose reasons it cannot give, and shall read the dollar signs as plain text, with
-          nothing reported, when the metadata key `canvasnet-math` is `false`, in every place.
+          and shall draw no equation whose reasons it cannot give.
         tags: [system]
         justification: |
-          An equation that disappears, or that is drawn wrong, is a silent error in a technical document; the author
-          must see what was written, be told why it is not drawn, and be able to fail a build that must be clean, and a
-          document whose dollar signs are not math must be able to say so.
+          An equation that cannot be drawn must still show what the author wrote, and the author must be told why; a
+          controlled build must not publish such an equation without anyone noticing.
         children:
           - PrintMark-MathRenderer-Problems
+          - PrintMark-MathRenderer-ProblemsNeverFail
+          - PrintMark-MathRenderer-ProblemsArguments
           - PrintMark-BlockLayouter-MathProblems
           - PrintMark-Compiler-StrictModeMath
+        tests:
+          - PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict
+          - PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict
+          - PrintMarkCompiler_Compile_HeadingMathProblem_IsReportedOnceAlsoWithATableOfContents
+
+      - id: PrintMark-Lib-TexMathSwitch
+        title: >-
+          The library shall read the dollar signs as plain text, with nothing reported, when the metadata key
+          `canvasnet-math` is `false`, in every place.
+        tags: [system]
+        justification: |
+          A document full of dollar signs that are not equations must be able to say so once.
+        children:
           - PrintMark-Compiler-MathSwitch
         tests:
           - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
-          - PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict
           - PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText
-          - PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict
-          - PrintMarkCompiler_Compile_HeadingMathProblem_IsReportedOnceAlsoWithATableOfContents
           - PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText
 
       - id: PrintMark-Lib-Images
@@ -1638,6 +1768,9 @@ sections:
           are wrong, and the break tag that Markdown accepts in the text must also work in the metadata.
         children:
           - PrintMark-FieldTemplate-LineBreaks
+          - PrintMark-FieldTemplate-LineBreaksBlockScalar
+          - PrintMark-FieldTemplate-LineBreaksOnlyValues
+          - PrintMark-FieldTemplate-LineBreaksCopy
           - PrintMark-LineBreaker-LineFeedBreaks
         tests:
           - PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines
@@ -1703,28 +1836,54 @@ sections:
 
       - id: PrintMark-Lib-WideFigures
         title: >-
-          The library shall place a figure whose picture is far wider or taller than 8192 pixels (a design view of
-          tens of thousands of user units) at the size it is placed at, instead of dropping it: as a vector drawing
-          where it can be drawn exactly (with no width, a width of 600 pixels, or the full width), and otherwise as
-          pixels at the placed width and the dots per inch of the figure style, limited by the figure style, by 8192
-          pixels on each side, and by 16 million pixels in all, with a note when a limit lowers the resolution that does
-          not fail a strict build, under every way of giving the compiler its files and in memory, with the same file
-          for the same input, a valid PDF/A file, and an accessible structure.
+          The library shall place a figure whose picture is far wider or taller than 8192 pixels (a design view of tens
+          of thousands of user units) at the size it is placed at, instead of dropping it, as a vector drawing where it
+          can be drawn exactly (with no width, a width of 600 pixels, or the full width), under every way of giving the
+          compiler its files and in memory.
         tags: [system]
         justification: |
-          SysML2Tools and similar tools write diagrams that are tens of thousands of units wide; they belong in the
-          design documents that are built with this library, and a build that drops them, or fails on their size with
-          advice that does not work, cannot publish those documents.
+          A design view or a wide chart is a legitimate figure; as a vector drawing its size costs nothing, and dropping
+          it would lose content without a word.
         children:
           - PrintMark-Layout-WideFigures
         tests:
           - PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors
           - PrintMarkLibrary_WideFigures_WideDiagram_NoResolver_IsDrawnAsVectors
+
+      - id: PrintMark-Lib-WideFiguresPixels
+        title: >-
+          The library shall place a wide or tall figure that cannot be drawn exactly as pixels at the placed width and
+          the dots per inch of the figure style, limited by the figure style, by 8192 pixels on each side, and by 16
+          million pixels in all, with a note when a limit lowers the resolution that does not fail a strict build.
+        tags: [system]
+        justification: |
+          Pixels at the natural size of a very wide picture would exhaust memory; the placed width is what the page can
+          show, and a limit of the machine is not a fault of the document.
+        tests:
           - PrintMarkLibrary_WideFigures_WideSvgWithPattern_EveryFileAccess_PixelsAtThePlacedWidth
           - PrintMarkLibrary_WideFigures_VeryWideAndVeryTallSvgWithPattern_PixelsWithinTheLimits
-          - PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun
           - PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings
+
+      - id: PrintMark-Lib-WideFiguresOutput
+        title: >-
+          The library shall give the same file for the same input with wide figures, a valid PDF/A file, and an
+          accessible structure.
+        tags: [system]
+        justification: |
+          A wide figure must not make the document differ between runs or fail the archive and accessibility checks.
+        tests:
+          - PrintMarkLibrary_WideFigures_WideSvg_SameBytesEveryRun
           - PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass
+
+      - id: PrintMark-Lib-WideFiguresBound
+        title: >-
+          The library shall refuse a figure only when its natural size is beyond a fixed bound, with a message that
+          names the size and gives no advice about the placed width, which cannot help.
+        tags: [system]
+        justification: |
+          Some bound must exist so that a hostile picture cannot ask for unbounded work; advice that cannot help would
+          send the author in the wrong direction.
+        tests:
           - PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice
 
       - id: PrintMark-Lib-ExtremeFigures
@@ -1981,6 +2140,8 @@ sections:
           placeholder text looks like content, while an author who is still writing wants the document with a warning.
         children:
           - PrintMark-Compiler-StrictModeImages
+          - PrintMark-Compiler-StrictModeImagesPlain
+          - PrintMark-Compiler-StrictModeOthersStay
         tests:
           - PrintMarkLibrary_StrictImages_MissingFigureImage_WarnsAndWritesTheDocumentOrFailsWhenStrict
 
@@ -3083,6 +3244,7 @@ sections:
           only in the help misleads.
         children:
           - PrintMark-PrintMarkHelp-ErrorCodes
+          - PrintMark-PrintMarkHelp-StrictSeverity
         tests:
           - PrintMarkLibrary_Help_Codes_ReportedDiagnosticsAreDocumented
 
@@ -3218,30 +3380,70 @@ sections:
         title: >-
           The library shall number the headings of an appendix with letters, A, B, C, with the sub-levels A.1 and A.1.1,
           when a part of the project says `appendix: true` or a level-1 heading ends in the Pandoc class `{.appendix}`
-          (which counts to the end of its part), print "Appendix A" before the title of a level-1 appendix heading with
-          the prefix and the style of the letters set by the theme, use the same labels in the table of contents and in
-          the bookmarks of the PDF file, leave the anchor of the heading and the links to it as they are, go on counting
-          the figures and tables of the document through the appendices, report a marker that has no effect (PM0042),
-          and give the same file for the same input, which stays PDF/A and accessible.
+          (which counts to the end of its part), and print "Appendix A" before the title of a level-1 appendix heading
+          with the prefix and the style of the letters set by the theme.
         tags: [system]
         justification: |
-          Regulated and technical documents put appendices after the body, lettered A, B, C with sections A.1 and A.2,
-          and the Pandoc and WeasyPrint pipeline did the same. A document that continued the numbers of the body in its
-          appendices could not replace that pipeline, and the contents, the bookmarks, and the links must agree with the
-          letters that the headings print.
+          Reports, standards, and manuals end with appendices that are lettered; the author states where they start and
+          the theme decides how they look.
         children:
           - PrintMark-MarkdownParser-HeadingClasses
-          - PrintMark-Navigation-HeadingAttributes
           - PrintMark-Project-PartAppendixKey
           - PrintMark-Layout-Appendices
           - PrintMark-Theming-AppendixNumbering
         tests:
           - PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks
-          - PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle
-          - PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix
           - PrintMarkLibrary_Appendices_HeadingClass_StartsTheAppendicesInTheFile
           - PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline
+
+      - id: PrintMark-Lib-AppendicesContents
+        title: >-
+          The library shall use the same appendix labels in the table of contents and in the bookmarks of the PDF file
+          as in the headings.
+        tags: [system]
+        justification: |
+          A reader who finds Appendix B in the contents must find the same words on the page.
+        tests:
+          - PrintMarkLibrary_Appendices_PartKey_LettersHeadingsContentsAndBookmarks
+          - PrintMarkLibrary_Appendices_ThemeKeys_AreHonoredInTextContentsAndOutline
+
+      - id: PrintMark-Lib-AppendicesLinks
+        title: >-
+          The library shall leave the anchor of an appendix heading and the links to it as they are.
+        tags: [system]
+        justification: |
+          Lettering a heading must not break the links that already point to it.
+        children:
+          - PrintMark-Navigation-HeadingAttributes
+        tests:
+          - PrintMarkLibrary_Appendices_Links_StillReachTheHeadingByItsTitle
+
+      - id: PrintMark-Lib-AppendicesCounters
+        title: >-
+          The library shall go on counting the figures and tables of the document through the appendices.
+        tags: [system]
+        justification: |
+          A table in an appendix is still a table of the same document; restarting its number would give two tables the
+          same number.
+        tests:
+          - PrintMarkLibrary_Appendices_TableNumbers_GoOnAcrossTheBodyAndTheAppendix
+
+      - id: PrintMark-Lib-AppendicesIgnored
+        title: >-
+          The library shall report an appendix marker that has no effect (PM0042).
+        tags: [system]
+        justification: |
+          A marker that is silently ignored leaves the author wondering why the headings are not lettered.
+        tests:
           - PrintMarkLibrary_Appendices_NumbersOff_ReportsWarningAndPrintsPlainHeadings
+
+      - id: PrintMark-Lib-AppendicesOutput
+        title: >-
+          The library shall give the same file for the same input with appendices, which stays PDF/A and accessible.
+        tags: [system]
+        justification: |
+          Appendices must not make the document differ between runs or fail the archive and accessibility checks.
+        tests:
           - PrintMarkLibrary_Appendices_Output_IsDeterministicAndPdfACompliant
 
       - id: PrintMark-Lib-CrossReferences
@@ -3250,17 +3452,13 @@ sections:
           `@sec:id`, `@eq:id`, `@lst:id`, the capitalized `@Fig:id`, the group `[@fig:a; @fig:b]`, the suppressed prefix
           `[-@fig:id]`, a prefix of its own, and the page form `[@fig:id, page]`) as linked text with the prefix and the
           number that the caption or heading of the target prints (the labels of figures, tables, listings, and
-          sections, appendices included, and of equations through a registration that a later feature makes), resolve a
-          reference to a target further down, use the words, delimiters, and look of the theme, leave addresses, lone at
-          signs, citations, code, and links as they are, report a label that does not exist (PM0039), a label that two
-          targets have (PM0040), and a target without a number (PM0041), as errors in a strict project, and give the
-          same file for the same input, which stays PDF/A and accessible.
+          sections, appendices included, and of equations), resolve a reference to a target further down, use the words,
+          delimiters, and look of the theme, and leave addresses, lone at signs, citations, code, and links as they are.
         tags: [system]
         justification: |
-          Technical documents refer to "Figure 3" and "Section 4.1" in the syntax of the Pandoc pipeline, and a
-          reference that is typed by hand goes wrong when a figure is added. The numbers must be those of the captions
-          and the lists, a missing label must never ship as "Figure ??" from a strict build, and the text that only
-          looks like a reference must not change.
+          Documents written for Pandoc refer to figures, tables, sections, and equations by label; the printed reference
+          must carry the number that the target printed, link to it, and follow the look of the theme, and ordinary text
+          with at signs must stay as it is.
         children:
           - PrintMark-MarkdownParser-CrossReferences
           - PrintMark-DocumentModel-CrossReference
@@ -3272,12 +3470,32 @@ sections:
           - PrintMarkLibrary_CrossReferences_Links_GoToTheTargetsOnTheirPages
           - PrintMarkLibrary_CrossReferences_PageForm_NamesThePageOfTheTarget
           - PrintMarkLibrary_CrossReferences_Structure_HasReferencesWithLinks
+          - PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf
+          - PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers
+
+      - id: PrintMark-Lib-CrossReferencesReported
+        title: >-
+          The library shall report a label that does not exist (PM0039), a label that two targets have (PM0040), and a
+          target without a number (PM0041), as errors in a strict project and as warnings otherwise.
+        tags: [system]
+        justification: |
+          A reference that points nowhere must be found by the author before a reader finds a `Figure ??`; a controlled
+          build must refuse it, while an author who is still writing wants the document.
+        tests:
           - PrintMarkLibrary_CrossReferences_Unknown_IsAWarningAndAnErrorInAStrictProject
           - PrintMarkLibrary_CrossReferences_Unknown_WithoutStrict_IsAWarningAndTheFileIsWritten
-          - PrintMarkLibrary_CrossReferences_ThemeKeys_AreHonoredInThePdf
-          - PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant
-          - PrintMarkTool_CrossReferences_Strict_CompilesAndWritesTheNumbers
           - PrintMarkTool_CrossReferences_UnknownLabel_IsAWarningAndAnErrorWithStrict
+
+      - id: PrintMark-Lib-CrossReferencesOutput
+        title: >-
+          The library shall give the same file for the same input with cross-references, which stays PDF/A and
+          accessible.
+        tags: [system]
+        justification: |
+          References add links and structure; they must not make the document differ between runs or fail the archive
+          and accessibility checks.
+        tests:
+          - PrintMarkLibrary_CrossReferences_Output_IsDeterministicAndPdfACompliant
 
       - id: PrintMark-Lib-BraceDiagrams
         title: >-
