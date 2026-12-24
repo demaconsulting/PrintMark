@@ -654,7 +654,7 @@ public class ProjectCommandTests
         var result = Run(folder.PathOf("docs/a.md"), "-o", output, "--allow-root", folder.PathOf("docs"), "--theme", folder.PathOf("one/one.yaml"), "--theme", folder.PathOf("two/two.yaml"));
 
         // Assert: both fonts were found and embedded
-        Assert.Equal(0, result.ExitCode);
+        Assert.True(result.ExitCode == 0, result.Error);
         Assert.DoesNotContain("PM0018", result.Error, StringComparison.Ordinal);
         var text = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(output));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, @"/FontName\s*/[A-Z]{6}\+EmbeddedFont").Count);

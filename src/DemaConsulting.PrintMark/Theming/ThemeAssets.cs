@@ -116,7 +116,7 @@ internal sealed class ThemeAssets : IResourceResolver
         PathDecision? outside = null;
         foreach (var entry in entries.Where(entry => entry.Names(key)))
         {
-            if (!entry.Host.TryOpen(reference, referrer, out var opened, out var refusal))
+            if (!TryOpenFrom(entry.Host, reference, referrer, out var opened, out var refusal))
             {
                 if (refusal.IsMissing())
                 {
@@ -149,6 +149,35 @@ internal sealed class ThemeAssets : IResourceResolver
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Opens a reference through the host scope. A fully qualified reference is opened by its path: the resolver of a
+    ///     scope states every location relative to its base folder, which a theme on another volume than the base folder
+    ///     cannot have, while the scope itself opens such a file (the real path of the handle still decides).
+    /// </summary>
+    /// <param name="host">The host scope.</param>
+    /// <param name="reference">The reference.</param>
+    /// <param name="referrer">The referrer for the resolver form.</param>
+    /// <param name="resource">Receives the opened file.</param>
+    /// <param name="decision">Receives the decision when the file is not opened.</param>
+    /// <returns><see langword="true"/> when the file was opened.</returns>
+    private static bool TryOpenFrom(Scope host, string reference, ContentLocation referrer, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Resource? resource, out PathDecision decision)
+    {
+        if (!Path.IsPathRooted(reference))
+        {
+            return host.TryOpen(reference, referrer, out resource, out decision);
+        }
+
+        resource = null;
+        if (!host.TryOpenRead(reference, out var file, out decision))
+        {
+            return false;
+        }
+
+        _ = ContentLocation.TryParse(Path.GetFileName(reference), out var location, out _);
+        resource = new Resource(file.Stream, location, file.FinalPath, file.Length, file.ReducedGuarantees, file);
+        return true;
     }
 
     /// <summary>
