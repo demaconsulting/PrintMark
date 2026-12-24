@@ -150,6 +150,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   warnings, and a zero-width space is not reported.
 - `LayoutSubsystem_Paginate_UnshowableCharactersInFurniture_AreReported`: the same for the header, the footer, and a
   text layer of the page template.
+- `LayoutSubsystem_Paginate_SystemFonts_InstalledFaceDrawsOnlyTheUncoveredCharacter` (`PrintMark-Layout-SystemFonts`): a
+  paragraph with an ideograph that only an installed (fixture) font has, a check mark, and Latin text is laid out as
+  written with no diagnostic, the ideograph in the installed face and everything else in bundled faces, one installed
+  font is reported, and the same paragraph laid out without installed fonts shows a question mark and one `PM0035`.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
   boxes carry the right structure elements with the right nesting.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block

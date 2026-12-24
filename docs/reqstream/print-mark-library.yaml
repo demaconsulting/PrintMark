@@ -516,13 +516,13 @@ sections:
 
       - id: PrintMark-Lib-EmbeddedFonts
         title: >-
-          The library shall embed the fonts used by a document in the PDF output and shall not depend on fonts
-          installed on the machine that compiles it.
+          The library shall embed the fonts used by a document in the PDF output and, unless the caller opts in to
+          installed fonts (`UseSystemFonts`), shall not depend on fonts installed on the machine that compiles it.
         tags: [system]
         justification: |
           A PDF file that relies on installed fonts looks different, or cannot meet accessibility rules, on another
           machine. Bundling and embedding the fonts makes the output the same everywhere and independent of the
-          build machine.
+          build machine; the opt-in for installed fonts is a separate requirement.
         children:
           - PrintMark-Theming-BundledFonts
           - PrintMark-Theming-ThemeFonts
@@ -659,6 +659,29 @@ sections:
           - PrintMark-Rendering-Fonts
         tests:
           - PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces
+
+      - id: PrintMark-Lib-SystemFonts
+        title: >-
+          The library shall, only when the caller sets `UseSystemFonts` (off by default), draw a character that no
+          bundled and no theme font has with an installed font whose license permits embedding, as the last resort that
+          never changes what the bundled and theme fonts cover, report each installed font that was used once as
+          information (PM0046) without failing a strict build, keep PM0035 for a character that no installed font has,
+          suggest the option in PM0035 for a character of a script that installed fonts commonly cover while it is off,
+          and leave the output of a default build independent of the machine, with PDF/A and the accessibility checker
+          still satisfied when an installed font is used.
+        tags: [system]
+        justification: |
+          The bundled fonts have no CJK, Hangul, or Thai; a document that needs an occasional example in those scripts
+          can use an installed font, but then it depends on the machine, which must be the caller's choice and must be
+          visible. The bundled chain keeps deciding everything it covers, so default builds stay repeatable, and a font
+          that forbids embedding is never used, so the file stays valid.
+        children:
+          - PrintMark-Layout-SystemFonts
+          - PrintMark-Compiler-SystemFonts
+          - PrintMark-Rendering-Fonts
+        tests:
+          - PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion
+          - PrintMarkLibrary_SystemFonts_On_BundledTextUnchangedAndInstalledFontReportedOrStillMissing
 
       - id: PrintMark-Lib-TaggedPdf
         title: >-

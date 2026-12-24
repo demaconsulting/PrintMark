@@ -11,6 +11,7 @@ see-also:
   - theme/inline
   - theme/tables
   - markdown/spans
+  - theme/fonts
   - errors/codes
 examples:
   - name: theme
@@ -133,10 +134,8 @@ relative to the theme file, then to `resource-path`. A family that the theme def
 family of the same name. A `font` that is neither built in nor defined is `PM0018`, and the previous font stays.
 The font files must exist when the project is compiled, so [[#fonts]] is checked as a theme but not compiled.
 
-Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation
-(Sans, Serif, or Mono, as the font asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and
-Noto Emoji (monochrome), so check marks, arrows, mathematical symbols, and emoji render even when a theme font lacks
-them. Each face is embedded once as a subset; installed fonts are never used.
+Characters that the font lacks come from a fixed fallback chain (check marks, arrows, and emoji render), and
+installed fonts only on request; see [[theme/fonts]].
 
 ## Diagnostics
 

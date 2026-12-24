@@ -162,6 +162,17 @@ sections:
                   - Context_Create_NoArguments_ProjectOptionsAreUnset
                   - Context_Create_AttachSourcesFlag_SetsTrue
 
+              - id: PrintMark-Context-SystemFonts
+                title: >-
+                  The Context class shall set the system-fonts choice when `--system-fonts` is present and leave it off
+                  when it is absent, and shall take no value for the option.
+                justification: |
+                  Using the fonts of the machine makes a document depend on it, so it must be a switch that the invoker
+                  turns on for a build and never a default or a key of a project.
+                tests:
+                  - Context_Create_SystemFontsFlag_SetsTrue
+                  - Program_Run_WithHelpFlag_ListsEveryCompileOption
+
               - id: PrintMark-Context-PandocBase
                 title: >-
                   The Context class shall take the base of the paths of a Pandoc defaults file from the

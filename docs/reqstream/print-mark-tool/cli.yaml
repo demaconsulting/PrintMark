@@ -308,6 +308,21 @@ sections:
             tests:
               - CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources
 
+          - id: PrintMark-Cli-SystemFonts
+            title: >-
+              The Cli subsystem shall use the fonts installed on the machine as the last resort for a character that no
+              bundled or theme font has when `--system-fonts` is given, for Markdown files and projects alike, and
+              otherwise never consult them, so that a default build is the same on every machine.
+            justification: |
+              An example in CJK or Thai needs a font that the bundled set lacks, but the document then depends on the
+              machine; the invoker chooses that for a build with one switch, and the report of the library says which
+              fonts were used.
+            children:
+              - PrintMark-Context-SystemFonts
+              - PrintMark-CompileCommand-SystemFonts
+            tests:
+              - CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler
+
           - id: PrintMark-Cli-PandocBase
             title: >-
               The Cli subsystem shall apply the base of the paths of a Pandoc defaults file of the command line

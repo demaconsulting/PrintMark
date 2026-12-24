@@ -1627,6 +1627,21 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that --system-fonts sets the flag and that it is off otherwise.
+    /// </summary>
+    [Fact]
+    public void Context_Create_SystemFontsFlag_SetsTrue()
+    {
+        // Act
+        using var given = Context.Create(["--system-fonts"]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.True(given.SystemFonts);
+        Assert.False(absent.SystemFonts);
+    }
+
+    /// <summary>
     ///     Test that --pandoc-base takes working and defaults-file in any letter case and is unset otherwise.
     /// </summary>
     [Theory]

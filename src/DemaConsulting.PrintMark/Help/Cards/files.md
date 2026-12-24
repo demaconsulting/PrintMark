@@ -71,6 +71,7 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
   of `PM0024` gives the reason.
 - Fonts and images of a theme: the folder of the theme file, then `resource-path`.
 - Plain sources read the files that they name through `Resources` of the compiler options.
+- Installed fonts (`UseSystemFonts` only): read directly, not by the scope; see [[theme/fonts]].
 
 ## Content resolver
 
@@ -97,14 +98,13 @@ OpenSCAD model includes, and a file that an SVG links to (also a page of a PDF f
 (`within`, `block`) refuses a file outside the allowed roots, and `Scope.Trusted` reads any readable file.
 
 A chart or diagram whose data or include is refused is `PM0026` with the reason, and its source is shown as code. A
-refused link of a picture is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is one
-vector drawing that holds the picture as an image; a link that is refused or missing is `PM0024`, and the SVG is then
-pixels (`PM0038`).
+refused link of a picture is `PM0024`, and the picture is drawn without it; an SVG whose linked picture is refused or
+missing is then pixels (`PM0038`).
 
 ## Writing
 
-The compiler writes the PDF file through the scope, completely or not at all, so an existing file is replaced only by a
-finished one. The `output` key of a project is refused (`PM0012`) when it names an input Markdown file, whatever the
+The compiler writes the PDF file through the scope, completely or not at all, so only a finished file replaces an old
+one. The `output` key of a project is refused (`PM0012`) when it names an input Markdown file, whatever the
 spelling of the path. A path that the host passes to the compiler is used as written, so the host must not choose a
 source, project, or theme file. Remote addresses are never fetched.
 

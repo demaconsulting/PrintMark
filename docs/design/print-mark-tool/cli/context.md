@@ -91,6 +91,10 @@ option was not given, so that the project decides. `none` is a choice that switc
 
 **AttachSources**: `bool?` — `true` when `--attach-sources` was present; `null` otherwise, so that the project decides.
 
+**SystemFonts**: `bool` — `true` when `--system-fonts` was present, `false` otherwise (a switch of the invoker, not a
+choice that a project can make: the machine that builds the document is the business of whoever runs the build, so there
+is no project key and no `null` for the project to fill).
+
 **PandocBaseDefaultsFile**: `bool?` — the base of the paths of a Pandoc defaults file from `--pandoc-base`
 (`defaults-file` is `true`, `working` is `false`, in any letter case); `null` when the option was not given, so that the
 `x-printmark.base` key of the file decides (and the working folder without it). The last of repeated options wins.
@@ -139,14 +143,15 @@ of a replaced link is not taken for the log. If the open fails, a `finally` bloc
 that its scopes are not leaked. The parser reads the arguments left to right. An argument that names an option sets the
 matching value, taking the next argument as its value when the option has one (`--project`, `--theme`, `--meta`,
 `--pdfa`, and `--pandoc-base` among them, with their value checks described under *Error Handling*; `--strict`,
-`--justify`, `--number-headings`, and `--attach-sources` take none). An argument that starts with a dash and is not a
-known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and an input file
-otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws `InvalidOperationException` if the log
-file is an input file, a project file, a theme file, or the output file, if the host scope refuses the path (a malformed
-path, which FileScope reports as a `PathException`), if the folder cannot be created, or if the log file cannot be
-opened. That is the one contract for a log file that cannot be opened: every failure to open it reaches the caller as an
-`InvalidOperationException` with the text "Failed to open log file '{path}': {detail}", and the original exception
-(`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner exception.
+`--justify`, `--number-headings`, `--attach-sources`, and `--system-fonts` take none). An argument that starts with a
+dash and is not a known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and
+an input file otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws
+`InvalidOperationException` if the log file is an input file, a project file, a theme file, or the output file, if the
+host scope refuses the path (a malformed path, which FileScope reports as a `PathException`), if the folder cannot be
+created, or if the log file cannot be opened. That is the one contract for a log file that cannot be opened: every
+failure to open it reaches the caller as an `InvalidOperationException` with the text "Failed to open log file '{path}':
+{detail}", and the original exception (`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner
+exception.
 
 **IsSameFile**: Decides whether two paths name the same file.
 
@@ -264,7 +269,7 @@ first scope never keeps another open.
 
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
 - **CompileCommand** — reads the input files, the project files, the output file, the options (including `Meta`,
-  `Strict`, `ThemeFiles`, `PdfA`, and `AttachSources`), and both file scopes (`Files` and `Host`), and calls
-  `IsSameFile`, `WriteLine`, `WriteWarning`, and `WriteError`.
+  `Strict`, `ThemeFiles`, `PdfA`, `AttachSources`, and `SystemFonts`), and both file scopes (`Files` and `Host`), and
+  calls `IsSameFile`, `WriteLine`, `WriteWarning`, and `WriteError`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine`, `WriteError`, `FindCollision`, and `Host`
   (the results file); it also creates a `Context` of its own for each self-validation test.

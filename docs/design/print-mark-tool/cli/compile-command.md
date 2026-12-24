@@ -28,9 +28,9 @@ through which `Run(Context, CompileFunction)` compiles; tests replace the librar
 error diagnostic, which the library reports for no Markdown today.
 
 The unit reads these values of the `Context`: `InputFiles`, `ProjectFiles`, `OutputFile`, `Title`, `Author`, `Subject`,
-`Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`, `Meta`, `Strict`, and
-`ThemeFiles`, and its `Files` (content) and `Host` scopes and `IsSameFile` decision. It writes only through `WriteLine`,
-`WriteWarning`, and `WriteError`.
+`Keywords`, `Language`, `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, `AttachSources`, `SystemFonts`, `Meta`,
+`Strict`, and `ThemeFiles`, and its `Files` (content) and `Host` scopes and `IsSameFile` decision. It writes only
+through `WriteLine`, `WriteWarning`, and `WriteError`.
 
 #### Key Methods
 
@@ -192,13 +192,15 @@ its own.
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `CompileOptions` — the title, author, subject, keywords, language, page size, justification, heading
   numbering, PDF/A level, attach-sources choice, creation date, and the content resolver (`Resources`, the file scope of
-  the context, through which pictures, the files that they name, and theme fonts and images are read). Each of
-  the page size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds
-  it: an option that the user did not give stays `null`, so the project and the theme decide, and one that was given
-  beats both. A language that the user did not give keeps the default of `CompileOptions`; the tool has no default of
-  its own.
-
-**ReportDiagnostics**: Writes each diagnostic to the context.
+  the context, through which pictures, the files that they name, and theme fonts and images are read). Each of the page
+  size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds it: an
+  option that the user did not give stays `null`, so the project and the theme decide, and one that was given beats
+  both. A language that the user did not give keeps the default of `CompileOptions`; the tool has no default of its own.
+  `UseSystemFonts` is the system-fonts switch of the context (off unless `--system-fonts` was given). The options of a
+  loaded project (`CreateProjectOptions`, also used for Markdown files that go through a project because of `--strict`,
+  `--theme`, or `--meta`) carry the same switch, so the option reaches the compiler in every way a document is compiled;
+  it is an option of the compiler and not of `ProjectOverrides`, because it needs no help at load time.: Writes each
+  diagnostic to the context.
 
 - *Parameters*: `Context context`, `IReadOnlyList<Diagnostic> diagnostics`.
 - *Returns*: `void`.

@@ -57,12 +57,12 @@ Markdown files or exactly one project file, not both.
 | --- | --- |
 | `<input.md>...` | One or more Markdown files, joined in the order given. |
 | `<project.yaml>`, `--project <file>` | A project file (native, or Pandoc defaults) instead of Markdown files. |
-| `-o`, `--output <file>` | The PDF file to write (its folder is created); required unless the project sets `output`. |
+| `-o`, `--output <file>` | The PDF file to write; required unless the project sets `output`. |
 | `--title <text>` | The document title. Default: the first level-1 heading, else the first file name. |
 | `--author <text>`, `--subject <text>` | The document author and subject. |
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
-| `--meta <key=value>` | Set a metadata value by path such as `author.0.name`; an index may add an item. |
+| `--meta <key=value>` | Set a metadata value by path such as `author.0.name`. |
 | `--strict` | Make the findings listed under *Strict mode* errors. |
 | `--theme <file>` | A theme file, layered after the project's themes and below its `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
@@ -70,6 +70,7 @@ Markdown files or exactly one project file, not both.
 | `--number-headings` | Number the headings 1, 1.1, 1.1.1; beats the project and themes. |
 | `--pdfa <level>` | PDF/A-3 level: `a3a`, `a3b`, `a3u`, `none`; beats the project. |
 | `--attach-sources` | Embed the Markdown sources as associated files; beats the project. |
+| `--system-fonts` | Use installed fonts for characters that no other font has; see [[theme/fonts]]. |
 | `--pandoc-base <base>` | `working` or `defaults-file`: where Pandoc paths start. |
 
 **Projects.** A native project (`printmark.yaml`, key `printmark: 1`) sets the metadata, themes, and parts of a
@@ -84,7 +85,7 @@ folder. Metadata, lowest level first: front matter, metadata files, the project 
 | --- | --- |
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
-| `--silent` | Hide console output. Errors still set exit code 1. |
+| `--silent` | Hide console output. |
 | `--log <file>` | Also write the output to a file; an existing log is replaced. |
 | `--file-access <mode>` | Link handling of the content: `follow` (default), `within`, or `block`; see *File access*. |
 | `--allow-root <folder>` | A folder that files may be in (repeatable; implies `within`); see *File access*. |
@@ -103,10 +104,9 @@ fonts lack) stay warnings.
 content may use, as [[files]] explains. The theme, project, output, log, and results files are not confined, and the
 last three never replace an input or each other.
 
-**Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) is replaced by
-readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have `PM` codes too.
-A warning does not change the exit code; an `Error:` line (a missing input file) exits 1 and writes no PDF
-file.
+**Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) is replaced by readable text and
+reported as `Warning: file:line: PM0003: message` on stderr. A warning does not change the exit code; an `Error:` line
+(a missing input file) exits 1 and writes no PDF file.
 
 **Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC from 0 to
 253402300799, sets the creation date of the PDF file, as [[#reproducible]] shows. Without it (or when empty) the file

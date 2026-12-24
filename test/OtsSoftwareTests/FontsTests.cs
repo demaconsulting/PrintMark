@@ -401,6 +401,52 @@ public class FontsTests
     }
 
     /// <summary>
+    ///     Proves the features of the Fonts package that the opt-in use of installed fonts relies on: a face made from a
+    ///     font file reports its file, its family, whether its license flag permits embedding, and what it covers, and the
+    ///     catalog of installed fonts (read only when asked for) lists faces with the same members. The catalog is the
+    ///     fonts of the machine, so only what every face must report is asserted, never which fonts exist.
+    /// </summary>
+    [Fact]
+    public void Fonts_SystemFonts_FaceFromFileAndInstalledCatalog_ReportFileEmbeddingAndCoverage()
+    {
+        // Arrange: a font file, as an installed font is
+        var folder = Path.Join(Path.GetTempPath(), $"printmark_fonts_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Join(folder, "installed.ttf");
+            File.WriteAllBytes(path, LiberationFonts.SansRegular.ReadAllBytes());
+
+            // Act
+            var face = FontsFace.FromFile(path);
+
+            // Assert: the face knows its file, its family, the license flag, and the characters it covers
+            Assert.Equal(path, face.FilePath);
+            Assert.Equal("installed.ttf", face.FileName);
+            Assert.Equal("Liberation Sans", face.Family);
+            Assert.Equal(0, face.FaceIndex);
+            Assert.True(face.IsEmbeddable);
+            Assert.True(face.Covers('A'));
+            Assert.False(face.Covers(0x4E2D));
+            Assert.False(face.Covers(0xE000));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        // Assert: every installed face (none on a machine without fonts) reports a file, a family, and the answers
+        foreach (var installed in SystemFontCatalog.Faces)
+        {
+            Assert.False(string.IsNullOrEmpty(installed.FilePath), installed.Family);
+            Assert.False(string.IsNullOrEmpty(installed.FileName), installed.Family);
+            Assert.False(string.IsNullOrEmpty(installed.Family), installed.FileName);
+            _ = installed.IsEmbeddable;
+            _ = installed.Covers('A');
+        }
+    }
+
+    /// <summary>
     ///     Proves that every face loads in PdfKit from the stream and face index of the Fonts package as a font that
     ///     can be embedded and subset, and that the coverage that the face reports agrees with the glyph mapping of
     ///     PdfKit for a sample of characters.

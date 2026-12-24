@@ -233,9 +233,15 @@ choices, and a missing value is reported as a missing page size argument. This s
 `--number-headings`; `Justify` and `NumberHeadings` are true. This scenario is tested by
 `Context_Create_JustifyAndNumberHeadingsFlags_SetTrue`.
 
+**Context_Create_SystemFontsFlag_SetsTrue**: `Context.Create` is called with `--system-fonts` and with no arguments;
+`SystemFonts` is true for the first and false for the second (a plain switch, never `null`: the project has no say). The
+listing of the option in the usage text is tested by `Program_Run_WithHelpFlag_ListsEveryCompileOption`. This scenario
+is tested by `Context_Create_SystemFontsFlag_SetsTrue`.
+
 **Context_Create_NoArguments_ProjectOptionsAreUnset**: `Context.Create` is called with an empty argument array; there
-are no project files, no `--meta` pairs, and no theme files, the strict flag is false, and the PDF/A level and the
-attach-sources choice are null. This scenario is tested by `Context_Create_NoArguments_ProjectOptionsAreUnset`.
+are no project files, no `--meta` pairs, and no theme files, the strict flag and the system-fonts flag are false, and
+the PDF/A level and the attach-sources choice are null. This scenario is tested by
+`Context_Create_NoArguments_ProjectOptionsAreUnset`.
 
 **Context_Create_ProjectFlagAndYamlArguments_AreProjectFilesInOrder**: `Context.Create` is called with `--project
 a.yaml`, then `b.YML`, `c.md`, and `d.yml`; the project files are `a.yaml`, `b.YML`, and `d.yml` in that order (the

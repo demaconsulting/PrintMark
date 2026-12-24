@@ -8,9 +8,8 @@ see-also:
   - errors/strict
   - limits
 ---
-Every diagnostic has a code of the form `PM` and four digits, a severity (Info, Warning, or Error), a message, and, when
-a file is involved, the file and line. This table lists every code; strict mode changes some severities, see
-[[errors/strict]].
+Every diagnostic has a code `PM` plus four digits, a severity (Info, Warning, or Error), a message, and the file and
+line when a file is involved. Strict mode changes some severities, see [[errors/strict]].
 
 ## Markdown and links
 
@@ -26,8 +25,8 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0050 | Warning, Error in strict | Dash-group text is no Pandoc table: it is written as text. |
 | PM0051 | Info | A heading or span attribute is unsupported and dropped; the text stays. |
 | PM0009 | Info | The sources have no content: one blank page. Add content. |
-| PM0010 | Warning | A link could not be written into the PDF; its text stays. Fix the target. |
-| PM0028 | Warning, Error in strict | A link names a heading that does not exist. Fix the anchor. |
+| PM0010 | Warning | A link could not be written into the PDF; its text stays. |
+| PM0028 | Warning, Error in strict | A link names a heading that does not exist. |
 
 ## Project, theme, and fields
 
@@ -50,16 +49,16 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0008 | Not raised | Retired in version 0.1.1: a character that no font has is now `PM0035`. |
-| PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
+| PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. |
 | PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. |
-| PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. Fix the path. |
+| PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. |
 | PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
 | PM0027 | Warning | Table columns are too narrow even with long words broken. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
-| PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
+| PM0035 | Warning, Error in strict | No font has the character, so `?` is drawn. CJK, Thai: see `UseSystemFonts`. |
 | PM0036 | Warning | A span class is not in `styles.spans`; the text is drawn without it. |
 | PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors; see the message. |
 | PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
@@ -69,6 +68,7 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 | PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
 | PM0045 | Warning, Error in strict | An equation is shown as TeX: not drawable, or in a heading. |
+| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); the output depends on this machine. |
 
 ## Output, accessibility, and signatures
 

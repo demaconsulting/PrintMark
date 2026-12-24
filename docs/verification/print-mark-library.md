@@ -294,6 +294,17 @@ with an independent reader.
   characters or question marks (the text extracts again with the symbols as written), and the saved file embeds subsets
   of the
   fallback faces next to the face of the text.
+- `PrintMarkLibrary_SystemFonts_Default_ScriptCharacterIsPM0035WithSuggestion` (`PrintMark-Lib-SystemFonts`): With the
+  default options (`UseSystemFonts` is off), a CJK character is replaced by a question mark and reported as a `PM0035`
+  warning that suggests `--system-fonts`, a private-use character is reported without the suggestion, no note about an
+  installed font appears, and the result is successful.
+- `PrintMarkLibrary_SystemFonts_On_BundledTextUnchangedAndInstalledFontReportedOrStillMissing`
+  (`PrintMark-Lib-SystemFonts`): Through the public API and the real fonts of the machine, whatever they are: a text
+  that the bundled fonts cover gives exactly the same bytes with and without the option and no note; a CJK character is
+  drawn with an installed font and reported once as information, or, on a machine without such a font, stays a `PM0035`
+  warning without the suggestion; the result is successful either way; and a PDF/A-3u file with the option has no PDF/A
+  and no accessibility finding. The behavior with known fonts (which face, in what order, which is skipped) is verified
+  with the fixture fonts by the tests of the FontLibrary and Compiler units.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
   language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit

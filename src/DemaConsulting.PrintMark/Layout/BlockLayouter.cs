@@ -260,12 +260,33 @@ internal sealed partial class BlockLayouter
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.MissingGlyph,
-                $"The character U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)} is not in any of the bundled fonts and was replaced by '?'.",
+                MissingGlyphMessage(codePoint),
                 source,
                 line));
         }
 
         return result;
+    }
+
+    /// <summary>
+    ///     Words the message about a character that no font has. With installed fonts off, a character of a script that
+    ///     installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and so on) gets the suggestion to turn them on.
+    /// </summary>
+    /// <param name="codePoint">The Unicode scalar value of the character.</param>
+    /// <returns>The message.</returns>
+    private string MissingGlyphMessage(int codePoint)
+    {
+        var name = $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)}";
+        if (_fonts.UsesSystemFonts)
+        {
+            return $"The character {name} is not in any of the bundled fonts or of the installed fonts that may be embedded, and was replaced by '?'.";
+        }
+
+        var message = $"The character {name} is not in any of the bundled fonts and was replaced by '?'.";
+        return SystemFonts.ScriptOf(codePoint) is { } script
+            ? $"{message} It is {script} text: use --system-fonts (CompileOptions.UseSystemFonts) to draw it with an installed font; "
+                + "the output then depends on the fonts installed on the machine that builds the document."
+            : message;
     }
 
     /// <summary>

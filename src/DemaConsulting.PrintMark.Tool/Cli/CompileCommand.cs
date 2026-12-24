@@ -462,7 +462,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            Resources = context.Files
+            Resources = context.Files,
+            UseSystemFonts = context.SystemFonts
         };
 
     /// <summary>
@@ -483,7 +484,8 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            Resources = context.Files
+            Resources = context.Files,
+            UseSystemFonts = context.SystemFonts
         };
 
     /// <summary>

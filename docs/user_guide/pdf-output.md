@@ -73,13 +73,23 @@ metadata.
 PrintMark takes its fonts from the DemaConsulting.Fonts packages: Liberation Sans, Serif, and Mono (each in regular,
 bold, italic, and bold italic), Noto Sans, Noto Sans Math, Noto Sans Symbols and Symbols 2, and Noto Emoji
 (monochrome). It embeds the characters it uses as subsets in every PDF file, so the output does not depend on the fonts
-that are installed on the machine that compiles it; fonts on the machine are never used. Fonts of your own, TrueType or
+that are installed on the machine that compiles it; fonts on the machine are used only when you ask for them
+(`--system-fonts`), and then only for a character that no other font has, as described below. Fonts of your own,
+TrueType or
 CFF, are subset in the same way, see *Themes*. They win over a bundled family of the same name.
 
 Every character that the font of the text lacks is drawn with the first face of a fixed chain that has it: Liberation,
 Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, and Noto Emoji. Check marks, crosses, warning signs,
 arrows, mathematical symbols, and emoji therefore render, and each face that is used is embedded once as a subset. A
 character that no font of the chain has becomes a question mark and is reported (`PM0035`), see *Writing Markdown*.
+
+The chain has no CJK ideographs, kana, Hangul, Thai, and some other scripts. For an occasional example in such a script,
+`--system-fonts` (`CompileOptions.UseSystemFonts` in the library) lets a font that is installed on the machine draw the
+character, as the last resort: the bundled and theme fonts still decide everything they have, only a font whose license
+allows embedding is used, and it is embedded as a subset, so PDF/A and PDF/UA stay valid. Each installed font that was
+used is reported once as information (`PM0046`), because the file then depends on the machine that built it. The
+Fonts package issue for a bundled CJK font package (demaconsulting/Fonts#5) is superseded by this opt-in route. See
+*Option That Uses Installed Fonts* in *Command-Line Reference*.
 
 The Liberation Fonts (SIL Open Font License 1.1 with a Reserved Font Name, `OFL-1.1-RFN`) and the Noto fonts (SIL Open
 Font License 1.1 without one, `OFL-1.1-no-RFN`) come from the DemaConsulting.Fonts packages. Their license texts travel
@@ -94,9 +104,11 @@ warning `PM0038`, so that no empty glyph is ever written.
 
 PrintMark never reads the clock, the machine name, the user name, or a random value, so the same sources and options
 give the same bytes on the same .NET runtime and the same PrintMark version, which the file records as its producer (for
-example `DemaConsulting.PrintMark 0.1.0`). The PDF file records a creation date only when you set one. The tool sets it
-from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so that a
-rebuild of a documentation set gives the same files:
+example `DemaConsulting.PrintMark 0.1.0`). The one exception is the option you choose for it: with `--system-fonts` the
+installed fonts of the machine take part, so the same input gives the same bytes only on machines with the same fonts
+(each font that was used is reported as `PM0046`). The PDF file records a creation date only when you set one. The tool
+sets it from the `SOURCE_DATE_EPOCH` environment variable, which is the number of whole seconds since 1970-01-01 UTC, so
+that a rebuild of a documentation set gives the same files:
 
 ```bash
 SOURCE_DATE_EPOCH=1700000000 printmark guide.md --output guide.pdf

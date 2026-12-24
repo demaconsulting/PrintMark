@@ -11,5 +11,18 @@ glyphs, family "PrintMark Test CFF No Space"), made with `python make_cff.py Lib
 PrintMarkTestNoSpace-Regular.otf --no-space`. It stands for a theme font that lacks the space (the tests
 `FontLibrary_Runs_ThemeFontWithoutSpace_*`).
 
+The four `PrintMarkTest*.ttf` files stand for fonts that are installed on the machine that builds a document (the tests
+of `--system-fonts`, `FontLibrarySystemFontTests` and `PrintMarkCompilerSystemFontTests`), so that the tests never look
+at the fonts of the machine that runs them. They are drawn from scratch by `make_script_fonts.py` (fontTools; run
+`python make_script_fonts.py`), with plain box outlines and no third-party glyph data, so they carry no third-party
+license; the tests tell the characters apart by the height of the box. `PrintMarkTestScripts-Regular.ttf` (family
+"PrintMark Test Scripts", embedding allowed) has the letter A (which the bundled fonts have too) and one character each
+of CJK (two), Hangul, Thai, Devanagari, and Arabic; `PrintMarkTestScripts-Bold.ttf` is its bold face with the first CJK
+character. `PrintMarkTestLocked-Regular.ttf` (family "PrintMark Test Locked") has `fsType` 2, so its license flag
+forbids embedding, and it has the first CJK character and a third one. `PrintMarkTestBroken-Regular.ttf` (family
+"PrintMark Test Broken") has a well-formed header and character map but damaged outlines, so that PdfKit refuses to load
+it; it has the first CJK character and a fourth one. The families sort as Broken, Locked, Scripts, which lets the tests
+show that the unusable faces are skipped although they sort first.
+
 The font is licensed under the SIL Open Font License, Version 1.1; the license and the copyright notices of the
 original are in `OFL-LICENSE.txt`.

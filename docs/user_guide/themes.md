@@ -154,7 +154,8 @@ character that no font of the chain has is replaced by a question mark and repor
 the text of diagrams and SVG pictures, where the common names in a `font-family` list map to the Liberation families
 (Arial, Helvetica, Segoe UI, Verdana, and `sans-serif` to Liberation Sans; Times New Roman, Georgia, and `serif` to
 Liberation Serif; Courier New, Consolas, and `monospace` to Liberation Mono). Fonts that are installed on the machine
-are never used.
+are never used for a family name; only `--system-fonts` lets them draw a character that no other font has (see *Option
+That Uses Installed Fonts* in *Command-Line Reference*).
 
 Face files are TrueType (`.ttf`) or CFF OpenType (`.otf`) files. Their paths are relative to the theme file and are then
 looked up in the `resource-path` of the project, and they are read through the file scope (the content resolver, in the

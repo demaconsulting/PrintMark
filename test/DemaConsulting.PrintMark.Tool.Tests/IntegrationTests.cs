@@ -881,6 +881,45 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that --system-fonts, run as the real tool whichever fonts the machine has, gives the same file as without
+    ///     it for text that the bundled fonts cover, and for a CJK character either an installed font (information that
+    ///     names it, exit code 0 also with --strict) or, on a machine without such a font, the warning without the
+    ///     suggestion; without the option the warning suggests it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning()
+    {
+        // Arrange: a document with a CJK character and one that the bundled fonts cover
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var cjk = folder.WriteText("cjk.md", "# Intro\n\nText \u4E2D end.\n");
+        var bundled = folder.WriteText("bundled.md", "# Intro\n\nPassed \u2713 and \u2192.\n");
+
+        // Act
+        var offExit = Runner.RunSeparately(out _, out var offError, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("off.pdf"));
+        var onExit = Runner.RunSeparately(out var onOut, out var onError, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("on.pdf"), "--system-fonts");
+        var strictExit = Runner.RunSeparately(out _, out _, null, "dotnet", _dllPath, cjk, "-o", folder.PathOf("strict.pdf"), "--system-fonts", "--strict");
+        var bundledOffExit = Runner.Run(out _, "dotnet", _dllPath, bundled, "-o", folder.PathOf("bundled-off.pdf"));
+        var bundledOnExit = Runner.Run(out var bundledOnOutput, "dotnet", _dllPath, bundled, "-o", folder.PathOf("bundled-on.pdf"), "--system-fonts");
+
+        // Assert: off, a warning that suggests the option; on, a note that names a font or the warning without the suggestion
+        Assert.Equal(0, offExit);
+        Assert.Matches(@"Warning: .*cjk\.md:3: PM0035: .*--system-fonts", offError);
+        Assert.Equal(0, onExit);
+        Assert.DoesNotContain("--system-fonts", onOut + onError, StringComparison.Ordinal);
+        var drawn = onOut.Contains("PM0046", StringComparison.Ordinal);
+        Assert.True(drawn || onError.Contains("PM0035", StringComparison.Ordinal), onOut + onError);
+
+        // Assert: --strict accepts the note (exit 0) and fails only where the machine has no font for the character
+        Assert.Equal(drawn ? 0 : 1, strictExit);
+
+        // Assert: text that the bundled fonts cover is the same file, and nothing is reported about an installed font
+        Assert.Equal(0, bundledOffExit);
+        Assert.Equal(0, bundledOnExit);
+        Assert.DoesNotContain("PM0046", bundledOnOutput, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(folder.PathOf("bundled-off.pdf")), File.ReadAllBytes(folder.PathOf("bundled-on.pdf")));
+    }
+
+    /// <summary>
     ///     Test that Markdown the compiler cannot render is reported as a warning on standard error, with exit
     ///     code 0 and a PDF file.
     /// </summary>

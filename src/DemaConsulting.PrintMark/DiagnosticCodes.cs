@@ -242,7 +242,11 @@ internal static class DiagnosticCodes
     ///     A character that none of the bundled fonts has (neither the font of the style nor any font of the fallback chain)
     ///     was replaced by a question mark (Warning; an Error in a strict project), once for each distinct character; the
     ///     message names the character. Symbols that the fallback chain draws (check marks, arrows, mathematical symbols,
-    ///     emoji) are not reported. Before version 0.1.1 this code reported a symbol replaced by a look-alike, and a
+    ///     emoji) are not reported. When the character is of a script that installed fonts commonly cover (CJK, Hangul, Thai,
+    ///     Devanagari, Arabic, and others) and <see cref="CompileOptions.UseSystemFonts"/> is off, the message suggests the
+    ///     option (<c>--system-fonts</c> of the tool) and says that the output then depends on the installed fonts; with the
+    ///     option on, a character that no installed font that may be embedded has is reported without the suggestion. Before
+    ///     version 0.1.1 this code reported a symbol replaced by a look-alike, and a
     ///     character replaced by a question mark was <c>PM0008</c>, which is no longer used.
     /// </summary>
     public const string MissingGlyph = "PM0035";
@@ -327,4 +331,13 @@ internal static class DiagnosticCodes
     ///     dollar signs are plain text.
     /// </summary>
     public const string MathProblem = "PM0045";
+
+    /// <summary>
+    ///     An installed font of the machine drew characters that no bundled and no theme font has (Info; never an error,
+    ///     also in a strict project), once for each installed font that was used. It is reported only when
+    ///     <see cref="CompileOptions.UseSystemFonts"/> is on. The message names the family, the file name of the font
+    ///     (without its folder), and the characters it drew, and says that the document now depends on the fonts
+    ///     installed on this machine: another machine, or the same machine without the font, gives another result.
+    /// </summary>
+    public const string SystemFontUsed = "PM0046";
 }

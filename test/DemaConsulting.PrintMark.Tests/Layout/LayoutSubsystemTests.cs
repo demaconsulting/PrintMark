@@ -706,6 +706,37 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that a library with installed fonts draws a character that no bundled font has with the installed face
+    ///     in the laid-out line, keeps the bundled face for the other characters (also a symbol of the fallback chain),
+    ///     reports nothing as missing, and that the same document laid out without installed fonts shows the question
+    ///     mark and reports it.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_SystemFonts_InstalledFaceDrawsOnlyTheUncoveredCharacter()
+    {
+        // Arrange: text with an ideograph that only an installed font has, a symbol of the chain, and Latin text
+        var fonts = new FontLibrary(kerning: false, custom: null, FontLibrarySystemFontTests.Machine());
+        var document = Doc(Para("check \u4E2D and \u2713 end"));
+
+        // Act
+        var on = Paginator.Paginate(document, DefaultTheme(), fonts, "T");
+        var off = Paginator.Paginate(document, DefaultTheme(), new FontLibrary(), "T");
+
+        // Assert: on, the line is as written, the ideograph is in the installed face, the others in bundled faces
+        Assert.Equal(["check \u4E2D and \u2713 end"], ContentLines(on).ToArray());
+        Assert.Empty(on.Diagnostics);
+        var placed = ContentOf(on.Pages[0]).Single().Runs.Single();
+        var runs = placed.Face.Runs(placed.Text);
+        Assert.Contains(runs, run => run.Text.Contains('\u4E2D', StringComparison.Ordinal) && run.Face.Family == "PrintMark Test Scripts");
+        Assert.All(runs.Where(run => !run.Text.Contains('\u4E2D', StringComparison.Ordinal)), run => Assert.Contains(run.Face.Family, FontLibrary.BundledFamilies.Concat(["Noto Sans Math", "Noto Sans Symbols 2"])));
+        Assert.Single(fonts.SystemFontReport());
+
+        // Assert: off, the same document has a question mark and a report
+        Assert.Equal(["check ? and \u2713 end"], ContentLines(off).ToArray());
+        Assert.Equal(DiagnosticCodes.MissingGlyph, Assert.Single(off.Diagnostics).Code);
+    }
+
+    /// <summary>
     ///     Proves that characters that no font has are reported in the running header and footer and in the text
     ///     layers of the page templates, which are filled from fields, in the same way as in the text of the document,
     ///     and that the symbols of the fallback chain there are kept.

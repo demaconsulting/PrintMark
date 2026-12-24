@@ -137,7 +137,8 @@ file and exits with code 1:
   be published by a strict build.
 - An option of a picture that does nothing (`PM0044`): an attribute that nothing reads, or one that the kind of picture
   does not use, so that a picture never differs silently from what was asked for.
-- A character that no font has (`PM0035`), which is replaced by a question mark.
+- A character that no font has (`PM0035`), which is replaced by a question mark. A note about an installed font that
+  was used (`PM0046`, with `--system-fonts`) is information and never fails a strict build.
 - A TeX equation that is shown as its source instead of being drawn (`PM0045`).
 - Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
@@ -166,6 +167,34 @@ written.
 
 Without `--pdfa`, the file follows the `pdfa` key of the project, and has no PDF/A identification when the project says
 nothing. The values are not case-sensitive. See *PDF Output* and *Signatories, Revisions, and Attachments*.
+
+## Option That Uses Installed Fonts
+
+| Option | Meaning |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| `--system-fonts` | Draws a character that no bundled or theme font has with a font installed on this machine |
+
+The bundled fonts have no CJK ideographs, kana, Hangul, Thai, and some other scripts, so such a character is written as
+a question mark and reported as `PM0035`; the message names the script and suggests `--system-fonts`. The option is off
+by default, so a default build gives the same file on every machine. With it:
+
+- Installed fonts are only the last resort. The bundled fonts and the fonts of the theme decide everything they have,
+  so text that they cover is the same file with and without the option. An installed font draws only a character that
+  nothing else has.
+- Only a font whose license allows embedding in a PDF file is used, and the file embeds the characters it uses as a
+  subset, so PDF/A stays valid. A font that forbids embedding, or that cannot be loaded, is skipped.
+- Each installed font that was used is reported once as information (`PM0046`), with the family, the file name, and the
+  characters it drew. `--strict` accepts it, because the choice of the option was yours. The document now depends on the
+  machine that builds it: the same input on a machine without that font writes question marks and reports `PM0035`.
+- A character that no installed font has stays `PM0035`, without the suggestion.
+- The same machine gives the same fonts for the same input: of several installed fonts, the first family in alphabetical
+  order that has the character wins, and in it the face that is closest in weight and slant to the text.
+- Text is drawn character by character, without shaping or right-to-left reordering, so the option suits an occasional
+  CJK ideograph, kana, or Hangul syllable in an example better than Arabic, Thai, or Indic text, whose letters change
+  shape in context.
+- It works for Markdown files and for a project alike. A project has no key for it, because the machine that builds the
+  document is the business of whoever runs the build, as for `--strict`. The font folders of the operating system are
+  read directly, not through the file scope, so `--file-access` and `--allow-root` do not apply to them.
 
 ## General Options
 

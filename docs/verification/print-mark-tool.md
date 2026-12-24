@@ -531,6 +531,14 @@ a file with the signer in it; `--pandoc-base working` beats the key and exits wi
 a usage error that names the choices. This scenario is tested by
 `PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder`.
 
+**PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning**: The tool is run as a process on a
+document with a CJK character, without the option (a `Warning:` with `PM0035` that suggests `--system-fonts`, exit code
+0), with it, and with it and `--strict`. Which fonts the machine has is not assumed: with the option the output never
+suggests the option and has the note `PM0046` on standard output (the character is drawn with an installed font;
+`--strict` also exits with 0) or, on a machine without such a font, the warning on standard error (and `--strict` exits
+with 1). A document that the bundled fonts cover is the same file with and without the option and has no note. This
+scenario is tested by `PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning`.
+
 **PrintMarkTool_PdfAWithSignatureFields_Provided_ReportsErrorAndWritesNothing**: A project with a signature part that
 writes empty signature fields is compiled without a level, which writes the file, and with `--pdfa a3u`, which gives an
 `Error:` line with `PM0032` that says PDF/A cannot be combined with empty signature fields, exit code 1, and no file.

@@ -395,6 +395,7 @@ readable document:
 | `LinkBaseUrl` | none | The base address for links to files outside the document; wins over the project |
 | `PdfA` | the project (none) | `PdfALevel.A3a`, `A3b`, `A3u`, or `None`; overrides the project |
 | `AttachSources` | the project (off) | `true` embeds the Markdown sources; overrides the project |
+| `UseSystemFonts` | `false` | `true` lets an installed font draw a character that no other font has; see below |
 
 Without a title, the compiler uses the `title` of the front matter of the sources, then the text of the first level-1
 heading, then the name of the first source without its
@@ -405,6 +406,36 @@ their YAML front matter, read the same way (a broken block is a warning, and a l
 error). The options are set when
 the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
 change later has no effect.
+
+### Installed Fonts
+
+`UseSystemFonts` is off by default: no installed font is consulted, and the output is the same on every machine. A
+character that no bundled and no theme font has (a CJK ideograph, a Hangul syllable, a Thai letter) is then replaced by
+a question mark and reported as `PM0035`, whose message suggests the option. With `UseSystemFonts = true`, an installed
+font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts and the
+fonts of the theme still decide everything they have, so a document that they cover gives the same bytes with and
+without the option. Each installed font that was used is reported once as `DiagnosticCodes.SystemFontUsed` (`PM0046`,
+severity `Info`, never an error in a strict project), with the family, the file name, and the characters, because the
+document now depends on the machine that builds it. A character that no installed font has stays `PM0035`.
+
+```csharp
+using DemaConsulting.PrintMark;
+
+var compiler = new PrintMarkCompiler(new CompileOptions { UseSystemFonts = true });
+var pdf = compiler.Compile([new MarkdownSource("note.md", "Example: \u4E2D\u6587\n")], out var result);
+foreach (var note in result.Diagnostics.Where(d => d.Code == DiagnosticCodes.SystemFontUsed))
+{
+    Console.WriteLine(note.Message);
+}
+```
+
+The option is a choice of the compilation and not of a project, so `ProjectOverrides` has no counterpart: it applies to
+a compiler that compiles Markdown sources and one that compiles a loaded project alike, because the machine that builds
+the document is the business of whoever runs the build (as for `Strict` and the PDF/A level of a host). The font folders
+of the operating system are read directly, not through the `Scope` or `Resources` of the compilation. Text is drawn
+character by character without shaping or right-to-left reordering, so the option suits an occasional CJK, kana, or
+Hangul character better than Arabic, Thai, or Indic text. The previous plan of a bundled CJK font package (the issue
+demaconsulting/Fonts#5) is superseded by this opt-in route.
 
 ## The Result and Diagnostics
 

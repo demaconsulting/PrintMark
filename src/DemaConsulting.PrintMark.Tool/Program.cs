@@ -227,6 +227,8 @@ internal static class Program
         context.WriteLine("  --number-headings          Number the headings (1, 1.1, 1.1.1, ...); overrides the project and themes");
         context.WriteLine("  --pdfa <level>             PDF/A-3 level: a3a, a3b, a3u, or none; overrides the project (default: the project, none)");
         context.WriteLine("  --attach-sources           Embed the Markdown sources in the PDF as associated files; overrides the project");
+        context.WriteLine("  --system-fonts             Draw characters that no bundled or theme font has with an installed font that may be");
+        context.WriteLine("                             embedded; the output then depends on this machine (default: off)");
         context.WriteLine("");
         context.WriteLine("General options:");
         context.WriteLine("  -v, --version              Display version information");

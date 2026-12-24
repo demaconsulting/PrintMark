@@ -90,6 +90,7 @@
     <Content Include="..\..\docs\user_guide\introduction.md" Link="Fixtures\docs\user_guide\introduction.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Samples\**" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Fixtures\Fonts\*.otf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fixtures\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
     <!-- The project file of the library holds ApiMarkLibraryDescription, the landing text of the API reference, whose
          examples ApiExampleTests compiles -->
     <Content Include="..\..\src\DemaConsulting.PrintMark\DemaConsulting.PrintMark.csproj" Link="Fixtures\Api\DemaConsulting.PrintMark.csproj" CopyToOutputDirectory="PreserveNewest" />

@@ -445,7 +445,7 @@ public sealed class PrintMarkCompiler
         var themeResolver = themeAssets.In(assets);
         var customFonts = project?.CustomFonts
             ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics, _options.ResourceLimits) : null);
-        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
+        var fonts = new FontLibrary(theme.Typography.Kerning, customFonts, CreateSystemFonts());
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
         var layerResolver = themeAssets.IsEmpty ? null : themeResolver;
         var images = themeResolver is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null, layerResolver);
@@ -479,6 +479,9 @@ public sealed class PrintMarkCompiler
         var rendered = PdfRenderer.Render(layout, settings);
         diagnostics.AddRange(rendered.Diagnostics);
 
+        // The installed fonts that were used (only with UseSystemFonts), reported once each now that every face has been asked for
+        diagnostics.AddRange(fonts.SystemFontReport());
+
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
         // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
         // would only repeat the error that was reported with its own findings
@@ -507,6 +510,21 @@ public sealed class PrintMarkCompiler
             || !(value.Equals("false", StringComparison.OrdinalIgnoreCase)
                 || value.Equals("no", StringComparison.OrdinalIgnoreCase)
                 || value.Equals("off", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     Makes the installed fonts of a compilation: none unless <see cref="CompileOptions.UseSystemFonts"/> is on, so that
+    ///     nothing about the machine is consulted by default.
+    /// </summary>
+    /// <returns>The installed fonts (the catalog of the machine, or the test source of the options), or <see langword="null"/> for none.</returns>
+    private SystemFonts? CreateSystemFonts()
+    {
+        if (!_options.UseSystemFonts)
+        {
+            return null;
+        }
+
+        return _options.SystemFaceSource is { } source ? new SystemFonts(source) : SystemFonts.Installed;
     }
 
     /// <summary>

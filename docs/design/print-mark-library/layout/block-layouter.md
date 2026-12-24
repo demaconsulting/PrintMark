@@ -728,10 +728,15 @@ A row of the rule thickness, with a rule across the frame width, and the spacing
 Makes the text showable through `FontFace.MakeShowable` (a character that neither the face nor any face of the fallback
 chain has becomes a question mark; a symbol that another face has, such as a check mark, an arrow, or an emoji, stays as
 written and is drawn with that face) and reports each distinct replaced character once, at the source and line of the
-first place, as a warning, `PM0035`. Characters that only control where a line may break (the zero-width space) are
-dropped without a report; they are not unsupported characters. The paginator uses it, through
-`FurnitureContext.MakeShowable`, for the header and
-footer and the text of layers, so that a character is reported once for the whole document.
+first place, as a warning, `PM0035`. With installed fonts off (`FontLibrary.UsesSystemFonts` is false) the message of a
+character of a script that installed fonts commonly cover (`SystemFonts.ScriptOf`: CJK, Hangul, Thai, Devanagari,
+Arabic, and the like) says so and suggests `--system-fonts` (`CompileOptions.UseSystemFonts`), warning that the output
+then depends on the fonts installed on the machine that builds the document; a character of no such script gets the
+plain message. With installed fonts on, the character is one that no bundled, theme, or installed font has, and the
+message says so without the suggestion. The code, the severity, and the replacement do not change. Characters that only
+control where a line may break (the zero-width space) are dropped without a report; they are not unsupported characters.
+The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and the text of layers, so
+that a character is reported once for the whole document.
 
 #### Error Handling
 

@@ -36,9 +36,13 @@ All public types are immutable and safe to share between threads.
   constructor of the compiler throw `ArgumentOutOfRangeException`), `ImageScope` (superseded by `Resources`: the scope
   through which pictures are read, default none, used only when `Resources` is not set), and `LinkBaseUrl` (default
   none), and `Themes` (the themes given as text for a compilation of Markdown sources, a read-only copy, default empty,
-  null entries rejected). The options remember whether `Language` and `Keywords` were set (the internal `LanguageSet`
-  and `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the place of the
-  project's value, while an option that is not set leaves the project's value alone.
+  null entries rejected), and `UseSystemFonts` (default off: installed fonts are the last resort for a character that no
+  bundled and no theme font has; read from the options of the compiler, not from the merged options, because the project
+  file has no key for it and the project merge does not copy it, so it applies to a project and to sources alike; the
+  internal `SystemFaceSource` replaces the catalog of the machine in tests). The options remember whether `Language` and
+  `Keywords` were set (the internal `LanguageSet` and `KeywordsSet`): a value that is set, also `en-US` or an empty
+  list, counts as given and takes the place of the project's value, while an option that is not set leaves the project's
+  value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
@@ -110,18 +114,20 @@ reads, from the parser, or an option or fragment parameter that the kind of pict
 layouter; a warning, an error in strict mode), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as
 vector graphics, with the reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of contents),
 `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face
-can show, replaced by a question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does
-not define, a warning), `PM0042` (an appendix marker that has no effect, a warning that stays a warning in strict mode;
-it comes from the parser and the block layouter), `PM0039`, `PM0040`, and `PM0041` (a numbered cross-reference to a
-label that does not exist, a label that two targets have, and a target that has no number; found by the block layouter,
-warnings that are errors in strict mode), `PM0045` (TeX math that is shown as its TeX source: a syntax error, a command
-or environment that CanvasNet does not support, a character that no font has, an equation that is too large, or math in
-a heading, a table cell, a caption, a term, or a link, where math is not drawn; found by the block layouter, a warning
-that is an error in strict mode); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link
-address that could not be written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no
-document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or
-renumbered; `PM0008` (a character replaced by a question mark) is retired and no longer reported, because `PM0035` now
-reports that case.
+can show, replaced by a question mark; a warning, an error in strict mode; with installed fonts off, the message for a
+character of a script that installed fonts commonly cover suggests the option), `PM0046` (an installed font drew
+characters, a note that never fails a strict build; from the font library, added by the compiler after rendering),
+`PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix marker that has no effect, a
+warning that stays a warning in strict mode; it comes from the parser and the block layouter), `PM0039`, `PM0040`, and
+`PM0041` (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target that
+has no number; found by the block layouter, warnings that are errors in strict mode), `PM0045` (TeX math that is shown
+as its TeX source: a syntax error, a command or environment that CanvasNet does not support, a character that no font
+has, an equation that is too large, or math in a heading, a table cell, a caption, a term, or a link, where math is not
+drawn; found by the block layouter, a warning that is an error in strict mode); the compiler and renderer `PM0009` (no
+content, a note), `PM0010` (a link address that could not be written, a warning), `PM0011` (finding of the accessibility
+check, a warning), `PM0033` (no document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A
+check). Codes are never reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no
+longer reported, because `PM0035` now reports that case.
 
 ### Key Methods
 
@@ -150,7 +156,9 @@ The private core that every `Compile` overload calls, for sources with or withou
    project loaded, so they are added only without a project, where the problems of the theme sources come first.
 5. Create the fonts (`FontLibrary`, with the custom fonts of the project; without a project the custom fonts of the
    theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the content resolver and the
-   resolvers of the theme sources, with the size limit of the resource limits), the metadata (the project metadata, or
+   resolvers of the theme sources, with the size limit of the resource limits; and, only when
+   `CompileOptions.UseSystemFonts` is on, the installed fonts: `SystemFonts.Installed`, or the face source of the test
+   seam), the metadata (the project metadata, or
    without a project the metadata of the front matter, with the title added), and the images (`ImageLibrary` of the
    content resolver and the limits, or none); split the document into the parts the paginator lays out (`CreateParts`:
    one part without a project, else one per part of the project with the blocks of its sources, the fields of its front
@@ -166,18 +174,21 @@ The private core that every `Compile` overload calls, for sources with or withou
    project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
-   renderer diagnostics.
+   renderer diagnostics, then the notes of the installed fonts that were used (`FontLibrary.SystemFontReport`, one
+   `PM0046` Info for each; none without `UseSystemFonts`), which are not part of `ApplyStrictToLayout`, so that a strict
+   project keeps them as information.
 7. Check the bytes with `CheckAccessibility` and, for PDF/A, `CheckPdfA` (strict projects make a finding an error).
 8. Return the bytes and the `CompileResult` with the page count of the layout.
 
 Postconditions: a valid PDF file is always produced for valid arguments, whatever the Markdown says; the result lists
 the diagnostics in the order of the stages. The bytes depend only on the sources, the files read, and the options (no
-clock, machine, user, or random value is read), so one runtime and one library version give identical bytes for
-identical input (the version is written to the file as the producer); two runtimes can compress the streams differently
-and give equivalent but not byte-identical files. A creation date is recorded only when the options give one, with the
-single exception of PDF/A and attachments (see *PDF/A and attachments*), which need a date and take a fixed one instead
-of the clock. The internal `CompileOptions.ProducerOverride` (not public API; the project merge carries it) replaces the
-producer text, so that a test which stores the hash of a file does not depend on the version of the build.
+clock, user, or random value is read, and the machine is read only for `UseSystemFonts`, which is off by default), so
+one runtime and one library version give identical bytes for identical input (the version is written to the file as the
+producer); two runtimes can compress the streams differently and give equivalent but not byte-identical files. A
+creation date is recorded only when the options give one, with the single exception of PDF/A and attachments (see *PDF/A
+and attachments*), which need a date and take a fixed one instead of the clock. The internal
+`CompileOptions.ProducerOverride` (not public API; the project merge carries it) replaces the producer text, so that a
+test which stores the hash of a file does not depend on the version of the build.
 
 #### The content resolver
 

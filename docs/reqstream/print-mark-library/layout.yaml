@@ -656,6 +656,26 @@ sections:
               - PrintMark-BlockLayouter-UnencodableCharacters
               - PrintMark-Paginator-Diagnostics
 
+          - id: PrintMark-Layout-SystemFonts
+            title: >-
+              The Layout subsystem shall, only when it is given installed fonts, measure and draw a character that no
+              bundled or theme font has with an installed font that may be embedded (a last resort that never changes
+              what the bundled and theme fonts cover, chosen in a stable order, and reported once for each font that was
+              used), shall suggest the option in the report of a missing character of a script that installed fonts
+              commonly cover while they are off, and shall never consult an installed font otherwise.
+            justification: |
+              An occasional CJK, Hangul, or Thai character in an example is a reason to use an installed font, but the
+              document then depends on the machine; layout must measure with the face that is drawn, never touch the
+              machine unless asked, and say when it did.
+            tests:
+              - LayoutSubsystem_Paginate_SystemFonts_InstalledFaceDrawsOnlyTheUncoveredCharacter
+            children:
+              - PrintMark-FontLibrary-SystemFonts
+              - PrintMark-FontLibrary-SystemFontsOptIn
+              - PrintMark-FontLibrary-SystemFontsEmbeddable
+              - PrintMark-FontLibrary-SystemFontReport
+              - PrintMark-BlockLayouter-MissingGlyphHint
+
           - id: PrintMark-Layout-StructureInformation
             title: >-
               The Layout subsystem shall tell, for every piece of content it places, which element of the document

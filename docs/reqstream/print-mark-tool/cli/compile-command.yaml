@@ -332,6 +332,19 @@ sections:
                 tests:
                   - CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources
 
+              - id: PrintMark-CompileCommand-SystemFonts
+                title: >-
+                  The CompileCommand class shall pass the system-fonts choice of the context to the compilation of
+                  Markdown files, of the files that go through a project (`--strict`, `--theme`, `--meta`), and of a
+                  project, as `UseSystemFonts` of the compile options, so that an installed font draws a character that
+                  no bundled or theme font has only when the option is given.
+                justification: |
+                  The choice has no effect unless it reaches the compiler in every way a document is compiled, and it
+                  must not reach it when it was not given, so that a default build never depends on the machine.
+                tests:
+                  - CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions
+                  - CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects
+
               - id: PrintMark-CompileCommand-PandocBase
                 title: >-
                   The CompileCommand class shall pass the choice of the base of the paths of a Pandoc defaults file of

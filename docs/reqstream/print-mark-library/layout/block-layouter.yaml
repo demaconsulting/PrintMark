@@ -268,6 +268,24 @@ sections:
                   - BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter
                   - FontLibrary_MakeShowable_UncoveredCharacter_ReplacedAndReported
 
+              - id: PrintMark-BlockLayouter-MissingGlyphHint
+                title: >-
+                  The BlockLayouter shall, when it reports a character that no font has (PM0035) and installed fonts are
+                  off, suggest the installed fonts (`--system-fonts`, `CompileOptions.UseSystemFonts`) in the message
+                  and say that the output then depends on the fonts of the machine, for a character of a script that
+                  installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and the like) and not for
+                  another character, shall not suggest them when installed fonts are on, and shall keep the code, the
+                  severity, and the replacement unchanged.
+                justification: |
+                  A reader who finds a question mark in place of a CJK character should be told how to get it drawn, and
+                  that doing so makes the build depend on the machine; a suggestion that cannot help (a private-use
+                  character, or a character that the installed fonts lack too) would only mislead.
+                tests:
+                  - BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff
+                  - SystemFonts_ScriptOf_Character_NamesTheScriptOrNothing
+                  - PrintMarkCompiler_SystemFonts_Off_MissingCharacterOfACommonScript_SuggestsTheOption
+                  - PrintMarkCompiler_SystemFonts_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff
+
               - id: PrintMark-BlockLayouter-UnknownBlocks
                 title: >-
                   The BlockLayouter shall skip a block of a kind it does not know, report it as a warning with its

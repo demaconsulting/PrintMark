@@ -584,7 +584,7 @@ public class ProgramTests
                      {
                          "--project", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
                          "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources",
-                         "--file-access", "--allow-root"
+                         "--system-fonts", "--file-access", "--allow-root"
                      })
             {
                 Assert.Contains(option, output);

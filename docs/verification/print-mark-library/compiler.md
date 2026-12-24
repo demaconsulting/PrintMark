@@ -421,6 +421,29 @@ others, or a diagnostic out of the order of the stages is a failure.
   this is the one exception to the rule that a date is recorded only when it is supplied.
 - `PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin`: `pdfa` and `date` of a project give the
   identification and the date, and an option of none wins.
+- `PrintMarkCompiler_SystemFonts_*` (`PrintMark-Compiler-SystemFonts`, in `PrintMarkCompilerSystemFontTests.cs`): the
+  option `UseSystemFonts` and the installed fonts, which are the fixture fonts that the test gives through the internal
+  face source of the options and never the fonts of the machine.
+  `_Off_NeverConsultsTheInstalledFonts`: with the option off, a face source that fails when asked is never asked, the
+  bytes equal those of a compilation without the source, and the ideograph is `?` with one `PM0035` and no note.
+  `_On_InstalledFontDrawsTheCharacterOnlyItHas`: the ideograph is in the text of the file (the text mapping is right),
+  in another font than the surrounding bundled text, with no `PM0035` and one information note that names the file.
+  `_On_UsedManyTimes_IsReportedOnce`: a heading, body text, bold text, a list, and a table that use the faces give one
+  note for the regular face and one for the bold face.
+  `_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest`: a strict project succeeds with the note, and a character
+  that only the face that forbids embedding has is an error `PM0035` without the suggestion.
+  `_Project_OptionOfTheCompilerApplies`: the option of the compiler reaches a loaded project, which has no key for it.
+  `_On_PdfAAndAccessibilityPass` (a theory over the PDF/A levels A, B, and U): no warning or error, the characters in
+  the text, no accessibility issue, and every embedded font holds the glyphs that the pages draw.
+  `_On_OutputIsDeterministicAndBundledTextIsUnchanged`: the same input with the option twice gives the same bytes, and
+  text that the bundled fonts cover gives exactly the bytes of a compilation without the option and no note.
+  `_On_BundledFontWinsForACharacterBothHave`: the letter A that the fixture has too is drawn with the bundled font.
+  `_On_ThemeFontStillWins`: a project with a custom body font draws the text in it and only the ideograph in the
+  installed face.
+  `_Off_MissingCharacterOfACommonScript_SuggestsTheOption` (a theory over CJK, kana, Hangul, Thai, Devanagari, and
+  Arabic characters that no bundled font has) and `_MissingCharacter_SuggestionOnlyForAScriptAndOnlyWhenOff`: the
+  message names the script, the option, and the dependence on the machine only with the option off and only for such a
+  script; the code, the severity, and the success of the result do not change.
 - `PrintMarkCompiler_CheckPdfA_Findings_AreWarningsOrErrorsWhenStrict`: (in `PdfAAttachmentTests.cs`, cited from there)
   a file without the identification gives findings with the PDF/A code, warnings or errors when strict.
 - `PrintMarkCompiler_CompileProject_PdfAWithSignatureFields_ReportsTheErrorWithoutCheckerFindings`: a PDF/A level

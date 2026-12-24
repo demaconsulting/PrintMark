@@ -191,6 +191,12 @@ internal sealed class Context : IDisposable
     public bool? AttachSources { get; private init; }
 
     /// <summary>
+    ///     Gets a value indicating whether <c>--system-fonts</c> was given: the fonts installed on this machine draw the
+    ///     characters that no bundled and no theme font has (the document then depends on the machine).
+    /// </summary>
+    public bool SystemFonts { get; private init; }
+
+    /// <summary>
     ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
     /// </summary>
     /// <remarks>
@@ -297,7 +303,8 @@ internal sealed class Context : IDisposable
             Justify = parser.Justify,
             NumberHeadings = parser.NumberHeadings,
             PdfA = parser.PdfA,
-            AttachSources = parser.AttachSources
+            AttachSources = parser.AttachSources,
+            SystemFonts = parser.SystemFonts
         };
 
         // Open log file if specified; a context that is never returned must not leak its scope
@@ -662,7 +669,7 @@ internal sealed class Context : IDisposable
             "--number-headings",
             "--pdfa",
             "--attach-sources",
-            "--project",
+            "--system-fonts",
             "--meta",
             "--strict",
             "--pandoc-base",
@@ -793,6 +800,11 @@ internal sealed class Context : IDisposable
         public bool? AttachSources { get; private set; }
 
         /// <summary>
+        ///     Gets a value indicating whether <c>--system-fonts</c> was given.
+        /// </summary>
+        public bool SystemFonts { get; private set; }
+
+        /// <summary>
         ///     Gets the link mode given with <c>--file-access</c>, or <see langword="null"/> when none was given.
         /// </summary>
         public LinkMode? FileAccess { get; private set; }
@@ -905,6 +917,10 @@ internal sealed class Context : IDisposable
 
                 case "--attach-sources":
                     AttachSources = true;
+                    return index;
+
+                case "--system-fonts":
+                    SystemFonts = true;
                     return index;
 
                 case "--project":

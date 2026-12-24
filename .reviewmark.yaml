@@ -173,6 +173,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs"           # unit tests (TeX math)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -600,7 +601,9 @@ reviews:
       - "docs/verification/print-mark-library/layout/font-library.md"                 # unit verification
       - "src/DemaConsulting.PrintMark/Layout/FontLibrary.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/Layout/CustomFonts.cs"                          # unit source
+      - "src/DemaConsulting.PrintMark/Layout/SystemFonts.cs"                          # unit source (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
 
   # PrintMarkLibrary-Layout-LineBreaker Review (one per unit)

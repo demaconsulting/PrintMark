@@ -687,6 +687,40 @@ public class BlockLayouterTests
     }
 
     /// <summary>
+    ///     Proves that the message about a character that no font has suggests the installed fonts for a script that they
+    ///     commonly cover (CJK, Thai, Hangul) when installed fonts are off, never for a character of no such script, and
+    ///     never when installed fonts are on, where only the character that no installed font has is reported.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff()
+    {
+        // Arrange: a layouter over the bundled fonts, and one over the bundled fonts and the fixture fonts as installed fonts
+        var off = new BlockLayouter(DefaultTheme(), FontLibrary.Default);
+        var offFace = FontLibrary.Default.Resolve("Liberation Sans", false, false);
+        var library = new FontLibrary(kerning: false, custom: null, FontLibrarySystemFontTests.Machine());
+        var on = new BlockLayouter(DefaultTheme(), library);
+        var onFace = library.Resolve("Liberation Sans", false, false);
+
+        // Act
+        _ = off.MakeShowable(offFace, "\u4E2D \u0E01 \uD55C \uE000", null, 1);
+        _ = on.MakeShowable(onFace, "\u4E2D \u4E2E \uE000", null, 1);
+
+        // Assert: off, the three scripts name the option and the script, and the private-use character does not
+        Assert.Equal(4, off.Diagnostics.Count);
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+4E2D", StringComparison.Ordinal) && d.Message.Contains("CJK text: use --system-fonts", StringComparison.Ordinal));
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+0E01", StringComparison.Ordinal) && d.Message.Contains("Thai text: use --system-fonts", StringComparison.Ordinal));
+        Assert.Contains(off.Diagnostics, d => d.Message.Contains("U+D55C", StringComparison.Ordinal) && d.Message.Contains("Hangul text: use --system-fonts", StringComparison.Ordinal));
+        Assert.DoesNotContain("--system-fonts", off.Diagnostics.Single(d => d.Message.Contains("U+E000", StringComparison.Ordinal)).Message, StringComparison.Ordinal);
+        Assert.All(off.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingGlyph), (d.Severity, d.Code)));
+
+        // Assert: on, the character that an installed font has is not reported, the others are without the suggestion
+        Assert.Equal(2, on.Diagnostics.Count);
+        Assert.DoesNotContain(on.Diagnostics, d => d.Message.Contains("U+4E2D", StringComparison.Ordinal));
+        Assert.All(on.Diagnostics, d => Assert.DoesNotContain("--system-fonts", d.Message, StringComparison.Ordinal));
+        Assert.All(on.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingGlyph), (d.Severity, d.Code)));
+    }
+
+    /// <summary>
     ///     Proves that characters that cannot be shown in code and in list markers are handled too.
     /// </summary>
     [Fact]

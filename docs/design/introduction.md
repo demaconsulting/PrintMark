@@ -233,6 +233,7 @@ src/DemaConsulting.PrintMark/
 ├── Layout/
 │   ├── FontLibrary.cs          — Font faces, fallback faces, measuring, and character replacement (FontLibrary unit)
 │   ├── CustomFonts.cs          — Fonts that a theme names (FontLibrary unit)
+│   ├── SystemFonts.cs          — Installed fonts as the opt-in last resort, and the scripts they cover (FontLibrary unit)
 │   ├── LineBreaker.cs          — Greedy line breaking, justification, and code wrapping (LineBreaker unit)
 │   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
 │   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)

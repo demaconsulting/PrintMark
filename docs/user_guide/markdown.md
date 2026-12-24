@@ -744,7 +744,8 @@ A theme defines the look of a class, not the document, so a color is not taken f
 The text is set in Liberation Sans at 11 points, and code in Liberation Mono, unless the theme says otherwise. The
 fonts come from the DemaConsulting.Fonts packages, and PrintMark embeds the characters it uses as subsets in every PDF
 file, so the output does not depend on the fonts that are installed on the machine that compiles it; fonts on the
-machine are never used. A theme can use other TrueType or CFF fonts, see *Themes*.
+machine are used only when you ask for them (`--system-fonts`, see *Command-Line Reference*), and then only for a
+character that no bundled or theme font has. A theme can use other TrueType or CFF fonts, see *Themes*.
 
 Every character that the font of the text lacks is drawn with the first face of a fixed fallback chain that has it:
 Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto

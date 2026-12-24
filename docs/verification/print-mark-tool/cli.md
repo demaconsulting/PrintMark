@@ -173,6 +173,12 @@ file identifies itself as PDF/A-3 with conformance `U` and embeds the Markdown s
 reach the compilation. This scenario is tested by
 `CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources`.
 
+**CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler**: A Markdown file and a project with a CJK
+character are compiled without and with `--system-fonts` through `Context` and `CompileCommand`; without the option the
+output suggests the option, with it it never does, and the two ways of compiling agree about whether a font was used,
+confirming that the option reaches the compiler for files and projects. This scenario is tested by
+`CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler`.
+
 **CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder**: A Pandoc defaults file with a
 bare input name is compiled with `--pandoc-base defaults-file`, which writes the PDF file, and with `--pandoc-base
 working`, which reports the missing file, exits with 1, and writes nothing, confirming that the option reaches the

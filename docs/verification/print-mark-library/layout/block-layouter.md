@@ -145,6 +145,13 @@ reported, and math in a heading, a table cell, a caption, a term, or a link that
 - `BlockLayouter_MakeShowable_MixedUnsupportedCharacters_WarnsOncePerDistinctCharacter`: two characters that no face
   has, a symbol that another face of the chain has (not reported and not replaced), and a zero-width space give two
   warnings (none for the symbol and none for the break character), each once, at the first place, over two calls.
+- `BlockLayouter_MakeShowable_MissingCharacterOfAScript_SuggestsInstalledFontsOnlyWhenOff`
+  (`PrintMark-BlockLayouter-MissingGlyphHint`): with installed fonts off, a CJK ideograph, a Thai letter, and a Hangul
+  syllable are reported with the script and the suggestion `--system-fonts` (`CompileOptions.UseSystemFonts`) and the
+  warning that the output depends on the installed fonts, a private-use character is reported without the suggestion,
+  and all four keep the code `PM0035` and the severity Warning; with installed fonts on (the fixture fonts), the
+  ideograph that an installed font has is not reported, and the character that only the face that forbids embedding has
+  and the private-use character are reported without the suggestion.
 - `BlockLayouter_Layout_CodeOptions_SizeAndLineNumbers`: the font size of the fence applies and the line numbers count
   from the first line given, as decoration to the left of the code.
 - `BlockLayouter_Layout_HighlightedLines_UseHighlightFill`: only the highlighted lines have the highlight fill.

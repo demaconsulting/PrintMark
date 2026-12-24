@@ -183,8 +183,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - *The build fails only in strict mode*: the finding is a warning without `--strict`. Fix it;
   `help errors/strict` lists what strict mode changes and what it leaves alone.
 - *A `?` appears in the PDF*: no bundled font has that character (`PM0035`). Symbols such as check marks, arrows, and
-  emoji do render through the font fallback chain, so replace the character (for example a private-use code point or
-  CJK text) or give the theme a font that has it (`help theme/typography`).
+  emoji do render through the font fallback chain, so replace the character (for example a private-use code point),
+  give the theme a font that has it (`help theme/typography`), or, for CJK, Hangul, Thai, and the like, add
+  `--system-fonts` so that an installed font draws it (`help theme/fonts`; the output then depends on the machine).
 - *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`, also for the data file of
   a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`. The `--theme`,
   `--project`, `-o`, `--log`, and `--results` files are not confined, but a font or image that a `--theme` file names

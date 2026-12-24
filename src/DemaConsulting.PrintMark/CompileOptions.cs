@@ -327,6 +327,41 @@ public sealed class CompileOptions
     internal string? ProducerOverride { get; init; }
 
     /// <summary>
+    ///     Gets a value indicating whether the fonts installed on the machine are used as the last resort for a character
+    ///     that no bundled font and no theme font has.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         <see langword="false"/> by default: nothing about the installed fonts is consulted, and the output is the same
+    ///         on every machine. With <see langword="true"/> an installed font draws a character only when nothing else has it
+    ///         (the bundled fonts and the fonts of the theme always win, so text that they cover is unchanged), only a font
+    ///         whose license flag allows embedding in a PDF file is used (a font that forbids it is never used, so PDF/A
+    ///         stays valid), and the choice is the same for the same machine. Each installed font that was used is reported
+    ///         once as <see cref="DiagnosticCodes.SystemFontUsed"/> (PM0046, information, which a strict build accepts), and a
+    ///         character that no installed font has is still reported as <see cref="DiagnosticCodes.MissingGlyph"/> (PM0035).
+    ///     </para>
+    ///     <para>
+    ///         The document then depends on the machine that builds it: another machine with other fonts gives other output.
+    ///         The text is drawn character by character without shaping or right-to-left reordering, so a script that needs
+    ///         them (Arabic, Devanagari, Thai) is drawn in isolated forms in logical order; the option suits occasional
+    ///         characters (CJK ideographs, Hangul, kana) better than text in those scripts. A project file has no key for it,
+    ///         because the machine is the business of whoever runs the build, as for <see cref="ProjectOverrides.Strict"/>; it
+    ///         applies to compilations of Markdown sources and of a loaded project alike.
+    ///     </para>
+    /// </remarks>
+    public bool UseSystemFonts { get; init; }
+
+    /// <summary>
+    ///     Gets the source of the installed faces that replaces the catalog of the machine, a seam for tests.
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> (the default) reads the fonts that are installed on the machine. A test gives the faces of a
+    ///     fixture folder, or a source that fails when asked, to prove what is consulted. Only used with
+    ///     <see cref="UseSystemFonts"/>. Not part of the public API.
+    /// </remarks>
+    internal Func<IEnumerable<DemaConsulting.Fonts.FontFace>>? SystemFaceSource { get; init; }
+
+    /// <summary>
     ///     The copied theme sources.
     /// </summary>
     private IReadOnlyList<ThemeSource> _themes = [];

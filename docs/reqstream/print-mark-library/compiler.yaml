@@ -939,6 +939,30 @@ sections:
               - PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate
               - PrintMarkCompiler_CompileProject_PdfA_FollowsProjectAndOptionsWin
 
+          - id: PrintMark-Compiler-SystemFonts
+            title: >-
+              The Compiler shall use installed fonts only when the options set `UseSystemFonts` (off by default), for
+              the compilation of Markdown sources and of a loaded project alike, shall leave the output of a document
+              that the bundled and theme fonts cover the same bytes with and without the option, shall consult nothing
+              about the installed fonts when the option is off, and shall report each installed font that was used once
+              as information (PM0046) after the document is rendered, which a strict project accepts, while a character
+              that no installed font has stays PM0035.
+            justification: |
+              Whether the machine takes part in a build is the choice of whoever runs it, as for strict mode, so
+              the option belongs to the compilation and not to a project file; by default nothing about the machine may
+              change the output, and with the option the author must be told which fonts were used, without a strict
+              build failing for the note.
+            tests:
+              - PrintMarkCompiler_SystemFonts_Off_NeverConsultsTheInstalledFonts
+              - PrintMarkCompiler_SystemFonts_On_InstalledFontDrawsTheCharacterOnlyItHas
+              - PrintMarkCompiler_SystemFonts_On_UsedManyTimes_IsReportedOnce
+              - PrintMarkCompiler_SystemFonts_On_StrictProject_AcceptsTheNoteAndKeepsPM0035ForTheRest
+              - PrintMarkCompiler_SystemFonts_Project_OptionOfTheCompilerApplies
+              - PrintMarkCompiler_SystemFonts_On_OutputIsDeterministicAndBundledTextIsUnchanged
+              - PrintMarkCompiler_SystemFonts_On_BundledFontWinsForACharacterBothHave
+              - PrintMarkCompiler_SystemFonts_On_ThemeFontStillWins
+              - PrintMarkCompiler_SystemFonts_On_PdfAAndAccessibilityPass
+
           - id: PrintMark-Compiler-Attachments
             title: >-
               The Compiler shall embed the Markdown sources in the PDF file as associated files, each once under its

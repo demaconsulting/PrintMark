@@ -4,12 +4,13 @@
 
 The FontLibrary unit provides the fonts to the rest of layout: the faces of the font packages and the custom fonts of a
 theme, and the fallback from one face to another for each character that a face lacks. Its source files are
-`Layout/FontLibrary.cs`, which also holds the supporting `FontFace` type and the `FaceRun` record, and
-`Layout/CustomFonts.cs`.
+`Layout/FontLibrary.cs`, which also holds the supporting `FontFace` type and the `FaceRun` record,
+`Layout/CustomFonts.cs`, and `Layout/SystemFonts.cs` (the installed fonts, which are opt-in).
 
 #### Purpose
 
-Output must not depend on fonts installed on the machine that compiles a document, and layout must measure with exactly
+Output must not depend on fonts installed on the machine that compiles a document unless the caller opts in, and layout
+must measure with exactly
 the font that the renderer draws with. PrintMark bundles no font file: the faces come from the Fonts Shared Package (the
 `DemaConsulting.Fonts` package and its data packages for Liberation, Noto Sans, Noto Sans Math, Noto Sans Symbols, and
 Noto Emoji). The unit is the only place that turns a family name with a weight and slant into a face, loads the faces
@@ -60,6 +61,29 @@ standard chain draws the characters that a custom face lacks. The faces that the
 by the face and the weight and slant that were asked for, so that one font file used for two requests is wrapped twice
 and each face reports the request it answers. `FontLibrary.BundledFamilies` is a read-only view of the family names of
 the standard chain (a `ReadOnlyCollection` over the shared array), so a caller cannot change the names.
+
+`SystemFonts` (file `Layout/SystemFonts.cs`) is the opt-in source of installed faces. A `FontLibrary` made without one
+(`null`, the default) never looks at an installed font: no field, cache, or scan exists for it. `SystemFonts.Installed`
+reads `SystemFontCatalog.Faces` of the Fonts package (the font folders of the operating system, scanned once per process
+when first asked for); `new SystemFonts(source)` takes any list of Fonts faces, which is how the tests use the faces of
+fixture fonts and how a source that fails when asked proves that nothing was read. The list is read lazily, once, on the
+first character that needs it, so a document that the bundled fonts cover never pays for the scan. The snapshot keeps
+the faces whose license flag permits embedding (`FontFace.IsEmbeddable`, the flag that the resolver option
+`EmbeddableOnly` applies; a face whose header cannot be read is dropped), removes a repeated face, and orders the rest
+by family, then weight and slant, then file name, then path and index in the file (each by ordinal comparison), so that
+the order does not depend on the order in which the machine lists its fonts. `SystemFonts.ScriptOf(codePoint)` is a
+small table of the scripts that installed fonts commonly cover and the bundled fonts lack (CJK, Hangul, Thai,
+Devanagari, Arabic, Hebrew, the other scripts of India, and a few more) by code point range, for the message about a
+missing character.
+
+The design does not append the installed faces to the fallback chain (`FontFallbackChain.Append`, which the Fonts
+documentation names as the route for glyph fallback from installed fonts) and does not set the resolver options
+`UseSystemFonts` and `EmbeddableOnly`: the options only make the resolver find a family by name among installed fonts
+(and stay off, so that a theme family never resolves to a font of the machine), and an appended chain would make one
+stage of the chain for every installed family (hundreds), could offer a face that PdfKit then refuses to load (an
+outline format or an embedding license that it rejects, which cannot be known without loading the font), and would blur
+the rule that the bundled chain decides everything it covers. The library asks the bundled chain first, exactly as
+without installed fonts, and consults the installed faces only for a character that the chain leaves uncovered.
 
 #### Key Methods
 
@@ -133,6 +157,39 @@ glyph like any other and becomes `?`. A text of characters that every face cover
 instance. Preconditions: `face` and `text` are not null. `BlockLayouter.MakeShowable` reports the `missing` characters
 as `PM0035` (Warning), once per distinct character; the compiler escalates the warning in a strict project.
 
+##### Installed fonts: FontLibrary.ChooseSystemFace, FontLibrary.SystemFontReport
+
+`Split` and `MakeShowable` ask the bundled chain first (`GlyphFallback.SplitRuns` over the standard chain). Only for a
+character that the face of its stretch lacks, that is not white space the chain can draw, and that needs a glyph
+(`GlyphFallback.NeedsGlyph`: not a control, a joiner, or a selector), and only when the library has a `SystemFonts`,
+they call `ChooseSystemFace(primary, codePoint)`; `MakeShowable` then keeps the character (and `Split` draws it) instead
+of replacing it by a question mark. The choice is cached per weight, slant, and character. The families of the snapshot
+are tried in their stable order (grouped by family name, ignoring case, in order of the first face); in a family the
+faces that cover the character (`FontFace.Covers`, read lazily, so the faces of the families after the winning one are
+never read) are ordered by how well their weight and slant match those of the text (a different weight counts 2, a
+different slant 1; the order of the snapshot decides between equals), and the first that PdfKit loads and that maps the
+character to a glyph is chosen. A face that PdfKit refuses (`PdfFormatException`, `PdfUnsupportedFeatureException`,
+`PdfFontLicenseException`, or a file that cannot be read any more) is remembered as unusable and skipped, so a character
+that only such a face has stays missing and is reported as `PM0035` as without installed fonts. The chosen face becomes
+a `FaceRun` face like a fallback face (its `PdfEmbeddedFont` is loaded once and shared), and measuring and drawing use
+it, so the width that was measured is the width that is drawn; kerning applies as for any face. The first use of a face
+records the face and the character in a thread-safe set.
+
+`SystemFontReport()` returns one `PM0046` (Info) for each recorded face, ordered by family, file name, and face index,
+with the characters in order of their code points (the first eight, then a count): "The installed font 'Family' (file
+'name.ttf') draws N character(s) that no bundled or theme font has: U+4E2D, ... The document now depends on the fonts
+installed on this machine; a machine without this font shows these characters as '?' (PM0035)." The message names the
+file name without its folder, so the private folder structure of the machine is not written to logs; the face index
+follows the file name for a face of a collection. The compiler calls it after layout and rendering, when every face has
+been asked for. A library without installed fonts returns an empty list. The characters of a note are those that layout
+and rendering asked the face to draw or measure, so a character that was measured in a trial layout counts.
+
+Limitations: text is drawn character by character through the Unicode character map of the font (PdfKit does no shaping,
+substitution, or bidirectional reordering), so scripts whose letters change shape in context or are reordered (Arabic,
+Devanagari, Thai with stacked marks) are drawn in logical order with isolated forms, and the option suits single CJK
+ideographs, kana, and Hangul syllables better than such text. The bold and italic of the text are not synthesized for an
+installed face that lacks them.
+
 #### Error Handling
 
 An unknown or null family is rejected with `ArgumentException` or `ArgumentNullException`: a theme that names a font
@@ -145,17 +202,23 @@ resources of the package assemblies; PdfKit validates a font when it is loaded, 
 handled locally: it is reported as `PM0018` and the other faces and families still load, so that one bad file does not
 stop the document.
 
+A face of an installed font that cannot be used (it forbids embedding, or PdfKit refuses to load it) is never an error:
+it is skipped and the character is reported as missing as without installed fonts. A source of installed faces that
+throws is a defect of the source and propagates from the call that first needed it (the scan of the Fonts package itself
+is tolerant of unreadable files and gives an empty list on a machine without fonts).
+
 #### Dependencies
 
-- **Fonts** (Shared Package): the faces, their license texts, the family resolution, and the glyph fallback; see *Fonts
-  Integration Design*.
+- **Fonts** (Shared Package): the faces, their license texts, the family resolution, and the glyph fallback, and, only
+  when installed fonts are on, `SystemFontCatalog.Faces`, `FontFace.IsEmbeddable`, `Covers`, `FileName`, and
+  `FaceIndex`; see *Fonts Integration Design*.
 - **PdfKit** (Shared Package): `PdfEmbeddedFont` loads the faces, measures text with and without kerning, and maps
   characters to glyphs; see *PdfKit Integration Design*.
 - **FileScope** (Shared Package): the resolver through which custom font files are read; see *FileScope Integration
   Design*.
 - **BuiltInTheme** (Theming): the constants naming the bundled families.
 - **Theme** (Theming): the font specifications of a theme.
-- **Compiler**: the `Diagnostic` type and the code `PM0018`.
+- **Compiler**: the `Diagnostic` type and the codes `PM0018` and `PM0046`.
 
 #### Callers
 
@@ -163,4 +226,5 @@ stop the document.
 `PM0035`), `SvgTranslator` (`ResolveList`, measuring, and the stretches of a text), `Paginator` and `PageLayerPainter`
 (header, footer, and layer faces and measuring), `PageLayout` (the type of a run's face), and the renderer and the
 `VectorPainter` (drawing the stretches of a text, each with `FaceRun.Face.Font`). The compiler creates the library of a
-compilation from the kerning switch and the custom fonts of the theme.
+compilation from the kerning switch, the custom fonts of the theme, and, only for `CompileOptions.UseSystemFonts`, the
+installed fonts, and asks the library for the report of the installed fonts that were used.

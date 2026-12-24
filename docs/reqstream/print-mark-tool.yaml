@@ -374,6 +374,24 @@ sections:
         tests:
           - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
 
+      - id: PrintMark-Tool-SystemFonts
+        title: >-
+          The tool shall, when `--system-fonts` is given, draw a character that no bundled or theme font has (CJK,
+          Hangul, Thai, and the like) with an installed font that may be embedded, report each installed font that was
+          used once as information, keep exit code 0 with `--strict` for that note, and list the option in its usage
+          text and help; without the option the output shall not depend on the fonts of the machine, and the warning
+          about such a character shall suggest the option.
+        tags: [system]
+        justification: |
+          A build that needs an occasional character in a script that the bundled fonts lack must be able to get it
+          without editing a project, and must be able to see and to refuse the dependence on the machine: the option is
+          off by default, the note names the font, and the warning tells the author how to get the character drawn.
+        children:
+          - PrintMark-Cli-SystemFonts
+        tests:
+          - PrintMarkTool_SystemFontsOption_Provided_DrawsWithInstalledFontOrKeepsTheWarning
+          - Program_Run_WithHelpFlag_ListsEveryCompileOption
+
       - id: PrintMark-Tool-PandocBase
         title: >-
           The tool shall resolve the relative paths of a Pandoc defaults file against the folder of the defaults file

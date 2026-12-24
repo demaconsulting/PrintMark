@@ -63,7 +63,7 @@ options and project overrides and library diagnostics into messages.
   an argument that ends with `.yaml` or `.yml`), followed or preceded by `-o`/`--output <file>` and the options
   `--title <text>`, `--author <text>`, `--subject <text>`, `--keywords <list>`, `--language <tag>`, `--meta
   <key=value>` (repeatable), `--theme <file>` (repeatable), `--page-size letter|a4`, `--justify`,
-  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, `--strict`, and `--pandoc-base
+  `--number-headings`, `--pdfa none|a3a|a3b|a3u`, `--attach-sources`, `--system-fonts`, `--strict`, and `--pandoc-base
   working|defaults-file` (the folder that the relative paths of a Pandoc defaults file are relative to; the default is
   the file's `x-printmark: {base: ...}`, else the working folder); and the general options
   `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias

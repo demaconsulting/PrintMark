@@ -51,7 +51,7 @@ public class HelpCommandTests
     private static readonly string[] AllOptions =
     [
         "--project", "-o", "--output", "--title", "--author", "--subject", "--keywords", "--language", "--meta",
-        "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources",
+        "--strict", "--theme", "--page-size", "--justify", "--number-headings", "--pdfa", "--attach-sources", "--system-fonts",
         "-v", "--version", "-?", "-h", "--help", "--silent", "--log", "--file-access", "--allow-root",
         "--validate", "--results", "--result", "--depth"
     ];

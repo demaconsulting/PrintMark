@@ -657,6 +657,53 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that <c>--system-fonts</c> flows from the context through the compile command to the compiler for Markdown
+    ///     files and for a project: without it a CJK character is the warning that suggests the option, and with it the
+    ///     warning is never worded as a suggestion (the character is drawn with an installed font, or stays missing on a
+    ///     machine that has none), with the same result for both ways of compiling.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_SystemFontsFlow_ContextAndCompileCommand_ReachesTheCompiler()
+    {
+        // Arrange: a CJK character in a Markdown file and in a project
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var markdown = folder.WriteText("cjk.md", "Text \u4E2D end.\n");
+        var project = folder.WriteText("printmark.yaml", "printmark: 1\nfiles: [cjk.md]\n");
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        string Run(params string[] args)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Console.SetOut(output);
+            Console.SetError(error);
+            try
+            {
+                using var context = Context.Create(args);
+                CompileCommand.Run(context);
+                Assert.Equal(0, context.ExitCode);
+                return output + error.ToString();
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+                Console.SetError(originalError);
+            }
+        }
+
+        // Act
+        var offFiles = Run(markdown, "-o", folder.PathOf("off-files.pdf"));
+        var onFiles = Run(markdown, "-o", folder.PathOf("on-files.pdf"), "--system-fonts");
+        var offProject = Run(project, "-o", folder.PathOf("off-project.pdf"));
+        var onProject = Run(project, "-o", folder.PathOf("on-project.pdf"), "--system-fonts");
+
+        // Assert
+        Assert.All(new[] { offFiles, offProject }, text => Assert.Contains("--system-fonts", text, StringComparison.Ordinal));
+        Assert.All(new[] { onFiles, onProject }, text => Assert.DoesNotContain("--system-fonts", text, StringComparison.Ordinal));
+        Assert.Equal(onFiles.Contains("PM0046", StringComparison.Ordinal), onProject.Contains("PM0046", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Test that <c>--pandoc-base</c> flows from the context through the compile command to the project loader: a
     ///     defaults file with bare names compiles with <c>defaults-file</c> and is refused with <c>working</c>.
     /// </summary>

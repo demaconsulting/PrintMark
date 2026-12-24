@@ -44,7 +44,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def CompileOptions {
-        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no content resolver; no themes given as text). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
+        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no content resolver; no themes given as text; installed fonts off). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
@@ -58,6 +58,10 @@ package PrintMarkLibrary_Compiler {
         attribute compressStreams : Boolean;
         attribute pdfA : PdfALevel [0..1];
         attribute attachSources : Boolean [0..1];
+        // Whether the fonts installed on the machine are the last resort for a character that no bundled and no theme font
+        // has; off by default, so that the output does not depend on the machine; applies to sources and to a project alike
+        // and is not a key of a project file
+        attribute useSystemFonts : Boolean;
         // The base address that links to files outside the document are made absolute with; it must be an absolute
         // http or https address, which a compiler checks when it is created
         attribute linkBaseUrl : String [0..1];
@@ -114,7 +118,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, nothing is reported) when the metadata key canvasnet-math says false, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode), and the generation of the revision history and signatories parts are part of this unit. */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, nothing is reported) when the metadata key canvasnet-math says false, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode, and PM0046 for an installed font that was used, a note), and the generation of the revision history and signatories parts are part of this unit. */
 
         attribute options : CompileOptions;
 
@@ -144,6 +148,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");

@@ -31,7 +31,8 @@ warnings that are found while a project or theme is loaded become errors (an unk
 file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
 (`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
 without a value in a page header or footer is a warning instead of a note. The other warnings that are found later,
-while the pages are laid out, stay warnings. See *Command-Line Reference*.
+while the pages are laid out, stay warnings, and so do the notes (for example `PM0046`, an installed font that was
+used). See *Command-Line Reference*.
 
 ## The Codes
 
@@ -82,6 +83,7 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
 | `PM0044` | Warning (Error, strict) | A picture option does nothing: unknown, or not used by the kind of picture |
 | `PM0045` | Warning (Error, strict) | An equation is shown as TeX: it cannot be drawn, or is in a heading |
+| `PM0046` | Info | An installed font drew characters (`--system-fonts`); the output depends on this machine |
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 
@@ -135,8 +137,18 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
   character such as U+E000 or Japanese text. A character that the font of the text lacks is drawn with the first face of
   the fallback chain that has it, so check marks, crosses, warning signs, arrows, mathematical symbols, and emoji are
   drawn and not reported. Only when no font of the chain has the character is it replaced by a question mark. Replace
-  the character, or give a theme a font that has it, see *Themes*. It is a warning, and an error in a strict build, like
+  the character, or give a theme a font that has it, see *Themes*. For a character of a script that installed fonts
+  commonly cover (CJK ideographs and kana, Hangul, Thai, Devanagari, Arabic, Hebrew, and other scripts of India) the
+  message names the script and suggests `--system-fonts` (`CompileOptions.UseSystemFonts` in the library), and warns
+  that the output then depends on the fonts installed on the machine that builds the document; a character of no such
+  script (a private-use character, a symbol) gets no suggestion. It is a warning, and an error in a strict build, like
   `PM0019`, `PM0024`, and `PM0025`.
+- `PM0046` is information, reported only with `--system-fonts` (`UseSystemFonts`): an installed font drew characters
+  that no bundled or theme font has. The message names the family, the file name without its folder, and the characters
+  (the first eight, then a count), once for each installed font that was used, and says that the document now depends on
+  the fonts installed on this machine. A strict build accepts it. A character that no installed font that may be
+  embedded has is `PM0035` as before, without the suggestion. See *Option That Uses Installed Fonts* in *Command-Line
+  Reference*.
 - `PM0008` is retired. Before version 0.1.1 it reported a character that became a question mark, and `PM0035` reported a
   status symbol that was replaced by a look-alike; those symbols are drawn as written now.
 - `PM0018` is an error when a font file cannot be read, is not a font, is a font collection, uses an unsupported

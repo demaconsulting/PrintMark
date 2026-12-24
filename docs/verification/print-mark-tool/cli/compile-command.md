@@ -427,6 +427,18 @@ the second has no PDF/A identification, and the third identifies itself as PDF/A
 and the file without the option embeds nothing. This scenario is tested by
 `CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources`.
 
+**CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions**: A compile function that records the
+options is run without and with `--system-fonts`; `UseSystemFonts` is false and then true. This scenario is tested by
+`CompileCommand_Run_SystemFontsOption_SetsUseSystemFontsOfTheCompileOptions`.
+
+**CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects**: A Markdown file with a CJK character is
+compiled as plain files, as a project, and as files that go through a project (`--meta`), without and with
+`--system-fonts`, with the real library and the fonts of the machine, whatever they are; without the option the warning
+`PM0035` suggests the option; with it the output never suggests the option and has either the note `PM0046` (a font was
+found) or the warning without the suggestion; text that the bundled fonts cover gives the same file with and without the
+option and no note. This scenario is tested by
+`CompileCommand_Run_SystemFontsOption_ReachesTheCompilerForFilesAndProjects`.
+
 **CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile**: A Pandoc defaults file that names its
 input by a bare name is compiled without the option, which reports the file as missing with exit code 1, and with
 `--pandoc-base defaults-file`, which writes the PDF file. This scenario is tested by

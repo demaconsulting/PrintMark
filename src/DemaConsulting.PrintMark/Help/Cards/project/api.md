@@ -63,7 +63,9 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   reads its assets from its own folder only.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
-the PDF/A level, and whether the sources are attached. They win over the project and the themes. Plain Markdown that is
+the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts as the last resort for
+characters that no bundled font has; off by default, and not a project key because the machine is the host's business;
+see [[theme/typography]]). They win over the project and the themes. Plain Markdown that is
 compiled without a project takes its themes in `CompileOptions.Themes`, layered between the built-in theme and the page
 size, justification, and numbering options; a project does not use `CompileOptions.Themes`.
 
