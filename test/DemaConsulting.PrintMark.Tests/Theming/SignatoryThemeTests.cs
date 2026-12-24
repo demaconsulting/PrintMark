@@ -335,6 +335,90 @@ public class SignatoryThemeTests
     }
 
     /// <summary>
+    ///     Proves that a <c>signatories</c> layer reads its continuation template and title, that a layer that says nothing
+    ///     has none (the theme applies), that a value that is not text is an error with file and line, and that a class
+    ///     the title of the continuation names must be defined like for the title.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoriesLayer_ContinuationKeys_AreReadAndInvalidOnesReported()
+    {
+        // Arrange
+        const string good = """
+            page-templates:
+              cover:
+                layers:
+                  - id: sign
+                    kind: signatories
+                    continuation-template: extra
+                    continuation-title: "[Approvals]{.label} (page 2)"
+                    box: {of: content, left: 0, right: 0, top: 10}
+                  - {id: plain, kind: signatories, box: {of: content, left: 0, right: 0, top: 200}}
+                styles:
+                  spans:
+                    label: {bold: true}
+
+            """;
+        const string bad = """
+            page-templates:
+              cover:
+                layers:
+                  - kind: signatories
+                    continuation-template: [a]
+                    continuation-title: "[Approvals]{.ghost}"
+                    box: {of: content, left: 0, right: 0, top: 10}
+
+            """;
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(good, diagnostics);
+        var problems = new List<Diagnostic>();
+        _ = Bind(bad, problems);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers.OfType<SignatoriesLayer>().ToList();
+        Assert.Equal(("extra", "[Approvals]{.label} (page 2)"), (layers[0].ContinuationTemplate, layers[0].ContinuationTitle));
+        Assert.Equal((null, null), (layers[1].ContinuationTemplate, layers[1].ContinuationTitle));
+        Assert.Contains(problems, d => d.Severity == DiagnosticSeverity.Error && d.Line == 6 && d.Message.Contains("'continuation-template'", StringComparison.Ordinal));
+        Assert.Contains(problems, d => d.Severity == DiagnosticSeverity.Error && d.Line == 7 && d.Message.Contains("ghost", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves the <c>continued-marker</c> option of the signatories: <c>(continued)</c> is the default, a text is read, an
+    ///     empty text and the keyword none turn the marker off, a higher layer wins, and a value that is not text is one
+    ///     error (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryContinuedMarker_TextOrOff_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  continued-marker: {VALUE}\n",
+            theme => theme.Signatories.ContinuedMarker,
+            "(continued)",
+            [("\"(cont.)\"", "(cont.)"), ("\"\"", string.Empty), ("none", string.Empty)],
+            ["[a]", "{a: b}"]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>continuation-template</c> option of the signatories: no template is the default (the content
+    ///     template of the theme applies), a name is read, a higher layer wins, and a value that is not text is one error
+    ///     (PM0012) with its file and line after which the default applies.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryContinuationTemplate_Name_DefaultLayersAndInvalid()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  continuation-template: {VALUE}\n",
+            theme => theme.Signatories.ContinuationTemplate,
+            null,
+            [("extra", "extra"), ("body", "body")],
+            ["[a]", "{a: b}"]);
+    }
+
+    /// <summary>
     ///     Proves the <c>layout</c> option of the signatories: <c>table</c> is the default, <c>stacked</c> is read, a higher
     ///     layer wins, and any other value is one error (PM0012) with its file and line after which the table layout applies.
     /// </summary>
@@ -375,6 +459,25 @@ public class SignatoryThemeTests
                 "[\"{signature-line:0ch}\"]", "[\"{signature-line:201ch}\"]", "[\"{signature-line:1.5ch}\"]",
                 "[\"{date-line:0pt}\"]", "[\"{date-line:2001pt}\"]", "[\"{date-line:50%}\"]", "[\"{date-line:2em}\"]", "[\"{date-line:wide}\"]"
             ]);
+    }
+
+    /// <summary>
+    ///     Proves that a line token with a wrong length inside a conditional group of a row template is reported like one
+    ///     outside a group, and that a valid token in a group is accepted.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_SignatoryRowsWithConditionalGroup_ChecksTheLineTokensInsideTheGroup()
+    {
+        // Act / Assert
+        SignatoryOptionChecks.Check(
+            "signatories:\n  rows: {VALUE}\n",
+            theme => theme.Signatories.Rows,
+            new[] { "{signature-line} {date-line}", "{name}", "{role}", "{company}" },
+            [
+                ("[\"{name}{?, {role}}\", \"{? {signature-line:30ch}}\"]", new[] { "{name}{?, {role}}", "{? {signature-line:30ch}}" }),
+                ("[\"{?{date-line:2cm} {name}}\"]", new[] { "{?{date-line:2cm} {name}}" })
+            ],
+            ["[\"{? {signature-line:0ch}}\"]", "[\"{name}{?, {date-line:wide}}\"]"]);
     }
 
     /// <summary>

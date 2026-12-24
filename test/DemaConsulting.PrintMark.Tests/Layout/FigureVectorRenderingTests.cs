@@ -12,7 +12,7 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 ///     Tests for figures that are drawn as vector graphics in the finished PDF file: a Mermaid, a PlantUML, and a Vega-Lite
 ///     diagram and an SVG file as paths and real text with no image object; the tagging (Figure element with alternative text
 ///     and bounding box, or an artifact), PDF/UA and PDF/A, repeatable bytes, the same layout as the pixels, every fallback to
-///     pixels with its Info note, and the errors that stay errors.
+///     pixels with its Warning, and the errors that stay errors.
 /// </summary>
 public class FigureVectorRenderingTests
 {
@@ -583,14 +583,14 @@ public class FigureVectorRenderingTests
 
     /// <summary>
     ///     Proves that an SVG with a gradient, an embedded image, or a character outside the bundled fonts is drawn as pixels
-    ///     with one Info PM0038 note that has the line, and that the document is otherwise as before.
+    ///     with one Warning PM0038 that has the line, and that the document is otherwise as before.
     /// </summary>
     [Theory]
     [InlineData("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#fff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>", "gradient")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><image href=\"missing.png\" width=\"10\" height=\"10\"/>", "image")]
     [InlineData("<rect width=\"200\" height=\"100\" fill=\"#ccc\"/><text x=\"5\" y=\"30\">\u65E5\u672C\u8A9E</text>", "U+65E5")]
     [InlineData("<path d=\"M 10 10 L 100 50\" stroke=\"#000\" marker-end=\"url(#nope)\"/>", "marker 'nope'")]
-    public void PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038(string body, string expected)
+    public void PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithWarningPM0038(string body, string expected)
     {
         // Arrange
         using var workspace = new FigureWorkspace();
@@ -601,7 +601,7 @@ public class FigureVectorRenderingTests
 
         // Assert
         var note = Assert.Single(InfoVectorFallbacks(result.Diagnostics));
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
         Assert.Equal(3, note.Line);
         Assert.Equal(FigureWorkspace.Source, note.Source);
         Assert.Contains(expected, note.Message, StringComparison.Ordinal);
@@ -612,53 +612,56 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
-    ///     Proves that a diagram compiled with no file scope is drawn as pixels as it always was, with the Info note that says
-    ///     why.
+    ///     Proves that a diagram compiled with no file scope is still a vector drawing (paths and extractable labels, no image
+    ///     object) and gives no PM0038: the private scratch folder of the tool is open whatever the scope.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038()
+    public void PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback()
     {
         // Act
         var bytes = new PrintMarkCompiler().Compile([new MarkdownSource("doc.md", "# Title\n\n" + Flow)], out var result);
 
         // Assert
-        var note = Assert.Single(InfoVectorFallbacks(result.Diagnostics));
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
-        Assert.Contains("no file scope", note.Message, StringComparison.Ordinal);
-        Assert.Contains("The diagram (.mmd)", note.Message, StringComparison.Ordinal);
+        Assert.Empty(InfoVectorFallbacks(result.Diagnostics));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
         using var pdf = PdfReadback.Open(bytes);
-        Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+        AssertVector(pdf);
+        Assert.Contains("Start", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a diagram compiled through a contained scope is drawn as pixels with the Info note, while an SVG file
-    ///     through the same scope stays a drawing.
+    ///     Proves that a diagram compiled through a scope that confines file access (within and block) is a vector drawing as
+    ///     well, like the SVG file through the same scope, with no PM0038.
     /// </summary>
-    [Fact]
-    public void PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector()
+    [Theory]
+    [InlineData(LinkMode.Within)]
+    [InlineData(LinkMode.Block)]
+    public void PdfRenderer_Render_FigureVector_ContainedScope_DiagramAndSvgAreVector(LinkMode mode)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("rich.svg", RichSvg);
-        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], mode);
         var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = contained, CompressStreams = false });
 
         // Act
-        var bytes = compiler.Compile([new MarkdownSource("doc.md", "# Title\n\n![Rich](rich.svg)\n\n" + Flow)], out var result);
+        var bytes = compiler.Compile([new MarkdownSource("doc.md", "# Title\n\n![Rich](rich.svg)\n\n" + Flow + "\n" + Chart)], out var result);
 
         // Assert
-        var note = Assert.Single(InfoVectorFallbacks(result.Diagnostics));
-        Assert.Contains("confines file access", note.Message, StringComparison.Ordinal);
+        Assert.Empty(InfoVectorFallbacks(result.Diagnostics));
         using var pdf = PdfReadback.Open(bytes);
-        Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+        AssertVector(pdf);
         Assert.Contains("Hello SVG", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("Start", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("Quarterly", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a scratch export that is not available gives pixels and an Info note, never a warning or an error.
+    ///     Proves that a scratch export that is not available gives pixels and a Warning PM0038 (not an error), and that the
+    ///     strict layout stage makes the same diagnostic an error.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038()
+    public void PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038()
     {
         // Arrange: a library whose export reports that it cannot use a scratch folder
         var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Unavailable("the scratch export of the diagram failed (IOException)"));
@@ -672,13 +675,17 @@ public class FigureVectorRenderingTests
 
         // Act
         using var pdf = RenderingTestSupport.Render(layout, out _, new RenderSettings("Test", null, null, [], "en-US", null, false));
+        var strict = PrintMarkCompiler.ApplyStrictToLayout(layout.Diagnostics, true);
+        var lax = PrintMarkCompiler.ApplyStrictToLayout(layout.Diagnostics, false);
 
         // Assert
         var note = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
         Assert.Contains("scratch export", note.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity > DiagnosticSeverity.Warning);
         Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lax, d => d.Code == DiagnosticCodes.VectorFallback).Severity);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strict, d => d.Code == DiagnosticCodes.VectorFallback).Severity);
     }
 
     /// <summary>

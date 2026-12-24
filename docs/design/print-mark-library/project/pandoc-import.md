@@ -13,16 +13,20 @@ know where a project came from.
 #### Data Model
 
 The unit is a stateless static class with two key lists: the keys that only steer Pandoc and are ignored, and the keys
-that are mapped (`input-files`, `metadata-files`, `metadata`, `variables`, `resource-path`, `table-of-contents`, `toc`,
-`toc-depth`, `number-sections`, and `template`). The ignored list follows the Pandoc defaults schema: filters
-(`filters`, `lua-filter`), readers and writers (`from`, `to`, `reader`, `writer`, `output-file`), the PDF engine
-(`pdf-engine`, `pdf-engine-opt`), citations (`citeproc`, `bibliography`, `csl`, `citation-abbreviations`, `cite-method`,
-`natbib`, `biblatex`), includes (`include-in-header`, `include-before-body`, `include-after-body`), logging and
-behavior of Pandoc itself (`verbosity`, `log-file`, `trace`, `sandbox`, `fail-if-warnings`, `data-dir`, `defaults`),
-the formats of other writers (`css`, `epub-*`, `slide-level`, `incremental`, and the like), and the layout options
-that PrintMark takes from its theme (`columns`, `dpi`, `wrap`, `tab-stop`, `highlight-style`, and the like); the list is
-in `PandocImport.cs` and is kept against the schema. The result is a `ProjectFile` with a folder equal to the folder of
-the defaults file, the metadata, the paths, the heading numbering flag, and the parts.
+that are mapped (`input-files` and `input-file`, `metadata-files` and `metadata-file`, `metadata`, `variables`,
+`resource-path`, `table-of-contents`, `toc`, `toc-depth`, and `number-sections`). `template` is not mapped: it is the
+first of the ignored keys, because the theme replaces it. The ignored list is the set of keys of the defaults files that
+the Pandoc user's guide documents (its section on defaults files), together with the older names that earlier releases
+accept: filters (`filters`, `lua-filter`), readers and writers (`from`, `to`, `reader`, `writer`, `output-file`), the
+PDF engine (`pdf-engine`, `pdf-engine-opt`, `pdf-engine-opts`), citations (`citeproc`, `bibliography`, `csl`,
+`citation-abbreviations`, `cite-method`, `natbib`, `biblatex`), includes (`include-in-header`, `include-before-body`,
+`include-after-body`), logging and behavior of Pandoc itself (`verbosity`, `log-file`, `trace`, `sandbox`,
+`fail-if-warnings`, `data-dir`, `defaults`, `dump-args`, `ignore-args`, `no-check-certificate`), the formats of other
+writers (`css`, `epub-*`, `slide-level`, `split-level`, `chunk-template`, `incremental`, `ipynb-output`, `typst-inputs`,
+`list-of-figures`, `list-of-tables`, and the like), and the layout options that PrintMark takes from its theme
+(`columns`, `dpi`, `wrap`, `tab-stop`, `highlight-style`, `syntax-highlighting`, and the like); the list is in
+`PandocImport.cs` and is checked by a test that holds the whole documented set. The result is a `ProjectFile` with a
+folder equal to the folder of the defaults file, the metadata, the paths, the heading numbering flag, and the parts.
 
 #### Key Methods
 
@@ -35,11 +39,13 @@ file as the scope knows it, used for the name of the file in diagnostics and for
 Preconditions: the caller has read the file with `YamlReader` and got a map; an empty or non-map file is the caller's
 case. No argument is null.
 
-1. Reports keys: `template` is a warning (`PM0014`: the theme lays pages out); a steering key is an Info (`PM0014`); any
+1. Reports keys: every key of the Pandoc defaults schema that is not mapped (`template`, `filters`, `css`, `pdf-engine`,
+   the includes, and the rest of the list in `IgnoredKeys`) only steers Pandoc or its templates, which the theme
+   replaces, so it is an Info (`PM0014`, never failing a strict build); any
    key that is neither mapped nor steering is an unknown key (`PM0013`) with the nearest key. Each report has the line
    of the key.
-2. Resolves `input-files`, `metadata-files`, and `resource-path` relative to the working folder (the base folder of the
-   scope), with `${.}` for the folder of the defaults file.
+2. Resolves `input-files` and `input-file`, `metadata-files` and `metadata-file`, and `resource-path` relative to the
+   working folder (the base folder of the scope), with `${.}` for the folder of the defaults file.
 3. Reads `variables` and `metadata` as metadata and layers them, variables first, so that metadata wins.
 4. `number-sections: true` turns heading numbers on.
 5. Checks both `table-of-contents` and `toc` (each must be `true` or `false`, whichever order they are written in, and

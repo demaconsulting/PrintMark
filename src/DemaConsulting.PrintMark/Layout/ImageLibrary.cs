@@ -58,10 +58,10 @@ internal sealed record PictureProblem(string Code, string Message);
 ///     </para>
 ///     <para>
 ///         The vector sources (SVG, Mermaid, PlantUML, Vega-Lite) are drawn as vectors when they can be: an SVG is translated
-///         by <see cref="SvgTranslator"/>, and the SVG of a diagram is exported by <see cref="CanvasNetSvgExport"/> (only
-///         through a trusted file scope) and translated the same way. The drawing has the natural size that the pixel
+///         by <see cref="SvgTranslator"/>, and the SVG of a diagram is exported by <see cref="CanvasNetSvgExport"/> (through
+///         the private scratch folder of the library, under every file scope) and translated the same way. The drawing has the natural size that the pixel
 ///         drawing has, so the layout is identical. A source that cannot be drawn as vectors (a gradient, a pattern, a
-///         character that no bundled font has, too many operations, a scope that does not allow the export) is drawn
+///         character that no bundled font has, too many operations, a scratch folder that cannot be made) is drawn
 ///         into pixels by CanvasNet as before, and the reason is kept in <see cref="Picture.FallbackReason"/> for the
 ///         caller to report. A mistake in the source is a problem, not a fallback.
 ///     </para>
@@ -135,8 +135,11 @@ internal sealed class ImageLibrary
     ///         a file that a picture names is not read by CanvasNet but, if ever wanted, by the library through the scope.
     ///     </para>
     ///     <para>
-    ///         The export of a diagram to SVG reads a file of its own scratch folder and has its own policy, confined to that
-    ///         folder (see <see cref="CanvasNetSvgExport"/>).
+    ///         The export of a diagram to SVG reads a file of its own private scratch folder and has its own policy, confined to
+    ///         that folder (see <see cref="CanvasNetSvgExport"/>), whatever the file scope of the compile. The one file that
+    ///         a picture may name is the data file of a Vega-Lite chart: the library reads it through the file scope, which
+    ///         decides on the file that is really opened, and gives the renderer only the approved bytes, as a copy in the
+    ///         scratch folder (see <see cref="ChartDataPaths"/>), on the export route and on the route that draws pixels alike.
     ///     </para>
     /// </remarks>
     internal static FileAccessPolicy PictureFileAccess { get; } = FileAccessPolicy.FromDelegate(
@@ -156,6 +159,21 @@ internal sealed class ImageLibrary
         Width = width > 0 ? width : null,
         MaxDecodedPixels = MaxDecodedPixels,
         FileAccess = PictureFileAccess
+    };
+
+    /// <summary>
+    ///     Makes the options of a render of a chart whose approved data files are in a private folder: the folder to look in,
+    ///     and a policy that allows that folder alone.
+    /// </summary>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="folder">The private folder that holds the copies of the data files.</param>
+    /// <returns>The options.</returns>
+    internal static ViewerRenderOptions PictureOptions(int width, string folder) => new()
+    {
+        Width = width > 0 ? width : null,
+        MaxDecodedPixels = MaxDecodedPixels,
+        Folder = folder,
+        FileAccess = FileAccessPolicy.UnderRoots(folder)
     };
 
     /// <summary>
@@ -187,6 +205,11 @@ internal sealed class ImageLibrary
     ///     The bytes of the sources of figures by key (see <see cref="KeyOf"/>): the bytes, or the reason they cannot be had.
     /// </summary>
     private readonly Dictionary<string, (byte[]? Bytes, PictureProblem? Problem)> _sources = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     The data files of the charts by source key, as the file scope allowed them to be read.
+    /// </summary>
+    private readonly Dictionary<string, IReadOnlyList<ChartFile>> _chartFiles = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     The decoded or drawn pictures by source key and pixel width (0 for the natural size).
@@ -245,7 +268,7 @@ internal sealed class ImageLibrary
     /// <param name="scope">The file scope images are looked for through, or <see langword="null"/> for a library with no files.</param>
     /// <param name="folders">The resource folders searched after the path as written.</param>
     /// <param name="reader">Reads the bytes of an existing file, or <see langword="null"/> for the way of <paramref name="scope"/> (and no files without a scope).</param>
-    /// <param name="exporter">Exports the SVG of a diagram, or <see langword="null"/> for the export through a scratch folder of <paramref name="scope"/>.</param>
+    /// <param name="exporter">Exports the SVG of a diagram, or <see langword="null"/> for the export through a private scratch folder.</param>
     internal ImageLibrary(Scope? scope, IReadOnlyList<string> folders, FileReader? reader, SvgExporter? exporter)
     {
         _scope = scope;
@@ -267,11 +290,11 @@ internal sealed class ImageLibrary
     /// <summary>
     ///     Exports the SVG of a diagram.
     /// </summary>
-    /// <param name="scope">The file scope of the library, or <see langword="null"/> for none.</param>
     /// <param name="source">The bytes of the diagram text.</param>
     /// <param name="extension">The extension that names the kind of diagram.</param>
+    /// <param name="files">The data files of a chart that the file scope allowed to be read (none for any other diagram).</param>
     /// <returns>The SVG with its natural size, a problem with the source, or the reason that nothing was exported.</returns>
-    internal delegate SvgExportResult SvgExporter(Scope? scope, byte[] source, string extension);
+    internal delegate SvgExportResult SvgExporter(byte[] source, string extension, IReadOnlyList<ChartFile> files);
 
     /// <summary>
     ///     Gets a library that finds no image: a new library for every call, because a library caches the pictures that
@@ -340,7 +363,7 @@ internal sealed class ImageLibrary
     ///         Ask once without a width to learn the natural size of the picture, then again with the width in points that it
     ///         will be placed at. A raster picture is the same for both asks (the PDF file scales it). A vector source (SVG,
     ///         Mermaid, PlantUML, Vega-Lite) is a drawing with the natural size of its pixel drawing whenever
-    ///         <see cref="SvgTranslator"/> can draw it exactly (a diagram also needs a trusted file scope for the export), and
+    ///         <see cref="SvgTranslator"/> can draw it exactly (a diagram is exported through the private scratch folder, under every file scope), and
     ///         then both asks give the same drawing, which is sharp at any size. Otherwise the picture is drawn into pixels
     ///         and <see cref="Picture.FallbackReason"/> tells why: the pixels are drawn again when those needed at the dpi of
     ///         the style differ from the ones it has by more than ten percent; the width is limited by the style, by 8192
@@ -475,7 +498,7 @@ internal sealed class ImageLibrary
         }
         else
         {
-            var export = _exporter(_scope, bytes, extension);
+            var export = _exporter(bytes, extension, FilesOf(key));
             if (export.Problem is not null)
             {
                 return new VectorOutcome(null, export.Problem, string.Empty);
@@ -552,7 +575,9 @@ internal sealed class ImageLibrary
     {
         if (source.Text is { } text)
         {
-            return $"text|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
+            // A fenced chart names its data files relative to the Markdown file, so the same fence in another folder is another source
+            var folder = source.Extension is ".vl" or ".vl.json" ? ProjectPaths.FolderOf(sourceName) : string.Empty;
+            return $"text|{folder}|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
         }
 
         return $"file|{ProjectPaths.FolderOf(sourceName)}|{source.Path}";
@@ -573,7 +598,8 @@ internal sealed class ImageLibrary
 
         if (source.Text is { } text)
         {
-            return (Encoding.UTF8.GetBytes(text), null);
+            // A fenced chart names its data files relative to the Markdown file
+            return AnchorChart(KeyOf(source, sourceName), Encoding.UTF8.GetBytes(text), source.Extension, ProjectPaths.FolderOf(sourceName));
         }
 
         var path = source.Path ?? string.Empty;
@@ -600,9 +626,47 @@ internal sealed class ImageLibrary
             candidates.Add(path);
         }
 
-        var bytes = ReadFirst(candidates, path, out var code, out var message);
-        return bytes is null ? (null, new PictureProblem(code, message)) : (bytes, null);
+        var bytes = ReadFirst(candidates, path, out var code, out var message, out var found);
+
+        // A chart in a file names its data files relative to the folder that the file was found in
+        return bytes is null
+            ? (null, new PictureProblem(code, message))
+            : AnchorChart(KeyOf(source, sourceName), bytes, source.Extension, ProjectPaths.FolderOf(found!));
     }
+
+    /// <summary>
+    ///     Reads the data files of a Vega-Lite chart through the file scope and gives the chart the names of the copies; any
+    ///     other source is unchanged. A data file that the scope refuses, or that is missing, is a problem with the diagram.
+    /// </summary>
+    /// <param name="key">The key of the source, under which the data files are remembered.</param>
+    /// <param name="bytes">The bytes of the source.</param>
+    /// <param name="extension">The extension of the source.</param>
+    /// <param name="folder">The folder that relative addresses of the source start from.</param>
+    /// <returns>The bytes to draw from, or the problem.</returns>
+    private (byte[]? Bytes, PictureProblem? Problem) AnchorChart(string key, byte[] bytes, string extension, string folder)
+    {
+        if (extension is not (".vl" or ".vl.json"))
+        {
+            return (bytes, null);
+        }
+
+        var chart = ChartDataPaths.Anchor(bytes, folder, _scope);
+        if (chart.Problem is not null)
+        {
+            return (null, new PictureProblem(DiagnosticCodes.DiagramRenderFailed, chart.Problem));
+        }
+
+        _chartFiles[key] = chart.Files;
+        return (chart.Json, null);
+    }
+
+    /// <summary>
+    ///     Gets the data files of a chart that the file scope approved.
+    /// </summary>
+    /// <param name="key">The key of the source.</param>
+    /// <returns>The files, none for a source that is not a chart or has no data file.</returns>
+    private IReadOnlyList<ChartFile> FilesOf(string key) =>
+        _chartFiles.TryGetValue(key, out var files) ? files : [];
 
     /// <summary>
     ///     Decodes or draws a picture at a width and remembers the outcome.
@@ -614,7 +678,7 @@ internal sealed class ImageLibrary
             return known;
         }
 
-        var outcome = DecodeUncached(bytes, extension, width);
+        var outcome = DecodeUncached(bytes, extension, width, FilesOf(key));
         _pictures[(key, width)] = outcome;
         return outcome;
     }
@@ -625,8 +689,9 @@ internal sealed class ImageLibrary
     /// <param name="bytes">The bytes of the file or the text of the diagram.</param>
     /// <param name="extension">The extension of the source, which tells a vector source and a raster format that has no signature check.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="files">The data files of a chart that the file scope approved, or none.</param>
     /// <returns>The picture, or the problem when it cannot be used.</returns>
-    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(byte[] bytes, string extension, int width)
+    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(byte[] bytes, string extension, int width, IReadOnlyList<ChartFile> files)
     {
         var isPng = bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
         var isJpeg = bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
@@ -666,7 +731,7 @@ internal sealed class ImageLibrary
         {
             effective = ".jpg";
         }
-        return Render(bytes, "picture" + effective, width, isVector);
+        return Render(bytes, "picture" + effective, width, isVector, files);
     }
 
     /// <summary>
@@ -688,12 +753,32 @@ internal sealed class ImageLibrary
     /// <summary>
     ///     Decodes or draws a picture with CanvasNet and wraps the pixels as an image of the PDF file.
     /// </summary>
-    private static (Picture? Picture, PictureProblem? Problem) Render(byte[] bytes, string fileName, int width, bool isVector)
+    private static (Picture? Picture, PictureProblem? Problem) Render(byte[] bytes, string fileName, int width, bool isVector, IReadOnlyList<ChartFile> files)
     {
+        ScratchDirectory? scratch = null;
         try
         {
             using var stream = new MemoryStream(bytes, false);
-            using var rendered = CanvasNetViewer.Render(stream, fileName, PictureOptions(width));
+
+            // A chart that has data files is drawn with the copies that the file scope approved, in a private folder that is
+            // the only place the renderer may look; anything else is given no folder and a policy that denies every file
+            ViewerRenderOptions options;
+            if (files.Count > 0)
+            {
+                scratch = ScratchDirectory.Create("pm_vec_");
+                foreach (var file in files)
+                {
+                    scratch.Write(file.Name, file.Bytes);
+                }
+
+                options = PictureOptions(width, scratch.Path);
+            }
+            else
+            {
+                options = PictureOptions(width);
+            }
+
+            using var rendered = CanvasNetViewer.Render(stream, fileName, options);
             var surface = rendered.Surface;
             var pixels = new byte[checked(surface.Width * surface.Height * 4)];
             for (var y = 0; y < surface.Height; y++)
@@ -707,7 +792,7 @@ internal sealed class ImageLibrary
         }
         catch (ViewerException ex)
         {
-            return (null, new PictureProblem(CodeOf(ex.Code, isVector), Describe(isVector, ex)));
+            return (null, new PictureProblem(CodeOf(ex.Code, isVector), Describe(isVector, ex, scratch?.Path)));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException
             or FormatException or InvalidDataException or IOException or OverflowException or PdfFormatException
@@ -717,6 +802,10 @@ internal sealed class ImageLibrary
             return (null, new PictureProblem(
                 isVector ? DiagnosticCodes.DiagramRenderFailed : DiagnosticCodes.ImageNotDecodable,
                 $"The picture cannot be drawn: {ex.Message}"));
+        }
+        finally
+        {
+            scratch?.Dispose();
         }
     }
 
@@ -850,7 +939,7 @@ internal sealed class ImageLibrary
 
             // The same decoding as the pictures of figures: a file that the PDF library embeds as it is stays exact,
             // and a PNG with an alpha channel or interlacing is decoded to pixels instead of being refused
-            var (picture, picProblem) = DecodeUncached(bytes, isPng ? ".png" : ".jpg", 0);
+            var (picture, picProblem) = DecodeUncached(bytes, isPng ? ".png" : ".jpg", 0, []);
             return picture is null
                 ? (null, $"The image '{source}' cannot be used: {picProblem!.Message}")
                 : (picture.Image, string.Empty);
@@ -878,7 +967,7 @@ internal sealed class ImageLibrary
             }
         }
 
-        var bytes = ReadFirst(candidates, source, out var code, out problem);
+        var bytes = ReadFirst(candidates, source, out var code, out problem, out _);
         _ = code;
         return bytes;
     }
@@ -890,11 +979,13 @@ internal sealed class ImageLibrary
     /// <param name="source">The path as the author wrote it, for messages.</param>
     /// <param name="code">Receives the diagnostic code of the problem when nothing was read.</param>
     /// <param name="problem">Receives the reason when nothing was read.</param>
+    /// <param name="found">Receives the candidate that was read.</param>
     /// <returns>The bytes, or <see langword="null"/> when no candidate could be read.</returns>
-    private byte[]? ReadFirst(IReadOnlyList<string> candidates, string source, out string code, out string problem)
+    private byte[]? ReadFirst(IReadOnlyList<string> candidates, string source, out string code, out string problem, out string? found)
     {
         code = DiagnosticCodes.ImageNotFound;
         problem = string.Empty;
+        found = null;
         string? refusal = null;
         string? unreadable = null;
         foreach (var candidate in candidates)
@@ -915,6 +1006,7 @@ internal sealed class ImageLibrary
 
                 if (_reader!(candidate, out var bytes, out var decision))
                 {
+                    found = candidate;
                     return bytes;
                 }
 

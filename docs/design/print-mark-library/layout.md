@@ -65,13 +65,13 @@ document, their start rules, and their numbering runs), the document metadata (t
 its codes (Compiler), the Fonts Shared Package (the faces, the family resolution, and the glyph fallback), PdfKit
 (Shared Package) for loading and measuring
 fonts and for the images of pictures, and the file scope (Shared Package) through which custom fonts and pictures are
-read (and, for a trusted scope only, the private scratch folder in which CanvasNet writes the SVG of a diagram).
+read (and, for every scope, the private scratch folder of the tool in which CanvasNet writes the SVG of a diagram).
 
 The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the faces of the font library, with
 no PDF
 type) whenever they can be drawn exactly, at the same size and in the same place as the pixels that they replace would
 be, so that the pages of a document do not depend on how a picture is drawn; the renderer writes the drawing. A picture
-that cannot be a drawing is drawn as pixels and reported by the information `PM0038`.
+that cannot be a drawing is drawn as pixels and reported by the warning `PM0038`.
 
 All coordinates are in points (1/72 inch) from the top-left corner of the page with the vertical axis pointing down.
 

@@ -51,6 +51,7 @@ source file:
 | `NavigationStyle.cs` | `TocConnector` (`Glyph`, `Color`, `Levels`, `Style`, `Width`, `Length`), `TocConnectorStyle` |
 | `SignatoryStyle.cs` | `SignatoryStyle` with `SignatoryGroup`, `SignatoryColumn`, `SignatoryLine`, and `AnchorStyle` |
 | `SignatoryStyle.cs` | `SignatoryStyle.RowGap` (the space between the row templates of one signer, stacked layout) |
+| `SignatoryStyle.cs` | `SignatoryStyle.ContinuedMarker` and `SignatoryStyle.ContinuationTemplate` (continued pages) |
 | `SignatoryStyle.cs` | `SignatoryLayout`, `SignatoryLineStyle`, and `SignatoryEmptyText` |
 | `SignatoryStyle.cs` | `SignatoryLineToken` (the line token of a row template) and `SignatoryLineKind` |
 | `SignatoryStyle.cs` | `RevisionStyle` with `RevisionColumn` |
@@ -107,7 +108,9 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   the form `\s{n}\` and `\d{n}\`; no signature fields; the table layout; the four built-in row templates of the stacked
   layout (`{signature-line} {date-line}`, `{name}`, `{role}`, `{company}`) in the body style, 14 points between signers
   and no gap between the row templates of one signer (`RowGap` is 0); rule lines with the length 160 and the drop 1.5
-  points; and an empty text that fills the width with the alignment of the empty style (`SignatoryEmptyText.Default`).
+  points; an empty text that fills the width with the alignment of the empty style (`SignatoryEmptyText.Default`); the
+  marker `(continued)` for a heading that continues (`ContinuedMarker`, empty turns it off); and no continuation
+  template (`ContinuationTemplate`, so the continuation pages of a layer use the content template).
   `SignatoryLineToken.TryParse` is the one reader of a line token such as `signature-line:44ch`: the name, and an
   optional length that is a whole number of characters (1 to 200, with `ch`) or an absolute length (1 to 2000 points,
   with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line (not a token) from a wrong length (a

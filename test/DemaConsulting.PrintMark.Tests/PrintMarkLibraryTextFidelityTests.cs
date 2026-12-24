@@ -1161,7 +1161,7 @@ public class PrintMarkLibraryTextFidelityTests
 
     /// <summary>
     ///     Proves that a block that is taller than a page is split where it stops fitting and continues on the next page
-    ///     without losing a row or a word.
+    ///     without losing a row or a word, and that it is reported once as a block that cannot be placed whole (PM0022).
     /// </summary>
     [Fact]
     public void PrintMarkLibrary_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingText()
@@ -1174,11 +1174,13 @@ public class PrintMarkLibraryTextFidelityTests
         using var pdf = Stacked(scratch, "  rows: [\"{name}\", \"{note}\", \"{role}\"]\n", $"  approver:\n    - name: Ann\n      role: Writer\n      note: {words}\n", out var result);
 
         // Assert
-        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var report = Assert.Single(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal((DiagnosticCodes.TextOverflow, DiagnosticSeverity.Warning), (report.Code, report.Severity));
+        Assert.Contains("'Ann'", report.Message, StringComparison.Ordinal);
         var first = Enumerable.Range(0, pdf.PageCount).First(page => pdf.Text(page).Contains("Ann", StringComparison.Ordinal));
         Assert.True(pdf.PageCount >= first + 3, "the note needs more than two pages");
         var text = PdfReadback.Fold(string.Join(' ', Enumerable.Range(first, pdf.PageCount - first).Select(pdf.FoldedText)));
-        Assert.Contains(words, PdfReadback.Fold(Regex.Replace(text, @"Guide ?Page \d+ of \d+", " ", RegexOptions.None, TimeSpan.FromSeconds(5))), StringComparison.Ordinal);
+        Assert.Contains(words, PdfReadback.Fold(Regex.Replace(text, @"Guide ?Page \d+ of \d+|Approvers \(continued\)", " ", RegexOptions.None, TimeSpan.FromSeconds(5))), StringComparison.Ordinal);
         Assert.Contains("Writer", pdf.FoldedText(pdf.PageCount - 1), StringComparison.Ordinal);
         Assert.Empty(pdf.AccessibilityIssues);
     }
@@ -1524,8 +1526,9 @@ public class PrintMarkLibraryTextFidelityTests
     /// <summary>
     ///     Proves that the maintenance procedure sample compiles without any diagnostic above information into a file that
     ///     passes the accessibility checker and shows the features of the text fidelity work together: the approvals as
-    ///     stacked signer blocks with underscore lines and anchors (on the cover and on the signatories page, five signers
-    ///     in the part and two on the cover), the character styles in the header (a bold label) and in the footer (a span
+    ///     stacked signer blocks with underscore lines and anchors (on the cover and its continuation page, and on the
+    ///     signatories page, eight signers in the part and the five approvers on the cover and the page after it), the
+    ///     character styles in the header (a bold label) and in the footer (a span
     ///     in capitals), the first heading right under the rule of the header, and the titles of the contents entries at
     ///     the number gap of their level.
     /// </summary>
@@ -1545,25 +1548,28 @@ public class PrintMarkLibraryTextFidelityTests
         using var pdf = PdfReadback.Open(bytes);
         Assert.Empty(pdf.AccessibilityIssues);
 
-        // Assert: seven signer blocks (two on the cover, five on the last page), their anchors, and no line in the structure
-        Assert.Equal(7, pdf.Elements.Count(e => e.Type == "Div"));
+        // Assert: thirteen signer blocks (five approvers on the cover and the page after it, eight in the signatories part,
+        // which takes the last two pages and repeats the heading of the group that it continues), their anchors, and no line
+        // in the structure
+        Assert.Equal(13, pdf.Elements.Count(e => e.Type == "Div"));
+        Assert.Contains("Approvals (continued)", pdf.Text(1), StringComparison.Ordinal);
         Assert.DoesNotContain(pdf.Elements, e => e.Text.Contains("____", StringComparison.Ordinal));
-        for (var n = 1; n <= 5; n++)
+        for (var n = 1; n <= 8; n++)
         {
-            Assert.Contains($"\\s{n}\\", pdf.Text(pdf.PageCount - 1) + pdf.Text(0), StringComparison.Ordinal);
+            Assert.Contains($"\\s{n}\\", pdf.Text(pdf.PageCount - 2) + pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
         }
 
         // Assert: the label of the header is bold, and the span of the footer is in capitals on every page
-        Assert.Contains("Bold", LetterOf(pdf, 2, "Document:").FontName, StringComparison.Ordinal);
+        Assert.Contains("Bold", LetterOf(pdf, 3, "Document:").FontName, StringComparison.Ordinal);
         Assert.All(Enumerable.Range(0, pdf.PageCount), page => Assert.Contains("UNCONTROLLED WHEN PRINTED", pdf.Text(page), StringComparison.Ordinal));
 
         // Assert: the first heading of the body starts at most the space before it (20 points) under the rule of the header
-        var rule = pdf.Rectangles(2).Single(r => r.Height is > 0.7 and < 0.8 && r.Top < 100);
-        Assert.InRange(pdf.Lines(2).First(line => line.Text.StartsWith("1 Overview", StringComparison.Ordinal)).Top - (rule.Top + rule.Height), 18, 21);
+        var rule = pdf.Rectangles(3).Single(r => r.Height is > 0.7 and < 0.8 && r.Top < 100);
+        Assert.InRange(pdf.Lines(3).First(line => line.Text.StartsWith("1 Overview", StringComparison.Ordinal)).Top - (rule.Top + rule.Height), 18, 21);
 
         // Assert: the contents titles start 30, 40, and 50 points after the number columns of their levels (14 points apart)
-        Assert.Equal(72 + 30, Extent(pdf, 1, "Overview").Left, 0.6);
-        Assert.Equal(72 + 14 + 40, Extent(pdf, 1, "Purpose and scope").Left, 0.6);
-        Assert.Equal(72 + 28 + 50, Extent(pdf, 1, "Before you start").Left, 0.6);
+        Assert.Equal(72 + 30, Extent(pdf, 2, "Overview").Left, 0.6);
+        Assert.Equal(72 + 14 + 40, Extent(pdf, 2, "Purpose and scope").Left, 0.6);
+        Assert.Equal(72 + 28 + 50, Extent(pdf, 2, "Before you start").Left, 0.6);
     }
 }

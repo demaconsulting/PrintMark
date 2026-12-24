@@ -4,10 +4,10 @@ using DemaConsulting.PrintMark.Tests.Layout;
 namespace DemaConsulting.PrintMark.Tests;
 
 /// <summary>
-///     Tests, through the public compiler, of when a diagram is drawn as a vector drawing and when as pixels: a diagram is
-///     a vector drawing only when the file scope of the caller does not confine file access, and is pixels with an
-///     informational diagnostic that says why when no scope is given or the scope confines file access; an SVG file, which
-///     the compiler reads through the scope, is a vector drawing whichever scope it is read through. Every way that the
+///     Tests, through the public compiler, of when a diagram is drawn as a vector drawing: under every file scope, none, one
+///     that confines file access (within and block), and a trusted one, because the private scratch folder that the export
+///     uses is part of the tool; an SVG file, which the compiler reads through the scope, is a vector drawing whichever
+///     scope it is read through. Every way that the
 ///     public API compiles (the overload that writes a file, the byte overload, the stream overload, and a loaded project)
 ///     gives the same answer, and no way leaves a file in the folder of the scope.
 /// </summary>
@@ -56,11 +56,11 @@ public class PrintMarkCompilerVectorScopeTests
 
     /// <summary>
     ///     Proves that a diagram that is compiled with no file scope (the byte and the stream overload without an image
-    ///     scope) is drawn as pixels, with one informational diagnostic that says that there is no file scope, with the same
-    ///     bytes by both overloads, and that nothing but the picture was needed.
+    ///     scope) is a vector drawing with no diagnostic, with the same bytes by both overloads: the private scratch folder
+    ///     of the tool is open whatever the scope.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload()
+    public void PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload()
     {
         // Arrange
         MarkdownSource[] sources = [new("doc.md", "# Title\n\n" + Diagram)];
@@ -75,29 +75,31 @@ public class PrintMarkCompilerVectorScopeTests
         Assert.Equal(bytes, stream.ToArray());
         foreach (var result in new[] { bytesResult, streamResult })
         {
-            var note = Assert.Single(Notes(result));
-            Assert.Equal(DiagnosticSeverity.Info, note.Severity);
-            Assert.Contains("no file scope", note.Message, StringComparison.Ordinal);
+            Assert.Empty(Notes(result));
             Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
             Assert.True(result.Success);
         }
 
         using var pdf = PdfReadback.Open(bytes);
-        Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Equal(0, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Contains("Start", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that with a scope that confines file access every way of compiling draws the diagram as pixels with the
-    ///     informational diagnostic that says that the scope confines file access, draws an SVG file that the scope can read
-    ///     as a vector drawing, and leaves no file in the folder of the scope.
+    ///     Proves that with a scope that confines file access (within and block) every way of compiling draws the diagram and
+    ///     an SVG file that the scope can read as vector drawings with no diagnostic, and leaves no file in the folder of the
+    ///     scope.
     /// </summary>
-    [Fact]
-    public void PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay()
+    /// <param name="mode">The link mode of the contained scope.</param>
+    [Theory]
+    [InlineData(LinkMode.Within)]
+    [InlineData(LinkMode.Block)]
+    public void PrintMarkCompiler_Compile_DiagramWithContainedScope_IsVectorOnEveryWay(LinkMode mode)
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
         folder.WriteText("picture.svg", Picture);
-        using var scope = Scope.Contained(folder.Path, [folder.Path], LinkMode.Within);
+        using var scope = Scope.Contained(folder.Path, [folder.Path], mode);
 
         // Act
         var outcomes = CompileEveryWay(scope, "# Title\n\n![Picture](picture.svg)\n\n" + Diagram);
@@ -106,15 +108,14 @@ public class PrintMarkCompilerVectorScopeTests
         Assert.Equal(4, outcomes.Count);
         foreach (var (way, pdf, result) in outcomes)
         {
-            var note = Assert.Single(Notes(result));
-            Assert.Equal(DiagnosticSeverity.Info, note.Severity);
-            Assert.Contains("confines file access", note.Message, StringComparison.Ordinal);
+            Assert.Empty(Notes(result));
             Assert.True(result.Success, way);
             using var readback = PdfReadback.Open(pdf);
 
-            // The diagram is the one image; the SVG file is text and paths
-            Assert.Equal(1, FigureWorkspace.ImageObjectCount(readback));
+            // The diagram and the SVG file are both text and paths
+            Assert.Equal(0, FigureWorkspace.ImageObjectCount(readback));
             Assert.Contains("Vector label", readback.FoldedAllText, StringComparison.Ordinal);
+            Assert.Contains("Start", readback.FoldedAllText, StringComparison.Ordinal);
         }
 
         Assert.Equal(["doc.md", "picture.svg"], Entries(folder.Path).Select(Path.GetFileName));

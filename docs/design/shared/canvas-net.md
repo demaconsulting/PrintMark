@@ -65,18 +65,22 @@ loaded by CanvasNet whatever the scope is, also when the file is inside the root
 the absence of a default folder. The export of a diagram is the one other call of CanvasNet, and it has a policy of its
 own that is confined to the scratch folder (below). Two routes lead from a source to the PDF file:
 
-- **Vector route** (the default for an SVG file and, under a trusted scope, for a diagram). An SVG file is translated by
+- **Vector route** (the default for an SVG file and for a diagram, under every file scope). An SVG file is translated by
   `SvgTranslator` from its own text. A diagram is exported to SVG text by `CanvasNetSvgExport`, because the SVG writers
   of the package are internal and the only public operation that writes SVG reads a file and writes a file. The method
   creates a private scratch folder (a `ScratchDirectory` of FileScope, with a random name), writes the diagram source
-  into it, runs the operation with a file access policy that confines CanvasNet to that folder, reads the SVG back
-  through the scratch scope, and deletes the folder. It is used only when the file scope of the compile does not confine
-  file access, so that a compile with no scope touches no file and a contained scope stays confined; a scratch folder
-  that cannot be made, a document of several pages, or any failure that is not a mistake in the diagram sends the
-  picture to the pixel route. A mistake in the diagram (the error codes that end in `-error`) is reported like the pixel
-  route reports it, with the random folder name replaced by the logical file name so that the message does not vary. The
-  natural size comes from CanvasNet (the pixel drawing for an SVG, the size in the export for a diagram), so the layout
-  is the one that the pixels would have. The SVG text is then translated into a vector drawing.
+  into it, runs the operation with a file access policy that confines CanvasNet to that folder (the data file of a
+  Vega-Lite chart is read by the library through the file scope, which decides on the file that is really opened, and
+  only the approved bytes are copied into the folder next to the chart), reads the SVG back through the scratch scope,
+  and deletes the folder. The scratch folder is part of the tool, not content of the document, so the library always has
+  access to it, whatever the file scope of the compile (none, one that confines file access, or a trusted one): the
+  export neither consults nor widens the scope of the compile, so a diagram is a vector drawing in a confined build as
+  well; a scratch folder that cannot be made, a document of several pages, or any failure that is not a mistake in the
+  diagram sends the picture to the pixel route. A mistake in the diagram (the error codes that end in `-error`) is
+  reported like the pixel route reports it, with the random folder name replaced by the logical file name so that the
+  message does not vary. The natural size comes from CanvasNet (the pixel drawing for an SVG, the size in the export for
+  a diagram), so the layout is the one that the pixels would have. The SVG text is then translated into a vector
+  drawing.
 - **Pixel route** (the fallback, and MathML). A drawing is requested at the width in pixels that the print size and the
   resolution of the figure style need, and is drawn again only when that width differs by more than a tolerance. The
   unit copies the rows of the surface into an array of RGBA pixels, makes a PdfKit image of them, and keeps no CanvasNet
@@ -84,7 +88,8 @@ own that is confined to the scratch folder (below). Two routes lead from a sourc
 
 Each `ViewerException` and each of the few other exceptions that a renderer may raise on hostile input is turned into a
 diagnostic (`PM0025`, `PM0026`, or the code for a missing image) and the figure falls back to its text. A picture that
-only cannot be a vector drawing is not an error: it is drawn as pixels and reported as the information `PM0038`. The
+only cannot be a vector drawing is not an error: it is drawn as pixels and reported as the warning `PM0038` (an error in
+a strict project, because a vector drawing was lost). The
 features are verified by direct tests in `test/OtsSoftwareTests/CanvasNetTests.cs`, and additionally by the tests of the
 `ImageLibrary` unit and of the figures.
 

@@ -88,7 +88,7 @@ itself is licensed under the MIT License.
 
 The text of a diagram or an SVG picture that is written as vector graphics uses the same fonts and the same fallback
 chain, and is embedded in the same way. A picture with a character that no font has is drawn as pixels instead, with the
-note `PM0038`, so that no empty glyph is ever written.
+warning `PM0038`, so that no empty glyph is ever written.
 
 ## Reproducible Output
 

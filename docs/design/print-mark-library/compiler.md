@@ -85,10 +85,12 @@ limit), `PM0028` (link to a heading or file that is not found; an error in stric
 part, Error), `PM0023` (unknown template), `PM0037` (a metadata override of the command line with a list index that
 cannot be applied, a warning, ignored); layout `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an image of a
 page layer, such as a cover logo, that is missing, cannot be read, or cannot be decoded or embedded; the layer is left
-out; a warning, an error in strict mode) and `PM0022` (page layers), `PM0024` and `PM0025` (the picture of a figure that
-is not found, cannot be read, or is damaged; the line `[Image: ...]` takes its place; a warning, an error in strict
-mode), `PM0026` and `PM0027` (diagrams and table width), `PM0038` (a diagram or an SVG picture drawn as pixels instead
-of as vector graphics, with the reason, Info), `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide),
+out; a warning, an error in strict mode) and `PM0022` (text of a page layer that does not fit its box, or a signatory
+block that is taller than a page; a warning, an error in strict mode), `PM0024` and `PM0025` (the picture of a figure
+that is not found, cannot be read, or is damaged; the line `[Image: ...]` takes its place; a warning, an error in strict
+mode), `PM0026` and `PM0027` (diagrams and table width; `PM0026`, a diagram or chart that cannot be drawn, is a warning,
+an error in strict mode), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as vector graphics, with the
+reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of contents), `PM0031` (code too wide),
 `PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face can show, replaced by a
 question mark; a warning, an error in strict mode), `PM0036` (a span class that the theme does not define, a warning);
 the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link address that could not be written, a warning),
@@ -128,9 +130,10 @@ The private core that every `Compile` overload calls, for sources with or withou
    fields of its front matter, the generated documents, and the flag of the part that says whether its headings are in
    the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics
    through `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0024`,
-   `PM0025`, or `PM0035` becomes an error, so a missing figure or logo, or a character that no font has, cannot pass a
-   strict build, while the placeholder text or the question mark is still laid out; every other layout warning, and
-   every diagnostic without a project, is added as it is.
+   `PM0025`, `PM0026`, `PM0035`, or `PM0038` becomes an error, so a missing figure or logo, a diagram or chart that
+   cannot be drawn, a character that no font has, or a picture that lost its vector drawing cannot pass a strict build,
+   while the placeholder text, the pixels, or the question mark is still laid out; every other layout warning, and every
+   diagnostic without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics.
@@ -155,14 +158,20 @@ stream itself reaches the caller unchanged. Neither the byte nor the stream over
 resources through `ImageScope` when the options give one (the pictures of the Markdown, and the fonts and images of the
 theme sources); with no `ImageScope` they access no file, and a missing resource is a diagnostic. The one file access
 that the library makes for itself is the private scratch folder in which CanvasNet writes the SVG of a diagram
-(*SvgTranslator Design*); it is used only when the scope does not confine file access (a trusted scope), so a compile
-with no scope, or with a contained scope, touches no other file and draws the diagram as pixels, with the information
+(*SvgTranslator Design*); it is part of the tool, not content of the document, so the library always has access to it
+whatever the scope, and a compile with no scope, with a contained scope, or with a trusted scope draws the diagram as
+vector graphics, and neither consults nor widens the scope for the diagram itself; only a folder that cannot be made
+gives pixels, with the warning
 `PM0038` that says why. An SVG file is read through the scope and is a vector drawing whatever the scope. A picture
-never makes the compiler read a file: the files that an SVG picture names (an image, a nested SVG, a `use`), the data
-file of a chart, and the file that a diagram includes are loaded by no scope (none, one that confines file access, or a
+makes the compiler read no file of its own choice: the files that an SVG picture names (an image, a nested SVG, a `use`)
+and the file that a PlantUML diagram includes are loaded by no scope (none, one that confines file access, or a
 trusted one), also when they are inside the roots, because the library gives CanvasNet the bytes of the picture only and
 a policy that denies every file (see *File access of the pictures* in *ImageLibrary Design*); a diagram that needs
-such a file is reported as `PM0026`, an SVG is drawn without it.
+such a file is reported as `PM0026`, an SVG is drawn without it. The one exception is the data file of a Vega-Lite
+chart: a relative address is resolved against the folder of the chart (the Markdown file for a fence), and the file is
+read only when the file scope of the compile permits it (anywhere under a trusted scope, inside the roots under a scope
+that confines file access, with the link mode applied); a file that the scope refuses is reported as `PM0026` with a
+message that names the confinement, and `PM0026` is an error in a strict project.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and
@@ -353,19 +362,21 @@ diagnostics of the project. Problems with a file or a stream (no permission, a p
 stream) are the .NET exceptions of the operation and are not converted. Nothing is caught silently. The compiler itself
 produces diagnostics of severity error only for strict-mode link problems (a link target that cannot be linked,
 `PM0006`, and a link target that is not found, `PM0028`; both are errors in strict mode), strict-mode problems of the
-layout stage (`PM0019`, `PM0024`, `PM0025`, and `PM0035`, made errors by `ApplyStrictToLayout`) and PDF/A findings of a
-strict project; the severity exists so that callers (the command-line tool) can report their own errors in the same
-form.
+layout stage (`PM0019`, `PM0022`, `PM0024`, `PM0025`, `PM0026`, `PM0035`, and `PM0038`, made errors by
+`ApplyStrictToLayout`) and PDF/A
+findings of a strict project; the severity exists so that callers (the command-line tool) can report their own errors in
+the same form.
 
-The image problems and the missing glyph are the only warnings of the layout stage that strict mode escalates. They are
-escalated in the compiler, not in the layout, because they are findings that the author can fix and that a controlled
-document must not publish (the placeholder looks like content in the PDF file, and a question mark stands where the
-author wrote a character that no font has), while the other layout warnings
-(`PM0022`, `PM0026` and `PM0027`, `PM0029`, `PM0031`, `PM0036`) are decided by the content, and may be chosen
-knowingly. `PM0002` (an image in running text, or with a remote address) is not a missing file
-but a form that is not supported, and stays a warning. `PM0004` and `PM0003` (raw HTML) stay warnings that strict mode
-does not escalate: the text of the author is kept (the tag of a known element is dropped with its text kept, and the
-tag of any other name is written as literal text), so nothing is lost and a strict build across many documents does
+The image problems, the missing glyph, and the text overflow are the only warnings of the layout stage that strict mode
+escalates. They are escalated in the compiler, not in the layout, because they are findings that the author can fix and
+that a controlled document must not publish (the placeholder looks like content in the PDF file, and a question mark
+stands where the author wrote a character that no font has), and the text that does not fit a layer or the signer block
+that is taller than a page (`PM0022`, which the compiler makes an error in strict mode with `ApplyStrictToLayout` like
+those codes), while the other layout warnings (`PM0026` and `PM0027`, `PM0029`, `PM0031`, `PM0036`) are decided by the
+content, and may be chosen knowingly. `PM0002` (an image in running text, or with a remote address) is not a missing
+file but a form that is not supported, and stays a warning. `PM0004` and `PM0003` (raw HTML) stay warnings that strict
+mode does not escalate: the text of the author is kept (the tag of a known element is dropped with its text kept, and
+the tag of any other name is written as literal text), so nothing is lost and a strict build across many documents does
 not fail on HTML that a reader can still read.
 
 ### Dependencies

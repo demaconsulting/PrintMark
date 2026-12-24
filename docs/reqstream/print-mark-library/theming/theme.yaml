@@ -294,6 +294,19 @@ sections:
                 tests:
                   - Theme_Signatories_Default_HasGroupsColumnsAndInvisibleAnchors
 
+              - id: PrintMark-Theme-SignatoryContinuation
+                title: >-
+                  The Theme shall describe in its signatory style the marker that ends a heading that continues on a
+                  later page (the text (continued) unless the theme says otherwise, empty to turn it off) and the page
+                  template of the continuation pages (none unless the theme names one), and compare and hash styles by
+                  both.
+                justification: |
+                  The look of the rest of an approval block is part of the signatory style; two styles that differ in it
+                  must not be equal.
+                tests:
+                  - Theme_SignatoryStyle_Continuation_DefaultsToTheMarkerAndNoTemplate
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+
               - id: PrintMark-Theme-SignatoryEquality
                 title: >-
                   The Theme shall compare two signatory style descriptions by every member, the lists (groups, columns,

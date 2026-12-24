@@ -302,6 +302,99 @@ public class PaginatorTests
         page.Items.OfType<PlacedRule>().Count(rule => rule.Bounds.Width is > 20 and < 200 && rule.Bounds.Height < 2);
 
     /// <summary>
+    ///     Lays out a cover whose signatories layer has a box of 120 points for five signers, followed by a content part.
+    /// </summary>
+    /// <param name="layerKeys">More keys of the layer, written with a leading comma, or empty.</param>
+    /// <param name="signatoryKeys">More keys of the <c>signatories</c> of the theme, as indented lines of the YAML.</param>
+    /// <param name="templates">More page templates, as lines of the YAML indented by two spaces.</param>
+    /// <param name="options">The page runs and labels, or <see langword="null"/> for the defaults.</param>
+    /// <param name="coverRun">The page run of the cover.</param>
+    private static PageLayout LayCoverWithSigners(string layerKeys, string signatoryKeys, string templates, LayoutOptions? options = null, string coverRun = "main")
+    {
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  groups: [{id: g, key: g, heading: Signers}]\n  layout: stacked\n  rows: [\"{name}\", \"{signature-line:20ch}\"]\n" + signatoryKeys
+            + "page-templates:\n  default:\n    size: letter\n    margins: {top: 72, bottom: 72, left: 72, right: 72}\n"
+            + "  cover:\n    inherits: default\n    layers:\n      - {id: sign, kind: signatories, title: Approvals, box: {of: content, left: 0, right: 0, top: 0, height: 120}" + layerKeys + "}\n"
+            + templates,
+            out var diagnostics);
+        Assert.Empty(diagnostics);
+        var people = Enumerable.Range(1, 5).Select(n => (MetaValue)new MetaMap([new KeyValuePair<string, MetaValue>("name", new MetaScalar($"Name {n}"))]));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Test")).With("g", new MetaList(people));
+        PartInput[] parts =
+        [
+            new("cover", 0, "cover", false, new Document([], [])) { Kind = PartKind.Cover, Run = coverRun },
+            new("body", 1, null, false, Doc(Para("Body text."))) { Start = PartStart.Next, Restart = true }
+        ];
+        return Paginator.Paginate(parts, theme, FontLibrary.Default, metadata, false, options);
+    }
+
+    /// <summary>
+    ///     Proves that the signers that do not fit the box of a layer on a cover are put on pages that follow the cover:
+    ///     the continuation pages are body pages of the part of the cover, counted in the run of the cover (so the labels and
+    ///     the page runs after them are not disturbed), and every signer is on exactly one page, in order.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_SignatoriesLayerWithRest_InsertsContinuationPagesInTheRunOfThePage()
+    {
+        // Arrange: the cover is in a run of its own that counts in lower Roman numerals; the body restarts at 1
+        var options = new LayoutOptions(
+            new Dictionary<string, RunSpec>
+            {
+                ["front"] = new(PageNumberStyle.LowerRoman, 1, BlankPolicy.Count),
+                ["main"] = new(PageNumberStyle.Arabic, 1, BlankPolicy.Count)
+            },
+            PageSide.Recto,
+            true);
+
+        // Act
+        var layout = LayCoverWithSigners(string.Empty, string.Empty, string.Empty, options, "front");
+
+        // Assert: the cover, at least one continuation page, then the body part
+        Assert.True(layout.PageCount >= 3);
+        var last = layout.PageCount - 1;
+        Assert.Equal(["Name 1", "Name 2", "Name 3", "Name 4", "Name 5"], layout.Pages.SelectMany(ContentOf).Select(text => text.Text).Where(text => text.StartsWith("Name", StringComparison.Ordinal)));
+        Assert.Equal(PageRole.First, layout.Pages[0].Identity!.Role);
+        Assert.All(layout.Pages.Skip(1).Take(last - 1), page => Assert.Equal((PageRole.Body, "cover", "front"), (page.Identity!.Role, page.Identity.PartId, page.Identity.Run)));
+        Assert.Equal(["Approvals (continued)"], ContentOf(layout.Pages[1]).Select(text => text.Text).Take(1));
+        Assert.Equal("body", layout.Pages[last].Identity!.PartId);
+        Assert.Equal("1", layout.Pages[last].Identity!.Label);
+
+        // Assert: the cover and its continuation pages are one range of lower Roman labels, and the body starts at 1 again
+        Assert.Equal(
+            [(0, PageNumberStyle.LowerRoman, 1), (last, PageNumberStyle.Arabic, 1)],
+            layout.Labels!.Select(label => (label.StartPageIndex, label.Style!.Value, label.FirstNumber)));
+        Assert.Equal(layout.PageCount, layout.Pages.Count);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves which page template the continuation pages use: the template that the layer names wins over the one the
+    ///     theme names, the template of the theme wins over the content template, and a name that the theme does not define
+    ///     is an error (PM0023) after which the content template is used.
+    /// </summary>
+    [Fact]
+    public void Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown()
+    {
+        // Arrange: a template whose content starts 300 points down, and one whose content starts 200 points down
+        const string templates = "  wide:\n    inherits: default\n    margins: {top: 300, bottom: 72, left: 72, right: 72}\n  narrow:\n    inherits: default\n    margins: {top: 200, bottom: 72, left: 72, right: 72}\n";
+        const string theme = "  continuation-template: wide\n";
+
+        // Act
+        var byTheme = LayCoverWithSigners(string.Empty, theme, templates);
+        var byLayer = LayCoverWithSigners(", continuation-template: narrow", theme, templates);
+        var byDefault = LayCoverWithSigners(string.Empty, string.Empty, string.Empty);
+        var unknown = LayCoverWithSigners(", continuation-template: nope", string.Empty, string.Empty);
+
+        // Assert
+        static double Top(PageLayout layout) => ContentOf(layout.Pages[1])[0].Bounds.Y;
+        Assert.InRange(Top(byTheme), 300, 305);
+        Assert.InRange(Top(byLayer), 200, 205);
+        Assert.InRange(Top(byDefault), 72, 77);
+        Assert.Contains(unknown.Diagnostics, d => d.Code == DiagnosticCodes.UnknownTemplate && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("'nope'", StringComparison.Ordinal));
+        Assert.InRange(Top(unknown), 72, 77);
+    }
+
+    /// <summary>
     ///     Proves that the rows of one stacked signer are kept on one page: when the next block does not fit the rest of a
     ///     page the whole block (its name, role, and line) moves to the next page, the heading of the part and the heading of
     ///     the group stay with the first block, no signer is lost, and every page holds as many lines as it holds names.
@@ -330,7 +423,7 @@ public class PaginatorTests
     /// <summary>
     ///     Proves that a signer block (or the headings with the first block) that is taller than the whole content area cannot
     ///     be kept whole: the paginator breaks where the content stops fitting, never drops a row, keeps the order of the rows,
-    ///     and reports nothing, like any other chain of rows that cannot be broken and is taller than a page.
+    ///     and reports each such block once (PM0022, a warning) with the name of its signer.
     /// </summary>
     [Fact]
     public void Paginator_Paginate_StackedSignerBlockTallerThanThePage_SplitsAtTheFitPointWithoutLosingRows()
@@ -346,7 +439,11 @@ public class PaginatorTests
         Assert.Equal(["Signatures", "Signers", "Name 1", "Role 1", "Name 2", "Role 2"], ContentLines(layout));
         Assert.Equal(signers, layout.Pages.Sum(SignatureLines));
         Assert.All(layout.Pages, page => Assert.True(ContentOf(page).Count > 0 || SignatureLines(page) > 0));
-        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var reports = layout.Diagnostics.Where(d => d.Code == DiagnosticCodes.TextOverflow && d.Severity == DiagnosticSeverity.Warning).Select(d => d.Message).ToList();
+        Assert.Equal(2, reports.Count);
+        Assert.Contains("'Name 1'", reports[0], StringComparison.Ordinal);
+        Assert.Contains("'Name 2'", reports[1], StringComparison.Ordinal);
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info && d.Code != DiagnosticCodes.TextOverflow);
     }
 
     /// <summary>

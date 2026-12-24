@@ -1670,38 +1670,136 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that a Mermaid fence compiled by the tool is a vector drawing by default (no image object, the labels are text
-    ///     in the file, and no note) and, when file access is confined with --allow-root, is drawn as pixels with a note
-    ///     (PM0038) that names the reason, while the exit code stays 0.
+    ///     Test that a Mermaid fence compiled by the tool is a vector drawing (no image object, the labels are text in the
+    ///     file, and no PM0038) by default and under every confinement: --file-access within, --allow-root, and --file-access
+    ///     block; the exit code is 0 with --strict, and the file output is the same text.
     /// </summary>
-    [Fact]
-    public void PrintMarkTool_MermaidFence_VectorByDefaultAndPixelsWithAllowRoot()
+    /// <param name="mode">The confinement arguments, or none.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("--file-access within")]
+    [InlineData("--allow-root .")]
+    [InlineData("--file-access block")]
+    public void PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode(string mode)
     {
         // Arrange
         using var folder = ScratchDirectory.Create("printmark_test_");
-        folder.WriteText("guide.md", "# Guide\n\n```mermaid {caption=\"Flow\"}\nflowchart LR\n  A[Start] --> B[Finish]\n```\n");
-        var vectorOutput = folder.PathOf("vector.pdf");
-        var pixelOutput = folder.PathOf("pixels.pdf");
+        folder.WriteText("guide.md", "# Guide\n\n```mermaid {caption=\"Flow\"}\nflowchart LR\n  A[Start] --> B[Finish]\n```\n\n![File flow](flow.mmd)\n");
+        folder.WriteText("flow.mmd", "flowchart LR\n  A[Alpha Start] --> B[Beta Process]\n");
+        var output = folder.PathOf("out.pdf");
+        var arguments = new List<string> { _dllPath, "guide.md", "-o", "out.pdf", "--strict" };
+        arguments.AddRange(mode.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
         // Act
-        var vectorExit = Runner.Run(out var vectorConsole, "dotnet", _dllPath, folder.PathOf("guide.md"), "-o", vectorOutput);
-        var pixelExit = Runner.Run(out var pixelConsole, "dotnet", _dllPath, folder.PathOf("guide.md"), "-o", pixelOutput, "--file-access", "within", "--allow-root", folder.Path);
+        var exit = Runner.RunInDirectory(out var console, folder.Path, "dotnet", [.. arguments]);
 
-        // Assert: the default is a drawing with text and no note
-        Assert.Equal(0, vectorExit);
-        Assert.DoesNotContain("PM0038", vectorConsole, StringComparison.Ordinal);
-        var vectorBytes = File.ReadAllBytes(vectorOutput);
-        Assert.DoesNotMatch(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(vectorBytes));
-        using (var vector = DemaConsulting.PdfKit.PdfDocument.Open(vectorBytes))
+        // Assert: a drawing with text and no note, whatever the confinement
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0038", console, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(output);
+        Assert.DoesNotMatch(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(bytes));
+        using var vector = DemaConsulting.PdfKit.PdfDocument.Open(bytes);
+        var text = DemaConsulting.PdfKit.PdfTextExtractor.Extract(vector.Pages[0], null, TestContext.Current.CancellationToken).Text;
+        foreach (var label in new[] { "Start", "Finish", "Alpha Start", "Beta Process" })
         {
-            var text = DemaConsulting.PdfKit.PdfTextExtractor.Extract(vector.Pages[0], null, TestContext.Current.CancellationToken).Text;
-            Assert.Contains("Start", text, StringComparison.Ordinal);
-            Assert.Contains("Finish", text, StringComparison.Ordinal);
+            Assert.Contains(label, text, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a Vega-Lite chart's data file beside the chart is loaded with the default follow and with
+    ///     --allow-root (within), that a data file outside the roots is refused under --allow-root with a PM0026 warning that
+    ///     names the confinement (an error with exit code 1 and no PDF with --strict), and that the same chart builds under
+    ///     follow even with --strict.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails()
+    {
+        // Arrange: docs/ holds the document, a chart and its CSV; other/ holds a CSV that a second chart names through ..
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string Rest = ",\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+        folder.WriteText("docs/good.md", "# Good\n\n![Chart](chart.vl.json)\n");
+        folder.WriteText("docs/chart.vl.json", "{\"data\":{\"url\":\"data.csv\"}" + Rest);
+        folder.WriteText("docs/data.csv", "a,b\nAlpha,3\nBeta,5\n");
+        folder.WriteText("docs/bad.md", "# Bad\n\n![Chart](bad.vl.json)\n");
+        folder.WriteText("docs/bad.vl.json", "{\"data\":{\"url\":\"../other/data.csv\"}" + Rest);
+        folder.WriteText("other/data.csv", "a,b\nOutsider,3\nOther,5\n");
+
+        // Act
+        var followExit = Runner.RunInDirectory(out var followConsole, folder.Path, "dotnet", _dllPath, "docs/good.md", "--strict", "-o", "good-follow.pdf");
+        var withinExit = Runner.RunInDirectory(out var withinConsole, folder.Path, "dotnet", _dllPath, "docs/good.md", "--strict", "--allow-root", "docs", "-o", "docs/good-within.pdf");
+        var followBadExit = Runner.RunInDirectory(out var followBadConsole, folder.Path, "dotnet", _dllPath, "docs/bad.md", "--strict", "-o", "bad-follow.pdf");
+        var laxBadExit = Runner.RunInDirectory(out var laxBadConsole, folder.Path, "dotnet", _dllPath, "docs/bad.md", "--allow-root", "docs", "-o", "docs/bad-lax.pdf");
+        var strictBadExit = Runner.RunInDirectory(out var strictBadConsole, folder.Path, "dotnet", _dllPath, "docs/bad.md", "--strict", "--allow-root", "docs", "-o", "docs/bad-strict.pdf");
+
+        // Assert: the data beside the chart is drawn under follow and within
+        Assert.Equal(0, followExit);
+        Assert.Equal(0, withinExit);
+        Assert.DoesNotContain("PM0026", followConsole + withinConsole, StringComparison.Ordinal);
+        foreach (var name in new[] { "good-follow.pdf", "docs/good-within.pdf" })
+        {
+            using var document = DemaConsulting.PdfKit.PdfDocument.Open(File.ReadAllBytes(folder.PathOf(name)));
+            Assert.Contains("Alpha", DemaConsulting.PdfKit.PdfTextExtractor.Extract(document.Pages[0], null, TestContext.Current.CancellationToken).Text, StringComparison.Ordinal);
         }
 
-        // Assert: a scope that confines file access draws pixels and says why
-        Assert.Equal(0, pixelExit);
-        Assert.Matches(@"(?m)^Info: .*guide\.md:\d+: PM0038: The diagram \(\.mmd\) is drawn as pixels, not as vectors: .*confines file access", pixelConsole);
-        Assert.Matches(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(pixelOutput)));
+        // Assert: under follow the data file outside docs is loaded, even with --strict
+        Assert.Equal(0, followBadExit);
+        Assert.DoesNotContain("PM0026", followBadConsole, StringComparison.Ordinal);
+        using (var followBad = DemaConsulting.PdfKit.PdfDocument.Open(File.ReadAllBytes(folder.PathOf("bad-follow.pdf"))))
+        {
+            Assert.Contains("Outsider", DemaConsulting.PdfKit.PdfTextExtractor.Extract(followBad.Pages[0], null, TestContext.Current.CancellationToken).Text, StringComparison.Ordinal);
+        }
+
+        // Assert: confined, the same chart is a warning that names the confinement (not a missing base directory), and strict fails
+        Assert.Equal(0, laxBadExit);
+        Assert.Matches(@"(?im)^Warning: .*bad\.md:\d+: PM0026: .*confine", laxBadConsole);
+        Assert.DoesNotContain("base directory", laxBadConsole, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, strictBadExit);
+        Assert.Matches(@"(?im)^Error: .*bad\.md:\d+: PM0026: .*confine", strictBadConsole);
+        Assert.False(File.Exists(folder.PathOf("docs/bad-strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test that a Vega-Lite chart with inline data (a fence and a .vl.json file) is a vector drawing under --file-access
+    ///     within, --allow-root, and --file-access block, with --strict, and that a diagram that cannot be drawn as vectors (an
+    ///     SVG with a gradient) is the warning PM0038, which --strict makes an error that writes no PDF.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_VegaLiteInline_VectorWhenConfined_AndGradientPixelsFailStrict()
+    {
+        // Arrange
+        const string Chart = "{\"title\":\"Quarterly\",\"data\":{\"values\":[{\"a\":\"A\",\"b\":28},{\"a\":\"B\",\"b\":55}]},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("guide.md", "# Guide\n\n```vega-lite\n" + Chart + "\n```\n\n![Chart](chart.vl.json)\n");
+        folder.WriteText("chart.vl.json", Chart);
+        folder.WriteText("fade.md", "# Fade\n\n![Fade](fade.svg)\n");
+        folder.WriteText("fade.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" viewBox=\"0 0 200 100\"><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2060c0\"/><stop offset=\"1\" stop-color=\"#ffffff\"/></linearGradient></defs><rect width=\"200\" height=\"100\" fill=\"url(#g)\"/></svg>");
+
+        // Act
+        var results = new[] { "--file-access within", "--allow-root .", "--file-access block" }
+            .Select(mode => (Mode: mode, Exit: Runner.RunInDirectory(out var console, folder.Path, "dotnet", [_dllPath, "guide.md", "-o", "chart.pdf", "--strict", .. mode.Split(' ')]), Console: console))
+            .ToList();
+        var laxExit = Runner.RunInDirectory(out var laxConsole, folder.Path, "dotnet", _dllPath, "fade.md", "-o", "fade.pdf");
+        var strictExit = Runner.RunInDirectory(out var strictConsole, folder.Path, "dotnet", _dllPath, "fade.md", "-o", "fade-strict.pdf", "--strict");
+
+        // Assert: vector under every confinement (labels are text, no image object)
+        Assert.All(results, r =>
+        {
+            Assert.Equal(0, r.Exit);
+            Assert.DoesNotContain("PM0038", r.Console, StringComparison.Ordinal);
+        });
+        var bytes = File.ReadAllBytes(folder.PathOf("chart.pdf"));
+        Assert.DoesNotMatch(@"/Subtype\s*/Image", System.Text.Encoding.Latin1.GetString(bytes));
+        using (var vector = DemaConsulting.PdfKit.PdfDocument.Open(bytes))
+        {
+            Assert.Contains("Quarterly", DemaConsulting.PdfKit.PdfTextExtractor.Extract(vector.Pages[0], null, TestContext.Current.CancellationToken).Text, StringComparison.Ordinal);
+        }
+
+        // Assert: the lost vector drawing is a warning, and an error under --strict
+        Assert.Equal(0, laxExit);
+        Assert.Matches(@"(?m)^Warning: .*fade\.md:\d+: PM0038: .*gradient", laxConsole);
+        Assert.Equal(1, strictExit);
+        Assert.Matches(@"(?m)^Error: .*fade\.md:\d+: PM0038: .*gradient", strictConsole);
+        Assert.False(File.Exists(folder.PathOf("fade-strict.pdf")));
     }
 }

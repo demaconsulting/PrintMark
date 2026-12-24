@@ -52,11 +52,11 @@ warnings. See *Command-Line Reference*.
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
 | `PM0020` | Error | A theme or a page template extends itself, or too many themes deep |
 | `PM0021` | Error | The first-page template of a part has another content width than its template |
-| `PM0022` | Warning | The text of a layer does not fit its box and was cut |
+| `PM0022` | Warning (Error, strict) | A layer's text does not fit its box, or a signer block is taller than a page |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
 | `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
-| `PM0026` | Warning (Info for notes) | A diagram cannot be drawn; its source is shown as code |
+| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; its source is shown as code |
 | `PM0027` | Warning | The columns of a table were squeezed; long words are broken |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
@@ -68,7 +68,7 @@ warnings. See *Command-Line Reference*.
 | `PM0035` | Warning (Error, strict) | No font has a character; it became a question mark |
 | `PM0036` | Warning | A span names a class that the theme does not define; the text has no style |
 | `PM0037` | Warning (Error, strict) | A metadata override has a list index that cannot be applied; it is ignored |
-| `PM0038` | Info | A diagram or SVG picture is drawn as pixels, not as vector graphics; the message says why |
+| `PM0038` | Warning (Error, strict) | A diagram or SVG picture is drawn as pixels, not vectors; the message says why |
 
 ## What to Do
 
@@ -145,13 +145,15 @@ warnings. See *Command-Line Reference*.
   `code`, `quote`, `list`, `rule`, `link`, and `inline-code` styles, `keep-space-at-top` on the `caption` style, and a
   key other than `glyph` and `spacing` in a `leader` map are reported here, as `text-transform` and
   `letter-spacing` are on those styles.
-- `PM0014` is reported for the keys of a Pandoc defaults file: a note for a key that only steers Pandoc, and a warning
-  for `template`. See *Importing Pandoc Defaults Files*.
+- `PM0014` is reported for the keys of a Pandoc defaults file that only steer Pandoc or its templates (`template`,
+  `filters`, `css`, `pdf-engine`, and the like): always a note, never a warning, so that a definition written for Pandoc
+  builds strictly. See *Importing Pandoc Defaults Files*.
 - `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
   `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
   `constants` in the theme, or write a default.
-- `PM0016` is an error in the syntax of a field, such as an unpaired brace, or a page field such as `{page}` in the
+- `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
+  another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
   metadata key is ignored there. Rename or remove one of them.
@@ -180,22 +182,23 @@ warnings. See *Command-Line Reference*.
   a strict build, so a document with a missing figure is not published.
 - `PM0025` means that the picture is damaged, is too large, or is a kind that cannot be read. The supported kinds are
   PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite. Like `PM0024` it is an error in a strict build.
-- `PM0026` means that the source of a diagram has an error. The source is shown as a code block. As a note it carries a
-  message of the renderer that did not stop the drawing.
-- `PM0038` is a note, not a warning, and never fails a strict build. It means that a diagram or an SVG picture is drawn
-  as pixels instead of vector graphics, and the message gives the reason: the SVG uses a gradient, a pattern, a mask, a
-  clip path, a filter, an embedded image, a style sheet, or a line join of SVG 2 (`miter-clip` or `arcs`), it has text
-  in a character that no bundled font has, it has more than 200,000 drawing operations, or it is a diagram that was
-  compiled with no file scope or with a scope that confines file access. The picture is complete and has the same size
-  and place. If you want vector graphics, change the picture (remove the feature that the message names); for a diagram,
-  let the tool follow links (the default) or give the library a scope that does not confine file access. See *Vector
-  Graphics or Pixels* in *Writing Markdown*.
+- `PM0026` means that a diagram cannot be drawn: its source has an error, or the data file of a Vega-Lite chart is
+  missing or refused by the file access mode (the message names the confinement). The source is shown as a code block.
+  It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing.
+- `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
+  an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
+  gradient, a pattern, a mask, a clip path, a filter, an embedded image, a style sheet, or a line join of SVG 2
+  (`miter-clip` or `arcs`), it has text in a character that no bundled font has, it has more than 200,000 drawing
+  operations, or the private temporary folder that a diagram is exported through could not be made. The picture is
+  complete and has the same size and place. If you want vector graphics, change the picture (remove the feature that
+  the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
 - `PM0019` means that the image of a layer or a background is missing, cannot be read, is not a PNG or a JPEG, or cannot
   be decoded or embedded. A PNG with an alpha channel or interlacing is fine. The layer is left out. It is an error in a
   strict build.
-- `PM0022` means that the text of a layer is longer than its box. PrintMark does not shrink text: make the box larger,
-  or the text shorter. In a signatories layer with a fixed height the signer blocks that do not fit completely are left
-  out, never shown in part.
+- `PM0022` means that the text of a layer is longer than its box, or that a signer block is taller than a whole page.
+  PrintMark does not shrink text: make the box larger, or the text shorter. The signers that do not fit the box of a
+  signatories layer are not reported: they continue on the next page. A signer block taller than a page is still
+  placed, split between its rows, and never dropped. It is a warning, and an error in a strict build.
 
 ### Layout and Navigation
 

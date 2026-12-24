@@ -657,4 +657,266 @@ public class FieldTemplateTests
         Assert.Equal("a/a-b-c", result);
         Assert.Empty(diagnostics);
     }
+
+    /// <summary>
+    ///     Proves that a conditional group is left out with its literal text when every field in it is unset (issue 38).
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupAllFieldsEmpty_OmitsWholeGroup()
+    {
+        // Act
+        var result = Expand("{title}{? Rev {revision}}", out var diagnostics);
+
+        // Assert: no text of the group, and no note about the missing field
+        Assert.Equal("Guide", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a conditional group is written when a field in it has a value, with its whitespace as written.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupAnyFieldSet_RendersWithLiteralsAndWhitespaceAsWritten()
+    {
+        // Act
+        var result = Expand("{title}{? Rev {version}}|{title}{?  x{version} }", out var diagnostics);
+
+        // Assert
+        Assert.Equal("Guide Rev 1.0|Guide  x1.0 ", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a field with a default is never empty, and that an empty default is.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupWithDefaults_DefaultDecidesEmptiness()
+    {
+        // Act
+        var withDefault = Expand("a{? Rev {revision|n/a}}", out _);
+        var emptyDefault = Expand("a{? Rev {revision|}}", out var diagnostics);
+        var noneValue = Expand("a{? S {subtitle}}", out _);
+
+        // Assert
+        Assert.Equal("a Rev n/a", withDefault);
+        Assert.Equal("a", emptyDefault);
+        Assert.Equal("a", noneValue);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a group with several fields is written when any one of them has a value.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupSeveralFields_AnyNonEmptyRenders()
+    {
+        // Act
+        var one = Expand("{? {missing}, {version}}", out _);
+        var none = Expand("{? {missing}, {other}}", out _);
+
+        // Assert: the whole group is written, the empty field expands to nothing
+        Assert.Equal(" , 1.0", one);
+        Assert.Equal(string.Empty, none);
+    }
+
+    /// <summary>
+    ///     Proves that a group without a field has no condition: it is always written and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupWithoutFields_AlwaysRendersAndReportsNothing()
+    {
+        // Act
+        var result = Expand("a{? literal} b", out var diagnostics);
+
+        // Assert
+        Assert.Equal("a literal b", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that a group inside a group is a bad-field error and that the outer group is left out.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_NestedGroup_IsPm0016Error()
+    {
+        // Act
+        var result = Expand("a{? x{title}{? y{version} } }b", out var diagnostics);
+
+        // Assert: reported once, the text outside the group stays
+        Assert.Equal("ab", result);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.BadField, DiagnosticSeverity.Error), (error.Code, error.Severity));
+        Assert.Contains("inside another", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a group that is never closed is a bad-field error that names the doubled brace rule.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_UnclosedGroup_IsPm0016Error()
+    {
+        // Act
+        var result = Expand("a{? x{title}", out var diagnostics);
+
+        // Assert
+        Assert.Equal("a", result);
+        var error = Assert.Single(diagnostics);
+        Assert.Equal((DiagnosticCodes.BadField, DiagnosticSeverity.Error), (error.Code, error.Severity));
+        Assert.Contains("never closed", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a stray closing brace outside a group is still reported as before.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_StrayBraceNextToGroup_StillPm0016()
+    {
+        // Act
+        var result = Expand("{? x{title}} }", out var diagnostics);
+
+        // Assert: the group closes after the field, and the brace after the space is stray
+        Assert.Equal(" xGuide ", result);
+        Assert.Equal(DiagnosticCodes.BadField, Assert.Single(diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that doubled braces are literal in a group, that <c>{{?</c> writes a literal <c>{?</c>, and that the
+    ///     scan is left to right: a brace after a field closes the field, so <c>}}}</c> leaves the group open.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_EscapesAndLeftToRightRule_AreFollowed()
+    {
+        // Act
+        var literal = Expand("{{? x}}", out var literalDiagnostics);
+        var braces = Expand("{? a{{b}}c{version}}", out var braceDiagnostics);
+        var open = Expand("{? a {version}}}", out var openDiagnostics);
+
+        // Assert
+        Assert.Equal("{? x}", literal);
+        Assert.Empty(literalDiagnostics);
+        Assert.Equal(" a{b}c1.0", braces);
+        Assert.Empty(braceDiagnostics);
+        Assert.Equal(string.Empty, open);
+        Assert.Contains("never closed", Assert.Single(openDiagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a field of a group that stays is reported when it is missing, as before, and that the report is a
+    ///     warning in a strict context.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_RenderedGroupWithMissingField_ReportsMissingFieldAsBefore()
+    {
+        // Act
+        Expand("{? {version} {missing}}", out var normal);
+        Expand("{? {version} {missing}}", out var strict, new FieldContext(Meta, null, strict: true));
+
+        // Assert
+        Assert.Equal((DiagnosticCodes.MissingField, DiagnosticSeverity.Info), (Assert.Single(normal).Code, normal[0].Severity));
+        Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(strict).Severity);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed field in a group that is left out is still reported once.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_OmittedGroupWithBadField_ReportsTheBadFieldOnce()
+    {
+        // Act
+        var result = Expand("a{? {a..b}}", out var diagnostics);
+
+        // Assert
+        Assert.Equal("a", result);
+        Assert.Equal(DiagnosticCodes.BadField, Assert.Single(diagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that a late field decides a group in a page context and that the static context reports it as an error
+    ///     and leaves the group out.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupWithLateField_PageContextAndStaticContext()
+    {
+        // Act
+        var page = Expand("p{? {page}}", out var pageDiagnostics, new LateContext(Meta, new Dictionary<string, string>()));
+        var fixedText = Expand("p{? {page}}", out var staticDiagnostics);
+
+        // Assert
+        Assert.Equal("p 3", page);
+        Assert.Empty(pageDiagnostics);
+        Assert.Equal("p", fixedText);
+        Assert.Equal(DiagnosticCodes.BadField, Assert.Single(staticDiagnostics).Code);
+    }
+
+    /// <summary>
+    ///     Proves that the value filter applies to the values and not to the literal text of a group, and that the
+    ///     filter does not decide whether the group is empty.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_Expand_GroupWithFilter_FiltersValuesNotLiterals()
+    {
+        // Act
+        var result = Expand("{title}{?/{version}}{?/{missing}}", out var diagnostics, null, value => value.Replace('.', '-'));
+
+        // Assert
+        Assert.Equal("Guide/1-0", result);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that resolving groups changes nothing the second time and that line tokens are not fields of a group.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_ResolveGroups_IsIdempotentAndTokenPredicateSkipsLineTokens()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var context = new FieldContext(Meta);
+        static bool IsToken(string expression) => expression.StartsWith("signature-line", StringComparison.Ordinal);
+
+        // Act
+        var once = FieldTemplate.ResolveGroups("a{? {missing}}{? {version}}{{? c}}", context, diagnostics);
+        var twice = FieldTemplate.ResolveGroups(once, context, diagnostics);
+        var withToken = FieldTemplate.ResolveGroups("[{? {signature-line}}]", context, diagnostics, null, null, IsToken);
+
+        // Assert
+        Assert.Equal("a {version}{{? c}}", once);
+        Assert.Equal(once, twice);
+        Assert.Equal("[ {signature-line}]", withToken);
+        Assert.Empty(diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the opener of a group is not an opaque field to the span splitter, so a span inside a group is found.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_SplitSpans_SpanInsideGroup_IsFound()
+    {
+        // Act
+        var pieces = FieldTemplate.SplitSpans("{title}{? [Rev ]{.label}{version}}");
+
+        // Assert
+        Assert.Contains(pieces, piece => piece is { Class: "label", Text: "Rev " });
+    }
+
+    /// <summary>
+    ///     Proves that a span inside a group survives resolving the group first and splitting afterwards, and that a group
+    ///     with no value takes its span along.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup()
+    {
+        // Arrange
+        var diagnostics = new List<Diagnostic>();
+        var context = new FieldContext(Meta);
+
+        // Act
+        var kept = FieldTemplate.ResolveGroups("{? [Rev: ]{.label}{version}}", context, diagnostics);
+        var dropped = FieldTemplate.ResolveGroups("{? [Rev: ]{.label}{missing}}", context, diagnostics);
+
+        // Assert
+        Assert.Equal(" [Rev: ]{.label}{version}", kept);
+        Assert.Equal(string.Empty, dropped);
+        Assert.Empty(diagnostics);
+    }
 }

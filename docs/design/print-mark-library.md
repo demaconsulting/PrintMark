@@ -131,10 +131,11 @@ packages, and the library ships no font file of its own):
   creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
   Integration Design* (`docs/design/shared/file-scope.md`). The one exception is the private scratch folder of the
   vector export of a diagram (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*): it
-  is created, with a random name, only when the scope of the compilation does not confine file access (a trusted
-  scope), holds only the text of one diagram and its SVG result, is the only place that CanvasNet may read or write
-  while it exports, is removed again, and never appears in a message; a compilation with no scope, or with a scope that
-  confines file access, never creates it and draws the diagram as pixels. The library project enables the banned-API
+  is created, with a random name, for every compilation that has a diagram, whatever the scope of the compilation (none,
+  one that confines file access, or a trusted one: the folder is part of the tool, not content of the document), holds
+  only the text of one diagram and its SVG result, is the only place that CanvasNet may read or write
+  while it exports, is removed again, and never appears in a message; the scope of the caller is neither consulted nor
+  widened for it. The library project enables the banned-API
   list of FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope (the
   scratch folder is made with the `ScratchDirectory` of FileScope).
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
@@ -278,13 +279,13 @@ destination inside the document.
 - **Vector pictures**: diagrams (Mermaid, PlantUML, and Vega-Lite) and SVG pictures are written into the PDF file as
   vector graphics (paths and real text in the embedded fonts, inside the figure element, so they are sharp at any zoom,
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
-  done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character
-  that no font has, or too many drawing operations) is drawn as pixels, so no picture is lost, and the
-  information `PM0038` says why. A diagram needs a private temporary folder to be a vector drawing (the one file access
-  that the library makes for itself), so it is a vector drawing only when the caller's file scope does not confine file
-  access; with no scope or a contained scope it is drawn as pixels, which keeps the promises of those scopes. An SVG
-  file is a vector drawing with any scope. See *SvgTranslator Design* for the investigation, the options, and the
-  decisions.
+  done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character that
+  no font has, or too many drawing operations) is drawn as pixels, so no picture is lost, and the warning `PM0038` (an
+  error in a strict project) says why. A diagram is exported through a private temporary folder, the one file access
+  that the library makes for itself; the folder is part of the tool, not content of the document, so the library always
+  has access to it and a diagram is a vector drawing under every file scope (none, contained, or trusted), with the
+  scope neither consulted nor widened. An SVG file is a vector drawing with any scope. See *SvgTranslator Design* for
+  the investigation, the options, and the decisions.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
   written once, in its own row, and reported with an information), and pictures inside running text (replaced by their
   alternative text and reported) are not provided.

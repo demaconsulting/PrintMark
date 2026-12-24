@@ -174,27 +174,45 @@ of the last segment kept, and a layer line that is wider than its box are failur
   condition `{theme.absent|}` (a constant that is not defined, with an empty default) is not, and whose text
   `{theme.label} on` is filled with the constant, with no diagnostic above information.
 - `PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem`,
-  `PageLayerPainter_SignatoriesLayer_BoxTooSmall_DropsRowsAndWarns`, and the other tests of
+  `PageLayerPainter_SignatoriesLayer_BoxTooSmall_ContinuesTheRestOnTheNextPage`, and the other tests of
   `Layout/SignatoriesLayerTests.cs` (renamed from `PrintMarkLibrary_SignatoriesLayer_*` because they verify this unit;
   they drive the layer through the project loader and the compiler and read the PDF file back, so they need the real
   file scope and renderer): the signatory blocks of a layer are drawn in the box with the border and tagged as content,
   the groups and columns are selected with the signer numbers kept, anchors and the title are honored, a box that is
-  too small drops the rows that do not fit and warns, and a layer and a part number the signers alike.
+  too small keeps the rows that fit and continues every other signer once, in order, on the next page under a continued
+  heading, without a report, and a layer and a part number the signers alike.
 - `PageLayerPainter_SignatoriesLayer_StackedOverride_LaysOutRowsWhilePartStaysATable`
   (`PrintMark-PageLayerPainter-StackedSignatoryLayer`): a layer that asks for the stacked layout with two rows of its
   own shows the names under their group headings without a column header, with two rules of 20 underscore widths and the
   signature anchors of the signers numbered over the document (no date anchor, since its rows have no date line), no
   table cell for the layer, while the signatories part of the same document is the table with its header and the same
   number for the approver, with no diagnostic and no accessibility finding.
-- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_KeepsWholeSignerBlocksOnly`
+- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShort_ContinuesWholeSignerBlocksOnTheNextPage`
   (`PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow`): of three stacked signers a box that holds the names and
   roles of two but not the line of the second draws the heading and the first signer (name and role) and nothing of the
-  second (not its name or role), and reports one text overflow warning that says that signer blocks that do not fit
-  completely are left out; the same layer without a height draws all three and reports nothing.
-- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_DrawsNothingAndReports`
+  second (not its name or role); the page after it holds "Signers (continued)" and the second and third signers whole;
+  nothing is reported; the same layer without a height draws all three on one page.
+- `PageLayerPainter_SignatoriesLayer_StackedBoxTooShortForOneBlock_ContinuesEverythingWithoutAMarker`
   (`PrintMark-PageLayerPainter-StackedSignatoryLayerOverflow`): a box that holds only the heading and the name of the
-  first signer draws nothing of the layer (the body text of the page is untouched) and reports one text overflow
-  warning.
+  first signer draws nothing of the layer (the body text of the page is untouched), the page after it holds the heading
+  without a marker and all three signers, and nothing is reported.
+- `PageLayerPainter_SignatoriesLayer_BoxWithoutHeightNearThePageBottom_RollsOverInsteadOfRunningOff`
+  (`PrintMark-PageLayerPainter-SignatoryBoxWithoutHeight`): a box with no height whose top is near the bottom of the
+  content frame keeps the signers that fit below its top, and the sixth of six signers is on the next page, each name
+  once, and nothing is reported.
+- `PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage`
+  (`PrintMark-PageLayerPainter-SignatoryRollover`): a cover with a box of 220 points and one author and four approvers
+  shows all five names once and in order over the cover and one continuation page, the continuation page starts with
+  "Approvals (continued)" and "Approvers (continued)" and the column header, the pages are 1, 2, and 3 with the footers
+  "Page 2 of 3" and "Page 3 of 3" (the cover has none), and nothing is reported.
+- `PageLayerPainter_SignatoriesLayer_NothingFitsOrHidden_EverythingMovesOrNoPageIsAdded`
+  (`PrintMark-PageLayerPainter-SignatoryRollover`): a box of 20 points leaves the cover without signers and puts all of
+  them on the continuation page under the title and the headings without a marker, and a layer whose `when` is empty
+  adds no page and no signer.
+- `PageLayerPainter_SignatoriesLayer_TitlesWithGroupsAndSpans_AreExpanded` (`PrintMark-PageLayerPainter-Signatories`):
+  the title of a layer and the continuation titles (`Approvals{? Rev [{docrev}]{.ph}}`, and a `continuation-title` of
+  its own) read "Approvals Rev B" and "More for B" with `docrev: B` and "Approvals" and "More" without it, with the
+  character styles applied, and no brace, bracket, or class name is printed.
 - `PageLayerPainter_Paint_HeaderCellsWithSmallCaps_PlaceSeveralRunsAtTheirOwnSizes`
   (`PrintMark-PageLayerPainter-SmallCaps`): with small capitals for the furniture style (10 points) the header cell
   "Harbor Row hl-100" is the runs "H", "ARBOR", " R", "OW", " ", "HL", and "-100" at 10 and 8 points, each as wide as
@@ -214,3 +232,12 @@ of the last segment kept, and a layer line that is wider than its box are failur
   words in capitals, each no wider than 150 points and as wide as its runs, with runs of 10 and 6 points whose widths
   are those of their text, and takes no more lines than the same text without the variant, which has runs of 10 points
   only.
+- `Render_ConditionalGroupInHeaderAndFooter_FollowsTheField` (`PrintMark-PageLayerPainter-ConditionalGroups`): a
+  header cell and a footer cell `{title}{? Rev {subtitle}}` read "Guide Rev Sub" when the field is set, and a cell with
+  a field that is not set reads "Guide" with no "Rev", with no missing-field report in either case.
+- `Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere` (`PrintMark-PageLayerPainter-ConditionalGroups`):
+  on a cover, a text layer with a group that holds a styled span and a field that is not set leaves the group and its
+  span out, a group with a field that is set is written, a layer whose `when` is a group of an unset field is not drawn,
+  and a `when` group with a set field draws it.
+- `Render_NestedConditionalGroupInHeader_IsReportedAsBadField` (`PrintMark-PageLayerPainter-ConditionalGroups`): a
+  header cell with a group inside a group is reported as a bad-field error.

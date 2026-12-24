@@ -46,7 +46,7 @@ PrintMark provides:
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
-  one with a gradient, falls back to pixels with a note)
+  one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
 - 🔗 **Links and Bookmarks**: Links between files and headings, clickable contents, and a PDF outline
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
@@ -56,7 +56,8 @@ PrintMark provides:
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample
   documents are validated against PDF/A-3 with veraPDF in CI
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
-  rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign
+  rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
+  signers that do not fit a box on a cover continue on the next page, so every signer always appears
 - 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
@@ -155,12 +156,12 @@ printmark guide.md -o guide.pdf --file-access within
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-Diagrams are written as vector graphics through a private temporary folder, which the tool makes only when it follows
-links (the default); with `within`, `block`, or `--allow-root` they are drawn as pixels (`PM0038`, information).
+Diagrams are written as vector graphics through a private temporary folder of the tool, which is open under every file
+access mode (`follow`, `within`, `block`, and `--allow-root` alike).
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create (apart from the private temporary folder of a vector diagram, which it makes only for a scope that does not
-confine file access), so you choose the base folder, the link mode, and the roots for every file it touches:
+create (apart from the private temporary folder of a vector diagram, which it always has access to), so you choose the
+base folder, the link mode, and the roots for every file it touches:
 
 ```csharp
 using DemaConsulting.FileScope;

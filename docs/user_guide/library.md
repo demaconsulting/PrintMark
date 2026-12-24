@@ -189,17 +189,22 @@ The sources are compiled as one document in the order of the list, and each sour
 that take a stream or return bytes write no file. They read a file only through the scope in `CompileOptions.ImageScope`
 (the pictures that the Markdown names, and the fonts and images that the `Themes` name), so they need no scope for text
 and diagrams: with `ImageScope` left at its default of none they access no file at all, and a figure whose picture is a
-file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are still drawn, as
-pixels, with the note `PM0038`. A diagram is written as vector graphics (paths and real text) only through a scope that
-does not confine file access, such as `Scope.Trusted`, because CanvasNet needs a private temporary folder to write its
-SVG: the library creates the folder inside the call, lets CanvasNet work only there, and deletes it. With no scope, or
-with a scope that confines file access (the `within` and `block` link modes), the library creates no folder and draws
-the diagram as pixels. An SVG file is a vector graphic through any scope, because it is read through the scope. A
-picture can never make the library read another file: an SVG that links to an image or uses another file, the data file
-of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded, with no scope, with a scope that
+file is replaced by text and reported (`PM0024`), while diagrams that are written in the Markdown are still drawn. A
+diagram is written as vector graphics (paths and real text) through every scope, or with no scope: CanvasNet needs a
+private temporary folder to write its SVG, the library creates the folder inside the call, lets CanvasNet work only
+there, and deletes it. The folder is part of the library, not content of the document, so it is available whatever the
+scope confines (the `within` and `block` link modes included), and the scope is neither consulted nor widened. A folder
+that cannot be made gives pixels and the warning `PM0038`. An SVG file is a vector graphic through any scope, because it
+is read through the scope. A
+picture can never make the library read another file: an SVG that links to an image or uses another file, and the file
+that a PlantUML diagram includes, are not loaded, with no scope, with a scope that
 confines file access, and with a trusted scope alike (the file is not drawn, and a diagram that needs it is reported as
-`PM0026`). The library gives CanvasNet the bytes of the picture only, so a picture has to draw everything that it shows
-itself. To read the pictures beside your Markdown files, set the option to your scope:
+`PM0026`). The one exception is the data file of a Vega-Lite chart: a relative address starts at the folder of the
+chart (the folder of the Markdown file for a fence) and the file is read through the policy of your scope, so a trusted
+scope loads it, a scope that confines file access loads it only inside its roots, and no scope refuses it, with a
+`PM0026` that names the confinement (an error in a strict project). The library gives CanvasNet the bytes of the
+picture only, so everything else that a picture shows has to be in the picture itself. To read the pictures beside your
+Markdown files, set the option to your scope:
 
 ```csharp
 using System.IO;

@@ -322,6 +322,8 @@ public class ImageLibraryPictureTests
         // Assert
         Assert.True(found, problem?.Message);
         Assert.True(picture.IsVector);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.FallbackReason);
         Assert.InRange(picture.PixelWidth, 64, 8192);
         Assert.True(picture.PixelHeight > 0);
     }

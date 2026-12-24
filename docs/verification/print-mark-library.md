@@ -361,6 +361,9 @@ reads the PDF file back.
   numbers show the values of the document.
 - `PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings` (`PrintMark-Lib-HeaderFields`): The field
   `{section}` names the level-one heading of each of three pages.
+- `PrintMarkLibrary_ConditionalFields_RevisionGroup_AppearsOnlyWhenTheFieldIsSet` (`PrintMark-Lib-ConditionalFields`): A
+  header `H {docnumber}{? Rev {docrev}}` reads "H TBD00000 Rev B" for a document with a revision and "H TBD00000" for
+  one without, and nothing is reported.
 - `PrintMarkLibrary_ThemeConstants_OverridesMayChangeAndMetadataCannot` (`PrintMark-Lib-ThemeConstants`): A theme file
   that defines constants and a footer that shows them gives the constants in the file; the overrides of the project
   change one of them and the footer shows the new value; metadata (front matter and the metadata of the project) that
@@ -860,8 +863,8 @@ reads the PDF file back.
   picture at an `https` address gives one warning with the file and the line, its alternative text is printed, and no
   image is in the file.
 - `PrintMarkLibrary_Diagrams_MermaidFence_IsDrawnAsFigureWithCaption` (`PrintMark-Lib-Diagrams`): A Mermaid fence is a
-  figure with its caption and its source is not printed (the compile has no file scope, so the diagram is drawn as
-  pixels; see the next scenarios).
+  figure with its caption and its source is not printed (the compile has no file scope, and the diagram is drawn as
+  vector graphics all the same; see the next scenarios).
 - `PrintMarkLibrary_Diagrams_FailingDiagram_ShowsItsSourceAndReports` (`PrintMark-Lib-Diagrams`): A Mermaid fence
   whose text is not a diagram gives one warning with the file and the line, its source is printed, and there is no
   figure.
@@ -876,16 +879,17 @@ reads the PDF file back.
 - `PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-VectorPictures`): The same
   document compiled twice, each time through a file scope of its own (so that the private temporary folder of every
   diagram has another name), gives the same bytes.
-- `PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038` (`PrintMark-Lib-VectorFallback`): A
-  Mermaid fence compiled with no file scope, which must touch no file, is one image, with one `PM0038` of severity
-  information that names the missing scope, a figure with its alternative text, and no accessibility finding.
-- `PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector`
-  (`PrintMark-Lib-VectorFallback`): Through a scope that confines file access, the three diagrams are three images each
-  with one `PM0038` that says that the scope confines file access, and the SVG file is still a vector drawing.
-- `PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail`
-  (`PrintMark-Lib-VectorFallback`): An SVG with a gradient in a strict project is one image, with one `PM0038` of
-  severity information that names the gradient and the line, a figure with its alternative text, and the compile
-  succeeds.
+- `PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038` (`PrintMark-Lib-VectorFallback`): A
+  Mermaid fence compiled with no file scope is a vector drawing (no image object, its labels as text) with no `PM0038`,
+  a figure with its alternative text, and no accessibility finding: the private scratch folder of the export is open
+  whatever the scope.
+- `PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector` (`PrintMark-Lib-VectorFallback`): Through
+  a scope that confines file access (the link modes within and block, two cases of one parameterized scenario), the
+  three diagrams and the SVG file are vector drawings: no image object, the labels in the text, and no `PM0038`.
+- `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (`PrintMark-Lib-VectorFallback`): An
+  SVG with a gradient is one image, with one `PM0038` of severity warning that names the gradient and the line, a figure
+  with its alternative text, and a successful compile when the project is not strict; the same project with
+  `strict: true` has the `PM0038` as an error and the compile is not successful.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
 - `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`): For
@@ -931,6 +935,13 @@ reads the PDF file back.
   lists the groups, the signers, and the lines to sign and date from the metadata; the second lets many signers roll
   over to further pages with the group headings repeated; the third writes one empty signature field per signer on its
   signature line, tagged as a form element, with the accessibility checker reporting nothing.
+- `PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage` and
+  `PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict`
+  (`PrintMark-Lib-SignatoryRollover`, in `Layout/SignatoriesLayerTests.cs`, which compile whole projects like the system
+  tests): a cover with an approvals box of 220 points shows the one author and four approvers once and in order over the
+  cover and a continuation page under "Approvals (continued)" with the pages numbered 1 to 3 and nothing reported, and a
+  signer whose text is taller than a page is still placed and reported as `PM0022`, a warning that becomes an error in a
+  strict project.
 - `PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading` and
   `PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText` (`PrintMark-Lib-RevisionHistory`): The first
   prints the heading and the table of the revisions of the metadata; the second repeats the table header on every page

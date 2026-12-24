@@ -416,14 +416,14 @@ sections:
                 title: >-
                   The BlockLayouter shall place a picture that the image library gives as pixels because it cannot be a
                   vector drawing in the same place and at the same size as a drawing, report it once with its source and
-                  line as information (PM0038) that names the reason, and report nothing for a picture that is a vector
+                  line as a warning (PM0038) that names the reason, and report nothing for a picture that is a vector
                   drawing.
                 justification: |
-                  A picture that is drawn as pixels is complete, so the note is information and not a warning that would
-                  fail a strict build; it tells the author why the picture is not a vector drawing, and a picture that
-                  is a vector drawing needs no note.
+                  A picture that is drawn as pixels is complete, but a vector drawing was lost, so the note is a
+                  warning, which a strict build makes an error; it tells the author why the picture is not a vector
+                  drawing, and a picture that is a vector drawing needs no note.
                 tests:
-                  - BlockLayouter_Layout_Figure_PixelFallbackReportedAsInfoOnce
+                  - BlockLayouter_Layout_Figure_PixelFallbackReportedAsWarningOnce
                   - BlockLayouter_Layout_Figure_VectorDrawingPlacedWithoutNote
               - id: PrintMark-BlockLayouter-SignatoryBlocks
                 title: >-
@@ -472,14 +472,64 @@ sections:
 
               - id: PrintMark-BlockLayouter-SignatoryContinuation
                 title: >-
-                  The BlockLayouter shall let the rows of a group share one flow that carries copies of the group
-                  heading and the column header, outside the document structure, for a page that continues the group,
-                  unless the theme turns repeating off.
+                  The BlockLayouter shall let the rows of a group, in the table layout and in the stacked layout, share
+                  one flow that carries copies of the group heading and (for a table) the column header, outside the
+                  document structure, for a page that continues the group, unless the theme turns repeating off.
                 justification: |
                   A signer table that rolls over to another page must still say which group and which columns it
                   shows, without the structure listing the headings twice.
                 tests:
                   - BlockLayouter_BuildSignatoryRows_Group_FlowCarriesArtifactCopiesOfHeadings
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowsLinesAnchorsAndKeepTogether
+
+              - id: PrintMark-BlockLayouter-SignatoryContinuedHeading
+                title: >-
+                  The BlockLayouter shall end the heading of a group that a request marks as continued, and the heading
+                  that a following page repeats, with the continued marker of the theme after a space (and with nothing
+                  when the marker is empty), and shall not repeat the marker.
+                justification: |
+                  A page that carries the rest of a group must say that it is the rest, and a heading of a group that
+                  was not started on an earlier page must not claim that it was.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Group_FlowCarriesArtifactCopiesOfHeadings
+                  - BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued
+                  - LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading
+
+              - id: PrintMark-BlockLayouter-SignatoryRestAfter
+                title: >-
+                  The BlockLayouter shall turn a cut between two rows of a signatory layout into a request for the
+                  signers that remain, keeping their document numbers, the groups of the request in order, the signers
+                  whose first row is not shown, the groups that were started marked as continued, and the groups of the
+                  whole for the widths of the columns, and shall return nothing when every signer is shown.
+                justification: |
+                  A signer is shown when its first row is, because its rows stay together; the rest must be exactly the
+                  signers that were not shown, so that none is lost or shown twice.
+                tests:
+                  - BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued
+
+              - id: PrintMark-BlockLayouter-SignatoryOversizedBlock
+                title: >-
+                  The BlockLayouter shall report, once for each block, a signer block (or the headings with the first
+                  block) that is taller than the height of the pages it is laid out for, as the text overflow warning
+                  (PM0022) that names the signer, and still lay out every row of it.
+                justification: |
+                  A block that no page can hold is the only case in which content cannot be placed as designed; the
+                  author must be told, and nothing may be dropped.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_PageHeightSmallerThanABlock_ReportsTheBlockAndKeepsItsRows
+                  - LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRowsAndReports
+
+              - id: PrintMark-BlockLayouter-SignatoryAnchorsContinuation
+                title: >-
+                  The BlockLayouter shall build the rows of the signers of a continuation request with the numbers of
+                  the signers of the whole, so that the anchors, the signature field names, and the structure of a
+                  signer that moved to another page are those it would have had on the first.
+                justification: |
+                  An e-signature service finds a signer by its anchor; moving the signer to another page must not change
+                  it.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_ContinuationPage_CarriesAnchorsAndStructure
+                  - BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued
 
               - id: PrintMark-BlockLayouter-SignatoryDiagnostics
                 title: >-
@@ -954,3 +1004,15 @@ sections:
                 tests:
                   - BlockLayouter_Toc_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
                   - BlockLayouter_Layout_FidelityPolishDefaultsRestated_IsIdenticalToNoKeys
+
+              - id: PrintMark-BlockLayouter-SignatoryConditionalGroups
+                title: >-
+                  The BlockLayouter shall decide the conditional groups of a row template of the stacked signatory
+                  layout before it splits the row into spans and reads its fields, so that a group is left out with its
+                  literal text when every field in it is empty for the signer, a row that has only a group that is left
+                  out is left out, and a line token in a group stays a line and not a field.
+                justification: |
+                  A row such as the name followed by a comma and the role must not end in a dangling comma for a signer
+                  without a role.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows

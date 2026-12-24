@@ -42,6 +42,23 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Writes and compiles a project like <see cref="Build"/> but returns only the result, for a build that is expected to
+    ///     fail and therefore has no PDF file to read back.
+    /// </summary>
+    /// <param name="scratch">The folder.</param>
+    /// <param name="yaml">The text of the project.</param>
+    /// <returns>The result of the compilation.</returns>
+    private static CompileResult BuildResult(ScratchDirectory scratch, string yaml)
+    {
+        Write(scratch, "printmark.yaml", yaml);
+        using var scope = Scope.Trusted(scratch.Path);
+        var loaded = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(loaded.HasErrors, string.Join("; ", loaded.Diagnostics.Select(d => d.Message)));
+        _ = new PrintMarkCompiler(Uncompressed).Compile(loaded, out var result);
+        return result;
+    }
+
+    /// <summary>
     ///     Finds the horizontal extent of a text on a page by looking for it in the glyphs of the page, in content order.
     /// </summary>
     /// <param name="pdf">The file.</param>
@@ -498,55 +515,56 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
-    ///     Proves that a diagram compiled with no file scope, which must touch no file, is drawn as pixels (one image) with
-    ///     one informational diagnostic that names the missing scope, and that nothing is lost.
+    ///     Proves that a diagram compiled with no file scope, which must touch no file, is a vector drawing (no image object, the
+    ///     labels as text) with no PM0038, because the private scratch folder of the tool is open whatever the scope.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038()
+    public void PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038()
     {
         // Act
         using var pdf = Compile("# Flow\n\n```mermaid {caption=\"The flow\"}\ngraph LR\n  A[Parse] --> B[Layout]\n```\n", out var result);
 
         // Assert
         Assert.True(result.Success);
-        var note = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
-        Assert.Contains("no file scope", note.Message, StringComparison.Ordinal);
-        Assert.Equal(1, ImageObjectCount(pdf));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(0, ImageObjectCount(pdf));
+        Assert.Contains("Parse", pdf.FoldedAllText, StringComparison.Ordinal);
         Assert.Equal("The flow", Assert.Single(pdf.Elements, e => e.Type == "Figure").Alt);
         Assert.Empty(pdf.AccessibilityIssues);
     }
 
     /// <summary>
-    ///     Proves that a diagram compiled through a scope that confines file access is drawn as pixels with the informational
-    ///     diagnostic, while an SVG file read through the same scope stays a vector drawing.
+    ///     Proves that the diagrams compiled through a scope that confines file access (within and block) are vector drawings
+    ///     as well, with real labels and no PM0038, and that the SVG file read through the same scope stays a vector drawing.
     /// </summary>
-    [Fact]
-    public void PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector()
+    /// <param name="mode">The link mode of the contained scope.</param>
+    [Theory]
+    [InlineData(LinkMode.Within)]
+    [InlineData(LinkMode.Block)]
+    public void PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector(LinkMode mode)
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "badge.svg", BadgeSvg);
-        using var contained = Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var contained = Scope.Contained(scratch.Path, [scratch.Path], mode);
 
         // Act
         using var pdf = Compile([new MarkdownSource("doc.md", VectorPictures)], new CompileOptions { ImageScope = contained, CompressStreams = false }, out var result);
 
-        // Assert: the three diagrams are pixels and each is explained once; the SVG file is vector
+        // Assert: no image object at all, and no note
         Assert.True(result.Success);
-        var notes = result.Diagnostics.Where(d => d.Code == DiagnosticCodes.VectorFallback).ToList();
-        Assert.Equal(3, notes.Count);
-        Assert.All(notes, note => Assert.Contains("confines file access", note.Message, StringComparison.Ordinal));
-        Assert.Equal(3, ImageObjectCount(pdf));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(0, ImageObjectCount(pdf));
         Assert.Contains("Badge text", pdf.FoldedAllText, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that an SVG file that a vector drawing cannot show exactly (a gradient) is drawn as pixels with one
-    ///     informational diagnostic that names the reason, and that this never fails a strict project.
+    ///     Proves that an SVG file that a vector drawing cannot show exactly (a gradient) is drawn as pixels with one Warning
+    ///     PM0038 that names the reason, which a strict project makes an error (no PDF), while the same file in a project
+    ///     that is not strict still builds.
     /// </summary>
     [Fact]
-    public void PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail()
+    public void PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -554,16 +572,19 @@ public class PrintMarkLibraryFeatureTests
         Write(scratch, "a.md", "# Alpha\n\n![A fade](fade.svg)\n");
 
         // Act
-        using var pdf = Build(scratch, "printmark: 1\nstrict: true\nmetadata: {title: Doc, date: 2026-01-01}\nfiles: [a.md]\n", out var result);
+        using var lax = Build(scratch, "printmark: 1\nmetadata: {title: Doc, date: 2026-01-01}\nfiles: [a.md]\n", out var laxResult);
+        var strictResult = BuildResult(scratch, "printmark: 1\nstrict: true\nmetadata: {title: Doc, date: 2026-01-01}\nfiles: [a.md]\n");
 
         // Assert
-        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
-        var note = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
-        Assert.Equal(DiagnosticSeverity.Info, note.Severity);
+        Assert.True(laxResult.Success, string.Join("; ", laxResult.Diagnostics.Select(d => d.Message)));
+        var note = Assert.Single(laxResult.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
         Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
         Assert.Equal(3, note.Line);
-        Assert.Equal(1, ImageObjectCount(pdf));
-        Assert.Equal("A fade", Assert.Single(pdf.Elements, e => e.Type == "Figure").Alt);
+        Assert.Equal(1, ImageObjectCount(lax));
+        Assert.Equal("A fade", Assert.Single(lax.Elements, e => e.Type == "Figure").Alt);
+        Assert.False(strictResult.Success);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback).Severity);
     }
 
     /// <summary>
@@ -1015,6 +1036,37 @@ public class PrintMarkLibraryFeatureTests
         Assert.Matches(@"Guide\|DN-7\|3\|2026", header.Text);
         Assert.Contains("Acme", pdf.Text(0), StringComparison.Ordinal);
         Assert.Contains("1/1", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a conditional group <c>{? Rev {docrev}}</c> in a header cell shows "TBD00000 Rev B" when the
+    ///     revision is set and only "TBD00000" when it is not, so that no dangling "Rev" is printed (issue 38).
+    /// </summary>
+    [Theory]
+    [InlineData("docrev: B", "H TBD00000 Rev B", true)]
+    [InlineData("title: Guide", "H TBD00000", false)]
+    public void PrintMarkLibrary_ConditionalFields_RevisionGroup_AppearsOnlyWhenTheFieldIsSet(string extra, string expected, bool shown)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Alpha\n\nText.\n");
+
+        // Act
+        using var pdf = Build(scratch, """
+            printmark: 1
+            files: [a.md]
+            metadata: {docnumber: TBD00000, EXTRA}
+            overrides:
+              page-templates:
+                default:
+                  header: {all: {left: "H {docnumber}{? Rev {docrev}}"}}
+            """.Replace("EXTRA", extra, StringComparison.Ordinal), out var result);
+
+        // Assert
+        var text = pdf.Text(0);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        Assert.Equal(shown, text.Contains("Rev", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
     }
 

@@ -57,9 +57,10 @@ internal sealed partial class BlockLayouter
 
         if (picture.FallbackReason is { } fallbackReason)
         {
-            // A picture that could not be a drawing is complete as pixels: say why, as information only
+            // A picture that could not be a drawing is complete as pixels, but a vector drawing was lost: a warning
+            // (an error in a strict project)
             _diagnostics.Add(new Diagnostic(
-                DiagnosticSeverity.Info,
+                DiagnosticSeverity.Warning,
                 DiagnosticCodes.VectorFallback,
                 $"{Describe(figure)} is drawn as pixels, not as vectors: {fallbackReason}.",
                 figure.SourceName,

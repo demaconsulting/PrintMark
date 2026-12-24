@@ -41,6 +41,8 @@ The late fields are `page`, `page.number`, `pages`, `pages.total`, `physical-pag
   `{theme}` is still an ordinary metadata key.
 - `{name|default}` uses the default when the field is missing or empty; `{name|}` is an empty default, which is silent.
 - `{{` and `}}` are literal braces.
+- `{? ...}` is a conditional group (see *Conditional groups* below): the group, literal text included, is left out when
+  every field in it is empty or unset, and written otherwise.
 - `[text]{.class}` marks `text` with the character style `class` (see *Spans* below). The markers are not fields: they
   are split off with `SplitSpans` before the fields of each piece are expanded.
 
@@ -72,6 +74,29 @@ default is reported as information (a warning when the context is strict); a val
 deliberate choice and is not reported. A constant that is not defined is reported with the code for a missing field and
 a message that names the constant and tells the author to define it under `constants` or to give a default.
 
+##### FieldTemplate.ResolveGroups(template, context, diagnostics, source, line, isNotAField)
+
+Decides every conditional group `{? ...}` of a template and returns a template without groups, still holding the
+fields that remain. `Expand` calls it first, so every caller of `Expand` gets groups. A caller that splits a template
+into spans before it expands the pieces calls it before `SplitSpans`, so that no span boundary falls inside a group.
+
+The scan is strictly left to right and returns a template without `{?` at once. Text outside a group is copied; a
+doubled brace is copied as a pair (so `{{?` is a literal `{?`); a field is read up to its first `}`. A group starts at
+`{?` and ends at the next single `}` that is not part of a field or of a doubled `}}`: a `}` that follows a field closes
+the field, and a following second `}` makes a literal pair, so `{? a {x}}}` is a field `x`, a literal brace, and a group
+that is never closed. Inside a group the text is collected, and each field is evaluated with the lookup of `Expand`
+(the default applies; a late field is asked of the context; the test is on the unfiltered value) against a scratch
+list of diagnostics. A marker `]{.class}` and an expression for which the caller's `isNotAField` is true (the line
+tokens of a stacked signatory row) are text for a later stage and do not count as fields. When the group ends it is
+written (without the braces of the group, its fields unexpanded) when it has no field or any field has a value, and
+dropped otherwise. Whitespace is never trimmed.
+
+A group inside a group is a bad-field error and the outer group is left out (the depth of the nested group is counted
+so that one message is reported). A group that is never closed is a bad-field error and is left out. A group that is
+left out reports the errors of its own fields (a malformed name or a late field the context does not know) and no
+missing value; a group that is written is expanded afterwards by `Expand`, which reports as it always did. The method is
+idempotent: its result holds no group, and calling it again returns the text unchanged.
+
 ##### FieldTemplate.SplitSpans(template) and FieldTemplate.IsClassName(name)
 
 `SplitSpans` cuts a template into `TemplateSpan` pieces (the text, still holding its fields, and the class or null) at
@@ -83,18 +108,21 @@ closest opener, and `]` followed by `{.class}` closes the span of that opener wh
 valid (a letter followed by letters, digits, underscores, and hyphens; `IsClassName`). Everything else stays text: a
 bracket without a partner, an empty `[]{.class}`, a marker without an opener, a gap before the braces, and an invalid
 class. The closest opener wins, so spans do not nest in a template (`[a [b]{.x}` is the text `[a ` and a span `b`), and
-a marker is never found inside a doubled brace (`]{{.x}}` is text). The callers expand each piece with `Expand` and make
-it showable in its own style; the pieces of one line are measured, folded, and placed as one line (see *PageLayerPainter
-Design*). A missing (null) template is rejected with `ArgumentNullException`, as for `Expand`.
+a marker is never found inside a doubled brace (`]{{.x}}` is text). The opener `{?` of a conditional group is skipped as
+two characters, not as a field, so the text inside a group is searched for spans like any other text. The callers expand
+each piece with `Expand` and make it showable in its own style; the pieces of one line are measured, folded, and placed
+as one line (see *PageLayerPainter Design*). A missing (null) template is rejected with `ArgumentNullException`, as for
+`Expand`.
 
 #### Error Handling
 
 Nothing is thrown for bad templates. A closing brace without an opening one, an opening brace that is never closed, a
 field with an empty name or path segment, and a late field used where it is not known are added to the diagnostics as
-errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a theme
-constant that hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing
-field is reported with the code for a missing field. Only a null argument is an exception, because it is a programming
-error of the caller.
+errors with the code for a bad field, and expand to nothing (or, for an unclosed brace, end the expansion); a
+conditional group that is nested or never closed is the same error and the group is left out; a theme constant that
+hides a metadata key is the same code as a warning, and the expansion still gives the constant; a missing field is
+reported with the code for a missing field. Only a null argument is an exception, because it is a programming error of
+the caller.
 
 #### Dependencies
 
@@ -106,4 +134,7 @@ error of the caller.
 `ProjectLoader` expands the output file name template with a static context (carrying the theme constants) and a filter
 that cleans file name parts. `Paginator` creates the static context of each part, and `PageLayerPainter` expands the
 text of headers, footers, layers, and the condition of a layer with a derived context that supplies the page fields;
-both pass the constants of the theme on. `BlockLayouter` expands the text of an empty signatory block.
+both pass the constants of the theme on. `BlockLayouter` expands the text of an empty signatory block and the row
+templates of the stacked signatory layout. The callers that split a template into spans first (the cells of a header or
+footer, the entries of a text layer, the texts and the row templates of the signatories) call `ResolveGroups` before
+`SplitSpans`.

@@ -356,6 +356,8 @@ internal static class LayerPainters
     /// <returns>The line, or <see langword="null"/> when it has no text.</returns>
     private static CellLine? MakeCellLine(string line, TextStyle style, FontFace face, Theme theme, PageFieldContext fields, FurnitureContext context)
     {
+        // Conditional groups are decided before the line is split into spans, so that no span can start inside a group
+        line = FieldTemplate.ResolveGroups(line, fields, context.Diagnostics, "page furniture");
         var pieces = FieldTemplate.SplitSpans(line);
         if (pieces is [{ Class: null }])
         {

@@ -75,11 +75,11 @@ public class FigureRenderingTests
     }
 
     /// <summary>
-    ///     Proves that a diagram through a contained scope and an SVG that cannot be drawn as vectors are image objects in the
-    ///     file next to a JPEG, as pixels were always drawn, and that each is reported as drawn as pixels (information).
+    ///     Proves that an SVG that cannot be drawn as vectors is an image object in the file next to a JPEG, as pixels were
+    ///     always drawn, and reported as drawn as pixels (warning), while a diagram through a contained scope is a drawing.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureImage_JpegGradientSvgAndContainedDiagram_EmbeddedAsImages()
+    public void PdfRenderer_Render_FigureImage_JpegGradientSvgAndContainedDiagram_OnlyTheDiagramIsADrawing()
     {
         // Arrange: a contained scope over the folder (the command line with --allow-root)
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -100,9 +100,9 @@ public class FigureRenderingTests
         using var pdf = RenderingTestSupport.Render(layout, out _, new RenderSettings("Test", null, null, [], "en-US", null, false));
 
         // Assert
-        Assert.Equal(3, FigureWorkspace.ImageObjectCount(pdf));
+        Assert.Equal(2, FigureWorkspace.ImageObjectCount(pdf));
         Assert.Contains("/DCTDecode", pdf.Raw, StringComparison.Ordinal);
-        Assert.Equal(2, layout.Diagnostics.Count(d => d.Code == DiagnosticCodes.VectorFallback && d.Severity == DiagnosticSeverity.Info));
+        Assert.Equal(1, layout.Diagnostics.Count(d => d.Code == DiagnosticCodes.VectorFallback && d.Severity == DiagnosticSeverity.Warning));
     }
 
     // ----- structure -----
@@ -254,8 +254,11 @@ public class FigureRenderingTests
         // Assert
         var problem = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.ImageNotFound);
         Assert.Contains("no file scope", problem.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         using var pdf = PdfReadback.Open(bytes);
-        Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
+
+        // The diagram is a drawing, so there is no image object
+        Assert.Equal(0, FigureWorkspace.ImageObjectCount(pdf));
     }
 
     /// <summary>

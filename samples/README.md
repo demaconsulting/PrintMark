@@ -39,7 +39,7 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 | `manual-badge` | A manual with a page-number badge in the header and a black cover band |
 | `book-chapters` | An A5 book with recto-only chapters, blank versos and Roman front matter |
 | `formal-report` | A formal report with a ruled header on the cover too, a plain contents, and framed tables |
-| `maintenance-procedure` | A procedure with stacked approval blocks and character styles in a line |
+| `maintenance-procedure` | A procedure with stacked approval blocks that continue on a second page |
 | `typeset-handbook` | A handbook with a hairline contents tree, small capitals, and a solid dot leader |
 
 ### splash-cover
@@ -139,19 +139,22 @@ A short maintenance procedure for a fictitious LED beacon, set the way a control
 written as a paper form, not as a table. The cover (a `kind: cover` part whose template inherits the default template
 and says `header: inherit` and `footer: inherit`) has a letter-spaced title (`letter-spacing` on `cover-title` and
 `cover-id`) and a `signatories` layer with `layout: stacked` and rows of its own: a label, a signature line of 30
-characters, `[Date]{.label}`, and a date line. The signatories part uses the theme's rows in the same layout, with
-`line: {style: underscore}` (the lines are artifacts, the anchors `\s1\` and `\d1\` stay on them), a `label` key on each
-signer for the text before the line (a signer without a role simply has no role row), `signer-gap` between the blocks,
-and an extra group that has nobody and prints its `empty` text with a character style, inset by `empty-text`. The header
-cells use `[Document: ]{.label}{docnumber}` (character styles under `styles.spans`: bold labels, an italic placeholder
-on a tinted panel, small capitals made from `text-transform` and a smaller `size`, and a monospaced unit); the text uses
-the same classes (`[the date of the visit]{.placeholder}`, `[42 V]{.unit}`). Headings and contents entries start their
-titles in a column after the numbers (`heading-numbers: {gap: [28, 36, 44]}`, `navigation.toc.number-gap`), code in
-running text keeps one size (`styles.inline-code: {size: 9.5}`), lists have their own line height (`styles.list`), and
-the body starts at the rule of the header (`rule: {content-gap: 0}`). Features: `signatories.layout`, `rows`,
-`row-style`, `signer-gap`, `line.style`, `empty-text`, a signatories layer with `layout` and `rows`, `styles.spans`,
-`letter-spacing`, `heading-numbers.gap`, `navigation.toc.number-gap`, `styles.inline-code`, `styles.list.line-height`,
-and `rule.content-gap`.
+characters, `[Date]{.label}`, and a date line. The box of the layer has a fixed height and the document has five
+approvers, so the approvers that do not fit continue, whole, on the page after the cover under "Approvals (continued)"
+(`continuation-template` and `continued-marker` can name that page and its marker). The signatories part uses the
+theme's rows in the same layout, with `line: {style: underscore}` (the lines are artifacts, the anchors `\s1\` and
+`\d1\` stay on them), a `label` key on each signer for the text before the line (a signer without a role simply has no
+role row), `signer-gap` between the blocks, and an extra group that has nobody and prints its `empty` text with a
+character style, inset by `empty-text`. The header cells use `[Document: ]{.label}{docnumber}` (character styles under
+`styles.spans`: bold labels, an italic placeholder on a tinted panel, small capitals made from `text-transform` and a
+smaller `size`, and a monospaced unit); the text uses the same classes (`[the date of the visit]{.placeholder}`,
+`[42 V]{.unit}`). Headings and contents entries start their titles in a column after the numbers
+(`heading-numbers: {gap: [28, 36, 44]}`, `navigation.toc.number-gap`), code in running text keeps one size
+(`styles.inline-code: {size: 9.5}`), lists have their own line height (`styles.list`), and the body starts at the rule
+of the header (`rule: {content-gap: 0}`). Features: `signatories.layout`, `rows`, `row-style`, `signer-gap`,
+`line.style`, `empty-text`, a signatories layer with `layout` and `rows`, `styles.spans`, `letter-spacing`,
+`heading-numbers.gap`, `navigation.toc.number-gap`, `styles.inline-code`, `styles.list.line-height`, and
+`rule.content-gap`.
 
 ### typeset-handbook
 

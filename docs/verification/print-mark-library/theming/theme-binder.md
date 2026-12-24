@@ -504,3 +504,10 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoriesLayerLayout`): a signatories layer reads its layout and its rows (checked against
   the classes of its template) and a layer without them has none; a layout of `rows`, a line token of 0 characters, an
   undefined class, and an empty row in a layer are errors at their lines.
+- `ThemeBinder_Bind_SignatoryContinuedMarker_TextOrOff_DefaultLayersAndInvalid`,
+  `ThemeBinder_Bind_SignatoryContinuationTemplate_Name_DefaultLayersAndInvalid`, and
+  `ThemeBinder_Bind_SignatoriesLayer_ContinuationKeys_AreReadAndInvalidOnesReported`
+  (`PrintMark-ThemeBinder-SignatoryContinuation`): the marker is `(continued)` by default, a text, the empty text, and
+  none are read (the last two turn it off), the continuation template is none by default, a name is read, a higher layer
+  wins, a value that is not text is one error at its line after which the default applies, and a layer reads its
+  template and title (checked against the classes of its template) and a layer without them has none.

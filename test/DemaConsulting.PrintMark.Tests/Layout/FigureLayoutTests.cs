@@ -411,7 +411,7 @@ public class FigureLayoutTests
 
     /// <summary>
     ///     Proves that an SVG picture that is a drawing is placed at the same size and place as the pixels of the same size
-    ///     would be, that a picture that falls back to pixels has an Info note (PM0038) and the same place, and that a
+    ///     would be, that a picture that falls back to pixels has a Warning (PM0038) and the same place, and that a
     ///     drawing has no note.
     /// </summary>
     [Fact]
@@ -436,7 +436,7 @@ public class FigureLayoutTests
         Assert.Equal(raster.Bounds, drawing.Bounds);
         Assert.Empty(vector.Diagnostics);
         var note = Assert.Single(pixels.Diagnostics);
-        Assert.Equal((DiagnosticSeverity.Info, DiagnosticCodes.VectorFallback), (note.Severity, note.Code));
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.VectorFallback), (note.Severity, note.Code));
         Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
     }
 
@@ -555,14 +555,15 @@ public class FigureLayoutTests
 
     /// <summary>
     ///     Proves that a figure whose picture names a real, readable file outside the roots of the scope leaves the file
-    ///     unread: an SVG picture is laid out (and drawn without the file), and a diagram that needs the file is reported
-    ///     (PM0026) with its source shown as code, whether the scope confines file access or is trusted.
+    ///     unread where the scope does not allow it: an SVG picture is laid out (and drawn without the file, whatever the
+    ///     scope), and a chart whose data file is outside the roots is reported (PM0026) with its source shown as code when the
+    ///     scope confines file access, and is drawn from the file when the scope is trusted (follow).
     /// </summary>
     /// <param name="scope">The kind of scope of the image library: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
     [InlineData("contained")]
     [InlineData("trusted")]
-    public void LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead(string scope)
+    public void LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows(string scope)
     {
         // Arrange: an SVG picture that links to a readable picture outside the root, and a chart that takes its data from a
         // readable file outside it
@@ -576,11 +577,21 @@ public class FigureLayoutTests
         var diagram = workspace.Layout($"```vega-lite\n{chart}\n```\n");
         var pdf = workspace.Pdf($"![Linked](link.svg)\n\n```vega-lite\n{chart}\n```\n");
 
-        // Assert: the picture is placed, the diagram is reported and shown as code, and nothing of the file reached the file
+        // Assert: the picture is placed and has none of the file under either scope
         Assert.Single(FigureWorkspace.Images(picture));
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
+        if (scope == "trusted")
+        {
+            // The trusted scope allows the data file: the chart is a drawing with the text of the file
+            Assert.Single(FigureWorkspace.Images(diagram));
+            Assert.DoesNotContain(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+            Assert.Contains(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
+            return;
+        }
+
+        // The confined scope refuses it: the diagram is reported and shown as code, and nothing of the file reached the file
         Assert.Empty(FigureWorkspace.Images(diagram));
         Assert.Contains(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
-        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
         Assert.DoesNotContain(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
     }
 

@@ -138,6 +138,13 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   inside the margins, the header above the content and the footer below it.
 - `LayoutSubsystem_Paginate_AllText_UsesBundledFaces`: every run, content and running text, uses a bundled face and has
   a positive width.
+- `Render_ConditionalGroupInHeaderAndFooter_FollowsTheField`,
+  `Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere`,
+  `Render_NestedConditionalGroupInHeader_IsReportedAsBadField`, and
+  `BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows` (`PrintMark-Layout-ConditionalGroups`):
+  a conditional group is left out with its literal text when its fields are empty, in the cells of the header and the
+  footer, in the text and the condition of a layer on a cover, and in the rows of a signatory block, and a group with
+  bad syntax is reported.
 - `LayoutSubsystem_Paginate_UnshowableCharacters_ReplacedAndReportedOnce`: characters that no face can show, in text,
   code, and a paragraph, are replaced by a question mark and reported once per distinct character as `PM0035`
   warnings, and a zero-width space is not reported.
@@ -197,7 +204,7 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
 - `LayoutSubsystem_FigureVector_PlacedAsDrawing_SameSizeAsRaster` (`PrintMark-Layout-VectorPictures`, in
   `Layout/FigureLayoutTests.cs`): the same 200 by 100 picture, once as an SVG that can be drawn as vectors and once with
   a gradient (so that it is pixels), placed 3 inches wide, has a drawing in the first case and an image in the second,
-  with exactly the same bounds, no diagnostic for the drawing, and one information `PM0038` that names the gradient for
+  with exactly the same bounds, no diagnostic for the drawing, and one warning `PM0038` that names the gradient for
   the pixels.
 - `LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth` (`PrintMark-Layout-VectorFallback`, in the same
   file): an SVG that a vector drawing cannot show (a gradient), placed 3 inches wide, is drawn as pixels at about 300
@@ -207,23 +214,27 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   `Layout/FigureVectorRenderingTests.cs`): a document with an SVG file and every kind of diagram is laid out once with
   vector drawings and once with the diagrams as pixels: the pictures have the same positions and sizes, are on the same
   pages, and the documents have the same number of pages.
-- `PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithInfoPM0038`,
-  `PdfRenderer_Render_FigureVector_Fallback_NoScope_DiagramIsPixelsWithInfoPM0038`,
-  `PdfRenderer_Render_FigureVector_Fallback_ContainedScope_DiagramIsPixelsSvgStaysVector`,
-  `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithInfoPM0038`,
+- `PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithWarningPM0038`,
+  `PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback`,
+  `PdfRenderer_Render_FigureVector_ContainedScope_DiagramAndSvgAreVector`,
+  `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`,
   `PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote`, and
   `PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced` (`PrintMark-Layout-VectorFallback`, in
   `Layout/FigureVectorRenderingTests.cs`): compile small documents and show that an SVG with a gradient, an image, a
-  character that no font face can show, or a missing marker, a diagram with no scope or a contained scope, and a diagram
-  whose export is unavailable are each drawn as pixels with exactly one information `PM0038` that names the reason, the
-  source, and the line (and never a warning), that an SVG file stays a vector drawing through a contained scope, that
+  character that no font face can show, or a missing marker, and a diagram whose export is unavailable are each drawn as
+  pixels with exactly one warning `PM0038` that names the reason, the source, and the line (made an error by the strict
+  layout stage for the unavailable export), that a diagram with no scope, and with a scope that confines file access
+  (within and block), is a vector drawing (paths and extractable labels, no image object) with no `PM0038`, that an SVG
+  file stays a vector drawing through a contained scope, that
   pictures that can be drawn give no note, and that a hostile SVG (a document type declaration with entities) still
   gives a document.
-- `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsNeverRead` (`PrintMark-Layout-PictureFileAccess`,
-  in `Layout/FigureLayoutTests.cs`): with the image library of a scope that confines file access and of a trusted scope,
-  an SVG picture that links to a real, readable PNG outside the folder of the scope is placed (one image), a Vega-Lite
-  chart whose data file is a real, readable file outside the folder is not placed and is reported as `PM0026`, and the
-  PDF file made from both has no pixel of the color of the PNG and none of the unique text of the data file.
+- `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows`
+  (`PrintMark-Layout-PictureFileAccess`, in `Layout/FigureLayoutTests.cs`): with the image library of a scope that
+  confines file access and of a trusted scope, an SVG picture that links to a real, readable PNG outside the folder of
+  the scope is placed (one image) and has no pixel of the color of the PNG; a Vega-Lite chart whose data file is a real,
+  readable file outside the folder is not placed and is reported as `PM0026` (with none of the unique text of the data
+  file) under the confined scope, and is placed as a drawing with the unique text of the data file under the trusted
+  scope.
 - `LayoutSubsystem_TablePagination_WrappedRows_AreAtomic` (in `Layout/TablePaginationTests.cs`): sixty rows of three
   lines each, with a marker in each description, appear once in order and every row is complete and unmixed on its page.
 - `LayoutSubsystem_Paginate_FooterWithValign_PlacesPageNumberOnSecondLine`: a themed footer whose left cell has two
@@ -492,16 +503,18 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
 
 - `LayoutSubsystem_SignatoryPart_ManySigners_RollOverWithRepeatedHeading` (`PrintMark-Layout-Signatories`): a
   signatories part with 40 signers in the table layout needs at least three pages, every signer is content exactly once,
-  and every later page that holds signers carries the heading of the group again as decoration (not as content).
+  and every later page that holds signers carries the heading of the group again, marked "(continued)", as decoration
+  (not as content).
 - `LayoutSubsystem_StackedSignatories_ManySigners_KeepEachBlockOnOnePage` (`PrintMark-Layout-StackedSignatories`): a
   signatories part of sixteen signers in the stacked layout (rows of a line of 40 underscores, the name, and the role)
   needs more than one page, every name stands with its role on one page, the names and roles are content in order, the
   16 underscore lines are decoration and no content text holds an underscore or an anchor, the heading of the part is
   the first content, there is no table text and no cell anchor, and there is no diagnostic above information.
-- `LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRows`
+- `LayoutSubsystem_StackedSignatories_BlockTallerThanAPage_SplitsWithoutLosingRowsAndReports`
   (`PrintMark-Layout-StackedSignatoriesOverflow`): on a page whose content area (40 points) holds neither the headings
   with the first block nor a block, the names, roles, and both signature lines are all placed in order over more than
-  two pages and nothing is reported, while pages with room hold both blocks whole on one page with the same content.
+  two pages and each of the two blocks is reported once, with its signer, as a text overflow warning (`PM0022`), while
+  pages with room hold both blocks whole on one page with the same content and report nothing.
 - `LayoutSubsystem_StackedSignatories_RowTemplates_ExpandFieldsInOrderAndWrapLikeParagraphs`
   (`PrintMark-Layout-StackedSignatoryRows`): rows with the name, role, and company show the company of the signer for
   the signer that has one and the company of the document for the other, a long row wraps into several lines of one
@@ -525,15 +538,28 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   (`PrintMark-Layout-StackedSignatoryRowStyle`): with a centered, bold 14-point row style the rows are centered in the
   content area at that size, the piece of a row in a span is italic, and a value that looks like a span is text in the
   style of the row.
-- `LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxKeepsWholeBlocksAndReportsOverflow`
+- `LayoutSubsystem_StackedSignatories_Layer_StacksInItsBoxAndContinuesWholeBlocksOnTheNextPage`
   (`PrintMark-Layout-StackedSignatoryLayer`): a layer on the cover page stacks three signers (heading, name, and role of
   each) while the part on the next page is the table, a box that is tall enough for the names and
-  roles of two signers but not for the line of the second draws the heading and the first signer only (nothing of the
-  second), and reports one text overflow warning (`PM0022`).
+  roles of two signers but not for the line of the second draws the heading and the first signer only, and the page
+  after it carries "Signers (continued)" with the other two signers whole, with no report.
 - `LayoutSubsystem_StackedSignatories_TableLayout_StaysATableWhateverTheStackedKeysSay`
   (`PrintMark-Layout-StackedSignatoryTableFallback`): a theme that states a signer gap, rows, and an underscore line but
   not the stacked layout gives the column header, the cell texts, and the cell anchors of the table, with the same items
   as the theme without those keys.
+- `PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict`
+  (`PrintMark-Lib-SignatoryRollover`, `PrintMark-Compiler-StrictModeOverflow`): in
+  `Layout/SignatoriesLayerTests.cs`: a signer whose company text is several pages tall is still placed on the pages that
+  follow the cover and is reported once, with its name, as the text overflow warning that leaves the result successful,
+  and the same input in a strict project has the error and a result that is not successful.
+- `PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage`, and the
+  other signatory rollover tests of `Layout/SignatoriesLayerTests.cs` (`PrintMark-Layout-SignatoryLayerRollover`): a
+  cover with a box of 220 points and five signers shows each once and in order over the cover and a continuation page
+  with the footers and labels counting 1, 2, 3; the stacked layout does the same with five signature lines and five
+  anchors; the cover in its own page run keeps the labels i and ii and the body 1; 45 signers spread over three or more
+  pages with the headings repeated and the structure holding each heading once; the anchor of the fifth signer is
+  on the continuation page with table cells and paragraphs there; and the same input gives the same bytes and a valid
+  PDF/A-3u file with no accessibility finding.
 - `LayoutSubsystem_SignatoryEmptyText_Area_PlacesTheTextOnThePage` (`PrintMark-Layout-SignatoryEmptyText`): the empty
   text of a group stands at the left edge of the content area without a setting and with an inset of 0, ends 12 points
   from the right edge when aligned right with that inset, is centered in the page, starts 30 points in with a left

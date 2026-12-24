@@ -106,8 +106,8 @@ public class ProjectSubsystemTests
         Assert.Equal("Pandoc Title", Scalar(project, "title"));
         Assert.Equal("S", Scalar(project, "subject"));
         Assert.True(project.Model!.NumberHeadings);
-        Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Warning, Code: DiagnosticCodes.PandocKeyIgnored });
         Assert.Contains(project.Diagnostics, d => d is { Severity: DiagnosticSeverity.Info, Code: DiagnosticCodes.PandocKeyIgnored });
+        Assert.DoesNotContain(project.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
     }
 
     /// <summary>
@@ -657,11 +657,12 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
-    ///     Proves decision D4 for the project as a whole: strict mode makes the ignored Pandoc template an error, a project
-    ///     file that cannot be used reports its warnings as errors too, and without strict the same files only warn.
+    ///     Proves decision D4 for the project as a whole: strict mode does not fail on the ignored Pandoc template and keys
+    ///     (they stay Info), a project file that cannot be used reports its warnings as errors, and without strict the same
+    ///     files only warn.
     /// </summary>
     [Fact]
-    public void ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors()
+    public void ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_TemplateStaysInfo()
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
@@ -676,13 +677,12 @@ public class ProjectSubsystemTests
         var failedStrict = Load(scratch, "failed-strict.yaml");
         var failedLax = Load(scratch, "failed-lax.yaml");
 
-        // Assert: the template warning becomes an error and the Info of the other ignored key stays Info
+        // Assert: the template and the other ignored key are both Info, in both modes
         Assert.False(lax.HasErrors);
-        Assert.Contains(lax.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Warning });
-        Assert.True(strict.HasErrors);
-        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Error });
-        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info });
-        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity == DiagnosticSeverity.Warning);
+        Assert.False(strict.HasErrors);
+        Assert.Equal(2, lax.Diagnostics.Count(d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info }));
+        Assert.Equal(2, strict.Diagnostics.Count(d => d is { Code: DiagnosticCodes.PandocKeyIgnored, Severity: DiagnosticSeverity.Info }));
+        Assert.DoesNotContain(strict.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
 
         // Assert: a failed project file keeps its unknown-key warning under lax and has none under strict
         Assert.Contains(failedLax.Diagnostics, d => d is { Code: DiagnosticCodes.UnknownKey, Severity: DiagnosticSeverity.Warning });

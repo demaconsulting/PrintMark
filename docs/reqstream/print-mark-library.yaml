@@ -820,6 +820,22 @@ sections:
           - PrintMarkLibrary_HeaderFields_NamedFieldsAndAnyMetadataKey_AreSubstituted
           - PrintMarkLibrary_HeaderFields_SectionField_FollowsLevelOneHeadings
 
+      - id: PrintMark-Lib-ConditionalFields
+        title: >-
+          The library shall let a field template mark a group of text and fields as conditional, so that in a header,
+          a footer, a layer, a signatory row, and the name of the output file the whole group, with its literal text,
+          is left out when every field in it is empty and is written otherwise.
+        tags: [system]
+        justification: |
+          Controlled documents show "document number, Rev, revision" in every header, and new documents often have no
+          revision yet; the word "Rev" must go with the value, so one theme serves both kinds of document.
+        children:
+          - PrintMark-Theming-ConditionalGroups
+          - PrintMark-Layout-ConditionalGroups
+          - PrintMark-Project-OutputNameConditionalGroups
+        tests:
+          - PrintMarkLibrary_ConditionalFields_RevisionGroup_AppearsOnlyWhenTheFieldIsSet
+
       - id: PrintMark-Lib-ThemeConstants
         title: >-
           The library shall let a theme define constants (fixed texts such as a template number or an organization name)
@@ -1245,23 +1261,23 @@ sections:
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
           feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations, or the diagram cannot be drawn as a vector graphic where the caller confined file access or gave
-          no file scope) as pixels instead, with an informational diagnostic, PM0038, that states the reason, so that no
-          picture is lost, is never drawn in part or wrongly, and never fails a strict build.
+          operations, or the private scratch folder of the export of the diagram cannot be used) as pixels instead, with
+          a warning, PM0038, that states the reason and that a strict project makes an error, so that no
+          picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
         justification: |
           A vector drawing is the better way to draw a diagram, but it is not always possible, and an author's picture
-          must never disappear or be drawn wrongly because of it. Pixels show every picture, and an informational note
-          (not a warning, because the picture is complete) tells the author why, and what to change if the vector
-          drawing matters. A caller that confined file access or gave no scope keeps that promise: the diagram is then
-          drawn as pixels, which needs no file.
+          must never disappear or be drawn wrongly because of it. Pixels show every picture, and a warning tells the
+          author why, and what to change if the vector drawing matters; the picture is complete, but a vector drawing
+          was lost, which a strict build must not hide. Confined file access is no reason for the fallback: the
+          diagram is exported through the private scratch folder of the tool, which is open under every scope.
         children:
           - PrintMark-Layout-VectorFallback
           - PrintMark-Compiler-VectorScope
         tests:
-          - PrintMarkLibrary_VectorFallback_DiagramWithoutFileScope_IsPixelsWithInfoPM0038
-          - PrintMarkLibrary_VectorFallback_ContainedScope_DiagramIsPixelsAndSvgFileStaysVector
-          - PrintMarkLibrary_VectorFallback_SvgWithGradientInStrictProject_IsPixelsAndDoesNotFail
+          - PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038
+          - PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector
+          - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
 
       - id: PrintMark-Lib-FigureTableNumbering
         title: >-
@@ -1474,6 +1490,26 @@ sections:
           - PrintMarkLibrary_Signatories_Part_ListsGroupsSignersAndLines
           - PrintMarkLibrary_Signatories_ManySigners_RollOverWithRepeatedHeadings
           - PrintMarkLibrary_SignatureFields_Enabled_AreOnTheSignatureLinesAndTagged
+
+      - id: PrintMark-Lib-SignatoryRollover
+        title: >-
+          The library shall show every signer of a signatories layer: the signers that do not fit the box of a layer (a
+          fixed-height "Approvals" frame of a cover) continue, whole and in order, on the pages that follow, in the
+          same layout, with their headings marked as continued, counted in the page numbers and labels of their page
+          run, and shall report only a signer block that is taller than a whole page (a warning that fails a strict
+          build), never a signer that was dropped.
+        tags: [system]
+        justification: |
+          A signer who is missing from the approval block of a controlled document is a missing signature, and a build
+          that exits successfully with such a document is not acceptable; a fixed frame is the natural way to theme an
+          approval block, so it must not be able to lose a signer.
+        children:
+          - PrintMark-Layout-SignatoryLayerRollover
+          - PrintMark-Theming-SignatoryContinuation
+          - PrintMark-Compiler-StrictModeOverflow
+        tests:
+          - PageLayerPainter_SignatoriesLayer_CoverBox220_FiveSigners_AllAppearInOrderAcrossCoverAndContinuationPage
+          - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
 
       - id: PrintMark-Lib-RevisionHistory
         title: >-

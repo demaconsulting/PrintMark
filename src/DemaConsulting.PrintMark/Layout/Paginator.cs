@@ -121,7 +121,9 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
 ///         which page. <b>Pass 2</b> (resolve) gives every page its <see cref="PageIdentity"/>, computes the late fields
 ///         (<c>{page}</c>, <c>{pages}</c>, <c>{section}</c>, ...) from what pass 1 recorded, places the rows at the
 ///         position that the side of the page gives the content frame (a mirrored gutter moves it), and paints the header
-///         and footer with <see cref="LayerPainters"/>. Pass 1 never reads a late field, so there is no cycle.
+///         and footer with <see cref="LayerPainters"/>. Pass 1 reads no late field except for the signers that a
+///         signatories layer continues: it plans them with the page states of the last pass and flows again until the
+///         plan agrees with the final pages.
 ///     </para>
 ///     <para>
 ///         A page break goes as late as possible, but never between a row and the next one when the row asks to stay with
@@ -134,6 +136,11 @@ internal sealed record LayoutOptions(IReadOnlyDictionary<string, RunSpec> Runs, 
 ///         A theme without page templates (the shape of the theme that existed before page templates) is laid out through
 ///         a template made from its <c>Page</c> and <c>Furniture</c>, so there is one code path. The function is pure: the
 ///         same input always gives the same layout.
+///     </para>
+///     <para>
+///         A page whose template has a signatories layer may have signers that do not fit the box of the layer. They are
+///         put on continuation pages that follow that page, in pass 1b, as pages of the same part and page run, so that
+///         they count in the page numbers, the page labels, and the destinations like any other page.
 ///     </para>
 /// </remarks>
 internal static class Paginator
@@ -224,7 +231,87 @@ internal static class Paginator
         ///     Gets or sets the one-based stretch of the run since its last restart that the page belongs to.
         /// </summary>
         public int Segment { get; set; }
+
+        /// <summary>
+        ///     Gets or sets what pass 1 planned for the signatories layers of the page (which signers continue on the pages
+        ///     after it); empty when nothing was planned or nothing continues.
+        /// </summary>
+        public string PlannedRollover { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    ///     What the late fields of a page are: its identity, the pages of its run, the pages of the document, and its section.
+    /// </summary>
+    /// <param name="Identity">The identity of the page.</param>
+    /// <param name="InRun">The number of numbered pages in the stretch of its run.</param>
+    /// <param name="Total">The number of physical pages.</param>
+    /// <param name="SectionText">The text of the current section.</param>
+    /// <param name="SectionNumber">The number of the current section.</param>
+    private sealed record PageState(PageIdentity Identity, int InRun, int Total, string SectionText, string SectionNumber);
+
+    /// <summary>
+    ///     Works out the identity and the late fields of every page from the pages as they are laid out.
+    /// </summary>
+    private static List<PageState> StatesOf(List<PageBuild> builds, LayoutOptions options)
+    {
+        var counted = new Dictionary<(string, int), int>();
+        foreach (var build in builds.Where(build => build.Numbered))
+        {
+            counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
+        }
+
+        var states = new List<PageState>(builds.Count);
+        var section = (Text: string.Empty, Number: string.Empty);
+        for (var index = 0; index < builds.Count; index++)
+        {
+            var build = builds[index];
+            var physical = index + 1;
+            var label = LabelOf(build, options);
+            var identity = new PageIdentity(
+                physical,
+                SideOf(physical, options.FirstPageSide),
+                build.Part?.Id ?? "body",
+                build.Part?.Index ?? 0,
+                build.Role,
+                build.Run,
+                build.Number,
+                label);
+
+            // The current section is the last level-1 heading that starts on or before this page
+            foreach (var mark in build.Rows.Select(entry => entry.Row.Mark).Where(mark => mark is { Level: 1 }))
+            {
+                section = (mark!.Text, mark.Number ?? string.Empty);
+            }
+
+            states.Add(new PageState(identity, counted.GetValueOrDefault((build.Run, build.Segment)), builds.Count, section.Text, section.Number));
+        }
+
+        return states;
+    }
+
+    /// <summary>
+    ///     Makes the field values of a page.
+    /// </summary>
+    private static PageFieldContext FieldsOf(PageBuild build, PageState state, MetaMap metadata, bool strict, Theme theme)
+    {
+        var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
+        {
+            ["id"] = state.Identity.PartId,
+            ["index"] = (state.Identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
+        };
+        return new PageFieldContext(metadata, part, strict, state.Identity, state.InRun, state.Total, state.SectionText, state.SectionNumber, theme.Constants);
+    }
+
+    /// <summary>
+    ///     Describes which signers continue after a page, for each signatories layer of its template: what pass 1 planned is
+    ///     compared with what the final page identity gives, so that a signer is never painted away without a page for it.
+    /// </summary>
+    private static string RolloverSignature(PageTemplate template, IReadOnlyList<PageLayerPainter.SignatoryRollover> rollovers) =>
+        string.Join(
+            "|",
+            rollovers.Select(rollover => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{template.Layers.ToList().IndexOf(rollover.Layer)}:{rollover.PlacedAny}:{string.Join(";", rollover.Rest.Groups.Select(group => group.Definition.Id + "=" + string.Join(",", group.Signers.Select(signer => signer.Number))))}")));
 
     /// <summary>
     ///     Lays a document out as pages with the page template of the theme (or its <c>Page</c> and <c>Furniture</c>).
@@ -320,7 +407,8 @@ internal static class Paginator
                         part.Groups is not null,
                         new FieldContext(metadata, part.Fields, strict, partTheme.Constants))
                     {
-                        SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled
+                        SignatureFields = part.SignatureFields ?? signatories.Fields.Enabled,
+                        PageHeight = ContentHeightOf(template, firstTemplate, context)
                     });
                 }
             }
@@ -404,6 +492,75 @@ internal static class Paginator
             return entries;
         }
 
+        // The page states of the last pass (null in the first): the identity of a page that a layer is planned with. A layer
+        // whose condition or text uses a late field ({page}, {pages}, {section}) is planned with the value that the page had
+        // the last time round; the passes go on until the plan agrees with what pass 2 paints
+        IReadOnlyList<PageState>? hints = null;
+
+        // The pages that carry the signers that did not fit the box of a signatories layer: made in pass 1 so that they
+        // count in the numbering, the page labels, and the destinations like any page; pass 2 draws the signers that do
+        // fit on the page of the layer from the same plan
+        void AddContinuationPages(List<PageBuild> builds)
+        {
+            var build = builds[^1];
+            var template = build.Template;
+            if (build.Part is not { } part || !template.Layers.Any(layer => layer is SignatoriesLayer))
+            {
+                return;
+            }
+
+            // The identity of the page is that of the last pass when there is one; else its side and part are known, its label is not
+            var physical = builds.Count;
+            var side = SideOf(physical, options.FirstPageSide);
+            var state = hints is not null && physical <= hints.Count
+                ? hints[physical - 1]
+                : new PageState(new PageIdentity(physical, side, part.Id, part.Index, build.Role, build.Run, 0, string.Empty), 0, 0, string.Empty, string.Empty);
+            var fields = FieldsOf(build, state, metadata, strict, theme);
+            var frame = template.Margins.Frame(template.Geometry, side);
+            var planned = new List<Diagnostic>();
+            var rollovers = PageLayerPainter.PlanRollover(template, template.Geometry, frame, side, fields, context, planned);
+            build.PlannedRollover = RolloverSignature(template, rollovers);
+
+            // What the plan reports (a style that is not defined, a signer entry that cannot be read) is reported once by the
+            // layouter, so it is kept here; the same report from pass 2 is a repeat that the callers remove
+            diagnostics.AddRange(planned);
+            foreach (var rollover in rollovers)
+            {
+                var layer = rollover.Layer;
+                var signatories = rollover.Theme.Signatories;
+                var name = layer.ContinuationTemplate ?? signatories.ContinuationTemplate ?? theme.Defaults.ContentTemplate;
+                var chosen = ChooseContinuation(name, layer, template, theme, templates, diagnostics);
+
+                // A continuation page never rolls over again: it has no signatories layer of its own
+                var continuation = chosen with { Layers = chosen.Layers.Where(l => l is not SignatoriesLayer).ToList() };
+                var (top, bottom) = ContentArea(continuation, context);
+                var marker = signatories.ContinuedMarker;
+                var title = layer.Title;
+                if (rollover.PlacedAny)
+                {
+                    title = layer.ContinuationTitle ?? (title is { Length: > 0 } && marker.Length > 0 ? title + " " + marker : title);
+                }
+                var request = rollover.Rest with
+                {
+                    Width = continuation.Margins.Frame(continuation.Geometry, PageSide.Recto).Width,
+                    Title = title,
+                    PageHeight = Math.Max(bottom - top, 1)
+                };
+
+                // The blocks are laid out in the styles of the page of the layer, at the width of the continuation page, with
+                // the columns of the first page so that the signers look the same
+                var known = layouter.Diagnostics.Count;
+                layouter.UseTheme(rollover.Theme);
+                var rows = layouter.BuildSignatoryLayout(request, 0).Rows;
+                diagnostics.AddRange(layouter.Diagnostics.Skip(known));
+                var entries = rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
+                foreach (var pageRows in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography))
+                {
+                    builds.Add(new PageBuild { Rows = pageRows, Template = continuation, Part = part, Role = PageRole.Body, Run = build.Run });
+                }
+            }
+        }
+
         // Pass 1b and 1c: the physical pages and their numbers
         List<PageBuild> BuildPages(List<Entry> entries)
         {
@@ -442,6 +599,7 @@ internal static class Paginator
                     Run = head.Part.Run,
                     Restart = head.FirstOfPart && head.Part.Restart
                 });
+                AddContinuationPages(builds);
             }
 
             // Pass 1c: page numbers by run; the pages of a run (or of the stretch of it since a restart) are counted together
@@ -467,77 +625,102 @@ internal static class Paginator
             return builds;
         }
 
+        // Whether what pass 1 planned for the signatories layers of every page is what the final identity of the page gives:
+        // the plan is made with the page states of the last pass, so the two agree once those states are the final ones
+        bool RolloversAgree(List<PageBuild> builds, List<PageState> states)
+        {
+            for (var index = 0; index < builds.Count; index++)
+            {
+                var build = builds[index];
+                var template = build.Template;
+                if (!template.Layers.Any(layer => layer is SignatoriesLayer))
+                {
+                    continue;
+                }
+
+                var side = states[index].Identity.Side;
+                var fields = FieldsOf(build, states[index], metadata, strict, theme);
+                var frame = template.Margins.Frame(template.Geometry, side);
+                var rollovers = PageLayerPainter.PlanRollover(template, template.Geometry, frame, side, fields, context, []);
+                if (RolloverSignature(template, rollovers) != build.PlannedRollover)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         // Settling: the page labels that a generated part prints depend on how many pages it takes, so the pages are
-        // laid out again with the labels of the last pass until the labels stop changing; a document with no
-        // generated part is laid out once
+        // laid out again with the labels of the last pass until the labels stop changing; the signers that continue
+        // after a layer depend on the late fields of the page of the layer, so the pages are also laid out again with the
+        // page states of the last pass until what was planned for every layer is what the final page paints; a document
+        // with neither is laid out once
+        var hasRollover = templates.Values.Any(template => template.Layers.Any(layer => layer is SignatoriesLayer));
         var settled = new Dictionary<string, string>(StringComparer.Ordinal);
         List<PageBuild> builds;
+        List<PageState> states;
         var pass = 0;
         while (true)
         {
             pass++;
             builds = BuildPages(BuildEntries(settled));
-            if (!hasGenerated)
+            states = StatesOf(builds, options);
+            var planAgrees = !hasRollover || RolloversAgree(builds, states);
+            var printed = settled;
+            var labelsStable = true;
+            if (hasGenerated)
             {
-                break;
+                printed = LabelsOf(builds, options);
+                labelsStable = printed.Count == settled.Count && printed.All(pair => settled.TryGetValue(pair.Key, out var used) && used == pair.Value);
             }
 
-            var printed = LabelsOf(builds, options);
-            var stable = printed.Count == settled.Count && printed.All(pair => settled.TryGetValue(pair.Key, out var used) && used == pair.Value);
-            if (stable)
+            if (labelsStable && planAgrees)
             {
                 break;
             }
 
             if (pass >= options.MaxTocPasses)
             {
-                diagnostics.Add(new Diagnostic(
-                    DiagnosticSeverity.Warning,
-                    DiagnosticCodes.TableOfContentsUnstable,
-                    $"The page numbers of the table of contents did not settle after {options.MaxTocPasses} passes; the numbers of the last pass are printed and some may be off by a page.",
-                    null,
-                    null));
+                if (!labelsStable)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticSeverity.Warning,
+                        DiagnosticCodes.TableOfContentsUnstable,
+                        $"The page numbers of the table of contents did not settle after {options.MaxTocPasses} passes; the numbers of the last pass are printed and some may be off by a page.",
+                        null,
+                        null));
+                }
+
+                if (!planAgrees)
+                {
+                    diagnostics.Add(new Diagnostic(
+                        DiagnosticSeverity.Error,
+                        DiagnosticCodes.SignatoryProblem,
+                        $"The signers that a signatories layer continues on the following pages did not settle after {options.MaxTocPasses} passes: the layer shows or hides itself, or changes its height, depending on a late field ({{page}}, {{pages}}, {{physical-page}}, {{section}}) of a page whose number it changes itself. Some signers may be missing from the output; do not use a late field in the 'when' condition or the text of a signatories layer that rolls over.",
+                        null,
+                        null));
+                }
+
                 break;
             }
 
             settled = printed;
-        }
-
-        var counted = new Dictionary<(string, int), int>();
-        foreach (var build in builds.Where(build => build.Numbered))
-        {
-            counted[(build.Run, build.Segment)] = counted.GetValueOrDefault((build.Run, build.Segment)) + 1;
+            hints = states;
         }
 
         // Pass 2: identity, late fields, position, furniture
-        var total = builds.Count;
-        var section = (Text: string.Empty, Number: string.Empty);
-        var pages = new List<Page>(total);
+        var pages = new List<Page>(builds.Count);
         var labels = new List<PageLabelRange>();
         var outline = new List<OutlineEntry>();
         for (var index = 0; index < builds.Count; index++)
         {
             var build = builds[index];
             var template = build.Template;
-            var physical = index + 1;
+            var state = states[index];
+            var identity = state.Identity;
             var spec = RunOf(options, build.Run);
-            var label = build.Numbered ? (spec.Prefix ?? string.Empty) + PageNumbering.Format(spec.Style, build.Number) : string.Empty;
-            var identity = new PageIdentity(
-                physical,
-                SideOf(physical, options.FirstPageSide),
-                build.Part?.Id ?? "body",
-                build.Part?.Index ?? 0,
-                build.Role,
-                build.Run,
-                build.Number,
-                label);
             AddLabel(labels, index, build, spec);
-
-            // The current section is the last level-1 heading that starts on or before this page
-            foreach (var mark in build.Rows.Select(entry => entry.Row.Mark).Where(mark => mark is { Level: 1 }))
-            {
-                section = (mark!.Text, mark.Number ?? string.Empty);
-            }
 
             var frame = template.Margins.Frame(template.Geometry, identity.Side);
             var area = ContentArea(template, context);
@@ -557,13 +740,7 @@ internal static class Paginator
                         nav.Depth <= theme.Navigation.Bookmarks.OpenDepth)));
             }
 
-            var part = new Dictionary<string, string>(build.Part?.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal)
-            {
-                ["id"] = identity.PartId,
-                ["index"] = (identity.PartIndex + 1).ToString(CultureInfo.InvariantCulture)
-            };
-            var inRun = counted.GetValueOrDefault((build.Run, build.Segment));
-            var fields = new PageFieldContext(metadata, part, strict, identity, inRun, total, section.Text, section.Number, theme.Constants);
+            var fields = FieldsOf(build, state, metadata, strict, theme);
             var layers = LayerPainters.Lower(template, identity.Side, identity.Role);
 
             // Decoration of the layers goes before and after the content; the furniture follows the content
@@ -718,6 +895,37 @@ internal static class Paginator
         }
 
         return basis with { Name = "blank", Header = null, Footer = null, Layers = [] };
+    }
+
+    /// <summary>
+    ///     Gets the page template of the continuation pages of a signatories layer by name, reporting a name that the theme
+    ///     does not define and using the content template of the theme (or the template of the layer) instead.
+    /// </summary>
+    private static PageTemplate ChooseContinuation(
+        string name,
+        SignatoriesLayer layer,
+        PageTemplate layerTemplate,
+        Theme theme,
+        IReadOnlyDictionary<string, PageTemplate> templates,
+        List<Diagnostic> diagnostics)
+    {
+        if (templates.TryGetValue(name, out var found))
+        {
+            return found;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            DiagnosticSeverity.Error,
+            DiagnosticCodes.UnknownTemplate,
+            $"The signatories layer '{layer.Id ?? "(unnamed)"}' of the page template '{layerTemplate.Name}' continues on the page template '{name}', which the theme does not define; the templates are {string.Join(", ", templates.Keys.OrderBy(key => key, StringComparer.Ordinal))}.",
+            null,
+            null));
+        if (templates.TryGetValue(theme.Defaults.ContentTemplate, out var content))
+        {
+            return content;
+        }
+
+        return templates.TryGetValue("default", out var fallback) ? fallback : templates.Values.First();
     }
 
     /// <summary>

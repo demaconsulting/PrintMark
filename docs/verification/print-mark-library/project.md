@@ -39,7 +39,7 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   order, the parts and run, the metadata, the theme value of the theme file, and the resolved output path.
 - `ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject`: a defaults file in a subfolder with input files
   relative to the working folder gives a table of contents part before the body, the metadata and the title of the title
-  file, heading numbers, the warning for the template, and the information for the filter key.
+  file, heading numbers, and the information for the template and for the filter key (no warning).
 - `ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey`: keys set at one to four levels have the value of the
   highest level that sets them, and the title and author of the PDF information come from the layered metadata.
 - `ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList`: with real files, command-line values for an
@@ -71,14 +71,17 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_OutputTemplate_ExpandsSafelyAndRefusesUnsafePaths`: a title with a slash is sanitized, a path
   that leaves the folder and a path equal to an input file are errors, and a path from the command line is used as
   given.
+- `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
+  (`PrintMark-Project-OutputNameConditionalGroups`): a group in the output name is part of the name only when a field in
+  it has a value.
 - `ProjectSubsystem_Load_Attachments_ReadTheProjectFilesAndExtraFiles`: the project file, the theme file, and two extra
   files are read with their names and media types; a missing extra file is an error.
 - `ProjectSubsystem_Load_Mistakes_AreDiagnosticsWithFileAndLine`: an unknown key with the suggestion and its line, a
   missing input file, a null value rejected with advice at its line, and a missing project file; none throws.
 - `ProjectSubsystem_Load_Strict_WarningsBecomeErrors`: the same project with a warning and a missing field loads in lax
   mode, and has only errors when strict is set in the file or on the command line.
-- `ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_AreErrors`: strict mode makes the warning for the ignored
-  Pandoc template an error (the note for another ignored key stays a note), and a project file that cannot be used
+- `ProjectSubsystem_Load_Strict_FailedProjectAndPandocTemplate_TemplateStaysInfo`: strict mode leaves the ignored Pandoc
+  template and the note for another ignored key as notes (no error, no warning), and a project file that cannot be used
   reports its unknown-key warning as an error when strict is asked for and as a warning otherwise.
 - `ProjectSubsystem_Load_AttachmentNames_DoNotDependOnWorkingFolder`: the same project loaded through scopes with two
   base folders gives the same attachment names (the project file, a theme file, an extra file, and an explicit name).

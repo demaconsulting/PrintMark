@@ -91,7 +91,7 @@ page-templates:
       rule: {style: single, color: $rule, thickness: 0.75pt, content-gap: 0}
       all:
         left: {text: ["[Document: ]{.label}{docnumber}-{version}", "{title}"], style: furn}
-        right: {text: ["[Revision: ]{.label}{docrev}", "[Issued: ]{.label}{date}"], style: furn, align: right}
+        right: {text: ["{?[Revision: ]{.label}{docrev}}", "[Issued: ]{.label}{date}"], style: furn, align: right}
     footer:
       rule: {style: single, color: $rule, thickness: 0.5pt}
       all:
@@ -117,7 +117,9 @@ page-templates:
         groups: [approvers]
         title: Approvals
         title-style: h3
-        # The cover shows a shorter block than the signatories part: the rows are written for this layer
+        # The cover shows a shorter block than the signatories part: the rows are written for this layer. The box has a
+        # fixed height, so the approvers that do not fit continue, whole, on the page after the cover, under
+        # "Approvals (continued)"
         rows:
           - "{label} {signature-line:30ch} [Date]{.label} {date-line:12ch}"
           - "{name}, {role}"

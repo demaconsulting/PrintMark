@@ -93,7 +93,7 @@ places it, and the `caption` style styles the caption text. The theme [[#theme]]
 - `max-pixel-width` (64 to 8192, default 3600): the most pixels across for such a picture.
 
 Diagrams and SVG pictures are vector graphics when they can be, so these two keys do not change them. They
-apply only to a picture that falls back to pixels (`PM0038`, information), see [[markdown/figures]]; a PNG or
+apply only to a picture that falls back to pixels (`PM0038`, warning), see [[markdown/figures]]; a PNG or
 JPEG is used as made.
 
 ## Caption

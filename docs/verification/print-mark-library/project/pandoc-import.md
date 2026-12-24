@@ -22,7 +22,8 @@ failure.
 #### Test Scenarios
 
 - `PandocImport_Parse_DocumentationDefinition_ImportsWithExpectedDiagnostics`: the definitions of the documentation sets
-  import without an error and with exactly the expected template warning and the steering-key information, the complete
+  import without an error or warning and with exactly the expected information for the template and the steering keys,
+  the complete
   input and resource-path sequences as written in the definition, the heading numbers, and the table of contents part
   before the body.
 - `PandocImport_Parse_AllMappedKeys_ProduceTheCompleteModel`: a defaults file with every mapped key (several inputs,
@@ -36,8 +37,14 @@ failure.
   and one table of contents part results when either is true.
 - `PandocImport_Parse_PandocOnlyKeys_AreIgnoredNotUnknown`: citation, include, and PDF-engine keys are ignored with an
   Info (`PM0014`), a key that is not on any list is still an unknown key (`PM0013`).
-- `PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey`: the exact line of an ignored key, the template, an unknown
-  key, and the error for defaults without input files.
+- `PandocImport_Parse_TemplateFiltersAndOtherPandocOnlyKeys_AreInfoOnly`: the definition of the issue (a template, a
+  filter, a contents page with a depth, and numbered sections) imports with Info diagnostics only, and so does a
+  definition with the template, filters, `lua-filter`, `css`, the PDF engine and its options, the three include keys,
+  `standalone`, `embed-resources`, and a `variables` map (eleven notes, no warning).
+- `PandocImport_Parse_UnknownNonPandocKey_StaysAWarning`: a key that no Pandoc schema has is still the warning
+  `PM0013`, next to the note for the template.
+- `PandocImport_Parse_Diagnostics_NameTheLineOfTheirKey`: the exact line of an ignored key, the template (an Info), an
+  unknown key, and the error for defaults without input files.
 - `PandocImport_Parse_IgnoredUnknownAndMissingKeys_AreReported`: an Info for a steering key, a warning with a suggestion
   for a mistyped key, no part for `toc: false`, and an error for defaults without input files.
 - `PandocImport_Parse_TableOfContentsAndDepth_MakeTocPartBeforeBody` and `PandocImport_Parse_TocForms_AreHandled` (both

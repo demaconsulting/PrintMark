@@ -73,28 +73,27 @@ sections:
                   - ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans
                   - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
                   - CanvasNetSvgExport_Export_SameSourceTwice_SameText
-
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
-                  The ImageLibrary shall draw a diagram as a vector drawing only when the file scope that it was given
-                  does not confine file access, shall touch no file for a diagram when it has no file scope or a scope
-                  that confines file access (it draws the diagram as pixels instead, and says why), and shall report a
-                  diagram with a mistake with the same message whichever way it is drawn, without the name of any
-                  temporary folder.
+                  The ImageLibrary shall draw a diagram as a vector drawing under every file scope (none, one that
+                  confines file access, or a trusted one), through its private scratch folder, which it always has
+                  access to and which it never lets the scope widen, shall keep CanvasNet confined to that folder, and
+                  shall report a diagram with a mistake with the same message whichever way it is drawn, without the
+                  name of any temporary folder.
                 justification: |
-                  A caller that compiles untrusted trees or that promised to touch no file must be able to rely on
-                  that promise: exporting a diagram as vectors is the one file access that the library makes for itself
-                  (a private temporary folder, see the design of the unit), so it is used only where the caller's scope
-                  allows it, and the diagram is drawn as pixels, which needs no file, everywhere else. A random folder
+                  Exporting a diagram as vectors is the one file access that the library makes for itself (a private
+                  temporary folder, see the design of the unit). The folder is part of the tool and not content of the
+                  document, so a caller that compiles untrusted trees or that promised to touch no file of the scope can
+                  still rely on that promise for the content, and gets vector diagrams. A random folder
                   name in a message would make the output differ from run to run.
                 children:
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
                 tests:
-                  - ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason
-                  - ImageLibrary_TryGetPicture_Diagram_ContainedScope_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_NoScope_IsADrawing
+                  - ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing
                   - ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason
                   - ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath
-                  - CanvasNetSvgExport_Export_NoScopeOrContainedScope_UnavailableWithReason
+                  - ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing
                   - CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder
 
               - id: PrintMark-ImageLibrary-VectorFallback
@@ -112,7 +111,7 @@ sections:
                   - ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason
-                  - ImageLibrary_TryGetPicture_Diagram_NoScope_PixelsWithTheReason
+                  - ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason
                   - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
                   - ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason
                   - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
@@ -233,19 +232,27 @@ sections:
               - id: PrintMark-ImageLibrary-PictureFileAccess
                 title: >-
                   The ImageLibrary shall read no file that a picture names: whatever file scope it was given (none, one
-                  that confines file access, or a trusted one), the files that an SVG picture links to or uses, the data
-                  file of a Vega-Lite chart, and the file that a PlantUML diagram includes shall stay unread, also when
-                  they are inside the roots of the scope; the picture shall be drawn without them, or reported as a
-                  diagram failure when it cannot be drawn without them, and a picture that names no file shall be drawn
-                  as before.
+                  that confines file access, or a trusted one), the files that an SVG picture links to or uses, and the
+                  file that a PlantUML diagram includes shall stay unread, also when they are inside the roots of the
+                  scope; the picture shall be drawn without them, or reported as a diagram failure when it cannot be
+                  drawn without them, and a picture that names no file shall be drawn as before. The one file that a
+                  picture may name is the data file of a Vega-Lite chart: its relative address shall be resolved against
+                  the folder of the chart, and the file shall be read by the library through the file scope, which
+                  decides on the file that is really opened (the roots, the link mode, links, junctions, hard links, and
+                  a link swapped in during the check): anywhere under a trusted scope, inside the roots and without a
+                  link out of them under a scope that confines file access, and not at all with no scope. Only the
+                  approved bytes shall reach the renderer, in a private folder that is the only place it may read, on
+                  the export route and on the pixel route alike, and a refusal shall be a diagram failure whose message
+                  names the confinement.
                 justification: |
                   The text of a picture comes from the author of the document, which may be an untrusted tree, and may
                   name any file of the machine. The library reads only the files that the document names through the
                   file scope of the caller, so that the roots and link policy that the caller chose govern every
                   file; a file that a picture names would be read by the renderer outside that scope. Every picture is
-                  given to the renderer as its bytes with a policy that denies every file, and the private folder of a
-                  diagram export confines the renderer to itself, so that the guarantee does not rest on a default of
-                  the renderer.
+                  given to the renderer as its bytes with a policy that denies every file, a chart gets the copies that
+                  the file scope approved in a private folder that is all its policy allows, and the private folder of
+                  a diagram export confines the renderer to itself, so that the guarantee does not rest on a default of
+                  the renderer or on a decision about a path that is not the file that was opened.
                 children:
                   - PrintMark-Shared-CanvasNet-RenderFileAccess
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
@@ -256,4 +263,11 @@ sections:
                   - ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot
                   - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
                   - ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile
+                  - ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn
+                  - ImageLibrary_TryGetPicture_IdenticalChartFencesInTwoFolders_EachReadItsOwnData
+                  - ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted
+                  - ImageLibrary_TryGetPicture_ChartDataOnThePixelRoute_ApprovedFileIsLoaded
+                  - ImageLibrary_TryGetPicture_ChartDataThroughALinkOutOfTheRoots_RefusedWhenConfinedAndLoadedWhenFollowing
+                  - ImageLibrary_TryGetPicture_ChartDataThroughALinkInsideTheRoots_FollowedByWithinRefusedByBlock
+                  - ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError
                   - ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn

@@ -409,35 +409,42 @@ sections:
 
           - id: PrintMark-Compiler-VectorScope
             title: >-
-              The Compiler shall draw a diagram as a vector drawing only when the file scope in the image scope option
-              does not confine file access, shall touch no file for a diagram when that option is not set or the scope
-              confines file access (the diagram is then drawn as pixels, with an informational diagnostic that says
-              why), and shall draw an SVG file, which it reads through the scope, as a vector drawing whichever scope
-              it is read through.
+              The Compiler shall draw a diagram as a vector drawing under every file scope of the image scope option:
+              when the option is not set, when the scope confines file access (the link modes within and block), and
+              when the scope is trusted, shall touch no file of the scope for a diagram, and shall draw an SVG file,
+              which it reads through the scope, as a vector drawing whichever scope it is read through.
             justification: |
-              Drawing a diagram as vectors needs a private temporary folder, which is file access that a caller who
-              confined file access or gave no scope has not allowed; such a caller gets the same diagram as pixels, and
-              the note tells the author why it is not a vector drawing. An SVG file is read through the scope already,
-              so it needs nothing more.
+              Drawing a diagram as vectors needs a private temporary folder. The folder is part of the tool and not
+              content of the document: the library always has access to it and neither consults nor widens the scope
+              of the caller, so the promises of the scope (no file for no scope, the roots and links of a contained
+              scope) stay true for the content of the document, and a caller that confined file access gets vector
+              diagrams. An SVG file is read through the scope already, so it needs nothing more.
             tests:
-              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
-              - PrintMarkCompiler_Compile_DiagramWithContainedScope_IsPixelsAndSvgFileStaysVectorOnEveryWay
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload
+              - PrintMarkCompiler_Compile_DiagramWithContainedScope_IsVectorOnEveryWay
               - PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay
               - PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough
 
           - id: PrintMark-Compiler-PictureFileAccess
             title: >-
               The Compiler shall read no file that a picture of the document names (the images that an SVG picture links
-              to, the data file of a chart, the file that a diagram includes), with no file scope, with a scope that
-              confines file access, and with a trusted scope, through every overload and through a loaded project,
-              including a file that lies inside the roots of the scope; the document shall be produced with the picture
-              drawn without the file, or with a diagram that needs the file reported as a diagram that cannot be drawn,
-              and the pictures that are files of the scope, and the diagrams that name no file, shall be drawn as
-              before.
+              to, the file that a diagram includes), with no file scope, with a scope that confines file access, and
+              with a trusted scope, through every overload and through a loaded project, including a file that lies
+              inside the roots of the scope; the document shall be produced with the picture drawn without the file, or
+              with a diagram that needs the file reported as a diagram that cannot be drawn, and the pictures that are
+              files of the scope, and the diagrams that name no file, shall be drawn as before. The one file that a
+              picture may name is the data file of a Vega-Lite chart, which the Compiler shall resolve against the
+              folder of the chart (the Markdown file for a fence) and read only when the file scope permits it: anywhere
+              under a trusted scope, inside the roots under a scope that confines file access, and never with no scope;
+              a data file that the scope refuses shall be reported as a diagram that cannot be drawn (PM0026) with a
+              message that names the confinement, and PM0026 shall be an error in a strict project.
             justification: |
               A caller who confines file access, or who compiles an untrusted tree, relies on the scope as the only way
               that a compilation reads a file. A picture is text that the author of the document controls, so it must
-              never be a way to read a file that the scope would refuse, or that the caller never named.
+              never be a way to read a file that the scope would refuse, or that the caller never named. A chart that
+              reads its data file is how documents migrated from the Pandoc and CanvasNet filter route work, so its
+              file is read through the same scope that governs the images, and a chart that cannot be drawn must not
+              pass a strict build.
             children:
               - PrintMark-Layout-PictureFileAccess
             tests:
@@ -445,6 +452,9 @@ sections:
               - PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot
               - PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead
               - PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError
+              - PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay
+              - PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow
+              - PrintMarkTool_ChartDataFile_LoadedInsideTheRootsRefusedOutsideAndStrictFails
 
           - id: PrintMark-Compiler-ApiExamples
             title: >-
@@ -646,20 +656,25 @@ sections:
           - id: PrintMark-Compiler-StrictModeImages
             title: >-
               The Compiler shall report a picture of a figure that is not found, cannot be read, or is damaged (PM0024,
-              PM0025), and an image of a page layer, such as a logo on a cover, that cannot be used (PM0019), as an
+              PM0025), a picture that lost its vector drawing and is drawn as pixels (PM0038), and an image of a page
+              layer, such as a logo on a cover, that cannot be used (PM0019), as an
               error when the project is strict, so that the result is not successful, and as a warning otherwise, and
               shall write the line that names the missing image in both cases. Without a project it shall report a
               warning. The other warnings of the layout stage shall stay warnings in strict mode, except the character
-              that no font face can show (PM0035, see the next requirement).
+              that no font face can show (PM0035, see the next requirement) and the text or signer block that cannot
+              be placed (PM0022, see the requirement after it).
             justification: |
               A build that publishes controlled documents must not publish a document with a missing figure or logo
-              just because the placeholder text looks like content. An author who is still writing wants the document
-              with a warning, and strict mode is a property of a project, as it is for links.
+              just because the placeholder text looks like content, nor hide a vector drawing that was lost to pixels.
+              An author who is still writing wants the document with a warning, and strict mode is a property of a
+              project, as it is for links.
             tests:
               - PrintMarkCompiler_CompileProject_Strict_MissingOrDamagedFigureImageIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_CompileProject_Strict_MissingLayerImageOnACoverIsAnErrorOtherwiseAWarning
               - PrintMarkCompiler_CompileProject_Strict_OtherLayoutWarningsStayWarnings
               - PrintMarkCompiler_Compile_PlainSourcesMissingImage_IsAWarningAndSucceeds
+              - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
+              - PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038
 
           - id: PrintMark-Compiler-StrictModeCharacters
             title: >-
@@ -672,6 +687,22 @@ sections:
               document with a warning, and strict mode is a property of a project, as it is for links and images.
             tests:
               - PrintMarkLibrary_Fonts_UncoveredCharacter_IsPM0035WarningAndErrorWhenStrict
+
+          - id: PrintMark-Compiler-StrictModeOverflow
+            title: >-
+              The Compiler shall report the text of a layer that does not fit its box and is clipped, and a signatory
+              block that is taller than a page and cannot be placed whole (PM0022), as an error when the project is
+              strict, so that the result is not successful, and as a warning otherwise, and shall lay the text or the
+              block out in both cases; a note of the same code, and the other warnings of the layout stage, shall not
+              change.
+            justification: |
+              A build that publishes controlled documents must not publish clipped text or a split approval block
+              without anyone noticing. An author who is still writing wants the document with a warning, and strict mode
+              is a property of a project, as it is for links, images, and characters.
+            tests:
+              - PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning
+              - PrintMarkCompiler_ApplyStrictToLayout_TextOverflowWarning_BecomesAnErrorOnlyWhenStrict
+              - PageLayerPainter_SignatoriesLayer_SignerTallerThanAPage_IsPlacedAndReportedAndFailsStrict
 
           - id: PrintMark-Compiler-StrictModeLinkText
             title: >-
@@ -714,13 +745,15 @@ sections:
 
           - id: PrintMark-Compiler-PictureFilesNoScope
             title: >-
-              The Compiler shall report a picture as not found when the options give no file scope, and shall draw a
-              diagram as pixels then, as it touches no file.
+              The Compiler shall report a picture as not found when the options give no file scope, and shall still draw
+              a diagram as a vector drawing then, because the export of a diagram touches only the private scratch
+              folder of the tool and no file of the caller.
             justification: |
-              A compilation without a scope touches no file and must say why a picture is missing.
+              A compilation without a scope touches no file of the caller and must say why a picture is missing; a
+              diagram written in the Markdown needs no file of the caller, so it is drawn as vectors all the same.
             tests:
               - PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile
-              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsPixelsWithAnInfoNoteOnEveryOverload
+              - PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload
 
           - id: PrintMark-Compiler-PdfA
             title: >-

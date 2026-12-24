@@ -90,10 +90,11 @@ signatories:
 | `group-heading-style` | The style of the heading of a group | `h3` |
 | `empty-style` | The style of the text of an empty group | `body` |
 | `line` | The line to write on: `color`, `width`, `inset`, `bottom-gap` | `#333333`, 0.75, 4, 7 |
-| `repeat-headings` | Whether the heading and column header repeat on a continued page | `true` |
+| `repeat-headings` | Whether the heading (marked as continued) and column header repeat on a continued page | `true` |
 | `anchors` | The e-signature anchors, see below | on |
 | `signature-fields` | The empty signature fields, see below | off |
 | `layout`, `rows`, `row-style`, `signer-gap`, `row-gap` | The stacked layout, see *Stacked Signature Blocks* | table |
+| `continued-marker`, `continuation-template` | The continuation of a layer, see below | `(continued)`, `body` |
 | `empty-text` | Where the text of a group without signers is placed, see *Text Without Signers* | whole width |
 
 The `line` key also takes `style`, `length`, and `drop` for the stacked layout.
@@ -155,10 +156,41 @@ page-templates:
 | `padding` | The space inside the border: one length, two, or four |
 | `border` | `{color, width}` of a frame around the block; `none` for no frame |
 
-A layer does not continue on a next page: rows that do not fit a box with a `height` are left out, and in the stacked
-layout only whole signer blocks are kept (a block that does not fit completely is left out, never shown in part), with a
-warning (`PM0022`), so give the box room.
-The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields.
+Every signer of a layer always appears. The `height` of the box is the room on the page of the layer: the signer blocks
+that fit are drawn there, and the signers that do not fit continue on the pages that follow, as ordinary pages with the
+same layout, columns, and order, so a cover can keep a fixed "Approvals" frame whatever the number of signers. A signer
+is never split between the box and the next page. A group that was started in the box has its heading marked as
+continued on the next page (`Approvers (continued)`), and so has the title (`Approvals (continued)`); a group that
+continues over three or more pages repeats its heading and column header on each of them, as in a part. A box without a
+`height` is limited by what is left of the page below its top, so signers never run off the page. A layer that is not
+shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover: on
+a template that many pages use, the layer is drawn on each of them and continues from each.
+
+The continuation pages belong to the same part and the same page run as the page of the layer, so they are counted in
+the page numbers (`{page}`, `{pages}`), in the contents, in the bookmarks, and in the PDF page labels, and the page runs
+that follow (a body that restarts at 1) are not disturbed. They use the page template `continuation-template`: the key
+of the layer, else the `continuation-template` of the `signatories` of the theme, else the content template of the theme
+(`body`); a name that the theme does not define is an error (`PM0023`). The signatories layers of that template are left
+out, so a continuation page never continues again. The tags and anchors travel with their signer, so the DocuSign
+anchors of a signer that moved are on the continuation page, and the page is tagged like any page of a part.
+
+The `when` condition, the title, and the row templates of a layer may use the page fields (`{page}`, `{pages}`,
+`{physical-page}`, `{section}`): the layer is planned with the values that its page has in the finished document, and
+the pages are laid out again until the plan and the page agree. The title and the continuation titles also take the
+conditional groups and the character styles of a title, with the fields of the page of the layer. A layer whose
+visibility or height depends on a page number that it changes itself may never settle; that is an error (`PM0032`)
+rather than a silent loss of signers, and so is a signatories layer on an inserted blank page, which cannot continue.
+
+| Key | Where | Meaning | Default |
+| ----------------------- | -------------------- | ------------------------------------------ | ------------------- |
+| `continued-marker` | `signatories` | The text after a heading that continues | `(continued)` |
+| `continuation-template` | `signatories`, layer | The page template of the continuation | the content template |
+| `continuation-title` | layer | The whole title of the continuation pages | `title` and marker |
+
+The text of a layer is tagged like the text of a part. Signature lines on a layer have no PDF signature fields. Only
+when a single signer block is taller than a whole page, so that it cannot be placed without being split, is a warning
+(`PM0022`) reported, and the signer is still placed, split between its rows and never dropped; in a strict build it is
+an error.
 
 A layer may also choose how its signers are arranged: `layout: stacked` (or `table`) and its own `rows`, see *Stacked
 Signature Blocks*. A cover can then show a short stacked block while the signatories part of the same document stays a

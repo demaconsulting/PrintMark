@@ -118,14 +118,19 @@ file that replaces the old file, so a link or hard link at an output path is rep
 The one file that the tool makes for itself is a private temporary folder for each diagram (Mermaid, PlantUML, or
 Vega-Lite): PrintMark writes diagrams into the PDF file as vector graphics, and CanvasNet needs the folder to write the
 SVG of a diagram. The folder is made and deleted inside the compile, and CanvasNet is allowed to read nothing outside
-it. Because this is file access that a confined run did not ask for, it happens only with `--file-access follow` (the
-default). With `within`, `block`, or `--allow-root` no folder is made, and diagrams are drawn as pixels, with the note
-`PM0038` that says so. SVG files are read through the rules above, so they are vector graphics in every mode.
+it. The folder is part of the tool, not content of your document, so PrintMark always has access to it, whatever the
+mode: with `follow`, `within`, `block`, and `--allow-root` alike, diagrams are vector graphics, and so are SVG files,
+which are read through the rules above. Only a folder that cannot be made or written gives pixels, with the warning
+`PM0038` that says so.
 
 A picture can never make PrintMark read a file that you did not name: an SVG that links to an image or uses another
-file, the data file of a Vega-Lite chart, and the file that a PlantUML diagram includes are not loaded in any mode (also
-not when the file is inside an allowed root), and a diagram that needs such a file is reported as `PM0026`. Put
-everything that a picture shows into the picture itself.
+file, and the file that a PlantUML diagram includes, are not loaded in any mode (also not when the file is inside an
+allowed root), and a diagram that needs such a file is reported as `PM0026`. The one file that a picture may name is
+the data file of a Vega-Lite chart (`"data": {"url": "data.csv"}`): a relative address starts at the folder of the
+chart (the folder of the Markdown file for a chart written in the Markdown), and the file is loaded when the file access
+mode allows it: anywhere with `follow`, inside the allowed roots with `within` or `--allow-root`, and not through a link
+with `block`. A data file that the mode refuses is reported as `PM0026` with a message that names the confinement, and
+`PM0026` fails a `--strict` build. Everything else that a picture shows has to be in the picture itself.
 
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
 are made with the `Scope` that you pass in, see *Library Usage*.

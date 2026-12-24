@@ -143,8 +143,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   Define repeated text once as a theme constant and read it as `{theme.name}`.
 - **Free-form keys.** Keys that start with `x-` are never reported; use them for your own notes.
 - **Pandoc projects.** Keys of a `definition.yaml` that PrintMark cannot use are reported
-  (`PM0014`, `PM0017`), never silently dropped. In strict mode they are errors; remove them or
-  move the setting to a PrintMark key (`help project/pandoc`).
+  (`PM0014`, `PM0017`), never silently dropped. The keys that only steer Pandoc or its templates
+  (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
+  is a warning, an error in strict mode (`help project/pandoc`).
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).

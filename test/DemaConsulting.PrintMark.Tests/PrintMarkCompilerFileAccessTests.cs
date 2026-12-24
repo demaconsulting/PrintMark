@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.PrintMark.Tests.Layout;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -53,8 +54,12 @@ public class PrintMarkCompilerFileAccessTests
     /// <summary>
     ///     Opens a scope of a kind over a folder: one that confines file access to the folder, or a trusted one.
     /// </summary>
-    private static Scope OpenScope(string kind, string folder) =>
-        kind == "contained" ? Scope.Contained(folder, [folder], LinkMode.Within) : Scope.Trusted(folder);
+    private static Scope OpenScope(string kind, string folder) => kind switch
+    {
+        "contained" => Scope.Contained(folder, [folder], LinkMode.Within),
+        "block" => Scope.Contained(folder, [folder], LinkMode.Block),
+        _ => Scope.Trusted(folder)
+    };
 
     /// <summary>
     ///     Compiles the Markdown source <c>doc.md</c> of a folder through every way that reads files: the overload that writes
@@ -162,10 +167,11 @@ public class PrintMarkCompilerFileAccessTests
     // ----- diagrams -----
 
     /// <summary>
-    ///     Proves that a diagram written in the Markdown that names a real, readable file outside the roots (the data file of a
-    ///     Vega-Lite chart, the included file of a PlantUML diagram, by absolute path or <c>..</c>) is reported as a diagram
-    ///     that cannot be drawn and shows nothing of the file, with no scope at all, with a scope that confines file access,
-    ///     and with a trusted scope (where the diagram is exported by CanvasNet in a private folder that it is confined to).
+    ///     Proves that a diagram written in the Markdown that names a real, readable file outside the roots (the included file of
+    ///     a PlantUML diagram, by absolute path or <c>..</c>, or the data file of a Vega-Lite chart under a scope that does not
+    ///     allow it) is reported as a diagram that cannot be drawn and shows nothing of the file, with no scope at all, with a
+    ///     scope that confines file access, and (for the PlantUML include, which is never read) with a trusted scope (where the
+    ///     diagram is exported by CanvasNet in a private folder that it is confined to).
     /// </summary>
     /// <param name="kind">The kind of scope: <c>none</c>, <c>contained</c>, or <c>trusted</c>.</param>
     /// <param name="language">The language of the diagram: <c>vega-lite</c> or <c>plantuml</c>.</param>
@@ -177,8 +183,6 @@ public class PrintMarkCompilerFileAccessTests
     [InlineData("contained", "vega-lite", "parent")]
     [InlineData("contained", "plantuml", "absolute")]
     [InlineData("contained", "plantuml", "parent")]
-    [InlineData("trusted", "vega-lite", "absolute")]
-    [InlineData("trusted", "vega-lite", "parent")]
     [InlineData("trusted", "plantuml", "absolute")]
     [InlineData("trusted", "plantuml", "parent")]
     public void PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead(string kind, string language, string way)
@@ -247,5 +251,80 @@ public class PrintMarkCompilerFileAccessTests
 
         // Assert
         Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that the data file of a Vega-Lite chart that lies next to the chart (a fence beside the Markdown file and a
+    ///     chart file beside its data) is loaded and drawn by every way of compiling, with a trusted scope (follow) and with a
+    ///     scope that confines file access (within), with no diagnostic.
+    /// </summary>
+    /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("contained")]
+    [InlineData("block")]
+    [InlineData("trusted")]
+    public void PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay(string kind)
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("data.csv", "a,b\nAlpha,3\nBeta,5\nGamma,2\n");
+        var chart = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.csv\"");
+        folder.WriteText("chart.vl.json", chart);
+        using var scope = OpenScope(kind, folder.Path);
+
+        // Act
+        var outcomes = CompileEveryWay(scope, $"# Chart\n\n![File chart](chart.vl.json)\n\n```vega-lite\n{chart}\n```\n");
+
+        // Assert: both charts are drawings with the labels of the file, and nothing is reported
+        Assert.Equal(4, outcomes.Count);
+        Assert.All(outcomes, outcome =>
+        {
+            Assert.Empty(outcome.Result.Diagnostics);
+            using var readback = PdfReadback.Open(outcome.Pdf);
+            Assert.Equal(0, FigureWorkspace.ImageObjectCount(readback));
+            Assert.Contains("Alpha", readback.AllText, StringComparison.Ordinal);
+            Assert.Contains("Gamma", readback.AllText, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>
+    ///     Proves that the data file of a chart outside the roots is refused under a scope that confines file access, with a
+    ///     warning PM0026 that names the confinement and shows nothing of the file, and is loaded and drawn under a trusted
+    ///     scope (follow), by every way of compiling.
+    /// </summary>
+    /// <param name="kind">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
+    [Theory]
+    [InlineData("contained")]
+    [InlineData("block")]
+    [InlineData("trusted")]
+    public void PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow(string kind)
+    {
+        // Arrange
+        using var sentinel = new OutsideSentinel();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        using var scope = OpenScope(kind, folder.Path);
+        var chart = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, $"\"url\":\"{sentinel.Reference("absolute", "data.json")}\"");
+
+        // Act
+        var outcomes = CompileEveryWay(scope, $"# Chart\n\n```vega-lite\n{chart}\n```\n");
+
+        // Assert
+        Assert.Equal(4, outcomes.Count);
+        Assert.All(outcomes, outcome =>
+        {
+            using var readback = PdfReadback.Open(outcome.Pdf);
+            if (kind == "trusted")
+            {
+                Assert.Empty(outcome.Result.Diagnostics);
+                Assert.Contains(OutsideSentinel.Marker, readback.AllText, StringComparison.Ordinal);
+                return;
+            }
+
+            var warning = Assert.Single(outcome.Result.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
+            Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+            Assert.Contains("confine", warning.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("base directory", warning.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(OutsideSentinel.Marker, readback.AllText, StringComparison.Ordinal);
+        });
     }
 }

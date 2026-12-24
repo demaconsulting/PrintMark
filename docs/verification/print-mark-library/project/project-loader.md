@@ -29,7 +29,7 @@ diagnostic is a failure.
 - `ProjectLoader_Load_NativeProject_ExpandsEachEntryInPlaceKeepingOrder`: `z.md`, a pattern, and `a.md` load in that
   order, not in sorted order, with the pattern's matches in ordinal order.
 - `ProjectLoader_Load_PandocDefaults_PathsAreWorkingFolderRelative`: a defaults file in a subfolder is detected, its
-  paths are relative to the working folder, its title file is read, and the template gets a warning.
+  paths are relative to the working folder, its title file is read, and the template gets a note, not a warning.
 - `ProjectLoader_Load_MissingFiles_ReportsWarningForPatternAndErrorForLiteral`: a pattern without match is a warning; a
   missing literal file and a missing metadata file are errors.
 - `ProjectLoader_Load_PatternMatchingNothing_ReportsExactlyOneWarning` and
@@ -91,9 +91,10 @@ diagnostic is a failure.
 - `ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays`: a lax project loads with a warning (an unknown key) and
   a note; from the file or the command line, strict mode makes the unknown key an error, makes it have errors, and
   leaves no note.
-- `ProjectLoader_Load_Strict_IgnoredPandocTemplate_BecomesError`: the warning for the ignored Pandoc template (`PM0014`)
-  is an error under strict mode from the command line and a warning otherwise, and the note for another ignored key
-  stays a note.
+- `ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError`: the definition of the
+  issue (a template, filters, a contents page with a depth, and numbered sections) loads with no error under strict mode
+  from the command line and only notes (`PM0014`), while an unknown key in a definition with a template is an error
+  under strict mode.
 - `ProjectLoader_Load_MalformedStrictProject_AppliesStrictToItsDiagnostics` (finding ProjectLoader#2): a project file
   that cannot be used (an unknown key and no content) reports the unknown key as an error when the root says
   `strict: true` or the command line asks for it, as a warning without strict, and `Spec.Strict` says the same.
@@ -146,3 +147,7 @@ diagnostic is a failure.
   takes the constant from the theme file, a constant of the overrides of the project wins over the file, a constant that
   holds a slash or another character that a file name cannot hold is cleaned like any field value, and a metadata map
   named `theme` changes nothing (it is reported as a warning).
+- `ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup`
+  (`PrintMark-ProjectLoader-OutputNameConditionalGroups`): the output name `{title}{?-r{docrev}}.pdf` becomes
+  `T-rB-1.pdf` for a revision `B/1` (the slash cleaned, the hyphen kept) and `T.pdf` without a revision, with no
+  diagnostic in either case.

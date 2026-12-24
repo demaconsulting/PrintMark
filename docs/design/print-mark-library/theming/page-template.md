@@ -80,7 +80,7 @@ the page or in the content frame (`BoxReference`). The cases are:
 | `LineLayer` | a horizontal or vertical line through the middle of its box |
 | `ImageLayer` | a PNG or JPEG file (a logo, a background picture) with fit, focus point, and rotation |
 | `TextLayer` | styled paragraphs in a box, with alignment, background, rotation, and an artifact flag (a watermark) |
-| `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, padding, border, layout, rows) |
+| `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, layout, rows, continuation) |
 | `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
 
 Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans), `HeadingNumbering`

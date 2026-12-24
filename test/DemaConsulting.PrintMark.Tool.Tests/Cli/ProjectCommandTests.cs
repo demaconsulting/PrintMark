@@ -322,7 +322,8 @@ public class ProjectCommandTests
     }
 
     /// <summary>
-    ///     Test that a Pandoc defaults file given as a positional argument is imported, and its warnings are printed.
+    ///     Test that a Pandoc defaults file given as a positional argument is imported, and its ignored keys (the template
+    ///     included) are printed as notes, not as warnings.
     /// </summary>
     [Fact]
     public void CompileCommand_Run_PandocDefaultsAsPositional_CompilesAndReportsIgnoredKeys()
@@ -337,9 +338,10 @@ public class ProjectCommandTests
         // Act
         var result = Run(defaults, "-o", output);
 
-        // Assert
+        // Assert: a note on the console, no warning
         Assert.Equal(0, result.ExitCode);
-        Assert.Contains("PM0014", result.Error, StringComparison.Ordinal);
+        Assert.Contains("PM0014", result.Output + result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning:", result.Output + result.Error, StringComparison.Ordinal);
         using var document = PdfDocument.Open(File.ReadAllBytes(output));
         Assert.Equal("From Title Txt", document.Info.Title);
         Assert.Equal("Jane", document.Info.Author);

@@ -437,3 +437,52 @@ sections:
                   - Paginator_Paginate_KeepSpaceAtTop_CountsTheKeptSpaceWhenFillingAPage
                   - Paginator_Paginate_KeepSpaceAtTop_ContinuationOfAParagraphStartsAtTheTop
                   - Paginator_Paginate_ContentValign_CountsTheKeptSpaceAtTop
+
+              - id: PrintMark-Paginator-SignatoryContinuationPages
+                title: >-
+                  The Paginator shall, for every page whose template has a signatories layer with signers that do not
+                  fit its box, insert after that page the pages that carry those signers (laid out at the content width
+                  of the continuation template, in the styles of the page of the layer, with the columns of the whole),
+                  as body pages of the same part and the same page run, so that they take their numbers in that run,
+                  split into as many pages as the signers need with the group heading and the column header repeated,
+                  and so that the pages that follow keep their labels and run numbers.
+                justification: |
+                  The continuation pages are pages of the document like any other: they must be counted in the page
+                  numbers, the page labels, the contents, and the bookmarks, without moving the cover and the front
+                  matter off their numbering.
+                tests:
+                  - Paginator_Paginate_SignatoriesLayerWithRest_InsertsContinuationPagesInTheRunOfThePage
+                  - PageLayerPainter_SignatoriesLayer_OnTheLastPartOfTheDocument_AppendsTheContinuationPagesAtTheEnd
+                  - PageLayerPainter_SignatoriesLayer_ContinuationPages_ShiftTocBookmarksLinksAndPageCounts
+
+              - id: PrintMark-Paginator-SignatoryNoDrop
+                title: >-
+                  The Paginator shall plan the signers that continue after a page with the identity that the page has in
+                  the finished document (its label, its page count, its section), lay the pages out again until what was
+                  planned for every signatories layer is what the page paints, and report as an error (PM0032), when
+                  the plan does not settle or a signatories layer is on a page that is not planned, that signers may be
+                  missing, so that no signer is silently dropped.
+                justification: |
+                  A layer whose condition or text reads a late field is shown or hidden, and sized, by the number of
+                  the page it is on, which the continuation pages themselves change; a signer that is painted away
+                  without a page for it is a lost signature line.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_LateFieldWhen_PlansWhatItPaintsAndNeverDropsASigner
+                  - PageLayerPainter_SignatoriesLayer_LateFieldInTitle_IsTheFinalValueAndNothingIsDropped
+                  - PageLayerPainter_SignatoriesLayer_LateFieldWhenEmpty_HidesTheLayerAndAddsNoPage
+                  - PageLayerPainter_SignatoriesLayer_ZeroSigners_ShowsTheEmptyGroupsOnceAndDropsNothing
+                  - PageLayerPainter_SignatoriesLayer_ExactFitAtTheBoxBoundary_NeverDropsASigner
+                  - PageLayerPainter_SignatoriesLayer_MixedRoleGroups_EverySignerOnceAtEveryCut
+                  - PageLayerPainter_SignatoriesLayer_OnAnUnplannedPage_FailsClosedWithAnError
+
+              - id: PrintMark-Paginator-SignatoryContinuationTemplate
+                title: >-
+                  The Paginator shall lay out the continuation pages of a signatories layer on the page template that
+                  the layer names, else the one that the signatories of the theme name, else the content template of the
+                  theme, without the signatories layers of that template, and shall report a name that the theme does
+                  not define as an error (PM0023) and use the content template instead.
+                justification: |
+                  A theme must be able to give the continuation of an approval block its own look, a typing mistake in
+                  the name must be found, and a continuation page must never continue again.
+                tests:
+                  - Paginator_Paginate_SignatoriesLayerContinuationTemplate_LayerThemeDefaultAndUnknown

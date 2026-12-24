@@ -1057,4 +1057,91 @@ public class PageLayerTests
         var title = pdf.Lines(0).First(l => l.Text == "Title");
         Assert.True(rule.Top >= title.Bottom - 2, "the rule is below the text");
     }
+
+    /// <summary>
+    ///     Proves that a conditional group in a header cell and in a footer cell writes its literal text with the field when
+    ///     the field has a value and leaves the whole group out when it has none (issue 38).
+    /// </summary>
+    [Theory]
+    [InlineData("subtitle", true)]
+    [InlineData("docrev", false)]
+    public void Render_ConditionalGroupInHeaderAndFooter_FollowsTheField(string field, bool shown)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var cell = "{title}{? Rev {" + field + "}}";
+        var theme = "page-templates:\n  default:\n    header: {rule: none, all: {right: {text: \"H " + cell + "\"}}}\n    footer: {rule: none, all: {left: {text: \"F " + cell + "\"}}}\n";
+
+        // Act
+        using var pdf = BuildFlat(scratch, theme, out var result);
+
+        // Assert: the cell has no trailing "Rev" when the field is unset, and nothing is reported about the missing field
+        var text = pdf.Text(0);
+        Assert.Contains(shown ? "H Guide Rev Sub" : "H Guide", text, StringComparison.Ordinal);
+        Assert.Contains(shown ? "F Guide Rev Sub" : "F Guide", text, StringComparison.Ordinal);
+        Assert.Equal(shown, text.Contains("Rev", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+    }
+
+    /// <summary>
+    ///     Proves that a span inside a conditional group of a text layer is styled when the group stays, that the group goes
+    ///     with its span when the field is empty, and that a layer condition and a cover layer use groups too.
+    /// </summary>
+    [Fact]
+    public void Render_ConditionalGroupInTextLayerWhenAndCover_ExpandsEverywhere()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        const string theme = """
+            styles:
+              note: {font: Liberation Sans, size: 12, color: "#000000"}
+              spans: {label: {bold: true}}
+            page-templates:
+              default:
+                header: none
+                footer: none
+              splash:
+                header: none
+                footer: none
+                layers:
+                  - kind: text
+                    style: note
+                    when: "{? {docrev}}{? {subtitle}}"
+                    box: {left: 100, top: 100, width: 300, height: 40}
+                    text: "A {? [Revision: ]{.label}{docrev}}|{? [Subtitle: ]{.label}{subtitle}}"
+                  - kind: text
+                    style: note
+                    when: "{? {docrev}}"
+                    box: {left: 100, top: 200, width: 300, height: 40}
+                    text: HIDDEN
+            """;
+
+        // Act
+        using var pdf = Build(scratch, theme, "parts:\n  - {id: cover, kind: cover, template: splash}\n  - {id: body, files: [a.md]}\n", out var result);
+
+        // Assert
+        Assert.Contains(pdf.Lines(0), l => l.Text == "A | Subtitle: Sub");
+        Assert.DoesNotContain("HIDDEN", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a group with bad syntax in a header cell is reported as a bad field (PM0016) with the project not
+    ///     succeeding.
+    /// </summary>
+    [Fact]
+    public void Render_NestedConditionalGroupInHeader_IsReportedAsBadField()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        const string theme = "page-templates:\n  default:\n    header: {rule: none, all: {right: {text: \"H {? a {title}{? b {subtitle} } }\"}}}\n    footer: none\n";
+
+        // Act
+        using var pdf = BuildFlat(scratch, theme, out var result);
+
+        // Assert
+        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.BadField && d.Severity == DiagnosticSeverity.Error);
+    }
 }

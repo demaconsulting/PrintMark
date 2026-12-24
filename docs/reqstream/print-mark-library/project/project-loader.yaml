@@ -281,13 +281,15 @@ sections:
               - id: PrintMark-ProjectLoader-Strict
                 title: >-
                   The ProjectLoader shall, when the project file or the command line asks for strict mode, turn every
-                  warning of the load into an error, including a key that is not known (PM0013) and the Pandoc template
-                  that is ignored (PM0014), and leave a note as it is.
+                  warning of the load into an error, including a key that is not known (PM0013), leave a note as it is,
+                  and report the Pandoc keys that only steer Pandoc or its templates (the template, the filters, and the
+                  like, PM0014) as notes, so that they never fail a strict load.
                 justification: |
-                  A build of controlled documents must fail on what a casual build only mentions.
+                  A build of controlled documents must fail on what a casual build only mentions, but a definition
+                  written for Pandoc must build strictly without being edited: what a theme replaces is not a mistake.
                 tests:
                   - ProjectLoader_Load_Strict_WarningsBecomeErrorsButInfoStays
-                  - ProjectLoader_Load_Strict_IgnoredPandocTemplate_BecomesError
+                  - ProjectLoader_Load_Strict_PandocOnlyTemplateAndFilters_StayInfoAndUnknownKeyBecomesError
 
               - id: PrintMark-ProjectLoader-UnusableFilesStrict
                 title: >-
@@ -431,3 +433,15 @@ sections:
                   be as safe in a path, and the theme that is used for the pages must be the one that names the file.
                 tests:
                   - ProjectLoader_Load_OutputNameWithThemeConstant_ExpandsSanitizedAndOverridesWin
+
+              - id: PrintMark-ProjectLoader-OutputNameConditionalGroups
+                title: >-
+                  The ProjectLoader shall expand a conditional group of the output name by writing its literal text and
+                  the values of its fields (with the characters that a file name cannot hold replaced in the values
+                  only) when a field in it has a value, and by leaving the whole group out, without a report, when
+                  every field in it is empty.
+                justification: |
+                  The name of a file such as the title with a revision suffix must not carry the suffix when the
+                  document has no revision.
+                tests:
+                  - ProjectLoader_Load_OutputNameWithConditionalGroup_WritesOrOmitsTheGroup

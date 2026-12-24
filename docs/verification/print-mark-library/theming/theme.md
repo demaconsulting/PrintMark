@@ -204,3 +204,6 @@ failure.
   points, centimeters, and inches converted to points; `name`, `signature`, and `name:44ch` are not line tokens; and
   lengths of 0 or 201 characters, 1.5 characters, 0 or 3000 points, a percentage, an `em`, a word, and nothing are
   problems that quote the length and give no token; a null expression is rejected.
+- `Theme_SignatoryStyle_Continuation_DefaultsToTheMarkerAndNoTemplate` (`PrintMark-Theme-SignatoryContinuation`): the
+  default style has the marker `(continued)` and no continuation template, and a style can have an empty marker and a
+  template; `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` also covers both members.
