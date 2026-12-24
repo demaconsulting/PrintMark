@@ -163,10 +163,10 @@ folder in order, then as written. A candidate that is not there (`PathDecision` 
 leads on to the next place; a candidate that exists but cannot be read (an I/O failure) is remembered and the next place
 is tried; **any other refusal** (outside the roots, a link that is not followed, too large, too many, a reference that
 is never local such as a remote address) **stops the search** and is the problem, reported as `PM0024` with the words of
-the resolver ("was not found or may not be read through the file scope" and the reason). Stopping is deliberate: the caller
-who refused a file must be able to rely on it, and a second place must not be tried after a refusal. With no resolver
-the problem says so. A file that was found is copied to memory (within the size limit of the resolver) and keeps the
-location it was found at.
+the resolver ("was not found or may not be read through the file scope" and the reason). Stopping is deliberate: the
+caller who refused a file must be able to rely on it, and a second place must not be tried after a refusal. With no
+resolver the problem says so. A file that was found is copied to memory (within the size limit of the resolver) and
+keeps the location it was found at.
 
 Every source that is not a raster file then goes the vector route first (see *Drawing a vector source*): when it gives a
 drawing, the picture is that drawing, the same for the natural size and for any placed width, whatever its natural size
