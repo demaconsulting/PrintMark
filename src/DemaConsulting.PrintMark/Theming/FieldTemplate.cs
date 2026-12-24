@@ -694,6 +694,69 @@ internal static class FieldTemplate
         end = close + 1;
         return true;
     }
+
+    /// <summary>
+    ///     Lists the fields of a template, in order, without expanding anything: the name before the <c>|</c> and whether a
+    ///     default follows it.
+    /// </summary>
+    /// <remarks>
+    ///     The scan follows the brace rules of <see cref="ResolveGroups"/>: <c>{{</c> and <c>}}</c> are literal braces, the
+    ///     opener <c>{?</c> of a conditional group and the single <c>}</c> that closes one are not fields, and neither is a
+    ///     character style marker (<c>]{.class}</c>) or an expression that <paramref name="isNotAField"/> accepts. A field
+    ///     inside a conditional group is listed whether or not the group stays, so that the names of a template can be
+    ///     checked without values. An unclosed brace ends the scan. The method is a pure function of the template.
+    /// </remarks>
+    /// <param name="template">The template text. Must not be null.</param>
+    /// <param name="isNotAField">
+    ///     A predicate for the text between the braces of an expression that is not a field (the line tokens of a signatory
+    ///     row); or null when every expression is a field.
+    /// </param>
+    /// <returns>The fields in order of appearance, with duplicates; empty when there is none.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="template"/> is null.</exception>
+    public static IReadOnlyList<TemplateField> FieldNames(string template, Func<string, bool>? isNotAField = null)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+
+        var fields = new List<TemplateField>();
+        var index = 0;
+        while (index < template.Length)
+        {
+            var c = template[index];
+            if ((c == '{' || c == '}') && index + 1 < template.Length && template[index + 1] == c)
+            {
+                index += 2;
+            }
+            else if (c == '{' && index + 1 < template.Length && template[index + 1] == '?')
+            {
+                index += 2;
+            }
+            else if (c == '{')
+            {
+                var end = template.IndexOf('}', index + 1);
+                if (end < 0)
+                {
+                    break;
+                }
+
+                var expression = template.Substring(index + 1, end - index - 1);
+                var isMarker = (index > 0 && template[index - 1] == ']' && TryReadClass(template, index, out _, out _))
+                    || (isNotAField is not null && isNotAField(expression));
+                if (!isMarker)
+                {
+                    var bar = expression.IndexOf('|', StringComparison.Ordinal);
+                    fields.Add(new TemplateField((bar < 0 ? expression : expression[..bar]).Trim(), bar >= 0));
+                }
+
+                index = end + 1;
+            }
+            else
+            {
+                index++;
+            }
+        }
+
+        return fields;
+    }
 }
 
 /// <summary>
@@ -703,3 +766,10 @@ internal static class FieldTemplate
 /// <param name="Text">The text of the piece, unexpanded.</param>
 /// <param name="Class">The class name, or <see langword="null"/> for text outside a span.</param>
 internal readonly record struct TemplateSpan(string Text, string? Class);
+
+/// <summary>
+///     One field of a template that <see cref="FieldTemplate.FieldNames"/> found.
+/// </summary>
+/// <param name="Name">The name of the field, trimmed, without the default.</param>
+/// <param name="HasDefault">Whether a default follows the name (<c>{name|default}</c>, and <c>{name|}</c> for an empty one).</param>
+internal readonly record struct TemplateField(string Name, bool HasDefault);

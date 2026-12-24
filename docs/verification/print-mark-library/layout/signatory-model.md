@@ -40,3 +40,11 @@ warning, a placeholder that is not replaced, or a character of a pattern that is
 - `SignatoryModel_Expand_Pattern_ReplacesOnlyKnownPlaceholders`: number, group, and place are replaced and everything
   else, such as backslashes and unknown placeholders, stays.
 - `SignatoryModel_Resolve_NullArguments_ThrowArgumentNullException`: null arguments are rejected.
+- `SignatoryModel_FieldValue_BuiltInsAndOwnKeys_SignerKeyWins` (`PrintMark-SignatoryModel-RowFields`): the group
+  heading, the place in the group, and the number over the document are the values of `group`, `index`, and `n`, a key
+  of the signer of the same name wins and the others stay built in, any other name the signer lacks has no value, and
+  null arguments are rejected.
+- `SignatoryModel_FieldValueAndKnownKeys_ZeroOneAndManySigners_Boundaries` (`PrintMark-SignatoryModel-RowFields`): with
+  no signer, one signer, and signers whose entries add keys in two groups the known keys are `name`, `role`, `company`,
+  and the keys of all the signers; a single signer is place 1 and number 1, a signer made without a heading has an empty
+  group, and null arguments are rejected.

@@ -119,6 +119,8 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
+    ///     A field of a stacked signatory row that no signer, no built-in row field (<c>group</c>, <c>index</c>, <c>n</c>), and
+    ///     no metadata defines is reported too (Warning; Error in strict mode).
     /// </summary>
     public const string MissingField = "PM0015";
 

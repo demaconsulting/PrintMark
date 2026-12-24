@@ -110,7 +110,8 @@ A group has an `id`, which parts and layers use to select it, and these optional
 | `show-empty` | `false` leaves an empty group out unless a part or layer names it; the default is `true` |
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
-write on, or the key of the signer entry in the metadata (`name`, `role`, `company`, or any other). The `width` is a
+write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
+(`name`, `role`, `company`, or any other). The `width` is a
 relative weight, so `{width: 26}` and `{width: 26%}` are equal, and the `header` defaults to the field with a capital
 letter. `align` is `left`, `center`, or `right`. When the columns cannot all be given the width of their longest word,
 a warning says that words are broken between characters (`PM0027`).
@@ -204,7 +205,7 @@ The table is not the only way to print the signers. In the stacked layout each s
 the lines to sign and date on in the rows, as on a paper form:
 
 ```text
-Approved by: ____________________________ Date ____________
+Approver ________________________ Date ____________
 T. Vasquez
 Head of field service
 Harbor Light Works
@@ -216,7 +217,7 @@ You choose it with `layout: stacked` in the `signatories` key of the theme, and 
 signatories:
   layout: stacked
   rows:
-    - "{label} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
+    - "{group} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
     - "{name}"
     - "{role}"
     - "{company}"
@@ -272,8 +273,9 @@ The space in a stacked block comes from a few places, and some settings of the t
 ### Row Templates
 
 A row template is a text. It is expanded for each signer with the fields of the signer (`name`, `role`, `company`, and
-any other key the entry has, such as a `label`) and, for a field the signer does not have, with the fields of the
-document (`{company}` can be written once in the metadata for all signers). Everything of a field template works:
+any other key the entry has, such as a `badge`), the row fields below, and, for a field the signer does not have, with
+the fields of the document (`{company}` can be written once in the metadata for all signers). Everything of a field
+template works:
 `{field|default}` (`{role|}` is "empty is fine"), `{{` and `}}` for literal braces, and character styles written
 `[text]{.class}`. The special names are the two line tokens:
 
@@ -289,11 +291,34 @@ left edge (or as the alignment of the row style says). If the row is wider than 
 the same proportion; a row whose texts alone are too wide is reported (`PM0032`). A row without a line token wraps like
 a paragraph. A row whose fields all have no value is left out, so a signer without a role has no empty line: put an
 optional field on a row of its own (`{role}`), not between other text (`{name}, {role}` leaves its comma behind when the
-role is missing). A field that a signer lacks is not reported as missing in a row template.
+role is missing), or in a conditional group (`{name}{?, {role}}`). A field that a signer lacks, but that another signer
+or the document has, is not reported as missing in a row template; a field that nothing defines is, see *Row Fields*.
 
 The first signature line of a signer carries the anchor `\s{n}\` and, when the signature fields are on, the field; the
 first date line carries `\d{n}\`. A second line of the same kind is only a line. The field sits on the signature line,
 and the row is made tall enough for the field above the line.
+
+### Row Fields
+
+Three fields are built in, so that a row can say which group and which place a signer has:
+
+- `{group}` is the heading of the group of the signer, such as `Author` or `Approver`: the same text as the heading
+  above the group, on the row of every signer.
+- `{index}` is the place of the signer in its group, counted from 1; it starts again at 1 in every group.
+- `{n}` is the number of the signer over all groups of the document, counted from 1, the number of the anchors.
+
+A row such as `"{group}  {signature-line:200pt}  Date {date-line:80pt}"` therefore begins every signing line with
+`Author` or `Approver`, as the standard cover of a controlled document does. The fields work in every row and in a
+conditional group (`{?{group} {index}}`). The table layout has them as columns (`columns: [group, index, name]`). Of the
+three names, only `{group}` differs between rows and the patterns of the anchors and the signature fields:
+there `{group}` is the `id` of the group (`approvers`), which is what an e-signature service matches, not the heading.
+
+If the entry of a signer has a key of the same name (`index: A-7`), the key of the signer wins. The built-in fields win
+over a key of the same name in the metadata of the document. A name that is not a key of any signer of any group of the
+theme, not one of the three, not `name`, `role`, or `company`, and not a metadata path, `{part.x}`, `{theme.x}`, or a
+field of the page (`{page}`), is reported with `PM0015`, once for each row template: a warning, and an error in a strict
+build. The usual mistakes are `{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be
+missing and should not be reported.
 
 ### Lines
 

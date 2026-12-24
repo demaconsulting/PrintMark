@@ -1139,6 +1139,24 @@ public partial class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the names of the fields of a template can be read without any value, in order, with whether a default is
+    ///     given, also from a conditional group that would be left out, and that literal braces and the closing of a group
+    ///     are not fields (issue 60).
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues()
+    {
+        // Act
+        var fields = FieldTemplate.FieldNames("{docnumber}{? Rev {docrev}} {{literal}} {edition|First} {note|}");
+
+        // Assert
+        Assert.Equal(
+            [new TemplateField("docnumber", false), new TemplateField("docrev", false), new TemplateField("edition", true), new TemplateField("note", true)],
+            fields);
+        Assert.Empty(FieldTemplate.FieldNames("plain {{text}}"));
+    }
+
+    /// <summary>
     ///     Proves that the page masters that parts use when they name none are the built-in body, cover, table of
     ///     contents, and back cover masters, with no master of its own for blank pages, and that a theme can name others.
     /// </summary>

@@ -1028,4 +1028,51 @@ public class ProjectIntegrationTests
         Assert.Equal(0, unused);
         Assert.Contains("Warning: unused.md:5: PM0005", unusedError, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 60 (--file-access within --allow-root docs --strict), that
+    ///     every signing line of a stacked signatory row starts with the group of its signer (Author, Approver), that the build
+    ///     is clean and reproducible, and that a row with a field nothing defines fails the strict build with PM0015 and
+    ///     is only a warning without --strict.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField()
+    {
+        // Arrange: the project and the theme of the issue, and a theme with the misspelled field of the issue
+        const string signatories = "signatories: {layout: stacked, groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}], rows: [";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Ada Quill, role: Lead Engineer, company: Quill Ltd}]\n"
+            + "  approver: [{name: Sam Reed, role: Program Manager, company: Quill Ltd}, {name: Pat Nair, role: Quality Manager, company: Quill Ltd}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}{?, {company}}\"]}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\"]}\n");
+        var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
+
+        // Assert: success without a report, identical rebuilds, and the group at the start of each of the three signing lines
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM0015", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Equal(3, Regex.Matches(text, "Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Matches(text, @"Approver \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+
+        // Assert: the unknown field fails the strict build and is a warning otherwise
+        Assert.NotEqual(0, failing);
+        Assert.Contains("PM0015", failingError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0015", lenientError, StringComparison.Ordinal);
+    }
 }

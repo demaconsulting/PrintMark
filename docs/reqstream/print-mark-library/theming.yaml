@@ -1304,3 +1304,17 @@ sections:
             children:
               - PrintMark-ThemeBinder-CrossReferences
               - PrintMark-Theme-CrossReferenceStyle
+
+          - id: PrintMark-Theming-FieldNames
+            title: >-
+              The Theming subsystem shall list the fields of a template, in order and with whether a default is given,
+              without any value, including the fields of a conditional group that would be left out, and not list
+              literal braces, the opener and the end of a group, character style markers, or the expressions that the
+              caller says are not fields.
+            justification: |
+              A caller that checks the names of a template (a signatory row with a misspelled field to report) must
+              see every field, also in a group that is empty for one signer and present for another.
+            tests:
+              - ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues
+            children:
+              - PrintMark-FieldTemplate-FieldNames

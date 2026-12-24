@@ -41,7 +41,7 @@ examples:
       signatories:
         title: Approvals
         layout: stacked
-        rows: ["{signature-line:44ch} {date-line:120pt}", "{name}", "{role}"]
+        rows: ["{group}  {signature-line:36ch}  {date-line:120pt}", "{name}", "{role}"]
         signer-gap: 18
         anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#FFFFFF", size: 3, offset-x: 0, offset-y: 0}
         signature-fields: {enabled: true, name: "Sign{n}", height: 24}
@@ -100,6 +100,13 @@ are described in [[theme/signatories]] (the groups, the rows, and the page layer
 stacked rows
 a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or `{date-line:120pt}`, and
 `{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields.
+
+## Row fields
+
+A stacked row has `{group}` (the group heading, on the row of every signer), `{index}` (the place in the group, from
+1), and `{n}` (the number over all groups), besides the keys of the signer, which win. The table layout has them as
+columns. A field that nothing defines is reported with `PM0015` (a warning, an error with `strict`); write `{x|}` for a
+field that may be missing.
 
 ## DocuSign anchors and signature fields
 

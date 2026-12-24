@@ -3588,3 +3588,26 @@ sections:
           - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
           - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
           - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-SignatoryRowFields
+        title: >-
+          The library shall let a row of the stacked signatory layout write the heading of the group of its signer
+          (`{group}`), the place of the signer in its group counted from one (`{index}`), and the number of the signer
+          over the document (`{n}`), also in a conditional group and as a column of the table layout, so that every
+          signing line can begin with its group; let a key of the signer win over these fields and these fields win over
+          a key of the document; and report a field of a row that no signer, no row field, and no metadata defines, and
+          that has no default, as PM0015, a warning that is an error in a strict build; and give a file that stays
+          PDF/A and accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled document shows the group (Author, Approver) beside every signing line; without a field for it
+          the label could be written once per group only, and a misspelled field silently printed nothing, even in a
+          strict build, which is easy to miss in an approval block.
+        children:
+          - PrintMark-Layout-SignatoryRowFields
+          - PrintMark-Theming-FieldNames
+        tests:
+          - PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup
+          - PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic
+          - PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode
+          - PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField

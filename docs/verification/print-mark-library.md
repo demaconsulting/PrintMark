@@ -715,6 +715,25 @@ reads the PDF file back.
   company, and two signers (one with a role and a company, one with a name only) read "Approvers Name: Ann, Writer
   Signer Co Name: Bob, Document Co": the company of the signer wins over that of the document, a signer without it gets
   the company of the document, the label is bold and the name is not, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup`
+  (`PrintMark-Lib-SignatoryRowFields`, a theory of 0, 1, and 25 approvers): the project of issue 60 (one author, a theme
+  with the rows `{group}  {signature-line:200pt}  Date {date-line:80pt}` and `{name}{?, {role}}{?, {company}}`, built
+  with strict) has no diagnostic, one signing line for the author and one for each approver, the first beginning with
+  `Author` and every other with `Approver` however many pages the approvers need, every approver once, and no
+  accessibility finding.
+- `PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic`
+  (`PrintMark-Lib-SignatoryRowFields`, a theory of the three PDF/A levels): the rows `{group} {index} (no. {n})` plus a
+  line, with strict and a PDF/A level, give a valid file with no PDF/A or accessibility finding and no warning, the
+  text `Author 1 (no. 1)`, `Approver 1 (no. 2)`, and `Approver 2 (no. 3)`, and the same bytes on a second run.
+- `PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
+  row `{group.heading} ...` of the issue gives one `MissingField` warning that names `{group.heading}` and a successful
+  build, and with strict the same report is an error and the build fails.
+- `PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField`
+  (`PrintMark-Lib-SignatoryRowFields`): the tool run with the command of issue 60 (`--file-access within --allow-root
+  docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, and has `Author`, `Approver`, and
+  `Approver` before the anchors and `Date` of its three signing lines; with `{group.heading}` the strict run exits
+  with a non-zero code and reports `PM0015`, and the run without `--strict` exits with 0 and reports `PM0015` as a
+  warning.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

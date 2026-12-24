@@ -168,6 +168,11 @@ internal sealed partial class BlockLayouter
                 null));
         }
 
+        if (stacked && visible.Count > 0)
+        {
+            ReportUnknownRowFields(request.Rows ?? style.Rows, request);
+        }
+
         foreach (var group in visible)
         {
             var definition = group.Definition;
@@ -540,6 +545,68 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
+    ///     Reports each field of the row templates that no signer, no built-in row field, and no metadata defines, and that has
+    ///     no default: a misspelled name would otherwise show nothing without a word.
+    /// </summary>
+    /// <remarks>
+    ///     The check reads the names from the templates (also inside a conditional group that is removed for a signer), and
+    ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a name under <c>part.</c> or <c>theme.</c>, a
+    ///     key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
+    ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is a warning, and an
+    ///     error when the surface is strict. A malformed name is left to the expansion, which reports it.
+    /// </remarks>
+    /// <param name="templates">The row templates.</param>
+    /// <param name="request">What to draw; its fields tell the metadata and whether the run is strict.</param>
+    private void ReportUnknownRowFields(IReadOnlyList<string> templates, SignatoryRequest request)
+    {
+        var known = SignatoryModel.KnownKeys(_theme.Signatories, request.Fields.Metadata);
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var template in templates)
+        {
+            foreach (var field in FieldTemplate.FieldNames(
+                template,
+                expression => SignatoryLineToken.TryParse(expression, out var lineToken, out _) && lineToken is not null))
+            {
+                if (field.HasDefault || !reported.Add(field.Name) || IsKnownRowField(field.Name, known, request.Fields))
+                {
+                    continue;
+                }
+
+                _diagnostics.Add(new Diagnostic(
+                    request.Fields.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
+                    DiagnosticCodes.MissingField,
+                    $"The field '{{{field.Name}}}' in a signatory row is defined by no signer and by no metadata, so it shows nothing; the row fields built in are '{{group}}' (the group heading), '{{index}}', and '{{n}}', and a key of a signer such as 'name', 'role', or 'company' is a field too; write '{{{field.Name}|}}' when it is meant to be optional.",
+                    "signatories",
+                    null));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Tells whether a row field is defined: built in, late, a constant or a field of the part, a key of a signer, or in the
+    ///     metadata.
+    /// </summary>
+    private static bool IsKnownRowField(string name, IReadOnlySet<string> signerKeys, FieldContext context)
+    {
+        var segments = name.Split('.');
+        if (name.Length == 0 || segments.Any(segment => segment.Length == 0))
+        {
+            return true;
+        }
+
+        if (SignatoryModel.BuiltInFields.Contains(name, StringComparer.Ordinal)
+            || FieldContext.LateFieldNames.Contains(name)
+            || name.StartsWith("part.", StringComparison.Ordinal)
+            || name.StartsWith("theme.", StringComparison.Ordinal)
+            || signerKeys.Contains(name))
+        {
+            return true;
+        }
+
+        return segments.Contains("*") ? context.Metadata.Select(segments).Any() : context.Metadata.TryGet(name, out _);
+    }
+
+    /// <summary>
     ///     Finds the index of the column that shows a field.
     /// </summary>
     private static int FindColumn(IReadOnlyList<SignatoryColumn> columns, string field)
@@ -558,7 +625,9 @@ internal sealed partial class BlockLayouter
     /// <summary>
     ///     The fields of a signer in front of the metadata of the document, and the late fields of the surface: what the row
     ///     templates of a stacked block are expanded with. A field that the signer does not have comes from the document, so
-    ///     that a company that is the same for all signers is written once.
+    ///     that a company that is the same for all signers is written once. The built-in fields <c>group</c> (the heading of
+    ///     the group), <c>index</c>, and <c>n</c> stand between the two: the signer's own key wins over them, and they win
+    ///     over a key of the document.
     /// </summary>
     private sealed class SignerFieldContext : FieldContext
     {
@@ -574,7 +643,7 @@ internal sealed partial class BlockLayouter
         /// <param name="signer">The signer whose fields win.</param>
         public SignerFieldContext(FieldContext surface, Signer signer)
             : base(
-                surface.Metadata.Merge(new MetaMap(signer.Fields.Select(field => new KeyValuePair<string, MetaValue>(field.Key, new MetaScalar(field.Value))))),
+                surface.Metadata.Merge(new MetaMap(Values(signer).Select(field => new KeyValuePair<string, MetaValue>(field.Key, new MetaScalar(field.Value))))),
                 surface.Part,
                 false,
                 surface.Constants)
@@ -584,6 +653,25 @@ internal sealed partial class BlockLayouter
 
         /// <inheritdoc />
         public override bool TryGetLateField(string name, out string value) => _surface.TryGetLateField(name, out value);
+
+        /// <summary>
+        ///     Lists the built-in fields of a signer, then the fields of the signer, which replace a built-in one of the same name.
+        /// </summary>
+        private static List<KeyValuePair<string, string>> Values(Signer signer)
+        {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var name in SignatoryModel.BuiltInFields)
+            {
+                values[name] = SignatoryModel.FieldValue(signer, name)!;
+            }
+
+            foreach (var (key, value) in signer.Fields)
+            {
+                values[key] = value;
+            }
+
+            return [.. values];
+        }
     }
 
     /// <summary>
@@ -713,8 +801,9 @@ internal sealed partial class BlockLayouter
     /// </summary>
     /// <remarks>
     ///     The template is split into character styles before any field is expanded, so that a value can never write a
-    ///     span. A field the signer and the document do not have expands to nothing without a note (the row is then left
-    ///     out when none of its fields has a value); a malformed field is an error, as everywhere.
+    ///     span. A field the signer and the document do not have expands to nothing (the row is then left out when none of
+    ///     its fields has a value) and its missing value is not reported here, because <see cref="ReportUnknownRowFields"/>
+    ///     reports a field that nothing defines once for the template; a malformed field is an error, as everywhere.
     /// </remarks>
     /// <param name="template">The row template.</param>
     /// <param name="run">The style of the row outside a span.</param>
@@ -1101,7 +1190,7 @@ internal sealed partial class BlockLayouter
 
             foreach (var signer in groups.SelectMany(group => group.Signers))
             {
-                if (signer.Fields.TryGetValue(column.Field, out var text) && text.Length > 0)
+                if (SignatoryModel.FieldValue(signer, column.Field) is { Length: > 0 } text)
                 {
                     var (min, max) = LineBreaker.NaturalWidths([new TextItem(MakeShowable(bodyRun.Face, text, null, null), bodyRun)]);
                     measures.Add(new TableLayouter.CellMeasure(c, 1, min + padSides, max + padSides));
@@ -1210,7 +1299,7 @@ internal sealed partial class BlockLayouter
         var wrapped = new List<IReadOnlyList<TextLine>>();
         for (var c = 0; c < columns.Count; c++)
         {
-            var text = columns[c].IsLine || !signer.Fields.TryGetValue(columns[c].Field, out var value) ? string.Empty : value;
+            var text = columns[c].IsLine ? string.Empty : SignatoryModel.FieldValue(signer, columns[c].Field) ?? string.Empty;
             var cellWidth = columnX[c + 1] - columnX[c];
             wrapped.Add(text.Length == 0
                 ? []

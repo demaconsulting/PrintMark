@@ -35,7 +35,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0012 | Error, some Warning | A project, metadata, or theme problem; the message names the file and line. |
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. `x-` keys are free. |
 | PM0014 | Info | A Pandoc defaults key has no equivalent (such as `template`) and is ignored. |
-| PM0015 | Info, Warning in strict | A field has no value and expands to nothing. Add a value or default. |
+| PM0015 | Info, Warning in strict | A field has no value (or is unknown in a signatory row). Add a default. |
 | PM0016 | Error, some Warning | A bad field or group, or a page field where none exists; a Warning for a hidden key. |
 | PM0017 | Warning | A theme key of a later release is ignored. Remove it. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole, not subset (Info). |

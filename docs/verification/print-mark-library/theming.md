@@ -140,6 +140,9 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Fields_ConditionalGroups_AreWrittenOrLeftOutAsAWhole` (`PrintMark-Theming-ConditionalGroups`):
   `{docnumber}{? Rev {docrev}}` reads "TBD00000 Rev B" with a revision and "TBD00000" without one, a doubled brace
   before a question mark is literal text, and a nested group and a group that is never closed are two errors.
+- `ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues` (`PrintMark-Theming-FieldNames`):
+  `{docnumber}{? Rev {docrev}} {{literal}} {edition|First} {note|}` lists `docnumber`, `docrev` (from the group),
+  `edition` with a default, and `note` with an empty default, and a template of text with doubled braces lists nothing.
 
 #### Theme Constants and Cell Alignment
 

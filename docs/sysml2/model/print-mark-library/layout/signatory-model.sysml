@@ -7,6 +7,8 @@ package PrintMarkLibrary_SignatoryModel {
         attribute group : String;
         attribute number : Integer;
         attribute index : Integer;
+        // The heading of the group, the value of the row field group
+        attribute groupHeading : String;
         attribute fields_key : String [0..*];
         attribute fields_value : String [0..*];
     }
@@ -22,7 +24,7 @@ package PrintMarkLibrary_SignatoryModel {
     }
 
     part def SignatoryModel {
-        doc /* Reads the signers of a document from its metadata into the groups of the theme, numbers them once over all groups, selects groups for a surface, and expands the anchor and field name patterns of a signer. */
+        doc /* Reads the signers of a document from its metadata into the groups of the theme, numbers them once over all groups, selects groups for a surface, expands the anchor and field name patterns of a signer, gives the built-in row fields group (the heading), index, and n of a signer (a key of the signer wins), and lists the keys that signers have. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/SignatoryModel.cs");

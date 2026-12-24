@@ -445,7 +445,8 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   (`PrintMark-BlockLayouter-StackedRowOmission`): of eight row templates, a signer without a role keeps the literal row,
   the row of a name and an empty role, the two rows with a line (one of them with an empty field), and `{{x}}`, and
   loses the row of literal text and an empty role, the row of a missing and an empty field, and the row whose only field
-  is white space; the signer with a role keeps all the rows with a value; no diagnostic is made.
+  is white space; the signer with a role keeps all the rows with a value; the one report is the `MissingField` warning
+  for the field `{ghost}` that nothing defines, and an omitted row adds none.
 - `BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact` (`PrintMark-BlockLayouter-StackedLines`): a rule
   is a box of the thickness and color of the line, 20 underscore widths or 50 points wide, at the baseline plus the drop
   of the row, after the text; with the underscore style the same row has no box but two decoration texts in the color of
@@ -519,7 +520,30 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   a group with a styled span and a field no signer has, and `x{? {signature-line:10ch}}`, a signer with a role and a
   company shows the name, a comma, and the role and a row with the company, a signer with neither shows only the name,
   the row with only a group that is left out is not there, the line token in a group is a line for each signer, and
-  nothing is reported.
+  the only report is the `MissingField` warning for `{docnumber}`, which nothing defines (a group that is left out
+  does not hide a name that nothing defines).
+- `BlockLayouter_BuildSignatoryRows_Stacked_GroupField_StartsEverySigningLineWithTheHeading`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the issue 60 rows `{group}  {signature-line:200pt}  Date
+  {date-line:80pt}` and `{name}{?, {role}}` give three signing lines for one author and two approvers, beginning with
+  `Author`, `Approver`, and `Approver`, each holding `Date`, with no report.
+- `BlockLayouter_BuildSignatoryRows_Stacked_IndexAndNumber_RestartPerGroupAndInGroups`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the row `{group} {index}/{n}{? [{note}]}` gives `Author 1/1 [x]`,
+  `Approver 1/2`, and `Approver own/3` (the third signer has a key `index` of its own, which wins), although the
+  metadata of the document has a `group` key and an `n` key (the built-in fields win over them), and the group with a
+  field of a signer works in a conditional group.
+- `BlockLayouter_BuildSignatoryRows_Table_BuiltInFieldColumns_ShowGroupIndexAndNumber`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the columns `group`, `index`, `n`, and `name` of the table layout show
+  `Author 1 1 Ann`, `Approver 1 2 Bob`, and `Approver own 3 Cy`.
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError`
+  (`PrintMark-BlockLayouter-SignatoryUnknownField`): of the fields `{group.heading}`, `{heading}` (twice),
+  `{nickname}` in a group left out for every signer, `{x|}`, `{role}`, `{badge}` (only the second signer has it),
+  `{title}`, `{part.p|}`, `{theme.t|}`, `{page}`, `{n}`, and `{author.0.name}`, exactly `{group.heading}`, `{heading}`,
+  and `{nickname}` are reported, once each, as `MissingField` warnings, and as errors when the context is strict; each
+  message names `{group}`.
+- `BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries`
+  (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a misspelled field that
+  two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports nothing, and the table
+  layout reports nothing.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group

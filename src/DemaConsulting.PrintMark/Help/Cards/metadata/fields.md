@@ -8,6 +8,7 @@ see-also:
   - metadata
   - metadata/constants
   - theme/header-footer
+  - signatures
   - errors/codes
 examples:
   - name: theme
@@ -62,6 +63,7 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 - `{? text {name}}` is a conditional group: the whole group, its literal text included, is left out when every field in
   it is empty or missing, and written otherwise. See *Conditional groups* below.
 - Write `\{{` for a literal `{` and `}}` for a literal `}`.
+- A signatory row also has `{group}` (the group heading), `{index}`, and `{n}`; see [[signatures]].
 - There is no prefix for metadata and no date format: `{date}` is just the metadata key `date`.
 
 ## Conditional groups

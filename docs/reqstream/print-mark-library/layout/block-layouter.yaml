@@ -1639,3 +1639,33 @@ sections:
                 tests:
                   - BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported
                   - BlockLayouter_Layout_MathProblemInAnyPlace_IsItsSourceAndPM0045
+
+              - id: PrintMark-BlockLayouter-SignatoryRowFields
+                title: >-
+                  The BlockLayouter shall expand the rows of a stacked signer with the fields `group`, `index`, and `n`
+                  of the signer between the key of the signer and the metadata of the document (also in a conditional
+                  group), and show the same values for a column of the table layout, so that a key of the signer of the
+                  same name wins.
+                justification: |
+                  Every signing line names its group and place; an entry that already has an `index` or `group` key must
+                  keep working.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_GroupField_StartsEverySigningLineWithTheHeading
+                  - BlockLayouter_BuildSignatoryRows_Stacked_IndexAndNumber_RestartPerGroupAndInGroups
+                  - BlockLayouter_BuildSignatoryRows_Table_BuiltInFieldColumns_ShowGroupIndexAndNumber
+
+              - id: PrintMark-BlockLayouter-SignatoryUnknownField
+                title: >-
+                  The BlockLayouter shall report once for each row template of a stacked layout, as PM0015, a field that
+                  is not a row field, a late field, a field of the part or the theme, a key of any signer of any group
+                  (or name, role, or company), or a metadata path, and that has no default (also the empty default
+                  `{x|}`), also when it stands in a conditional group that is left out, as a warning and as an error
+                  when the surface is strict, and report nothing for the table layout.
+                justification: |
+                  A misspelled field prints nothing, which is hard to see in an approval block; an optional field a
+                  signer lacks, or one with a default, is not a mistake.
+                tests:
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError
+                  - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
+                  - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
+                  - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows

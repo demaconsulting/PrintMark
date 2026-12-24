@@ -130,6 +130,18 @@ each piece with `Expand` and make it showable in its own style; the pieces of on
 as one line (see *PageLayerPainter Design*). A missing (null) template is rejected with `ArgumentNullException`, as for
 `Expand`.
 
+##### FieldTemplate.FieldNames(template, isNotAField)
+
+Lists the fields of a template as `TemplateField` values (the trimmed name before the bar, and whether a bar, and so a
+default, follows), in order and with duplicates, without values and without diagnostics. It follows the brace rules of
+`ResolveGroups`: a doubled brace is skipped as a pair, the opener `{?` of a group is skipped as two characters, the
+single `}` that ends a group is not a field, a field is `{` up to the next `}`, and a character style marker
+(`]{.class}`) and an expression that `isNotAField` accepts (the line tokens of a signatory row) are not fields. A field
+inside a conditional group is listed whether or not the group would stay, which is what lets a caller check the names
+of a template that depends on the signer. An opening brace that is never closed ends the scan. A null template is
+rejected with `ArgumentNullException`. The signatory rows of the block layouter use it to report a field that nothing
+defines.
+
 #### Error Handling
 
 Nothing is thrown for bad templates. A closing brace without an opening one, an opening brace that is never closed, a

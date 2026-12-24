@@ -1840,3 +1840,23 @@ sections:
               - PrintMark-BlockLayouter-CrossReferencesInTitles
               - PrintMark-BlockLayouter-CrossReferencesReset
               - PrintMark-Paginator-CrossReferenceRuns
+
+          - id: PrintMark-Layout-SignatoryRowFields
+            title: >-
+              The Layout subsystem shall expand each row template of the stacked signatory layout for each signer with
+              the fields `group` (the heading of the group of the signer), `index` (the place in the group, from one,
+              again from one in each group), and `n` (the number over all groups, as in the anchors), with the key of
+              the signer in front of them and them in front of the metadata of the document, also inside a conditional
+              group and as the `field` of a column of the table layout, and shall report once for each template a field
+              that no signer of any group, no such field, and no metadata defines and that has no default (PM0015), as a
+              warning, and as an error when the build is strict.
+            justification: |
+              Every signing line of a controlled document names its group, and a misspelled field in an approval block
+              must not print nothing without a word.
+            tests:
+              - LayoutSubsystem_StackedSignatories_RowFields_GroupIndexAndNumber_AreOnEverySignersRow
+              - LayoutSubsystem_StackedSignatories_RowOmission_LeavesOutRowsWithoutAValueOrText
+            children:
+              - PrintMark-SignatoryModel-RowFields
+              - PrintMark-BlockLayouter-SignatoryRowFields
+              - PrintMark-BlockLayouter-SignatoryUnknownField

@@ -672,8 +672,10 @@ Design*). A layer, whose box has a fixed height, hands the signers that do not f
 
 `ReadRowAtoms` expands a template: `FieldTemplate.SplitSpans` cuts it into character styles first, and each piece is
 then scanned for braces. `{{` and `}}` are literal braces, a field is expanded alone with a `SignerFieldContext` (the
-fields of the signer over the metadata of the document, the late fields of the surface; `MissingField` notes are left
-out), and the name of a line token (`SignatoryLineToken.TryParse`) becomes a line atom. A row without a line token is
+built-in fields `group` (the group heading), `index`, and `n` from `SignatoryModel.FieldValue`, replaced by a key of
+the signer of the same name, over the metadata of the document, and the late fields of the surface; `MissingField`
+notes are left out here, see below), and the name of a line token (`SignatoryLineToken.TryParse`) becomes a line
+atom. A row without a line token is
 dropped when it has fields and none of them has a value (an empty value, a field that neither the signer nor the
 document has, or both; literal text in the same row does not keep it), and when its text is white space only; it stays
 when it is literal text only, has a field with a value, or is `{{x}}`. A row with a line token is never dropped. A row
@@ -695,6 +697,20 @@ produced rows (a template that is left out has no rows and so adds none; a templ
 first line only and keeps its line height inside). The first row of the signer keeps the space that the caller states
 (the space after the group heading or the signer gap), and a gap of 0 leaves every row as it was. The table layout
 ignores the key.
+
+`ReportUnknownRowFields` runs once for each call of `BuildSignatoryLayout` that draws a stacked layout with at least one
+visible group (also when no signer is listed), before any row is built. For each row template it reads the field names
+with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
+for every signer is checked too, and reports with `MissingField` (PM0015, source `signatories`) every name once that has
+no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a name under
+`part.` or `theme.`, a key of any signer of any group of the theme or `name`, `role`, `company`
+(`SignatoryModel.KnownKeys`, from the metadata of the whole theme, not only of the groups drawn, so a layer that shows
+one group does not warn about a key that only another group has), or a path (or wildcard) that the metadata has. A
+malformed name is left to the expansion, which reports it as `BadField`. The severity is Warning, and Error when
+`request.Fields.Strict`: the layouter chooses it itself, because the central escalation of strict mode
+(`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among them (raising it would turn
+every missing field of a project into an error). The table layout has no row templates and reports nothing. Duplicate
+reports from the several passes are removed by the caller, as for every other diagnostic.
 
 ###### Empty text of a group
 
