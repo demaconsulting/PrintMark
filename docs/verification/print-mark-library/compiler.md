@@ -11,7 +11,9 @@ files of unique content in a folder outside the folder of the scope), `PrintMark
 `PrintMarkCompilerResourcesTests.cs` (the content resolver of the options, through every way of giving the compiler its
 files: none, a trusted scope, a scope that confines file access with each link mode, files held in memory, memory over a
 scope, and memory alone through the overload that returns bytes; the resolver doubles of `Layout/ResolverDoubles.cs` and
-a recording resolver prove which files were asked for) that use the public
+a recording resolver prove which files were asked for), `PrintMarkCompilerFormatTests.cs` (every kind of picture that
+CanvasNet draws), and `PrintMarkCompilerPictureOptionsTests.cs` (the options of a picture, through every way of giving
+the compiler its files, in PDF/A, and in a strict project) that use the public
 API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`,
 `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files
 back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and
@@ -218,6 +220,19 @@ others, or a diagnostic out of the order of the stages is a failure.
   strict project stays a warning and the result is successful, so only the image problems, the diagram or chart that
   cannot be drawn (`PM0026`), the lost vector drawing (`PM0038`), the missing glyph (`PM0035`), and the text overflow
   (`PM0022`) of the layout stage are made errors.
+- `PrintMarkCompiler_Compile_ParameterTheKindDoesNotUse_IsPM0044AndStrictMakesItAnError`,
+  `PrintMarkCompiler_Compile_UnknownAttribute_IsPM0044InMemory`,
+  `PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild`, and
+  `PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError` (in
+  `PrintMarkCompilerPictureOptionsTests.cs` and `PrintMarkCompilerFormatTests.cs`,
+  `PrintMark-Compiler-StrictModePictureOptions`): a theme on a page of a PDF file, a PNG file, a page on a diagram, a
+  chart parameter that the chart does not declare, a fragment parameter that the kind does not use (under every way of
+  giving the compiler its files), and an attribute that nothing reads (for a figure, a picture in a line of text, and a
+  fence, compiled in memory) are one `PM0044` warning that names the option, with the picture drawn and the result
+  successful; `ApplyStrictToLayout` makes the layout ones errors, and a strict project loaded from files fails on the
+  attribute of the parser and on the option of the layout, while the same project that is not strict succeeds with the
+  warning. `PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025`: a size together with a scale and a theme that does
+  not exist are the warning `PM0025` and the text of the image is written.
 - `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
   not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and

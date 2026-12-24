@@ -2,7 +2,7 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). It reads the Pandoc constructs that Markdown lacks: the styles of fancy lists (from the PandocPreprocessor), heading attributes, page breaks, line blocks, bracketed spans with attributes, simple, headerless, and multiline tables, and local pictures inside the text of a paragraph (inline images, with the size of the attributes after them; an image that cannot be drawn is its alternative text and an error in strict mode). */
+        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). It reads the Pandoc constructs that Markdown lacks: the styles of fancy lists (from the PandocPreprocessor), heading attributes, page breaks, line blocks, bracketed spans with attributes, simple, headerless, and multiline tables, and local pictures inside the text of a paragraph (inline images, with the size of the attributes after them; an image that cannot be drawn is its alternative text and an error in strict mode). It keeps the options of a picture (theme, scale, size, background, parameters) that follow an image or a diagram fence for CanvasNet and reports an attribute that nothing reads (PM0044, an error in strict mode). */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -20,6 +20,7 @@ package PrintMarkLibrary_MarkdownParser {
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserCrossReferenceTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureFragmentTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureAttributesTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/AnchorSlugAttributeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs",

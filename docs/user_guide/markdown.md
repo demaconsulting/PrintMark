@@ -308,12 +308,56 @@ cube([30, 12, 4]);
 ````
 
 Without `draw` the block stays highlighted code, as models are common in documentation. A parameter that the kind does
-not use (`#page=1&bogus=2`) is reported as `PM0026` and ignored; a page, slide, or view that does not exist, and a value
+not use (`#page=1&bogus=2`) is reported as `PM0044` and ignored; a page, slide, or view that does not exist, and a value
 that cannot be used, is `PM0025`, and the figure is replaced by a line that names the image.
 
 A page, a slide, a Visio page, and a model are pixels by nature: they are drawn at the resolution that fits the size
 they are placed at, and nothing is lost, so they are never reported as `PM0038`. A PDF page is not embedded as a
 vector graphic yet.
+
+### Picture Options
+
+The attributes `theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, and `display` choose how CanvasNet
+draws a picture, in addition to the `page`, `slide`, and `view` parameters above. They follow the image in braces, or
+follow the language of a diagram fence, and the same names work as parameters of the fragment of the address
+(`![Dark](flow.mmd#theme=dark)`, `![One bar](bars.vl.json#param.cutoff=4)`):
+
+```markdown
+![Both bars](bars.vl.json)
+
+![Bars above four](bars.vl.json){param-cutoff=4}
+
+![The flow in the dark theme](flow.mmd){theme=dark}
+
+![The flow at half size](flow.mmd){scale=0.5}
+
+![The flow in a 400 by 200 box on a tint](flow.mmd){size=400x200 background=#fff4d6}
+```
+
+| Option | Meaning |
+| ------ | ------- |
+| `theme=NAME` | The theme of a Mermaid diagram: `default`, `base`, `dark`, `forest`, or `neutral` |
+| `param-NAME=VALUE` | Sets the parameter `NAME` of a Vega-Lite chart (`param.NAME` in a fragment) |
+| `define-NAME=VALUE` | Sets the variable `NAME` of an OpenSCAD model (`def.NAME` in a fragment) |
+| `display=block` | Draws an equation as a display (`inline` for a line of text) |
+| `scale=0.5` | The natural size times a factor, from 0.001 to 8192, for every kind of picture |
+| `size=400x200` | The natural size in pixels, for every kind: the picture is fitted into that box, centered |
+| `background=#fff4d6` | A CSS color painted behind the picture (`transparent` for none) |
+
+`scale` and `size` change the natural size of the picture, which the layout starts from, so a figure is placed at the
+scaled size unless `width` or `height` asks for another; a picture inside a sentence, which is otherwise as high as a
+line of text, keeps the size that they give. Use `size` or `scale`, not both: the two together are an error
+(`PM0025`). A diagram, a chart, an equation, and an SVG file stay vector graphics at any scale. A PNG or JPEG file with
+only a `scale` is still embedded as it is, and is placed at the scaled size; with a `size` or a `background` it is
+drawn again into pixels. The names are not case sensitive, but the name of a model variable or chart parameter keeps
+its case. Two sets of options on one file are two pictures, so a document may draw the same chart twice with different
+parameters.
+
+An option that does nothing is never silent. An attribute that is neither PrintMark's (`width`, `height`, `alt`,
+`caption`, `#label`, `.class`) nor one of the options above, an option that the kind of picture does not use (`theme` on
+a PDF page, `page=2` on a diagram, a chart parameter that the chart does not declare), and an option given twice with
+different values are `PM0044`, a warning and an error in a strict build; the picture is still drawn. A value that cannot
+be used (an unknown theme, a color that is not CSS) is `PM0025`.
 
 ### Pictures Inside a Sentence
 
@@ -363,9 +407,10 @@ graph LR
 ```
 ````
 
-The attributes that only a Pandoc filter reads, such as `imageClass`, `format`, and `background`, have no effect and
-are reported as information (`PM0014`) that never fails a strict build. A diagram in a footnote cannot be drawn, because
-a footnote holds no figure: that is `PM0026` too.
+The attributes that only a Pandoc filter reads, `imageClass` and `format`, have no effect and
+are reported as information (`PM0014`) that never fails a strict build; `theme`, `scale`, `size`, `background`, and
+`param-NAME` are applied, see *Picture Options*. An attribute that nothing reads is `PM0044`. A diagram in a footnote
+cannot be drawn, because a footnote holds no figure: that is `PM0026` too.
 
 A diagram with an error in its source, or a chart whose data file (or a diagram whose include) is missing or refused by
 the file access mode, cannot

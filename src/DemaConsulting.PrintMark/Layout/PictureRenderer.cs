@@ -41,10 +41,16 @@ internal static class PictureRenderer
     };
 
     /// <summary>
-    ///     The start of the codes of the notes of CanvasNet about the fragment and the attributes of a picture (an unknown or
-    ///     repeated parameter).
+    ///     The codes of the notes of CanvasNet about a parameter of a picture that was not used or was given twice: the
+    ///     fragment or the attributes name a parameter that the kind of the picture does not use
+    ///     (<c>image-fragment-unknown-parameter</c>), a parameter that was given twice with different values
+    ///     (<c>image-fragment-duplicate-parameter</c>), or a parameter of a chart that the chart does not declare
+    ///     (<c>vl-param-unknown</c>). They are reported as <see cref="DiagnosticCodes.PictureOptionIgnored"/>.
     /// </summary>
-    private const string FragmentCodePrefix = "image-fragment-";
+    private static readonly HashSet<string> OptionCodes = new(StringComparer.Ordinal)
+    {
+        "image-fragment-unknown-parameter", "image-fragment-duplicate-parameter", "vl-param-unknown"
+    };
 
     /// <summary>
     ///     Draws a vector source into SVG text: the text of the SVG with its natural size, or a <see cref="ViewerException"/>.
@@ -62,21 +68,39 @@ internal static class PictureRenderer
 
     /// <summary>
     ///     Makes the options of a render of CanvasNet: the resolver that is the whole file policy, the fragment and the
-    ///     attributes that choose a page, slide, or view, the limit on pixels, and the width (or the natural size). No
-    ///     folder and no file access policy is set, because CanvasNet refuses to combine them with a resolver.
+    ///     attributes that choose a page, slide, or view or set the theme, the scale, the size, and the background, the limit
+    ///     on pixels, and the width (or the natural size). No folder and no file access policy is set, because CanvasNet
+    ///     refuses to combine them with a resolver.
     /// </summary>
+    /// <remarks>
+    ///     A picture that is drawn again at the width it is placed at has its <c>scale</c> and <c>size</c> replaced by that
+    ///     width (see <see cref="PictureOptions.ForRedraw"/>), because CanvasNet refuses them together; the natural size,
+    ///     which the first drawing gave, has already taken them into account.
+    /// </remarks>
     /// <param name="request">What to draw: the resolver and the parameters of the picture.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
     /// <returns>The options.</returns>
-    internal static ViewerRenderOptions Options(PictureRequest request, int width) => new()
+    internal static ViewerRenderOptions Options(PictureRequest request, int width)
     {
-        Resources = request.Resources,
-        Fragment = request.Fragment,
-        Attributes = request.Attributes,
-        RasterScale = request.RasterScale,
-        Width = width > 0 ? width : null,
-        MaxDecodedPixels = ImageLibrary.MaxDecodedPixels
-    };
+        var attributes = request.Attributes;
+        int? drawWidth = null;
+        int? drawHeight = null;
+        if (width > 0)
+        {
+            drawWidth = PictureOptions.ForRedraw(request.Attributes, width, out attributes, out drawHeight);
+        }
+
+        return new ViewerRenderOptions
+        {
+            Resources = request.Resources,
+            Fragment = request.Fragment,
+            Attributes = attributes,
+            RasterScale = request.RasterScale,
+            Width = drawWidth,
+            Height = drawHeight,
+            MaxDecodedPixels = ImageLibrary.MaxDecodedPixels
+        };
+    }
 
     /// <summary>
     ///     Makes the options of a render of CanvasNet for a picture without parameters.
@@ -103,11 +127,11 @@ internal static class PictureRenderer
             {
                 refusals.Add(new PictureProblem(DiagnosticCodes.ImageNotFound, $"A file that the picture links cannot be used: {note.Message}"));
             }
-            else if (note.Severity != ImageDiagnosticSeverity.Info && note.Code.StartsWith(FragmentCodePrefix, StringComparison.Ordinal))
+            else if (note.Severity != ImageDiagnosticSeverity.Info && OptionCodes.Contains(note.Code))
             {
-                // A parameter of the fragment that the format does not use, or that was given twice: the author asked for
+                // A parameter of the picture that its kind does not use, or that was given twice: the author asked for
                 // something that did not happen, so it is a warning (an error in a strict project), not a note
-                refusals.Add(new PictureProblem(DiagnosticCodes.DiagramRenderFailed, $"The fragment or attributes of the picture are not used as written: {note.Message}"));
+                refusals.Add(new PictureProblem(DiagnosticCodes.PictureOptionIgnored, $"A picture option is not used as written: {note.Message}"));
             }
             else
             {
@@ -194,6 +218,14 @@ internal static class PictureRenderer
     /// <returns>The diagnostic code.</returns>
     internal static string CodeOf(string viewerCode, bool isVector)
     {
+        // A fragment or attribute that cannot be used (a value that is not valid, or a size together with a scale), or a page
+        // that the file lacks, is a problem with the picture that was asked for, whatever kind it is: it comes before the
+        // rule for the errors of the diagram renderers, whose codes also end in "-error"
+        if (viewerCode is "image-fragment-invalid" or "usage-error" or "page-out-of-range")
+        {
+            return DiagnosticCodes.ImageNotDecodable;
+        }
+
         if (viewerCode.EndsWith("-error", StringComparison.Ordinal))
         {
             return DiagnosticCodes.DiagramRenderFailed;
@@ -202,10 +234,6 @@ internal static class PictureRenderer
         return viewerCode switch
         {
             "input-not-found" => DiagnosticCodes.ImageNotFound,
-
-            // A fragment or attribute that cannot be used, or a page that the file lacks, is a problem with the picture that
-            // was asked for, whatever kind it is
-            "image-fragment-invalid" or "usage-error" or "page-out-of-range" => DiagnosticCodes.ImageNotDecodable,
             "operation-failed" when isVector => DiagnosticCodes.DiagramRenderFailed,
 
             // A data file or an include that the resolver refuses: a problem of the diagram (PM0026), or of the picture file

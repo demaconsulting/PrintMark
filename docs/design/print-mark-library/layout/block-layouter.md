@@ -464,15 +464,17 @@ source and line of the figure. It is a warning, not information, because a vecto
 is complete; the compiler makes it an error in a strict project (`ApplyStrictToLayout`). When the picture is drawn
 without a file that it links (an image of an SVG that the content resolver refused or that is missing:
 `Picture.Problems`), one warning with the code `PM0024` per file is reported, with the reason that CanvasNet gave ("A
-file that the picture links cannot be used: ..."), and so is a parameter of the fragment that the kind does not use
-(`PM0026`); the figure is still placed, and a strict project makes each an error as well. The messages name the picture
-with its fragment ("The image 'report.pdf#page=2'"), and an image in a line of text reports the same. A picture with
-alternative text (or a caption, which then serves as the text) gets a figure element; a picture with neither is
+file that the picture links cannot be used: ..."), and so is a parameter or an attribute that the kind of picture does
+not use (`PM0044`); the figure is still placed, and a strict project makes each an error as well. The messages name the
+picture with its fragment ("The image 'report.pdf#page=2'"), and an image in a line of text reports the same. A picture
+with alternative text (or a caption, which then serves as the text) gets a figure element; a picture with neither is
 decoration without an element. The picture is one row (holding the image or the drawing) that stays with a caption below
 it; a caption above is laid out first and stays with the picture. The picture is aligned as the style says. A picture
 that cannot be used is replaced by `FallBack`: a warning with the code of the problem (`PM0024`, `PM0025`, or `PM0026`),
 source, and line is reported and the source of a diagram is laid out as a code block, or a line `[Image: name]` as a
-paragraph; such a figure takes no number.
+paragraph; such a figure takes no number. The natural size that the library gives a picture already includes the `scale`
+or `size` of its options, so `FigureSize` needs nothing more: a figure is placed at the scaled size unless the author
+asked for a width or a height.
 
 ##### Inline images
 
@@ -482,19 +484,20 @@ content, and `Flatten` hands each `InlineImage` to `FlattenImage`; an image anyw
 cell, which the parser does not produce) is written as its alternative text. `FlattenImage` loads and sizes the picture
 as `LayoutFigure` does (`ImageLibrary.TryGetPicture` twice, `FigureSize`, the same `PM0024`, `PM0025`, `PM0026`, and
 `PM0038` reports with the source and line of the paragraph), with the height of a line of text when the author gave
-neither width nor height, and adds an `InlineImageItem` of the width of the picture to the items; a picture that cannot
-be used is reported and its alternative text, or `[Image: name]`, is written in its place. A described picture gets a
-figure element that is a child of the element of the paragraph; a picture without alternative text has none (an
-artifact). `LineBreaker` breaks the items as it breaks text (the picture is a word), and `AppendText` cuts each line
-that holds a picture segment with `ImageLineItems` into the row items of that line, in the order of the sentence: the
-pieces of text (`RowText` at the x position that the alignment offset, the widths of the segments before it, and the
-extra space of a justified line give) and the pictures (`RowImage` with the flag `Inline`). The bottom of a picture is
-on the baseline; a picture taller than the room above the baseline makes the row grow by the difference
-(`FlowRow.Height` is the line height plus the growth) and the pieces of text are moved down by the same amount
-(`RowText.Top`), so that a row is never drawn over the one above it. The paginator places an inline picture in the order
-of the row (`PlaceRows`), between the text before and after it, so that the structure tree reads text, figure, text; the
-renderer and the structure tagger are not changed (a figure element that is a child of the open paragraph element is
-begun and ended around the picture).
+neither width nor height nor a `scale` or a `size` (`PictureOptions.ChangesSize`: a picture with one of them keeps the
+size that the library gives it, limited to the frame like any picture), and adds an `InlineImageItem` of the width of
+the picture to the items; a picture that cannot be used is reported and its alternative text, or `[Image: name]`, is
+written in its place. A described picture gets a figure element that is a child of the element of the paragraph; a
+picture without alternative text has none (an artifact). `LineBreaker` breaks the items as it breaks text (the picture
+is a word), and `AppendText` cuts each line that holds a picture segment with `ImageLineItems` into the row items of
+that line, in the order of the sentence: the pieces of text (`RowText` at the x position that the alignment offset, the
+widths of the segments before it, and the extra space of a justified line give) and the pictures (`RowImage` with the
+flag `Inline`). The bottom of a picture is on the baseline; a picture taller than the room above the baseline makes the
+row grow by the difference (`FlowRow.Height` is the line height plus the growth) and the pieces of text are moved down
+by the same amount (`RowText.Top`), so that a row is never drawn over the one above it. The paginator places an inline
+picture in the order of the row (`PlaceRows`), between the text before and after it, so that the structure tree reads
+text, figure, text; the renderer and the structure tagger are not changed (a figure element that is a child of the open
+paragraph element is begun and ended around the picture).
 
 ##### Signatory blocks
 

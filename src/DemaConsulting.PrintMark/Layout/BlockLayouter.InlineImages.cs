@@ -45,9 +45,9 @@ internal sealed partial class BlockLayouter
             return;
         }
 
-        // A picture without a size is as high as a line of text
+        // A picture without a size is as high as a line of text, unless the author gave it a scale or a size of its own
         var figureStyle = _theme.Figure;
-        var picture = image.Picture.Width is null && image.Picture.Height is null
+        var picture = image.Picture.Width is null && image.Picture.Height is null && !PictureOptions.Read(image.Picture.Options).ChangesSize
             ? image.Picture with { Height = Length.Points(context.LineHeight) }
             : image.Picture;
         if (!_images.TryGetPicture(picture, block.SourceName, null, figureStyle, _fonts, out var natural, out var problem))

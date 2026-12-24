@@ -659,6 +659,31 @@ sections:
               - MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode
               - MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored
               - MarkdownParser_Parse_MermaidFenceWithTheme_PassesTheTheme
+
+          - id: PrintMark-MarkdownParser-PictureAttributes
+            title: >-
+              The MarkdownParser shall keep the options of a picture (theme, scale, size, background, display, page,
+              slide, view, azimuth, elevation, projection, and the define- and param- names) that follow an image or a
+              diagram fence, for a figure, an image in a line of text, and a fence in either form, and shall report each
+              attribute that is neither one of its own (width, height, alt, caption, an id, a class, and the word draw
+              of a model fence) nor one of these options as PM0044, once for the picture, naming the attributes in the
+              order and case written, as a warning and as an error when the project is strict, while it keeps the
+              attributes imageClass and format of a diagram fence as information (PM0014) and reports nothing for an
+              image that is written as its alternative text.
+            justification: |
+              An attribute that nothing reads is a mistake or a feature that does not exist; the author must be told
+              when the picture is not what was written, and the attributes of the Pandoc form of a fence that have no
+              meaning here are part of that form and are not a mistake.
+            tests:
+              - MarkdownParser_Parse_FigureWithPictureOptions_KeepsThemAndReportsNothing
+              - MarkdownParser_Parse_AttributesOfPrintMark_AreNotUnknown
+              - MarkdownParser_Parse_UnknownAttribute_IsPM0044
+              - MarkdownParser_Parse_SeveralUnknownAttributes_AreOneDiagnosticNamingEach
+              - MarkdownParser_Parse_PandocOnlyAttributesWithAnUnknownOne_KeepTheirNote
+              - MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown
+              - MarkdownParser_Parse_RemoteImageWithUnknownAttribute_IsReportedOnceAsTheLostPicture
+              - MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet
+              - MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly
           - id: PrintMark-MarkdownParser-FigureRemote
             title: >-
               The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic that

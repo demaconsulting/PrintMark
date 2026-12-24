@@ -86,6 +86,7 @@ reviews:
       - "docs/verification/print-mark-library.md"                               # system verification
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPictureOptionsTests.cs"  # integration (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPandocParityTests.cs"  # integration tests (Pandoc)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs"  # integration tests (text fidelity)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs"  # integration tests (polish)
@@ -167,6 +168,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -196,6 +198,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs"      # unit tests (brace diagrams)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureFragmentTests.cs"   # unit tests (picture fragments)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureAttributesTests.cs"  # unit tests (picture attributes)
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -640,6 +643,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
@@ -681,7 +685,9 @@ reviews:
       - "docs/verification/print-mark-library/layout/image-library.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Layout/ImageLibrary.cs"                         # unit source
       - "src/DemaConsulting.PrintMark/Layout/PictureRenderer.cs"                      # unit source (CanvasNet calls)
+      - "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs"                       # unit source (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFormatTests.cs"       # unit tests (picture kinds)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
@@ -712,7 +718,9 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs"                        # unit source (the drawing)
+      - "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs"                       # unit source (placement)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs"   # unit tests (size and background)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)
 

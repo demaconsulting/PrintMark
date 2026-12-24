@@ -83,7 +83,7 @@ examples before writing a key.
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
-| Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures`, `markdown/figures/other-formats` |
+| Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
@@ -161,7 +161,9 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).
-- **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build.
+- **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build. It also fails on a picture
+  option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`), so a picture never differs silently from
+  what was asked for.
 - **Files stay together.** Keep themes, images, and attachments next to the project or below it,
   so that the document moves with its folder and still builds when file access is restricted
   (`help files`).

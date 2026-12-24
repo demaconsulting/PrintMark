@@ -35,10 +35,12 @@ A local image inside the text of a paragraph (also of a list item or a quotation
 `text ![x](logo.svg) text`. The document [[#sentence]] shows it with the picture
 [[#picture]]. Without a size it is as high as a line of text; `{width=.. height=..}` after it (same units as a
 figure, see [[markdown/figures]]) sets the size, and it is never wider than the text. Its bottom stands on the
-baseline, and a taller picture makes its line grow upward. It is a figure inside its paragraph with the alt text (else
+baseline, and a taller picture makes its line grow upward. A `scale=` or `size=` gives it a size of its own, see
+[[markdown/figures/options]]. It is a figure inside its paragraph with the alt text (else
 the title), in the order of the sentence, and a decoration with neither; it is not numbered or listed.
 
 ## Diagnostics
 
-Problems are reported as for a figure (`PM0024`, `PM0025`, `PM0038`). An image in a table cell, a heading, a caption,
-a line block, or a link, or with an empty or remote address, is not drawn: its alt text is written with `PM0002`.
+Problems are reported as for a figure (`PM0024`, `PM0025`, `PM0038`, `PM0044`). An image in a table cell, a heading, a
+caption, a line block, or a link, or with an empty or remote address, is not drawn: its alt text is written with
+`PM0002`.

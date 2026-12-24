@@ -6,6 +6,7 @@ tags:
   - markdown
 children:
   - inline-images
+  - options
   - other-formats
 see-also:
   - markdown
@@ -49,7 +50,8 @@ drawn on the line, see [[markdown/figures/inline-images]].
 
 `width` and `height` are a percentage (`40%`), a length in `in`, `mm`, `cm`, or `pt`, or pixels (a number, with or
 without `px`; a pixel is 0.75 points). Without a size, the figure style decides; by default it limits the height to 80
-percent.
+percent. `scale=`, `size=`, `background=`, `theme=`, and `param-NAME=` change how a picture is drawn, see
+[[markdown/figures/options]], which also tells what is reported when an option does nothing.
 
 ## Kinds
 
@@ -61,7 +63,7 @@ diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the lang
 code when the diagram cannot be drawn. The Pandoc form puts the language in braces as a class,
 ```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, and is the same diagram: `{.mermaid}`, `{.plantuml}`,
 `{.puml}`, and `{.vega-lite}` all work, with the label of the figure in the braces. The attributes that only a Pandoc
-filter reads (`imageClass`, `format`, `background`) are ignored and reported as a note (`PM0014`, information that never
+filter reads (`imageClass`, `format`) are ignored and reported as a note (`PM0014`, information that never
 fails a strict build). A raster file may have at most {{maxRasterPixels}} pixels.
 
 ## Vector or pixels
@@ -81,20 +83,19 @@ pixels, see [[theme/figures]]. Files are searched in the folder of the Markdown 
 
 ## Diagnostics
 
-- `PM0002` (warning; error in strict mode): the image is not drawn (table cell, heading, link, empty or remote
-  address); the alt text is written instead.
-- `PM0024` (warning; error in strict mode): the file is not found, cannot be read, or is refused by the scope (the
-  message gives the reason), and a line such as `[Image: alt text]` takes its place. Fix the path or `resource-path`.
-  A refused file that a picture links to is reported too; the picture is drawn without it.
-- `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged file, a file over the size
-  limit, or a page, slide, or fragment that does not exist or cannot be used.
+- `PM0002` (warning; error in strict mode): the image is not drawn (cell, heading, link, empty or remote address); its
+  alt text is written.
+- `PM0024` (warning; error in strict mode): the file is missing, unreadable, or refused by the scope (the message says
+  why), and `[Image: alt text]` takes its place. A refused file that a picture links to is reported too; the picture
+  is drawn without it.
+- `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged or too large file, a page
+  or fragment that does not exist, or an option value that cannot be used.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
-  an error, or a data file or include of it is missing or refused (the message gives the reason). A parameter of the
-  fragment that the kind does not use is reported with it too, and the picture is drawn.
-  Notes of a diagram renderer are information. A diagram in a footnote, which cannot hold a figure, is reported with it
-  too.
+  an error, or its data file or include is missing or refused. A diagram in a footnote is reported with it too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message
   names the reason and the picture is complete, but a vector drawing was lost.
+- `PM0044` (warning; error in strict mode): an option of the picture does nothing, see
+  [[markdown/figures/options]].
 
 ## Labels
 

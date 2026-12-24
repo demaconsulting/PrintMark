@@ -260,21 +260,21 @@ public class PrintMarkCompilerFormatTests
     }
 
     /// <summary>
-    ///     Proves that a parameter that the format does not use is a PM0026 warning that names it (an error in a strict build)
+    ///     Proves that a parameter that the format does not use is a PM0044 warning that names it (an error in a strict build)
     ///     and the page is still drawn.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0026AndStrictMakesItAnError()
+    public void PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError()
     {
         // Act
         var (pdf, result, _) = CompileMode("memory", "![Page](spec.pdf#page=2&bogus=1)");
 
         // Assert
         var warning = Assert.Single(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
-        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, warning.Code);
+        Assert.Equal(DiagnosticCodes.PictureOptionIgnored, warning.Code);
         Assert.Contains("bogus", warning.Message, StringComparison.Ordinal);
         Assert.Contains("spec.pdf#page=2&bogus=1", warning.Message, StringComparison.Ordinal);
-        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(PrintMarkCompiler.ApplyStrictToLayout(result.Diagnostics, true), d => d.Code == DiagnosticCodes.DiagramRenderFailed).Severity);
+        Assert.Equal(DiagnosticSeverity.Error, Assert.Single(PrintMarkCompiler.ApplyStrictToLayout(result.Diagnostics, true), d => d.Code == DiagnosticCodes.PictureOptionIgnored).Severity);
         Assert.True(OutsideSentinel.CountPixels(pdf, TestFormats.Second.Red, TestFormats.Second.Green, TestFormats.Second.Blue) > 2000);
     }
 

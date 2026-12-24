@@ -53,6 +53,13 @@ under the OTS tools).
   the same name; a page that does not exist is the error `page-out-of-range`, a value that cannot be used is
   `image-fragment-invalid`, and a parameter that the kind does not use, or that is given twice, is a warning note with a
   code that starts with `image-fragment-`, while the picture is drawn.
+- **Picture options** (`PrintMark-Shared-CanvasNet-PictureOptions`): the attributes `theme`, `scale`, `size`,
+  `background`, and `param-NAME` (also the parameters of the fragment) change the SVG text of a chart, a diagram, and an
+  equation, with the natural size that `scale` and `size` give; the SVG text of an SVG file keeps its natural size and
+  its background, which PrintMark completes in the `ImageLibrary` and `SvgTranslator` units; `size` together with
+  `scale` is the error `usage-error`; and a parameter that the kind does not use is the warning note
+  `image-fragment-unknown-parameter` (a chart parameter that the chart does not declare, `vl-param-unknown`), which
+  PrintMark reports as `PM0044`.
 
 The package can also edit and compare images, and offers help cards about its formats. PrintMark does not use these
 features and does not claim them. One regression check

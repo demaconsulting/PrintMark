@@ -361,7 +361,7 @@ public class ImageLibraryFormatTests
     }
 
     /// <summary>
-    ///     Proves that a parameter that the format does not use is a warning of the picture (PM0026, so an error in a strict
+    ///     Proves that a parameter that the format does not use is a warning of the picture (PM0044, so an error in a strict
     ///     project) and the picture is still drawn, for a page and a model.
     /// </summary>
     /// <param name="name">The name of the file.</param>
@@ -381,7 +381,7 @@ public class ImageLibraryFormatTests
             // Assert
             Assert.True(found, problem?.Message);
             var warning = Assert.Single(picture.Problems);
-            Assert.Equal(DiagnosticCodes.DiagramRenderFailed, warning.Code);
+            Assert.Equal(DiagnosticCodes.PictureOptionIgnored, warning.Code);
             Assert.Contains("bogus", warning.Message, StringComparison.Ordinal);
         }
     }

@@ -869,6 +869,8 @@ internal static partial class MarkdownParser
                 return true;
             }
 
+            // Whatever is neither PrintMark's nor CanvasNet's is reported, so that an option that does nothing is never silent
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Url}'", line, fence: false);
             var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText));
             output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
@@ -932,19 +934,14 @@ internal static partial class MarkdownParser
 
             var (extension, name) = kind;
 
-            // The attributes that only a Pandoc filter reads (imageClass, format, background) are not used; the parameters
-            // of the picture (page, view, theme, param-NAME, ...) are passed to CanvasNet, which reports the ones that its
-            // format does not use
-            var ignored = attributes.Keys.Where(key => key.Length > 0 && key[0] != '.' && key[0] != '#' && key is not ("caption" or "alt" or "width" or "height" or "draw") && !IsPictureOption(key)).ToList();
-            if (ignored.Count > 0)
-            {
-                Report(
-                    DiagnosticCodes.PandocKeyIgnored,
-                    $"The attribute{(ignored.Count > 1 ? "s" : string.Empty)} {string.Join(", ", ignored.Select(key => $"'{key}'"))} of {(extension == ".scad" ? "an OpenSCAD model" : $"a {name} diagram")} {(ignored.Count > 1 ? "have" : "has")} no effect in PrintMark and {(ignored.Count > 1 ? "are" : "is")} ignored.",
-                    line,
-                    DiagnosticSeverity.Info);
-            }
-
+            // The attributes that only a Pandoc filter reads (imageClass and format) are not used; the parameters of the picture
+            // (page, view, theme, scale, size, background, param-NAME, ...) are passed to CanvasNet, which reports the ones
+            // that its format does not use; anything else is not an option of a picture at all
+            ReportUnknownPictureAttributes(
+                attributeText,
+                extension == ".scad" ? "an OpenSCAD model" : $"a {name} diagram",
+                line,
+                fence: true);
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
@@ -1079,15 +1076,78 @@ internal static partial class MarkdownParser
 
         /// <summary>
         ///     Tells whether an attribute names a parameter of the picture that CanvasNet reads: <c>page</c> (a PDF or Visio
-        ///     page), <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c> (a model), <c>theme</c>,
-        ///     <c>display</c> (an equation), <c>define-NAME</c> (a model variable), or <c>param-NAME</c> (a chart parameter).
+        ///     page), <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c> (a model), <c>theme</c>
+        ///     (a Mermaid diagram), <c>display</c> (an equation), <c>define-NAME</c> (a model variable), <c>param-NAME</c> (a
+        ///     chart parameter), and <c>scale</c>, <c>size</c>, and <c>background</c> (the size and the surface of any picture).
         /// </summary>
         /// <param name="key">The attribute name, in any case.</param>
         /// <returns><see langword="true"/> for a parameter of the picture.</returns>
         private static bool IsPictureOption(string key) =>
-            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display"
+            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display" or "scale" or "size" or "background"
             || (key.Length > 7 && key.StartsWith("define-", StringComparison.OrdinalIgnoreCase))
             || (key.Length > 6 && key.StartsWith("param-", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        ///     Reports the attributes written after a picture that nothing reads: the ones that are neither PrintMark's
+        ///     (<c>width</c>, <c>height</c>, <c>alt</c>, <c>caption</c>, <c>#id</c>, <c>.class</c>) nor a parameter of the picture
+        ///     (see <see cref="IsPictureOption"/>). An option that does nothing is never silent: it is
+        ///     <see cref="DiagnosticCodes.PictureOptionIgnored"/>, a warning (an error in a strict project).
+        /// </summary>
+        /// <remarks>
+        ///     The two attributes that only a Pandoc filter reads on a diagram fence (<c>imageClass</c> and <c>format</c>) keep
+        ///     their note (<see cref="DiagnosticCodes.PandocKeyIgnored"/>, information): they are part of the Pandoc form that
+        ///     PrintMark accepts and that has no meaning here, not a mistake. The word <c>draw</c> that asks for a model on a
+        ///     fence is read by PrintMark.
+        /// </remarks>
+        /// <param name="attributeText">The attribute text, with or without braces.</param>
+        /// <param name="subject">What the attributes belong to, for the message (<c>the image 'a.png'</c>, <c>a Mermaid diagram</c>).</param>
+        /// <param name="line">One-based line of the picture.</param>
+        /// <param name="fence">Whether the picture is a diagram fence, where <c>draw</c>, <c>imageClass</c>, and <c>format</c> are known words.</param>
+        private void ReportUnknownPictureAttributes(string attributeText, string subject, int line, bool fence)
+        {
+            var unknown = new List<string>();
+            var pandocOnly = new List<string>();
+            foreach (var (key, _, _) in ScanAttributes(attributeText))
+            {
+                // A class (.draw) and an id (#fig:x) are PrintMark's, as are the words that it reads itself
+                if (key.Length == 0 || key[0] is '.' or '#')
+                {
+                    continue;
+                }
+
+                var lower = key.ToLowerInvariant();
+                if (lower is "width" or "height" or "alt" or "caption" || IsPictureOption(key) || (fence && lower == "draw"))
+                {
+                    continue;
+                }
+
+                var list = fence && lower is "imageclass" or "format" ? pandocOnly : unknown;
+                var written = list == pandocOnly ? lower : key;
+                if (!list.Contains(written))
+                {
+                    list.Add(written);
+                }
+            }
+
+            if (pandocOnly.Count > 0)
+            {
+                Report(
+                    DiagnosticCodes.PandocKeyIgnored,
+                    $"The attribute{(pandocOnly.Count > 1 ? "s" : string.Empty)} {string.Join(", ", pandocOnly.Select(key => $"'{key}'"))} of {subject} {(pandocOnly.Count > 1 ? "have" : "has")} no effect in PrintMark and {(pandocOnly.Count > 1 ? "are" : "is")} ignored.",
+                    line,
+                    DiagnosticSeverity.Info);
+            }
+
+            if (unknown.Count > 0)
+            {
+                Report(
+                    DiagnosticCodes.PictureOptionIgnored,
+                    $"The attribute{(unknown.Count > 1 ? "s" : string.Empty)} {string.Join(", ", unknown.Select(key => $"'{key}'"))} of {subject} {(unknown.Count > 1 ? "are not picture options and are" : "is not a picture option and is")} ignored. "
+                    + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, define-NAME, and param-NAME.",
+                    line,
+                    _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
+            }
+        }
 
         /// <summary>
         ///     Reads the parameters of a picture from the attributes written after it (<c>{page=2 view=front}</c>), in the
@@ -2277,17 +2337,20 @@ internal static partial class MarkdownParser
 
         /// <summary>
         ///     Applies the Pandoc attributes written after an image (<c>{width=50% height=2em alt=".."}</c>) to the inline
-        ///     image before them; they are dropped when the image was written as text.
+        ///     image before them, and reports the ones that nothing reads (<see cref="ReportUnknownPictureAttributes"/>); they
+        ///     are dropped when the image was written as text.
         /// </summary>
         /// <param name="inlines">The converted inlines; the last one is the image when it has attributes.</param>
         /// <param name="attributeText">The attribute text with its braces.</param>
-        private static void ApplyImageAttributes(List<IInline> inlines, string attributeText)
+        private void ApplyImageAttributes(List<IInline> inlines, string attributeText)
         {
             if (inlines.Count == 0 || inlines[^1] is not InlineImage image)
             {
                 return;
             }
 
+            // Whatever is neither PrintMark's nor CanvasNet's is reported, as it is for a figure
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Picture.DisplayPath ?? image.Picture.Path}'", _line, fence: false);
             var attributes = ParseAttributes(attributeText);
             var picture = image.Picture with
             {

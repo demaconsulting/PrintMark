@@ -76,8 +76,9 @@ public class MarkdownParserBraceDiagramTests
     }
 
     /// <summary>
-    ///     Proves that the attributes that only a Pandoc filter reads are one note of severity Info with the names, in the
-    ///     brace form and in the plain form, and that the attributes that PrintMark uses are not reported.
+    ///     Proves that the attributes that only a Pandoc filter reads (<c>imageClass</c> and <c>format</c>) are one note of
+    ///     severity Info with the names, in the brace form and in the plain form, and that the attributes that PrintMark uses
+    ///     (<c>caption</c>, <c>width</c>, and <c>background</c>, which is applied) are not reported.
     /// </summary>
     [Theory]
     [InlineData("```{.mermaid caption=\"x\" width=60% imageClass=mermaid format=svg background=transparent}\nA --> B\n```\n")]
@@ -95,7 +96,7 @@ public class MarkdownParserBraceDiagramTests
         Assert.Equal(1, note.Line);
         Assert.Contains("'imageclass'", note.Message, StringComparison.Ordinal);
         Assert.Contains("'format'", note.Message, StringComparison.Ordinal);
-        Assert.Contains("'background'", note.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("'background'", note.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("'caption'", note.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("'width'", note.Message, StringComparison.Ordinal);
     }

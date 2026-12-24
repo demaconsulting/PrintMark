@@ -874,4 +874,51 @@ public class CanvasNetTests
         Assert.Equal("page-out-of-range", outOfRange.Code);
         Assert.Equal("image-fragment-invalid", invalid.Code);
     }
+
+    /// <summary>
+    ///     Proves that the options of a picture (the parameter of a chart, the theme, the scale, the size, and the background)
+    ///     given as attributes change the drawing of a chart, a Mermaid diagram, and an equation, that the fragment form
+    ///     of the same is the same drawing, that a size together with a scale and a value that is not a theme are refused,
+    ///     that a parameter that the kind does not use is a warning note, and that an SVG file keeps its natural size (the
+    ///     size and the background of an SVG file are left to the caller).
+    /// </summary>
+    [Fact]
+    public void CanvasNet_RenderPicture_PictureOptions_ChangeTheDrawingOfDiagramsAndCharts()
+    {
+        // Arrange
+        var chart = Encoding.UTF8.GetBytes(
+            "{\"data\":{\"values\":[{\"a\":\"A\",\"b\":3},{\"a\":\"B\",\"b\":5}]},\"params\":[{\"name\":\"cutoff\",\"value\":2}],"
+            + "\"transform\":[{\"filter\":\"datum.b > cutoff\"}],\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}");
+        var flow = Encoding.UTF8.GetBytes("graph LR; A-->B");
+        var svg = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"100\" height=\"50\" fill=\"#0000ff\"/></svg>");
+
+        // Act
+        using var both = Picture("f.vl.json", chart);
+        using var one = Picture("f.vl.json", chart, new ViewerRenderOptions { Attributes = [new("param-cutoff", "4")] });
+        using var oneByFragment = Picture("f.vl.json", chart, new ViewerRenderOptions { Fragment = "param.cutoff=4" });
+        using var plain = Picture("d.mmd", flow);
+        using var dark = Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("theme", "dark")] });
+        using var darkByFragment = Picture("d.mmd", flow, new ViewerRenderOptions { Fragment = "theme=dark" });
+        using var half = Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("scale", "0.5")] });
+        using var sized = Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("size", "200x100")] });
+        using var tinted = Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("background", "red")] });
+        using var fileScaled = Picture("e.svg", svg, new ViewerRenderOptions { Attributes = [new("scale", "2"), new("background", "red")] });
+        using var unused = Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("page", "2")] });
+        var conflict = Assert.Throws<ViewerException>(() => Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("size", "200x100"), new("scale", "2")] }));
+        var badTheme = Assert.Throws<ViewerException>(() => Picture("d.mmd", flow, new ViewerRenderOptions { Attributes = [new("theme", "bogus")] }));
+
+        // Assert
+        Assert.NotEqual(both.Svg, one.Svg);
+        Assert.Equal(one.Svg, oneByFragment.Svg);
+        Assert.NotEqual(plain.Svg, dark.Svg);
+        Assert.Equal(dark.Svg, darkByFragment.Svg);
+        Assert.Equal((plain.Width / 2, plain.Height / 2), (half.Width, half.Height));
+        Assert.Equal((200, 100), (sized.Width, sized.Height));
+        Assert.Contains("#ff0000", tinted.Svg, StringComparison.Ordinal);
+        Assert.Equal((100, 50), (fileScaled.Width, fileScaled.Height));
+        Assert.DoesNotContain("#ff0000", fileScaled.Svg, StringComparison.Ordinal);
+        Assert.Equal("image-fragment-unknown-parameter", Assert.Single(unused.Diagnostics).Code);
+        Assert.Equal("usage-error", conflict.Code);
+        Assert.Equal("image-fragment-invalid", badTheme.Code);
+    }
 }

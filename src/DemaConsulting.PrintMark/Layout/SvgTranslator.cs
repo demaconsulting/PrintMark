@@ -266,6 +266,7 @@ internal sealed partial class SvgTranslator
     /// <param name="maxOperations">The most operations (shapes, path segments, text runs) that the drawing may have; a larger picture returns no drawing.</param>
     /// <param name="drawing">Receives the drawing when the translation is exact.</param>
     /// <param name="reason">Receives why no drawing could be made, worded to complete "is drawn as pixels, not as vectors: ..." (empty on success).</param>
+    /// <param name="placement">How the picture sits in the size it is given (the <c>scale</c>, <c>size</c>, and <c>background</c> of an SVG file, which CanvasNet does not apply to the text of a drawing), or <see langword="null"/> to draw it at its natural size on no background.</param>
     /// <returns><see langword="true"/> when <paramref name="drawing"/> is set.</returns>
     public static bool TryTranslate(
         string svg,
@@ -274,7 +275,8 @@ internal sealed partial class SvgTranslator
         FontLibrary fonts,
         int maxOperations,
         [NotNullWhen(true)] out VectorDrawing? drawing,
-        out string reason)
+        out string reason,
+        SvgPlacement? placement = null)
     {
         drawing = null;
         reason = string.Empty;
@@ -294,7 +296,7 @@ internal sealed partial class SvgTranslator
 
         try
         {
-            drawing = new SvgTranslator(fonts, maxOperations).Run(svg, naturalWidth, naturalHeight);
+            drawing = new SvgTranslator(fonts, maxOperations).Run(svg, naturalWidth, naturalHeight, placement);
             return true;
         }
         catch (SvgUnsupportedException ex)
@@ -321,9 +323,35 @@ internal sealed partial class SvgTranslator
     /// <param name="svg">The SVG text.</param>
     /// <param name="naturalWidth">The natural width in pixels.</param>
     /// <param name="naturalHeight">The natural height in pixels.</param>
+    /// <param name="placement">How the picture sits in the size it is given, or <see langword="null"/> for none.</param>
     /// <returns>The drawing.</returns>
-    private VectorDrawing Run(string svg, int naturalWidth, int naturalHeight)
+    private VectorDrawing Run(string svg, int naturalWidth, int naturalHeight, SvgPlacement? placement)
     {
+        // The drawing is the size of the placement when there is one: the picture is fitted into it, centered, and the
+        // background (if any) is the first thing drawn, so everything else shows over it
+        var width = placement?.Width ?? naturalWidth;
+        var height = placement?.Height ?? naturalHeight;
+        var backgroundAlpha = 1.0;
+        var background = placement?.Background is { } color ? ParsePaint(color, out backgroundAlpha) : null;
+        if (background is { } fill)
+        {
+            Spend(1);
+            _ops.Add(new VectorPath(
+                [PathVerb.MoveTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.LineTo, PathVerb.Close],
+                [0, 0, width, 0, width, height, 0, height],
+                fill,
+                backgroundAlpha,
+                false,
+                null,
+                1,
+                0,
+                VectorCap.Butt,
+                VectorJoin.Miter,
+                4,
+                [],
+                0));
+        }
+
         // Markers and filters are found first, because a shape may refer to one that is defined further on
         if (svg.Contains("marker", StringComparison.Ordinal) || svg.Contains("filter", StringComparison.Ordinal))
         {
@@ -352,7 +380,7 @@ internal sealed partial class SvgTranslator
         {
             // A root that is not displayed draws nothing, whatever it holds; a style sheet in it could display it, though
             SkipDefinitions(reader);
-            return new VectorDrawing(naturalWidth, naturalHeight, _ops);
+            return new VectorDrawing(width, height, _ops);
         }
 
         RejectUnsupported(props);
@@ -361,6 +389,15 @@ internal sealed partial class SvgTranslator
             throw new SvgUnsupportedException("the SVG has a transform on the root element");
         }
         var matrix = RootMatrix(props, naturalWidth, naturalHeight);
+
+        // A placement size that differs from the natural size fits the natural picture into it (centered, the whole picture
+        // visible, with the proportions kept), which is what CanvasNet does for the other kinds of picture
+        if (width != naturalWidth || height != naturalHeight)
+        {
+            var fitScale = Math.Min(width / (double)naturalWidth, height / (double)naturalHeight);
+            matrix = new Matrix(fitScale, 0, 0, fitScale, (width - (naturalWidth * fitScale)) / 2, (height - (naturalHeight * fitScale)) / 2).Then(matrix);
+        }
+
         var style = Inherit(Style.Initial, props);
         if (props.TryGetValue("opacity", out var rootOpacity) && ParseOpacity(rootOpacity) < 1)
         {
@@ -368,7 +405,7 @@ internal sealed partial class SvgTranslator
         }
 
         ReadChildren(reader, style, matrix, 1);
-        return new VectorDrawing(naturalWidth, naturalHeight, _ops);
+        return new VectorDrawing(width, height, _ops);
     }
 
     /// <summary>

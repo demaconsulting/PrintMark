@@ -53,7 +53,8 @@ PrintMark provides:
   vector, such as one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error);
   every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
   Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link
-  to them
+  to them; the options `theme`, `scale`, `size`, `background`, and `param-NAME` (`{scale=0.5}`, `flow.mmd#theme=dark`)
+  change how a picture is drawn, and an option that does nothing is reported (`PM0044`, an error with `--strict`)
 - 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
   Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
   captions

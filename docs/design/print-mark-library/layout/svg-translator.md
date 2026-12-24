@@ -3,8 +3,9 @@
 The SvgTranslator unit turns the text of an SVG picture into a drawing of paths and real text that the PDF file can hold
 as vector graphics, or says why it cannot. Its source files are `Layout/SvgTranslator.cs` and its parts
 `SvgTranslator.Values.cs`, `SvgTranslator.Paths.cs`, `SvgTranslator.Text.cs`, `SvgTranslator.Markers.cs`, and
-`SvgTranslator.Filters.cs`; the drawing it builds is described in `Layout/VectorDrawing.cs`. The unit was added with the
-vector figures; the investigation and the decisions that led to it are recorded in this document, in *Investigation and
+`SvgTranslator.Filters.cs`; the drawing it builds is described in `Layout/VectorDrawing.cs`, and the placement that an
+SVG file is drawn in (its size and background) in `Layout/PictureOptions.cs`. The unit was added with the vector
+figures; the investigation and the decisions that led to it are recorded in this document, in *Investigation and
 Decisions*.
 
 #### Purpose
@@ -225,7 +226,7 @@ viewers or printers with vector figures is reported, the natural place for an op
 
 #### Key Methods
 
-##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason)
+##### SvgTranslator.TryTranslate(svg, naturalWidth, naturalHeight, fonts, maxOperations, out drawing, out reason, placement)
 
 Precondition: the arguments are not null (`ArgumentNullException`); the natural size comes from the pixel drawing of the
 same picture. Steps: (1) refuse a missing size and a text longer than the limit; (2) when the text mentions a marker or
@@ -237,6 +238,17 @@ counting every shape, path segment, polyline and polygon segment, arc (by the cu
 the budget; (6) return the drawing. Postcondition: `true` with a drawing whose size is the natural size (with no
 operation for a root that is not displayed), or `false` with a reason and no drawing.
 The method never throws for the content of the SVG.
+
+The optional `placement` (an `SvgPlacement`: a width and height in pixels, and a CSS background color or none) is how an
+SVG file takes the `scale`, `size`, and `background` of its author, which CanvasNet applies to the SVG text of a
+diagram, a chart, and an equation but leaves alone for an SVG file. When the size differs from the natural size, a
+transform that fits the natural picture into it (the smaller of the two ratios, centered, so the whole picture is
+visible and its proportions are kept, as CanvasNet does for the other kinds) is applied after the root matrix, so every
+coordinate, the size of the text, and the width of the lines follow it, and the drawing has the size of the placement.
+When there is a background, a rectangle over the whole placement is the first operation, in the color and the opacity of
+the color (`transparent` draws nothing), counted against the budget; the color is read as a paint is, so a color that
+the translator does not understand (`hsl(...)`) is refused with a reason and the caller draws the picture as pixels,
+which CanvasNet paints, rather than dropping the background. Without a placement nothing changes.
 
 ##### Paths, shapes, and transforms (`SvgTranslator.Paths.cs`, `SvgTranslator.Values.cs`)
 

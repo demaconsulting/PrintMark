@@ -20,7 +20,8 @@ internal static class DiagnosticCodes
     ///     An image that cannot be drawn was replaced by its alternative text (Warning, Error in a strict project): the image
     ///     is inside a table cell, a heading, a caption, a line block, or a link, or its address is empty or remote (a scheme
     ///     such as <c>https:</c>) and is never fetched. A local image in the text of a paragraph is drawn on the line, and one
-    ///     on a line of its own becomes a figure; their problems use PM0024 to PM0026.
+    ///     on a line of its own becomes a figure; their problems use PM0024 to PM0026, and an option that does nothing is
+    ///     PM0044.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -304,4 +305,15 @@ internal static class DiagnosticCodes
     ///     that heading without a message, unless the project key <c>document-wide-links</c> is <c>false</c>.
     /// </summary>
     public const string AmbiguousLinkTarget = "PM0043";
+
+    /// <summary>
+    ///     A picture option did not take effect (Warning; an error in a strict project): an attribute written after an image
+    ///     or on a diagram fence (<c>{foo=1}</c>) that PrintMark and CanvasNet do not know, or a parameter of the picture
+    ///     (an attribute or a part of the fragment of the address) that the kind of the picture does not use
+    ///     (<c>theme=dark</c> on a PDF page, <c>param-cutoff=4</c> on a chart that has no parameter <c>cutoff</c>) or that was
+    ///     given twice with different values. The message names the parameter and the picture; the picture is still drawn
+    ///     without it. A value that cannot be used (a theme that does not exist, <c>size</c> together with <c>scale</c>) is a
+    ///     picture that cannot be drawn and is reported as <see cref="ImageNotDecodable"/> instead.
+    /// </summary>
+    public const string PictureOptionIgnored = "PM0044";
 }

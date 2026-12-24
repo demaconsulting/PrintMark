@@ -65,6 +65,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   feature the vector drawing cannot show exactly, too many operations, or a diagram that cannot be drawn as vectors).
   The picture is
   complete, but a vector drawing was lost, and a strict build must not hide that.
+- `PM0044`: an option of a picture that does nothing (an attribute that nothing reads, or one that the kind of picture
+  does not use, such as `theme=dark` on a PDF page). The picture is drawn without it, so a strict build must not publish
+  a picture that differs from what was asked for.
 - `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a
   page and cannot be placed whole. They are found while the pages are laid out, and the compiler makes them errors, so a
   strict build cannot publish clipped text or a signer block that had to be split. (Signers that do not fit the box of

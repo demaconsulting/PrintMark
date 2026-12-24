@@ -133,6 +133,8 @@ file and exits with code 1:
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.
+- An option of a picture that does nothing (`PM0044`): an attribute that nothing reads, or one that the kind of picture
+  does not use, so that a picture never differs silently from what was asked for.
 - A character that no font has (`PM0035`), which is replaced by a question mark.
 - Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose

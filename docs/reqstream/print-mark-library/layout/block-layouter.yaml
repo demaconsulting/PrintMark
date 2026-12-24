@@ -500,6 +500,22 @@ sections:
                   - BlockLayouter_Layout_InlineImage_SmallPicture_RowKeepsLineHeight
                   - BlockLayouter_Layout_InlineImage_WrapsLikeAWord
 
+              - id: PrintMark-BlockLayouter-PictureOptionSizes
+                title: >-
+                  The BlockLayouter shall place a figure at the natural size that the scale or the size of its options
+                  gives (the width and height that the author asks for still win), and shall draw a picture inside a
+                  line of text at that size, not at the height of a line of text, when its options give it a scale or a
+                  size, and shall report the parameters of a picture that its kind does not use once for the picture,
+                  with the source and line of the figure or of the paragraph, as PM0044.
+                justification: |
+                  A scale or a size that does not change the size of the picture would be an option that does nothing,
+                  and the author who gave it a size of its own did not mean it to be the height of a line of text.
+                tests:
+                  - BlockLayouter_Layout_FigureWithScale_IsPlacedAtTheScaledNaturalSize
+                  - BlockLayouter_Layout_FigureWithSize_IsPlacedAtThatSize
+                  - BlockLayouter_Layout_InlineImageWithScaleOrSize_KeepsItsOwnSize
+                  - BlockLayouter_Layout_ParameterThatThePictureDoesNotUse_IsPM0044WithTheLine
+
               - id: PrintMark-BlockLayouter-InlineImageStructure
                 title: >-
                   The BlockLayouter shall tie an inline picture that has alternative text to a figure element inside the

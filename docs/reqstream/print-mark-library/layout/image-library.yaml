@@ -441,8 +441,57 @@ sections:
                   - ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey
                   - PrintMarkCompiler_Compile_PagedPicture_DrawsTheSecondPageWithNothingReported
                   - PrintMarkCompiler_Compile_PagedPicture_FragmentWinsOverAttribute
-                  - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0026AndStrictMakesItAnError
+                  - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
                   - PrintMarkCompiler_Compile_PagedPictureInText_IsDrawnOnTheLine
+
+              - id: PrintMark-ImageLibrary-PictureOptions
+                title: >-
+                  The ImageLibrary shall apply the options of a picture to every kind that uses them, through CanvasNet,
+                  under every way of giving the library its files and for a diagram written in the Markdown: the
+                  parameter of a chart, the theme of a diagram, the display of an equation, the scale, the size, and the
+                  background, given as attributes or as the fragment of the address; shall give the picture the natural
+                  size that a scale or a size gives (the size is the box that the picture is fitted into, and a picture
+                  that is drawn again at the width it is placed at keeps it); shall fit the vector drawing of an SVG
+                  file to that size and paint its background itself, because CanvasNet leaves both to the caller,
+                  drawing the picture as pixels, which CanvasNet paints, when the color is not one it understands; shall
+                  pass a PNG or JPEG file that has only a scale to the PDF file unchanged at the scaled size; shall
+                  remember two sets of options of one file as two pictures and one set written in another order as one;
+                  shall report a parameter that the kind of picture does not use, that a chart does not declare, or that
+                  is given twice with different values (also for a PNG or JPEG file that CanvasNet is not asked to draw)
+                  as a warning of the picture with the code PM0044 while drawing it; and shall report a value that
+                  cannot be used, such as a size together with a scale, a theme that does not exist, or a color that is
+                  not CSS, as a picture that cannot be drawn (PM0025).
+                justification: |
+                  The theme of a diagram, the parameter of a chart, and the size of a picture are chosen by the author
+                  in attributes or in the address, and the picture that is drawn must be the one that was asked for,
+                  whichever way the files reach the compiler; the notes of CanvasNet about what it did not use are the
+                  author's only way to learn that an option had no effect, so they carry a code of their own that a
+                  strict build can fail on, and what CanvasNet leaves to the caller must not be silently dropped.
+                children:
+                  - PrintMark-Shared-CanvasNet-PictureOptions
+                tests:
+                  - ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess
+                  - ImageLibrary_TryGetPicture_MermaidTheme_ChangesTheColorsUnderEveryFileAccess
+                  - ImageLibrary_TryGetPicture_MermaidThemeThatDoesNotExist_IsPM0025
+                  - ImageLibrary_TryGetPicture_Scale_ChangesTheNaturalSizeOfEveryKind
+                  - ImageLibrary_TryGetPicture_MathMl_Scale_ChangesTheNaturalSize
+                  - ImageLibrary_TryGetPicture_Size_IsTheNaturalSizeOfEveryKind
+                  - ImageLibrary_TryGetPicture_PixelKindWithScaleOrSize_DrawnAgainAtThePlacedWidth
+                  - ImageLibrary_TryGetPicture_Background_IsPaintedBehindTheVectorDrawing
+                  - ImageLibrary_TryGetPicture_SvgFile_ScaleAndSize_FitTheDrawing
+                  - ImageLibrary_TryGetPicture_Background_OnPixels_IsAppliedByCanvasNet
+                  - ImageLibrary_TryGetPicture_PngWithScale_StaysTheFileAtTheScaledSize
+                  - ImageLibrary_TryGetPicture_UnusableValues_ArePM0025
+                  - ImageLibrary_TryGetPicture_ParameterThatTheKindDoesNotUse_IsPM0044AndStillDrawn
+                  - ImageLibrary_TryGetPicture_ParametersThatTheKindUses_AreNotReported
+                  - ImageLibrary_TryGetPicture_OptionsOfOneFile_AreTwoPicturesAndOneSetIsOne
+                  - ImageLibrary_TryGetPicture_InlineDiagram_OptionsAppliedWithoutAnyFile
+                  - PictureOptions_KeyOf_NormalizesOrderCaseAndRepeats
+                  - PictureOptions_Read_ReadsTheThreeOptionsAndMarksInvalidValues
+                  - PrintMarkCompiler_Compile_TheReproOfTheIssue_AppliesTheOptionsUnderEveryFileAccess
+                  - PrintMarkCompiler_Compile_PictureOption_ChangesTheFile
+                  - PrintMarkCompiler_Compile_PicturesWithOptions_ArePdfAAndAccessible
+                  - PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025
 
               - id: PrintMark-ImageLibrary-PixelKinds
                 title: >-

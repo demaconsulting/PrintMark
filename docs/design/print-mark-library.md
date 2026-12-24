@@ -290,6 +290,14 @@ destination inside the document.
   picture names (the data of a chart, an include, the images of an SVG) are read through the content resolver of the
   compilation, relative to the picture, and are judged by it alone. An SVG file is a vector drawing with any resolver.
   See *SvgTranslator Design* for the investigation, the options, and the decisions.
+- **Picture options**: the attributes after an image or a diagram fence, and the fragment of its address, carry the
+  options of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, and the page,
+  slide, or view). The parser keeps them, the `ImageLibrary` gives them to CanvasNet, which applies them to the kinds
+  that use them (and completes the size and the background of an SVG file itself, with the `SvgTranslator`), the natural
+  size that a `scale` or `size` gives is the size the layout places the picture at, and the options are part of what a
+  picture is remembered under. An option that does nothing (an attribute that nothing reads, an option that the kind
+  does not use) is `PM0044`, a warning and an error in a strict project, so a picture never differs silently from what
+  was asked for; a value that cannot be used is `PM0025`.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
   written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
   paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.

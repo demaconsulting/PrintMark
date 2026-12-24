@@ -25,24 +25,24 @@ the Pandoc import, the metadata layers, themes, page templates, header fields, p
 images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file links,
 signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios that
 compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios are
-in `PrintMarkLibraryFeatureTests.cs`; the scenarios of signatories, signature fields, and the revision history are in
-the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system prefix
-`PrintMarkLibrary_` and use only the public API. The scenarios of the text fidelity features (letter spacing, the gap
-between a number and its title, inline code and list typography, the content gap of the rules, character styles, the
-stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
-`PrintMarkLibraryTextFidelityTests.cs`, with those of `PrintMarkLibraryFeatureTests.cs` that belong to the same
-requirements. The scenarios of the fidelity polish features (the drawn connector and the leader spacing of the table of
-contents, the number gap below the old floor, the row gap of the stacked signatories, small capitals, the space kept at
-the top of a page, their restated defaults, and their wrong values) are in `PrintMarkLibraryFidelityPolishTests.cs`. The
-scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme, the section field,
-page templates of parts, heading numbers, kerning, and custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The
-scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
-compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
-(fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
-`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
-tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
-Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
-unit.
+in `PrintMarkLibraryFeatureTests.cs` and `PrintMarkLibraryPictureOptionsTests.cs`; the scenarios of signatories,
+signature fields, and the revision history are in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the
+Layout folder, whose tests carry the system prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the
+text fidelity features (letter spacing, the gap between a number and its title, inline code and list typography, the
+content gap of the rules, character styles, the stacked layout of the signatories, their restated defaults, and the
+maintenance procedure sample) are in `PrintMarkLibraryTextFidelityTests.cs`, with those of
+`PrintMarkLibraryFeatureTests.cs` that belong to the same requirements. The scenarios of the fidelity polish features
+(the drawn connector and the leader spacing of the table of contents, the number gap below the old floor, the row gap of
+the stacked signatories, small capitals, the space kept at the top of a page, their restated defaults, and their wrong
+values) are in `PrintMarkLibraryFidelityPolishTests.cs`. The scenarios of the themed-project features (the furniture,
+rules, and mirrored frame of a sample theme, the section field, page templates of parts, heading numbers, kerning, and
+custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The scenarios of the help cards of the library (what the catalog
+teaches, how a host composes it, and that the examples compile through the public compiler) are in
+`PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs (fancy lists, heading attributes, page breaks,
+line blocks, and span attributes) are in `PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests
+with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
+PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
+verification documents of the subsystem and the unit.
 
 ## Test Environment
 
@@ -897,6 +897,18 @@ reads the PDF file back.
   A page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD model, each chosen by the fragment of its
   address, give four images in the file, four figures with their alternative text and the numbered captions "Figure 1"
   to "Figure 4", no diagnostic, and an accessibility check that reports nothing.
+- `PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject`
+  (`PrintMark-Lib-PictureOptions`): A strict PDF/A-3u project with the five pictures of the issue (a chart with and
+  without `param-cutoff=4`, a diagram with `theme=dark`, with `scale=0.5`, and with the fragment `#theme=dark`) gives no
+  diagnostic, no PDF/A or accessibility finding, five figures, a file that differs from the same pictures without their
+  options, and the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject`
+  (`PrintMark-Lib-PictureOptionsReported`): An attribute that nothing reads, a theme on a page of a PDF file, a page on
+  a diagram, an unknown attribute of a fence, and a chart parameter on a picture in a line of text are one `PM0044`
+  warning with the file and the line in a project that is not strict (the document is written), and an error that fails
+  the build in a strict project.
+- `PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn` (`PrintMark-Lib-PictureOptionsReported`):
+  A size together with a scale is the warning `PM0025`, no image is drawn, and the line that names the image is written.
 - `PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine` (`PrintMark-Lib-InlineImages`): In a strict
   project, pictures in a sentence, in a list item, and in a quotation are drawn on their lines with no diagnostic: one
   image object (the raster file used three times) and one vector picture, three `Figure` elements with their

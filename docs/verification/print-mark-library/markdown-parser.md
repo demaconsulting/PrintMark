@@ -7,17 +7,18 @@ This document describes the unit-level verification strategy for the `MarkdownPa
 The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdown text and assert on the returned
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
-`MarkdownParserPictureFragmentTests.cs` (the fragment and the attributes of a picture), `MarkdownParserSyntaxTests.cs`
-(definition lists, task lists, scripts, and the colon captions of tables), `MarkdownParserPandocTests.cs` (the Pandoc
-constructs: fancy lists, heading attributes, page breaks, line blocks, and spans with attributes),
-`MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables), and, from other test files of the
-repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links between files, with the link targets
-made from source names, a base address, and strict mode) and `CodeBlockTests.cs` (fence attributes and fenced divs).
-Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS item it uses) is exercised for real
-because the behavior under test is the conversion of Markdig's real syntax tree, and the link targets are real
-`LinkTargets` objects built from the names of the sources. Tests build their expectations with the model types of the
-`DocumentModel` unit, which is a documented dependency. Markdig itself is verified separately in `OtsSoftwareTests` (see
-*Markdig Verification*).
+`MarkdownParserPictureFragmentTests.cs` (the fragment and the attributes of a picture),
+`MarkdownParserPictureAttributesTests.cs` (the options of a picture and the attributes that nothing reads),
+`MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
+`MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
+spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables), and, from
+other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links between
+files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs` (fence
+attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS item
+it uses) is exercised for real because the behavior under test is the conversion of Markdig's real syntax tree, and the
+link targets are real `LinkTargets` objects built from the names of the sources. Tests build their expectations with the
+model types of the `DocumentModel` unit, which is a documented dependency. Markdig itself is verified separately in
+`OtsSoftwareTests` (see *Markdig Verification*).
 
 ### Test Environment
 
@@ -126,6 +127,24 @@ strict mode, or a missing or extra diagnostic is a failure.
   figure and an image in a line of text, and the fragment and the attributes are both kept.
 - `MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched`: a remote address with a fragment is still text
   with `PM0002`.
+- The attributes after a picture (`PrintMark-MarkdownParser-PictureAttributes`, in
+  `MarkdownParserPictureAttributesTests.cs`): `MarkdownParser_Parse_FigureWithPictureOptions_KeepsThemAndReportsNothing`
+  (each of `theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`, `slide`, the view
+  parameters, and a name in capitals is kept in order and case, with nothing reported),
+  `MarkdownParser_Parse_AttributesOfPrintMark_AreNotUnknown` (`width`, `height`, `alt`, `caption`, an id, a class, and
+  the word `draw` of a model fence are not unknown, for a figure, an image in a line of text, and both forms of a
+  fence), `MarkdownParser_Parse_UnknownAttribute_IsPM0044` (an unknown attribute is PM0044 for a figure, an image in a
+  line of text, and a fence in both forms, naming the attribute and what it belongs to and listing what a picture takes,
+  a warning, and an error when the project is strict, with the line, and the option that is read is not named),
+  `MarkdownParser_Parse_SeveralUnknownAttributes_AreOneDiagnosticNamingEach` (one diagnostic names each attribute once,
+  in the order and case written, with a bare word, at the line of the picture),
+  `MarkdownParser_Parse_PandocOnlyAttributesWithAnUnknownOne_KeepTheirNote` and
+  `MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown` (`imageClass` and `format` stay an Info PM0014 on a fence beside
+  an unknown attribute, `background` is an option, and `imageClass` on an image is unknown),
+  `MarkdownParser_Parse_RemoteImageWithUnknownAttribute_IsReportedOnceAsTheLostPicture` (an image written as text is
+  reported once as the lost picture, not for its attributes), and
+  `MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet` (the fragment of the address is not an attribute: the
+  parser reports nothing for it).
 - `MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure`,
   `MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode`,
   `MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored`, and
@@ -403,9 +422,9 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
   language in the brace form (also in capitals, with no attribute, with a space or a class before, and `{ .mermaid }`)
   is a figure with the extension of its renderer, the source, the caption, and the size, equal to the plain form, and
   the label of the braces is the label of the figure, before or after the class.
-- `MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly` (`PrintMark-MarkdownParser-BraceDiagrams`): `imageClass`,
-  `format`, and `background` are one Info of the code PM0014 with the line and the three names, in both forms, and
-  `caption` and `width` are not named.
+- `MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly` (`PrintMark-MarkdownParser-BraceDiagrams`): `imageClass` and
+  `format` are one Info of the code PM0014 with the line and the two names, in both forms, and `caption`, `width`, and
+  `background` (which is applied) are not named.
 - `MarkdownParser_Parse_BraceFenceOfCode_StaysCode` and `MarkdownParser_Parse_DiagramInFootnote_IsPM0026`
   (`PrintMark-MarkdownParser-BraceDiagrams`): `{.cs}` is code with its language and no report; a diagram in a footnote
   is PM0026, a warning, and an error with the strict targets.

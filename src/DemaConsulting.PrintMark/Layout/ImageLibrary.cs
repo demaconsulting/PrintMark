@@ -444,8 +444,15 @@ internal sealed class ImageLibrary
         }
 
         var (notes, refusals) = PictureRenderer.Split(rendered.Diagnostics);
-        return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason)
-            ? new VectorOutcome(new Picture(null, rendered.Width, rendered.Height, true, notes, drawing) { Problems = refusals }, null, string.Empty)
+
+        // CanvasNet applies the scale, the size, and the background to the SVG that it makes of a diagram, a chart, or an
+        // equation, but not to an SVG file, whose text keeps its natural size: the drawing of an SVG file is fitted to the
+        // size the options give and painted over the background here
+        var placement = string.Equals(rendered.Format, "svg", StringComparison.OrdinalIgnoreCase)
+            ? PictureOptions.Read(data.Options).Placement(rendered.Width, rendered.Height)
+            : null;
+        return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason, placement)
+            ? new VectorOutcome(new Picture(null, (int)Math.Round(drawing.Width), (int)Math.Round(drawing.Height), true, notes, drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason);
     }
 
@@ -481,8 +488,9 @@ internal sealed class ImageLibrary
     /// <returns>The key: the folder and a hash of the text of an inline diagram, or the folder and path of a file.</returns>
     private static string KeyOf(PictureRef source, string sourceName)
     {
-        // The fragment and the attributes choose what is drawn from the same file (a page, a view), so they are part of the key
-        var options = source.Options is { Count: > 0 } list ? string.Join('&', list.Select(pair => $"{pair.Key}={pair.Value}")) : string.Empty;
+        // The fragment and the attributes choose what is drawn from the same file (a page, a view, a theme, a scale), so they
+        // are part of the key: two sets of options of one file are two pictures
+        var options = PictureOptions.KeyOf(source.Options);
         if (source.Text is { } text)
         {
             return $"text|{ProjectPaths.FolderOf(sourceName)}|{source.Extension}|{options}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
@@ -606,13 +614,16 @@ internal sealed class ImageLibrary
         var isPng = isRaster && bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
         var isJpeg = isRaster && bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
 
-        // PNG and JPEG files that the PDF library can embed go in unchanged, which keeps them exact and small
-        if (width == 0 && (isPng || isJpeg))
+        // PNG and JPEG files that the PDF library can embed go in unchanged, which keeps them exact and small; a size or a
+        // background needs the pixels drawn again by CanvasNet, a scale only changes the size that the picture is placed at
+        var options = PictureOptions.Read(data.Options);
+        if (width == 0 && (isPng || isJpeg) && options.KeepsPixels)
         {
             try
             {
                 var image = isPng ? PdfImage.FromPng(bytes) : PdfImage.FromJpeg(bytes);
-                return (new Picture(image, image.Width, image.Height, false, []), null);
+                var (scaledWidth, scaledHeight) = options.Natural(image.Width, image.Height);
+                return (new Picture(image, scaledWidth, scaledHeight, false, []) { Problems = UnusedParameters(data, extension) }, null);
             }
             catch (PdfFormatException ex) when (isPng)
             {
@@ -633,6 +644,34 @@ internal sealed class ImageLibrary
 
         // The pixels of a raster file are the picture; every other source can be drawn again at another resolution
         return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale), width, !isRaster, isDiagram);
+    }
+
+    /// <summary>
+    ///     Makes the problems for the parameters of a PNG or JPEG file that is passed to the PDF file unchanged: CanvasNet is not
+    ///     asked to draw it, so it cannot say which parameters the file does not use, and a raster file uses none but the scale.
+    /// </summary>
+    /// <param name="data">The picture with its fragment and attributes.</param>
+    /// <param name="extension">The extension of the source, in lower case.</param>
+    /// <returns>One problem for each attribute (other than <c>scale</c>) and each parameter of the fragment; none when there are none.</returns>
+    private static List<PictureProblem> UnusedParameters(Source data, string extension)
+    {
+        var unused = new List<string>();
+        foreach (var (name, _) in data.Options ?? [])
+        {
+            if (!name.Equals("scale", StringComparison.OrdinalIgnoreCase))
+            {
+                unused.Add($"the attribute '{name}'");
+            }
+        }
+
+        foreach (var part in (data.Fragment ?? string.Empty).Split('&', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            unused.Add($"the fragment parameter '{part.Split('=', 2)[0]}'");
+        }
+
+        return [.. unused.Select(what => new PictureProblem(
+            DiagnosticCodes.PictureOptionIgnored,
+            $"A picture option is not used as written: {what} is not used by a '{extension.TrimStart('.')}' picture and is ignored."))];
     }
 
     /// <summary>

@@ -54,7 +54,8 @@ The address ends in a fragment after the first `#`: `report.pdf#page=2`, `part.s
 parameters may follow the image in braces: `![Page](report.pdf){page=2}`, where `define-NAME=` sets a model variable
 and `param-NAME=` a chart parameter. Written both ways, the fragment wins. The file is looked for without the fragment,
 so a `#` in a file name is written `%23`. A page, slide, or view that does not exist, and a value that cannot be used,
-is `PM0025`; a parameter that the kind does not use is `PM0026` and is ignored.
+is `PM0025`; a parameter that the kind does not use is `PM0044` and is ignored. `scale=`, `size=`, `background=`, and
+`theme=` work for every kind that uses them, see [[markdown/figures/options]].
 
 ## Models in a fence
 

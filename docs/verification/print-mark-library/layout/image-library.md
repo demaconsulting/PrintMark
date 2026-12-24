@@ -7,28 +7,32 @@ This document describes the unit-level verification strategy for the `ImageLibra
 The unit is verified by unit tests in `Layout/ImageLibraryFormatTests.cs` (every kind that CanvasNet draws besides the
 rasters and SVG: a PDF page, a slide, a Visio page in a vsdx and a vsdm file, a model, and an equation, under every way
 of giving the library its files, with the fragment and the attributes, and with the files that a composition or a model
-links outside the roots), `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the lookup, the problems, and the
-pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings, their fallbacks, and the adapter
-`PictureRenderer`), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names, with real files with unique
-content in a folder outside the roots of the scope), `Layout/ImageLibraryResourceTests.cs` (the resolver: the search
-order, the limits, files held in memory, the overlay of memory over a scope, and the files that a picture names itself,
-in memory), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a compilation of a loaded project) that
-create a library over a scratch directory (a `ScratchDirectory` of the FileScope shared package, whose scope is the real
-file scope) or over files held in memory (`MemoryResources`), write small image files and diagram sources into it (the
-generators of `TestImages.cs` make valid and damaged PNG files of every kind the unit distinguishes, a plain JPEG, and
-an SVG; `TestFormats.cs` makes a PDF file, a PowerPoint presentation, and a Visio drawing of two pages or slides, each
-filled with a color of its own, and an OpenSCAD model, so that no binary fixture is checked in and the pixels of a PDF
-file tell which page was drawn), ask for pictures, and assert on the picture (size in pixels, alpha, vector flag,
-drawing or image, fallback reason, link problems, identity for the cache) or on the problem (code and message).
-CanvasNet and PdfKit are used for real because the unit exists to route between them: the tests prove which route a file
-takes by its outcome (embedded unchanged, decoded, or drawn as a vector drawing). A library without a resolver
-(`ImageLibrary.None`) proves the cases without files. The vector tests use the real rendering of CanvasNet, in memory,
-for every kind of file access: a trusted scope, a contained scope (`Scope.Contained`, within and block), memory, and no
-resolver. What cannot be had on demand is made with the internal constructor that takes the renderer of vector sources
-(a function that gives an SVG, or fails) and with resolver doubles (`FaultyResolver`, which fails to read a file that
-exists, and `ThrowingResolver`, which fails the test when it is asked, in `Layout/ResolverDoubles.cs`); the tests of
-`PictureRenderer` call the real route. No scratch folder of the unit exists, so the tests prove that no folder name is
-in a message by comparing the problems of the two routes instead of looking for a name. Nothing else is mocked.
+links outside the roots), `Layout/ImageLibraryPictureOptionsTests.cs` (the theme, scale, size, background, and
+parameters of a picture, as attributes and as the fragment, for a chart, a diagram, an equation, an SVG file, a PDF
+page, a model, and a PNG file, under every way of giving the library its files, with the notes about the options that a
+kind does not use and the cache key of the options), `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the
+lookup, the problems, and the pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings, their
+fallbacks, and the adapter `PictureRenderer`), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names,
+with real files with unique content in a folder outside the roots of the scope), `Layout/ImageLibraryResourceTests.cs`
+(the resolver: the search order, the limits, files held in memory, the overlay of memory over a scope, and the files
+that a picture names itself, in memory), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a compilation
+of a loaded project) that create a library over a scratch directory (a `ScratchDirectory` of the FileScope shared
+package, whose scope is the real file scope) or over files held in memory (`MemoryResources`), write small image files
+and diagram sources into it (the generators of `TestImages.cs` make valid and damaged PNG files of every kind the unit
+distinguishes, a plain JPEG, and an SVG; `TestFormats.cs` makes a PDF file, a PowerPoint presentation, and a Visio
+drawing of two pages or slides, each filled with a color of its own, and an OpenSCAD model, so that no binary fixture is
+checked in and the pixels of a PDF file tell which page was drawn), ask for pictures, and assert on the picture (size in
+pixels, alpha, vector flag, drawing or image, fallback reason, link problems, identity for the cache) or on the problem
+(code and message). CanvasNet and PdfKit are used for real because the unit exists to route between them: the tests
+prove which route a file takes by its outcome (embedded unchanged, decoded, or drawn as a vector drawing). A library
+without a resolver (`ImageLibrary.None`) proves the cases without files. The vector tests use the real rendering of
+CanvasNet, in memory, for every kind of file access: a trusted scope, a contained scope (`Scope.Contained`, within and
+block), memory, and no resolver. What cannot be had on demand is made with the internal constructor that takes the
+renderer of vector sources (a function that gives an SVG, or fails) and with resolver doubles (`FaultyResolver`, which
+fails to read a file that exists, and `ThrowingResolver`, which fails the test when it is asked, in
+`Layout/ResolverDoubles.cs`); the tests of `PictureRenderer` call the real route. No scratch folder of the unit exists,
+so the tests prove that no folder name is in a message by comparing the problems of the two routes instead of looking
+for a name. Nothing else is mocked.
 
 #### Test Environment
 
@@ -169,6 +173,55 @@ access when the files are in memory, or a cache that a compilation of a loaded p
   their own library from one library of a project draw a picture, a vector SVG, a gradient SVG as pixels, and a diagram
   as a vector drawing through a trusted scope, and every thread gets the same four pictures with no exception.
 
+##### The picture options (`Layout/ImageLibraryPictureOptionsTests.cs`)
+
+The files are a chart with a parameter (two bars, one with `param-cutoff=4`), a Mermaid diagram, an SVG file, an
+equation, a PDF page, a model, and a PNG file, given under a trusted scope, a contained scope (within and block),
+memory, and memory over a contained scope.
+
+- `ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess` (the repro of the issue): the chart
+  draws two bars, and one bar with the attribute `param-cutoff=4` and with the fragment `param.cutoff=4`, with no
+  problem and no fallback, under each way of giving the library its files.
+- `ImageLibrary_TryGetPicture_MermaidTheme_ChangesTheColorsUnderEveryFileAccess` and
+  `ImageLibrary_TryGetPicture_MermaidThemeThatDoesNotExist_IsPM0025`: `theme=dark` changes the colors of the drawing as
+  an attribute and as a fragment, the same way, and a theme that does not exist is not decodable (`PM0025`).
+- `ImageLibrary_TryGetPicture_Scale_ChangesTheNaturalSizeOfEveryKind`,
+  `ImageLibrary_TryGetPicture_MathMl_Scale_ChangesTheNaturalSize`, and
+  `ImageLibrary_TryGetPicture_Size_IsTheNaturalSizeOfEveryKind`: a scale of 0.5 and 2 halves and doubles the natural
+  size, and `size=200x100` is the natural size, for a chart, a diagram, an SVG file, a PDF page, a model, and a PNG
+  file, each under the ways of giving the library its files, with the kind of picture (drawing or image) unchanged and
+  no problem; an equation is made smaller and larger.
+- `ImageLibrary_TryGetPicture_PixelKindWithScaleOrSize_DrawnAgainAtThePlacedWidth`: a page with a scale, a size (wide
+  and tall), or a scale and a background, placed at another width, is drawn again at the width that the style gives with
+  no conflict of CanvasNet and with the proportions of the natural picture or of the box.
+- `ImageLibrary_TryGetPicture_Background_IsPaintedBehindTheVectorDrawing`: `background=red` is the first operation of
+  the drawing of an SVG file (painted by the unit), of a Mermaid diagram, a chart, and an equation (painted by
+  CanvasNet), in the color and over the whole picture with the natural size unchanged; a color with an alpha part keeps
+  the alpha, and `transparent` paints nothing.
+- `ImageLibrary_TryGetPicture_SvgFile_ScaleAndSize_FitTheDrawing`: the rectangle of an SVG file of 100 by 50 is 200 by
+  100 with a scale of 2, and in a size of 300 by 300 it is as wide as the box and centered (the exact coordinates).
+- `ImageLibrary_TryGetPicture_Background_OnPixels_IsAppliedByCanvasNet` and
+  `ImageLibrary_TryGetPicture_PngWithScale_StaysTheFileAtTheScaledSize`: a background on a page, a model, and a PNG file
+  is applied by CanvasNet (pixels with no problem and the same natural size), and a PNG file with only a scale is
+  still the file, placed at the scaled size.
+- `ImageLibrary_TryGetPicture_UnusableValues_ArePM0025`: a size together with a scale (for a diagram, an SVG file, a PDF
+  page, and a PNG file that would otherwise pass through), a scale that is not a number or is zero or negative, a size
+  that is not two numbers, and a color that is not CSS are not decodable (`PM0025`), never silently dropped.
+- `ImageLibrary_TryGetPicture_ParameterThatTheKindDoesNotUse_IsPM0044AndStillDrawn` and
+  `ImageLibrary_TryGetPicture_ParametersThatTheKindUses_AreNotReported`: a theme on a page, a PNG file, an SVG file, a
+  chart, and an equation, a page on a diagram and on a PNG file, a parameter that a chart does not declare, an unknown
+  parameter of a fragment, and a parameter given twice are one warning of the picture with the code `PM0044` that
+  names the parameter, and the picture is drawn; what a kind uses (the view and a variable of a model, a page, a scale)
+  is not reported.
+- `ImageLibrary_TryGetPicture_OptionsOfOneFile_AreTwoPicturesAndOneSetIsOne` and
+  `PictureOptions_KeyOf_NormalizesOrderCaseAndRepeats`: two sets of options of one file are two pictures, the same set
+  in another order or with other letter case of the fixed names is the same picture, a repeated option counts once, and
+  the case of the name of a variable is kept.
+- `PictureOptions_Read_ReadsTheThreeOptionsAndMarksInvalidValues`: the factor, the size, and the color are read, a later
+  option wins, and a value that cannot be read is marked.
+- `ImageLibrary_TryGetPicture_InlineDiagram_OptionsAppliedWithoutAnyFile`: a diagram written in the Markdown takes the
+  options with no resolver.
+
 ##### The resolver is the whole file policy
 
 - `ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad`: a picture that names a file (the image of an SVG, the
@@ -280,7 +333,7 @@ access when the files are in memory, or a cache that a compilation of a loaded p
   cannot be used (worded for a picture), and an extension that CanvasNet does not draw (listing the extensions that it
   does) are `PM0025`.
 - `ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn`: a parameter that the kind does not use is a
-  `PM0026` problem of the picture, which is still drawn.
+  `PM0044` problem of the picture, which is still drawn.
 - `ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason`,
   `ImageLibrary_TryGetPicture_MathMl_DisplayFragment_VectorDrawing`, and
   `ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey`: an equation is a vector drawing with no reason,

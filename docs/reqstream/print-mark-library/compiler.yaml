@@ -742,6 +742,23 @@ sections:
               - PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails
               - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
 
+          - id: PrintMark-Compiler-StrictModePictureOptions
+            title: >-
+              The Compiler shall report an option of a picture that does nothing (PM0044), whether the parser found an
+              attribute that nothing reads or the layout found an option or fragment parameter that the kind of picture
+              does not use, as an error when the project is strict, so that the result is not successful, and as a
+              warning otherwise, and shall draw the picture without the option in both cases; the information about the
+              attributes that only a Pandoc filter reads shall stay information.
+            justification: |
+              A build that publishes controlled documents must not publish a picture with the wrong theme or the wrong
+              parameter without anyone noticing, while an author who is still writing wants the document with a warning,
+              and strict mode is a property of a project, as it is for links, images, and characters.
+            tests:
+              - PrintMarkCompiler_Compile_ParameterTheKindDoesNotUse_IsPM0044AndStrictMakesItAnError
+              - PrintMarkCompiler_Compile_UnknownAttribute_IsPM0044InMemory
+              - PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild
+              - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
+
           - id: PrintMark-Compiler-StrictModeCharacters
             title: >-
               The Compiler shall report a character that no font face can show (PM0035) as an error when the project is

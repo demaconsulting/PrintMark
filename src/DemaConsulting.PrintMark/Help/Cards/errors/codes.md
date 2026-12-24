@@ -54,7 +54,7 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. Shorten it. |
 | PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. Fix the path. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, of an unsupported kind, or a page is missing. |
-| PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn, or a fragment is unused (Info: a note). |
+| PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning), or the renderer has a note (Info). |
 | PM0027 | Warning | Table columns are too narrow even with long words broken. Shorten the text. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
@@ -67,6 +67,7 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
 | PM0042 | Warning | An appendix marker has no effect (below level 1, or heading numbers off). |
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
+| PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or not used by the kind of picture. |
 
 ## Output, accessibility, and signatures
 
@@ -79,6 +80,5 @@ a file is involved, the file and line. This table lists every code; strict mode 
 
 ## Notes
 
-An error found while loading the project, the metadata, or a theme means that the project is not compiled.
-Markdown problems never stop the compilation: the construct is written as readable text. Errors without a code, such
-as a missing input file, are reported by the host.
+A load error in the project, the metadata, or a theme stops the compilation. Errors without a code, such as a missing
+input file, come from the host.

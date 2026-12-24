@@ -243,6 +243,7 @@ src/DemaConsulting.PrintMark/
 │   ├── TableLayouter.cs        — Column widths of tables (TableLayouter unit)
 │   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams as vector drawings or pixels (ImageLibrary unit)
 │   ├── PictureRenderer.cs      — The one call of CanvasNet: SVG text and pixels in memory through a resolver (ImageLibrary unit)
+│   ├── PictureOptions.cs       — The scale, size, and background of a picture, and the placement of an SVG drawing (ImageLibrary unit)
 │   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
 │   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
 │   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)

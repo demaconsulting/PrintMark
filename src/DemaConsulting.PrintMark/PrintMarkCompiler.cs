@@ -987,7 +987,7 @@ public sealed class PrintMarkCompiler
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
     ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
     ///     replaced by a question mark), <see cref="DiagnosticCodes.UnknownReference"/>,
-    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
+    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), <see cref="DiagnosticCodes.PictureOptionIgnored"/> (a parameter of a picture that its kind does not use, which the author asked for and did not get), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
     ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
     ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code (the notes of a
     ///     diagram renderer are information) is not touched.
@@ -1001,6 +1001,7 @@ public sealed class PrintMarkCompiler
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
                         or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
+                        or DiagnosticCodes.PictureOptionIgnored
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

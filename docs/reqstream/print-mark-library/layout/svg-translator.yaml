@@ -336,6 +336,28 @@ sections:
                 tests:
                   - SvgTranslator_TryTranslate_NullArguments_Throw
 
+              - id: PrintMark-SvgTranslator-PicturePlacement
+                title: >-
+                  The SvgTranslator shall, when it is given a size other than the natural size of the picture, fit the
+                  whole picture into that size, centered and with its proportions kept, scaling the coordinates, the
+                  text, and the widths of the lines with it, and shall, when it is given a background color, draw a
+                  filled rectangle of that color and opacity over the whole size before everything else (nothing for a
+                  transparent background), counting it as an operation, and shall refuse with a reason a background
+                  color that it does not understand.
+                justification: |
+                  CanvasNet leaves the size and the background of an SVG file to the caller; the author's scale, size,
+                  and background of such a picture must change the drawing, and a color that cannot be drawn exactly
+                  must not be dropped silently.
+                tests:
+                  - SvgTranslator_TryTranslate_NoPlacementOrNaturalPlacement_IsTheNaturalDrawing
+                  - SvgTranslator_TryTranslate_PlacementOfTwiceTheSize_ScalesCoordinatesAndStrokes
+                  - SvgTranslator_TryTranslate_PlacementInAnotherBox_FitsTheWholePictureCentered
+                  - SvgTranslator_TryTranslate_PlacementOfAPictureWithoutAViewBox_Scales
+                  - SvgTranslator_TryTranslate_Background_IsTheFirstFilledRectangleOverThePlacement
+                  - SvgTranslator_TryTranslate_TransparentBackground_DrawsNothingExtra
+                  - SvgTranslator_TryTranslate_BackgroundColorNotUnderstood_NoDrawingAndAReason
+                  - SvgTranslator_TryTranslate_Background_CountsAsAnOperationAndIsRepeatable
+
               - id: PrintMark-SvgTranslator-Determinism
                 title: >-
                   The SvgTranslator shall give equal drawings for equal SVG text, with the operations in the order of

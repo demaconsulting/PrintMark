@@ -185,22 +185,28 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   percentages, lengths, and pixels (0.75 points). The address is split at its first `#` (`SplitAddress`) into the path,
   which is percent-decoded and gives the kind (`ExtensionOf`), and the fragment (`report.pdf#page=2`), which is kept as
   written for CanvasNet; the picture parameters among the attributes after the image (`page`, `slide`, `view`,
-  `azimuth`, `elevation`, `projection`, `theme`, `display`, `define-NAME`, `param-NAME`; `IsPictureOption`) are kept in
-  `PictureRef.Options` in the order and case written (`ScanAttributes` keeps the case that `ParseAttributes` folds), for
-  a figure, an image in a line of text, and a diagram fence. An address with a scheme (two or more letters before the
-  colon) is a remote image and is never fetched. A fenced block whose first word is a diagram language becomes a figure
-  whose picture is the diagram text; the rest of the info string is read as attributes, and the code block (without
-  options) is kept as the fallback.
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `scale`, `size`, `background`, `define-NAME`, `param-NAME`;
+  `IsPictureOption`) are kept in `PictureRef.Options` in the order and case written (`ScanAttributes` keeps the case
+  that `ParseAttributes` folds), for a figure, an image in a line of text, and a diagram fence.
+  `ReportUnknownPictureAttributes` reports the other attributes (the bare words included) once for the picture as
+  `PM0044`, a warning and an error when the targets are strict, naming them in the order and case written and listing
+  what a picture takes; the ones that are PrintMark's (`width`, `height`, `alt`, `caption`, `#id`, a class, and `draw`
+  on a fence) are not reported, an image that is written as text is not looked at, and the fragment of the address is
+  left to CanvasNet, which reports a parameter that the kind does not use when the picture is drawn. An address with a
+  scheme (two or more letters before the colon) is a remote image and is never fetched. A fenced block whose first word
+  is a diagram language becomes a figure whose picture is the diagram text; the rest of the info string is read as
+  attributes, and the code block (without options) is kept as the fallback.
 - Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
   item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
   with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,
   else none: a decorative picture). The attributes in braces after the image are read by `ConvertInlines`
-  (`ApplyImageAttributes`: `width`, `height`, `alt`, the same `ReadSize` as for a figure). A link sets the flag off
-  while its content is converted, because a picture inside a link would need a clickable area of its own. In a table
-  cell, a heading, a caption, a line block, a link, or with an empty or remote address the alternative text (or
-  `[image]`) is written and `PM0002` is reported at the line of the image, a warning, or an error when the project is
-  strict, so that a lost picture fails a strict build. The attributes after an image in a paragraph that also holds a
-  span (the span pass) are still dropped.
+  (`ApplyImageAttributes`: `width`, `height`, `alt`, the same `ReadSize` as for a figure, and the options of the
+  picture, with the attributes that nothing reads reported as for a figure). A link sets the flag off while its content
+  is converted, because a picture inside a link would need a clickable area of its own. In a table cell, a heading, a
+  caption, a line block, a link, or with an empty or remote address the alternative text (or `[image]`) is written and
+  `PM0002` is reported at the line of the image, a warning, or an error when the project is strict, so that a lost
+  picture fails a strict build. The attributes after an image in a paragraph that also holds a span (the span pass) are
+  still dropped.
 - Tables: Markdig's pipe and grid tables become `TableBlock`: header rows are the rows Markdig marks as header, column
   alignment comes from the separator row, a cell keeps the inlines of its paragraphs (separated by hard breaks), the
   column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span
@@ -316,10 +322,12 @@ diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `ve
 any case; a model only with the class or the word `draw`, otherwise the block stays code) makes the block the same
 `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the label (`#`) from the
 braces and the code block as the fallback. A brace fence with no such class stays code (its language is the first class,
-as before). The keys other than the classes, the label, `draw`, the picture parameters, and `caption`, `alt`, `width`,
-and `height` are the attributes that only a Pandoc filter reads: they are reported once for the block as `Info` with
-`PM0014` (they never fail a strict build). A diagram in a footnote is replaced there by its text (`KeepNoteBlocks`), and
-that is also reported as `PM0026`, a warning, and an error when the targets are strict.
+as before). The keys other than the classes, the label, `draw`, the picture options, and `caption`, `alt`, `width`, and
+`height`: `imageClass` and `format` are the attributes that only a Pandoc filter reads, and they are reported once for
+the block as `Info` with `PM0014` (they never fail a strict build); any other key is an attribute that nothing reads and
+is `PM0044`, as for an image (`ReportUnknownPictureAttributes`). The `background` of the Pandoc filter is an option of
+the picture that is applied, not an ignored attribute. A diagram in a footnote is replaced there by its text
+(`KeepNoteBlocks`), and that is also reported as `PM0026`, a warning, and an error when the targets are strict.
 
 #### Anchors of other files (`ResolveRelative`)
 

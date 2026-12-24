@@ -1,7 +1,7 @@
 ### ImageLibrary
 
 The ImageLibrary unit finds, decodes, and draws the pictures of a document. Its source files are
-`Layout/ImageLibrary.cs` and `Layout/PictureRenderer.cs`.
+`Layout/ImageLibrary.cs`, `Layout/PictureRenderer.cs`, and `Layout/PictureOptions.cs`.
 
 #### Purpose
 
@@ -25,9 +25,9 @@ and never lets a bad picture stop the document.
   draws at any size: an SVG or a diagram, a page of a PDF file, a slide, a Visio page, a model; a raster file is not),
   `Notes` are notes of the renderer that do not stop its use, `FallbackReason` tells why a vector source is drawn as
   pixels (null for a drawing, for a raster file, and for a source that is pixels by nature), and `Problems` are the
-  files that the picture links which the resolver refused or which are missing (`PM0024`), and the parameters of the
-  fragment that were ignored or given twice (`PM0026`); the picture is drawn without them, and whoever places the
-  picture reports each as a warning.
+  files that the picture links which the resolver refused or which are missing (`PM0024`), and the options that were not
+  used (`PM0044`: the parameters of the fragment and the attributes that the kind of picture does not use, or that were
+  given twice); the picture is drawn without them, and whoever places the picture reports each as a warning.
 - **`PictureProblem`** (`Code`, `Message`): why a picture cannot be used: the diagnostic code that reports it
   (`PM0024` not found, `PM0025` not decodable, `PM0026` diagram failed) and the reason in words for the author.
 - **`ImageLibrary`**: the content resolver as given (or none) and the same resolver with the limits of the compilation
@@ -58,6 +58,32 @@ and never lets a bad picture stop the document.
   written). They are part of the key of the source and are given to CanvasNet unchanged (`ViewerRenderOptions.Fragment`
   and `Attributes`), which owns the grammar and the precedence: the fragment wins over an attribute of the same name.
   The file is looked for by the path alone. Two pages of one file are two pictures.
+- **The picture options** (`PictureOptions`, in `Layout/PictureOptions.cs`). The attributes `theme`, `scale`, `size`,
+  `background`, `param-NAME`, `define-NAME`, `display`, `page`, `slide`, `view`, `azimuth`, `elevation`, and
+  `projection` that the parser kept in `Options` are given to CanvasNet in `ViewerRenderOptions.Attributes`, and
+  CanvasNet applies them: it applies the theme of a Mermaid diagram, the parameters of a chart, the display of an
+  equation, and the scale, the size, and the background to the SVG text of a chart, a diagram, and an equation (so the
+  natural size that it gives is already the scaled one), and to the pixels of a page, a slide, a model, and a raster
+  file. It leaves the SVG text of an SVG file at its natural size, so the unit completes that part itself: it reads
+  `scale`, `size`, and `background` again (`PictureOptions.Read`; CanvasNet has already refused a value that cannot be
+  used, so a value that cannot be read is left out and marks the options invalid) and gives `SvgTranslator` a
+  `SvgPlacement` (the size, which is the natural size times `scale` or the `size` box, and the background color) so that
+  the drawing is fitted into the size (centered, proportions kept, as CanvasNet does for the other kinds) and painted
+  over the background; a background color that the translator does not understand gives no drawing, and the picture is
+  drawn as pixels (which CanvasNet paints) with the reason. A PNG or JPEG file with only a `scale` is still passed to
+  the PDF file unchanged and placed at the scaled natural size; with a `size`, a `background`, or a value that cannot be
+  read it goes to CanvasNet (the pixels are drawn again) so that CanvasNet applies it or refuses it. A raster file that
+  is passed through is not given to CanvasNet, so CanvasNet cannot say which parameters it does not use: the unit
+  reports every attribute except `scale`, and every parameter of the fragment, as `PM0044`.
+- **A picture drawn again at a width.** CanvasNet refuses a width together with a `scale` or a `size`. The natural size
+  has already taken them into account, so a picture that is drawn again at the width it is placed at is given the width
+  instead of them (`PictureOptions.ForRedraw`): a `size` becomes the width and the height in the proportions of the box
+  (so the box keeps its margins), within 8192 pixels, and a `scale` is dropped (the proportions are those of the natural
+  drawing). The `background` stays.
+- **The cache key of a source** includes the options, written once in a normal form (`PictureOptions.KeyOf`: the fixed
+  names in lower case, a repeated name counted once with its last value, the options sorted by name, and the case of
+  the name of a model variable or chart parameter kept), so two sets of options of one file are two pictures and one set
+  written in another order is one.
 - **Limits**: `MaxVectorOperations` (200,000, from `SvgTranslator`) bounds the complexity of a vector drawing; the pixel
   limits (`MaxVectorPixels`, 16 million, and `MaxDecodedPixels`, 40 million) apply only to pictures drawn as pixels; the
   limits of the resolver (16 MiB for each resource by default, no limit on the number) apply to every file that is read.
@@ -150,10 +176,11 @@ percent (a failed second drawing keeps the first). Raster files and vector drawi
 for a fallback is attached to the picture (`FallbackReason`) for the caller to report. Postcondition: `true` with the
 picture, or `false` with the problem; nothing is thrown for a bad picture.
 
-The cache key of a source is the folder of the Markdown file, the path, the fragment, and the attributes (a file is
-looked for next to the Markdown file) or the folder, the extension, the attributes, and a hash of the text (an inline
-diagram, whose data file is relative to the Markdown folder), so the same diagram in two folders is drawn twice, the
-same diagram twice in one folder once, and two pages of one file are two pictures. What is drawn also depends on the
+The cache key of a source is the folder of the Markdown file, the path, the fragment, and the normalized options (a file
+is looked for next to the Markdown file) or the folder, the extension, the normalized options, and a hash of the text
+(an inline diagram, whose data file is relative to the Markdown folder), so the same diagram in two folders is drawn
+twice, the same diagram twice in one folder once, and two pages of one file, or two themes, are two pictures. What is
+drawn also depends on the
 dots per inch of the figure style (the width of the pixels and the scale of the pictures that a composition embeds), so
 the drawings are remembered per resolution.
 
@@ -171,7 +198,8 @@ embedded as data), so the picture is the same wherever the files came from. The 
 `SvgTranslator`, which reads no file.
 
 - The notes of the renderer stay with a drawing (they come from the picture that is drawn); the refusals of linked
-  files and the warnings about the fragment (codes that start with `image-fragment-`) are split off into `Problems`. For
+  files and the warnings about the options (the notes `image-fragment-unknown-parameter`,
+  `image-fragment-duplicate-parameter`, and `vl-param-unknown`, which are `PM0044`) are split off into `Problems`. For
   a picture that falls back to pixels the notes of the pixel drawing are used instead.
 - When the translator gives a reason (a gradient, a pattern, a character that no font face has, too many operations, an
   embedded `image`, and so on) there is no drawing and the reason is the fallback reason; the pixels decide whether the
@@ -194,16 +222,17 @@ embedded as data), so the picture is the same wherever the files came from. The 
 The one place that knows how CanvasNet is called: `Options(request, width)` (the `PictureRequest` of the resolver, the
 fragment, the attributes, and the raster scale, the width, the limit on decoded pixels, and never a folder or a policy),
 `Vector` (the SVG text of a vector source in memory, and the seam for tests), `Rasterize` (the pixels of any picture),
-`Split` (the notes of CanvasNet into notes, refused links, and the warnings about the fragment, which are `PM0026`), and
-the mapping of a failure into a problem: `CodeOf` maps a code ending in `-error` to `PM0026`, `input-not-found` to
-`PM0024`, `operation-failed` of a vector source to `PM0026`, `file-access-denied` to `PM0026` for a diagram or SVG (a
-picture of the Markdown that names a refused file) and to `PM0024` for another picture, `image-fragment-invalid`,
-`usage-error`, and `page-out-of-range` to `PM0025` for any kind (worded for a picture, not for a diagram), and every
-other code to `PM0025`; `Describe` words the problem with the location and hint of CanvasNet, and for
-`file-access-denied` in the words of this library ("file access is confined ... Put the file inside an allowed root
-(--allow-root), use a link mode that follows it, or write the data of the diagram inline"), because the hint of
-CanvasNet speaks of a policy that the author of a document does not have. The messages carry no folder name, so the
-output is the same on every run and on every machine.
+`Split` (the notes of CanvasNet into notes, refused links, and the warnings about the options, which are `PM0044`), and
+the mapping of a failure into a problem: `CodeOf` first maps `image-fragment-invalid`, `usage-error` (a `size` together
+with a `scale`, a value that cannot be read), and `page-out-of-range` to `PM0025` for any kind (worded for a picture,
+not for a diagram; this comes before the next rule because `usage-error` also ends in `-error`), then a code ending in
+`-error` to `PM0026`, `input-not-found` to `PM0024`, `operation-failed` of a vector source to `PM0026`,
+`file-access-denied` to `PM0026` for a diagram or SVG (a picture of the Markdown that names a refused file) and to
+`PM0024` for another picture, and every other code to `PM0025`; `Describe` words the problem with the location and hint
+of CanvasNet, and for `file-access-denied` in the words of this library ("file access is confined ... Put the file
+inside an allowed root (--allow-root), use a link mode that follows it, or write the data of the diagram inline"),
+because the hint of CanvasNet speaks of a policy that the author of a document does not have. The messages carry no
+folder name, so the output is the same on every run and on every machine.
 
 `NoResources` is the resolver of a library without a resolver: it refuses every reference with the reason that there is
 no file scope or resolver, so a picture that names a file is told why it cannot be read. `AnchoredResources` is

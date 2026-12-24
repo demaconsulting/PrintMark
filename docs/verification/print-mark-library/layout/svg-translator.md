@@ -7,7 +7,8 @@ This document describes the unit-level verification strategy for the `SvgTransla
 The unit is verified by unit tests that call `SvgTranslator.TryTranslate` with SVG text written inline in the test, so
 that every scenario is about one feature of the SVG and its exact result: `Layout/SvgTranslatorTests.cs` (shapes, paths,
 transforms, paint, text, unsupported features, limits, robustness, and determinism),
-`Layout/SvgTranslatorMarkerTests.cs` (markers), and `Layout/SvgTranslatorFilterTests.cs` (the label background). The
+`Layout/SvgTranslatorMarkerTests.cs` (markers), `Layout/SvgTranslatorFilterTests.cs` (the label background), and
+`Layout/SvgTranslatorPlacementTests.cs` (the size and the background that an SVG file is placed with). The
 tests assert on the `VectorDrawing` that comes out: the verbs and coordinates of the paths after the transforms are
 applied (to a small tolerance), the colors, opacities, and line settings, the text runs with their face, size, matrix,
 and color, the clips of markers, the size of the drawing, and, for every unsupported or hostile input, that there is no
@@ -246,6 +247,25 @@ parameterized scenario over values that no check anticipates: no exception).
 
 **Arguments** (`PrintMark-SvgTranslator-Arguments`): `SvgTranslator_TryTranslate_NullArguments_Throw` (a missing
 argument is an argument exception).
+
+**Picture placement** (`PrintMark-SvgTranslator-PicturePlacement`), in `Layout/SvgTranslatorPlacementTests.cs`:
+
+- `SvgTranslator_TryTranslate_NoPlacementOrNaturalPlacement_IsTheNaturalDrawing`: no placement, and a placement of the
+  natural size without a background, give the natural drawing.
+- `SvgTranslator_TryTranslate_PlacementOfTwiceTheSize_ScalesCoordinatesAndStrokes` and
+  `SvgTranslator_TryTranslate_PlacementOfAPictureWithoutAViewBox_Scales`: a placement of another size scales the
+  coordinates and the width of the lines, also for a picture with no view box.
+- `SvgTranslator_TryTranslate_PlacementInAnotherBox_FitsTheWholePictureCentered`: a wide picture in a square box is as
+  wide as the box and centered between its top and bottom, with the exact coordinates.
+- `SvgTranslator_TryTranslate_Background_IsTheFirstFilledRectangleOverThePlacement`: a named color, a hexadecimal color
+  with an alpha part, a short hexadecimal color, and `rgba` each give the first operation, a filled rectangle over the
+  whole placement in that color and opacity with no stroke, and the picture is drawn over it.
+- `SvgTranslator_TryTranslate_TransparentBackground_DrawsNothingExtra`: a transparent background adds no operation, and
+  a background on a picture that is not displayed is still drawn.
+- `SvgTranslator_TryTranslate_BackgroundColorNotUnderstood_NoDrawingAndAReason`: a color that is not understood gives no
+  drawing and a reason that names the color.
+- `SvgTranslator_TryTranslate_Background_CountsAsAnOperationAndIsRepeatable`: the background is counted against the
+  limit, and the same input and placement give equal drawings.
 
 **Determinism** (`PrintMark-SvgTranslator-Determinism`): `SvgTranslator_TryTranslate_SameInput_SameDrawing` and
 `SvgTranslator_TryTranslate_Marker_SameInputTwice_EqualDrawings`: translating the same text twice gives equal drawings

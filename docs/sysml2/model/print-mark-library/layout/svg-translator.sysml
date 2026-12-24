@@ -51,7 +51,7 @@ package PrintMarkLibrary_SvgTranslator {
     }
 
     part def SvgTranslator {
-        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths and real text in the fonts of the font library (a family list resolved as the text of the document, with the fallback face for a symbol), exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, and the flat label background filter. It gives no drawing and a reason for anything it cannot draw exactly (gradients, patterns, masks, clip paths, images, style sheets, other filters, characters that no font face has) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types are part of this unit. */
+        doc /* Turns the text of an SVG picture (an SVG file, or a diagram that CanvasNet wrote as SVG) into a vector drawing of paths and real text in the fonts of the font library (a family list resolved as the text of the document, with the fallback face for a symbol), exactly as the SVG defines it: shapes, paths of every command, transforms and the view box, colors, opacity, line styles, text with anchor and baseline, markers, and the flat label background filter. When it is given a placement (a size other than the natural size, and a background color) it fits the whole picture into that size, centered with the proportions kept, and draws the background as a filled rectangle before everything else. It gives no drawing and a reason for anything it cannot draw exactly (gradients, patterns, masks, clip paths, images, style sheets, other filters, characters that no font face has, a background color it does not understand) and for hostile input and over-limit pictures, and never throws for the content of a picture. The supporting vector drawing types and the placement type are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -61,9 +61,11 @@ package PrintMarkLibrary_SvgTranslator {
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Text.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Markers.cs",
                 "src/DemaConsulting.PrintMark/Layout/SvgTranslator.Filters.cs",
-                "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs");
+                "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs",
+                "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/svg-translator.md");

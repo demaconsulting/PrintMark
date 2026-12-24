@@ -12,13 +12,14 @@ quotations, rules, spacing, characters that cannot be shown), `Layout/BlockLayou
 lists, unnumbered and unlisted headings, and page breaks), `CodeBlockTests.cs` (code options, wrapping, highlighting,
 captions, and admonitions; the same file also holds tests of the parser, the theme binder, and the compiler, which are
 verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/BlockLayouterFigureTests.cs` (figures; the
-files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`), and
-`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers resolved by `SignatoryModel`). `LineBreaker`,
-`FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `CodeHighlighter`, the theme, and the document model
-are documented dependencies and are used for real; a private block type that the unit does not know is defined in the
-tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
-(`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`, `Layout/FigureLayoutTests.cs`, and
-`Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
+files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`),
+`Layout/BlockLayouterPictureOptionsTests.cs` (the size of a picture that has a scale or a size, and the report of an
+option that the picture does not use), and `Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
+resolved by `SignatoryModel`). `LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`,
+`CodeHighlighter`, the theme, and the document model are documented dependencies and are used for real; a private block
+type that the unit does not know is defined in the tests to prove the fallback. Nothing is mocked. The tests that run
+the paginator over whole documents (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`,
+`Layout/FigureLayoutTests.cs`, and `Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
 
 #### Test Environment
 
@@ -214,6 +215,16 @@ first of its block or on a style that did not ask for it, and a restated default
   passes the right margin.
 - `BlockLayouter_Layout_InlineImage_VectorSvg_StaysVectorWithFigureNode`: a vector picture stays a drawing, a described
   picture is a figure element that is a child of the paragraph with the alternative text, and one without has none.
+- The size and the report of the options of a picture (`PrintMark-BlockLayouter-PictureOptionSizes`, in
+  `Layout/BlockLayouterPictureOptionsTests.cs`): `BlockLayouter_Layout_FigureWithScale_IsPlacedAtTheScaledNaturalSize`
+  (a PNG file of 40 by 20 pixels is 30 by 15 points, and 60 by 30 with a scale of 2; a diagram with a scale of 0.5 is
+  half the size of the same diagram, under a trusted scope and a contained scope in each link mode, with nothing
+  reported), `BlockLayouter_Layout_FigureWithSize_IsPlacedAtThatSize` (`size=200x100` is 150 by 75 points, and a
+  `width` still wins), `BlockLayouter_Layout_InlineImageWithScaleOrSize_KeepsItsOwnSize` (a picture in a line of text
+  with a scale or a size has that size and not the height of a line, and without them it has the height of a line), and
+  `BlockLayouter_Layout_ParameterThatThePictureDoesNotUse_IsPM0044WithTheLine` (a `theme` on a PNG file is one PM0044
+  warning with the line of the figure and the name of the option, for a figure and for a picture in a line of text, and
+  the picture is placed).
 - `BlockLayouter_Layout_InlineImage_Missing_PM0024AndAltText`,
   `BlockLayouter_Layout_InlineImage_PixelFallback_ReportedOnce`, and
   `BlockLayouter_Layout_InlineImageInTableCell_StaysAltText`: a missing picture is reported with the code, source and
