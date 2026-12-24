@@ -14,8 +14,11 @@ captions, and admonitions; the same file also holds tests of the parser, the the
 verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/BlockLayouterFigureTests.cs` (figures; the
 files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`),
 `Layout/BlockLayouterPictureOptionsTests.cs` (the size of a picture that has a scale or a size, and the report of an
-option that the picture does not use), and `Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
-resolved by `SignatoryModel`). `LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`,
+option that the picture does not use), `Layout/BlockLayouterMathTests.cs` (TeX math: inline equations on the baseline of
+their line, display equations, equation numbers and labels, and the equations that are written as their source), and
+`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
+resolved by `SignatoryModel`). `LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `MathRenderer`,
+`SignatoryModel`,
 `CodeHighlighter`, the theme, and the document model are documented dependencies and are used for real; a private block
 type that the unit does not know is defined in the tests to prove the fallback. Nothing is mocked. The tests that run
 the paginator over whole documents (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`,
@@ -47,6 +50,14 @@ measured as drawn, a number or a page label that is split, a space at the top of
 first of its block or on a style that did not ask for it, and a restated default that changes a row
 (`PrintMark-BlockLayouter-TocConnectorLine`, `-TocLeaderPitch`, `-TocLeaderGlyph`, `-TocNumberGap`,
 `-TocNumberGap-Unnumbered`, `-StackedRowGap`, `-SmallCaps`, `-TopSpace`, and `-FidelityPolishDefaults`).
+
+The criteria of TeX math are failures too: an inline equation that does not stand on the baseline of its text, a row
+that does not hold an equation above and below its baseline or that is drawn over another row, a line without math that
+changed, a display equation that is not on a row of its own, not centered, or split, a number that is not at the right
+edge on the baseline of the equation or that runs into it, a label that is not counted, registered, or resolved (also
+ahead of the equation), a duplicate label that is not reported, an equation that cannot be drawn and is lost or not
+reported, and math in a heading, a table cell, a caption, a term, or a link that is drawn or lost
+(`PrintMark-BlockLayouter-InlineMath`, `-DisplayMath`, `-EquationNumbers`, and `-MathProblems`).
 
 #### Test Scenarios
 
@@ -630,3 +641,49 @@ The scenarios of numbered cross-references are in `Layout/CrossReferenceTests.cs
   `BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText` (`PrintMark-BlockLayouter-CrossReferences`): the
   navigation marks of a heading and a caption hold "About Table 1" and "Like Table 1"; a reset forgets the labels, the
   page references, and the pending references; a reference inside a link is text with no link of its own.
+
+#### TeX Math
+
+These scenarios are in `Layout/BlockLayouterMathTests.cs`. The expectations are computed with a `MathRenderer` of the
+same font library, which is a documented dependency used for real, so that the positions are exact.
+
+- `BlockLayouter_Layout_InlineMath_StandsOnTheBaselineOfTheText`, `BlockLayouter_Layout_LinesWithoutMath_AreUnchanged`,
+  `BlockLayouter_Layout_TallInlineMath_GrowsTheRowUpAndDownWithoutOverlap`,
+  `BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines`,
+  `BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine`,
+  `BlockLayouter_Layout_MathInListQuoteAndEmphasis_IsDrawn`, and `BlockLayouter_Layout_Math_IsDeterministic`
+  (`PrintMark-BlockLayouter-InlineMath`): an inline equation is a vector drawing (no image) that comes between the text
+  before and after it, with its baseline at the baseline of the text, the size that the renderer gives, and no
+  diagnostic, in a row as high as a line; a paragraph of many lines with one small equation, and one without, have rows
+  of the height of a line; a fraction of fractions makes the row as high as a line plus the growth above the baseline
+  (the text moved down by it) plus the growth below, with the equation inside the row and every other row at a line; a
+  tall equation in a paragraph of several lines lies inside its own row; an equation of sixty terms is no wider than the
+  content width; equations in a list item, a quotation, emphasis, and strong text are all drawn; and the same text laid
+  out twice gives rows of the same heights and the same picture positions.
+- `BlockLayouter_Layout_DisplayMath_IsCenteredOnItsOwnRow`,
+  `BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight`, and
+  `BlockLayouter_Layout_WideNumberedMath_MakesRoomForTheNumber` (`PrintMark-BlockLayouter-DisplayMath`): a display
+  equation between two paragraphs is one row of its own with no text, centered on the content width, at least a line
+  high, with the size that the renderer gives, as a formula element of a paragraph element with the TeX as its
+  alternative text, with no label registered and nothing reported; a labeled narrow equation is still centered; and an
+  equation of forty terms with a label ends before the number starts.
+- `BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight`,
+  `BlockLayouter_Layout_NumberedMath_CountsAndRegistersTheLabels`,
+  `BlockLayouter_Layout_DuplicateEquationLabel_IsReported`,
+  `BlockLayouter_Layout_ReferenceToLaterEquation_ResolvesInTheSecondRun`, and
+  `BlockLayouter_Paginate_ForwardReferenceToEquation_IsALinkedNumber` (`PrintMark-BlockLayouter-EquationNumbers`): the
+  number `(1)` is the text of the row, ends at the right edge of the content, stands on the baseline of the equation in
+  the size of the body text, and is in the same paragraph element as the formula; of three equations the two with a
+  label are `(1)` and `(2)` and the one without has none and no anchor, each label is an equation of the registry with
+  its number, the destination `pm:equation-n` that is the anchor of its row, and the TeX as its title; two equations
+  with one label are both numbered and are one `PM0040`; a reference before its equation is `Equation ??` and asks for
+  another run in the first run, is `Equation 1` in the second, and a reference to a label that does not exist is one
+  `PM0039`; and in a paginated document both references (the bare and the bracket form) read "Equation 1" with a link to
+  `pm:equation-1`, and nothing is reported.
+- `BlockLayouter_Layout_MathWhereItIsNotDrawn_IsItsSourceAndReported` and
+  `BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported` (`PrintMark-BlockLayouter-MathProblems`): math in a
+  heading, a table cell, a term, and a link is written as its source with the dollar signs, no picture is made, and each
+  of the four is one `PM0045` warning whose message says that math is drawn in the text of a paragraph; an unsupported
+  command, a syntax error, and a character that no font has, inline and display, are written as their source, each is
+  one `PM0045` of the source that names the reason, the source name is the one of the document, and a labeled display
+  equation that is not drawn is written with its number after the source and is still registered under that number.

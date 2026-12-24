@@ -205,3 +205,10 @@ overrides:
       - prst
       - rels
       - xfrm
+  # The names of TeX commands in the math samples and tests are written as TeX spells them
+  - filename: "{samples/technical-build-notes/build-notes.md,test/**/*Math*Tests.cs,.textlint.yaml}"
+    words:
+      - infty
+      - mathbb
+      - mathrm
+      - pmatrix

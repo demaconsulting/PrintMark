@@ -1061,3 +1061,37 @@ sections:
               - MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028
               - MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028
               - MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide
+
+          - id: PrintMark-MarkdownParser-TexMath
+            title: >-
+              The MarkdownParser shall read TeX math with the rules of the Pandoc extension `tex_math_dollars`:
+              `$...$` is inline math when the opening dollar sign has a non-space character directly to its right and
+              the closing one has a non-space character directly to its left and no digit after it (the first dollar
+              sign after the opening one that is not escaped decides, so that `costs $5 and $6` stays text), a backslash
+              inside math escapes the next character, `$$...$$` is display math that may span soft line breaks of its
+              paragraph, and `$$...$$ {#eq:name}` is a numbered display equation (any other attribute block stays text);
+              shall end the paragraph before a display equation and start a new one after it, so that the equation is
+              a block of its own (a labeled equation also when it is alone); shall read math wherever text is read (a
+              heading, a list item, a quotation, a table cell, a footnote, a link) and never inside code; shall not read
+              the underscores and stars of math as emphasis; shall keep the math as typed for the places where it is
+              not drawn; shall read a text of hostile length in linear time; and shall read the dollar signs as plain
+              text when math is switched off.
+            justification: |
+              Documents of the Pandoc pipeline write equations as TeX between dollar signs, and prices, amounts, and
+              shell variables that contain a dollar sign must not turn into equations; the rules of Pandoc are what
+              the authors of those documents know, and a display equation must not stay inside the paragraph that
+              wraps it.
+            tests:
+              - MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex
+              - MarkdownParser_Math_RejectedForms_AreText
+              - MarkdownParser_Math_InCode_IsNeverMath
+              - MarkdownParser_Math_AmongText_KeepsTheTextAroundIt
+              - MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock
+              - MarkdownParser_Math_DisplayWithOtherAttributes_HasNoLabel
+              - MarkdownParser_Math_DisplayInParagraph_SplitsTheParagraph
+              - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
+              - MarkdownParser_Math_InContainers_IsReadWhereverTextIs
+              - MarkdownParser_Math_InHeading_AnchorFollowsTheTypedText
+              - MarkdownParser_Math_Off_LeavesDollarSignsAsText
+              - MarkdownParser_Math_HostileText_IsLinear
+              - TexMathSyntax_TryRead_EdgeCases_FollowTheRules

@@ -38,6 +38,7 @@ reference, which is the identity that layout gives them.
 | Table data cell | `TD` |
 | Caption | `Caption` |
 | Figure | `Figure` |
+| Formula (an equation) | `Formula` |
 | Table of contents | `TOC` |
 | Table of contents item | `TOCI` |
 | Note (a footnote) | `Note` |
@@ -60,8 +61,12 @@ compared with the open elements from the outside in; the open elements after the
 the missing elements of the path are begun from the outermost inwards, each as a child of the previous one (the first as
 a child of the document element). Each element that is begun gets the details of its node: a table header cell is marked
 as the head of its column (scope column), a cell whose node spans more than one column records the number of columns it
-spans, and a figure gets the alternative text of its node. Returns the element of the node, to tag the content with.
-Entering the node that is already innermost creates nothing.
+spans, a figure gets the alternative text of its node, and a formula gets the TeX text of its node (the `Alt` of the
+node) as its alternate description and as its replacement text (`ActualText`), because an equation is drawn as glyphs of
+a math font that cannot be read back as the text that the author wrote, and PDF/UA requires an alternate description for
+a formula. An inline equation is a `Formula` inside the paragraph element of its text; a display equation is a
+`Paragraph` element that holds the `Formula` and the text of its number. Returns the element of the node, to tag the
+content with. Entering the node that is already innermost creates nothing.
 
 ##### StructureTagger.TypeOf(node)
 

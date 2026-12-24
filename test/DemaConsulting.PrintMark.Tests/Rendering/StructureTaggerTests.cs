@@ -39,7 +39,8 @@ public class StructureTaggerTests
             (StructureKind.Toc, PdfStandardStructureType.TOC),
             (StructureKind.TocItem, PdfStandardStructureType.TOCI),
             (StructureKind.Note, PdfStandardStructureType.Note),
-            (StructureKind.Reference, PdfStandardStructureType.Reference)
+            (StructureKind.Reference, PdfStandardStructureType.Reference),
+            (StructureKind.Formula, PdfStandardStructureType.Formula)
         };
 
         // Act / Assert
@@ -308,6 +309,35 @@ public class StructureTaggerTests
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"/Scope\s*/Column", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
         Assert.Matches(new System.Text.RegularExpressions.Regex(@"/ColSpan\s+2", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)), pdf.Raw);
         Assert.Contains("Sales by quarter", pdf.Raw, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a formula node becomes a Formula element with the TeX as its alternate description and its replacement
+    ///     text, inside the paragraph that holds it.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_FormulaNode_CarriesTheTexAsAlternativeAndReplacementText()
+    {
+        // Arrange
+        using var document = PdfDocument.Create();
+        document.AddPage(PdfPageSize.Letter);
+        document.Language = "en-US";
+        document.StructureBuilder.EnablePdfUa("Title");
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var formula = new StructureNode(StructureKind.Formula, paragraph, alt: "E = mc^2");
+
+        // Act
+        var element = tagger.Enter(formula);
+        tagger.Finish();
+        using var pdf = PdfReadback.Open(document.ToArray());
+
+        // Assert
+        Assert.Equal("E = mc^2", element.AlternateDescription);
+        Assert.Equal("E = mc^2", element.ActualText);
+        Assert.Contains("/S /Formula", pdf.Raw, StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, read => read is { Type: "Formula", Alt: "E = mc^2" });
+        Assert.Contains("/ActualText (E = mc^2)", pdf.Raw, StringComparison.Ordinal);
     }
 
     /// <summary>

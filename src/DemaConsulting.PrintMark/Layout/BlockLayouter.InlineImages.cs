@@ -109,10 +109,13 @@ internal sealed partial class BlockLayouter
     /// <param name="baseline">The distance of the baseline from the top of a line of text.</param>
     /// <param name="node">The structure element of the paragraph.</param>
     /// <param name="grow">Receives how far the row grows above the line of text; the text is moved down by it.</param>
+    /// <param name="growDown">Receives how far the row grows below the line of text, for a picture that hangs under the baseline (an equation); the text does not move.</param>
     /// <returns>The row items in drawing order.</returns>
-    private static IRowItem[] ImageLineItems(TextLine line, double x, double lineHeight, double baseline, StructureNode node, out double grow)
+    private static IRowItem[] ImageLineItems(TextLine line, double x, double lineHeight, double baseline, StructureNode node, out double grow, out double growDown)
     {
-        grow = line.Segments.Where(segment => segment.Picture is not null).Max(segment => Math.Max(0, segment.Picture!.Height - baseline));
+        var pictures = line.Segments.Where(segment => segment.Picture is not null).Select(segment => segment.Picture!).ToList();
+        grow = pictures.Max(picture => Math.Max(0, picture.Height - baseline));
+        growDown = pictures.Max(picture => Math.Max(0, picture.Descent - (lineHeight - baseline)));
         var topOfText = grow;
         var items = new List<IRowItem>();
         var piece = new List<LineSegment>();
@@ -133,7 +136,7 @@ internal sealed partial class BlockLayouter
             if (segment.Picture is { } picture)
             {
                 EndPiece();
-                items.Add(new RowImage(cursor, topOfText + baseline - picture.Height, segment.Width, picture.Height, picture.Image, picture.Node, picture.Drawing, Inline: true));
+                items.Add(new RowImage(cursor, topOfText + baseline - picture.Height, segment.Width, picture.Height + picture.Descent, picture.Image, picture.Node, picture.Drawing, Inline: true));
                 cursor += segment.Width;
                 continue;
             }

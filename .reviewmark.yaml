@@ -87,6 +87,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs"   # integration tests (projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPictureOptionsTests.cs"  # integration (picture options)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMathTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryWideFigureTests.cs"  # integration (wide figures)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPandocParityTests.cs"  # integration tests (Pandoc)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs"  # integration tests (text fidelity)
@@ -171,6 +172,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs"           # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
@@ -188,6 +190,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/MarkdownParser.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/MarkdownParser.Pandoc.cs"                       # unit source
       - "src/DemaConsulting.PrintMark/PandocSyntax.cs"                                # unit source
+      - "src/DemaConsulting.PrintMark/TexMathSyntax.cs"                               # unit source (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTableTests.cs"       # unit tests
@@ -201,6 +204,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs"      # unit tests (brace diagrams)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureFragmentTests.cs"   # unit tests (picture fragments)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureAttributesTests.cs"  # unit tests (picture attributes)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserMathTests.cs"              # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -216,6 +220,7 @@ reviews:
       - "docs/verification/print-mark-library/document-model.md"                      # unit verification
       - "src/DemaConsulting.PrintMark/DocumentModel.cs"                               # unit source
       - "test/DemaConsulting.PrintMark.Tests/DocumentModelTests.cs"                   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserMathTests.cs"              # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserCrossReferenceTests.cs"    # unit tests (cross-references)
 
   # PrintMarkLibrary-CodeHighlighter Review (one per unit)
@@ -636,6 +641,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs"              # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.InlineImages.cs"           # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs"            # unit source
+      - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Math.cs"                   # unit source (TeX math)
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs"             # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs"            # unit source
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs"                 # unit source
@@ -648,6 +654,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathTests.cs"        # unit tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
@@ -704,6 +711,21 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
+
+  # PrintMarkLibrary-Layout-MathRenderer Review (one per unit)
+  - id: PrintMarkLibrary-Layout-MathRenderer
+    title: Review that PrintMarkLibrary Layout MathRenderer Implementation is Correct
+    context:
+      - "docs/design/print-mark-library.md"
+      - "docs/reqstream/print-mark-library.yaml"
+      - "docs/design/print-mark-library/layout.md"
+      - "docs/reqstream/print-mark-library/layout.yaml"
+    paths:
+      - "docs/reqstream/print-mark-library/layout/math-renderer.yaml"                 # unit requirements
+      - "docs/design/print-mark-library/layout/math-renderer.md"                      # unit design
+      - "docs/verification/print-mark-library/layout/math-renderer.md"                # unit verification
+      - "src/DemaConsulting.PrintMark/Layout/MathRenderer.cs"                         # unit source
+      - "test/DemaConsulting.PrintMark.Tests/Layout/MathRendererTests.cs"             # unit tests
 
   # PrintMarkLibrary-Layout-SvgTranslator Review (one per unit)
   - id: PrintMarkLibrary-Layout-SvgTranslator
@@ -929,6 +951,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tool.Tests/IntegrationTests.cs"          # integration tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/ProjectIntegrationTests.cs"   # integration tests (project mode)
       - "test/DemaConsulting.PrintMark.Tool.Tests/CrossReferenceIntegrationTests.cs"  # integration (cross-references)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/MathIntegrationTests.cs"      # integration tests (TeX math)
       - "test/DemaConsulting.PrintMark.Tool.Tests/Runner.cs"                    # test helper: runs the tool process
       - "test/DemaConsulting.PrintMark.Tool.Tests/LinkGate.cs"                  # test helper: link fixtures
       - "test/DemaConsulting.PrintMark.Tool.Tests/PdfFile.cs"                   # test helper: reads PDF files back

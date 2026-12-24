@@ -98,7 +98,10 @@ internal enum StructureKind
     Note,
 
     /// <summary>The reference to a footnote in the running text; it holds the link to the note.</summary>
-    Reference
+    Reference,
+
+    /// <summary>A mathematical formula (TeX math): drawn as vector graphics, with the TeX text as its alternative text; the node carries it.</summary>
+    Formula
 }
 
 /// <summary>
@@ -132,7 +135,7 @@ internal sealed class StructureNode
     ///     The depth of a heading in the outline of the document (1 for a top-level heading); 0 for every other kind.
     /// </param>
     /// <param name="columnSpan">The number of columns a table cell spans; 1 for every other kind.</param>
-    /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>; <see langword="null"/> for every other kind.</param>
+    /// <param name="alt">The alternative text of a <see cref="StructureKind.Figure"/>, or the TeX text of a <see cref="StructureKind.Formula"/>; <see langword="null"/> for every other kind.</param>
     /// <param name="dest">The name of the destination of a <see cref="StructureKind.Link"/> inside the document; <see langword="null"/> otherwise.</param>
     /// <param name="id">The identifier of the element in the file (a <see cref="StructureKind.Note"/> needs one); <see langword="null"/> for none.</param>
     public StructureNode(
@@ -176,7 +179,7 @@ internal sealed class StructureNode
     public int ColumnSpan { get; }
 
     /// <summary>
-    ///     Gets the alternative text of a figure; <see langword="null"/> for every other kind.
+    ///     Gets the alternative text of a figure, or the TeX text of a formula; <see langword="null"/> for every other kind.
     /// </summary>
     public string? Alt { get; }
 

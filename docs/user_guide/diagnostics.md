@@ -25,7 +25,8 @@ In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (
 is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
 alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`, `PM0025`), the image
 of a page layer that cannot be used (`PM0019`), an option of a picture that does nothing (`PM0044`), a character that no
-font has (`PM0035`), and a cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`) are errors, the
+font has (`PM0035`), a cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`), and an equation that is
+shown as its TeX source (`PM0045`) are errors, the
 warnings that are found while a project or theme is loaded become errors (an unknown key, a file pattern that matches no
 file, a metadata override with a list index that cannot be applied, and the like), a finding of the PDF/A checker
 (`PM0034`) is an error, and a field without a value (`PM0015`) in the output file name of a project is an error. A field
@@ -80,6 +81,7 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
 | `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
 | `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
 | `PM0044` | Warning (Error, strict) | A picture option does nothing: unknown, or not used by the kind of picture |
+| `PM0045` | Warning (Error, strict) | An equation is shown as TeX: it cannot be drawn, or is in a heading |
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 
@@ -232,6 +234,14 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
   or an option is given twice with different values. The message names the option and the picture. It is an error in a
   strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
   Markdown*.
+- `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. Two
+  things cause it. The equation cannot be drawn: it has a syntax error, it uses a TeX command or environment that is
+  not supported (the message names it and its column), it uses a character that no bundled font has, or it is too large
+  or too complex. Or the equation stands where math is not drawn: a heading, a table cell, a caption, a term of a
+  definition list, or the text of a link. A numbered display equation that is shown as source still gets its number.
+  Rewrite or simplify the equation, or move it into the text of a paragraph. It is an error in a strict build, so a
+  document with a lost equation is not published. A document with `canvasnet-math: false` reports nothing, because there
+  the dollar signs are plain text. See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
   pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not
@@ -254,7 +264,9 @@ while the pages are laid out, stay warnings. See *Command-Line Reference*.
   (`imageClass` and `format` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
 - `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:
   `@fig:boot` with no `{#fig:boot}`. The reference prints "Figure ??". Check the spelling, or add the label. It is an
-  error in a strict build, so a document with a broken reference is not published. `PM0040` means that two targets have
+  error in a strict build, so a document with a broken reference is not published. An `@eq:` reference also has no
+  target when `canvasnet-math: false` turns math off, because no equation is numbered then. `PM0040` means that two
+  targets have
   the same label (the message names the first); the references go to the first, so rename the second. `PM0041` means
   that the target of a reference has no number (its headings are not numbered, or its caption is not numbered or is
   missing); the reference prints the title of the target. Both are errors in a strict build too. See *Cross-References*

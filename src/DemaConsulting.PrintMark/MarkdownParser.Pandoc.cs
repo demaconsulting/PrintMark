@@ -456,7 +456,7 @@ internal static partial class MarkdownParser
             _line = line;
             try
             {
-                if (TryParse(markdown) is { Count: 1 } syntax && syntax[0] is Md.ParagraphBlock { Inline: { } inline })
+                if (TryParse(markdown, _math) is { Count: 1 } syntax && syntax[0] is Md.ParagraphBlock { Inline: { } inline })
                 {
                     return ConvertInlines(inline);
                 }

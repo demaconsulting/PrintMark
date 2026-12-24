@@ -286,6 +286,30 @@ public class LineBreakerTests
     }
 
     /// <summary>
+    ///     Proves that an inline picture that hangs below the baseline (an equation) keeps its descent through the line: the
+    ///     segment carries the same picture, with the part above and the part below the baseline, and a picture without a
+    ///     descent has none.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment()
+    {
+        // Arrange
+        var style = Style();
+        var hanging = new InlinePicture(9, null, null, null, 4);
+        var standing = new InlinePicture(9, null, null, null);
+        IInlineItem[] items = [Run("alpha "), new InlineImageItem(12, hanging, style), Run(" beta "), new InlineImageItem(8, standing, style)];
+
+        // Act
+        var lines = LineBreaker.Break(items, 500, false);
+
+        // Assert
+        var pictures = lines.SelectMany(line => line.Segments).Select(segment => segment.Picture).OfType<InlinePicture>().ToList();
+        Assert.Equal([4d, 0d], pictures.Select(picture => picture.Descent));
+        Assert.Equal([9d, 9d], pictures.Select(picture => picture.Height));
+        Assert.Same(hanging, pictures[0]);
+    }
+
+    /// <summary>
     ///     Proves that an inline picture is measured by its width, is a word that is never split, sticks to the text next
     ///     to it, goes to the next line when it does not fit, and counts in the natural widths.
     /// </summary>

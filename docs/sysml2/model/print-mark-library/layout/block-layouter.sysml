@@ -106,7 +106,7 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     attribute def LabelEntry {
-        doc /* A target that a numbered cross-reference can name, registered where its number is made (a figure, table, listing, or heading; later equations through the registration call): the kind, the name without its prefix, the number a reference writes (empty when the target printed none), the destination links go to, the title, whether it is an appendix, its depth, and its place in the source. */
+        doc /* A target that a numbered cross-reference can name, registered where its number is made (a figure, table, listing, heading, or numbered display equation): the kind, the name without its prefix, the number a reference writes (empty when the target printed none), the destination links go to, the title, whether it is an appendix, its depth, and its place in the source. */
         attribute kind : String;
         attribute name : String;
         attribute number : String;
@@ -134,7 +134,7 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings (also unnumbered and unlisted ones), lists (with the markers of every numbering, and task boxes), definition lists, footnotes at the bottom of the page, numbered cross-references, page breaks (the next row starts a page), quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), pictures inside the text of a paragraph (drawn on the line, in the order of the sentence), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), and the table of contents and lists of figures and tables. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings (also unnumbered and unlisted ones), lists (with the markers of every numbering, and task boxes), definition lists, footnotes at the bottom of the page, numbered cross-references, page breaks (the next row starts a page), quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), pictures inside the text of a paragraph (drawn on the line, in the order of the sentence), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), TeX math (inline equations drawn as vector graphics on the baseline of their line, whose row grows up and down to hold them, and display equations on a row of their own, centered, with a number at the right edge and a cross-reference label when they have a label; an equation that cannot be drawn, and math in a heading, a table cell, a caption, a term, or a link, is written as its TeX source and reported as PM0045), and the table of contents and lists of figures and tables. The row types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -147,6 +147,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.InlineImages.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Math.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
@@ -161,6 +162,7 @@ package PrintMarkLibrary_BlockLayouter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPictureOptionsTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
@@ -187,6 +189,9 @@ package PrintMarkLibrary_BlockLayouter {
         dependency BlockLayouter to PrintMarkLibrary_TableLayouter::TableLayouter;
         dependency BlockLayouter to PrintMarkLibrary_ImageLibrary::ImageLibrary;
         dependency BlockLayouter to PrintMarkLibrary_SignatoryModel::SignatoryModel;
+
+        // The vector drawing and the measures of an equation come from the math renderer
+        dependency BlockLayouter to PrintMarkLibrary_MathRenderer::MathRenderer;
         dependency BlockLayouter to PrintMarkLibrary_CodeHighlighter::CodeHighlighter;
 
         // The empty text of a signatory group is a field template, and a generated part is asked for by its part kind

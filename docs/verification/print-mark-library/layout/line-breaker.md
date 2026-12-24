@@ -59,6 +59,10 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   one at the end leaves no empty line and consecutive ones leave blank lines.
 - `LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured`: an inline picture is a word of its own width that moves
   to the next line when it does not fit, keeps its picture in a segment of its own, and counts in the natural widths.
+- `LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment` (`PrintMark-LineBreaker-InlineMathDescent`):
+  a line of text with a picture that hangs 4 points below the baseline and one that has no depth keeps the same
+  `InlinePicture` object on each segment, the depths are 4 and 0 and the heights above the baseline are 9 for both, so
+  that the layout can grow the row of the line for what hangs below the text.
 - `LineBreaker_Break_NoText_ReturnsNoLines`: nothing, only white space, and only a forced break give no lines.
 - `LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits`: a very long word is split, fits, and
   loses nothing.

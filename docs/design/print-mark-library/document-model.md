@@ -52,6 +52,8 @@ file.
 | `CrossReference` | Inline | `Items` (`ReferenceItem`), `Text` |
 | `Span` | Inline | `ClassName`, `Content` |
 | `InlineImage` | Inline | `Picture`, `Alt` |
+| `InlineMath` | Inline | `Tex`, `Display`, `Source`, `Label`, `Line` |
+| `MathBlock` | Block | `Tex`, `Source`, `Label` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
@@ -107,6 +109,16 @@ What the fields hold:
 - `InlineImage.Picture` is a `PictureRef` of a local file (its `Width` and `Height` are the size of the attributes
   written after the image, or null) and `Alt` is the alternative text, empty for a decorative picture; its `PlainText`
   is the alternative text, so the words of a sentence are the same whether the picture is drawn or written as text.
+- `InlineMath` is TeX math inside running text as the Pandoc rules of `tex_math_dollars` read it: `Tex` is the text
+  between the dollar signs (trimmed), `Display` tells whether it was written with two dollar signs on each side, and
+  `Source` is the math as typed, with its dollar signs; the `PlainText` is `Source`, so where the layout does not draw
+  math (a heading, a table cell, a caption, a term, a link) the text is what the author typed, and the identifier of a
+  heading is made from it. `Label` (`eq:energy`, or null) and `Line` (one-based, 0 when unknown) belong to a display
+  equation that stays an inline, which is one inside emphasis or a link.
+- `MathBlock` is a display equation on a row of its own (the parser splits the paragraph around it): `Tex`, `Source`
+  (the math as typed with its double dollar signs, which stands where the equation cannot be drawn), and `Label`, the
+  identifier as written (`eq:energy`) of a numbered equation or null for an equation without a number. Its `SourceName`
+  and `Line` are those of every block.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

@@ -191,3 +191,19 @@ sections:
               for the reference where no layout is at hand.
             tests:
               - CrossReference_Items_AreCopiedAndCompareByValue
+
+          - id: PrintMark-DocumentModel-Math
+            title: >-
+              The DocumentModel shall describe TeX math as an inline that carries the TeX text, whether it was written
+              as display math, the math as typed with its dollar signs (which is its text where no layout is at hand),
+              and the line, and as a block for a display equation that carries the TeX text, the math as typed, and the
+              label of a numbered equation.
+            justification: |
+              Layout draws the equation, so the model must keep the TeX, and it must keep what was written so that the
+              words of a heading or a sentence, and the text where the math is not drawn, are what the author typed.
+            tests:
+              - MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex
+              - MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock
+              - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
+              - DocumentModel_InlineMath_CarriesTexSourceLabelAndLine
+              - DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel

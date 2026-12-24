@@ -114,7 +114,10 @@ can show, replaced by a question mark; a warning, an error in strict mode), `PM0
 not define, a warning), `PM0042` (an appendix marker that has no effect, a warning that stays a warning in strict mode;
 it comes from the parser and the block layouter), `PM0039`, `PM0040`, and `PM0041` (a numbered cross-reference to a
 label that does not exist, a label that two targets have, and a target that has no number; found by the block layouter,
-warnings that are errors in strict mode); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link
+warnings that are errors in strict mode), `PM0045` (TeX math that is shown as its TeX source: a syntax error, a command
+or environment that CanvasNet does not support, a character that no font has, an equation that is too large, or math in
+a heading, a table cell, a caption, a term, or a link, where math is not drawn; found by the block layouter, a warning
+that is an error in strict mode); the compiler and renderer `PM0009` (no content, a note), `PM0010` (a link
 address that could not be written, a warning), `PM0011` (finding of the accessibility check, a warning), `PM0033` (no
 document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A check). Codes are never reused or
 renumbered; `PM0008` (a character replaced by a question mark) is retired and no longer reported, because `PM0035` now
@@ -134,9 +137,11 @@ The private core that every `Compile` overload calls, for sources with or withou
    Without a project the same merge (`MergeInfo`) is done after the parse (step 3) with the metadata of the front matter
    of the sources (see *Plain sources and front matter*).
 3. Build the link targets (`LinkTargets`) from the names of the sources, or from the content resolver when there is one
-   (see *The content resolver*), with the base address (options before project) and the
-   strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
-   the parser; without a project read the front matter (step 2); when the document has no blocks add the note `PM0009`.
+   (see *The content resolver*), with the base address (options before project) and the strict flag of the project;
+   parse with `MarkdownParser.Parse(sources, links)` (TeX math is read; when the document has math and its metadata
+   switches it off the sources are parsed again with the dollar signs as plain text, see *TeX math switch*); start the
+   diagnostics with those of the parser; without a project read the front matter (step 2); when the document has no
+   blocks add the note `PM0009`.
 4. Choose the title (see *Title*), then the theme. With a project the layers of the project (or the built-in theme) and
    the command-line scalar options are merged by `ThemeLayers.Layer`; without a project the layers are the built-in
    theme, the theme sources of the options in list order (`ThemeLayers.FromSources`, see *Theme sources*), and the
@@ -152,12 +157,13 @@ The private core that every `Compile` overload calls, for sources with or withou
    matter, the generated documents, and the flag of the part that says whether its headings are in the contents
    (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics through
    `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`, `PM0024`,
-   `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, or `PM0044` becomes an error, so a missing
-   figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost its vector
-   drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter that the chart does not
-   declare), or a cross-reference to a label that does not exist (a duplicate label, a target without a number) cannot
-   pass a strict build, while the placeholder text, the pixels, or the question mark is still laid out; every other
-   layout warning, and every diagnostic without a project, is added as it is.
+   `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, or `PM0045` becomes an error, so a
+   missing figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost
+   its vector drawing, a picture option that did nothing (the theme of a PDF page, a chart parameter that the chart does
+   not declare), an equation that is shown as its TeX source, or a cross-reference to a label that does not exist (a
+   duplicate label, a target without a number) cannot pass a strict build, while the placeholder text, the pixels, the
+   TeX source, or the question mark is still laid out; every other layout warning, and every diagnostic without a
+   project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics.
@@ -288,6 +294,18 @@ project, and is not used. The layered metadata is also the metadata that the hea
 PDF/A and attachments read, so `{author}` and `date` of the front matter work without a project. The compiler is the
 place for this, rather than the command-line tool, because the library entry `Compile(sources, ...)` must behave the
 same for every caller and the tool's `CompileFunction` seam then needs no change.
+
+#### TeX math switch
+
+TeX math is read by default. The metadata key `canvasnet-math` (the key of the Pandoc filter of CanvasNet) turns it off
+when its value is `false`, `no`, or `off` in any case: it is read from the final metadata (the metadata of a project
+with its overrides, which include `--meta canvasnet-math=false`, or, without a project, the front matter of the
+sources). The metadata is only known after the front matter is read, so the compiler parses once with math on, and when
+`ParseResult.HasMath` says that the sources hold math and `IsMathEnabled` finds the switch off, it parses again with
+`MarkdownParser.Parse(sources, links, math: false)`, which leaves every dollar sign as plain text; a document without
+math is never parsed twice. Nothing is reported for a document with math off, and since no equation is numbered an
+`@eq:` reference has no target (`PM0039`). The unit also lists `PM0045` in `ApplyStrictToLayout`, as described under
+*The pipeline*.
 
 #### Source validation
 
@@ -425,12 +443,13 @@ stream) are the .NET exceptions of the operation and are not converted. Nothing 
 produces diagnostics of severity error only for strict-mode link problems (a link target that cannot be linked,
 `PM0006`, and a link target that is not found, `PM0028` (and an anchor that several files have, `PM0043`); all are
 errors in strict mode), strict-mode problems of the layout stage (`PM0019`, `PM0022`, `PM0024`, `PM0025`, `PM0026`,
-`PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, and `PM0044`, made errors by `ApplyStrictToLayout`; `PM0044` of an
-attribute that nothing reads is made an error by the parser when the targets are strict) and PDF/A findings of a
+`PM0035`, `PM0038`, `PM0039`, `PM0040`, `PM0041`, `PM0044`, and `PM0045`, made errors by `ApplyStrictToLayout`; `PM0044`
+of an attribute that nothing reads is made an error by the parser when the targets are strict) and PDF/A findings of a
 strict project; the severity exists so that callers (the command-line tool) can report their own errors in the same
 form.
 
-The image problems, the missing glyph, and the text overflow are the only warnings of the layout stage that strict mode
+The image problems, the missing glyph, the equation that is shown as its source, and the text overflow are the only
+warnings of the layout stage that strict mode
 escalates. They are escalated in the compiler, not in the layout, because they are findings that the author can fix and
 that a controlled document must not publish (the placeholder looks like content in the PDF file, and a question mark
 stands where the author wrote a character that no font has), and the text that does not fit a layer or the signer block

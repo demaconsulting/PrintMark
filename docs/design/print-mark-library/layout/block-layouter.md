@@ -7,7 +7,8 @@ several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
 captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
 `BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes),
-`BlockLayouter.InlineImages.cs` (pictures inside text), `BlockLayouter.ListMarkers.cs` (the markers of numbered lists),
+`BlockLayouter.InlineImages.cs` (pictures inside text), `BlockLayouter.Math.cs` (TeX math: inline and display
+equations and their numbers), `BlockLayouter.ListMarkers.cs` (the markers of numbered lists),
 `BlockLayouter.PageBreaks.cs` (page breaks),
 `BlockLayouter.Appendices.cs` (appendix numbering), `BlockLayouter.CrossReferences.cs` (numbered cross-references; the
 registry and formatter types are in `CrossReferences.cs`), and
@@ -333,8 +334,9 @@ the `anchor` argument of `AppendText`), with the counter of the caption as the n
 number captions or the target has no caption), and `LayoutHeading` registers a heading whose anchor is `sec:name` with
 the plain number of its `HeadingNumber` (`A` for an appendix, so that a reference writes "Appendix A" and "Section
 A.1"), its destination, its depth, and its title. A target with a label of another prefix than its own (`{#tbl:x}` on a
-figure) is not registered. `RegisterLabel` is the seam through which a later feature registers a new kind of target (the
-numbered equations of TeX math): it takes the kind, the name, the number that a reference writes, the destination (a
+figure) is not registered. `RegisterLabel` is the seam through which each new kind of target is registered; the numbered
+equations of TeX math use it (see *TeX math*): it takes the kind, the name, the number that a reference writes, the
+destination (a
 `FlowRow.Anchors` entry or a navigation mark of the row that carries the equation), the title, and the place; a second
 registration of the same kind and name is refused and reported (`PM0040`, a warning that strict mode makes an error), so
 the references go to the first.
@@ -497,10 +499,54 @@ that line, in the order of the sentence: the pieces of text (`RowText` at the x 
 widths of the segments before it, and the extra space of a justified line give) and the pictures (`RowImage` with the
 flag `Inline`). The bottom of a picture is on the baseline; a picture taller than the room above the baseline makes the
 row grow by the difference (`FlowRow.Height` is the line height plus the growth) and the pieces of text are moved down
-by the same amount (`RowText.Top`), so that a row is never drawn over the one above it. The paginator places an inline
+by the same amount (`RowText.Top`), so that a row is never drawn over the one above it. A picture that hangs under the
+baseline (an equation, see *TeX math*; `InlinePicture.Descent`, 0 for an image) makes the row grow downward as well, by
+what its depth is more than the room that the line has below its baseline (`growDown`, which `ImageLineItems` returns
+beside `grow`); the text does not move for it, and the row of a line without a picture, and the row of a line whose
+pictures are images, are what they were. The paginator places an inline
 picture in the order of the row (`PlaceRows`), between the text before and after it, so that the structure tree reads
 text, figure, text; the renderer and the structure tagger are not changed (a figure element that is a child of the open
 paragraph element is begun and ended around the picture).
+
+##### TeX math
+
+TeX math is drawn by `BlockLayouter.Math.cs` with the `MathRenderer` unit, which the layouter makes when it meets the
+first equation (`Equations`, with the font library of the layouter). The renderer gives a drawing and the width, the
+ascent, and the descent in points, or no drawing and the reasons (see *MathRenderer Design*).
+
+*Inline math.* `Flatten` hands each `InlineMath` to `FlattenMath`. In the text of a paragraph the equation is rendered
+at the font size and in the color of the text around it, as inline or as display math as written (a display equation
+that stayed an inline, inside emphasis), scaled down to the width of the frame when it is wider, and added as an
+`InlineImageItem` of its width whose `InlinePicture` has the ascent as its height, the descent as its `Descent`, the
+drawing, and a `Formula` structure element (a child of the element of the paragraph) with the TeX text as its
+alternative text. The line breaker treats it as a word (see *Inline images*), the baseline of the equation is the
+baseline of the line, and the row of its line grows up by what the equation rises above the text and down by what it
+hangs below the room under the baseline (`growDown`), so a fraction or a sum with limits is never drawn over the row
+above or below it, in a paragraph of several lines as well. A line without math is laid out as before.
+
+*Display math.* `LayoutMathBlock` lays out a `MathBlock` as one row that the paginator never splits (a group of one
+line). The paragraph structure element of the row holds the `Formula` element and the number. The equation is rendered
+as display math in the body style (the list line height inside a list), scaled to the room that the frame leaves beside
+the number (the width of the number and a gap of 12 points), and centered in the frame, moved to the left only as far as
+the number needs. The row is as high as a line of text at least, above and below the baseline of the equation, with the
+spacing before and after of the body text (none in a tight list).
+
+*Equation numbers.* Only an equation with a label is numbered. The counter counts the labeled display equations of the
+document in order, and the number is printed as `(n)` in the body text style against the right edge of the frame, on the
+baseline of the equation. The label (`eq:name`) is registered with `RegisterLabel` as a target of the kind
+`LabelKind.Equation` with the number `n`, the destination `pm:equation-n` that is the `Anchors` entry of the row, and
+the TeX text as its title, and a second equation with the same label is refused and reported as `PM0040`, so `@eq:name`
+and `[@eq:a; @eq:b]` resolve like any other reference, with the prefixes `Equation` and `Equations` of the theme
+(`ReferencePrefix("Equation", "Equations")`), a reference before the equation on the second run (the numbers cannot
+change between runs). `Reset` sets the counters back to 0. There are no theme keys of its own: the equation uses the
+body style, the cross-reference style, and the color of the text.
+
+*Where math is not drawn.* An equation that cannot be drawn is written as its TeX source as typed, with the dollar signs
+(a display equation centered on its row, with its number after it when it has a label, and the label registered all the
+same), and reported as `PM0045`, a warning, with the reasons of the renderer, the source quoted (at most 60 characters),
+and the line. Math anywhere but in the text of a paragraph (a heading, a table cell, a caption, a definition term, the
+text of a link) is not drawn at all: its source is written in its place, and `PM0045` says that math is drawn in the
+text of a paragraph. Nothing the author typed is lost.
 
 ##### Signatory blocks
 
@@ -693,7 +739,8 @@ Null arguments raise `ArgumentNullException`. A block of a kind the unit does no
 (`PM0007`) carrying its source and line, and the remaining blocks are laid out. Characters that cannot be shown are
 replaced and reported. A picture, diagram, or style that cannot be used is reported and replaced as described under
 *Figures* and *Signatory blocks*; a code block that is too wide and a table that is too narrow are reported and still
-laid out. The unit never throws for the content of a document: a problem is a diagnostic and a fallback.
+laid out; an equation that cannot be drawn is written as its TeX source and reported (`PM0045`). The unit never throws
+for the content of a document: a problem is a diagnostic and a fallback.
 
 #### Dependencies
 
@@ -703,6 +750,7 @@ laid out. The unit never throws for the content of a document: a problem is a di
 - **TableLayouter**: the widths of the columns of tables and signer tables.
 - **ImageLibrary**: the pictures of figures (as a vector drawing or as pixels, with the reason when pixels are used
   instead of a drawing, which it reports as `PM0038`).
+- **MathRenderer**: the vector drawing and the measures of an equation, or the reasons why it cannot be drawn.
 - **SignatoryModel**: the groups and signers of the signatory blocks and the expansion of anchor and field name
   patterns.
 - **CodeHighlighter**: the tokens of a code block.

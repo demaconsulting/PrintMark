@@ -25,7 +25,9 @@ the Pandoc import, the metadata layers, themes, page templates, header fields, p
 images, diagrams, numbering, code highlighting, admonitions, the table of contents, bookmarks, cross-file links,
 signatories, the revision history, attachments, PDF/A, and custom fonts) are verified the same way, by scenarios that
 compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios are
-in `PrintMarkLibraryFeatureTests.cs` and `PrintMarkLibraryPictureOptionsTests.cs`; the scenarios of signatories,
+in `PrintMarkLibraryFeatureTests.cs` and `PrintMarkLibraryPictureOptionsTests.cs`; the scenarios of TeX math (inline,
+display, and numbered equations, their numbers and references, their structure, and the switch that turns them off) are
+in `PrintMarkLibraryMathTests.cs`, and those of the tool in `MathIntegrationTests.cs`; the scenarios of signatories,
 signature fields, and the revision history are in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the
 Layout folder, whose tests carry the system prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the
 text fidelity features (letter spacing, the gap between a number and its title, inline code and list typography, the
@@ -1318,3 +1320,30 @@ The brace form of diagram fences and the links to headings of other files are in
   `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
   bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
   accessibility finding.
+
+#### TeX math
+
+The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and through a contained scope) and
+`MathIntegrationTests.cs` (the tool as a process):
+
+- `PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations` (`PrintMark-Lib-TexMath`, a theory of PDF/A-3a, 3b,
+  and 3u): a chapter with inline equations, an unnumbered display equation, two numbered ones, a reference ahead
+  (`@eq:kinetic`), a reference back, and a price (`$5, or $6`) compiles in memory, with no file, and no diagnostic; the
+  file has one formula element for each equation with the TeX as its alternative text, the numbers `(1)` and `(2)` (and
+  no `(3)`), the references "Equation 2" and "Equation 1", the price as text, no finding of the accessibility checker,
+  and the same bytes when compiled again.
+- `PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff` (`PrintMark-Lib-TexMath` and
+  `PrintMark-Lib-TexMathReported`): a strict PDF/A-3u project that reads its file through a contained scope has the same
+  eight formula elements and no diagnostic, and with `canvasnet-math: false` in its metadata the same text has no
+  formula, shows `$E = mc^2$` and `$$E = mc^2$$ {#eq:energy}` as typed, reports nothing, and has no accessibility
+  finding.
+- `PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers` (`PrintMark-Lib-TexMath`, a theory of three PDF/A
+  levels): the tool compiles a document with equations and references with `--strict --pdfa` with exit code 0, nothing
+  on the standard error, the text "see Equation 1 and Equation 2." with the numbers `(1)` and `(2)` and the price as
+  text, and the same bytes on a second run.
+- `PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-TexMathReported`): an equation
+  with an unsupported command is the warning `PM0045` with the file, the line, and the command, exit code 0, and a file
+  that shows the TeX source in its place; with `--strict` it is an error, exit code 1, and no file.
+- `PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText` (`PrintMark-Lib-TexMathReported`): with
+  `canvasnet-math: false` in the metadata of the project, and with `--meta canvasnet-math=false`, both with `--strict`,
+  the exit code is 0, `PM0045` is not reported, and the text of the file shows the dollar signs and the TeX as typed.

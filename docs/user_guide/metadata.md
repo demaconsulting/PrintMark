@@ -94,9 +94,13 @@ Most keys are yours to choose. These are read by PrintMark itself:
 | `date` | The document date that PDF/A and attachments record, in an ISO format such as `2026-11-30` |
 | `author`, `reviewer`, `approver` | The default signature groups, see *Signatories, Revisions, and Attachments* |
 | `revisions` | The list of the revision history |
+| `canvasnet-math` | `false` (also `no` or `off`) leaves the dollar signs as text, see *Math* in *Writing Markdown* |
 
 Without a `title`, the title is the text of the first level-1 heading, then the name of the first input file without its
 folder and extension, then `Untitled`.
+
+`canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
+`--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.
 
 ## Fields
 

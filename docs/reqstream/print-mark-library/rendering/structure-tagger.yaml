@@ -138,3 +138,15 @@ sections:
                 tests:
                   - StructureTagger_TypeOf_EveryKind_MapsToStandardType
                   - StructureTagger_Enter_NoteNode_GetsAUniqueIdentifierEachTimeItIsBegun
+
+              - id: PrintMark-StructureTagger-Formula
+                title: >-
+                  The StructureTagger shall tag an equation as a formula, inside the paragraph that holds it, with the
+                  TeX text of the equation as its alternate description and as its replacement text.
+                justification: |
+                  An equation drawn as glyphs of a math font cannot be read by a person who cannot see it, nor
+                  extracted as text; PDF/UA requires an alternate description for a formula, and the TeX is the text
+                  that the author wrote.
+                tests:
+                  - StructureTagger_TypeOf_EveryKind_MapsToStandardType
+                  - StructureTagger_Enter_FormulaNode_CarriesTheTexAsAlternativeAndReplacementText

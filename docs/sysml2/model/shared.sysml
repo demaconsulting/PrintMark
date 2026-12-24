@@ -24,7 +24,7 @@ package SharedPackages {
     }
 
     part def CanvasNetPackage {
-        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures, Mermaid, PlantUML, and Vega-Lite diagrams, the pages of PDF files, slides, Visio pages, and OpenSCAD models, and decodes raster pictures, into pixels (with the page, slide, or view chosen by the fragment of the link), and gives diagrams and SVG pictures as SVG text (paths and text elements) in memory from a stream and a location, reading every file that a picture names (the image of an SVG, the data of a chart, the include of a diagram) through the resolver that it is given. */
+        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures, Mermaid, PlantUML, and Vega-Lite diagrams, the pages of PDF files, slides, Visio pages, and OpenSCAD models, and decodes raster pictures, into pixels (with the page, slide, or view chosen by the fragment of the link), gives diagrams and SVG pictures as SVG text (paths and text elements) in memory from a stream and a location, reading every file that a picture names (the image of an SVG, the data of a chart, the include of a diagram) through the resolver that it is given, and lays out TeX math and gives it as SVG text with the baseline, the height above it, and the depth below it, and names the commands it does not support (the MathMl package that the viewer brings). */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/canvas-net.md");

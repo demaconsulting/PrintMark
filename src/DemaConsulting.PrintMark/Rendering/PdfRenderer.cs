@@ -652,6 +652,18 @@ internal sealed class PdfRenderer
         element.BoundingBox = new PdfRectangle(bounds.X, _pageHeight - bounds.Bottom, bounds.X + bounds.Width, _pageHeight - bounds.Y);
         using (content.Tag(element))
         {
+            // A formula is drawn as glyphs of a math font that text extraction cannot map back to the TeX that was written, so the
+            // drawing is a span whose replacement text is that TeX (the same text as the alternate description of the element)
+            if (picture.Node.Kind == StructureKind.Formula && picture.Node.Alt is { Length: > 0 } tex)
+            {
+                var properties = new PdfDictionary();
+                properties.Add(ActualTextKey, PdfString.FromText(tex));
+                content.BeginMarkedContent(SpanTag, properties);
+                DrawPicture(content, picture);
+                content.EndMarkedContent();
+                return;
+            }
+
             DrawPicture(content, picture);
         }
     }

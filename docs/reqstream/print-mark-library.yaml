@@ -1406,6 +1406,58 @@ sections:
           - PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject
           - PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn
 
+      - id: PrintMark-Lib-TexMath
+        title: >-
+          The library shall draw TeX math as vector graphics of the text of a paragraph with the rules of the Pandoc
+          extension `tex_math_dollars` (`$...$` inline, standing on the baseline of its line, and `$$...$$` display,
+          centered on a row of its own, so that currency such as `$5 and $6` stays text), number the display equations
+          that have a label (`$$...$$ {#eq:name}`) and let `@eq:name` refer to them with the number and a link, tag
+          every equation as a formula with its TeX as alternative and replacement text, and give the same file for the
+          same input, a valid PDF/A file, and an accessible structure.
+        tags: [system]
+        justification: |
+          Technical and scientific documents are full of formulas; they are written as TeX between dollar signs in the
+          Pandoc pipeline that the authors know, and they must be sharp at any zoom, stand on the line they belong to,
+          be numbered and referred to like figures and tables, and be understood by a person who cannot see them,
+          without a TeX installation, a browser, or an image that is made by another program.
+        children:
+          - PrintMark-MarkdownParser-TexMath
+          - PrintMark-DocumentModel-Math
+          - PrintMark-MathRenderer-Vector
+          - PrintMark-BlockLayouter-InlineMath
+          - PrintMark-BlockLayouter-DisplayMath
+          - PrintMark-BlockLayouter-EquationNumbers
+          - PrintMark-LineBreaker-InlineMathDescent
+          - PrintMark-StructureTagger-Formula
+          - PrintMark-PdfRenderer-FormulaText
+        tests:
+          - PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations
+          - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
+          - PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers
+
+      - id: PrintMark-Lib-TexMathReported
+        title: >-
+          The library shall show TeX math that it cannot draw (a syntax error, a command or environment that is not
+          supported, a character that no font has, an equation that is too large, and math in a heading, a table cell, a
+          caption, a term, or a link) as its TeX source, and report it as PM0045, a warning that names the reason and
+          the equation and that is an error in a strict project, shall draw no equation whose reasons it cannot give,
+          and shall read the dollar signs as plain text, with nothing reported, when the metadata key `canvasnet-math`
+          is `false`.
+        tags: [system]
+        justification: |
+          An equation that disappears, or that is drawn wrong, is a silent error in a technical document; the author
+          must see what was written, be told why it is not drawn, and be able to fail a build that must be clean, and a
+          document whose dollar signs are not math must be able to say so.
+        children:
+          - PrintMark-MathRenderer-Problems
+          - PrintMark-BlockLayouter-MathProblems
+          - PrintMark-Compiler-StrictModeMath
+          - PrintMark-Compiler-MathSwitch
+        tests:
+          - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
+          - PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict
+          - PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText
+
       - id: PrintMark-Lib-Images
         title: >-
           The library shall embed raster pictures (PNG and JPEG) and vector pictures (SVG), found relative to the

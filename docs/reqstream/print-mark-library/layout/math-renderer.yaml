@@ -1,0 +1,57 @@
+---
+# Software Unit Requirements for MathRenderer
+#
+# These requirements describe what the MathRenderer unit must do: draw TeX math with CanvasNet as vector graphics of
+# paths and text of the bundled math font (never as an image), tell the layout the width and the heights above and below
+# the baseline of the equation, keep the result for the same input, and report what cannot be drawn, and why, instead of
+# failing, so that the layout can show the TeX source in its place. Each is a child of the library requirement it helps
+# satisfy.
+
+sections:
+  - title: PrintMarkLibrary Requirements
+    sections:
+      - title: Layout Requirements
+        sections:
+          - title: MathRenderer Requirements
+            requirements:
+              - id: PrintMark-MathRenderer-Vector
+                title: >-
+                  The MathRenderer shall draw TeX math, as inline or as display math, at the font size of the text
+                  around it, in the color of that text, as a vector drawing of paths and text of the math font that the
+                  library bundles, never as an image, and shall give the width, the height above the baseline, and the
+                  height below the baseline of the equation in points, with the baseline that CanvasNet reports, so
+                  that an equation can stand on the baseline of a line of text; it shall give the same drawing for the
+                  same TeX, mode, size, and color, and draw an equation that is used again once.
+                justification: |
+                  Equations are drawings that must stay sharp at any zoom and print resolution, keep their glyphs as
+                  text of an embedded font, and stand on the baseline of the sentence they are in; the layout and the
+                  file must be the same for the same input, however often an equation is used.
+                children:
+                  - PrintMark-Shared-CanvasNet-TexMath
+                tests:
+                  - MathRenderer_Render_SupportedTex_IsVectorGraphicsWithNoProblems
+                  - MathRenderer_Render_Letters_AreTextInTheBundledMathFont
+                  - MathRenderer_Render_Baseline_IsTheBaselineOfCanvasNet
+                  - MathRenderer_Render_TallMath_HasAscentAndDescentBeyondALetter
+                  - MathRenderer_Render_SameInput_GivesTheSameDrawingAndIsCached
+                  - MathRenderer_Render_Color_IsTheColorOfTheText
+
+              - id: PrintMark-MathRenderer-Problems
+                title: >-
+                  The MathRenderer shall give no drawing, and the reasons, for TeX that cannot be drawn exactly (an
+                  empty text, a text longer than 20,000 characters, a syntax error, a command or environment that
+                  CanvasNet does not support, named with its column, a character that no bundled font has, an equation
+                  that is too large or too complex for the limits it sets, and a drawing that the translator refuses),
+                  shall never fail or hang for any TeX text, shall catch only the exceptions that CanvasNet documents,
+                  and shall refuse a missing text and a size that is not a finite number more than 0 with an
+                  exception.
+                justification: |
+                  The TeX of a document comes from its author and may be wrong or hostile; the layout must be able to
+                  show the source of an equation that cannot be drawn, and say why, instead of losing it, and the
+                  limits keep a hostile equation from using the time or the memory of the build. Exceptions of any
+                  other kind are defects that must not be hidden.
+                tests:
+                  - MathRenderer_Render_UnsupportedCommand_IsAProblemThatNamesIt
+                  - MathRenderer_Render_MalformedOrMissingGlyph_IsAProblemWithNoDrawing
+                  - MathRenderer_Render_HostileTex_OnlyProducesProblemsAndDrawings
+                  - MathRenderer_Render_BadArguments_Throw

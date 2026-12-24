@@ -16,7 +16,7 @@ a file is involved, the file and line. This table lists every code; strict mode 
 
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
-| PM0001 | Info | A row span or block content in a table cell is written as plain text. Restructure the table. |
+| PM0001 | Info | A row span or block in a table cell is written as plain text. |
 | PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
 | PM0004 | Warning | Inline HTML: known tags are dropped (`<br>` breaks a line); others, like `<file>`, show. |
@@ -51,23 +51,24 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | --- | --- | --- |
 | PM0008 | Not raised | Retired in version 0.1.1: a character that no font has is now `PM0035`. |
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
-| PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. Shorten it. |
+| PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. |
 | PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. Fix the path. |
 | PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
-| PM0027 | Warning | Table columns are too narrow even with long words broken. Shorten the text. |
+| PM0027 | Warning | Table columns are too narrow even with long words broken. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
 | PM0035 | Warning, Error in strict | No font has the character (once per code point), so `?` is drawn. Replace it. |
 | PM0036 | Warning | A span class is not in `styles.spans`; the text is drawn without it. |
-| PM0038 | Warning, Error in strict | A diagram or SVG picture is drawn as pixels, not as vectors; see the message. |
+| PM0038 | Warning, Error in strict | A diagram or SVG is drawn as pixels, not vectors; see the message. |
 | PM0039 | Warning, Error in strict | A cross-reference such as `@fig:a` names no label; it prints `??`. |
 | PM0040 | Warning, Error in strict | Two targets have the same label; references go to the first. |
 | PM0041 | Warning, Error in strict | A cross-reference names a target without a number; its title is printed. |
 | PM0042 | Warning | An appendix marker has no effect (below level 1, or heading numbers off). |
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
-| PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or not used by the kind of picture. |
+| PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
+| PM0045 | Warning, Error in strict | An equation is shown as TeX: not drawable, or in a heading. |
 
 ## Output, accessibility, and signatures
 

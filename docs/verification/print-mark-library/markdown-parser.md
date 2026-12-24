@@ -9,6 +9,8 @@ document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` 
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
 `MarkdownParserPictureFragmentTests.cs` (the fragment and the attributes of a picture),
 `MarkdownParserPictureAttributesTests.cs` (the options of a picture and the attributes that nothing reads),
+`MarkdownParserMathTests.cs` (TeX math: the rules of the dollar signs, display equations and their labels, the split of
+a paragraph, the places where math is read, and the switch that turns it off),
 `MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
 `MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
 spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables), and, from
@@ -441,3 +443,39 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
   other files with the anchor give no link, PM0028 and PM0043 (a warning, an error when strict) with the file and line
   and the names of the files; no file with the anchor gives only PM0028; with the setting off an anchor of another file
   is PM0028 only.
+
+#### TeX Math
+
+These scenarios are in `MarkdownParserMathTests.cs` (`PrintMark-MarkdownParser-TexMath`).
+
+- `MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex` (a theory): `$x$`, an equation with underscores and a star
+  (`$a_b*c$`, not emphasis), a fraction, an escaped dollar sign inside math, a text over two lines, `$$x$$`, display
+  math with blanks and with line breaks, and `$$a$b$$` are read with the TeX trimmed, inline or display as written, and
+  the document reports that it has math.
+- `MarkdownParser_Math_RejectedForms_AreText` (a theory): a space after the opening or before the closing sign, prices
+  such as `costs $5 and $6` and `$20,000 and $30,000`, a sign without a partner, a digit after the closing sign, an
+  unmatched `$$`, an escaped dollar sign, a code span, and a lone `$` are text, and the document has no math.
+- `MarkdownParser_Math_InCode_IsNeverMath`: a dollar sign inside a fenced code block, an indented code block, and a
+  code span is code, and the document has no math.
+- `MarkdownParser_Math_AmongText_KeepsTheTextAroundIt`: math among text, emphasis, and strong text is read in each, with
+  the text around it kept, and a sentence may end with it.
+- `MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock` and
+  `MarkdownParser_Math_DisplayWithOtherAttributes_HasNoLabel` (theories): `{#eq:energy}` after blanks, with the marks
+  that a name may hold, and with no blank, is the label of the block; no attribute block is no label; `{#fig:a}`,
+  `{#eq:}`, `{#eq:a .big}`, `{.big}`, and an unclosed block are not labels and stay text after the equation.
+- `MarkdownParser_Math_DisplayInParagraph_SplitsTheParagraph` and
+  `MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines`: a paragraph with a display equation is the text before
+  it, the equation block, and the text after it, with no empty paragraph made of the blanks and breaks around it, and
+  two display equations are two blocks with their labels and their own lines.
+- `MarkdownParser_Math_InContainers_IsReadWhereverTextIs`: math is read in list items, quotations, headings, table
+  cells, footnotes, and link text.
+- `MarkdownParser_Math_InHeading_AnchorFollowsTheTypedText`: the text of a heading is the math as typed and its
+  identifier is made from that text.
+- `MarkdownParser_Math_Off_LeavesDollarSignsAsText`: with math off the dollar signs are plain text, also in a footnote,
+  the document has no math, and nothing is reported.
+- `MarkdownParser_Math_HostileText_IsLinear`: a text of twenty thousand unmatched dollar signs, one of twenty thousand
+  escaped dollar signs, and one of twenty thousand braces is read in a time that does not grow with the square of its
+  length, and never throws.
+- `TexMathSyntax_TryRead_EdgeCases_FollowTheRules`: the syntax function gives the TeX, the mode, the label, and the end
+  for the edge cases of the rules (the closing sign decides, an escape skips the next character, the end of the text
+  ends the search).

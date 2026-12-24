@@ -141,11 +141,12 @@ internal sealed record InlineImageItem(double Width, InlinePicture Picture, RunS
 /// <summary>
 ///     The picture of an inline image as it reaches a line.
 /// </summary>
-/// <param name="Height">The height the picture is drawn at, in points.</param>
+/// <param name="Height">The height the picture is drawn at above the baseline of the line, in points; for an inline image all of its height, because its bottom edge is on the baseline.</param>
 /// <param name="Image">The image, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
 /// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>.</param>
-/// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
-internal sealed record InlinePicture(double Height, DemaConsulting.PdfKit.PdfImage? Image, VectorDrawing? Drawing, StructureNode? Node);
+/// <param name="Node">The figure element (or the formula element of an equation), or <see langword="null"/> for a decorative picture (an artifact).</param>
+/// <param name="Descent">The height of the picture below the baseline of the line, in points; 0 for an inline image, more than 0 for an equation that hangs under the baseline (a fraction, a subscript).</param>
+internal sealed record InlinePicture(double Height, DemaConsulting.PdfKit.PdfImage? Image, VectorDrawing? Drawing, StructureNode? Node, double Descent = 0);
 
 /// <summary>
 ///     A stretch of text of one style on a line, or an inline picture.

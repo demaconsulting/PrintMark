@@ -23,8 +23,8 @@ not open is a failure.
 #### Test Scenarios
 
 - `StructureTagger_TypeOf_EveryKind_MapsToStandardType`: each kind of node (paragraph, list kinds, quotation, code,
-  division, link, the table kinds, caption, figure, table of contents, and table of contents item) maps to its standard
-  type.
+  division, link, the table kinds, caption, figure, formula, table of contents, and table of contents item) maps to its
+  standard type.
 - `StructureTagger_TypeOf_Heading_UsesOutlineDepthNotWrittenLevel`: a heading is tagged by its outline depth, falls back
   to the written level without a depth, and never exceeds level 6.
 - `StructureTagger_Arguments_UnknownKindAndNull_AreRejected`: an unknown kind and null arguments are rejected.
@@ -47,3 +47,7 @@ not open is a failure.
   note node with an identifier gives its element that identifier, an element that is begun again for the same node
   (after another element took its place) gets the identifier with a counter, another note keeps its own, and an element
   without an identifier gets none.
+- `StructureTagger_Enter_FormulaNode_CarriesTheTexAsAlternativeAndReplacementText` (`PrintMark-StructureTagger-Formula`,
+  with the formula row of `StructureTagger_TypeOf_EveryKind_MapsToStandardType`): a formula node of a paragraph with the
+  text `E = mc^2` gives an element whose alternate description and replacement text are that text, and in the saved
+  PDF/UA file the element is a `Formula` with that alternative text and the file holds `/ActualText (E = mc^2)`.

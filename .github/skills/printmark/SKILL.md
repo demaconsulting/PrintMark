@@ -82,6 +82,7 @@ examples before writing a key.
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
+| TeX math (`$x^2$`, `$$...$$ {#eq:id}`, `@eq:id`, `canvasnet-math`) | `markdown/math` |
 | Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
@@ -163,7 +164,8 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   same input must give the same bytes (`help command-line --example reproducible`).
 - **Keep `--strict` on in CI**, so that a broken link or an ignored key fails the build. It also fails on a picture
   option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`), so a picture never differs silently from
-  what was asked for.
+  what was asked for. A TeX equation that cannot be drawn is shown as its source and fails it too (`PM0045`); write a
+  literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a document that is full of them.
 - **Files stay together.** Keep themes, images, and attachments next to the project or below it,
   so that the document moves with its folder and still builds when file access is restricted
   (`help files`).

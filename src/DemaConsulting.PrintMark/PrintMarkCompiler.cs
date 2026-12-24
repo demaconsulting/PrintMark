@@ -92,6 +92,11 @@ public sealed class PrintMarkCompiler
     private const string UntitledDocument = "Untitled";
 
     /// <summary>
+    ///     The metadata key that switches TeX math off (<c>canvasnet-math: false</c>), the key of the CanvasNet Pandoc filter.
+    /// </summary>
+    private const string MathMetadataKey = "canvasnet-math";
+
+    /// <summary>
     ///     The longest part of a language tag between hyphens that is accepted.
     /// </summary>
     private const int MaximumSubtagLength = 8;
@@ -383,6 +388,14 @@ public sealed class PrintMarkCompiler
             ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide)
             : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide);
         var parsed = MarkdownParser.Parse(sources, links);
+
+        // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
+        // document that has math and switched it off is parsed again with the dollar signs as plain text
+        if (parsed.HasMath && !IsMathEnabled(project, parsed))
+        {
+            parsed = MarkdownParser.Parse(sources, links, math: false);
+        }
+
         var diagnostics = new List<Diagnostic>(parsed.Diagnostics);
 
         // Plain sources have no project to layer the metadata, so the front matter of the sources is the whole metadata (the
@@ -477,6 +490,23 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Tells whether TeX math is on for the document: it is, unless the metadata (a project, its overrides, or the front
+    ///     matter of the sources) has <c>canvasnet-math</c> set to <c>false</c>.
+    /// </summary>
+    /// <param name="project">The project whose metadata is the final metadata, or <see langword="null"/> for plain sources.</param>
+    /// <param name="parsed">The parsed sources, whose front matter is the metadata of plain sources.</param>
+    /// <returns><see langword="false"/> when the metadata switches math off.</returns>
+    private static bool IsMathEnabled(PrintMarkProject? project, ParseResult parsed)
+    {
+        // A problem in the front matter is reported once, by the compilation itself; here it only has to be read
+        var metadata = project?.Metadata ?? DocumentMetadata.Layer(DocumentMetadata.FrontMatterLevels(parsed.FrontMatter, []));
+        return DocumentMetadata.TextOf(metadata, MathMetadataKey) is not { } value
+            || !(value.Equals("false", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("no", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("off", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -991,7 +1021,7 @@ public sealed class PrintMarkCompiler
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
     ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
     ///     replaced by a question mark), <see cref="DiagnosticCodes.UnknownReference"/>,
-    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), <see cref="DiagnosticCodes.PictureOptionIgnored"/> (a parameter of a picture that its kind does not use, which the author asked for and did not get), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
+    ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), <see cref="DiagnosticCodes.PictureOptionIgnored"/> (a parameter of a picture that its kind does not use, which the author asked for and did not get), <see cref="DiagnosticCodes.MathProblem"/> (TeX math that is shown as its source because it cannot be drawn), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
     ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
     ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code (the notes of a
     ///     diagram renderer are information) is not touched.
@@ -1005,7 +1035,7 @@ public sealed class PrintMarkCompiler
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
                         or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
-                        or DiagnosticCodes.PictureOptionIgnored
+                        or DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.MathProblem
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

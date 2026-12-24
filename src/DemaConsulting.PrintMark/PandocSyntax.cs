@@ -9,7 +9,8 @@ using Markdig.Syntax;
 namespace DemaConsulting.PrintMark;
 
 /// <summary>
-///     The Markdig extension that adds the Pandoc syntax Markdig lacks: the caption-aware definition lists and the inline note.
+///     The Markdig extension that adds the Pandoc syntax Markdig lacks: the caption-aware definition lists, the inline note,
+///     the numbered cross-references, and TeX math between dollar signs.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -31,6 +32,28 @@ namespace DemaConsulting.PrintMark;
 /// </remarks>
 internal sealed class PandocSyntaxExtension : IMarkdownExtension
 {
+    /// <summary>
+    ///     Whether the dollar signs of TeX math are read (<see cref="TexMathParser"/>).
+    /// </summary>
+    private readonly bool _math;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="PandocSyntaxExtension"/> class with TeX math switched on.
+    /// </summary>
+    public PandocSyntaxExtension()
+        : this(true)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="PandocSyntaxExtension"/> class.
+    /// </summary>
+    /// <param name="math">Whether <c>$...$</c> and <c>$$...$$</c> are read as TeX math; when <see langword="false"/> the dollar signs are plain text (the metadata key <c>canvasnet-math: false</c>).</param>
+    public PandocSyntaxExtension(bool math)
+    {
+        _math = math;
+    }
+
     /// <summary>
     ///     Replaces the definition list parser of the pipeline by the caption-aware one.
     /// </summary>
@@ -69,6 +92,12 @@ internal sealed class PandocSyntaxExtension : IMarkdownExtension
         if (pipeline.InlineParsers.FindExact<CrossReferenceParser>() is null)
         {
             pipeline.InlineParsers.Insert(0, new CrossReferenceParser());
+        }
+
+        // TeX math between dollar signs is read before the emphasis parser can take the underscores and stars inside it
+        if (_math && pipeline.InlineParsers.FindExact<TexMathParser>() is null)
+        {
+            pipeline.InlineParsers.Insert(0, new TexMathParser());
         }
     }
 

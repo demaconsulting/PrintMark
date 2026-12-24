@@ -211,3 +211,9 @@ failure.
   fragments), and its text is "Foo_BarBaz next" (the same lines without fragments read "Foo_Ba rBaz next"); a line that
   ends at a hyphen with the mark that the word goes on reads "alpha-beta", and without the mark "alpha- beta"; the file
   has no accessibility finding.
+- `PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText` (`PrintMark-PdfRenderer-FormulaText`,
+  in `PrintMarkCompilerMathTests.cs`, compiled from Markdown): a document with inline and numbered display equations has
+  the replacement text `/ActualText (E = mc^2)` and `/ActualText (\\frac{a}{b})` (the TeX, with the backslash escaped in
+  the string), the text of the page holds the numbers `(1)` and `(2)`, the references "Equation 1" and "Equation 2", and
+  the TeX of the equations, and no dollar sign. The file of the document is also free of findings of the accessibility
+  checker and the PDF/A checkers (`PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible`, verified with the Compiler).

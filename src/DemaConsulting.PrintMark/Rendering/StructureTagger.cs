@@ -102,6 +102,7 @@ internal sealed class StructureTagger
             StructureKind.TocItem => PdfStandardStructureType.TOCI,
             StructureKind.Note => PdfStandardStructureType.Note,
             StructureKind.Reference => PdfStandardStructureType.Reference,
+            StructureKind.Formula => PdfStandardStructureType.Formula,
             _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown structure kind.")
         };
     }
@@ -153,6 +154,14 @@ internal sealed class StructureTagger
             if (path[i].Kind == StructureKind.Figure)
             {
                 element.AlternateDescription = path[i].Alt;
+            }
+
+            // A formula is described by its TeX text (PDF/UA needs an alternate description for it), which is also the text it
+            // stands for when its drawing is read as text
+            if (path[i].Kind == StructureKind.Formula)
+            {
+                element.AlternateDescription = path[i].Alt;
+                element.ActualText = path[i].Alt;
             }
 
             // A note has an identifier, unique in the file; the part of a note that continues on another page is another

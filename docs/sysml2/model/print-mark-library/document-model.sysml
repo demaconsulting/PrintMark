@@ -40,6 +40,15 @@ package PrintMarkLibrary_DocumentModel {
         attribute alt : String;
     }
 
+    attribute def InlineMath :> Inline {
+        doc /* TeX math inside running text, as the Pandoc rules of tex_math_dollars read it: the TeX text between the dollar signs, whether it was written with two dollar signs on each side (display), and the math as typed, which is its plain text and stands where the math is not drawn; a display equation may carry a label and has the line where it starts. */
+        attribute tex : String;
+        attribute display : Boolean;
+        attribute source : String;
+        attribute label : String [0..1];
+        attribute line : Integer;
+    }
+
     attribute def CodeSpan :> Inline {
         doc /* A short piece of code inside running text. */
         attribute text : String;
@@ -203,6 +212,13 @@ package PrintMarkLibrary_DocumentModel {
         attribute caption : Inline [0..*];
     }
 
+    attribute def MathBlock :> Block {
+        doc /* A display equation on a row of its own, centered, with an equation number when it has a label ({#eq:name}): the TeX text between the double dollar signs and the math as typed, which stands where the math cannot be drawn. */
+        attribute tex : String;
+        attribute source : String;
+        attribute label : String [0..1];
+    }
+
     attribute def PictureRef {
         doc /* Where the picture of a figure comes from (a file path or a diagram written inline) and how large it was asked to be. */
         attribute path : String [0..1];
@@ -222,7 +238,7 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     part def DocumentModel {
-        doc /* The format-independent description of a document: blocks (including tables, figures, code options, and admonitions) and inlines with their source locations and the destinations of headings. */
+        doc /* The format-independent description of a document: blocks (including tables, figures, display equations, code options, and admonitions) and inlines (including inline math) with their source locations and the destinations of headings. */
 
         attribute sourceNames : String [0..*];
         attribute blocks : Block [0..*];

@@ -40,7 +40,8 @@ software items, specifically:
 - **Theming (Subsystem)** — YAML themes, their layering, page templates, and field substitution, with the **Theme**,
   **BuiltInTheme**, **ThemeLayers**, **ThemeBinder**, **PageTemplate**, and **FieldTemplate** units
 - **Layout (Subsystem)** — Document and theme to pages of positioned content, with the **FontLibrary**,
-  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **SvgTranslator**, **SignatoryModel**,
+  **LineBreaker**, **BlockLayouter**, **TableLayouter**, **ImageLibrary**, **MathRenderer**, **SvgTranslator**,
+  **SignatoryModel**,
   **Paginator**, **PageNumbering**, **PageLayerPainter**, **BoxMath**, and **PageLayout** units
 - **Rendering (Subsystem)** — Pages of positioned content to a tagged PDF file, with the **PdfRenderer**,
   **VectorPainter**, and **StructureTagger** units
@@ -123,8 +124,9 @@ consists of six units directly under it (`Compiler`, `MarkdownParser`, `PandocPr
 `Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
 `DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
 subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
-`FieldTemplate`), the `Layout` subsystem with its twelve units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
-`TableLayouter`, `ImageLibrary`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`, `PageLayerPainter`,
+`FieldTemplate`), the `Layout` subsystem with its thirteen units (`FontLibrary`, `LineBreaker`, `BlockLayouter`,
+`TableLayouter`, `ImageLibrary`, `MathRenderer`, `SvgTranslator`, `SignatoryModel`, `Paginator`, `PageNumbering`,
+`PageLayerPainter`,
 `BoxMath`, and `PageLayout`), and the `Rendering` subsystem with its three units (`PdfRenderer`, `VectorPainter`, and
 `StructureTagger`). Its runtime OTS
 items (Markdig, YamlDotNet, and HelpCards) and its Shared Packages (PdfKit, Fonts, FileScope, and
@@ -177,6 +179,7 @@ src/DemaConsulting.PrintMark/
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
 ├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page
 │                                 breaks, line blocks (MarkdownParser unit)
+├── TexMathSyntax.cs            — The rules and the inline parser of TeX math between dollar signs (MarkdownParser unit)
 ├── PandocPreprocessor.cs       — Rewriting of Pandoc list markers before parsing (PandocPreprocessor unit)
 ├── PandocPreprocessor.Tables.cs — Pandoc simple, headerless, and multiline tables (PandocPreprocessor unit)
 ├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
@@ -235,6 +238,7 @@ src/DemaConsulting.PrintMark/
 │   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)
 │   ├── BlockLayouter.Figures.cs      — Figures and captions (BlockLayouter unit)
 │   ├── BlockLayouter.InlineImages.cs — Pictures inside the text of a paragraph (BlockLayouter unit)
+│   ├── BlockLayouter.Math.cs         — TeX math: inline and display equations and their numbers (BlockLayouter unit)
 │   ├── BlockLayouter.ListMarkers.cs  — Markers of numbered lists: digits, letters, roman numerals (BlockLayouter unit)
 │   ├── BlockLayouter.PageBreaks.cs   — Page breaks written in the text (BlockLayouter unit)
 │   ├── BlockLayouter.Signatories.cs  — Signatory blocks (BlockLayouter unit)
@@ -246,6 +250,7 @@ src/DemaConsulting.PrintMark/
 │   ├── PictureRenderer.cs      — The one call of CanvasNet: SVG text and pixels in memory through a resolver (ImageLibrary unit)
 │   ├── PictureOptions.cs       — The scale, size, and background of a picture, and the placement of an SVG drawing (ImageLibrary unit)
 │   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
+│   ├── MathRenderer.cs         — TeX math drawn by CanvasNet as a vector drawing with its baseline (MathRenderer unit)
 │   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
 │   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)
 │   ├── SignatoryModel.cs       — Signers, groups, and signature fields (SignatoryModel unit)

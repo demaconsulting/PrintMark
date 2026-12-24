@@ -110,6 +110,19 @@ The compile stages take most of the time, as @fig:times shows.
 
 ![Build time per stage for a typical release build, in minutes](images/build-times.png){#fig:times width=60%}
 
+The elapsed time $T$ of one run is the sum of the times $t_i$ of its $n$ stages, and the compile stage is the largest
+term. A failed run starts again from the first step, so when a run fails with the probability $p$, the expected time is
+longer by the factor $1/(1-p)$:
+
+$$E[T] = \frac{1}{1-p} \sum_{i=1}^{n} t_i$$ {#eq:expected}
+
+A build that fails once in ten runs therefore takes about $1.11$ times as long as a single run. For the four stages of
+a release the sum reads
+
+$$T = t_{\mathrm{compile}} + t_{\mathrm{link}} + t_{\mathrm{sign}} + t_{\mathrm{package}}$$
+
+and @eq:expected multiplies it by the expected number of runs.
+
 A signed image goes through the boot sequence in @fig:boot before it runs. The sequence was drawn in Visio and is
 shown as it is saved.
 

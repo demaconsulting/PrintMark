@@ -784,6 +784,37 @@ sections:
               - PrintMarkCompiler_Compile_StrictProject_PM0044FailsTheBuild
               - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0044AndStrictMakesItAnError
 
+          - id: PrintMark-Compiler-StrictModeMath
+            title: >-
+              The Compiler shall report TeX math that is shown as its source (PM0045: a syntax error, a command or
+              environment that is not supported, a character that no font has, an equation that is too large, and math
+              in a place where math is not drawn) as an error when the project is strict, so that the result is not
+              successful, and as a warning otherwise, and shall write the TeX source in place of the equation in both
+              cases.
+            justification: |
+              A build that publishes controlled documents must not publish an equation that is shown as its TeX text
+              without anyone noticing, while an author who is still writing wants the document with a warning, and
+              strict mode is a property of a project, as it is for links, images, and characters.
+            tests:
+              - PrintMarkCompiler_Compile_MathProblem_IsShownAsSourceAndReportedAsPM0045
+              - PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild
+              - PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsShownAsSourceAndReported
+              - PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel
+
+          - id: PrintMark-Compiler-MathSwitch
+            title: >-
+              The Compiler shall draw TeX math by default and, when the metadata key `canvasnet-math` of the document
+              (the front matter of the sources, the metadata of a project, or an override of it, for instance
+              `--meta canvasnet-math=false`) is `false`, `no`, or `off` in any case, shall read the dollar signs as
+              plain text and report nothing about them.
+            justification: |
+              A document that is full of dollar signs that are not equations must be able to say so once, in the way
+              that the Pandoc filter of CanvasNet does, and every other document must be unchanged.
+            tests:
+              - PrintMarkCompiler_Compile_FrontMatterMathOff_LeavesTheDollarSignsAsText
+              - PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText
+              - PrintMarkCompiler_Compile_Currency_IsNotMath
+
           - id: PrintMark-Compiler-StrictModeCharacters
             title: >-
               The Compiler shall report a character that no font face can show (PM0035) as an error when the project is

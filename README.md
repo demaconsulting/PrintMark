@@ -85,6 +85,10 @@ PrintMark provides:
   `[@fig:a; @fig:b]`, `[@fig:boot, page]`) prints linked text such as "Figure 3" or "Appendix A" with the numbers of the
   captions and headings, resolves references to later targets, and reports a label that does not exist (`PM0039`, an
   error with `--strict`)
+- ➗ **TeX Math**: `$x^2$` inline and `$$...$$` display equations (Pandoc rules, so `costs $5 and $6` stays text) are
+  drawn as vector graphics with real text and tagged as formulas with their TeX as alternative text; a display equation
+  with `{#eq:name}` is numbered "(1)" and `@eq:name` prints "Equation 1"; an equation that cannot be drawn is shown as
+  its TeX and reported (`PM0045`, an error with `--strict`), and `canvasnet-math: false` leaves the dollar signs as text
 - ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
   boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,

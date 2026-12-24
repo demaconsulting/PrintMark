@@ -77,7 +77,8 @@ native project to turn it off, so that `#anchor` names only the headings of its 
 
 ### Destinations in the PDF File
 
-Every heading, and every figure or table that has a caption, is a named destination of the PDF file. The name is built
+Every heading, and every figure, table, or numbered equation that has a caption or a number, is a named destination of
+the PDF file. The name is built
 from the position of the file in the document and the anchor, not from the name of the file, so the same content gives
 the same PDF file wherever the project is stored. The links, the table of contents, and the bookmarks all use these
 destinations.

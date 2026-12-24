@@ -1,6 +1,7 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.MathMl;
 using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 using DemaConsulting.FileScope;
@@ -920,5 +921,39 @@ public class CanvasNetTests
         Assert.Equal("image-fragment-unknown-parameter", Assert.Single(unused.Diagnostics).Code);
         Assert.Equal("usage-error", conflict.Code);
         Assert.Equal("image-fragment-invalid", badTheme.Code);
+    }
+
+    /// <summary>
+    ///     Proves that CanvasNet reads TeX math and draws it as SVG with the row of the baseline: a fraction is text and paths
+    ///     of the math font with a baseline inside the picture, display style is larger than inline style, the same input gives the
+    ///     same SVG, an unsupported command is reported by name (and not dropped), a syntax error throws with a code and a
+    ///     location, and a text above the limit is refused.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_ParseTex_RenderSvg_DrawsMathWithBaselineAndReportsProblems()
+    {
+        // Arrange
+        var reports = new List<MathMlUnsupportedFeature>();
+
+        // Act
+        var inline = MathMlDocument.ParseTex("\\frac{a}{b} + x_1", MathMlDisplay.Inline).RenderSvg(null, TestContext.Current.CancellationToken);
+        var block = MathMlDocument.ParseTex("\\frac{a}{b} + x_1", MathMlDisplay.Block).RenderSvg(null, TestContext.Current.CancellationToken);
+        var again = MathMlDocument.ParseTex("\\frac{a}{b} + x_1", MathMlDisplay.Inline).RenderSvg(null, TestContext.Current.CancellationToken);
+        MathMlDocument.ParseTex("x \\foo y").RenderSvg(new MathMlRenderOptions { UnsupportedFeatureHandler = reports.Add }, TestContext.Current.CancellationToken);
+        var syntax = Assert.Throws<MathMlSyntaxException>(() => MathMlDocument.ParseTex("\\frac{a"));
+        var tooLong = Assert.Throws<InvalidDataException>(() => MathMlDocument.ParseTex(new string('x', 100), MathMlDisplay.Inline, new MathMlOpenOptions { Limits = new MathMlLimits { MaxTextSize = 10 } }));
+
+        // Assert
+        Assert.InRange(inline.Baseline, 1, inline.Height - 1);
+        Assert.Equal(inline.Height - inline.Baseline, inline.Descent);
+        Assert.True(inline.Width > 10);
+        Assert.Contains("<text", inline.ToSvgText(), StringComparison.Ordinal);
+        Assert.Contains("<rect", inline.ToSvgText(), StringComparison.Ordinal);
+        Assert.True(block.Height > inline.Height);
+        Assert.Equal(inline.ToSvgText(), again.ToSvgText());
+        Assert.Contains("\\foo", Assert.Single(reports).Message, StringComparison.Ordinal);
+        Assert.Equal(MathMlDiagnosticCodes.TexSyntaxError, syntax.Code);
+        Assert.True(syntax.Location.IsKnown);
+        Assert.NotNull(tooLong);
     }
 }

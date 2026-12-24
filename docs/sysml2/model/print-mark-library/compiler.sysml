@@ -114,7 +114,7 @@ package PrintMarkLibrary_Compiler {
     }
 
     part def Compiler {
-        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes, and the generation of the revision history and signatories parts are part of this unit. */
+        doc /* The public entry point of the library: validates sources and options, compiles Markdown sources or a loaded project through the stages of the pipeline, combines the options with the settings of the project, turns TeX math off (the dollar signs stay text, nothing is reported) when the metadata key canvasnet-math says false, identifies the file as PDF/A and embeds attachments when asked, collects the diagnostics, checks the finished file for accessibility and PDF/A problems, and delivers the PDF file. The public supporting types (MarkdownSource, ThemeSource, CompileOptions, CompileResult, Diagnostic, DiagnosticSeverity, PageSize, PdfALevel, PrintMarkProject, ProjectOverrides), the stable diagnostic codes (among them PM0045 for TeX math that is shown as its source, an error in strict mode), and the generation of the revision history and signatories parts are part of this unit. */
 
         attribute options : CompileOptions;
 
@@ -143,6 +143,7 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");

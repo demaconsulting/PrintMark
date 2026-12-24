@@ -316,4 +316,15 @@ internal static class DiagnosticCodes
     ///     picture that cannot be drawn and is reported as <see cref="ImageNotDecodable"/> instead.
     /// </summary>
     public const string PictureOptionIgnored = "PM0044";
+
+    /// <summary>
+    ///     TeX math could not be drawn as written (Warning; an error in a strict project): the TeX text of <c>$...$</c> or
+    ///     <c>$$...$$</c> is malformed (a syntax error), uses a command or environment that CanvasNet does not support
+    ///     (named in the message), is too large or too deeply nested to lay out, needs a character that no bundled font
+    ///     has, or cannot be written as vector graphics; math in a heading, a table cell, a caption, a term, or a link is
+    ///     not drawn at all. The equation is then shown as its literal TeX source (with the dollar signs), so nothing is
+    ///     lost, and the message says why. A document with <c>canvasnet-math: false</c> reports nothing, because there the
+    ///     dollar signs are plain text.
+    /// </summary>
+    public const string MathProblem = "PM0045";
 }

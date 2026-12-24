@@ -79,3 +79,13 @@ or any list that changes after the producer changed its own is a failure.
 - `CrossReference_Items_AreCopiedAndCompareByValue` (`PrintMark-DocumentModel-CrossReference`): a numbered
   cross-reference copies its references (a later change by the producer is not seen), reads as the text that was typed,
   and a reference compares by value.
+- `DocumentModel_InlineMath_CarriesTexSourceLabelAndLine` and
+  `DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel` (`PrintMark-DocumentModel-Math`): inline math keeps its
+  TeX, mode, source text (its plain text), label and line, a display equation is a block with its TeX, source, line and
+  label (or none), and equal equations compare equal.
+- `MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex`,
+  `MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock`, and
+  `MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines` (`PrintMark-DocumentModel-Math`, in
+  `MarkdownParserMathTests.cs`, which builds the model through the parser, as the cross-reference scenarios do): an
+  inline equation exposes its TeX and its mode, a display equation is a block with its TeX, its label (or none), and its
+  line and source name, and the source of an inline equation is the math as typed.

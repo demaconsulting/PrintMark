@@ -138,6 +138,7 @@ file and exits with code 1:
 - An option of a picture that does nothing (`PM0044`): an attribute that nothing reads, or one that the kind of picture
   does not use, so that a picture never differs silently from what was asked for.
 - A character that no font has (`PM0035`), which is replaced by a question mark.
+- A TeX equation that is shown as its source instead of being drawn (`PM0045`).
 - Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
   data file the file access mode refuses.

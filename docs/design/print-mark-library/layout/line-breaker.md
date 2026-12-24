@@ -32,9 +32,13 @@ for code.
   code spans, and of `typography` for other text) is part of the equality too: a word of such a style that is wider
   than a line may break at its natural points (see `FindSoftBreaks` below) instead of only between characters.
 - **`IInlineItem`**: marker interface of the input, implemented by `TextItem` (text in a style), `ForcedBreak`, and
-  `InlineImageItem` (a picture with its width, the `InlinePicture` to draw, and the style of the text around it).
-- **`LineSegment`**: text of one style on a line with its natural width; an inline picture is a segment of its own with
-  no text and the optional `Picture` (neighbors are never merged with it). `Fragment` (a `TokenFragment`: the whole
+  `InlineImageItem` (a picture or an equation with its width, the `InlinePicture` to draw, and the style of the text
+  around it). The `InlinePicture` says how high the picture stands above the baseline of the line (`Height`) and how
+  deep it hangs below it (`Descent`, 0 for an image and for a picture that has no depth, more than 0 for an equation
+  with a fraction or a subscript); the line breaker does not use either number, it only keeps them with the picture.
+- **`LineSegment`**: text of one style on a line with its natural width; an inline picture or equation is a segment of
+  its own with no text and the optional `Picture` (the same `InlinePicture` object that the item had, so its height and
+  its depth reach the layout; neighbors are never merged with it). `Fragment` (a `TokenFragment`: the whole
   word, whether the segment starts it, whether it ends it) is set when a line broke a long word inside, and
   `WordContinues` when the line broke at a hyphen or zero-width space inside a word of a style that breaks tokens; the
   renderer uses both (see *Replacement text of broken tokens* in the PdfRenderer design).

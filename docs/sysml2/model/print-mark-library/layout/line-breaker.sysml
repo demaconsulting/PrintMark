@@ -35,14 +35,15 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     attribute def InlineImageItem :> InlineItem {
-        doc /* A picture inside the text: a word of the width of the picture that is never split, with the picture to draw. */
+        doc /* A picture or equation inside the text: a word of the width of the picture that is never split, with the picture to draw; it stands on the baseline of the line, with its height above the baseline, and an equation also hangs under the baseline by its descent (0 for an image). */
         attribute width : Real;
         attribute height : Real;
+        attribute descent : Real;
         attribute style : RunStyle;
     }
 
     attribute def LineSegment {
-        doc /* A stretch of text of one style on a line, with its natural width in points; an inline picture is a segment of its own that holds the picture. */
+        doc /* A stretch of text of one style on a line, with its natural width in points; an inline picture or equation is a segment of its own that holds the picture. */
         attribute text : String;
         attribute style : RunStyle;
         attribute width : Real;
@@ -65,7 +66,7 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     part def LineBreaker {
-        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after hyphens, and at zero-width spaces, splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take, and wraps lines of preformatted and highlighted text. The input, run style, and line types are part of this unit. */
+        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after hyphens, and at zero-width spaces, splitting words that are too long), optionally justifies them, measures the narrowest and widest width that text can take, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The input, run style, and line types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/LineBreaker.cs");

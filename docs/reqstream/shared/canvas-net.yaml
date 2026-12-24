@@ -288,3 +288,20 @@ sections:
               - CanvasNet_RenderPicture_SyntaxError_CarriesLocation
               - PictureRenderer_ProblemOf_MistakeInTheDiagram_ProblemWithLocation
               - ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt
+
+          - id: PrintMark-Shared-CanvasNet-TexMath
+            title: >-
+              CanvasNet shall read TeX math (`MathMlDocument.ParseTex`, inline or display) and write it as SVG text of
+              paths and text of its math font, at the font size, scale, and color it is given, with the baseline, the
+              height above it, and the depth below it of the picture, the same SVG for the same input, and shall name
+              each command or environment that it does not support through a handler (with its place) instead of
+              dropping it, throw a syntax error with an error code and a location for TeX that is malformed, and refuse
+              a text or a layout beyond the limits it is given.
+            justification: |
+              PrintMark does not lay out mathematics: it needs the drawing, the baseline that an equation stands on in
+              a line of text, and the reasons when an equation cannot be drawn, so that it can show the TeX source and
+              report it. The rules of TeX, the math font, and the layout are CanvasNet functionality that PrintMark does
+              not reimplement, and the limits keep a hostile equation from using the time or the memory of the build.
+            tags: [shared]
+            tests:
+              - CanvasNet_ParseTex_RenderSvg_DrawsMathWithBaselineAndReportsProblems

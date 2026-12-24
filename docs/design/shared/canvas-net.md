@@ -60,6 +60,16 @@ under the OTS tools).
   `scale` is the error `usage-error`; and a parameter that the kind does not use is the warning note
   `image-fragment-unknown-parameter` (a chart parameter that the chart does not declare, `vl-param-unknown`), which
   PrintMark reports as `PM0044`.
+- **TeX math** (`PrintMark-Shared-CanvasNet-TexMath`): `MathMlDocument.ParseTex(tex, display, options)` of the
+  `DemaConsulting.CanvasNet.MathMl` package (reached through the viewer package) reads TeX math, inline or display, and
+  `RenderSvg(options)` writes it as SVG text of paths and text of its math font at the font size, scale, and color that
+  the options give, as a `MathMlSvgPicture` with the `Width`, the `Height`, the `Baseline` (the whole-pixel row of the
+  baseline, from the top), the `Ascent`, and the `Descent`, with the same SVG for the same input. A command or
+  environment that is not supported is given to the `UnsupportedFeatureHandler` (and a warning to the
+  `WarningHandler`) with its place and is drawn as a marker, a malformed text throws `MathMlSyntaxException` with a code
+  and a location, an equation beyond a limit of `MathMlLimits` throws `MathMlRenderException` or
+  `InvalidDataException`, and a character that no bundled font has is a warning. PrintMark reports what the handlers
+  give as `PM0045`.
 
 The package can also edit and compare images, and offers help cards about its formats. PrintMark does not use these
 features and does not claim them. One regression check
@@ -70,9 +80,11 @@ that output; it verifies no requirement.
 ### Integration Pattern
 
 CanvasNet is a runtime dependency referenced by the package reference of the library project and shipped as a dependency
-of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses it, through one adapter,
+of the NuGet package, with its transitive packages. Only the `ImageLibrary` unit uses the viewer, through one adapter,
 `PictureRenderer` (the `SvgTranslator` unit converts SVG arcs with arithmetic of its own, and the tests of the unit
-compare the result with the arc converter of the package, which draws the same arcs as pixels).
+compare the result with the arc converter of the package, which draws the same arcs as pixels); the `MathRenderer` unit
+uses the TeX math package that the viewer brings (`DemaConsulting.CanvasNet.MathMl`), as described under *TeX math* and
+in its own design.
 
 The unit never gives CanvasNet a path, a folder, or a file access policy. It reads the bytes of a picture through the
 content resolver of the compilation (a file scope, files held in memory, or a resolver of the caller), so the link

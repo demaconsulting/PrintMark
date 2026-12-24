@@ -14,6 +14,7 @@ children:
   - lists
   - footnotes
   - references
+  - math
 see-also:
   - project
   - errors
@@ -50,16 +51,15 @@ examples:
       :::
 ---
 PrintMark reads CommonMark with a few extensions: strikethrough, superscript and subscript, autolinks, pipe and grid
-tables, definition lists, task lists, footnotes, custom containers, and YAML front matter. There are no smart quotes or
-dashes, and PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself. The document
+tables, definition lists, task lists, footnotes, TeX math, custom containers, and YAML front matter. There are no smart
+quotes or dashes, and PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself. The document
 [[#document]] uses the common constructs.
 
 ## Constructs
 
 - Headings 1 to 6. A custom anchor is written `## Title {#custom-id}` and is not printed; see [[markdown/links]].
-  Numbering is set by `heading-numbers` in the project or theme.
 - Paragraphs, line breaks, emphasis, strong text, strikethrough, and inline code.
-- Bulleted and numbered lists, nested to {{nestingDepth}} levels (see [[limits]]), from any number.
+- Bulleted and numbered lists, nested to {{nestingDepth}} levels, from any number.
 - Block quotations, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].

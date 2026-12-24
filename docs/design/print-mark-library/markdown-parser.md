@@ -4,8 +4,9 @@
 
 The MarkdownParser unit turns Markdown source text into the document model. Its source files are `MarkdownParser.cs`
 (the parser, the `ParseResult` it returns, and the `FrontMatter` record), `MarkdownParser.Pandoc.cs` (the Pandoc
-constructs, see *Pandoc constructs* below), and `PandocSyntax.cs` (the Markdig extension that lets Pandoc table captions
-and definition lists live together). The public input type `MarkdownSource` belongs to the Compiler unit.
+constructs that Markdown lacks, see *Pandoc constructs* below), `PandocSyntax.cs` (the Markdig extension that lets
+Pandoc table captions and definition lists live together), and `TexMathSyntax.cs` (the rules and the inline parser of
+TeX math, see *TeX math* below). The public input type `MarkdownSource` belongs to the Compiler unit.
 
 ### Purpose
 
@@ -25,7 +26,8 @@ diagnostics, as the folder that relative links and pictures start from, and as t
 the `FrontMatter` blocks (source name, YAML text, and the number of lines to add to a line of the text to get the line
 of the source).
 
-The static class holds one shared `MarkdownPipeline`: CommonMark plus strikethrough, superscript and subscript, bare-URL
+The static class holds one shared `MarkdownPipeline` (and a second one without TeX math, for a document that switched
+math off): CommonMark plus strikethrough, superscript and subscript, bare-URL
 links, pipe tables, grid tables, footnotes, definition lists (with the caption-aware parser of `PandocSyntax.cs`), task
 lists, custom containers (fenced divs), and YAML front matter. The pipeline is immutable once built, so the
 class is stateless and thread-safe. A private converter object holds the state of one call: the diagnostics list, the
@@ -78,6 +80,9 @@ Constructs and their treatment:
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
 | `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
 | `{#tbl:id}`, `{#fig:id}` | `Label` of the table, figure, or code block | none |
+| `$x^2$` (the rules of Pandoc, below) | `InlineMath` with the TeX | none (`PM0045` at layout if not drawn) |
+| `$$...$$`, with an optional `{#eq:name}` | `MathBlock`; the paragraph is split around it | none (`PM0045` at layout) |
+| `$` that opens no math (`costs $5 and $6`) | its text | none |
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
@@ -93,10 +98,13 @@ layout time, stay warnings.
 
 ### Key Methods
 
-#### MarkdownParser.Parse(sources, links)
+#### MarkdownParser.Parse(sources, links, math)
 
 Parses a list of sources into one `ParseResult`. `links` says which files make up the document and how to link to the
-others (`LinkTargets`); without it the names of the sources are compared only. The work has three passes: every source
+others (`LinkTargets`); without it the names of the sources are compared only. `math` (true by default) says whether
+`$...$` and `$$...$$` are read as TeX math (see *TeX math*); with false the dollar signs are plain text, and
+`ParseResult.HasMath` tells the caller whether any math was read, so that the Compiler parses a second time with math
+off only when the document has math and its metadata switches it off. The work has three passes: every source
 is parsed first with the shared pipeline; then the headings of every source are registered (each source gets a table of
 anchors named by its position, `s1`, `s2`, and so on); then each tree is converted and the blocks of all sources are
 concatenated. Preconditions: `sources` is not null and contains no null (otherwise `ArgumentNullException` or
@@ -314,6 +322,41 @@ Markdig and stay text. The labels are read where the construct has them: the tra
 (`ParseAttributes` keeps it under the key `#`), and the identifier of a code fence (`CodeOptions.Label`); a heading's
 identifier is its anchor. The parser does not check that a label exists: that is the work of the layout.
 
+#### TeX math (`TexMathSyntax.cs`)
+
+`TexMathParser` (an inline parser that reacts to the dollar sign, placed before the emphasis parser by
+`PandocSyntaxExtension`, so the underscores and stars of an equation are never emphasis) calls
+`TexMathSyntax.TryRead`, which implements the `tex_math_dollars` rules of Pandoc, and makes a `TexMathNode` (the TeX
+trimmed, whether it is display math, the math as typed, and the label). The built-in mathematics extension of Markdig is
+not used, because its rules differ (it accepts a space after the opening sign and ignores a digit after the closing
+one). The rules:
+
+- Inline math is `$...$`. The opening sign must have a character that is not white space directly to its right. The
+  first dollar sign after it that is not escaped decides: it must have a character that is not white space directly to
+  its left and must not be followed by a digit, and when it does not qualify there is no math at all (nothing further
+  on is looked for), so `costs $5 and $6` and `$20,000 and $30,000` stay text. A backslash inside the math escapes the
+  next character, so `\$` belongs to the equation; outside math Markdown has already read `\$` as a plain dollar sign.
+- Display math is `$$...$$`, with no rule about white space, and may span the soft line breaks of its paragraph; its
+  text must not be empty. After blanks it may be followed by an attribute block that holds only an identifier with the
+  prefix `eq:` (`{#eq:energy}`, with the letters, digits, and marks that a cross-reference accepts in a name), which is
+  the label of the numbered equation; any other attribute block stays text after the equation.
+- A dollar sign that opens no math is text; inside a code span or a code block nothing is looked at, because the code
+  parser takes the span first. The search for the closing sign is bounded, so a hostile text of many dollar signs and
+  escapes is read in linear time.
+
+The converter makes an `InlineMath` of each node (the TeX, the display flag, the source as typed, the label, and the
+line) and records that the sources hold math (`ParseResult.HasMath`). `AddParagraph` splits a paragraph that holds a
+display equation at the top level of its inlines into the text before it, a `MathBlock`, and the text after it; the
+breaks and blanks around the equation belong to neither part, and an equation that stands alone in its paragraph is
+only the block. A labeled equation keeps its label in the block, and the source of a `MathBlock` is the math as typed
+without the attribute block, because the layout writes the number. A display equation inside emphasis or a link stays an
+inline. Where the layout does not draw math (a heading, a table cell, a caption, a term, a link) the text of the inline
+is its source as typed, and the anchor of a heading is made from that text, so the anchor and the text agree.
+
+With `math` false the pipeline has no `TexMathParser` (a second shared pipeline), also for the text that is parsed
+again (a footnote, a table cell), so the dollar signs are text, emphasis inside them is read as emphasis, and nothing is
+reported.
+
 #### Diagram fences in the Pandoc brace form (`TryConvertDiagram`)
 
 A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
@@ -394,7 +437,8 @@ that nests beyond its own limit with an `ArgumentException`; the parser catches 
 one code block, and reports it (`PM0007`), so one pathological file never stops a document. Every other problem is a
 diagnostic with the severity given in the table above (`Warning` unless stated; `Info` for table content; `Error` for a
 link target that cannot be resolved in strict mode, `PM0006`, `PM0028`, and `PM0043`) that carries the source name and
-the one-based line; nothing is logged or printed by the unit.
+the one-based line; nothing is logged or printed by the unit. TeX math never causes a diagnostic here: a dollar sign
+that does not follow the rules is text, and math that cannot be drawn is reported by the layout (`PM0045`).
 
 ### Dependencies
 

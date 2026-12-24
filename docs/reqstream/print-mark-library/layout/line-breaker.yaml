@@ -277,3 +277,16 @@ sections:
                   - LineBreaker_Break_TokenInTwoStyles_KeepsOneTokenAcrossSegments
                   - LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece
                   - LineBreaker_Break_HyphenInsideAWord_MarksThatTheWordContinues
+
+              - id: PrintMark-LineBreaker-InlineMathDescent
+                title: >-
+                  The LineBreaker shall keep the height of an inline picture above the baseline and the depth that it
+                  hangs below the baseline (0 for an image, more than 0 for an equation with a fraction or a subscript)
+                  with the segment that holds the picture, and give a picture that has no depth a depth of 0, so that
+                  the lines of text without equations are the same as before.
+                justification: |
+                  The layout can only grow the row of a line for the part of an equation that hangs below the text if
+                  the line says how deep each picture on it is, and the lines of every document without equations must
+                  stay the same.
+                tests:
+                  - LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment

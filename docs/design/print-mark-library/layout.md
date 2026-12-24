@@ -11,7 +11,7 @@ the Fonts Shared Package).
 
 ### Overview
 
-The subsystem has twelve units. In the order in which data flows through them:
+The subsystem has thirteen units. In the order in which data flows through them:
 
 - **FontLibrary**: finds the faces of the font packages and the custom fonts of the theme, gives the face for a family,
   weight, and slant (`FontFace`), measures text (with kerning when the theme asks for it) as the sum of the stretches
@@ -24,12 +24,15 @@ The subsystem has twelve units. In the order in which data flows through them:
 - **BlockLayouter**: turns the blocks of a document into rows (`FlowRow`): one row per line, with positions inside the
   content area, panels, bars, rules, spacing, the rules for where a page may break, the structure element each line
   belongs to, and the navigation marks of headings and captions. It covers text, lists, quotations, code (with line
-  numbers and highlighting), notes, figures, tables of contents, and signatory blocks. Its supporting types are
+  numbers and highlighting), notes, figures, equations (inline and display, with their numbers), tables of contents, and
+  signatory blocks. Its supporting types are
   described in *BlockLayouter Design*.
 - **TableLayouter**: sizes the columns and rows of a table and its borders, spans, and repeated header (see
   *TableLayouter Design*).
 - **ImageLibrary**: loads the pictures that figures and layers draw, and gives a diagram or an SVG picture as a vector
   drawing when it can be drawn exactly and as pixels otherwise (see *ImageLibrary Design*).
+- **MathRenderer**: draws TeX math with CanvasNet as a `VectorDrawing` of paths and text of the bundled math font with
+  the width, the height above the baseline, and the depth below it, or says why it cannot (see *MathRenderer Design*).
 - **SvgTranslator**: translates the SVG of a picture into a `VectorDrawing` of paths and real text, or says why it
   cannot (see *SvgTranslator Design*, which also records the investigation behind the vector figures).
 - **SignatoryModel**: resolves the signers and groups of the signatory blocks (see *SignatoryModel Design*).
@@ -56,7 +59,8 @@ changing the renderer's view of a page.
 Exposed (internal to the assembly): `Paginator.Paginate(...)` returning a `PageLayout` (from a single document or from
 the parts of a project with their page runs); the `PageLayout` data types; `FontLibrary` and `FontFace` (the renderer
 draws with `FontFace.Font`, the same font object that layout measured with, and the same kerning setting).
-`LineBreaker`, `BlockLayouter`, `TableLayouter`, `PageLayerPainter`, `BoxMath`, `PageNumbering`, and `SvgTranslator` are
+`LineBreaker`, `BlockLayouter`, `TableLayouter`, `PageLayerPainter`, `BoxMath`, `PageNumbering`, `MathRenderer`, and
+`SvgTranslator` are
 used inside the subsystem and by their tests only.
 
 Consumed: the document model (`Document` and its blocks and inlines), the theme (`Theme` and its parts, including the
@@ -157,11 +161,11 @@ renderer can draw what was measured.
 The units depend on each other in one direction only, except for one pair: `Paginator` uses `BlockLayouter`,
 `FontLibrary`, `PageLayout`, `PageNumbering`, and `PageLayerPainter`; `PageLayerPainter` uses `BoxMath`, `LineBreaker`,
 `FontLibrary`, `BlockLayouter`, and `PageLayout`, and the row placement of `Paginator` (a static function that places
-the signatory rows of a layer); `BlockLayouter` uses `LineBreaker`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`,
-`FontLibrary`, and `PageLayout`; `ImageLibrary` uses `SvgTranslator` and `FontLibrary`; `SvgTranslator` uses
-`FontLibrary` (and the `VectorDrawing` types it defines); `LineBreaker` uses `FontLibrary` and `PageLayout`;
-`PageLayout` uses `FontLibrary` and holds the `VectorDrawing` of a placed picture; `FontLibrary` uses nothing in the
-subsystem.
+the signatory rows of a layer); `BlockLayouter` uses `LineBreaker`, `TableLayouter`, `ImageLibrary`, `MathRenderer`,
+`SignatoryModel`, `FontLibrary`, and `PageLayout`; `ImageLibrary` uses `SvgTranslator` and `FontLibrary`; `MathRenderer`
+uses `SvgTranslator` and `FontLibrary`; `SvgTranslator` uses `FontLibrary` (and the `VectorDrawing` types it defines);
+`LineBreaker` uses `FontLibrary` and `PageLayout`; `PageLayout` uses `FontLibrary` and holds the `VectorDrawing` of a
+placed picture; `FontLibrary` uses nothing in the subsystem.
 
 The subsystem keeps state of three kinds only. The loaded fonts (`FontLibrary.Default` holds the faces of the font
 packages for the life of the process; fonts are immutable, so sharing them is safe, and a library made for a compilation

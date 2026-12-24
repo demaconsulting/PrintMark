@@ -30,6 +30,16 @@ internal sealed record ParseResult(Document Document, IReadOnlyList<Diagnostic> 
     ///     can use it as the lowest level of the document metadata.
     /// </remarks>
     public IReadOnlyList<FrontMatter> FrontMatter { get; init; } = [];
+
+    /// <summary>
+    ///     Gets a value that tells whether the sources hold TeX math (<c>$...$</c> or <c>$$...$$</c> that was read as math).
+    /// </summary>
+    /// <remarks>
+    ///     The compiler uses it to parse the sources again with math switched off when the metadata says
+    ///     <c>canvasnet-math: false</c>, which is only known after the front matter was read; a document without math never
+    ///     parses twice.
+    /// </remarks>
+    public bool HasMath { get; init; }
 }
 
 /// <summary>
@@ -80,14 +90,27 @@ internal static partial class MarkdownParser
     /// <summary>
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
     /// </summary>
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    private static readonly MarkdownPipeline Pipeline = BuildPipeline(math: true);
+
+    /// <summary>
+    ///     The Markdig configuration for a document that switched TeX math off (<c>canvasnet-math: false</c>): the same
+    ///     syntax, except that the dollar signs are plain text.
+    /// </summary>
+    private static readonly MarkdownPipeline PipelineWithoutMath = BuildPipeline(math: false);
+
+    /// <summary>
+    ///     Builds the Markdig configuration.
+    /// </summary>
+    /// <param name="math">Whether the dollar signs of TeX math are read.</param>
+    /// <returns>The immutable pipeline.</returns>
+    private static MarkdownPipeline BuildPipeline(bool math) => new MarkdownPipelineBuilder()
         .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough | EmphasisExtraOptions.Superscript | EmphasisExtraOptions.Subscript)
         .UseAutoLinks()
         .UsePipeTables(new PipeTableOptions { InferColumnWidthsFromSeparator = true })
         .UseGridTables()
         .UseFootnotes()
         .UseDefinitionLists()
-        .Use<PandocSyntaxExtension>()
+        .Use(new PandocSyntaxExtension(math))
         .UseTaskLists()
         .UseCustomContainers()
         .UseYamlFrontMatter()
@@ -106,16 +129,20 @@ internal static partial class MarkdownParser
     ///     Which files make up the document and how to link to files outside it, or <see langword="null"/> to compare
     ///     the names of the sources only.
     /// </param>
+    /// <param name="math">
+    ///     Whether <c>$...$</c> and <c>$$...$$</c> are read as TeX math (the default); <see langword="false"/> leaves the
+    ///     dollar signs as plain text, which is what <c>canvasnet-math: false</c> asks for.
+    /// </param>
     /// <returns>The document and the diagnostics found; never null.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="sources"/> contains a null element.</exception>
-    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null)
+    public static ParseResult Parse(IReadOnlyList<MarkdownSource> sources, LinkTargets? links = null, bool math = true)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
         // One converter spans all sources: it owns the diagnostics list and the document-wide heading identifiers
         var targets = links ?? LinkTargets.ForNames(sources.Where(source => source is not null).ToList(), null, string.Empty, false);
-        var converter = new Converter(targets);
+        var converter = new Converter(targets, math);
         var blocks = new List<Block>();
         var names = new List<string>(sources.Count);
 
@@ -134,7 +161,7 @@ internal static partial class MarkdownParser
 
             // The Pandoc list markers become ordinary ones of the same width before Markdig reads the text
             prepared.Add(PandocPreprocessor.Run(source.Text));
-            syntax.Add(Converter.TryParse(prepared[^1].Text));
+            syntax.Add(Converter.TryParse(prepared[^1].Text, math));
         }
 
         for (var index = 0; index < sources.Count; index++)
@@ -148,7 +175,7 @@ internal static partial class MarkdownParser
             converter.ConvertSource(sources[index], syntax[index], blocks, prepared[index]);
         }
 
-        return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter };
+        return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter, HasMath = converter.HasMath };
     }
 
     /// <summary>
@@ -176,13 +203,30 @@ internal static partial class MarkdownParser
         private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasAttributes, HeadingAttributes? Attributes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
+        ///     Whether the dollar signs of TeX math are read, also in the text that is parsed again (a footnote, a table cell).
+        /// </summary>
+        private readonly bool _math;
+
+        /// <summary>
+        ///     Whether any TeX math was read.
+        /// </summary>
+        private bool _hasMath;
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
         /// </summary>
         /// <param name="links">Which files make up the document.</param>
-        public Converter(LinkTargets links)
+        /// <param name="math">Whether the dollar signs of TeX math are read.</param>
+        public Converter(LinkTargets links, bool math = true)
         {
             _links = links;
+            _math = math;
         }
+
+        /// <summary>
+        ///     Gets a value that tells whether TeX math was read.
+        /// </summary>
+        public bool HasMath => _hasMath;
 
         /// <summary>
         ///     The identifiers already given to headings, so that later headings can be made unique.
@@ -259,12 +303,13 @@ internal static partial class MarkdownParser
         ///     the document, so the failure is returned as <see langword="null"/>.
         /// </remarks>
         /// <param name="text">The Markdown text.</param>
+        /// <param name="math">Whether the dollar signs of TeX math are read.</param>
         /// <returns>The syntax tree, or <see langword="null"/> when the text is nested too deeply.</returns>
-        public static Md.MarkdownDocument? TryParse(string text)
+        public static Md.MarkdownDocument? TryParse(string text, bool math = true)
         {
             try
             {
-                return Markdown.Parse(text, Pipeline);
+                return Markdown.Parse(text, math ? Pipeline : PipelineWithoutMath);
             }
             catch (ArgumentException)
             {
@@ -384,6 +429,10 @@ internal static partial class MarkdownParser
                     break;
                 case MdInlines.AutolinkInline auto:
                     builder.Append(auto.Url);
+                    break;
+                case TexMathNode math:
+                    // Where the math is not drawn (a heading) the text is the source as typed, so the anchor matches the text
+                    builder.Append(math.Source);
                     break;
                 case MdInlines.HtmlInline:
                     break;
@@ -614,7 +663,7 @@ internal static partial class MarkdownParser
                         _inlineImages = true;
                         var paragraphContent = ConvertInlines(paragraph.Inline);
                         _inlineImages = false;
-                        output.Add(new Paragraph(paragraphContent, _source, line));
+                        AddParagraph(paragraphContent, output, line);
                     }
 
                     break;
@@ -675,6 +724,70 @@ internal static partial class MarkdownParser
 
                     break;
             }
+        }
+
+        /// <summary>
+        ///     Adds the paragraph of converted inlines, split around each display equation that stands in its text: the text
+        ///     before it, the equation (a <see cref="MathBlock"/>), and the text after it.
+        /// </summary>
+        /// <remarks>
+        ///     A display equation is a block that has a row of its own, so a paragraph that holds one ends before it and
+        ///     goes on after it (Pandoc sets the equation on its own line in the middle of the paragraph too). Line breaks
+        ///     and blanks next to the equation belong to neither part; a part with nothing else in it is left out, so an
+        ///     equation alone in its paragraph is only the block. Display math inside emphasis or a link stays in its
+        ///     inline and is not split out.
+        /// </remarks>
+        /// <param name="content">The converted inlines of the paragraph.</param>
+        /// <param name="output">Receives the blocks.</param>
+        /// <param name="line">The line where the paragraph starts.</param>
+        private void AddParagraph(List<IInline> content, List<Block> output, int line)
+        {
+            if (!content.Any(inline => inline is InlineMath { Display: true }))
+            {
+                output.Add(new Paragraph(content, _source, line));
+                return;
+            }
+
+            var part = new List<IInline>();
+            var partLine = line;
+            static bool IsBlank(IInline inline) => inline is SoftBreak or HardBreak || (inline is TextRun run && run.Text.Trim().Length == 0);
+            void EndPart()
+            {
+                // Breaks and blanks around an equation are only the wrapping of the source
+                while (part.Count > 0 && IsBlank(part[0]))
+                {
+                    part.RemoveAt(0);
+                }
+
+                while (part.Count > 0 && IsBlank(part[^1]))
+                {
+                    part.RemoveAt(part.Count - 1);
+                }
+
+                if (part.Count > 0)
+                {
+                    output.Add(new Paragraph(part.ToList(), _source, partLine));
+                }
+
+                part.Clear();
+            }
+
+            foreach (var inline in content)
+            {
+                if (inline is InlineMath { Display: true } math)
+                {
+                    EndPart();
+                    var mathLine = math.Line > 0 ? math.Line : line;
+                    // The label is shown by the number of the equation, so the source that stands in for the equation has none
+                    output.Add(new MathBlock(math.Tex, math.Label is null ? math.Source : "$$" + math.Tex + "$$", _source, mathLine) { Label = math.Label });
+                    partLine = mathLine;
+                    continue;
+                }
+
+                part.Add(inline);
+            }
+
+            EndPart();
         }
 
         /// <summary>
@@ -1660,7 +1773,7 @@ internal static partial class MarkdownParser
             _noteDepth++;
             try
             {
-                var syntax = TryParse(note.Content);
+                var syntax = TryParse(note.Content, _math);
                 if (syntax is { Count: 1 } && syntax[0] is Md.ParagraphBlock paragraph)
                 {
                     content = ConvertInlines(paragraph.Inline);
@@ -2156,6 +2269,11 @@ internal static partial class MarkdownParser
 
                 case CrossReferenceNode reference:
                     output.Add(new CrossReference(reference.Items, reference.Text));
+                    break;
+
+                case TexMathNode math:
+                    _hasMath = true;
+                    output.Add(new InlineMath(math.Tex, math.Display, math.Source) { Label = math.Label, Line = _line });
                     break;
 
                 case MdInlines.ContainerInline container:

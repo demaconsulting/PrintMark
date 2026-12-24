@@ -1278,3 +1278,74 @@ sections:
                   - BlockLayouter_CrossReferences_InHeadingAndCaption_NavigationTextIsTheResolvedText
                   - BlockLayouter_Reset_ForgetsLabelsAndPendingReferences
                   - BlockLayouter_CrossReferences_InsideALinkOfTheModel_IsText
+
+              - id: PrintMark-BlockLayouter-InlineMath
+                title: >-
+                  The BlockLayouter shall draw TeX math inside the text of a paragraph (also in a list item, a
+                  quotation, a footnote, and emphasis) as vector graphics on the line it stands in, at the font size and
+                  in the color of the text around it, as a word that is never split and that stands on the baseline of
+                  the line, with the part above the baseline as high as the equation says and the part below it hanging
+                  under the baseline; shall make the row grow upward by what the equation rises above the text and
+                  downward by what it hangs below the line, moving the text down by the first, so that no row is drawn
+                  over another; shall scale an equation that is wider than the line to the line; shall leave a line
+                  without math as it was; and shall give the same rows for the same input.
+                justification: |
+                  A symbol or a formula in a sentence belongs on the line, standing on its baseline as it does in a
+                  typeset document; a fraction or a sum with limits is taller than the text and must not be drawn over
+                  the line above or below it, and a line of plain text must not change because the feature exists.
+                tests:
+                  - BlockLayouter_Layout_InlineMath_StandsOnTheBaselineOfTheText
+                  - BlockLayouter_Layout_LinesWithoutMath_AreUnchanged
+                  - BlockLayouter_Layout_TallInlineMath_GrowsTheRowUpAndDownWithoutOverlap
+                  - BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines
+                  - BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine
+                  - BlockLayouter_Layout_MathInListQuoteAndEmphasis_IsDrawn
+                  - BlockLayouter_Layout_Math_IsDeterministic
+
+              - id: PrintMark-BlockLayouter-DisplayMath
+                title: >-
+                  The BlockLayouter shall lay out a display equation as one row that is never split across pages, at
+                  least a line high, centered in the frame (moved to the left only as far as the number of the equation
+                  needs), with the paragraph spacing of the body text, scaled to the room beside the number when it is
+                  wider than that, and shall make the equation a formula element in the structure.
+                justification: |
+                  A display equation is the center of its own passage; it must stand alone, in the middle of the text,
+                  and never be cut in two by a page break, and a number must never run into it.
+                tests:
+                  - BlockLayouter_Layout_DisplayMath_IsCenteredOnItsOwnRow
+                  - BlockLayouter_Layout_WideNumberedMath_MakesRoomForTheNumber
+                  - BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight
+
+              - id: PrintMark-BlockLayouter-EquationNumbers
+                title: >-
+                  The BlockLayouter shall number the display equations that have a label (`{#eq:name}`) in the order of
+                  the document, print the number as `(n)` against the right edge on the baseline of the equation in the
+                  body text style, leave an equation without a label without a number, register each label as an
+                  equation target of the cross-references (the number, the destination of the row, and the TeX as its
+                  title) so that `@eq:name` and `[@eq:a; @eq:b]` resolve to linked numbers with the prefixes `Equation`
+                  and `Equations` of the theme, also when the reference is before the equation, and shall report a label
+                  that two equations have (PM0040).
+                justification: |
+                  Technical documents refer to "Equation 3" in the syntax of the Pandoc pipeline; the number must be the
+                  one that is printed, a reference ahead of the equation must work, and a label that is used twice would
+                  send a reader to the wrong place without a word.
+                tests:
+                  - BlockLayouter_Layout_NumberedDisplayMath_PrintsTheNumberOnTheRight
+                  - BlockLayouter_Layout_NumberedMath_CountsAndRegistersTheLabels
+                  - BlockLayouter_Layout_DuplicateEquationLabel_IsReported
+                  - BlockLayouter_Layout_ReferenceToLaterEquation_ResolvesInTheSecondRun
+                  - BlockLayouter_Paginate_ForwardReferenceToEquation_IsALinkedNumber
+
+              - id: PrintMark-BlockLayouter-MathProblems
+                title: >-
+                  The BlockLayouter shall write an equation that cannot be drawn, and the math in a place where math is
+                  not drawn (a heading, a table cell, a caption, a definition term, and the text of a link), as the TeX
+                  source as typed with its dollar signs (a labeled display equation still has its number after the
+                  source), and shall report each as PM0045, a warning, with the reasons, the source, and the line.
+                justification: |
+                  An equation that is lost, or drawn wrong, is a silent error in a technical document; the author must
+                  see the source where the equation could not be drawn, and be told why, so that nothing the author
+                  typed disappears.
+                tests:
+                  - BlockLayouter_Layout_MathWhereItIsNotDrawn_IsItsSourceAndReported
+                  - BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported

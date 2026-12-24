@@ -514,4 +514,42 @@ public class DocumentModelTests
         Assert.Equal(("s.md", 12), (block.SourceName, block.Line));
         Assert.Equal(new PageBreak("s.md", 12), block);
     }
+
+    /// <summary>
+    ///     Proves that inline math keeps the TeX, the display flag, the math as typed (which is its plain text), the label, and
+    ///     the line, and that two equal equations are equal.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineMath_CarriesTexSourceLabelAndLine()
+    {
+        // Act
+        IInline math = new InlineMath("E = mc^2", true, "$$E = mc^2$$ {#eq:e}") { Label = "eq:e", Line = 7 };
+
+        // Assert
+        var typed = Assert.IsType<InlineMath>(math);
+        Assert.Equal(("E = mc^2", true, "eq:e", 7), (typed.Tex, typed.Display, typed.Label, typed.Line));
+        Assert.Equal("$$E = mc^2$$ {#eq:e}", math.PlainText);
+        Assert.Equal(new InlineMath("x", false, "$x$"), new InlineMath("x", false, "$x$"));
+        Assert.Null(new InlineMath("x", false, "$x$").Label);
+        Assert.Equal("a $x$ b", InlineText.ToPlainText([new TextRun("a "), new InlineMath("x", false, "$x$"), new TextRun(" b")]));
+    }
+
+    /// <summary>
+    ///     Proves that a display equation is a block that carries its TeX, the math as typed, the source and line, and the label
+    ///     of a numbered equation, and none for an equation without a number.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel()
+    {
+        // Act
+        Block block = new MathBlock("a=b", "$$a=b$$", "s.md", 4) { Label = "eq:ab" };
+        var unnumbered = new MathBlock("a=b", "$$a=b$$", "s.md", 4);
+
+        // Assert
+        var math = Assert.IsType<MathBlock>(block);
+        Assert.Equal(("a=b", "$$a=b$$", "s.md", 4, "eq:ab"), (math.Tex, math.Source, math.SourceName, math.Line, math.Label));
+        Assert.Null(unnumbered.Label);
+        Assert.NotEqual(math, unnumbered);
+        Assert.Empty(unnumbered.Attributes);
+    }
 }

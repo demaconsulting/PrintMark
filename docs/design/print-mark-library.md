@@ -37,7 +37,8 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   headers and footers (`FieldTemplate`).
 - **Layout (subsystem)**: turns the document and a theme into pages of positioned content (`Paginator`, `PageNumbering`,
   `PageLayerPainter`, `BoxMath`), using the fonts (`FontLibrary`), line breaking (`LineBreaker`), the arrangement of
-  blocks (`BlockLayouter`, with `TableLayouter`, `ImageLibrary`, and `SignatoryModel`); its result, `PageLayout`, is the
+  blocks (`BlockLayouter`, with `TableLayouter`, `ImageLibrary`, `MathRenderer`, and `SignatoryModel`); its result,
+  `PageLayout`, is the
   contract with the renderer.
 - **Rendering (subsystem)**: draws the pages of the layout into a tagged PDF file (`PdfRenderer`), recording the
   structure of the document as tags (`StructureTagger`) and everything that is not content as artifacts, and writes the
@@ -151,7 +152,8 @@ packages, and the library ships no font file of its own):
   code uses a `System.IO` file API that bypasses a scope.
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
-  draws as vector graphics, reading every file that a picture names through the resolver of the compilation; see
+  draws as vector graphics, reading every file that a picture names through the resolver of the compilation, and lays
+  out and draws TeX math as SVG with its baseline (the `MathRenderer` unit); see
   *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
 The package references for analyzers, SourceLink, SBOM generation (SbomMark), and ApiMark are private build-time assets
@@ -184,9 +186,10 @@ destination inside the document.
    caller, and `ThemeBinder` types the result as a `Theme` for the requested `PageSize`.
 6. **Layout**: `Paginator` lays the document out with the theme, the page templates, and the document title:
    `BlockLayouter` turns the blocks into rows of lines measured with the fonts (tables, figures, code with highlighted
-   tokens, admonitions, signatories, and contents lists included), and the rows are split over pages, numbered,
-   positioned, and given the furniture and the layers of their page template. The result is a `PageLayout` (pages of
-   positioned boxes with their structure elements, destinations, and outline) and the diagnostics of the layout.
+   tokens, admonitions, signatories, contents lists, and TeX math included), and the rows are split over pages,
+   numbered, positioned, and given the furniture and the layers of their page template. The result is a `PageLayout`
+   (pages of positioned boxes with their structure elements, destinations, and outline) and the diagnostics of the
+   layout.
 7. **Rendering**: `PdfRenderer` draws the pages with PdfKit and the `StructureTagger` records the structure; the
    outline, destinations, page labels, attachments, PDF/A identification, and signature fields are written; the
    metadata is written; the result is the bytes of the PDF file and the diagnostics of rendering.
@@ -308,6 +311,19 @@ destination inside the document.
   picture is remembered under. An option that does nothing (an attribute that nothing reads, an option that the kind
   does not use) is `PM0044`, a warning and an error in a strict project, so a picture never differs silently from what
   was asked for; a value that cannot be used is `PM0025`.
+- **TeX math**: `$...$` (inline) and `$$...$$` (display) in the text of a paragraph are TeX math with the rules of the
+  Pandoc extension `tex_math_dollars` (a dollar sign that has a space on the wrong side, or a digit after the closing
+  sign, is text, so prices stay text; never inside code). The parser reads them (`TexMathSyntax`, `InlineMath`, and
+  `MathBlock`), the `MathRenderer` has CanvasNet lay them out at the size of the text and translates the SVG into paths
+  and text of the bundled math font, so that they are vector graphics, never images, the `BlockLayouter` puts an inline
+  equation on the baseline of its line (the row grows up and down to hold it), centers a display equation on a row of
+  its own, and prints the number `(n)` of an equation that has a label (`{#eq:name}`) at the right edge and registers
+  the label for `@eq:name` references. Every equation is a `Formula` element with its TeX as alternative text and as
+  the replacement text of its drawing, so the file stays PDF/A and accessible. An equation that cannot be drawn (a
+  syntax error, a command that is not supported, a character that no font has, an equation that is too large) and math
+  in a heading, a table cell, a caption, a term, or a link is shown as its TeX source with the dollar signs and
+  reported as `PM0045`, a warning and an error in a strict project. The metadata key `canvasnet-math: false` turns math
+  off, so that the dollar signs are plain text and nothing is reported. The output is the same for the same input.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
   written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
   paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.

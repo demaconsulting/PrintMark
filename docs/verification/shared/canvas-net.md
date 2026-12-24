@@ -83,6 +83,15 @@ is a warning note `image-fragment-unknown-parameter`. Tested by
 `ImageLibrary_TryGetPicture_ChartParameter_ChangesTheDrawingUnderEveryFileAccess`, and
 `ImageLibrary_TryGetPicture_UnusableValues_ArePM0025`.
 
+**TeX Math** (`PrintMark-Shared-CanvasNet-TexMath`): the TeX `\frac{a}{b} + x_1` is parsed as inline and as display math
+and written as SVG text that has text elements and rectangles, a width, and a `Baseline` inside the picture whose
+`Descent` is the height less the baseline, with a display picture taller than the inline one and the same SVG when it is
+parsed and written again; `x \foo y` is written with exactly one report that names `\foo`, the text `\frac{a` throws
+`MathMlSyntaxException` with the TeX syntax error code and a known location, and a text of 100 characters beyond a limit
+of 10 is refused with `InvalidDataException`. Tested by
+`CanvasNet_ParseTex_RenderSvg_DrawsMathWithBaselineAndReportsProblems`; the unit `MathRenderer` and the system tests of
+the library prove the same package as PrintMark uses it.
+
 **SVG Output** (`PrintMark-Shared-CanvasNet-SvgOutput`, `-SvgOutputFileAccess`, and `-SvgOutputErrors`): a Mermaid flow,
 a PlantUML sequence, a Vega-Lite chart, and an SVG picture, each rendered to SVG text in memory from a stream and a
 location, give SVG text that starts with the `svg` element, has paths (or rectangles) and the label of the picture as a

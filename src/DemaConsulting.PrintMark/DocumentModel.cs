@@ -1051,6 +1051,54 @@ internal sealed record InlineImage(PictureRef Picture, string Alt) : IInline
 }
 
 /// <summary>
+///     TeX math inside running text: <c>$x^2$</c> (inline) or <c>$$x^2$$</c> (display) as the Pandoc rules of
+///     <c>tex_math_dollars</c> read it, drawn as vector graphics on the line by the layout.
+/// </summary>
+/// <remarks>
+///     A display equation that stands in a paragraph with other text ends the text before it and starts the text after it
+///     (the parser splits the paragraph, so the equation is a <see cref="MathBlock"/>); an <see cref="InlineMath"/> with
+///     <see cref="Display"/> only remains where a block cannot be made (a heading, a table cell, a caption, a link).
+///     Where math is not drawn, the layout writes <see cref="Source"/>, so nothing the author typed is lost.
+/// </remarks>
+/// <param name="Tex">The TeX text between the dollar signs, trimmed.</param>
+/// <param name="Display">Whether the math was written with two dollar signs on each side.</param>
+/// <param name="Source">The math as typed, with its dollar signs (and the <c>{#eq:label}</c> of a labeled display equation), which stands where the math is not drawn.</param>
+internal sealed record InlineMath(string Tex, bool Display, string Source) : IInline
+{
+    /// <summary>
+    ///     Gets the label of a display equation (<c>eq:energy</c> for <c>{#eq:energy}</c>), or <see langword="null"/> for none.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    ///     Gets the one-based line in the source where the math starts, or 0 when it is not known.
+    /// </summary>
+    public int Line { get; init; }
+
+    /// <summary>
+    ///     Gets the text a reader sees where the equation is not drawn: the math as typed.
+    /// </summary>
+    public string PlainText => Source;
+}
+
+/// <summary>
+///     A display equation on a row of its own, centered, with an equation number when it has a label: <c>$$E=mc^2$$</c> or
+///     <c>$$E=mc^2$$ {#eq:energy}</c>.
+/// </summary>
+/// <param name="Tex">The TeX text between the double dollar signs, trimmed.</param>
+/// <param name="Source">The math as typed, with its double dollar signs, which stands where the math cannot be drawn.</param>
+/// <param name="SourceName">Name of the source the equation came from.</param>
+/// <param name="Line">One-based line number where the equation starts.</param>
+internal sealed record MathBlock(string Tex, string Source, string SourceName, int Line) : Block(SourceName, Line)
+{
+    /// <summary>
+    ///     Gets the cross-reference label of the equation as written in its attribute (<c>eq:energy</c> for <c>{#eq:energy}</c>),
+    ///     or <see langword="null"/> for an equation without a number.
+    /// </summary>
+    public string? Label { get; init; }
+}
+
+/// <summary>
 ///     A line break inside a paragraph that the author wrote only to wrap the source; it renders as a space.
 /// </summary>
 internal sealed record SoftBreak : IInline

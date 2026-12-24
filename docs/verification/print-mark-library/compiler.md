@@ -6,18 +6,20 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
 `PrintMarkCompilerProjectTests.cs`, `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
-files of unique content in a folder outside the folder of the scope), `PrintMarkCompilerVectorScopeTests.cs`
-(whether a diagram is a vector drawing or pixels for each kind of scope, by every way that compiles), and
+files of unique content in a folder outside the folder of the scope), `PrintMarkCompilerVectorScopeTests.cs` (whether a
+diagram is a vector drawing or pixels for each kind of scope, by every way that compiles), and
 `PrintMarkCompilerResourcesTests.cs` (the content resolver of the options, through every way of giving the compiler its
 files: none, a trusted scope, a scope that confines file access with each link mode, files held in memory, memory over a
 scope, and memory alone through the overload that returns bytes; the resolver doubles of `Layout/ResolverDoubles.cs` and
 a recording resolver prove which files were asked for), `PrintMarkCompilerFormatTests.cs` (every kind of picture that
 CanvasNet draws), and `PrintMarkCompilerPictureOptionsTests.cs` (the options of a picture, through every way of giving
-the compiler its files, in PDF/A, and in a strict project) that use the public
-API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`,
-`PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files
-back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and
-the embedded files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
+the compiler its files, in PDF/A, and in a strict project), and `PrintMarkCompilerMathTests.cs` (TeX math: the
+structure, the text, and the replacement text of the equations, PDF/A and accessibility, the report of an equation that
+cannot be drawn, strict mode, and the switch that turns math off) that use the public API (`PrintMarkCompiler`,
+`CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`,
+`ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files back with PdfKit
+(page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and the embedded
+files). `ApiExampleTests.cs` compiles every C# example of the API reference with Roslyn
 (`Microsoft.CodeAnalysis.CSharp`, a test-only package): the XML documentation file that the build copies next to the
 tests, and the project file of the library, which the test project copies as a `Content` link, as the source of the
 library description. The stages behind the compiler (parser, theme, layout, renderer) are documented dependencies and
@@ -254,6 +256,41 @@ others, or a diagnostic out of the order of the stages is a failure.
   attribute of the parser and on the option of the layout, while the same project that is not strict succeeds with the
   warning. `PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025`: a size together with a scale and a theme that does
   not exist are the warning `PM0025` and the text of the image is written.
+- `PrintMarkCompiler_Compile_MathProblem_IsShownAsSourceAndReportedAsPM0045` (a theory of an unsupported command, a
+  syntax error, and a character that no font has),
+  `PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild` (a theory of an inline equation, a labeled display
+  equation, and a heading with math),
+  `PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsShownAsSourceAndReported`, and
+  `PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel` (in `PrintMarkCompilerMathTests.cs`,
+  `PrintMark-Compiler-StrictModeMath`): an equation that cannot be drawn is one `PM0045` warning of the source and the
+  line, with the reason (`\foo`, `syntax error`, or `no glyph`) in the message, the result is successful, and the text
+  of the PDF file holds the TeX as typed and no formula element; a strict project loaded from files fails with `PM0045`
+  as an error for each of the three documents while the same project that is not strict succeeds with the warning; math
+  in a heading, a table cell, and the text of a link is three `PM0045` warnings, the source is in the text, and the
+  equation in plain text is the only formula; and a strict project of two files with inline, display, and numbered
+  math, with references both ways, compiles with no diagnostic at each PDF/A level, with three formula elements, the
+  numbers read as "Equation 2" and "Equation 1", and no finding of the accessibility checker.
+- `PrintMarkCompiler_Compile_FrontMatterMathOff_LeavesTheDollarSignsAsText`,
+  `PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText`, and
+  `PrintMarkCompiler_Compile_Currency_IsNotMath` (`PrintMark-Compiler-MathSwitch`): a document whose front matter says
+  `canvasnet-math: false` shows TeX that would be a problem, a display equation, and its label as the text that was
+  typed, with no diagnostic and no formula, while the same text with `true` reports `PM0045` and gives another file; a
+  project with the metadata `canvasnet-math: false`, and the same project with the override of the metadata, give the
+  same bytes with no diagnostic, also when strict, and the project without either fails with `PM0045` as an error;
+  prices (`$5 and $6`, `$20,000 and $30,000`), an escaped dollar sign, and a spaced `$ b $` are text with no diagnostic
+  and no formula, with math on.
+- `PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible` (a theory of PDF/A-3a, 3b, and 3u),
+  `PrintMarkCompiler_Compile_Math_IsDeterministic`,
+  `PrintMarkCompiler_Compile_Math_IsFormulaStructureWithTheTexAsAlternativeText`,
+  `PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText`, and
+  `PrintMarkCompiler_Compile_Math_IsDrawnAsVectorsNotImages` (same file, the system behavior of TeX math, which the
+  requirements `PrintMark-Lib-TexMath`, `PrintMark-StructureTagger-Formula`, and `PrintMark-PdfRenderer-FormulaText`
+  trace to): a document with inline, display, and numbered equations compiles with no diagnostic and no finding of the
+  accessibility checker, at each PDF/A level, the equations are the formula elements of the structure in reading order
+  with the TeX as their alternative text and there is no figure, the page text holds the numbers `(1)` and `(2)` and
+  "Equation 1" and "Equation 2" with the TeX as the replacement text of the drawings, a display equation is drawn with
+  path and text operators and no image object, and two compilations give the same bytes, which differ from those of the
+  document without the dollar signs.
 - `PrintMarkLibrary_VectorFallback_SvgWithPattern_WarningAndAStrictProjectFails` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a pattern in a project that is
   not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and

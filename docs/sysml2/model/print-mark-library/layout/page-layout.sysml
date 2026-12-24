@@ -22,6 +22,7 @@ package PrintMarkLibrary_PageLayout {
         enum TableCell;
         enum Caption;
         enum Figure;
+        enum Formula;
         enum Toc;
         enum TocItem;
     }

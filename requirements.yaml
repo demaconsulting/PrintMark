@@ -40,6 +40,7 @@ includes:
   - docs/reqstream/print-mark-library/layout/page-layout.yaml
   - docs/reqstream/print-mark-library/layout/table-layouter.yaml
   - docs/reqstream/print-mark-library/layout/image-library.yaml
+  - docs/reqstream/print-mark-library/layout/math-renderer.yaml
   - docs/reqstream/print-mark-library/layout/signatory-model.yaml
   - docs/reqstream/print-mark-library/layout/page-numbering.yaml
   - docs/reqstream/print-mark-library/layout/page-layer-painter.yaml

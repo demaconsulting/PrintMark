@@ -523,6 +523,18 @@ sections:
                 tests:
                   - PdfRenderer_Render_Rise_IsSetForTheRunAndPutBack
 
+              - id: PrintMark-PdfRenderer-FormulaText
+                title: >-
+                  The PdfRenderer shall draw the picture of a formula inside a span of marked content whose replacement
+                  text is the TeX of the formula (the text of the alternate description of its element), inside the
+                  marked content of the formula element, and shall draw every other picture as before.
+                justification: |
+                  The glyphs of an equation are those of a math font that text extraction cannot map back to what the
+                  author wrote; the replacement text gives a reader or a search tool the TeX instead of unrelated
+                  characters.
+                tests:
+                  - PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText
+
               - id: PrintMark-PdfRenderer-TokenReplacementText
                 title: >-
                   The PdfRenderer shall draw each piece of a broken long token in a replacement-text span that holds the

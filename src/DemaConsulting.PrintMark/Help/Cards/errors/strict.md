@@ -68,6 +68,9 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
 - `PM0044`: an option of a picture that does nothing (an attribute that nothing reads, or one that the kind of picture
   does not use, such as `theme=dark` on a PDF page). The picture is drawn without it, so a strict build must not publish
   a picture that differs from what was asked for.
+- `PM0045`: a TeX equation that is shown as its source instead of drawn (a syntax error, an unsupported command, a
+  character that no font has, or math in a heading, table cell, caption, term, or link). The equation is lost, so a
+  strict build must not publish it. A document with `canvasnet-math: false` reports nothing.
 - `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a
   page and cannot be placed whole. They are found while the pages are laid out, and the compiler makes them errors, so a
   strict build cannot publish clipped text or a signer block that had to be split. (Signers that do not fit the box of

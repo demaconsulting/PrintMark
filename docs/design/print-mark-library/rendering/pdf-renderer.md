@@ -119,6 +119,12 @@ of its own geometry when it has one and the size of the layout otherwise.
   with no image written for it. The tagging, alternative text, and bounding box code is the same for both, so a vector
   figure has the same structure and the same place in the reading order as a figure of pixels, all its text is in
   embedded fonts, and the accessibility and PDF/A checks that the compiler runs on the finished file find nothing in it.
+  A picture whose element is a `Formula` (an equation, see *StructureTagger Design*) is drawn inside a span of marked
+  content `/Span <</ActualText (tex)>> BDC ... EMC` that lies within the marked content of the formula element and holds
+  the drawing, where `tex` is the TeX text that is also the alternate description of the element: the glyphs of an
+  equation are those of a math font (the mathematical italic letters of Unicode), which text extraction cannot map back
+  to what the author wrote, so a reader or a search tool that copies the equation gets the TeX (the same mechanism as
+  the *Replacement text of broken tokens*). Every other picture is drawn as before.
 - **Empty table cells** (`PlacedCellAnchor`) draw nothing but enter their element, so that every row of a table has all
   its cells.
 - **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty

@@ -4,6 +4,7 @@ package PrintMarkLibrary_LayoutSubsystem {
     public import PrintMarkLibrary_BlockLayouter::*;
     public import PrintMarkLibrary_TableLayouter::*;
     public import PrintMarkLibrary_ImageLibrary::*;
+    public import PrintMarkLibrary_MathRenderer::*;
     public import PrintMarkLibrary_SignatoryModel::*;
     public import PrintMarkLibrary_Paginator::*;
     public import PrintMarkLibrary_PageLayout::*;
@@ -14,7 +15,7 @@ package PrintMarkLibrary_LayoutSubsystem {
     private import SoftwareItemMetadata::*;
 
     part def LayoutSubsystem {
-        doc /* Turns the parts of a document and a theme into pages of positioned content: measures text with the fonts of the font packages and the custom fonts, breaks it into lines, arranges every kind of block (text, lists, quotations, code, tables, pictures and figures, signatory blocks, tables of contents), draws diagrams and SVG pictures as vector drawings of paths and text where that is exact and as pixels otherwise, splits the result over pages by the page templates of the theme with start rules, blank pages, and numbering runs, adds the running header and footer and the decoration layers, and gives the places that bookmarks and links jump to. Its result, the page layout, is the contract with the renderer. */
+        doc /* Turns the parts of a document and a theme into pages of positioned content: measures text with the fonts of the font packages and the custom fonts, breaks it into lines, arranges every kind of block (text, lists, quotations, code, tables, pictures and figures, equations with their numbers, signatory blocks, tables of contents), draws diagrams, SVG pictures, and TeX math as vector drawings of paths and text where that is exact and as pixels otherwise, splits the result over pages by the page templates of the theme with start rules, blank pages, and numbering runs, adds the running header and footer and the decoration layers, and gives the places that bookmarks and links jump to. Its result, the page layout, is the contract with the renderer. */
 
         metadata info : SoftwareInfo {
             testFiles = (
@@ -41,6 +42,7 @@ package PrintMarkLibrary_LayoutSubsystem {
         part blockLayouter : BlockLayouter;
         part tableLayouter : TableLayouter;
         part imageLibrary : ImageLibrary;
+        part mathRenderer : MathRenderer;
         part svgTranslator : SvgTranslator;
         part signatoryModel : SignatoryModel;
         part paginator : Paginator;
