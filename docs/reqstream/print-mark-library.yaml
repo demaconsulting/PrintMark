@@ -650,13 +650,15 @@ sections:
           The library shall replace each character that no font face of the document can show (neither the face of the
           text nor any face of the fallback chain) by a question mark, and shall report each distinct such character
           once as a warning (PM0035), which a strict build escalates to an error, except the zero-width characters that
-          only allow or forbid a line break, which are not reported.
+          only allow or forbid a line break and the soft hyphen, which are break hints and are not reported.
         tags: [system]
         justification: |
           A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
           and warning the author completes the document without hiding the loss, and a build that publishes controlled
-          documents can refuse it in strict mode. A zero-width space or word joiner has no glyph by design, so reporting
-          it would only be noise.
+          documents can refuse it in strict mode. A zero-width space or word joiner has no glyph by design, and the
+          zero-width space and the soft hyphen are the break hints of the author that the line breaker consumes (kept
+          whatever the font covers, so a code font without the glyph still breaks there), so reporting them would only
+          be noise.
         children:
           - PrintMark-Layout-UnencodableCharacters
           - PrintMark-Compiler-StrictModeCharacters
@@ -3423,6 +3425,35 @@ sections:
           - PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs
           - PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage
           - PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid
+
+      - id: PrintMark-Lib-BreakHints
+        title: >-
+          The library shall let the author control where a long word breaks: the HTML tag `<wbr>` and the zero-width
+          space U+200B are invisible break opportunities, and the soft hyphen `&shy;` (U+00AD) is an optional hyphen
+          that is drawn, in the font of its run, only when a line breaks there; in paragraphs, headings, table cells,
+          and inline code (the typed characters in a backtick code span, and `<wbr>` and `&shy;` inside the element
+          `<code>`; inside a backtick code span the markup stays literal, as CommonMark says); `<wbr>` is not reported;
+          the hints are tried before the automatic natural break points, a table column needs only its widest piece
+          between hints (the hyphen included); extracted and copied text has the original word, without hint
+          characters and without the drawn hyphen; nothing is clipped or dropped; a hint never reaches a title, an
+          outline entry, or an anchor; and the same input gives the same file, valid PDF/A and PDF/UA.
+        tags: [system]
+        justification: |
+          A generated name or a long identifier has places where a break reads well, and only the author knows them.
+          The same tags work in HTML and in the Pandoc and WeasyPrint pipeline that this tool replaces, so a document
+          that uses them must keep its breaks, and a reader must be able to copy the word that was written.
+        children:
+          - PrintMark-Layout-BreakHints
+          - PrintMark-MarkdownParser-WbrHint
+        tests:
+          - PrintMarkLibrary_BreakHints_Paragraph_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_TableCell_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_InlineCode_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_BacktickCodeSpan_KeepsTheMarkupLiteral
+          - PrintMarkLibrary_BreakHints_CrowdedTable_ColumnsNeedOnlyTheWidestPiece
+          - PrintMarkLibrary_BreakHints_TableCell_HintComesBeforeNaturalPoints
+          - PrintMarkLibrary_BreakHints_Heading_TitleAndAnchorHaveNoHints
+          - PrintMarkLibrary_BreakHints_Output_IsDeterministicAndPdfAAndPdfUaValid
 
       - id: PrintMark-Lib-Appendices
         title: >-

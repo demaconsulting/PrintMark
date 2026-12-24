@@ -110,14 +110,15 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 ## Long words
 
 `break-tokens` (`true` by default) lets a word in a cell that is wider than its column (a test name, an identifier,
-a path) go down a ladder, only as far as it needs: it breaks after `_ . / \ - :` and at camelCase boundaries (never
-between a hyphen and a digit); if a piece is still too wide, a short id such as `REQ-001` breaks at its hyphen; last it
-breaks between characters. The columns are sized for it. A word of 20 characters or fewer, such as `REQ-001`, stays
+a path) go down a strict ladder, only as far as it needs: your break hints (`<wbr>`, U+200B, `&shy;`, see
+[[markdown/spans]]); then `_ . / \ - :` and camelCase boundaries (never between a hyphen and a digit); then, if a
+piece is still too wide, a short id such as `REQ-001` at its hyphen; last between characters. The columns are sized
+for it (a column needs only its widest piece between hints). A word of 20 characters or fewer, such as `REQ-001`, stays
 whole while the table allows it: its column is at least as wide as the word wherever there is room, also when the
 dashes of a pipe table give it less, and the columns of long words give up width first. With `true` a longer
-hyphenated word stays whole while it fits a line. `false` skips the natural points and the id hyphens: it wraps a
-hyphenated word of more than 20 characters after its hyphens, and any other word that is too wide breaks between
-characters, so text never overflows.
+hyphenated word stays whole while it fits a line. `false` skips the natural points and the id hyphens, not the hints:
+it wraps a hyphenated word of more than 20 characters after its hyphens, and any other word that is too wide breaks
+between characters, so text never overflows.
 
 ## Captions
 

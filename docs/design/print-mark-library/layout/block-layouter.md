@@ -802,9 +802,13 @@ Arabic, and the like) says so and suggests `--system-fonts` (`CompileOptions.Use
 then depends on the fonts installed on the machine that builds the document; a character of no such script gets the
 plain message. With installed fonts on, the character is one that no bundled, theme, or installed font has, and the
 message says so without the suggestion. The code, the severity, and the replacement do not change. Characters that only
-control where a line may break (the zero-width space) are dropped without a report; they are not unsupported characters.
-The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and the text of layers, so
-that a character is reported once for the whole document.
+control where a line may break (the zero-width space) and the soft hyphen are not reported; they are not unsupported
+characters. The text that goes to the line breaker (`AddText`, the inline text of paragraphs, headings, table cells, and
+inline code) is made showable by `MakeShowableKeepingHints`, which makes the stretches between the two hint characters
+showable and keeps the hint characters themselves, so that a font without a glyph for one (Liberation Mono has none for
+the zero-width space) does not drop the author's hint; code blocks and the text of the header, footer, and layers are
+made showable as before. The paginator uses it, through `FurnitureContext.MakeShowable`, for the header and footer and
+the text of layers, so that a character is reported once for the whole document.
 
 #### Error Handling
 

@@ -245,12 +245,80 @@ sections:
 
               - id: PrintMark-LineBreaker-ZeroWidthBreaks
                 title: >-
-                  The LineBreaker shall allow a line to break at a zero-width space and shall not draw it.
+                  The LineBreaker shall allow a line to break at a zero-width space (the character that the HTML tag
+                  `<wbr>` becomes) in every style, in a paragraph, a table cell, and inline code alike, shall not draw
+                  it, shall treat one at the start or the end of a word, or next to another hint, as no break
+                  opportunity, and shall keep the word whole for text extraction when a line breaks there.
                 justification: |
                   Generated reports and long identifiers need a place to wrap without a visible character; authors and
-                  tools insert zero-width spaces for that purpose.
+                  tools insert zero-width spaces or `<wbr>` for that purpose. The break is an opportunity like a space
+                  or a dash: it is taken when the next piece does not fit the rest of the line, and a copied word must
+                  still be the word that was written. This replaces the earlier text, which only said that a break is
+                  allowed and nothing is drawn; both of those still hold.
                 tests:
                   - LineBreaker_Break_ZeroWidthSpace_AllowsBreakAndIsNotDrawn
+                  - LineBreaker_Break_ZeroWidthSpace_BreaksWhereTheNextPieceDoesNotFitAndDrawsNothing
+                  - LineBreaker_Break_HintsAtTokenBoundariesAndDoubled_MakeNoOpportunityOrHyphen
+                  - LineBreaker_Break_HintInATokenThatFits_IsNotBrokenAndHasNoFragment
+                  - LineBreaker_Break_BrokenTokenAtHints_EverySegmentCarriesTheWholeToken
+                  - LineBreaker_Break_HintAtTheBoundaryOfStyledItems_BreaksThere
+                  - LineBreaker_Break_HintsWithoutTokenBreaking_AreHonoredAndCharactersBreakAsLastResort
+                  - LineBreaker_Break_Hints_AreDeterministic
+                  - LineBreaker_RemoveBreakHints_RemovesBothCharacters
+                  - BlockLayouter_Layout_HintCharacters_SurviveInEveryBundledFamily
+
+              - id: PrintMark-LineBreaker-SoftHyphen
+                title: >-
+                  The LineBreaker shall treat a soft hyphen (U+00AD, `&shy;`) as an optional hyphen: it shall draw
+                  nothing for it unless a line breaks right after it, shall then draw a hyphen at the end of that line
+                  in the font, size, and style of the text before it, shall keep room for that hyphen so that the line
+                  is never wider than the available width, shall draw no hyphen for a soft hyphen at the start or the
+                  end of a word or next to a zero-width space, and shall never include the character or the hyphen it
+                  drew in the text that extraction gives back; a line that ends at the hyphen is justified with the
+                  hyphen included.
+                justification: |
+                  A soft hyphen is how authors ask for a hyphenated break in a long word: a hyphen that shows where the
+                  word is split, and nothing where it is not. A reader who copies the word must get the word without the
+                  hyphen, and no line may run past its margin because of a hyphen that was added.
+                tests:
+                  - LineBreaker_Break_SoftHyphen_DrawsAHyphenWhereTheLineBreaks
+                  - LineBreaker_Break_SoftHyphen_WhenTheWordFitsDrawsNothing
+                  - LineBreaker_Break_SoftHyphen_UsesTheFontOfTheRun
+                  - LineBreaker_Break_SoftHyphen_UsesTheSizeOfTheRun
+                  - LineBreaker_Break_SoftHyphen_NeverOverflowsAtAnyWidth
+                  - LineBreaker_Break_SoftHyphenUnderJustification_FillsTheLineWithTheHyphenIncluded
+                  - LineBreaker_Break_BrokenTokenAtHints_EverySegmentCarriesTheWholeToken
+                  - LineBreaker_Break_HintsAtTokenBoundariesAndDoubled_MakeNoOpportunityOrHyphen
+
+              - id: PrintMark-LineBreaker-HintOrder
+                title: >-
+                  The LineBreaker shall try the break hints of the author (zero-width space, `<wbr>`, soft hyphen)
+                  before the natural points of a token (rung 2 before rung 3 of the break ladder): a token breaks at its
+                  hints when the pieces between them fit a line, and the natural points and the later rungs are used
+                  only inside a piece between hints that is still wider than a line, with the room for the hyphen of a
+                  soft hyphen kept on the last stretch of its piece.
+                justification: |
+                  The author put the hint there, so it is a better place to break than a guess from the characters.
+                  A hint
+                  is an opportunity and is taken like a space, so the rungs below it apply to a piece, not to the token.
+                tests:
+                  - LineBreaker_Break_HintBeforeNaturalPoint_TokenBreaksAtTheHintFirst
+                  - LineBreaker_Break_SoftHyphenBeforeNaturalPoint_BreaksAtTheHintFirst
+                  - LineBreaker_Break_SoftHyphenPieceTooWide_DescendsTheLadderWithTheHyphenReserved
+
+              - id: PrintMark-LineBreaker-HintMinimum
+                title: >-
+                  The LineBreaker shall give, as the width of the hint rung of a text, the width of the widest piece
+                  between its break hints (a piece that ends at a soft hyphen counted with the width of its hyphen),
+                  shall give the width of the whole token without hints as the width of the rung before, and shall never
+                  give a rung that is wider than the one before it.
+                justification: |
+                  A table column that holds a token with hints needs to be as wide as its widest piece, not as the whole
+                  token, so that the hints are used before anything else gives; the hyphen has to fit too, or the line
+                  would be wider than its cell.
+                tests:
+                  - LineBreaker_NaturalWidthsLadder_HintRung_IsTheWidestPieceBetweenHints
+                  - LineBreaker_NaturalWidthsLadder_SoftHyphenWiderThanTheWord_IsNeverAboveTheWholeWidth
 
               - id: PrintMark-LineBreaker-NaturalWidths
                 title: >-

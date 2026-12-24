@@ -657,6 +657,12 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   the same file): forty columns of ten capitals are laid out through the paginator with one `PM0027` whose message holds
   "one character per line in every column; text is scaled", no run past the right margin, runs smaller than those of a
   table that has room, all 400 capitals present, and no report for the table that has room.
+- `LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole`
+  (`PrintMark-Layout-BreakHints`, in the same file): a paragraph with `<wbr>`, a table cell with `&shy;`, and inline
+  code with a zero-width space, each with a token wider than a line, are laid out through the paginator with no report,
+  no run past the margin, no hint character in a run, three tokens broken with the whole token as the fragment of each
+  piece (three first pieces and three last pieces), hyphens only at the end of runs that break at a soft hyphen, a short
+  token with hints that fits a line as plain text, and the same layout when paginated twice.
 
 #### Appendices
 

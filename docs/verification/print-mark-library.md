@@ -293,7 +293,9 @@ with an independent reader.
   strict project; the other characters of the text are unchanged.
 - `PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported`
   (`PrintMark-Lib-UnencodableCharacters`): A zero-width space, a word joiner, and a byte-order mark inside text are
-  neither replaced nor reported.
+  neither replaced nor reported; the soft hyphen is neither reported (`PrintMarkLibrary_BreakHints_*` documents with
+  `&shy;` have no diagnostic) nor replaced, and the layout keeps the zero-width space and the soft hyphen for the line
+  breaker in a font without their glyph (`BlockLayouter_Layout_HintCharacters_SurviveInEveryBundledFamily`).
 - `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces`
   (`PrintMark-Lib-SymbolFallback`): A paragraph with Latin text and a check mark, a cross, a warning sign, an arrow, and
   an emoji compiles without a `PM0035` (and without the retired `PM0008`), the symbols are not replaced by substitute
@@ -1312,6 +1314,29 @@ The break ladder tests (`PrintMark-Lib-BreakLadder`, and `PrintMark-Lib-LongToke
 - `PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid`: the crowded table, the hash table, and the forty
   columns at PDF/A-3a and 3b are byte for byte the same when compiled twice, have no PDF/A and no accessibility finding,
   and pass the PDF/A and PDF/UA checkers.
+
+The break hint tests (`PrintMark-Lib-BreakHints`) are in `PrintMarkLibraryHintTests.cs`. Each uses a token of eight
+pieces that is wider than a line and reads the PDF file back:
+
+- `PrintMarkLibrary_BreakHints_Paragraph_BreakAtTheHintsAndExtractWhole`,
+  `PrintMarkLibrary_BreakHints_TableCell_BreakAtTheHintsAndExtractWhole`, and
+  `PrintMarkLibrary_BreakHints_InlineCode_BreakAtTheHintsAndExtractWhole`: for `<wbr>`, the zero-width space, and
+  `&shy;` in a paragraph, a pipe-table cell, and inline code (the element `<code>` with the tag, and typed characters in
+  a backtick span) the token is drawn over several lines that each end at a whole piece, nothing is reported (no
+  `PM0004` for `<wbr>`), nothing is past the margin, the extracted text has the token whole with no hint character and
+  no hyphen, and a hyphen is drawn at the end of the broken lines for the soft hyphen only.
+- `PrintMarkLibrary_BreakHints_BacktickCodeSpan_KeepsTheMarkupLiteral`: `a<wbr>b` and `c&shy;d` in backticks are drawn
+  and extracted as typed.
+- `PrintMarkLibrary_BreakHints_CrowdedTable_ColumnsNeedOnlyTheWidestPiece`: four columns whose tokens are far wider than
+  the page but whose pieces fit have no report, every cell breaks at its hints and nowhere else (the pieces have
+  camelCase points, which come later), and the hyphens are drawn for the soft hyphen only.
+- `PrintMarkLibrary_BreakHints_TableCell_HintComesBeforeNaturalPoints`: pieces that are full of underscores break at the
+  hint, never at an underscore, as long as a piece fits.
+- `PrintMarkLibrary_BreakHints_Heading_TitleAndAnchorHaveNoHints`: the document title taken from a heading with a hint
+  and a soft hyphen has neither character, and the heading is drawn and extracted without them.
+- `PrintMarkLibrary_BreakHints_Output_IsDeterministicAndPdfAAndPdfUaValid`: a document with every kind of hint in a
+  paragraph, a table, a heading, and inline code at PDF/A-3a and 3b is byte for byte the same when compiled twice, has
+  no PDF/A and no accessibility finding, and passes the PDF/A and PDF/UA checkers.
 
 The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
 which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text

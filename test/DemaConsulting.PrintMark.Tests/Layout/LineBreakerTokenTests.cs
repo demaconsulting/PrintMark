@@ -6,7 +6,8 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// <summary>
 ///     Unit tests for the breaking of long unbroken tokens in <see cref="LineBreaker"/>: the natural break points, the
 ///     placement of a token that is wider than a line, the fall-back to breaking anywhere, the fragments that tell the
-///     renderer to keep the token whole, the hard minimum width for table columns, and the unchanged behavior of text
+///     renderer to keep the token whole, the narrowest widths of table columns at each rung of the break ladder, and the
+///     unchanged behavior of text
 ///     without the flag.
 /// </summary>
 public class LineBreakerTokenTests

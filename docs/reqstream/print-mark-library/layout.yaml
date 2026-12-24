@@ -644,7 +644,7 @@ sections:
               nor any face of the fallback chain) by a question mark before measuring and drawing it, in the text of the
               document and in the text of the running header and footer and of the page layers, and shall report each
               distinct such character once as a warning (PM0035); a character that only controls where a line may break
-              (a zero-width space) is not an unsupported character and is not reported.
+              (a zero-width space, a soft hyphen) is not an unsupported character and is not reported.
             justification: |
               A missing glyph is drawn as an empty box and makes the document inaccessible; replacing it and telling the
               author lets the document be completed without hiding the loss. The running text and the layers are filled
@@ -1798,6 +1798,27 @@ sections:
               - PrintMark-TableLayouter-GlyphFloorScale
               - PrintMark-BlockLayouter-BreakTokens
               - PrintMark-BlockLayouter-TextScaleFloor
+
+          - id: PrintMark-Layout-BreakHints
+            title: >-
+              The Layout subsystem shall let the author control where a long token breaks with break hints: the HTML tag
+              `<wbr>` and the zero-width space (an invisible break opportunity) and the soft hyphen `&shy;` (an optional
+              hyphen that is drawn, in the font of its run, only when a line breaks there), in paragraphs, table cells,
+              and inline code alike; try the hints before the natural points of a token; size a table column by the
+              widest piece between the hints (the hyphen of a soft hyphen included); keep the whole token for text
+              extraction, without the hint characters and without the hyphen that was drawn; never let a line be wider
+              than its width because of a hyphen; and give the same layout for the same input.
+            justification: |
+              Generated names and identifiers have places where the author knows that a break reads well. Layout that
+              ignores them, or draws a hyphen that a reader then copies, or lets the hyphen overflow the cell, cannot be
+              trusted for controlled documents.
+            tests:
+              - LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole
+              - BlockLayouter_Layout_CodeBlock_DoesNotInterpretHints
+            children:
+              - PrintMark-LineBreaker-SoftHyphen
+              - PrintMark-LineBreaker-HintOrder
+              - PrintMark-LineBreaker-HintMinimum
 
           - id: PrintMark-Layout-Appendices
             title: >-

@@ -497,19 +497,20 @@ between a term and its definition, `item-spacing` (default 8) is the space betwe
 `space-after` (default 0 and 8) surround an outermost list.
 
 `inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
-lets an identifier or a path that is wider than a line break after `_ . / \ - :` and at camelCase boundaries (never
-between a hyphen and a digit), then at the hyphen of a short word, and anywhere when a piece is still too wide, each
-only as far as the word needs; `false` breaks such a word only between characters, or after the hyphens of a
-word of more than 20 characters. A hyphen does not break a code span of 20 characters or fewer while it fits a line.
-Without the style a code
-span is in the font of `code` at 0.9 times the size of the text around it, in the color of that text, with no panel.
-`font` is a family (the family of `code` when not written), `color` is the color of the code, and `background` is the
-color of the panel behind it (`none` for no panel; the panel is painted behind the code spans of the Markdown text, and
-`none` leaves the text around the code with the panel it has). `size` sets the size in points (1 to 400) whatever the
-size of the text around it, so a code span in a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the
-code a multiple of the size of the text around it, as the default does. A style can state `size` or `scale`, not both
-(`PM0012`). The line height of the line is still that of the paragraph or heading, so a code span that is larger than
-the text around it needs a paragraph with room.
+lets an identifier or a path that is wider than a line break at your break hints first (`<wbr>`, a zero-width space,
+`&shy;`, see *Break Hints* in the Markdown chapter; they work with either value), then after `_ . / \ - :` and at
+camelCase boundaries (never between a hyphen and a digit), then at the hyphen of a short word, and anywhere when a piece
+is still too wide, each only as far as the word needs; `false` breaks such a word only between characters (after your
+hints), or after the hyphens of a word of more than 20 characters. A hyphen does not break a code span of 20 characters
+or fewer while it fits a line. In a backtick code span `<wbr>` and `&shy;` stay literal; use the element `<code>` or
+type the characters U+200B and U+00AD to break there. Without the style a code span is in the font of `code` at 0.9
+times the size of the text around it, in the color of that text, with no panel. `font` is a family (the family of `code`
+when not written), `color` is the color of the code, and `background` is the color of the panel behind it (`none` for no
+panel; the panel is painted behind the code spans of the Markdown text, and `none` leaves the text around the code with
+the panel it has). `size` sets the size in points (1 to 400) whatever the size of the text around it, so a code span in
+a heading or in a small note keeps one size; `scale` (0.3 to 3) keeps the code a multiple of the size of the text around
+it, as the default does. A style can state `size` or `scale`, not both (`PM0012`). The line height of the line is still
+that of the paragraph or heading, so a code span that is larger than the text around it needs a paragraph with room.
 
 ### Tables
 
@@ -561,16 +562,17 @@ styles:
 | `small-caps-size` | The size of the small capitals, `50%` to `100%` of the cell size | `80%` |
 
 `break-tokens` decides what a word that is wider than its column does. `true` goes down a ladder, each word only as far
-as it needs: the word stays whole while it fits; then it breaks at its natural points (after `_ . / \ - :` and at
-camelCase boundaries, never between a hyphen and a digit); then, only when the table is still too narrow, a short id
+as it needs: the word stays whole while it fits; then it breaks at the hints that you wrote (`<wbr>`, a zero-width
+space, or `&shy;`, which draws a hyphen only where the line breaks); then at its natural points (after `_ . / \ - :` and
+at camelCase boundaries, never between a hyphen and a digit); then, only when the table is still too narrow, a short id
 such as `REQ-001` breaks at its hyphen; and last the word breaks between characters, with the report `PM0027`. `false`
 skips the natural points and the hyphens of short ids (a word that is too wide breaks between characters, so text never
-overflows) and lets a hyphenated word of more than 20 characters wrap after each hyphen, as ordinary text does. A word
-of 20 characters or fewer, such as the requirement id `REQ-001`, is not broken at its hyphen while the table allows it,
-and its column is at least as wide as the word wherever the table allows it, also when the dashes of a pipe table give
-the column less. A table with so many columns that not even one character per line fits in each is laid out with smaller
-text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The same switch of the
-`typography` style does this for ordinary text, where the default is `false`.
+overflows, but your hints still work) and lets a hyphenated word of more than 20 characters wrap after each hyphen, as
+ordinary text does. A word of 20 characters or fewer, such as the requirement id `REQ-001`, is not broken at its hyphen
+while the table allows it, and its column is at least as wide as the word wherever the table allows it, also when the
+dashes of a pipe table give the column less. A table with so many columns that not even one character per line fits in
+each is laid out with smaller text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The
+same switch of the `typography` style does this for ordinary text, where the default is `false`.
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
 `grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every

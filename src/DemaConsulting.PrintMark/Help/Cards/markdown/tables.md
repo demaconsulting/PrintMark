@@ -124,13 +124,13 @@ Revision histories and signatory blocks are generated from metadata and not writ
 
 ## Long words
 
-A word wider than its column goes down a ladder, only as far as it needs: it breaks after `_`, `.`, `/`, `\`,
-`-`, or `:` and at a camelCase boundary (`aB`, `ABc`), never between a hyphen and a digit; if a piece is still too
-wide, a short id such as `REQ-001` breaks at its hyphen; last it breaks anywhere. No hyphen is drawn, and copying
-gives the word back whole. Column widths take this into account. A word of 20 characters or fewer, such as the id
-`REQ-001`, stays whole while the table allows it: its column is at least as wide as the id wherever there is room
-(also when the dashes of the separator row give it less), and long words give up width first. `break-tokens: false` in
-the `table` style skips the natural points and the id hyphens, see [[theme/tables]].
+A word wider than its column goes down a strict ladder, only as far as it needs: spaces; your break hints (`<wbr>`, a
+zero-width space, `&shy;`, see [[markdown/spans]]); `_ . / \ - :` and camelCase boundaries (never between a
+hyphen and a digit); a short id such as `REQ-001` at its hyphen; last anywhere. Copying gives the word back whole. A
+word of 20 characters or fewer, such as `REQ-001`, stays whole while the table allows it: its column is at least as
+wide wherever there is room (also when the separator dashes give it less), and long words give up width first.
+`break-tokens: false` in the `table` style skips the natural points and id hyphens, not the hints, see
+[[theme/tables]].
 
 ## Labels
 

@@ -41,9 +41,11 @@ for code.
 - **`LineSegment`**: text of one style on a line with its natural width; an inline picture or equation is a segment of
   its own with no text and the optional `Picture` (the same `InlinePicture` object that the item had, so its height and
   its depth reach the layout; neighbors are never merged with it). `Fragment` (a `TokenFragment`: the whole
-  word, whether the segment starts it, whether it ends it) is set when a line broke a long word inside, and
-  `WordContinues` when the line broke at a hyphen or zero-width space inside a word of a style that breaks tokens; the
-  renderer uses both (see *Replacement text of broken tokens* in the PdfRenderer design).
+  word, whether the segment starts it, whether it ends it) is set when a line broke a token inside (a token with a
+  break hint of the author, or a token of a style that breaks tokens), and `WordContinues` when the line broke at a
+  hyphen or at a break hint inside the word; the renderer uses both (see *Replacement text of broken tokens* in the
+  PdfRenderer design). The hyphen that a line draws at a soft hyphen is part of a segment of the broken token, so it
+  is inside the replacement text and never extracted.
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every
   space character). `Text`, `SpaceCount`, and `JustifiedWidth` are derived.
 - **`SmallCaps`** (an internal static class in the same file): the one place that decides which character of a text is
@@ -65,9 +67,11 @@ a word piece of its own width and no text that sticks to the text next to it unt
 the carried character is cleared after it; a word is cut into pieces at style changes; a piece ends with a break
 opportunity after a hyphen, en or em dash that follows a letter or digit (the pieces that end at a hyphen-minus or a
 hyphen carry `HyphenBreak`, and a final pass takes the break away from them where the token must stay whole, see
-*Hyphens inside tokens* below). A zero-width space (U+200B) is also a break
-opportunity; it is not part of any piece, so it is neither drawn nor measured (generated reports use it to let long
-identifiers wrap). The previous character of the current word is carried across items, so that a dash at the start of an
+*Hyphens inside tokens* below). A break hint of the author is also a break opportunity and is not part of any piece:
+the zero-width space U+200B (which the HTML tag `<wbr>` becomes, see the MarkdownParser design) is neither drawn nor
+measured, and the soft hyphen U+00AD is the same except that a hyphen is drawn when a line ends right after it (see
+*Break hints* below); generated reports use the zero-width space to let long
+identifiers wrap. The previous character of the current word is carried across items, so that a dash at the start of an
 item follows the last letter or digit of the previous item and is a break opportunity; the carried character is cleared
 by white space, by a forced break, and after a break opportunity (so "a--b" breaks only after the first dash). A
 non-breaking space is an ordinary non-space character of its word; (2) fill lines greedily: pieces up to a break
@@ -102,19 +106,19 @@ characters of the input appear in order, except that white space is folded and t
 
 A token is the run of word pieces between two spaces or forced breaks, whatever the styles of its pieces.
 `ShortTokenLength` is 20 text elements (a constant of the unit, not a theme key); a token that holds a picture counts as
-long. After tokenizing, `DemoteHyphenBreaks` goes through every token and decides the rung of the break ladder (see
-*The break ladder* below) of every piece that ends at a hyphen-minus or a hyphen inside the token (not at its end). A
-hyphen is a rung 4 point (`Piece.HyphenTier = HyphenRung`) when the token is short (20 text elements or fewer) or the
-next piece starts with a decimal digit (UAX #14, HY x NU: a hyphen does not break before a number), and a rung 3 point
+long. After tokenizing, `DemoteHyphenBreaks` goes through every token and decides the rung of the break ladder (see *The
+break ladder* below) of every piece that ends at a hyphen-minus or a hyphen inside the token (not at its end). A hyphen
+is a rung 4 point (`Piece.HyphenTier = HyphenRung`) when the token is short (20 text elements or fewer) or the next
+piece starts with a decimal digit (UAX #14, HY x NU: a hyphen does not break before a number), and a rung 3 point
 (`NaturalRung`) otherwise; the tier is recorded only for a style that breaks tokens (`BreakTokens`). The opportunistic
 break after the hyphen is cleared (`BreakAfter = false`) in every case except a long token of a style without the flag
 whose hyphen is not before a digit: that is the legacy wrapping of long compound words and stays (decision D3 of the
-plan). The en dash and the em dash and the zero-width space stay break opportunities everywhere. The result: a short
-token such as `REQ-001`, `SYS-1042`, or `well-known` is one unbreakable chunk under both values of the flag and moves
-whole to the next line when it does not fit the line it is on; a token of 21 or more text elements of a style without
-the flag still breaks after each of its hyphens that is not before a digit; a token of a style with the flag stays whole
-while it fits a line. The piece keeps its `HyphenBreak` mark and its tier: the hyphen remains a place where a token that
-is wider than a line may break, at the rung that the tier names.
+plan). The en dash and the em dash and the break hints of the author stay break opportunities everywhere. The result: a
+short token such as `REQ-001`, `SYS-1042`, or `well-known` is one unbreakable chunk under both values of the flag and
+moves whole to the next line when it does not fit the line it is on; a token of 21 or more text elements of a style
+without the flag still breaks after each of its hyphens that is not before a digit; a token of a style with the flag
+stays whole while it fits a line. The piece keeps its `HyphenBreak` mark and its tier: the hyphen remains a place where
+a token that is wider than a line may break, at the rung that the tier names.
 
 ##### The break ladder
 
@@ -122,9 +126,13 @@ The owner's ladder is strict, nothing is ever clipped or dropped, and a word des
 
 1. **Spaces.** The greedy filler of `Break` puts whole chunks on lines; a chunk that fits a fresh line goes whole to the
    next line. This rung never splits a word.
-2. **Author hints.** The chunk boundaries that the author or the text gives (the zero-width space, a dash) are the
-   places of this rung; the hint is a structural slot (`WidthLadder.Hint`) that equals `Whole` for now and that issue 62
-   (`<wbr>`, `&shy;`) fills.
+2. **Author hints.** The chunk boundaries that the author gives (the zero-width space and `<wbr>`, the soft hyphen) and
+   the breaks of the text itself (a dash) are the places of this rung. A hint is an opportunity like a space: the
+   greedy filler takes it when the next chunk does not fit the rest of the line, so a token breaks at its hints when
+   the pieces between them fit, and the natural points of rung 3 are consulted only inside a piece between hints that
+   is still wider than a line (the hints are tried before the automatic points by construction). In the widths,
+   `WidthLadder.Whole` ignores the hints and `WidthLadder.Hint` is the widest piece between them (see
+   *LineBreaker.NaturalWidthsLadder*).
 3. **Natural points of long tokens.** A chunk wider than a whole line (of a style with the flag) is cut at its soft
    break points (`FindSoftBreaks`) and after the pieces with tier 3; a stretch that fits a line is a unit and never
    descends. `FindSoftBreaks` never puts a point between a hyphen (U+002D or U+2010) and a digit.
@@ -135,9 +143,39 @@ The owner's ladder is strict, nothing is ever clipped or dropped, and a word des
    without the flag skips rungs 3 and 4 and takes this rung directly for a chunk wider than a line.
 
 `LineBuilder.LadderUnits` implements rungs 3 to 5 per segment; the units are then packed greedily, each on the current
-line when it fits and on a new one when it does not. Every piece of a split chunk carries a `TokenFragment` (the whole
-text of the chunk, whether the piece starts the chunk, whether it ends it); neighbors on one line merge only when the
-second continues the word of the first.
+line when it fits and on a new one when it does not. The token fragments are assigned when a line is made (see *Break
+hints*); neighbors on one line merge only when the second continues the word of the first.
+
+##### Break hints
+
+A break hint is one of three things: the zero-width space U+200B, the HTML tag `<wbr>` (which the parser turns into the
+zero-width space, so the two are one thing here), and the soft hyphen U+00AD (`&shy;`). Tokenizing ends the chunk at a
+hint (`AddHint`): the piece before it carries `Hint` (and `SoftHyphen` for a soft hyphen) and `WordContinues`, for every
+style (a hint is honored in a paragraph and in a style that breaks tokens alike, and by a style without the flag the
+rung 5 still applies to a piece that is wider than a line). A hint at the start of a token, a hint at its end (the
+mark is taken back when a space, a forced break, or the end of the input follows, `EndContinuation`), and a hint after
+another hint make no further opportunity; a zero-width space next to a soft hyphen keeps the hint and loses the
+hyphen; a hint after a dash only marks the dash's break so that the hyphen of a short token keeps it.
+
+The soft hyphen is drawn only where a line ends right after it, in the style of the text before it (the hyphen is
+measured with `style.Measure("-")`, so its font, size, and letter spacing are the run's own). The room for the hyphen is
+reserved when the chunk is placed (`AddChunk`: the chunk plus its hyphen must fit the rest of the line, or a fresh line;
+a chunk that does not fit a fresh line even then goes down the ladder with the hyphen reserved on its last stretch, in
+`LadderUnits` and `SplitChunk`), so placing the next chunk can never overflow the line: nothing is added between placing
+a chunk and ending the line. `EndLine` appends the hyphen as a piece of its own (marked `DrawnHyphen`) when the last
+piece of the line has `SoftHyphen`, and only if it fits (a line narrower than one letter and its hyphen, which no table
+produces because the glyph floor includes the hyphen, draws none rather than draw outside the line). A soft hyphen in
+the middle of a line draws nothing. The reservation is conservative: a chunk that would fit without its hyphen but not
+with it goes to the next line even when the next chunk would have fitted beside it.
+
+Text extraction must give the token back whole. Tokenizing gives every piece of a token that has a hint, or that is of a
+style that breaks tokens, a reference to its token (`TokenInfo`, the text of the token without hint characters) and the
+offset of the piece in it; pieces cut later (`Slice`, `CharacterUnits`) keep the reference and their offset, and the
+drawn hyphen has the offset of the end of its piece. When a line is made (`CreateLine`) the part of every token that the
+line holds is known (the smallest offset to the largest end of its pieces): a token that the line holds whole is plain
+text (no fragment); otherwise every piece gets a `TokenFragment` (the whole token, whether the piece starts it, whether
+it ends it), so the first segment of the token carries the whole text as its replacement text and the later ones, with
+the drawn hyphen, an empty one (the #42 mechanism, which needs no change in the renderer).
 
 ##### Breaking long tokens
 
@@ -149,9 +187,9 @@ of capitals followed by a lower case letter the break is before the last capital
 `Server`). A break point is never inside a text element (a surrogate pair, a letter with its combining marks). The
 points do not change the greedy filling: a chunk that fits on a line is placed exactly as before (CSS `overflow-wrap`
 semantics), so the output of text that did not overflow is unchanged. Only a chunk wider than a whole line goes down the
-ladder (see *The break ladder*). No hyphen is added. A piece that ends at a hyphen or a zero-width space inside a word
-of a style that breaks tokens carries `WordContinues` (the mark is taken back when a space or a forced break follows),
-so the renderer adds no line-end space after it.
+ladder (see *The break ladder*). No hyphen is added at a natural point. A piece that ends at a hyphen or at a break hint
+inside a word carries `WordContinues` (the mark is taken back when a space or a forced break follows), so the renderer
+adds no line-end space after it.
 
 The fall-backs for text without the flag are the same as before: a chunk that is wider than a line is split between text
 elements. A short token of a style that breaks tokens, when it is wider than a line, is split at its hyphen (rung 4)
@@ -162,25 +200,37 @@ hyphen and still gives `REQ-001` when the text is extracted.
 
 Tokenizes the input like `Break` (small capitals included, so the pieces are the pieces that `Break` measures) and
 measures two widths: the narrowest, the widest unbreakable chunk (the longest run of pieces between break opportunities,
-so the longest word or the longest chain of words joined by non-breaking spaces, with a zero-width space or a hyphen
-ending a chunk), and the widest, the width of the longest line that only the forced breaks end (a space counts only when
-a word follows on the line). Table layout of the signatory tables uses the pair to size columns: below the narrowest
-width a word would have to be cut and above the widest width extra room is wasted. Input without text gives (0, 0).
-Preconditions: `items` is not null. The pair is the `Hint` and `Max` of `NaturalWidthsLadder`.
+so the longest word or the longest chain of words joined by non-breaking spaces, with a break hint or a hyphen ending a
+chunk, and the hyphen of a soft hyphen counted with its piece), and the widest, the width of the longest line that only
+the forced breaks end (a space counts only when a word follows on the line). Table layout of the signatory tables uses
+the pair to size columns: below the narrowest width a word would have to be cut and above the widest width extra room is
+wasted. Input without text gives (0, 0). Preconditions: `items` is not null. The pair is the `Hint` and `Max` of
+`NaturalWidthsLadder`.
 
 ##### LineBreaker.NaturalWidthsLadder(items)
 
 Returns a `WidthLadder(Max, Whole, Hint, Natural, Hyphen, Glyph)`, the widest width and five narrower widths, one for
 each rung of the break ladder. The pieces of the input are cut into tokens as in *Hyphens inside tokens*; for each token
-the unit tracks the widest unbreakable chunk (`Hint`, and `Whole` which equals it for now), the widest stretch that no
-rung 3 point splits (`Natural`: the soft break points and the pieces with tier 3; a style without the flag has none, so
-`Natural = Hint`), the widest stretch that no rung 3 or rung 4 point splits (`Hyphen`), and the widest single text
-element (`Glyph`: elements measured with the run style, so letter spacing counts; a picture counts at half its width,
-the share it can be scaled down to). Every width is the widest of its kind over all tokens, and each is never above the
-one before it: `Glyph <= Hyphen <= Natural <= Hint <= Whole <= Max`. A column of IDs therefore has a `Natural` that is
-the whole ID and a lower `Hyphen`, a column of long test names a `Natural` that is the widest piece between natural
-points, and a mixed cell the larger of the two. Table layout uses the widths to size every column at the lowest rung
-that its words need. Input without text gives all zeros.
+the unit tracks the widest token with the author's hints ignored (`Whole`: only a space or a break of the text itself,
+such as a dash, ends it), the widest unbreakable chunk (`Hint`: the widest piece between hints, a piece that ends at a
+soft hyphen counted with the width of its hyphen, measured in the style of the piece), the widest stretch that no rung 3
+point splits (`Natural`: the soft break points and the pieces with tier 3; a style without the flag has none, so
+`Natural = Hint`; the last stretch of a soft hyphen piece carries its hyphen), the widest stretch that no rung 3 or rung
+4 point splits (`Hyphen`), and the widest single text element (`Glyph`: elements measured with the run style, so letter
+spacing counts, the last element of a soft hyphen piece with its hyphen; a picture counts at half its width, the share
+it can be scaled down to). Every width is the widest of its kind over all tokens, and each is never above the one before
+it (the hyphen of a soft hyphen can make a piece wider than the whole token, which then is the narrower choice, so
+`Hint` is clamped to `Whole`): `Glyph <= Hyphen <= Natural <= Hint <= Whole <= Max`. A column of IDs therefore has a
+`Natural` that is the whole ID and a lower `Hyphen`, a column of long test names a `Natural` that is the widest piece
+between natural points, and a mixed cell the larger of the two. Table layout uses the widths to size every column at the
+lowest rung that its words need. Input without text gives all zeros.
+
+##### LineBreaker.RemoveBreakHints(text)
+
+Removes U+200B and U+00AD from a text, for the places that use text as a name and not as a line (a document title, a
+bookmark, the alternative description of a picture; `InlineText.ToTitleText` and the plain text of the block layouter
+call it), so that no hint reaches a name. Heading anchors are not affected: the slug of `AnchorSlug` already drops every
+character that is not a letter, digit, mark, underscore, or hyphen. Returns the same string when it has no hint.
 
 ##### LineBreaker.WrapPreformatted(text, style, width)
 

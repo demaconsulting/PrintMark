@@ -127,4 +127,45 @@ public partial class LayoutSubsystemTests
         Assert.True(runs.Sum(run => run.Text.Length) >= (40 * 10) + Enumerable.Range(1, 40).Sum(i => ("C" + i).Length));
         Assert.DoesNotContain(roomy.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
     }
+
+    /// <summary>
+    ///     Proves through the paginator that the break hints of the author reach every kind of text block: a paragraph, a table
+    ///     cell, and inline code break a long token at the hints (the runs of a broken token are fragments of the token without
+    ///     the hint characters), a soft hyphen draws a hyphen only at the end of a line that breaks there, and a token with
+    ///     room is plain text; the layout is the same for the same input.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole()
+    {
+        // Arrange: eight pieces together wider than a line
+        string[] pieces = ["ConfigurationManager", "RepositoryFactory", "ControllerService", "ProviderBuilder", "ValidationHandler", "SerializationContext", "DispatcherRegistry", "ResolverStrategy"];
+        var whole = string.Concat(pieces);
+        var markdown = $"One {string.Join("<wbr>", pieces)} two.\n\n| Name |\n|---|\n| {string.Join("&shy;", pieces)} |\n\nCode `{string.Join("\u200B", pieces)}` three.\n\nShort a<wbr>b&shy;c here.\n";
+
+        // Act
+        var layout = PaginateMarkdown(markdown);
+        var again = PaginateMarkdown(markdown);
+        var runs = layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs).ToList();
+
+        // Assert: nothing is reported, nothing is outside the margins, and no run holds a hint character
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
+        Assert.DoesNotContain(runs, run => run.Text.Contains('\u200B', StringComparison.Ordinal) || run.Text.Contains('\u00AD', StringComparison.Ordinal));
+
+        // Assert: three tokens are broken, each with the whole token as the fragment, and only the soft hyphen of the table draws hyphens
+        var fragments = runs.Where(run => run.Fragment is not null).ToList();
+        Assert.All(fragments, run => Assert.Equal(whole, run.Fragment!.Whole));
+        Assert.Equal(3, fragments.Count(run => run.Fragment!.IsFirst));
+        Assert.Equal(3, fragments.Count(run => run.Fragment!.IsLast));
+        var hyphenated = fragments.Where(run => run.Text.EndsWith('-')).ToList();
+        Assert.NotEmpty(hyphenated);
+        Assert.All(hyphenated, run => Assert.Contains(pieces, piece => run.Text.TrimEnd('-').EndsWith(piece, StringComparison.Ordinal)));
+        Assert.Equal(fragments.Count(run => run.Text.EndsWith('-')), hyphenated.Count);
+
+        // Assert: a short token with hints that fits a line is plain text without a hyphen
+        Assert.Contains(runs, run => run.Text.Contains("abc", StringComparison.Ordinal) && run.Fragment is null);
+        Assert.Equal(
+            layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)),
+            again.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)));
+    }
 }

@@ -183,8 +183,10 @@ A line of running text ends with a blank space glyph (code lines do not), drawn 
 in any width. Text extraction sees only glyphs in drawing order, so without it the last word of a line and the first
 word of the next would read as one word, and a list marker would be joined to its text. The space is drawn inside the
 element of the last stretch, so it is part of the element's text. No space is drawn after a run that does not end its
-word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a zero-width space inside a
-word (`WordContinues`), so that the word reads unbroken.
+word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a break hint (a zero-width
+space or a soft hyphen) inside a word (`WordContinues`), so that the word reads unbroken. The hyphen that a line draws
+at a soft hyphen is part of a broken token: it is a segment (or part of a segment) with a `Fragment`, so it is inside
+the replacement text, which is empty for every piece but the first, and extraction never sees it.
 
 ##### Replacement text of broken tokens
 

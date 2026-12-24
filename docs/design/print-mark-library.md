@@ -216,7 +216,8 @@ destination inside the document.
   and theme files are reported with a file and a line. A character that none of the fonts has (neither the font of the
   text nor any face of the fallback chain, so not a check mark, an arrow, a mathematical symbol, or an emoji) is
   replaced by a question mark, and each distinct such character is reported once as a warning (`PM0035`, an error in a
-  strict project); the zero-width characters that only allow or forbid a line break are not reported.
+  strict project); the zero-width characters that only allow or forbid a line break, and the soft hyphen, are not
+  reported.
 - **Code is reproduced, not reflowed**: the characters, spaces, and blank lines of a code block are kept (tabs expand to
   four-column tab stops, and trailing blank lines at the end of the block are dropped); a line wider than the content
   area is wrapped (at a space under a hanging indent where it has one, otherwise between characters) instead of being

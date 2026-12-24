@@ -109,19 +109,23 @@ sections:
               - id: PrintMark-TableLayouter-Ladder
                 title: >-
                   The TableLayouter shall measure for every column the widths at the five rungs of the break ladder (the
-                  widest cell at each rung, a spanning cell widening the columns it covers evenly and only by what they
-                  lack, each rung never wider than the one before), and shall tell the caller which rung the table
-                  needs; the step from the hyphen rung down to one glyph per line shall take the room from the widest
-                  columns first, so that a column whose words fit at the hyphen rung is not cut because another column
-                  holds a word that is far wider than the page.
+                  widest cell at each rung, so that the second rung is the widest piece between the break hints of the
+                  author with the hyphen of a soft hyphen counted, a spanning cell widening the columns it covers evenly
+                  and only by what they lack, each rung never wider than the one before), and shall tell the caller
+                  which rung the table needs; the step from the hyphen rung down to one glyph per line shall take the
+                  room from the widest columns first, so that a column whose words fit at the hyphen rung is not cut
+                  because another column holds a word that is far wider than the page.
                 justification: |
                   A word descends only as far as it needs: a hash that fits nowhere must not break the IDs that fit.
-                  The rung is what lets the caller report character breaks and nothing else.
+                  The rung is what lets the caller report character breaks and nothing else. The hints of the author are
+                  the second rung, so a column that holds a token with hints needs only its widest piece before any
+                  natural point is used.
                 tests:
                   - TableLayouter_MeasureColumnTiers_Rungs_FollowTheCellsAndNeverExceedTheOneBefore
                   - TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst
                   - TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast
                   - TableLayouter_Fit_RungBoundaries_FillTheTableExactly
+                  - BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints
 
               - id: PrintMark-TableLayouter-GlyphFloorScale
                 title: >-

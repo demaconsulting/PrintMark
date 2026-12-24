@@ -91,3 +91,11 @@ the floors fit, or an exception for any of the inputs listed is a failure.
 - `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
   width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
   keeps its hyphen rung), and in 100 points both are at one common level, never below their floors.
+- `BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints` (`PrintMark-TableLayouter-Ladder`, in
+  `TableLayouterLadderTests.cs`): a table of four columns whose cells hold a token of three camelCase pieces with
+  `<wbr>`, a zero-width space, or `&shy;` between them is reported as nothing and breaks every token at its hints (each
+  piece is a whole piece, with the hyphen after it only for the soft hyphen), although the pieces have natural points of
+  their own, and no segment holds a hint character.
+- `BlockLayouter_Layout_CodeBlock_DoesNotInterpretHints` (`PrintMark-Layout-BreakHints`, in
+  `TableLayouterLadderTests.cs`): a fenced code block with a zero-width space and a soft hyphen inside a word is one
+  whole line with no fragment and no drawn hyphen, and nothing is reported: code does not interpret hints.

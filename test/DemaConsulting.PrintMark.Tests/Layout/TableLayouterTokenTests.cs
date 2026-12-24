@@ -4,7 +4,7 @@ using DemaConsulting.PrintMark.Theming;
 namespace DemaConsulting.PrintMark.Tests.Layout;
 
 /// <summary>
-///     Unit tests for the breaking of long unbroken tokens in table layout: the hard minimum of the columns in
+///     Unit tests for the breaking of long unbroken tokens in table layout: the rung minimums of the columns in
 ///     <see cref="TableLayouter"/>, and the way <see cref="BlockLayouter"/> passes the theme switches to the text of cells,
 ///     inline code, and other text and reports the table that cannot fit even with broken tokens.
 /// </summary>

@@ -104,7 +104,8 @@ used). See *Command-Line Reference*.
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
   style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
   the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
-  comment is dropped without a report.
+  comment is dropped without a report. `<wbr>` is not reported either: it is a break hint (see *Break Hints* in the
+  Markdown chapter), and only a stray closing tag `</wbr>` is.
 - `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
   definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed

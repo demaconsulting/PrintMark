@@ -646,7 +646,7 @@ public sealed class PrintMarkCompiler
             var heading = blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);
             var text = heading is null
                 ? string.Empty
-                : string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                : string.Join(' ', InlineText.ToTitleText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             fields["title"] = text.Length > 0 ? text : file;
         }
 
@@ -930,7 +930,7 @@ public sealed class PrintMarkCompiler
         var heading = document.Blocks.OfType<Heading>().FirstOrDefault(block => block.Level == 1);
         if (heading is not null)
         {
-            var text = string.Join(' ', InlineText.ToPlainText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            var text = string.Join(' ', InlineText.ToTitleText(heading.Content).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             if (text.Length > 0)
             {
                 return text;

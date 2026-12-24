@@ -1164,6 +1164,17 @@ internal static class InlineText
     }
 
     /// <summary>
+    ///     Flattens inline content to the text that names something (a title, an outline entry, an alternative description):
+    ///     the plain text without the break hints of the author (a zero-width space, a soft hyphen), which a name must not
+    ///     hold.
+    /// </summary>
+    /// <param name="inlines">The inline content to flatten. Must not be null.</param>
+    /// <returns>The plain text without U+200B and U+00AD.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="inlines"/> is null.</exception>
+    public static string ToTitleText(IReadOnlyList<IInline> inlines) =>
+        Layout.LineBreaker.RemoveBreakHints(ToPlainText(inlines));
+
+    /// <summary>
     ///     Tells whether inline content holds TeX math anywhere, also inside emphasis, a span, or a link.
     /// </summary>
     /// <remarks>

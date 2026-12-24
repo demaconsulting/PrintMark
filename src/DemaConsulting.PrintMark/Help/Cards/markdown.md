@@ -80,7 +80,7 @@ Markdown that PrintMark cannot render is replaced by readable text, never by a f
 | Code | Construct and result |
 | --- | --- |
 | `PM0003` | An HTML block: its text is kept (comments are dropped without a diagnostic). |
-| `PM0004` | Inline HTML: known tags are dropped (`<br>` breaks the line); others show as text. |
+| `PM0004` | Inline HTML: known tags dropped (`<br>` breaks a line; `<wbr>` is a break hint); others show. |
 | `PM0005` | A footnote that cannot be placed. |
 | `PM0007` | Another unknown construct, or nesting deeper than {{nestingDepth}} levels. |
 

@@ -310,6 +310,19 @@ strict mode, or a missing or extra diagnostic is a failure.
   reported.
 - `MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped`: an opening tag with no closing tag and a closing tag
   with no opening tag lose only the tag.
+- `MarkdownParser_Parse_Wbr_IsABreakHintAndNotReported` (`PrintMark-MarkdownParser-WbrHint`): `<wbr>`, `<wbr/>`,
+  `<wbr />`, `<WBR>`, and `<Wbr/>` in a paragraph become U+200B inside one text run and nothing is reported.
+- `MarkdownParser_Parse_Wbr_WorksInEveryInlineContext` (`PrintMark-MarkdownParser-WbrHint`): the hint is in a heading, a
+  pipe-table cell and the bold text inside it, a grid-table cell, emphasis, link text, and a Pandoc table cell, with no
+  diagnostic.
+- `MarkdownParser_Parse_Wbr_InCodeElementIsAHintAndInBackticksStaysLiteral` (`PrintMark-MarkdownParser-WbrHint`): the
+  content of `<code>` and `<kbd>` holds the hint and `<wbr>` is not reported; a backtick code span keeps `<wbr>` and
+  `&shy;` as typed with no diagnostic; the typed characters stay in a backtick span.
+- `MarkdownParser_Parse_ClosingWbr_IsReportedAndDropped` (`PrintMark-MarkdownParser-WbrHint`): `</wbr>` is dropped and
+  reported (`PM0004`) like any other tag without a meaning.
+- `MarkdownParser_Parse_SoftHyphenEntity_BecomesTheCharacterAndAnchorIgnoresHints` (`PrintMark-MarkdownParser-WbrHint`):
+  `&shy;`, `&#173;`, and `&#xAD;` become U+00AD, and the identifier of a heading with hints is the slug of its letters,
+  while its title text has no hint character.
 - `MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell`: `<br>`, `<BR/>`, and `<br />` are hard
   breaks in a paragraph, and `first<br>second` in a table cell is text, a hard break, and text; each tag is reported.
 - `MarkdownParser_Parse_UnknownInlineTag_StaysVisibleAndIsReported`: `<file>`, a tag with attributes, `<name>`,

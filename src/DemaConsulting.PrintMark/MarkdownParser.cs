@@ -962,7 +962,7 @@ internal static partial class MarkdownParser
             var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
             var caption = ConvertInlines(image);
             _line = line;
-            var alt = InlineText.ToPlainText(caption).Trim();
+            var alt = InlineText.ToTitleText(caption).Trim();
             if (caption.Count == 0 || alt.Length == 0)
             {
                 caption = title is null ? [] : [new TextRun(title)];
@@ -2434,7 +2434,7 @@ internal static partial class MarkdownParser
             if (url.Length > 0 && !HasScheme(url) && allowed)
             {
                 var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
-                var altText = InlineText.ToPlainText(alt).Trim();
+                var altText = InlineText.ToTitleText(alt).Trim();
                 output.Add(new InlineImage(new PictureRef(url, null, ExtensionOf(url), title, null, null, fragment), altText.Length > 0 ? altText : title ?? string.Empty));
                 return;
             }
@@ -2670,7 +2670,9 @@ internal static partial class MarkdownParser
         ///     obsolete formatting elements that old Markdown still uses. It leaves out the elements whose names are
         ///     everyday words that authors use as placeholders in running text, such as <c>input</c>, <c>output</c>,
         ///     <c>source</c>, <c>title</c>, <c>data</c>, <c>label</c>, <c>link</c>, <c>form</c>, and <c>option</c>, and names
-        ///     that are not HTML at all, such as <c>file</c>, <c>name</c>, or <c>path</c>.
+        ///     that are not HTML at all, such as <c>file</c>, <c>name</c>, or <c>path</c>. <c>wbr</c> is on the list and is
+        ///     not reported: <see cref="ConvertHtmlTag"/> turns it into a break hint, and only a stray closing tag of it is
+        ///     dropped like any other known tag.
         /// </remarks>
         private static readonly HashSet<string> KnownHtmlElements = new(StringComparer.Ordinal)
         {
@@ -2694,9 +2696,10 @@ internal static partial class MarkdownParser
         }
 
         /// <summary>
-        ///     Converts an inline HTML tag: the tag of a known element is dropped (a line break becomes a hard break, and the
-        ///     tags of bold, italic, strikethrough, and code are paired later), and any other tag is written as literal text.
-        ///     Both are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>.
+        ///     Converts an inline HTML tag: <c>&lt;wbr&gt;</c> becomes a break hint (a zero-width space, not reported), the
+        ///     tag of any other known element is dropped (a line break becomes a hard break, and the tags of bold, italic,
+        ///     strikethrough, and code are paired later), and any other tag is written as literal text. Both of the last
+        ///     two are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>.
         /// </summary>
         /// <param name="tag">The tag as written, such as <c>&lt;b&gt;</c> or <c>&lt;br/&gt;</c>.</param>
         /// <param name="output">Receives the converted inline.</param>
@@ -2708,6 +2711,14 @@ internal static partial class MarkdownParser
                 // silently changes the sentence: keep it as typed, and say so
                 Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not a known HTML element and is not rendered; it was written as text.", _line);
                 AddText(output, tag);
+                return;
+            }
+
+            if (name == "wbr" && !closing)
+            {
+                // <wbr> is a legitimate break opportunity, not an unsupported construct: it is the zero-width space, the
+                // break hint that the line breaker already honors, so nothing is reported
+                AddText(output, "\u200B");
                 return;
             }
 
