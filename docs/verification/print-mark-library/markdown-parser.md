@@ -7,16 +7,17 @@ This document describes the unit-level verification strategy for the `MarkdownPa
 The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdown text and assert on the returned
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
-`MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
-`MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
-spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables),
-and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
-between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
-(fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
-item it uses) is exercised for real because the behavior under test is the conversion of Markdig's real syntax tree, and
-the link targets are real `LinkTargets` objects built from the names of the sources. Tests build their expectations with
-the model types of the `DocumentModel` unit, which is a documented dependency. Markdig itself is verified separately in
-`OtsSoftwareTests` (see *Markdig Verification*).
+`MarkdownParserPictureFragmentTests.cs` (the fragment and the attributes of a picture), `MarkdownParserSyntaxTests.cs`
+(definition lists, task lists, scripts, and the colon captions of tables), `MarkdownParserPandocTests.cs` (the Pandoc
+constructs: fancy lists, heading attributes, page breaks, line blocks, and spans with attributes),
+`MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables), and, from other test files of the
+repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links between files, with the link targets
+made from source names, a base address, and strict mode) and `CodeBlockTests.cs` (fence attributes and fenced divs).
+Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS item it uses) is exercised for real
+because the behavior under test is the conversion of Markdig's real syntax tree, and the link targets are real
+`LinkTargets` objects built from the names of the sources. Tests build their expectations with the model types of the
+`DocumentModel` unit, which is a documented dependency. Markdig itself is verified separately in `OtsSoftwareTests` (see
+*Markdig Verification*).
 
 ### Test Environment
 
@@ -112,6 +113,25 @@ strict mode, or a missing or extra diagnostic is a failure.
   `MarkdownParser_Figure_PandocAttributes_BothAndInvalid`: the size attributes, also together and invalid.
 - `MarkdownParser_Figure_NotAlone_StaysParagraph`: two images, or text around an image, make no figure but a paragraph
   with inline images.
+- `MarkdownParser_Parse_PictureAddress_SplitsTheFragmentAtTheFirstHash`,
+  `MarkdownParser_Parse_PictureAddress_DecodesThePathButNotTheFragment`, and
+  `PictureRef_DisplayPath_NamesThePathAndTheFragment` (in `MarkdownParserPictureFragmentTests.cs`): the address of a PDF
+  page, a slide, a Visio page (vsdx and vsdm), a model, an equation, and a chart is split at its first hash into the
+  path (percent-decoded, the kind read from it alone, in any case) and the fragment (as written); a `#` in a file name
+  is `%23`; an empty fragment is none.
+- `MarkdownParser_Parse_PictureAttributes_KeepsTheParametersInOrderAndCase`,
+  `MarkdownParser_Parse_PictureFragmentAndAttributes_BothKept`, and
+  `MarkdownParser_Parse_InlinePicture_KeepsTheFragmentAndTheAttributes`: the parameters after an image (`page`,
+  `view`, `define-NAME`, `param-NAME`, ...) are kept in order and case, beside the size and caption attributes, for a
+  figure and an image in a line of text, and the fragment and the attributes are both kept.
+- `MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched`: a remote address with a fragment is still text
+  with `PM0002`.
+- `MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure`,
+  `MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode`,
+  `MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored`, and
+  `MarkdownParser_Parse_MermaidFenceWithTheme_PassesTheTheme`: an `openscad` fence is a model figure only with the class
+  or word `draw`, the picture parameters of a fence are passed on and not reported as ignored, and the attributes that
+  only a Pandoc filter reads still are.
 - `MarkdownParser_Figure_RemoteImage_NotFetchedAndReported`,
   `MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict`, and `MarkdownParser_Figure_Extension_LowerCase`: a
   remote image is text with `PM0002` (an error in a strict project); the kind of a picture from its extension and a

@@ -1,9 +1,11 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
+using DemaConsulting.PrintMark.Tests;
 
 namespace OtsSoftwareTests;
 
@@ -762,5 +764,114 @@ public class CanvasNetTests
         var note = Assert.Single(rendered.Diagnostics);
         Assert.Equal("svg-image-unresolved", note.Code);
         Assert.Contains("missing.png", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Draws a picture from memory with the options and returns the picture; the caller disposes it.
+    /// </summary>
+    private static ViewerPicture Picture(string name, byte[] bytes, ViewerRenderOptions? options = null)
+    {
+        using var stream = new MemoryStream(bytes, false);
+        return CanvasNetViewer.RenderPicture(stream, ContentLocation.Parse(name), options);
+    }
+
+    /// <summary>
+    ///     Reads the red, green, and blue of the pixel in the middle of a picture that is pixels.
+    /// </summary>
+    private static (byte Red, byte Green, byte Blue) Middle(ViewerPicture picture)
+    {
+        var surface = picture.Surface!;
+        var row = surface.GetRowSpanBytes(surface.Height / 2);
+        var x = surface.Width / 2 * 4;
+        return (row[x], row[x + 1], row[x + 2]);
+    }
+
+    /// <summary>
+    ///     Proves that a page of a PDF file, a slide of a PowerPoint presentation, a page of a Visio drawing (in a vsdx and
+    ///     in a vsdm file), and an OpenSCAD model are drawn as pixels at the natural size of the page with the color of what
+    ///     is on it, and that a MathML equation is SVG text, so that PrintMark can accept every kind that CanvasNet draws.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_RenderPicture_PagedAndModelFormats_DrawPdfPptxVisioAndOpenScadAsPixels()
+    {
+        // Arrange: documents of two pages or slides each, the first one solid red-pink
+        (string Name, byte[] Bytes, int Width, int Height)[] documents =
+        [
+            ("spec.pdf", TestFormats.Pdf(), TestFormats.PdfWidth, TestFormats.PdfHeight),
+            ("deck.pptx", TestFormats.Pptx(), TestFormats.SlideWidth, TestFormats.SlideHeight),
+            ("draw.vsdx", TestFormats.Vsdx(), 384, 288),
+            ("macro.vsdm", TestFormats.Vsdx(), 384, 288)
+        ];
+
+        foreach (var (name, bytes, width, height) in documents)
+        {
+            // Act
+            using var picture = Picture(name, bytes);
+
+            // Assert
+            Assert.Equal(ViewerPictureKind.Pixels, picture.Kind);
+            Assert.Equal((width, height), (picture.Width, picture.Height));
+            Assert.Equal(TestFormats.First, Middle(picture));
+        }
+
+        // A model is a shaded view, and an equation is SVG text
+        using var model = Picture("model.scad", Encoding.UTF8.GetBytes(TestFormats.Scad()));
+        Assert.Equal(ViewerPictureKind.Pixels, model.Kind);
+        Assert.True(model.Width > 0 && model.Height > 0);
+        using var equation = Picture("eq.mml", Encoding.UTF8.GetBytes("<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>"));
+        Assert.Equal(ViewerPictureKind.Vector, equation.Kind);
+        Assert.Contains("<svg", equation.Svg, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that CanvasNet names the file extensions that it draws, which PrintMark uses as the list of the kinds that it
+    ///     accepts, and that the list has every kind that a document can show and not the extension of a file that it cannot
+    ///     draw.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_Extensions_NameEveryKindThatPrintMarkAccepts()
+    {
+        // Act
+        var extensions = CanvasNetViewer.Extensions;
+
+        // Assert
+        string[] accepted = [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".svg", ".mmd", ".puml", ".vl.json", ".mml", ".pdf", ".pptx", ".vsdx", ".vsdm", ".scad"];
+        Assert.All(accepted, extension => Assert.Contains(extension, extensions));
+        Assert.DoesNotContain(".tex", extensions);
+        Assert.DoesNotContain(".webp", extensions);
+    }
+
+    /// <summary>
+    ///     Proves that the fragment of the link and the attributes choose the page, that the fragment wins over an attribute,
+    ///     that a page that the file does not have and a value that cannot be used are refused with their error codes, and
+    ///     that a parameter that the kind does not use is a warning note while the picture is drawn.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed()
+    {
+        // Arrange
+        var pdf = TestFormats.Pdf();
+
+        // Act
+        using var byFragment = Picture("spec.pdf", pdf, new ViewerRenderOptions { Fragment = "page=2" });
+        using var byAttribute = Picture("spec.pdf", pdf, new ViewerRenderOptions { Attributes = [new("page", "2")] });
+        using var fragmentWins = Picture("spec.pdf", pdf, new ViewerRenderOptions { Fragment = "page=1", Attributes = [new("page", "2")] });
+        using var unused = Picture("spec.pdf", pdf, new ViewerRenderOptions { Fragment = "page=2&bogus=1" });
+        var outOfRange = Assert.Throws<ViewerException>(() => Picture("spec.pdf", pdf, new ViewerRenderOptions { Fragment = "page=9" }));
+        var invalid = Assert.Throws<ViewerException>(() => Picture("spec.pdf", pdf, new ViewerRenderOptions { Fragment = "page=abc" }));
+
+        // Assert
+        Assert.Equal(TestFormats.Second, Middle(byFragment));
+        Assert.Equal(TestFormats.Second, Middle(byAttribute));
+        Assert.Equal(TestFormats.First, Middle(fragmentWins));
+        Assert.Equal(2, byFragment.Page);
+        Assert.Equal(2, byFragment.PageCount);
+        Assert.Empty(byFragment.Diagnostics);
+        var note = Assert.Single(unused.Diagnostics);
+        Assert.Equal("image-fragment-unknown-parameter", note.Code);
+        Assert.Equal(ImageDiagnosticSeverity.Warning, note.Severity);
+        Assert.Contains("bogus", note.Message, StringComparison.Ordinal);
+        Assert.Equal("page-out-of-range", outOfRange.Code);
+        Assert.Equal("image-fragment-invalid", invalid.Code);
     }
 }

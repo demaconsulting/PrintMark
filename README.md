@@ -48,9 +48,12 @@ PrintMark provides:
   column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
-  side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
-  SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
-  one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
+  side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
+  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be
+  vector, such as one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error);
+  every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
+  Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link
+  to them
 - 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
   Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
   captions

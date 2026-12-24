@@ -412,12 +412,12 @@ public class ImageLibraryPictureTests
     }
 
     /// <summary>
-    ///     Proves that an extension that is not supported is reported as not decodable, and that the file is not needed
-    ///     for that.
+    ///     Proves that an extension that CanvasNet does not draw is reported as not decodable, and that the file is not needed
+    ///     for that; the message lists what is drawn.
     /// </summary>
     [Theory]
     [InlineData("pic.webp")]
-    [InlineData("doc.pdf")]
+    [InlineData("doc.tex")]
     [InlineData("README")]
     public void ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable(string name)
     {
@@ -428,6 +428,7 @@ public class ImageLibraryPictureTests
         Assert.False(found);
         Assert.Equal(DiagnosticCodes.ImageNotDecodable, problem.Code);
         Assert.Contains("not supported", problem.Message, StringComparison.Ordinal);
+        Assert.Contains(".pdf", problem.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

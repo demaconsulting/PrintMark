@@ -74,7 +74,9 @@ gutter, `{page}`/`{pages}`, theme `constants` read as `{theme.*}` fields, cell a
 `heading-numbers`, text and `rect` layers in the content box (`of: content`), `justify`, `styles.table` (blue header
 with white text, striped rows, horizontal rules), `styles.caption` and `styles.figure`, numbered `Table:` captions, a
 26-row table that continues on the next page with its header repeated, a PNG chart at `{width=60%}` with an alt-text
-caption, and a fenced `mermaid` diagram (drawn as vector graphics with real text). The "Release automation" chapter
+caption, a fenced `mermaid` diagram (drawn as vector graphics with real text), a page of a PDF file
+(`images/ocu-sheet.pdf#page=2`) and a Visio drawing (`images/boot-sequence.vsdx`), which CanvasNet draws as pixels
+(`tools/make-formats.py` writes both files; it needs only Python). The "Release automation" chapter
 shows code blocks with syntax highlighting and fence attributes (`{.csharp line-numbers highlight=14-17 caption="..."}`,
 `wrap=false`, `font-size`) in C#, PowerShell, YAML, JSON and XML, `::: note` and `::: warning` admonition boxes, and the
 theme keys `styles.code` (`tokens`) and `styles.admonitions`. It also shows a glossary as a definition list, a release
@@ -84,8 +86,8 @@ units) stand at the bottom of their pages. A table of requirement ids and test n
 their underscores and capital letters. An `appendix` part (`appendix: true`) at the end has two lettered appendices
 ("Appendix A Pinned toolchain", "Appendix B Calibration limits") with sections A.1, A.1.1 and B.1, listed in the
 contents and the bookmarks with the same labels. Numbered cross-references (`@tbl:matrix`, `@fig:times`, `@sec:faults`,
-and `@sec:limits` with `[@sec:limits, page]`, which is an appendix) print "Table 1", "Figure 2", "Section 6.3", and
-"Appendix B on page 16" as links, and the labels are written on the captions and headings. The release checklist draws a
+and `@sec:limits` with `[@sec:limits, page]`, which is an appendix) print "Table 1", "Figure 3", "Section 6.3", and
+"Appendix B on page 17" as links, and the labels are written on the captions and headings. The release checklist draws a
 Mermaid diagram that is written as a Pandoc fence (`{.mermaid caption=...}`), the same figure as the plain form.
 
 The metadata lists the authors, reviewers and approvers as lists of `{name, role, company}` and has a `revisions` list.

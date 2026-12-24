@@ -113,7 +113,7 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
 
   <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core writes the tagged
        PDF output (every dependency here should be a stable release, so a stable version of this package can be packed:
-       a prerelease dependency fails the pack with NU5104, which is why the two TODO(release) references below must be
+       a prerelease dependency fails the pack with NU5104, which is why the TODO(release) reference below must be
        replaced before a release);
        DemaConsulting.FileScope gives every file the library touches the scope and link policy of
        the caller (its Scope type is part of the public API); DemaConsulting.HelpCards serves the help cards of the
@@ -124,9 +124,9 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
-    <!-- TODO(release): FileScope 0.2.1-dev.3 and CanvasNet.Viewer 0.4.1-dev.1 come from the local feed of the repository nuget.config;
-         replace them with the released versions (and remove the local source) before the pull request -->
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1-dev.3" />
+    <!-- TODO(release): CanvasNet.Viewer 0.4.1-dev.1 comes from the local feed of the repository nuget.config;
+         replace it with the released version (and remove the local source) before the pull request -->
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1-dev.1" />
   </ItemGroup>

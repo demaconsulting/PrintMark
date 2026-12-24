@@ -65,7 +65,7 @@ internal sealed partial class BlockLayouter
             return;
         }
 
-        var description = $"The image '{path}'";
+        var description = $"The image '{image.Picture.DisplayPath ?? path}'";
         if (drawn.FallbackReason is { } fallbackReason)
         {
             _diagnostics.Add(new Diagnostic(
@@ -74,6 +74,12 @@ internal sealed partial class BlockLayouter
                 $"{description} is drawn as pixels, not as vectors: {fallbackReason}.",
                 block.SourceName,
                 block.Line));
+        }
+
+        foreach (var issue in drawn.Problems)
+        {
+            // A linked file that was refused, or a parameter that was not used: a warning (an error in a strict project)
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, issue.Code, $"{description}: {issue.Message}", block.SourceName, block.Line));
         }
 
         foreach (var note in drawn.Notes)

@@ -83,7 +83,7 @@ examples before writing a key.
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
-| Images and diagrams as figures | `markdown/figures` |
+| Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures`, `markdown/figures/other-formats` |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |

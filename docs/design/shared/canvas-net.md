@@ -44,10 +44,18 @@ under the OTS tools).
   also lists notes of the renderer (`Diagnostics`) that did not stop the drawing, such as an embedded picture that could
   not be loaded.
 
-The package can also draw other formats (PDF, Office drawings, OpenSCAD, MathML), edit and compare images, and offers
-help cards about its formats. PrintMark does not use these features and does not claim them. (A MathML equation is
-recognized as a vector source but is always drawn as pixels, because its glyphs are of a font that PrintMark does not
-bundle.) One regression check
+- **Formats** (`PrintMark-Shared-CanvasNet-Formats`): a page of a PDF file, a slide of a PowerPoint presentation, a page
+  of a Visio drawing (vsdx and vsdm), and an OpenSCAD model are drawn as pixels of the natural size of the page or view,
+  a MathML equation is given as SVG text, and `CanvasNetViewer.Extensions` names every extension that the package draws;
+  PrintMark accepts exactly those extensions and keeps no list of kinds of its own.
+- **Fragments** (`PrintMark-Shared-CanvasNet-Fragments`): `ViewerRenderOptions.Fragment` (the text after the `#` of the
+  link) and `Attributes` (the Pandoc form) choose the page, slide, or view, the fragment winning over an attribute of
+  the same name; a page that does not exist is the error `page-out-of-range`, a value that cannot be used is
+  `image-fragment-invalid`, and a parameter that the kind does not use, or that is given twice, is a warning note with a
+  code that starts with `image-fragment-`, while the picture is drawn.
+
+The package can also edit and compare images, and offers help cards about its formats. PrintMark does not use these
+features and does not claim them. One regression check
 (`CanvasNet_Render_PdfPageWithCffFontSubset_DrawsTheTextOnTheBackground`) draws a PDF page that uses a CFF font subset,
 the form in which PrintMark embeds the OpenType fonts of a theme, because external PDF consumers such as DocDown render
 that output; it verifies no requirement.

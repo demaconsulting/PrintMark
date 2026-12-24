@@ -172,6 +172,41 @@ sections:
               - CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize
               - ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile
 
+          - id: PrintMark-Shared-CanvasNet-Formats
+            title: >-
+              CanvasNet shall draw, from a stream with a location, a page of a PDF file, a slide of a PowerPoint
+              presentation, a page of a Visio drawing (vsdx and vsdm files), and an OpenSCAD model as pixels of the
+              natural size of the page, slide, or view, and a MathML equation as SVG text, and shall report the file
+              extensions that it draws.
+            justification: |
+              PrintMark accepts every kind of file that CanvasNet draws, deciding by the extensions that CanvasNet
+              reports,
+              so the kinds, their sizes, and whether each is vector or pixels are CanvasNet functionality that PrintMark
+              does not reimplement.
+            tags: [shared]
+            tests:
+              - CanvasNet_RenderPicture_PagedAndModelFormats_DrawPdfPptxVisioAndOpenScadAsPixels
+              - CanvasNet_Extensions_NameEveryKindThatPrintMarkAccepts
+              - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess
+              - ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason
+
+          - id: PrintMark-Shared-CanvasNet-Fragments
+            title: >-
+              CanvasNet shall choose the page, slide, or view of a picture by the fragment of its link or by Pandoc
+              attributes (the fragment wins over an attribute of the same name), shall refuse a page that does not exist
+              with the error code `page-out-of-range` and a value that cannot be used with `image-fragment-invalid`, and
+              shall list a parameter that the kind does not use as a warning note with a code that starts with
+              `image-fragment-`, while drawing the picture.
+            justification: |
+              The pages of a data sheet and the views of a model are chosen in the address of the picture, so PrintMark
+              passes the fragment on and maps the error codes and the notes to its own diagnostics; the grammar and the
+              rules are CanvasNet functionality that PrintMark does not reimplement.
+            tags: [shared]
+            tests:
+              - CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed
+              - ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage
+              - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
+              - ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn
           - id: PrintMark-Shared-CanvasNet-SvgOutputFileAccess
             title: >-
               CanvasNet shall read, while it writes SVG text for a picture that it is given with a resolver, only the

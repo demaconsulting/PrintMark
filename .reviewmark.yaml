@@ -166,6 +166,8 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFormatTests.cs"         # unit tests (picture kinds)
+      - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 
@@ -193,6 +195,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserLinkTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserBraceDiagramTests.cs"      # unit tests (brace diagrams)
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPictureFragmentTests.cs"   # unit tests (picture fragments)
       - "test/DemaConsulting.PrintMark.Tests/Navigation/MarkdownParserDocumentWideLinkTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/CodeBlockTests.cs"                       # unit tests
 
@@ -678,6 +681,7 @@ reviews:
       - "docs/verification/print-mark-library/layout/image-library.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Layout/ImageLibrary.cs"                         # unit source
       - "src/DemaConsulting.PrintMark/Layout/PictureRenderer.cs"                      # unit source (CanvasNet calls)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFormatTests.cs"       # unit tests (picture kinds)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
@@ -687,6 +691,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                           # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
 
   # PrintMarkLibrary-Layout-SvgTranslator Review (one per unit)
   - id: PrintMarkLibrary-Layout-SvgTranslator
@@ -1079,6 +1084,7 @@ reviews:
       - "docs/verification/shared/pdf-kit.md"                       # Shared Package verification
       - "test/OtsSoftwareTests/PdfKitTests.cs"                      # Shared Package integration tests
       - "test/OtsSoftwareTests/TestPictures.cs"                     # test picture builders
+      - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"        # test picture builders (linked into the project)
 
   # Shared-Fonts Review (one per Shared Package)
   - id: Shared-Fonts
@@ -1098,6 +1104,7 @@ reviews:
       - "docs/verification/shared/canvas-net.md"                    # Shared Package verification
       - "test/OtsSoftwareTests/CanvasNetTests.cs"                   # Shared Package integration tests
       - "test/OtsSoftwareTests/TestPictures.cs"                     # test picture builders
+      - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"        # test picture builders (linked into the project)
 
   # Shared-FileScope Review (one per Shared Package)
   - id: Shared-FileScope

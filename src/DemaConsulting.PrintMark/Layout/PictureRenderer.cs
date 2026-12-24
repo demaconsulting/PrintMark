@@ -41,6 +41,12 @@ internal static class PictureRenderer
     };
 
     /// <summary>
+    ///     The start of the codes of the notes of CanvasNet about the fragment and the attributes of a picture (an unknown or
+    ///     repeated parameter).
+    /// </summary>
+    private const string FragmentCodePrefix = "image-fragment-";
+
+    /// <summary>
     ///     Draws a vector source into SVG text: the text of the SVG with its natural size, or a <see cref="ViewerException"/>.
     /// </summary>
     /// <param name="content">The bytes of the source as a stream.</param>
@@ -55,26 +61,38 @@ internal static class PictureRenderer
     internal static VectorRenderer Vector { get; } = static (content, location, options) => CanvasNetViewer.RenderSvg(content, location, options);
 
     /// <summary>
-    ///     Makes the options of a render of CanvasNet: the resolver that is the whole file policy, the limit on pixels, and the
-    ///     width (or the natural size). No folder and no file access policy is set, because CanvasNet refuses to combine them
-    ///     with a resolver.
+    ///     Makes the options of a render of CanvasNet: the resolver that is the whole file policy, the fragment and the
+    ///     attributes that choose a page, slide, or view, the limit on pixels, and the width (or the natural size). No
+    ///     folder and no file access policy is set, because CanvasNet refuses to combine them with a resolver.
     /// </summary>
-    /// <param name="resources">The resolver every file that the picture names is read through. Must not be null.</param>
+    /// <param name="request">What to draw: the resolver and the parameters of the picture.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
     /// <returns>The options.</returns>
-    internal static ViewerRenderOptions Options(IResourceResolver resources, int width) => new()
+    internal static ViewerRenderOptions Options(PictureRequest request, int width) => new()
     {
-        Resources = resources,
+        Resources = request.Resources,
+        Fragment = request.Fragment,
+        Attributes = request.Attributes,
+        RasterScale = request.RasterScale,
         Width = width > 0 ? width : null,
         MaxDecodedPixels = ImageLibrary.MaxDecodedPixels
     };
 
     /// <summary>
-    ///     Splits the notes of CanvasNet into the notes that do not stop the picture from being used and the refusals of the
-    ///     files that the picture links.
+    ///     Makes the options of a render of CanvasNet for a picture without parameters.
+    /// </summary>
+    /// <param name="resources">The resolver every file that the picture names is read through. Must not be null.</param>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <returns>The options.</returns>
+    internal static ViewerRenderOptions Options(IResourceResolver resources, int width) => Options(new PictureRequest(resources), width);
+
+    /// <summary>
+    ///     Splits the notes of CanvasNet into the notes that do not stop the picture from being used and the problems that
+    ///     are reported as warnings: the refusals of the files that the picture links, and the parameters of the fragment
+    ///     that were ignored or repeated.
     /// </summary>
     /// <param name="diagnostics">The notes of CanvasNet.</param>
-    /// <returns>The messages of the notes, and the problems of the linked files that were refused or are missing.</returns>
+    /// <returns>The messages of the notes, and the problems of the linked files and of the fragment.</returns>
     internal static (IReadOnlyList<string> Notes, IReadOnlyList<PictureProblem> Refusals) Split(IReadOnlyList<ImageSourceDiagnostic> diagnostics)
     {
         var notes = new List<string>();
@@ -84,6 +102,12 @@ internal static class PictureRenderer
             if (note.Severity != ImageDiagnosticSeverity.Info && LinkCodes.Contains(note.Code))
             {
                 refusals.Add(new PictureProblem(DiagnosticCodes.ImageNotFound, $"A file that the picture links cannot be used: {note.Message}"));
+            }
+            else if (note.Severity != ImageDiagnosticSeverity.Info && note.Code.StartsWith(FragmentCodePrefix, StringComparison.Ordinal))
+            {
+                // A parameter of the fragment that the format does not use, or that was given twice: the author asked for
+                // something that did not happen, so it is a warning (an error in a strict project), not a note
+                refusals.Add(new PictureProblem(DiagnosticCodes.DiagramRenderFailed, $"The fragment or attributes of the picture are not used as written: {note.Message}"));
             }
             else
             {
@@ -99,16 +123,17 @@ internal static class PictureRenderer
     /// </summary>
     /// <param name="bytes">The bytes of the file or the text of the diagram.</param>
     /// <param name="location">The logical location of the picture.</param>
-    /// <param name="resources">The resolver the picture's own files are read through.</param>
+    /// <param name="request">The resolver the picture's own files are read through, and the fragment and attributes that choose what to draw.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
-    /// <param name="isVector">Whether the picture comes from a vector source (a diagram or an SVG) rather than a raster image.</param>
+    /// <param name="drawable">Whether the picture can be drawn again at another resolution: it comes from a source that CanvasNet draws at any size (a diagram, an SVG, a page, a slide, a model), not from a raster file.</param>
+    /// <param name="isDiagram">Whether the picture comes from a vector source that could not be a drawing, which words a problem as a diagram.</param>
     /// <returns>The picture, or the problem when it cannot be drawn.</returns>
-    internal static (Picture? Picture, PictureProblem? Problem) Rasterize(byte[] bytes, ContentLocation location, IResourceResolver resources, int width, bool isVector)
+    internal static (Picture? Picture, PictureProblem? Problem) Rasterize(byte[] bytes, ContentLocation location, PictureRequest request, int width, bool drawable, bool isDiagram)
     {
         try
         {
             using var stream = new MemoryStream(bytes, false);
-            using var rendered = CanvasNetViewer.Render(stream, location, Options(resources, width));
+            using var rendered = CanvasNetViewer.Render(stream, location, Options(request, width));
             var surface = rendered.Surface;
             var pixels = new byte[checked(surface.Width * surface.Height * 4)];
             for (var y = 0; y < surface.Height; y++)
@@ -118,15 +143,15 @@ internal static class PictureRenderer
 
             var image = PdfImage.FromPixels(pixels, surface.Width, surface.Height, PdfPixelFormat.Rgba32);
             var (notes, refusals) = Split(rendered.Diagnostics);
-            return (new Picture(image, surface.Width, surface.Height, isVector, notes) { LinkProblems = refusals }, null);
+            return (new Picture(image, surface.Width, surface.Height, drawable, notes) { Problems = refusals }, null);
         }
         catch (ViewerException ex)
         {
-            return (null, ProblemOf(ex, isVector));
+            return (null, ProblemOf(ex, isDiagram));
         }
         catch (Exception ex) when (IsRendererFailure(ex))
         {
-            return (null, FailureOf(ex, isVector));
+            return (null, FailureOf(ex, isDiagram));
         }
     }
 
@@ -177,6 +202,10 @@ internal static class PictureRenderer
         return viewerCode switch
         {
             "input-not-found" => DiagnosticCodes.ImageNotFound,
+
+            // A fragment or attribute that cannot be used, or a page that the file lacks, is a problem with the picture that
+            // was asked for, whatever kind it is
+            "image-fragment-invalid" or "usage-error" or "page-out-of-range" => DiagnosticCodes.ImageNotDecodable,
             "operation-failed" when isVector => DiagnosticCodes.DiagramRenderFailed,
 
             // A data file or an include that the resolver refuses: a problem of the diagram (PM0026), or of the picture file
@@ -204,9 +233,29 @@ internal static class PictureRenderer
         }
 
         var hint = string.IsNullOrWhiteSpace(exception.Hint) ? string.Empty : $" {exception.Hint}";
+        if (exception.Code is "image-fragment-invalid" or "usage-error" or "page-out-of-range")
+        {
+            // A problem with what was asked for (the page, the view, the parameter), whatever kind of picture it is
+            return $"The picture cannot be drawn: {exception.Message}{where}{hint}";
+        }
+
         return $"The {kind} cannot be drawn: {exception.Message}{where}{hint}";
     }
 }
+
+/// <summary>
+///     What to draw a picture from besides its bytes: the resolver its files are read through, the fragment and the
+///     attributes that choose its page, slide, or view, and the scale of the pictures embedded in it.
+/// </summary>
+/// <param name="Resources">The resolver every file that the picture names is read through.</param>
+/// <param name="Fragment">The text after the <c>#</c> of the address (<c>page=2</c>), or <see langword="null"/>.</param>
+/// <param name="Attributes">The parameters written as attributes (<c>{page=2}</c>), or <see langword="null"/>; the fragment wins over them.</param>
+/// <param name="RasterScale">The scale of the pictures that an SVG composition embeds as pixels (1 is 96 dpi).</param>
+internal sealed record PictureRequest(
+    IResourceResolver Resources,
+    string? Fragment = null,
+    IReadOnlyList<KeyValuePair<string, string>>? Attributes = null,
+    double RasterScale = 1);
 
 /// <summary>
 ///     A resolver that holds nothing and refuses every reference with the reason: what a library without a file scope and

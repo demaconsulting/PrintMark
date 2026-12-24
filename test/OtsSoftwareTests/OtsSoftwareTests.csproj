@@ -24,6 +24,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The small picture files of the PDF, PowerPoint, Visio, and OpenSCAD kinds are made by the generator of the library
+       tests, so that both test projects draw exactly the same bytes. -->
+  <ItemGroup>
+    <Compile Include="..\DemaConsulting.PrintMark.Tests\TestFormats.cs" Link="TestFormats.cs" />
+  </ItemGroup>
+
   <!-- Test Framework Dependencies -->
   <ItemGroup>
     <!-- coverlet.MTP is coverlet's native Microsoft.Testing.Platform extension (the VSTest-only
@@ -67,10 +73,10 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <!-- DemaConsulting.CanvasNet.Viewer is a Shared Package, used here to prove that diagram sources and pictures are
          drawn to pixels. -->
-    <!-- TODO(release): the dev versions of CanvasNet.Viewer and FileScope come from the local feed of nuget.config; use the released versions -->
+    <!-- TODO(release): the dev version of CanvasNet.Viewer comes from the local feed of nuget.config; use the released version -->
     <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1-dev.1" />
     <!-- DemaConsulting.FileScope is a Shared Package, used here to prove the file-access features that the library and the tool rely on. -->
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1-dev.3" />
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1" />
     <!-- Used by the tool to write its self-validation results; the version must match src/DemaConsulting.PrintMark.Tool. -->
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
     <!-- DemaConsulting.HelpCards is a runtime OTS item of the tool, used here to prove its help command, validator, and

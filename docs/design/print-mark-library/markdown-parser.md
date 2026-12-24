@@ -182,10 +182,15 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   ranges; wrap or `nowrap`; caption). Unknown attributes are ignored.
 - Figures: an image that is the only content of a paragraph, followed at most by an attribute block, becomes a figure;
   the alternative text is the caption, else the image title, else the picture is decorative; width and height accept
-  percentages, lengths, and pixels (0.75 points). An address with a scheme (two or more letters before the colon) is a
-  remote image and is never fetched. A fenced block whose first word is a diagram language becomes a figure whose
-  picture is the diagram text; the rest of the info string is read as attributes, and the code block (without options)
-  is kept as the fallback.
+  percentages, lengths, and pixels (0.75 points). The address is split at its first `#` (`SplitAddress`) into the path,
+  which is percent-decoded and gives the kind (`ExtensionOf`), and the fragment (`report.pdf#page=2`), which is kept as
+  written for CanvasNet; the picture parameters among the attributes after the image (`page`, `slide`, `view`,
+  `azimuth`, `elevation`, `projection`, `theme`, `display`, `define-NAME`, `param-NAME`; `IsPictureOption`) are kept in
+  `PictureRef.Options` in the order and case written (`ScanAttributes` keeps the case that `ParseAttributes` folds), for
+  a figure, an image in a line of text, and a diagram fence. An address with a scheme (two or more letters before the
+  colon) is a remote image and is never fetched. A fenced block whose first word is a diagram language becomes a figure
+  whose picture is the diagram text; the rest of the info string is read as attributes, and the code block (without
+  options) is kept as the fallback.
 - Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
   item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
   with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,
@@ -307,10 +312,11 @@ identifier is its anchor. The parser does not check that a label exists: that is
 
 A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
 arguments, whose braces are removed): its classes are the keys that start with a dot, and the first class that names a
-diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, in any case) makes the
-block the same `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the
-label (`#`) from the braces and the code block as the fallback. A brace fence with no such class stays code (its
-language is the first class, as before). The keys other than the classes, the label, and `caption`, `alt`, `width`,
+diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, `openscad`, `scad`, in
+any case; a model only with the class or the word `draw`, otherwise the block stays code) makes the block the same
+`FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the label (`#`) from the
+braces and the code block as the fallback. A brace fence with no such class stays code (its language is the first class,
+as before). The keys other than the classes, the label, `draw`, the picture parameters, and `caption`, `alt`, `width`,
 and `height` are the attributes that only a Pandoc filter reads: they are reported once for the block as `Info` with
 `PM0014` (they never fail a strict build). A diagram in a footnote is replaced there by its text (`KeepNoteBlocks`), and
 that is also reported as `PM0026`, a warning, and an error when the targets are strict.

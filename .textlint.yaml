@@ -138,6 +138,7 @@ words:
   - unshowable
   - venv
   - verapdf
+  - Visio
   - xmpmeta
   - xpacket
   - yamlfix
@@ -192,3 +193,15 @@ overrides:
       - csplit
       - pscustomobject
       - securestring
+  # The generator of the small PowerPoint, Visio, and PDF test files writes the XML names of Office Open XML and the
+  # structure keywords of PDF as the formats spell them
+  - filename: "{test/DemaConsulting.PrintMark.Tests/TestFormats.cs,samples/tools/make-formats.py,.textlint.yaml}"
+    words:
+      - Foregnd
+      - hlink
+      - nendobj
+      - nstartxref
+      - openxmlformats
+      - prst
+      - rels
+      - xfrm

@@ -6,6 +6,7 @@ tags:
   - markdown
 children:
   - inline-images
+  - other-formats
 see-also:
   - markdown
   - project/schema
@@ -46,16 +47,18 @@ drawn on the line, see [[markdown/figures/inline-images]].
 
 ## Size
 
-`width` and `height` are a percentage (`40%`), a length in `in`, `mm`, `cm`, or `pt`, or pixels (a
-number, with or without `px`; a pixel is 0.75 points). Without a size, the figure style of the theme decides; by default
-it limits the height to 80 percent.
+`width` and `height` are a percentage (`40%`), a length in `in`, `mm`, `cm`, or `pt`, or pixels (a number, with or
+without `px`; a pixel is 0.75 points). Without a size, the figure style decides; by default it limits the height to 80
+percent.
 
 ## Kinds
 
-The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, SVG, `.mmd` (Mermaid), `.puml` (PlantUML), and
-`.vl.json` (Vega-Lite). A fenced block with the language `mermaid`, `plantuml` (or `puml`), or `vega-lite` (`vegalite`,
-`vl`) is a diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and the source stays
-readable as code when the diagram cannot be drawn. The Pandoc form puts the language in braces as a class,
+The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, JPEG 2000, SVG, `.mmd` (Mermaid), `.puml`
+(PlantUML), `.vl.json` (Vega-Lite), `.mml` (MathML), and pages of `.pdf`, `.pptx`, `.vsdx`, and `.vsdm` files and
+`.scad` models, which take a fragment such as `#page=2`, see [[markdown/figures/other-formats]]. A fence with the
+language `mermaid`, `plantuml` (`puml`), or `vega-lite` (`vegalite`, `vl`), or `openscad` with the class `draw`, is a
+diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays readable as
+code when the diagram cannot be drawn. The Pandoc form puts the language in braces as a class,
 ```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, and is the same diagram: `{.mermaid}`, `{.plantuml}`,
 `{.puml}`, and `{.vega-lite}` all work, with the label of the figure in the braces. The attributes that only a Pandoc
 filter reads (`imageClass`, `format`, `background`) are ignored and reported as a note (`PM0014`, information that never
@@ -63,26 +66,18 @@ fails a strict build). A raster file may have at most {{maxRasterPixels}} pixels
 
 ## Vector or pixels
 
-Diagrams and SVG pictures are written into the PDF file as vector graphics: paths and real text, so they stay sharp at
-any zoom and print resolution and their labels can be selected and searched. They sit inside the figure with its alt
-text, at the same size and place as pixels would take. A picture is a vector drawing only when all of it can be drawn
-exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in strict mode) says why. What falls
-back: gradients,
-patterns, masks, clip paths, filters other than a plain background behind a label, embedded images, style sheets, `use`,
-the SVG 2 line joins `miter-clip` and `arcs`, text with a character that no bundled font has (for example Japanese),
-and a picture of more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
+Diagrams, equations, and SVG pictures are written as vector graphics: paths and real text, sharp at any zoom, with
+labels that can be selected and searched, at the size and place that pixels would take. A picture is a vector drawing
+only when all of it can be drawn exactly, else the whole picture is drawn as pixels and `PM0038` (warning; error in
+strict mode) says why. What falls back: gradients, patterns, masks, clip paths, filters other than a plain background
+behind a label, embedded images, style sheets, `use`, the SVG 2 line joins `miter-clip` and `arcs`, text with a
+character that no bundled font has, and more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is used as
+made. A page, slide, model, or raster file is pixels by nature and never `PM0038`.
 
-A diagram is drawn in memory (no temporary folder, no file), so it is written as vectors under every file scope and with
-no file at all. The data file of a Vega-Lite chart, a file that a PlantUML diagram includes, and a file that an SVG
-links to are read through the file scope from the folder of the picture (the Markdown file for a fence), as an image is,
-so a scope that confines file access refuses one outside its roots, see [[files]]. An SVG that links to a
-picture is still drawn as pixels, also when the file is read. The `dpi` and `max-pixel-width` of the figure style, and
-the limit of {{maxVectorPixels}} pixels, apply only to pictures drawn as pixels, see [[theme/figures]].
-
-## Where files are searched
-
-The folder of the Markdown file first, then the folders of `resource-path`, then the path as written; the search
-stops at the first file that the scope refuses, see [[files]]. Remote addresses are never fetched.
+A diagram is drawn in memory, so it is vector under every file scope. The data file of a chart, an include, and a file
+that an SVG links to are read through the file scope from the folder of the picture, see [[files]]. The `dpi` and
+`max-pixel-width` of the figure style and the limit of {{maxVectorPixels}} pixels apply only to pictures drawn as
+pixels, see [[theme/figures]]. Files are searched in the folder of the Markdown file, then in `resource-path`.
 
 ## Diagnostics
 
@@ -90,10 +85,12 @@ stops at the first file that the scope refuses, see [[files]]. Remote addresses 
   address); the alt text is written instead.
 - `PM0024` (warning; error in strict mode): the file is not found, cannot be read, or is refused by the scope (the
   message gives the reason), and a line such as `[Image: alt text]` takes its place. Fix the path or `resource-path`.
-  A file that a picture links to and is refused is reported too, and the picture is drawn without it.
-- `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.
+  A refused file that a picture links to is reported too; the picture is drawn without it.
+- `PM0025` (warning; error in strict mode): a kind that CanvasNet does not draw, a damaged file, a file over the size
+  limit, or a page, slide, or fragment that does not exist or cannot be used.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
-  an error, or a data file or include of it is missing or refused (the message gives the reason).
+  an error, or a data file or include of it is missing or refused (the message gives the reason). A parameter of the
+  fragment that the kind does not use is reported with it too, and the picture is drawn.
   Notes of a diagram renderer are information. A diagram in a footnote, which cannot hold a figure, is reported with it
   too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message

@@ -55,9 +55,10 @@ sections:
 
               - id: PrintMark-ImageLibrary-VectorSources
                 title: >-
-                  The ImageLibrary shall give an SVG picture, and a diagram written as text (Mermaid, PlantUML, or
-                  Vega-Lite), as a vector drawing of the same natural size in pixels that the picture has when it is
-                  drawn as pixels, with the text of the picture as text, whenever the picture can be drawn that way.
+                  The ImageLibrary shall give an SVG picture, a MathML equation, and a diagram written as text (Mermaid,
+                  PlantUML, or Vega-Lite), as a vector drawing of the same natural size in pixels that the picture has
+                  when it is drawn as pixels, with the text of the picture as text, whenever the picture can be drawn
+                  that way.
                 justification: |
                   Diagrams and SVG pictures are drawings; as vector drawings they stay sharp at any zoom and print
                   resolution, are small, and keep their labels as text that can be searched. The natural size must be
@@ -68,6 +69,7 @@ sections:
                   - PrintMark-Shared-CanvasNet-VectorPictures
                 tests:
                   - ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels
+                  - ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason
                   - ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing
                   - ImageLibrary_TryGetPicture_SvgFile_DesignViewStyle_MarkersAndLabelFilterAreADrawing
                   - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
@@ -106,8 +108,8 @@ sections:
                 title: >-
                   The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
                   vector drawing exactly (it uses a feature that a vector drawing cannot show, a character that no font
-                  face can show, or too many drawing operations, or the picture is a MathML equation), and shall never
-                  give a partly drawn vector picture and never fail a picture for that reason alone.
+                  face can show, or too many drawing operations), and shall never give a partly drawn vector picture and
+                  never fail a picture for that reason alone.
                 justification: |
                   No picture may be lost because it cannot be a vector drawing: pixels can show every picture that
                   CanvasNet can draw, so they are the complete way to draw the rest. The reason lets the author change
@@ -117,7 +119,6 @@ sections:
                   - ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
-                  - ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason
                   - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
 
               - id: PrintMark-ImageLibrary-PixelFallback
@@ -176,7 +177,8 @@ sections:
                   The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
                   (a missing file or no resolver, naming the places that were looked in, or a file that the resolver
                   refuses or that cannot be read, with the reason that the resolver gave) or as not decodable (a damaged
-                  file or JPEG, an extension that is not supported), with the reason.
+                  file or JPEG, an extension that CanvasNet does not draw, a page, slide, or view that the file does not
+                  have, a value of the fragment that cannot be used), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 children:
@@ -192,6 +194,8 @@ sections:
                   - ImageLibrary_TryGetPicture_DamagedPng_ReportedAsDamaged
                   - ImageLibrary_TryGetPicture_CorruptFile_NoCrashAndProblem
                   - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
+                  - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
+                  - ImageLibrary_TryGetPicture_InvalidFragment_IsPM0025
                   - ImageLibrary_TryGetPicture_SvgFile_CorruptOrMissing_ProblemsAsBefore
                   - ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource
                   - ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt
@@ -386,3 +390,99 @@ sections:
                   - ImageLibrary_Overlay_MemoryOnTop_AbsolutePathReachesTheLowerScope
                   - ImageLibrary_Overlay_MemoryOnTop_ParentPathReachesTheLowerScope
                   - ImageLibrary_Overlay_ScopeOnTop_RefusalIsFinalAndMemoryIsNeverAsked
+
+              - id: PrintMark-ImageLibrary-PictureKinds
+                title: >-
+                  The ImageLibrary shall accept as a picture every kind of file that CanvasNet draws (the raster
+                  formats, SVG, the diagram sources, MathML equations, the pages of PDF files, the slides of PowerPoint
+                  presentations, the pages of Visio drawings in vsdx and vsdm files, and OpenSCAD models), deciding by
+                  the extensions that CanvasNet reports, and shall report a file of any other kind as not decodable with
+                  a message that lists the extensions that are drawn.
+                justification: |
+                  A document written for the Pandoc filter of CanvasNet can show every one of these kinds; a
+                  hand-written list of kinds in PrintMark would refuse what CanvasNet can draw and go out of date
+                  with it.
+                children:
+                  - PrintMark-Shared-CanvasNet-Formats
+                tests:
+                  - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess
+                  - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
+                  - ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason
+                  - ImageLibrary_TryGetPicture_PdfWithoutAResolver_NotFound
+                  - PrintMarkCompiler_Compile_PictureProblem_IsPM0025AndStrictMakesItAnError
+                  - PrintMarkCompiler_Compile_PagedPicture_NoFragment_DrawsTheFirstPage
+                  - PrintMarkCompiler_Compile_Model_FileAndFence_DrawnWithNothingReported
+                  - PrintMarkCompiler_Compile_OpenScadFenceWithoutDraw_IsCode
+
+              - id: PrintMark-ImageLibrary-Fragments
+                title: >-
+                  The ImageLibrary shall pass the fragment of the address of a picture, and the parameters written as
+                  attributes after it, to CanvasNet so that they choose the page, slide, or view (the fragment wins over
+                  an attribute of the same name), shall remember each choice as a picture of its own, shall report a
+                  page, slide, or view that does not exist, and a value that cannot be used, as not decodable, and shall
+                  report a parameter that the kind of picture does not use or that is given twice as a warning of the
+                  picture while drawing it.
+                justification: |
+                  The pages of a data sheet and the views of a model are chosen in the address, as in an SVG link, or in
+                  the attributes of the Pandoc filter, and the author must be told when what was asked for did not
+                  happen, because a figure of the wrong page is a silent mistake in a published document.
+                children:
+                  - PrintMark-Shared-CanvasNet-Fragments
+                tests:
+                  - ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage
+                  - ImageLibrary_TryGetPicture_SameFileTwoPages_TwoPictures
+                  - ImageLibrary_TryGetPicture_Pptx_SecondSlide_Accepted
+                  - ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025
+                  - ImageLibrary_TryGetPicture_InvalidFragment_IsPM0025
+                  - ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn
+                  - ImageLibrary_TryGetPicture_Scad_ViewByFragmentAndAttribute_Accepted
+                  - ImageLibrary_TryGetPicture_MathMl_DisplayFragment_VectorDrawing
+                  - ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey
+                  - PrintMarkCompiler_Compile_PagedPicture_DrawsTheSecondPageWithNothingReported
+                  - PrintMarkCompiler_Compile_PagedPicture_FragmentWinsOverAttribute
+                  - PrintMarkCompiler_Compile_UnknownFragmentParameter_IsPM0026AndStrictMakesItAnError
+                  - PrintMarkCompiler_Compile_PagedPictureInText_IsDrawnOnTheLine
+
+              - id: PrintMark-ImageLibrary-PixelKinds
+                title: >-
+                  The ImageLibrary shall draw a page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD
+                  model as pixels at the resolution that fits the width they are placed at and the dots per inch of the
+                  figure style (within the maximum width and the maximum total pixels), and shall not report them as a
+                  vector drawing that was lost, because they are pixels by nature.
+                justification: |
+                  A page of a document is not a picture that could have been a drawing, so reporting it with the warning
+                  for a lost vector drawing would fail a strict build for a figure that is as good as it can be.
+                children:
+                  - PrintMark-Shared-CanvasNet-Formats
+                  - PrintMark-Shared-CanvasNet-PixelLimit
+                tests:
+                  - ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess
+                  - ImageLibrary_TryGetPicture_PixelKind_PlacedWidth_DrawnAtThePlacedResolution
+                  - ImageLibrary_TryGetPicture_PixelKind_PlacedVeryWide_HonorsThePixelLimits
+                  - PrintMarkCompiler_Compile_PagedPicture_DrawsTheSecondPageWithNothingReported
+                  - PrintMarkCompiler_Compile_EveryKind_PdfAAndAccessibilityPass
+                  - PrintMarkCompiler_Compile_EveryKind_SameBytesEveryRunAndEveryWayOfProvidingFiles
+                  - SampleProject_TechnicalBuildNotes_ShowsAPdfPageAndAVisioDrawing
+
+              - id: PrintMark-ImageLibrary-Compositions
+                title: >-
+                  The ImageLibrary shall read the files that an SVG composition links (a page of a PDF file, a slide, a
+                  page of a Visio drawing, a model, a picture, a nested SVG) only through the content resolver, relative
+                  to the folder of the SVG and without the fragment of the link, so that a file outside the roots of a
+                  confining scope, under any link mode and however its path is written, is never opened and is reported
+                  as a refused link (PM0024) while the composition is drawn without it, and a composition with an
+                  embedded picture is drawn as pixels with the reason that its vector drawing is not possible yet.
+                justification: |
+                  An SVG that is a composition of other files is the one way for a picture to name a file by another
+                  picture kind; the caller's resolver must judge each of those files exactly as it judges the files that
+                  the Markdown names, whatever kind of file they are.
+                children:
+                  - PrintMark-Shared-CanvasNet-ResourceLinks
+                tests:
+                  - ImageLibrary_TryGetPicture_Composition_LinkedPdfPage_ReadThroughTheResolver
+                  - ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined
+                  - ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined
+                  - PrintMarkCompiler_Compile_Composition_LinkedPage_ReadThroughTheResolver
+                  - PrintMarkCompiler_Compile_Composition_PageOutsideTheRoots_NeverDrawnWhenConfined
+                  - PrintMarkCompiler_Compile_PictureOutsideTheRoots_NeverReadWhenConfined
+                  - PrintMarkCompiler_Compile_EveryKind_InMemory_AsksOnlyForTheFilesOfTheDocument

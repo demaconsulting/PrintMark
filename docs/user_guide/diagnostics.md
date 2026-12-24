@@ -56,8 +56,8 @@ warnings. See *Command-Line Reference*.
 | `PM0022` | Warning (Error, strict) | A layer's text does not fit its box, or a signer block is taller than a page |
 | `PM0023` | Error | A part or a template names a page template that is not defined |
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
-| `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, or of an unsupported kind |
-| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; its source is shown as code |
+| `PM0025` | Warning (Error, strict) | The image of a figure is damaged, too large, unsupported, or lacks a page |
+| `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn, or a fragment parameter is unused |
 | `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
@@ -204,12 +204,18 @@ warnings. See *Command-Line Reference*.
   picture links to and the scope refuses: the picture is drawn without it. A line such as `[Image: alt text]` takes the
   place of a picture that is lost. It is a warning, so a draft still builds, and an error in a strict build, so a
   document with a missing figure is not published.
-- `PM0025` means that the picture is damaged, is too large, or is a kind that cannot be read. The supported kinds are
-  PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite. Like `PM0024` it is an error in a strict build.
+- `PM0025` means that the picture is damaged, is too large, is a kind that CanvasNet does not draw, or is a page, slide,
+  or view that the file does not have (`spec.pdf#page=9` when the file has two pages) or a fragment value that
+  cannot be used. The message for an unsupported kind lists the file extensions that are drawn: PNG, JPEG, GIF, BMP,
+  TIFF, JPEG 2000, SVG, PDF, PowerPoint, Visio (`.vsdx` and `.vsdm`), OpenSCAD, Mermaid, PlantUML, Vega-Lite, and
+  MathML. Like `PM0024` it is an error in a strict build.
 - `PM0026` means that a diagram cannot be drawn: its source has an error, or a data file or include of it (the data
   file of a Vega-Lite chart, a file that a PlantUML diagram includes) is missing or refused by the file scope, and the
   message gives the reason. The source is shown as a code block.
-  It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing.
+  It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing. It is
+  also the code of a parameter of the fragment or the attributes that the kind of picture does not use or that is given
+  twice (`part.scad#bogus=1`): the picture is drawn without it, and a strict build fails so that a view that was asked
+  for and not given is not missed.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
   gradient, a pattern, a mask, a clip path, a filter, an embedded image (also a linked picture that is read), a style

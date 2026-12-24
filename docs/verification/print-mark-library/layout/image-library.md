@@ -4,17 +4,22 @@ This document describes the unit-level verification strategy for the `ImageLibra
 
 #### Verification Approach
 
-The unit is verified by unit tests in `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the lookup, the
-problems, and the pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings, their fallbacks,
-and the adapter `PictureRenderer`), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names, with real
-files with unique content in a folder outside the roots of the scope), `Layout/ImageLibraryResourceTests.cs` (the
-resolver: the search order, the limits, files held in memory, the overlay of memory over a scope, and the files that a
-picture names itself, in memory), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a compilation of a
-loaded project) that create a library over a scratch directory (a `ScratchDirectory` of the FileScope shared package,
-whose scope is the real file scope) or over files held in memory (`MemoryResources`), write small image files and
-diagram sources into it (the generators of `TestImages.cs` make valid and damaged PNG files of every kind the unit
-distinguishes, a plain JPEG, and an SVG), ask for pictures, and assert on the picture (size in pixels, alpha, vector
-flag, drawing or image, fallback reason, link problems, identity for the cache) or on the problem (code and message).
+The unit is verified by unit tests in `Layout/ImageLibraryFormatTests.cs` (every kind that CanvasNet draws besides the
+rasters and SVG: a PDF page, a slide, a Visio page in a vsdx and a vsdm file, a model, and an equation, under every way
+of giving the library its files, with the fragment and the attributes, and with the files that a composition or a model
+links outside the roots), `Layout/ImageLibraryPictureTests.cs` (the raster pictures, the lookup, the problems, and the
+pictures drawn as pixels), `Layout/ImageLibraryVectorTests.cs` (the vector drawings, their fallbacks, and the adapter
+`PictureRenderer`), `Layout/ImageLibraryFileAccessTests.cs` (the files that a picture names, with real files with unique
+content in a folder outside the roots of the scope), `Layout/ImageLibraryResourceTests.cs` (the resolver: the search
+order, the limits, files held in memory, the overlay of memory over a scope, and the files that a picture names itself,
+in memory), and `Layout/ImageLibraryCompilationCopyTests.cs` (the library of a compilation of a loaded project) that
+create a library over a scratch directory (a `ScratchDirectory` of the FileScope shared package, whose scope is the real
+file scope) or over files held in memory (`MemoryResources`), write small image files and diagram sources into it (the
+generators of `TestImages.cs` make valid and damaged PNG files of every kind the unit distinguishes, a plain JPEG, and
+an SVG; `TestFormats.cs` makes a PDF file, a PowerPoint presentation, and a Visio drawing of two pages or slides, each
+filled with a color of its own, and an OpenSCAD model, so that no binary fixture is checked in and the pixels of a PDF
+file tell which page was drawn), ask for pictures, and assert on the picture (size in pixels, alpha, vector flag,
+drawing or image, fallback reason, link problems, identity for the cache) or on the problem (code and message).
 CanvasNet and PdfKit are used for real because the unit exists to route between them: the tests prove which route a file
 takes by its outcome (embedded unchanged, decoded, or drawn as a vector drawing). A library without a resolver
 (`ImageLibrary.None`) proves the cases without files. The vector tests use the real rendering of CanvasNet, in memory,
@@ -253,3 +258,35 @@ access when the files are in memory, or a cache that a compilation of a loaded p
 - `ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile`: a library over memory draws a diagram, a chart with its data
   file, an SVG with a link, and a raster picture with the file system never asked, and the drawings are the same as
   through a scope over the same files.
+- `ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess` (a theory of five kinds under five ways
+  of giving the library its files): a PDF page, a slide, a Visio page (vsdx and vsdm), and a model are drawn as an image
+  at the natural size of the page with no fallback reason and no problem, under a trusted scope, a scope that confines
+  file access (within and block), files held in memory, and memory over a scope.
+- `ImageLibrary_TryGetPicture_PixelKind_PlacedWidth_DrawnAtThePlacedResolution` and
+  `ImageLibrary_TryGetPicture_PixelKind_PlacedVeryWide_HonorsThePixelLimits`: a page is drawn again at the width that
+  the figure style gives for the placed size, and a page placed absurdly wide is drawn at most 8192 pixels wide and
+  within 16 million pixels.
+- `ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage`,
+  `ImageLibrary_TryGetPicture_SameFileTwoPages_TwoPictures`, `ImageLibrary_TryGetPicture_Pptx_SecondSlide_Accepted`, and
+  `ImageLibrary_TryGetPicture_Scad_ViewByFragmentAndAttribute_Accepted`: the fragment (with and without the `#`) and the
+  attributes choose the page, slide, or view alike, the fragment wins, no fragment is the first page, and each choice is
+  a picture of its own that is remembered.
+- `ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025`, `ImageLibrary_TryGetPicture_InvalidFragment_IsPM0025`,
+  and `ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable`: a page or slide that the file lacks, a value that
+  cannot be used (worded for a picture), and an extension that CanvasNet does not draw (listing the extensions that it
+  does) are `PM0025`.
+- `ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn`: a parameter that the kind does not use is a
+  `PM0026` problem of the picture, which is still drawn.
+- `ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason`,
+  `ImageLibrary_TryGetPicture_MathMl_DisplayFragment_VectorDrawing`, and
+  `ImageLibrary_TryGetPicture_Diagram_AttributesAreReadAndPartOfTheKey`: an equation is a vector drawing with no reason,
+  the fragment `display=block` is accepted, and the attributes of a diagram are part of its key.
+- `ImageLibrary_TryGetPicture_PdfWithoutAResolver_NotFound`: a library with no files reports a page as not found.
+- `ImageLibrary_TryGetPicture_Composition_LinkedPdfPage_ReadThroughTheResolver` (a theory of five ways of giving the
+  files): an SVG that links a PDF page has the file read through the resolver, is drawn as pixels with the reason that
+  its embedded picture is not drawn as vectors yet, and has no refused link.
+- `ImageLibrary_TryGetPicture_Composition_LinkOutsideTheRoots_NeverReadWhenConfined` and
+  `ImageLibrary_TryGetPicture_ScadIncludeOutsideTheRoots_NeverReadWhenConfined`: an SVG that links a page, a slide, or a
+  Visio page outside the roots (by an absolute path, a `file:` reference, or through `..`), and a model that includes a
+  file outside the roots, never get the file opened under `within` and `block` (a recording resolver sees a refused
+  access and no allowed access to it) and the link is a `PM0024` problem, while a trusted scope reads it.

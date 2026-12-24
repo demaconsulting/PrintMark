@@ -1324,6 +1324,25 @@ sections:
         tests:
           - PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo
 
+      - id: PrintMark-Lib-PictureKinds
+        title: >-
+          The library shall draw every kind of picture that CanvasNet draws (the pages of a PDF file, the slides of a
+          presentation, the pages of a Visio drawing, an OpenSCAD model, and the diagrams and equations) as figures,
+          choosing the page, slide, or view by the fragment of the address or by attributes after the image, and shall
+          report a page or parameter that cannot be used instead of failing.
+        tags: [system]
+        justification: |
+          Technical documents show pages of specifications, drawings, and models next to their text; a document
+          written for another tool that already shows them must build here without being rewritten.
+        children:
+          - PrintMark-MarkdownParser-PictureFragments
+          - PrintMark-ImageLibrary-PictureKinds
+          - PrintMark-ImageLibrary-Fragments
+          - PrintMark-ImageLibrary-PixelKinds
+          - PrintMark-ImageLibrary-Compositions
+        tests:
+          - PrintMarkLibrary_Images_PageSlideAndModelFigures_AreDrawnTaggedAndNothingIsReported
+
       - id: PrintMark-Lib-Images
         title: >-
           The library shall embed raster pictures (PNG and JPEG) and vector pictures (SVG), found relative to the

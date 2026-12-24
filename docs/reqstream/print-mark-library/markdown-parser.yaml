@@ -633,6 +633,32 @@ sections:
               - MarkdownParser_Figure_PandocAttributes_ReadWidthAndHeight
               - MarkdownParser_Figure_PandocAttributes_BothAndInvalid
 
+          - id: PrintMark-MarkdownParser-PictureFragments
+            title: >-
+              The MarkdownParser shall split the address of an image at its first hash into the path of the file and the
+              fragment that chooses a page, slide, or view (the path is percent-decoded and the kind is taken from the
+              path alone, the fragment is kept as written), shall keep the parameters of the picture that follow the
+              image in braces (page, slide, view, azimuth, elevation, projection, theme, display, and the define- and
+              param- names) in the order and case written, for a figure and for an image in a line of text, and shall
+              read a fenced block of the language openscad as a model figure only when it has the class or the word
+              draw, with the same parameters.
+            justification: |
+              A page of a PDF file, a slide, or a view of a model is named by the fragment of its address, as in an SVG
+              link, or by the attributes of a Pandoc filter; the file must be looked for without the fragment, and a
+              model written in the Markdown must not turn a highlighted listing into a picture unless the author asks
+              for it.
+            tests:
+              - MarkdownParser_Parse_PictureAddress_SplitsTheFragmentAtTheFirstHash
+              - MarkdownParser_Parse_PictureAddress_DecodesThePathButNotTheFragment
+              - PictureRef_DisplayPath_NamesThePathAndTheFragment
+              - MarkdownParser_Parse_PictureAttributes_KeepsTheParametersInOrderAndCase
+              - MarkdownParser_Parse_PictureFragmentAndAttributes_BothKept
+              - MarkdownParser_Parse_InlinePicture_KeepsTheFragmentAndTheAttributes
+              - MarkdownParser_Parse_RemotePictureWithFragment_StillNeverFetched
+              - MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure
+              - MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode
+              - MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored
+              - MarkdownParser_Parse_MermaidFenceWithTheme_PassesTheTheme
           - id: PrintMark-MarkdownParser-FigureRemote
             title: >-
               The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic that

@@ -514,28 +514,23 @@ public class ImageLibraryVectorTests
     }
 
     /// <summary>
-    ///     Proves that a MathML equation is always drawn as pixels (its font is not bundled), without asking for an export and
-    ///     without a reason, because it is not a picture that could have been a drawing.
+    ///     Proves that a MathML equation, which CanvasNet gives as SVG, is a vector drawing with text that can be selected
+    ///     (not pixels), through the same route as the diagrams, and that no reason is reported for it.
     /// </summary>
     [Fact]
-    public void ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason()
+    public void ImageLibrary_TryGetPicture_MathMl_VectorDrawingWithoutReason()
     {
         // Arrange
-        var calls = 0;
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        var library = new ImageLibrary(scratch.Scope, [], null, (_, _, _) =>
-        {
-            calls++;
-            throw new InvalidOperationException("not used");
-        });
+        var library = new ImageLibrary(scratch.Scope, []);
 
         // Act
         var found = library.TryGetPicture(Text("<math display=\"block\"><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", ".mml"), "doc.md", 300, Style, FontLibrary.Default, out var picture, out var problem);
 
         // Assert
         Assert.True(found, problem?.Message);
-        Assert.Equal(0, calls);
-        Assert.Null(picture.Drawing);
+        Assert.NotNull(picture.Drawing);
+        Assert.Null(picture.Image);
         Assert.Null(picture.FallbackReason);
     }
 

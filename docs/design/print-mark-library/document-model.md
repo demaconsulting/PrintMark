@@ -75,9 +75,11 @@ What the fields hold:
 - `TableBlock.Columns` holds a `TableColumnInfo` (a `ColumnAlign` and an optional relative width) for each column;
   `Header` and `Body` are lists of `TableRowData`, each a list of `TableCellData` (inline
   content and a `ColumnSpan` of at least one); `Caption` is a list of inlines, or null.
-- `FigureBlock.Picture` is a `PictureRef` (a file `Path`, or the inline diagram `Text`; the `Extension` that gives the
-  kind; the `Title`; the requested `Width` and `Height`); `Caption` is empty for a figure without a caption; `Fallback`
-  is the code block of a diagram that cannot be drawn, else null.
+- `FigureBlock.Picture` is a `PictureRef` (a file `Path` without its fragment, or the inline diagram `Text`; the
+  `Extension` that gives the kind; the `Title`; the requested `Width` and `Height`; the `Fragment` after the first `#`
+  of the address, as written; the `Options`, the picture parameters written after the image; `DisplayPath`, the address
+  for messages); `Caption` is empty for a figure without a caption; `Fallback` is the code block of a diagram that
+  cannot be drawn, else null.
 - `Link.Uri` is the normalized absolute address, empty for an internal link; `Destination` names the destination of a
   heading of the document and is null for a link to an address.
 - `Span.ClassName` is the class of a character style (a letter followed by letters, digits, underscores, and hyphens);

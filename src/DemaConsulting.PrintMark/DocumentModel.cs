@@ -715,19 +715,41 @@ internal sealed record TableBlock(
 /// <summary>
 ///     Where the picture of a figure comes from and how large the author asked for it to be.
 /// </summary>
-/// <param name="Path">The path of the file as written (relative to the Markdown file), or <see langword="null"/> for a diagram written inline.</param>
+/// <param name="Path">The path of the file as written (relative to the Markdown file) without its fragment, or <see langword="null"/> for a diagram written inline.</param>
 /// <param name="Text">The source text of an inline diagram (a fenced code block), or <see langword="null"/> for a file.</param>
-/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>).</param>
+/// <param name="Extension">The kind of the picture as a file extension with the dot, in lower case (<c>.png</c>, <c>.svg</c>, <c>.mmd</c>, <c>.puml</c>, <c>.vl.json</c>, <c>.pdf</c>, <c>.pptx</c>, <c>.vsdx</c>, <c>.scad</c>).</param>
 /// <param name="Title">The title of the image as written in Markdown, or <see langword="null"/>.</param>
 /// <param name="Width">The requested width (a percentage is of the content width), or <see langword="null"/> for the natural size.</param>
 /// <param name="Height">The requested height (a percentage is of the content height), or <see langword="null"/>.</param>
+/// <param name="Fragment">The text after the first <c>#</c> of the address (<c>page=2</c>, <c>slide=3&amp;view=front</c>) as written, without the <c>#</c> and without percent-decoding, which CanvasNet reads; <see langword="null"/> for none.</param>
+/// <param name="Options">The picture parameters written as attributes after the image (<c>{page=2}</c>), in the order written with the names as written, or <see langword="null"/> for none; the <paramref name="Fragment"/> wins over an option of the same name.</param>
 internal sealed record PictureRef(
     string? Path,
     string? Text,
     string Extension,
     string? Title,
     Theming.Length? Width,
-    Theming.Length? Height);
+    Theming.Length? Height,
+    string? Fragment = null,
+    IReadOnlyList<KeyValuePair<string, string>>? Options = null)
+{
+    /// <summary>
+    ///     Gets the address of the picture as the author wrote it (the path and its fragment), for messages; <see langword="null"/>
+    ///     for a diagram written inline.
+    /// </summary>
+    public string? DisplayPath
+    {
+        get
+        {
+            if (Path is null || string.IsNullOrEmpty(Fragment))
+            {
+                return Path;
+            }
+
+            return $"{Path}#{Fragment}";
+        }
+    }
+}
 
 /// <summary>
 ///     A picture on a line of its own, with an optional caption: an image paragraph or a diagram code block.

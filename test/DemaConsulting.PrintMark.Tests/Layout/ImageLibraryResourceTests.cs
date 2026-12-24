@@ -333,7 +333,7 @@ public class ImageLibraryResourceTests
         // Assert
         Assert.True(found, problem?.Message);
         Assert.Contains(recording.Accesses, access => access.Location?.Path == "figs/img/green.png" && access.Decision.IsAllowed);
-        Assert.Empty(picture.LinkProblems);
+        Assert.Empty(picture.Problems);
     }
 
     /// <summary>
@@ -355,7 +355,7 @@ public class ImageLibraryResourceTests
 
         // Assert
         Assert.True(found, problem?.Message);
-        var refusal = Assert.Single(picture.LinkProblems);
+        var refusal = Assert.Single(picture.Problems);
         Assert.Equal(DiagnosticCodes.ImageNotFound, refusal.Code);
         Assert.DoesNotContain(OutsideSentinel.Marker, refusal.Message, StringComparison.Ordinal);
     }

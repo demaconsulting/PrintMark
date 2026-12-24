@@ -893,6 +893,10 @@ reads the PDF file back.
   each in a paragraph of its own, give three images in the file (the PNG, the JPEG, and the decorative picture; the SVG
   is a vector drawing with no image object), three figures with their alternative text and the numbered captions "Figure
   1" to "Figure 3", and the fourth picture is decoration without a caption.
+- `PrintMarkLibrary_Images_PageSlideAndModelFigures_AreDrawnTaggedAndNothingIsReported` (`PrintMark-Lib-PictureKinds`):
+  A page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD model, each chosen by the fragment of its
+  address, give four images in the file, four figures with their alternative text and the numbered captions "Figure 1"
+  to "Figure 4", no diagnostic, and an accessibility check that reports nothing.
 - `PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine` (`PrintMark-Lib-InlineImages`): In a strict
   project, pictures in a sentence, in a list item, and in a quotation are drawn on their lines with no diagnostic: one
   image object (the raster file used three times) and one vector picture, three `Figure` elements with their

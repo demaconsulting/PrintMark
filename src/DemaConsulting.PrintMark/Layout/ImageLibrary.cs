@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using DemaConsulting.CanvasNet.Viewer;
@@ -14,7 +15,7 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Image">The image for the PDF file, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
 /// <param name="PixelWidth">The width in pixels (for a drawing, the natural width of the picture).</param>
 /// <param name="PixelHeight">The height in pixels (for a drawing, the natural height of the picture).</param>
-/// <param name="IsVector">Whether the picture comes from a vector source (SVG or a diagram); one drawn as pixels can be drawn again at another resolution.</param>
+/// <param name="IsVector">Whether the picture can be drawn again at another resolution: it comes from a source that CanvasNet draws at any size (an SVG or a diagram, a PDF page, a slide, a Visio page, a model), not from a raster file.</param>
 /// <param name="Notes">Notes of the renderer that do not stop the picture from being used.</param>
 /// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
 /// <param name="FallbackReason">Why a vector source is drawn as pixels, or <see langword="null"/> when it is a drawing or is not a vector source.</param>
@@ -28,10 +29,11 @@ internal sealed record Picture(
     string? FallbackReason = null)
 {
     /// <summary>
-    ///     Gets the problems of the files that the picture links and that were refused by the file access or are missing (the
-    ///     picture is drawn without them); reported as warnings by whoever placed the picture.
+    ///     Gets the problems that are reported as warnings by whoever placed the picture (an error in a strict project): the
+    ///     files that the picture links and that were refused by the file access or are missing (the picture is drawn without
+    ///     them), and the parameters of its fragment that were ignored or repeated.
     /// </summary>
-    public IReadOnlyList<PictureProblem> LinkProblems { get; init; } = [];
+    public IReadOnlyList<PictureProblem> Problems { get; init; } = [];
 }
 
 /// <summary>
@@ -106,28 +108,13 @@ internal sealed class ImageLibrary
     private const double RedrawTolerance = 0.1;
 
     /// <summary>
-    ///     The kinds of files (by extension) that are drawn from vector sources.
-    /// </summary>
-    private static readonly HashSet<string> VectorExtensions = new(StringComparer.Ordinal)
-    {
-        ".svg", ".mmd", ".mermaid", ".puml", ".pu", ".plantuml", ".vl", ".vl.json", ".mml"
-    };
-
-    /// <summary>
-    ///     The kinds of diagram sources (by extension) whose SVG is drawn by CanvasNet and drawn as vectors. MathML
-    ///     equations are not among them: their math layout is drawn by CanvasNet, so they are always pixels.
-    /// </summary>
-    private static readonly HashSet<string> DiagramExtensions = new(StringComparer.Ordinal)
-    {
-        ".mmd", ".mermaid", ".puml", ".pu", ".plantuml", ".vl", ".vl.json"
-    };
-
-    /// <summary>
-    ///     The kinds of raster files (by extension) that CanvasNet reads when the PDF library cannot embed the file as it is.
+    ///     The kinds of raster files (by extension): their pixels are the picture, so drawing them again at another width gains
+    ///     nothing. This is not the list of what is accepted (that is <see cref="CanvasNetViewer.Extensions"/>); it only tells a
+    ///     picture that is made of pixels by nature from a source that CanvasNet draws at any size.
     /// </summary>
     private static readonly HashSet<string> RasterExtensions = new(StringComparer.Ordinal)
     {
-        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff"
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".jp2", ".j2k", ".j2c"
     };
 
     /// <summary>
@@ -185,7 +172,24 @@ internal sealed class ImageLibrary
     /// <param name="Location">Where the source is: the folder of this location is where its links start.</param>
     /// <param name="Resources">The resolver that the files of the picture are read through.</param>
     /// <param name="Problem">The problem when the source cannot be had, or <see langword="null"/>.</param>
-    private sealed record Source(byte[]? Bytes, ContentLocation Location, IResourceResolver Resources, PictureProblem? Problem);
+    /// <param name="Fragment">The fragment of the address (<c>page=2</c>), or <see langword="null"/>.</param>
+    /// <param name="Options">The parameters written as attributes, or <see langword="null"/>.</param>
+    private sealed record Source(
+        byte[]? Bytes,
+        ContentLocation Location,
+        IResourceResolver Resources,
+        PictureProblem? Problem,
+        string? Fragment = null,
+        IReadOnlyList<KeyValuePair<string, string>>? Options = null)
+    {
+        /// <summary>
+        ///     Makes what CanvasNet is asked to draw: the resolver, the fragment, the attributes, and the scale of the
+        ///     pictures that an SVG composition embeds.
+        /// </summary>
+        /// <param name="rasterScale">The scale of the embedded pixels (1 is 96 dpi).</param>
+        /// <returns>The request.</returns>
+        public PictureRequest Request(double rasterScale = 1) => new(Resources, Fragment, Options, rasterScale);
+    }
 
     /// <summary>
     ///     The outcome of the attempt to draw a vector source as a drawing: the drawing as a picture, a problem with the
@@ -341,14 +345,22 @@ internal sealed class ImageLibrary
             return false;
         }
 
-        // A vector source is a drawing when it can be one; otherwise the reason goes with the pixels that are drawn instead
+        // What is drawn depends on the resolution of the figure style (the pictures that a composition embeds, and the width
+        // of the pixels), so the drawings are remembered per resolution
+        var extension = source.Extension.ToLowerInvariant();
+        var renderKey = string.Create(CultureInfo.InvariantCulture, $"{key}|{style.Dpi}");
+        var rasterScale = style.Dpi / 96.0;
+
+        // A source that CanvasNet draws as SVG is a drawing when it can be one; otherwise the reason goes with the pixels
+        // that are drawn instead. A source that is pixels by nature (a PDF page, a slide, a Visio page, a model, a raster
+        // file) is not a vector that was lost, so it has no reason
         string? fallbackReason = null;
-        if (source.Extension == ".svg" || DiagramExtensions.Contains(source.Extension))
+        if (!RasterExtensions.Contains(extension))
         {
-            if (!_drawings.TryGetValue(key, out var drawn))
+            if (!_drawings.TryGetValue(renderKey, out var drawn))
             {
-                drawn = Draw(data, fonts);
-                _drawings[key] = drawn;
+                drawn = Draw(data, fonts, rasterScale);
+                _drawings[renderKey] = drawn;
             }
 
             if (drawn.Problem is not null)
@@ -366,7 +378,8 @@ internal sealed class ImageLibrary
             fallbackReason = drawn.Reason;
         }
 
-        var natural = Decode(key, data, source.Extension, 0);
+        var isDiagram = !string.IsNullOrEmpty(fallbackReason);
+        var natural = Decode(renderKey, data, extension, 0, rasterScale, isDiagram);
         if (natural.Picture is null)
         {
             problem = natural.Problem!;
@@ -378,14 +391,14 @@ internal sealed class ImageLibrary
         {
             var target = TargetWidth(picture, placedWidthPoints.Value, style);
             if (Math.Abs(target - picture.PixelWidth) > RedrawTolerance * picture.PixelWidth
-                && Decode(key, data, source.Extension, target).Picture is { } redrawn)
+                && Decode(renderKey, data, extension, target, rasterScale, isDiagram).Picture is { } redrawn)
             {
                 // A failed second drawing keeps the first one, which is only less sharp
                 picture = redrawn;
             }
         }
 
-        if (fallbackReason is not null)
+        if (isDiagram)
         {
             picture = picture with { FallbackReason = fallbackReason };
         }
@@ -394,23 +407,32 @@ internal sealed class ImageLibrary
     }
 
     /// <summary>
-    ///     Tries to make a drawing of a vector source: CanvasNet gives the SVG of the source in memory (an SVG file is
-    ///     flattened, so its links are read through the resolver), and the SVG is translated.
+    ///     Tries to make a drawing of a source that CanvasNet draws as SVG: CanvasNet gives the SVG of the source in memory
+    ///     (an SVG file is flattened, so the files it links are read through the resolver), and the SVG is translated.
     /// </summary>
     /// <remarks>
     ///     The natural size comes from CanvasNet, so that the picture takes the place that the pixels take. A source that
-    ///     CanvasNet refuses is a problem; anything else that prevents the drawing gives the reason and no drawing.
+    ///     CanvasNet refuses is a problem; a source that CanvasNet can only draw as pixels (a PDF page, a slide, a Visio page,
+    ///     a model, a raster file) has neither a drawing nor a reason, because no vector drawing was lost; anything else that
+    ///     prevents the drawing gives the reason and no drawing.
     /// </remarks>
     /// <param name="data">The source: its bytes, where it is, and the resolver its files are read through.</param>
     /// <param name="fonts">The fonts that the text is drawn with.</param>
+    /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels (1 is 96 dpi).</param>
     /// <returns>The drawing as a picture, a problem with the source, or the reason that the source is drawn as pixels.</returns>
-    private VectorOutcome Draw(Source data, FontLibrary fonts)
+    private VectorOutcome Draw(Source data, FontLibrary fonts, double rasterScale)
     {
         ViewerSvg rendered;
         try
         {
             using var stream = new MemoryStream(data.Bytes!, false);
-            rendered = _renderer(stream, data.Location, PictureRenderer.Options(data.Resources, 0));
+            rendered = _renderer(stream, data.Location, PictureRenderer.Options(data.Request(rasterScale), 0));
+        }
+        catch (ViewerException ex) when (ex.Code == "unsupported-format")
+        {
+            // The documented answer of CanvasNet for a source that is pixels by nature: it is drawn as pixels, and nothing
+            // that could have been vector was lost
+            return new VectorOutcome(null, null, string.Empty);
         }
         catch (ViewerException ex)
         {
@@ -423,7 +445,7 @@ internal sealed class ImageLibrary
 
         var (notes, refusals) = PictureRenderer.Split(rendered.Diagnostics);
         return SvgTranslator.TryTranslate(rendered.Text, rendered.Width, rendered.Height, fonts, MaxVectorOperations, out var drawing, out var reason)
-            ? new VectorOutcome(new Picture(null, rendered.Width, rendered.Height, true, notes, drawing) { LinkProblems = refusals }, null, string.Empty)
+            ? new VectorOutcome(new Picture(null, rendered.Width, rendered.Height, true, notes, drawing) { Problems = refusals }, null, string.Empty)
             : new VectorOutcome(null, null, reason);
     }
 
@@ -459,12 +481,14 @@ internal sealed class ImageLibrary
     /// <returns>The key: the folder and a hash of the text of an inline diagram, or the folder and path of a file.</returns>
     private static string KeyOf(PictureRef source, string sourceName)
     {
+        // The fragment and the attributes choose what is drawn from the same file (a page, a view), so they are part of the key
+        var options = source.Options is { Count: > 0 } list ? string.Join('&', list.Select(pair => $"{pair.Key}={pair.Value}")) : string.Empty;
         if (source.Text is { } text)
         {
-            return $"text|{ProjectPaths.FolderOf(sourceName)}|{source.Extension}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
+            return $"text|{ProjectPaths.FolderOf(sourceName)}|{source.Extension}|{options}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))}";
         }
 
-        return $"file|{ProjectPaths.FolderOf(sourceName)}|{source.Path}";
+        return $"file|{ProjectPaths.FolderOf(sourceName)}|{source.Path}|{source.Fragment}|{options}";
     }
 
     /// <summary>
@@ -472,20 +496,22 @@ internal sealed class ImageLibrary
     /// </summary>
     private Source LoadSource(PictureRef source, string sourceName)
     {
-        if (!VectorExtensions.Contains(source.Extension) && !RasterExtensions.Contains(source.Extension))
+        // Every kind that CanvasNet draws is accepted; the extension chooses the kind, so no other file is read
+        var extension = source.Extension.ToLowerInvariant();
+        if (!CanvasNetViewer.Extensions.Contains(extension, StringComparer.Ordinal))
         {
-            var kind = source.Extension.Length == 0 ? "has no file extension" : $"is a '{source.Extension}' file";
+            var kind = extension.Length == 0 ? "has no file extension" : $"is a '{extension}' file";
             return Refused(new PictureProblem(
                 DiagnosticCodes.ImageNotDecodable,
-                $"The image '{source.Path ?? source.Extension}' {kind}, which is not supported; use PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid (.mmd), PlantUML (.puml), or Vega-Lite (.vl.json)."));
+                $"The image '{source.Path ?? source.Extension}' {kind}, which is not supported; CanvasNet draws the file extensions {string.Join(' ', CanvasNetViewer.Extensions)} (PNG, JPEG, GIF, BMP, TIFF and JPEG 2000 pictures, SVG, PDF pages, PowerPoint slides, Visio pages, OpenSCAD models, Mermaid, PlantUML, Vega-Lite, and MathML)."));
         }
 
         var folder = ProjectPaths.FolderOf(sourceName);
         if (source.Text is { } text)
         {
             // An inline diagram names its files relative to the Markdown file, so it has a location in that folder
-            var (location, resources) = InlineLocation(folder, source.Extension);
-            return new Source(Encoding.UTF8.GetBytes(text), location, resources, null);
+            var (location, resources) = InlineLocation(folder, extension);
+            return new Source(Encoding.UTF8.GetBytes(text), location, resources, null, null, source.Options);
         }
 
         var path = source.Path ?? string.Empty;
@@ -514,7 +540,7 @@ internal sealed class ImageLibrary
         var (bytes, found) = ReadFirst(candidates, path, out var problem);
         return bytes is null
             ? Refused(new PictureProblem(DiagnosticCodes.ImageNotFound, problem))
-            : new Source(bytes, found, _resources, null);
+            : new Source(bytes, found, _resources, null, source.Fragment, source.Options);
     }
 
     /// <summary>
@@ -552,14 +578,14 @@ internal sealed class ImageLibrary
     /// <summary>
     ///     Decodes or draws a picture at a width and remembers the outcome.
     /// </summary>
-    private (Picture? Picture, PictureProblem? Problem) Decode(string key, Source data, string extension, int width)
+    private (Picture? Picture, PictureProblem? Problem) Decode(string key, Source data, string extension, int width, double rasterScale, bool isDiagram)
     {
         if (_pictures.TryGetValue((key, width), out var known))
         {
             return known;
         }
 
-        var outcome = DecodeUncached(data.Bytes!, extension, width, data.Location, data.Resources);
+        var outcome = DecodeUncached(data, extension, width, rasterScale, isDiagram);
         _pictures[(key, width)] = outcome;
         return outcome;
     }
@@ -567,17 +593,18 @@ internal sealed class ImageLibrary
     /// <summary>
     ///     Decodes or draws a picture at a width without remembering the outcome: a PNG or JPEG file that the PDF library embeds is passed through at the natural size, anything else is decoded or drawn by CanvasNet.
     /// </summary>
-    /// <param name="bytes">The bytes of the file or the text of the diagram.</param>
-    /// <param name="extension">The extension of the source, which tells a vector source and a raster format that has no signature check.</param>
+    /// <param name="data">The bytes of the file or the text of the diagram, where it is, the resolver that the files the picture names are read through, and the fragment and attributes that choose what to draw.</param>
+    /// <param name="extension">The extension of the source, which tells a raster file (whose pixels are the picture) from a source that is drawn at any size.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
-    /// <param name="location">The logical location of the picture.</param>
-    /// <param name="resources">The resolver that the files the picture names are read through.</param>
+    /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels (1 is 96 dpi).</param>
+    /// <param name="isDiagram">Whether the source is a vector source that could not be a drawing, which words a problem as a diagram.</param>
     /// <returns>The picture, or the problem when it cannot be used.</returns>
-    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(byte[] bytes, string extension, int width, ContentLocation location, IResourceResolver resources)
+    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(Source data, string extension, int width, double rasterScale, bool isDiagram)
     {
-        var isPng = bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
-        var isJpeg = bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
-        var isVector = VectorExtensions.Contains(extension);
+        var bytes = data.Bytes!;
+        var isRaster = RasterExtensions.Contains(extension);
+        var isPng = isRaster && bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+        var isJpeg = isRaster && bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
 
         // PNG and JPEG files that the PDF library can embed go in unchanged, which keeps them exact and small
         if (width == 0 && (isPng || isJpeg))
@@ -604,7 +631,8 @@ internal sealed class ImageLibrary
             }
         }
 
-        return PictureRenderer.Rasterize(bytes, NamedFor(location, extension, isPng, isJpeg), resources, width, isVector);
+        // The pixels of a raster file are the picture; every other source can be drawn again at another resolution
+        return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale), width, !isRaster, isDiagram);
     }
 
     /// <summary>
@@ -684,7 +712,7 @@ internal sealed class ImageLibrary
             // The same decoding as the pictures of figures: a file that the PDF library embeds as it is stays exact,
             // and a PNG with an alpha channel or interlacing is decoded to pixels instead of being refused
             var extension = isPng ? ".png" : ".jpg";
-            var (picture, picProblem) = DecodeUncached(bytes, extension, 0, ContentLocation.Parse("image" + extension), NoResources.Instance);
+            var (picture, picProblem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 1, false);
             return picture is null
                 ? (null, $"The image '{source}' cannot be used: {picProblem!.Message}")
                 : (picture.Image, string.Empty);

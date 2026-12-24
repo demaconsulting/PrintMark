@@ -845,7 +845,7 @@ internal static partial class MarkdownParser
             }
 
             var attributes = ParseAttributes(attributeText);
-            var url = DecodeUrl(image.Url ?? string.Empty);
+            var (url, fragment) = SplitAddress(image.Url ?? string.Empty);
             var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
             var caption = ConvertInlines(image);
             _line = line;
@@ -869,13 +869,14 @@ internal static partial class MarkdownParser
                 return true;
             }
 
-            var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
+            var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText));
             output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
         }
 
         /// <summary>
-        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite) as a figure.
+        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, or OpenSCAD with the class
+        ///     <c>draw</c>) as a figure.
         /// </summary>
         /// <remarks>
         ///     The first word of the info string names the language; the rest is read as attributes, with or without
@@ -898,10 +899,12 @@ internal static partial class MarkdownParser
             var arguments = fenced.Arguments ?? string.Empty;
             Dictionary<string, string> attributes;
             (string Extension, string Name) kind;
+            string attributeText;
             if (info.StartsWith('{'))
             {
                 // The Pandoc form: the language is the first class that names a diagram
-                attributes = ParseAttributes(info + " " + arguments);
+                attributeText = info + " " + arguments;
+                attributes = ParseAttributes(attributeText);
                 kind = attributes.Keys
                     .Where(key => key.Length > 1 && key[0] == '.')
                     .Select(key => DiagramKind(key[1..]))
@@ -911,7 +914,8 @@ internal static partial class MarkdownParser
             {
                 var words = info.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
                 kind = DiagramKind(words[0]);
-                attributes = ParseAttributes(string.Join(" ", words.Length > 1 ? words[1] : string.Empty, arguments));
+                attributeText = string.Join(" ", words.Length > 1 ? words[1] : string.Empty, arguments);
+                attributes = ParseAttributes(attributeText);
             }
 
             if (string.IsNullOrEmpty(kind.Extension))
@@ -919,15 +923,24 @@ internal static partial class MarkdownParser
                 return null;
             }
 
+            // A model is common in documentation as highlighted code, so it is drawn only when the block asks for the picture
+            // with the class draw ({.openscad .draw}) or the word draw (openscad draw); otherwise the block stays code
+            if (kind.Extension == ".scad" && !attributes.ContainsKey(".draw") && !attributes.ContainsKey("draw"))
+            {
+                return null;
+            }
+
             var (extension, name) = kind;
 
-            // The attributes that only a Pandoc filter reads (imageClass, format, background) are not used
-            var ignored = attributes.Keys.Where(key => key.Length > 0 && key[0] != '.' && key[0] != '#' && key is not ("caption" or "alt" or "width" or "height")).ToList();
+            // The attributes that only a Pandoc filter reads (imageClass, format, background) are not used; the parameters
+            // of the picture (page, view, theme, param-NAME, ...) are passed to CanvasNet, which reports the ones that its
+            // format does not use
+            var ignored = attributes.Keys.Where(key => key.Length > 0 && key[0] != '.' && key[0] != '#' && key is not ("caption" or "alt" or "width" or "height" or "draw") && !IsPictureOption(key)).ToList();
             if (ignored.Count > 0)
             {
                 Report(
                     DiagnosticCodes.PandocKeyIgnored,
-                    $"The attribute{(ignored.Count > 1 ? "s" : string.Empty)} {string.Join(", ", ignored.Select(key => $"'{key}'"))} of a {name} diagram {(ignored.Count > 1 ? "have" : "has")} no effect in PrintMark and {(ignored.Count > 1 ? "are" : "is")} ignored.",
+                    $"The attribute{(ignored.Count > 1 ? "s" : string.Empty)} {string.Join(", ", ignored.Select(key => $"'{key}'"))} of {(extension == ".scad" ? "an OpenSCAD model" : $"a {name} diagram")} {(ignored.Count > 1 ? "have" : "has")} no effect in PrintMark and {(ignored.Count > 1 ? "are" : "is")} ignored.",
                     line,
                     DiagnosticSeverity.Info);
             }
@@ -936,7 +949,7 @@ internal static partial class MarkdownParser
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
                 : [];
-            var alt = $"{name} diagram";
+            var alt = $"{name} {(extension == ".scad" ? "model" : "diagram")}";
             if (captionText is { Length: > 0 })
             {
                 alt = captionText;
@@ -946,7 +959,7 @@ internal static partial class MarkdownParser
             {
                 alt = altText;
             }
-            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"));
+            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"), null, ReadPictureOptions(attributeText));
             return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
 
@@ -960,6 +973,7 @@ internal static partial class MarkdownParser
             "mermaid" => (".mmd", "Mermaid"),
             "plantuml" or "puml" => (".puml", "PlantUML"),
             "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
+            "openscad" or "scad" => (".scad", "OpenSCAD"),
             _ => (string.Empty, string.Empty)
         };
 
@@ -972,6 +986,39 @@ internal static partial class MarkdownParser
         private static Dictionary<string, string> ParseAttributes(string text)
         {
             var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (key, value, hasValue) in ScanAttributes(text))
+            {
+                if (!hasValue)
+                {
+                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is kept under the key # (it is
+                    // the cross-reference label of a figure or a listing), as written
+                    if (key.Length > 1 && key.StartsWith('#'))
+                    {
+                        result["#"] = key[1..];
+                    }
+                    else if (key.Length > 0 && !key.StartsWith('#'))
+                    {
+                        result[key.ToLowerInvariant()] = string.Empty;
+                    }
+                }
+                else if (key.Length > 0)
+                {
+                    result[key.ToLowerInvariant()] = value;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     Splits attribute text into its words and <c>key=value</c> pairs in the order written, keeping the case of the
+        ///     keys (a value may be quoted); the surrounding braces are optional.
+        /// </summary>
+        /// <param name="text">The attribute text.</param>
+        /// <returns>Each word or pair; <c>HasValue</c> is <see langword="false"/> for a bare word.</returns>
+        private static List<(string Key, string Value, bool HasValue)> ScanAttributes(string text)
+        {
+            var result = new List<(string Key, string Value, bool HasValue)>();
             var span = text.Trim();
             if (span.StartsWith('{') && span.EndsWith('}'))
             {
@@ -995,17 +1042,7 @@ internal static partial class MarkdownParser
                 var key = span[keyStart..i];
                 if (i >= span.Length || span[i] != '=')
                 {
-                    // A bare word is a switch (line-numbers) or a class (.csharp); an #id is kept under the key # (it is
-                    // the cross-reference label of a figure or a listing), as written
-                    if (key.Length > 1 && key.StartsWith('#'))
-                    {
-                        result["#"] = key[1..];
-                    }
-                    else if (key.Length > 0 && !key.StartsWith('#'))
-                    {
-                        result[key.ToLowerInvariant()] = string.Empty;
-                    }
-
+                    result.Add((key, string.Empty, false));
                     continue;
                 }
 
@@ -1034,13 +1071,57 @@ internal static partial class MarkdownParser
                     value = span[valueStart..i];
                 }
 
-                if (key.Length > 0)
-                {
-                    result[key.ToLowerInvariant()] = value;
-                }
+                result.Add((key, value, true));
             }
 
             return result;
+        }
+
+        /// <summary>
+        ///     Tells whether an attribute names a parameter of the picture that CanvasNet reads: <c>page</c> (a PDF or Visio
+        ///     page), <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c> (a model), <c>theme</c>,
+        ///     <c>display</c> (an equation), <c>define-NAME</c> (a model variable), or <c>param-NAME</c> (a chart parameter).
+        /// </summary>
+        /// <param name="key">The attribute name, in any case.</param>
+        /// <returns><see langword="true"/> for a parameter of the picture.</returns>
+        private static bool IsPictureOption(string key) =>
+            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display"
+            || (key.Length > 7 && key.StartsWith("define-", StringComparison.OrdinalIgnoreCase))
+            || (key.Length > 6 && key.StartsWith("param-", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        ///     Reads the parameters of a picture from the attributes written after it (<c>{page=2 view=front}</c>), in the
+        ///     order written and with the names as written, which CanvasNet reads (the name of a model variable keeps its case).
+        /// </summary>
+        /// <param name="attributeText">The attribute text, with or without braces.</param>
+        /// <returns>The parameters, or <see langword="null"/> when there are none.</returns>
+        private static List<KeyValuePair<string, string>>? ReadPictureOptions(string attributeText)
+        {
+            var options = ScanAttributes(attributeText)
+                .Where(pair => pair.HasValue && IsPictureOption(pair.Key))
+                .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value))
+                .ToList();
+            return options.Count == 0 ? null : options;
+        }
+
+        /// <summary>
+        ///     Splits the address of an image at the first <c>#</c> into the path of the file and the fragment that names a
+        ///     page, slide, or view (<c>report.pdf#page=2</c>); only the path is percent-decoded, because CanvasNet reads the
+        ///     fragment as written (a <c>#</c> in a file name is written <c>%23</c>).
+        /// </summary>
+        /// <param name="address">The address as written in Markdown.</param>
+        /// <returns>The decoded path and the fragment (<see langword="null"/> when there is none or it is empty).</returns>
+        private static (string Path, string? Fragment) SplitAddress(string address)
+        {
+            var trimmed = address.Trim();
+            var hash = trimmed.IndexOf('#', StringComparison.Ordinal);
+            if (hash < 0)
+            {
+                return (DecodeUrl(trimmed), null);
+            }
+
+            var fragment = trimmed[(hash + 1)..];
+            return (DecodeUrl(trimmed[..hash]), fragment.Length == 0 ? null : fragment);
         }
 
         /// <summary>
@@ -2163,7 +2244,7 @@ internal static partial class MarkdownParser
         /// <param name="output">Receives the inline image or the fallback text.</param>
         private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
         {
-            var url = DecodeUrl(image.Url ?? string.Empty);
+            var (url, fragment) = SplitAddress(image.Url ?? string.Empty);
 
             // The alternative text may itself hold an image; it is never drawn
             var allowed = _inlineImages;
@@ -2176,7 +2257,7 @@ internal static partial class MarkdownParser
             {
                 var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
                 var altText = InlineText.ToPlainText(alt).Trim();
-                output.Add(new InlineImage(new PictureRef(url, null, ExtensionOf(url), title, null, null), altText.Length > 0 ? altText : title ?? string.Empty));
+                output.Add(new InlineImage(new PictureRef(url, null, ExtensionOf(url), title, null, null, fragment), altText.Length > 0 ? altText : title ?? string.Empty));
                 return;
             }
 
@@ -2211,7 +2292,8 @@ internal static partial class MarkdownParser
             var picture = image.Picture with
             {
                 Width = ReadSize(attributes, "width") ?? image.Picture.Width,
-                Height = ReadSize(attributes, "height") ?? image.Picture.Height
+                Height = ReadSize(attributes, "height") ?? image.Picture.Height,
+                Options = ReadPictureOptions(attributeText) ?? image.Picture.Options
             };
             inlines[^1] = image with
             {

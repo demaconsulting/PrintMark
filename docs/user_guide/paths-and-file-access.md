@@ -122,8 +122,11 @@ A diagram (Mermaid, PlantUML, or Vega-Lite) is drawn in memory, as vector graphi
 made, and the file access mode does not change whether a diagram is vector graphics. A picture reads another file only
 through the same scope as every other file, and a reference in a picture starts at the folder of the picture (the folder
 of the Markdown file for a diagram written in the Markdown): the data file of a Vega-Lite chart
-(`"data": {"url": "data.csv"}`), the file that a PlantUML or OpenSCAD diagram includes, and the file that an SVG links
-to (`<image href>`, a nested SVG). The mode decides, as for an image in the Markdown:
+(`"data": {"url": "data.csv"}`), the file that a PlantUML diagram or an OpenSCAD model includes, and the file that an
+SVG links to (`<image href>`, a nested SVG). An SVG that links to a page of a PDF file, a slide, a Visio page, or a
+model (`<image href="spec.pdf#page=2"/>`, a composition) reads that file through the scope too, as the Markdown
+reads `![](spec.pdf#page=2)`: the file is looked for without its fragment, and the mode below decides. The mode
+decides, as for an image in the Markdown:
 
 - With `follow` (a trusted scope, which has no roots), any readable file that a picture names is read, as
   `![](/absolute/file.png)` is. Use it for your own files.
@@ -135,7 +138,8 @@ A refusal is not a failure of the whole document. A chart or diagram whose data 
 as `PM0026` with the reason of the scope (an error with `--strict`), and its source is shown as code. A link of an SVG
 or picture that is refused is reported as `PM0024`, and the picture is drawn without it. A diagram that cannot be drawn
 as vector graphics is drawn as pixels, with the warning `PM0038` that says why; an SVG that links to a picture is drawn
-as pixels for now, also when the linked file is read. The search for a picture (next to the Markdown file, then the
+as pixels for now, also when the linked file is read. A page, a slide, a Visio page, or a model that the Markdown names
+is pixels by nature and is never `PM0038`. The search for a picture (next to the Markdown file, then the
 `resource-path` folders, then as written) goes on past a file that is missing, and stops at the first file that the
 scope refuses, so the message names the reason. A file larger than 16 MiB is refused as too large.
 

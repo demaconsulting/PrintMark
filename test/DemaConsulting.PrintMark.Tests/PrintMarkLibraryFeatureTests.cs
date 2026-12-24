@@ -1648,6 +1648,35 @@ public class PrintMarkLibraryFeatureTests
     }
 
     /// <summary>
+    ///     Proves that a page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD model, each chosen by the
+    ///     fragment of its address, are numbered figures that are drawn as images with their alternative text, with no
+    ///     diagnostic, in a document that passes the accessibility check.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Images_PageSlideAndModelFigures_AreDrawnTaggedAndNothingIsReported()
+    {
+        // Arrange: one picture of each kind that CanvasNet draws as pixels, each in a paragraph of its own
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/guide.md", "# Guide\n\n![Spec page](spec.pdf#page=2)\n\n![Slide](deck.pptx#slide=2)\n\n![Flow](flow.vsdx#page=2)\n\n![Bracket](part.scad#view=top)\n");
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "spec.pdf"), TestFormats.Pdf());
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "deck.pptx"), TestFormats.Pptx());
+        File.WriteAllBytes(Path.Join(scratch.Path, "docs", "flow.vsdx"), TestFormats.Vsdx());
+        Write(scratch, "docs/part.scad", TestFormats.Scad());
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        using var pdf = Compile([MarkdownSource.FromFile(scope, "docs/guide.md")], new CompileOptions { Resources = scope }, out var result);
+
+        // Assert: four images in the file, four figures with their alternative text and numbered captions, and nothing reported
+        Assert.True(result.Success);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(4, Regex.Matches(pdf.Raw, @"/Subtype\s*/Image", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Equal(["Spec page", "Slide", "Flow", "Bracket"], pdf.Elements.Where(e => e.Type == "Figure").Select(e => e.Alt));
+        Assert.Contains("Figure 4: Bracket", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that a picture inside a table cell, which is not placed, is replaced by its alternative text in the cell
     ///     and reported once with the file and the line, and that the report is an error when the project is strict.
     /// </summary>

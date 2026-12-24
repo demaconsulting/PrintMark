@@ -58,7 +58,7 @@ scope (see *Content resolver*), for example files held in memory.
 
 ## Where paths start
 
-A relative path resolves against the base folder of the scope, not the working folder of the process. Inside a
+A relative path resolves against the base folder of the scope, not the working folder. Inside a
 project, paths are relative to the folder of the project file, and `${.}` is the folder of the file that holds the path.
 A Pandoc defaults file is the exception: its paths start at the base folder of the scope, see [[project/pandoc]].
 
@@ -87,14 +87,14 @@ a stream or bytes. To serve some files from memory and the rest from a scope, th
 
 A diagram (Mermaid, PlantUML, or Vega-Lite) is written into the PDF file as vector graphics, in memory: no temporary
 folder and no file is made. A picture reads another file only through the resolver, starting at the folder of the
-picture (of the Markdown file for a diagram in a fence): the data file of a chart, a file that a PlantUML diagram
-includes, and a file that an SVG links to. The scope is the policy, as for an image: a scope that confines file access
+picture (of the Markdown file for a diagram in a fence): the data file of a chart, a file that a PlantUML diagram or an
+OpenSCAD model includes, and a file that an SVG links to (also a page of a PDF file, a slide, or a Visio page, written
+`<image href="a.pdf#page=2"/>`). The scope is the policy, as for an image: a scope that confines file access
 (`within`, `block`) refuses a file outside the allowed roots, and `Scope.Trusted` reads any readable file.
 
 A chart or diagram whose data or include is refused is `PM0026` with the reason, and its source is shown as code. A
 link of a picture that is refused is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is
-still drawn as pixels (`PM0038`), also when the link is read. A loaded project can be compiled by several threads at
-once, because every compilation keeps its own pictures.
+still drawn as pixels (`PM0038`), also when the link is read.
 
 ## Writing
 

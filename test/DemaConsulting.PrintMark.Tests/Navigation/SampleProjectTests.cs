@@ -275,6 +275,32 @@ public class SampleProjectTests
     }
 
     /// <summary>
+    ///     Proves that the build notes sample shows a page of a PDF file and a Visio drawing as figures (their captions are in
+    ///     the list of figures and the text of the page of the data sheet is not in the text of the file, because the page is
+    ///     pixels), and that nothing but information is reported, so the sample builds in a strict project.
+    /// </summary>
+    [Fact]
+    public void SampleProject_TechnicalBuildNotes_ShowsAPdfPageAndAVisioDrawing()
+    {
+        // Arrange
+        var samples = RequireSamples();
+        using var scope = Scope.Trusted();
+        var project = PrintMarkProject.Load(scope, Path.Join(samples, "technical-build-notes", "printmark.yaml"));
+
+        // Act
+        var bytes = new PrintMarkCompiler().Compile(project, out var result);
+
+        // Assert
+        Assert.False(project.HasErrors);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Contains("Service connector pins, page 2 of the data sheet", pdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("Boot sequence of a signed image", pdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Serial transmit", pdf.AllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     Proves that the build notes sample is identified as PDF/A-3u, passes the PDF/A checker, embeds its sources and
     ///     project files, and has the signature and revision pages with the anchors of all signers.
     /// </summary>

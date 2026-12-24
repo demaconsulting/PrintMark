@@ -67,10 +67,10 @@ internal sealed partial class BlockLayouter
                 figure.Line));
         }
 
-        foreach (var linkProblem in picture.LinkProblems)
+        foreach (var linkProblem in picture.Problems)
         {
-            // A file that the picture links was refused by the file access (or is missing): the picture is drawn without it,
-            // and the reason is a warning (an error in a strict project)
+            // A file that the picture links was refused by the file access (or is missing), or a parameter of its fragment was
+            // not used: the picture is drawn without it, and the reason is a warning (an error in a strict project)
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, linkProblem.Code, $"{Describe(figure)}: {linkProblem.Message}", figure.SourceName, figure.Line));
         }
 
@@ -181,7 +181,7 @@ internal sealed partial class BlockLayouter
     ///     Names a figure for a message: the image path, or the kind of the diagram.
     /// </summary>
     private static string Describe(FigureBlock figure) =>
-        figure.Picture.Path is { } path
+        figure.Picture.DisplayPath is { } path
             ? $"The image '{path}'"
             : string.Create(CultureInfo.InvariantCulture, $"The diagram ({figure.Picture.Extension})");
 }

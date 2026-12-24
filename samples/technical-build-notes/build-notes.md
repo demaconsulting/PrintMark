@@ -75,6 +75,13 @@ Table: Pinned third-party components and their versions
 | Certificate store | 2.0.2 | Trusted certificates | Proprietary |
 | Update agent | 3.3.0 | Field update installer | Proprietary |
 
+## Service connector
+
+The service console is reached through the service connector, which is described in the data sheet of the unit. Page 2
+of the data sheet lists the pins, and @fig:pins shows that page.
+
+![Service connector pins, page 2 of the data sheet](images/ocu-sheet.pdf#page=2){#fig:pins width=60%}
+
 ## Source control
 
 The release is built from a tagged commit. The tag name has the form `ocu-3.4.0`, and the commit it names must be on
@@ -102,6 +109,11 @@ flowchart LR
 The compile stages take most of the time, as @fig:times shows.
 
 ![Build time per stage for a typical release build, in minutes](images/build-times.png){#fig:times width=60%}
+
+A signed image goes through the boot sequence in @fig:boot before it runs. The sequence was drawn in Visio and is
+shown as it is saved.
+
+![Boot sequence of a signed image](images/boot-sequence.vsdx){#fig:boot width=90%}
 
 ## Preparing the machine
 

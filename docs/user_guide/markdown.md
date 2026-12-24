@@ -258,13 +258,62 @@ natural size, or at the size that the attributes ask for, never wider than the c
 neither alternative text nor a title is decoration: it is drawn but not tagged. Images are looked for next to the
 Markdown file that holds them, then in the `resource-path` folders, then as written, see *Paths and File Access*.
 
-These kinds of image are read: PNG, JPEG, GIF, BMP, TIFF, SVG, and the diagram sources Mermaid (`.mmd`), PlantUML
-(`.puml`), and Vega-Lite (`.vl.json`). A PNG or JPEG file that the PDF library can embed goes into the PDF file
-unchanged. The other raster pictures (PNG files with an alpha channel or interlacing, GIF, BMP, and TIFF) are decoded to
-pixels by CanvasNet. SVG pictures and diagrams are written as vector graphics where they can be, see *Vector Graphics
-or Pixels* below. A picture that is not found (`PM0024`) or cannot be read
+These kinds of image are read: PNG, JPEG, GIF, BMP, TIFF, JPEG 2000, SVG, the diagram sources Mermaid (`.mmd`), PlantUML
+(`.puml`), and Vega-Lite (`.vl.json`), MathML equations (`.mml`), and the pages of PDF, PowerPoint, and Visio files and
+OpenSCAD models, see *Pages, Slides, Models, and Equations* below. A PNG or JPEG file that the PDF library can embed
+goes into the PDF file unchanged. The other raster pictures (PNG files with an alpha channel or interlacing, GIF, BMP,
+and TIFF) are decoded to pixels by CanvasNet. SVG pictures, equations, and diagrams are written as vector graphics where
+they can be, see *Vector Graphics or Pixels* below. A picture that is not found (`PM0024`) or cannot be read
 (`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning. In a strict build the
 warning is an error, so the document is not published with a missing figure.
+
+### Pages, Slides, Models, and Equations
+
+PrintMark draws every kind of file that CanvasNet draws. A PDF file, a PowerPoint presentation, a Visio drawing, and an
+OpenSCAD model are pictures with more than one view, so the address ends in a fragment that chooses it:
+
+```markdown
+![The pins, page 2 of the data sheet](spec.pdf#page=2){width=70%}
+
+![The boot sequence](boot.vsdx#page=3)
+
+![The kickoff slide](kickoff.pptx#slide=4)
+
+![The bracket from the front](bracket.scad#view=front&azimuth=30)
+```
+
+| File | What it shows | Fragment parameters | Written as |
+| ---- | ------------- | ------------------- | ---------- |
+| `.pdf` | a page (the first without a fragment) | `page=N` | pixels |
+| `.pptx` | a slide | `slide=N` | pixels |
+| `.vsdx`, `.vsdm` | a page of a Visio drawing | `page=N` | pixels |
+| `.scad` | an OpenSCAD model | `view=`, `azimuth=`, `elevation=`, `projection=` | pixels |
+| `.mml` | a MathML equation | `display=inline` or `block` | vectors |
+| `.mmd`, `.puml`, `.vl.json`, `.svg` | a diagram, a chart, or a drawing | `theme=`, `param.NAME=` | vectors |
+
+The fragment is the text after the first `#` of the address, as in an SVG link; several parameters are joined by `&`.
+The `view=` of a model is `iso`, `front`, `back`, `left`, `right`, `top`, or `bottom`, and `def.NAME=` sets a model
+variable. The file is looked for without the fragment, so a `#` in a file name is written `%23`. The same parameters may
+instead follow the image in braces, as the Pandoc filter of CanvasNet writes them: `![Page](spec.pdf){page=2}`, with
+`define-NAME=value` for a model variable and `param-NAME=value` for a chart parameter. Both forms may be used together,
+and then the fragment of the address wins over an attribute of the same name. The attributes `width`, `height`, and
+`alt` work as for any figure.
+
+A fenced `openscad` block with the class `draw` draws a model written in the Markdown, with the same parameters:
+
+````markdown
+```{.openscad .draw view=top caption="The base plate"}
+cube([30, 12, 4]);
+```
+````
+
+Without `draw` the block stays highlighted code, as models are common in documentation. A parameter that the kind does
+not use (`#page=1&bogus=2`) is reported as `PM0026` and ignored; a page, slide, or view that does not exist, and a value
+that cannot be used, is `PM0025`, and the figure is replaced by a line that names the image.
+
+A page, a slide, a Visio page, and a model are pixels by nature: they are drawn at the resolution that fits the size
+they are placed at, and nothing is lost, so they are never reported as `PM0038`. A PDF page is not embedded as a
+vector graphic yet.
 
 ### Pictures Inside a Sentence
 
@@ -293,8 +342,8 @@ also holds a bracketed span are dropped.
 ## Diagrams
 
 A fenced block whose language is `mermaid`, `plantuml` (or `puml`), or `vega-lite` (or `vegalite`, `vl`) is drawn as a
-figure. The attributes after the language are the same as for images, with or without braces, and `caption` replaces the
-alternative text as the caption:
+figure, and so is one whose language is `openscad` and that has the class `draw`. The attributes after the language are
+the same as for images, with or without braces, and `caption` replaces the alternative text as the caption:
 
 ````markdown
 ```mermaid {caption="Build flow" width=70%}
@@ -328,10 +377,10 @@ picture may read.
 
 ### Vector Graphics or Pixels
 
-Diagrams and SVG pictures are written into the PDF file as vector graphics: lines, shapes, and text instead of a
-bitmap. They stay sharp at any zoom and at the resolution of the printer, they make a smaller file, and their labels
-are real text that a reader can select and search and that assistive technology reads inside the figure. The picture
-has the same size and place as it would have as pixels, so the pages of the document do not change.
+Diagrams, equations, and SVG pictures are written into the PDF file as vector graphics: lines, shapes, and text instead
+of a bitmap. They stay sharp at any zoom and at the resolution of the printer, they make a smaller file, and their
+labels are real text that a reader can select and search and that assistive technology reads inside the figure. The
+picture has the same size and place as it would have as pixels, so the pages of the document do not change.
 
 A picture is drawn as a vector graphic only when all of it can be drawn exactly. Otherwise the whole picture is drawn
 as pixels, at the resolution that fits its size on the page (300 pixels per inch by default, at most 3600 pixels wide;
@@ -347,7 +396,8 @@ pixels:
 - a picture with more than 200,000 drawing operations;
 - a diagram that cannot be drawn as vector graphics (rare).
 
-A PNG or JPEG file is never redrawn: it is embedded as it is.
+A PNG or JPEG file is never redrawn: it is embedded as it is. A picture that is pixels by nature (a PDF page, a slide, a
+Visio page, a model, a raster file) is not on this list: no vector drawing was lost, so it is not reported.
 
 A diagram is drawn in memory: no temporary folder and no file is made, so it is a vector graphic with
 `--file-access follow` (the default), `--file-access within`, `--file-access block`, and `--allow-root` alike, and so is

@@ -17,15 +17,17 @@ and never lets a bad picture stop the document.
 #### Data Model
 
 - **`Picture`** (`Image`, `PixelWidth`, `PixelHeight`, `IsVector`, `Notes`, `Drawing`, `FallbackReason`,
-  `LinkProblems`): a picture ready to be placed. Exactly one of `Image` (the PDF image of a raster picture or of a
+  `Problems`): a picture ready to be placed. Exactly one of `Image` (the PDF image of a raster picture or of a
   vector source drawn as pixels) and `Drawing` (the `VectorDrawing` of paths and text, see *SvgTranslator Design*) is
   set. `PixelWidth` and `PixelHeight` are the size in pixels; for a drawing they are the size of the pixel drawing of
   the same picture, which is the natural size, so that the layout is the same whichever way a picture is drawn.
-  `IsVector` says that the picture came from a vector source (a source drawn as pixels can be drawn again at another
-  resolution), `Notes` are notes of the renderer that do not stop its use, `FallbackReason` tells why a vector source is
-  drawn as pixels (null for a drawing and for sources that are not vector), and `LinkProblems` are the files that the
-  picture links which the resolver refused or which are missing (the picture is drawn without them); whoever places the
-  picture reports each as a warning, `PM0024`.
+  `IsVector` says that the picture can be drawn again at another resolution (it comes from a source that CanvasNet
+  draws at any size: an SVG or a diagram, a page of a PDF file, a slide, a Visio page, a model; a raster file is not),
+  `Notes` are notes of the renderer that do not stop its use, `FallbackReason` tells why a vector source is drawn as
+  pixels (null for a drawing, for a raster file, and for a source that is pixels by nature), and `Problems` are the
+  files that the picture links which the resolver refused or which are missing (`PM0024`), and the parameters of the
+  fragment that were ignored or given twice (`PM0026`); the picture is drawn without them, and whoever places the
+  picture reports each as a warning.
 - **`PictureProblem`** (`Code`, `Message`): why a picture cannot be used: the diagnostic code that reports it
   (`PM0024` not found, `PM0025` not decodable, `PM0026` diagram failed) and the reason in words for the author.
 - **`ImageLibrary`**: the content resolver as given (or none) and the same resolver with the limits of the compilation
@@ -42,9 +44,20 @@ and never lets a bad picture stop the document.
   Every call returns a new library, because a library caches what it draws and is not thread safe; one shared instance
   would let compilations that run at the same time race on its dictionaries and would keep every diagram alive for the
   life of the process.
-- The kinds of source are told by the extension: vector (SVG, Mermaid, PlantUML, Vega-Lite; MathML is recognized but is
-  always drawn as pixels) and raster (PNG, JPEG, GIF, BMP, TIFF). A PNG or JPEG is recognized by its first bytes, not by
-  its extension.
+- **The kinds of picture** are those that CanvasNet draws, told by the extension against
+  `CanvasNetViewer.Extensions` (no list of kinds of this library: a kind that CanvasNet adds is accepted, and one that
+  it does not claim is `PM0025` with the extensions listed in the message). They fall in three groups: a source that
+  CanvasNet gives as SVG text (an SVG file, Mermaid, PlantUML, Vega-Lite, a MathML equation), which is a vector drawing
+  when `SvgTranslator` can draw it; a source that is pixels by nature (a page of a PDF file, a slide, a page of a Visio
+  drawing in a vsdx or vsdm file, an OpenSCAD model), which is drawn as pixels at the placed size and never has a
+  fallback reason; and a raster file (PNG, JPEG, GIF, BMP, TIFF, JPEG 2000), the pixels of which are the picture. A PNG
+  or JPEG file is recognized by its first bytes, not by its extension. The only list in the unit is the extensions of
+  the raster files, which tells a picture that is not drawn again at another width from a source that is.
+- **The fragment and the attributes.** `PictureRef` carries the text after the first `#` of the address (`Fragment`, as
+  written, not percent-decoded) and the parameters written after the image in braces (`Options`, in the order and case
+  written). They are part of the key of the source and are given to CanvasNet unchanged (`ViewerRenderOptions.Fragment`
+  and `Attributes`), which owns the grammar and the precedence: the fragment wins over an attribute of the same name.
+  The file is looked for by the path alone. Two pages of one file are two pictures.
 - **Limits**: `MaxVectorOperations` (200,000, from `SvgTranslator`) bounds the complexity of a vector drawing; the pixel
   limits (`MaxVectorPixels`, 16 million, and `MaxDecodedPixels`, 40 million) apply only to pictures drawn as pixels; the
   limits of the resolver (16 MiB for each resource by default, no limit on the number) apply to every file that is read.
@@ -90,7 +103,7 @@ file read except through the resolver.
   library never builds an overlay itself; the host passes the overlay it wants.
 - **A refusal.** A file that an SVG links and that the resolver refuses is not an error of the picture: CanvasNet draws
   the picture without it and lists a note (`image-access-denied`, `svg-image-unresolved`, or `file-access-denied`),
-  which `PictureRenderer.Split` turns into a `PictureProblem` in `Picture.LinkProblems` (`PM0024`, reported as a warning
+  which `PictureRenderer.Split` turns into a `PictureProblem` in `Picture.Problems` (`PM0024`, reported as a warning
   by the block layouter; strict makes it an error). A file that a diagram needs (the data of a chart, the include of a
   PlantUML diagram) and that is refused makes CanvasNet fail with `file-access-denied`, which is a `PM0026` problem of
   the diagram whose message names the confinement and what to do about it.
@@ -106,50 +119,60 @@ file read except through the resolver.
 ##### ImageLibrary.TryGetPicture(source, sourceName, placedWidthPoints, style, fonts, out picture, out problem)
 
 Returns the picture of a figure. It gets the bytes of the source (the text of an inline diagram, or a file): an
-extension that is not supported is a problem at once; a file is looked for in this order, each place as a candidate that
-is opened from the root of the resolver (`ProjectPaths.TryResolve` makes the candidates): next to the Markdown file
-named by `sourceName`, then in each resource folder in order, then as written. A candidate that is not there
-(`PathDecision` that `IsMissing()`: not found, hidden) leads on to the next place; a candidate that exists but cannot be
-read (an I/O failure) is remembered and the next place is tried; **any other refusal** (outside the roots, a link that
-is not followed, too large, too many, a reference that is never local such as a remote address) **stops the search** and
-is the problem, reported as `PM0024` with the words of the resolver ("was not found or may not be read through the file
-scope: <reason>"). Stopping is deliberate: the caller who refused a file must be able to rely on it, and a second place
-must not be tried after a refusal. With no resolver the problem says so. A file that was found is copied to memory
-(within the size limit of the resolver) and keeps the location it was found at.
+extension that CanvasNet does not draw is a problem at once (`PM0025`, listing the extensions that are drawn); a file is
+looked for in this order, each place as a candidate that is opened from the root of the resolver
+(`ProjectPaths.TryResolve` makes the candidates): next to the Markdown file named by `sourceName`, then in each resource
+folder in order, then as written. A candidate that is not there (`PathDecision` that `IsMissing()`: not found, hidden)
+leads on to the next place; a candidate that exists but cannot be read (an I/O failure) is remembered and the next place
+is tried; **any other refusal** (outside the roots, a link that is not followed, too large, too many, a reference that
+is never local such as a remote address) **stops the search** and is the problem, reported as `PM0024` with the words of
+the resolver ("was not found or may not be read through the file scope: <reason>"). Stopping is deliberate: the caller
+who refused a file must be able to rely on it, and a second place must not be tried after a refusal. With no resolver
+the problem says so. A file that was found is copied to memory (within the size limit of the resolver) and keeps the
+location it was found at.
 
-An SVG or a diagram then goes the vector route first (see *Drawing a vector source*): when it gives a drawing, the
-picture is that drawing, the same for the natural size and for any placed width; when CanvasNet reports a mistake in the
-source, that is the problem; otherwise the reason is kept and the picture is decoded as pixels. The pixel route decodes
-the picture at its natural size: a PNG or JPEG that the PDF library can embed goes in unchanged (a PNG the library finds
-damaged is reported as damaged without decoding); a PNG with an alpha channel, interlacing, palette transparency, or an
-unknown critical chunk, a JPEG the library cannot embed, every other raster format, and the vector sources that are not
-drawings are decoded or drawn by CanvasNet into pixels (`PictureRenderer.Rasterize`, which converts the surface to a PDF
-image and splits the notes). When a placed width is given and the picture is a vector source drawn as pixels, the width
-in pixels that fits that width at the dots per inch of the figure style is chosen (limited by the maximum width of the
-style, by 8192 pixels, and by 16 million pixels in all: the limit on the pixels is never raised for a minimum width, so
-a very tall or very wide picture, for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 16
-pixels rather than larger than the limit; `TargetWidth`), and the picture is drawn again when that differs from the
-natural drawing by more than ten percent (a failed second drawing keeps the first). Raster pictures and vector drawings
-are never drawn again. The reason for a fallback is attached to the picture (`FallbackReason`) for the caller to report.
-Postcondition: `true` with the picture, or `false` with the problem; nothing is thrown for a bad picture.
+Every source that is not a raster file then goes the vector route first (see *Drawing a vector source*): when it gives a
+drawing, the picture is that drawing, the same for the natural size and for any placed width; when CanvasNet reports a
+mistake in the source, or a page, slide, or view that does not exist, or a fragment value that cannot be used, that is
+the problem; when CanvasNet says that the source is pixels by nature (`unsupported-format` of `RenderSvg`), there is no
+reason and the picture is decoded as pixels; otherwise the reason is kept and the picture is decoded as pixels. The
+pixel route decodes the picture at its natural size: a PNG or JPEG that the PDF library can embed goes in unchanged (a
+PNG the library finds damaged is reported as damaged without decoding); a PNG with an alpha channel, interlacing,
+palette transparency, or an unknown critical chunk, a JPEG the library cannot embed, every other raster format, and the
+vector sources that are not drawings are decoded or drawn by CanvasNet into pixels (`PictureRenderer.Rasterize`, which
+converts the surface to a PDF image and splits the notes). When a placed width is given and the picture can be drawn
+again (`IsVector`: a vector source drawn as pixels, a page, a slide, a model), the width in pixels that fits that width
+at the dots per inch of the figure style is chosen (limited by the maximum width of the style, by 8192 pixels, and by 16
+million pixels in all: the limit on the pixels is never raised for a minimum width, so a very tall or very wide picture,
+for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 16 pixels rather than larger than the
+limit; `TargetWidth`), and the picture is drawn again when that differs from the natural drawing by more than ten
+percent (a failed second drawing keeps the first). Raster files and vector drawings are never drawn again. The reason
+for a fallback is attached to the picture (`FallbackReason`) for the caller to report. Postcondition: `true` with the
+picture, or `false` with the problem; nothing is thrown for a bad picture.
 
-The cache key of a source is the folder of the Markdown file and the path (a file is looked for next to the Markdown
-file) or the folder, the extension, and a hash of the text (an inline diagram, whose data file is relative to the
-Markdown folder), so the same diagram in two folders is drawn twice and the same diagram twice in one folder once.
+The cache key of a source is the folder of the Markdown file, the path, the fragment, and the attributes (a file is
+looked for next to the Markdown file) or the folder, the extension, the attributes, and a hash of the text (an inline
+diagram, whose data file is relative to the Markdown folder), so the same diagram in two folders is drawn twice, the
+same diagram twice in one folder once, and two pages of one file are two pictures. What is drawn also depends on the
+dots per inch of the figure style (the width of the pixels and the scale of the pictures that a composition embeds), so
+the drawings are remembered per resolution.
 
 ##### Drawing a vector source (`Draw`)
 
 The natural size and the check that CanvasNet accepts the source come from CanvasNet, so that the layout is the one that
-pixels would have and the errors are the ones that the pixel route reports. Every vector source (an SVG file, a Mermaid,
-PlantUML, or Vega-Lite diagram, a file or inline) is given to the renderer in memory (`PictureRenderer.Vector`, which is
-`CanvasNetViewer.RenderSvg`) as a stream with its location and the options above; the renderer gives the SVG text, its
-natural size rounded to whole pixels, and the notes of CanvasNet. An SVG file comes back flattened (the images and
-nested SVG files that it links are read through the resolver, relative to the SVG, and embedded as data), so the picture
-is the same wherever the files came from. The SVG is then translated by `SvgTranslator`, which reads no file.
+pixels would have and the errors are the ones that the pixel route reports. Every source that is not a raster file (an
+SVG file, a Mermaid, PlantUML, or Vega-Lite diagram, a MathML equation, a file or inline) is given to the renderer in
+memory (`PictureRenderer.Vector`, which is `CanvasNetViewer.RenderSvg`) as a stream with its location, the fragment, the
+attributes, and the options above; for a source that is pixels by nature `RenderSvg` answers `unsupported-format`, the
+documented way to ask a kind that CanvasNet draws, and the unit goes on to the pixels without a reason; the renderer
+gives the SVG text, its natural size rounded to whole pixels, and the notes of CanvasNet. An SVG file comes back
+flattened (the images and nested SVG files that it links are read through the resolver, relative to the SVG, and
+embedded as data), so the picture is the same wherever the files came from. The SVG is then translated by
+`SvgTranslator`, which reads no file.
 
-- The notes of the renderer stay with a drawing (they come from the picture that is drawn); the refusals among them are
-  split off into `LinkProblems`. For a picture that falls back to pixels the notes of the pixel drawing are used
-  instead.
+- The notes of the renderer stay with a drawing (they come from the picture that is drawn); the refusals of linked
+  files and the warnings about the fragment (codes that start with `image-fragment-`) are split off into `Problems`. For
+  a picture that falls back to pixels the notes of the pixel drawing are used instead.
 - When the translator gives a reason (a gradient, a pattern, a character that no font face has, too many operations, an
   embedded `image`, and so on) there is no drawing and the reason is the fallback reason; the pixels decide whether the
   picture is fine (a mistake is the same on both routes).
@@ -157,21 +180,30 @@ is the same wherever the files came from. The SVG is then translated by `SvgTran
   follows, because it would fail the same way; any other failure of the renderer on hostile or damaged input (an input
   or output, argument, format exception, and the like) is a `PM0026` problem of that picture with the message of the
   failure, never an exception.
-- MathML is not drawn as a vector at all, has no reason, and is always drawn as pixels, because its glyphs are of a font
-  that PrintMark does not bundle.
+- A MathML equation is a vector source like the diagrams: CanvasNet gives its SVG text and the translator draws it with
+  the math font that PrintMark bundles.
+- An SVG composition (an SVG whose `image` elements link PDF pages, slides, Visio pages, models, or rasters) comes back
+  flattened: linked vector sources are spliced in, every other kind is embedded as a PNG at the scale of the figure
+  style (`RasterScale`, the dots per inch over 96). The translator draws neither an embedded image nor a clip path, so
+  such a composition is drawn as pixels with the reason for `PM0038` until the translator can draw them. The files that
+  it links are read through the resolver, relative to the SVG and without the fragment of the link, so a file outside
+  the roots of a confining scope is refused (`PM0024`) and never opened, whatever its kind.
 
 ##### PictureRenderer
 
-The one place that knows how CanvasNet is called: `Options(resolver, width)` (the resolver, the width, the limit on
-decoded pixels, and never a folder or a policy), `Vector` (the SVG text of a vector source in memory, and the seam for
-tests), `Rasterize` (the pixels of any picture), `Split` (the notes of CanvasNet into notes and refused links), and the
-mapping of a failure into a problem: `CodeOf` maps a code ending in `-error` to `PM0026`, `input-not-found` to `PM0024`,
-`operation-failed` of a vector source to `PM0026`, `file-access-denied` to `PM0026` for a diagram or SVG (a picture of
-the Markdown that names a refused file) and to `PM0024` for another picture, and every other code to `PM0025`;
-`Describe` words the problem with the location and hint of CanvasNet, and for `file-access-denied` in the words of this
-library ("file access is confined ... Put the file inside an allowed root (--allow-root), use a link mode that follows
-it, or write the data of the diagram inline"), because the hint of CanvasNet speaks of a policy that the author of a
-document does not have. The messages carry no folder name, so the output is the same on every run and on every machine.
+The one place that knows how CanvasNet is called: `Options(request, width)` (the `PictureRequest` of the resolver, the
+fragment, the attributes, and the raster scale, the width, the limit on decoded pixels, and never a folder or a policy),
+`Vector` (the SVG text of a vector source in memory, and the seam for tests), `Rasterize` (the pixels of any picture),
+`Split` (the notes of CanvasNet into notes, refused links, and the warnings about the fragment, which are `PM0026`), and
+the mapping of a failure into a problem: `CodeOf` maps a code ending in `-error` to `PM0026`, `input-not-found` to
+`PM0024`, `operation-failed` of a vector source to `PM0026`, `file-access-denied` to `PM0026` for a diagram or SVG (a
+picture of the Markdown that names a refused file) and to `PM0024` for another picture, `image-fragment-invalid`,
+`usage-error`, and `page-out-of-range` to `PM0025` for any kind (worded for a picture, not for a diagram), and every
+other code to `PM0025`; `Describe` words the problem with the location and hint of CanvasNet, and for
+`file-access-denied` in the words of this library ("file access is confined ... Put the file inside an allowed root
+(--allow-root), use a link mode that follows it, or write the data of the diagram inline"), because the hint of
+CanvasNet speaks of a policy that the author of a document does not have. The messages carry no folder name, so the
+output is the same on every run and on every machine.
 
 `NoResources` is the resolver of a library without a resolver: it refuses every reference with the reason that there is
 no file scope or resolver, so a picture that names a file is told why it cannot be read. `AnchoredResources` is
@@ -220,7 +252,7 @@ A picture that cannot be a vector drawing is not an error. The reason (the trans
 `FallbackReason` with a picture that is drawn as pixels, and the block layouter reports it as the warning `PM0038` (an
 error in a strict project). A source that CanvasNet refuses is an error on both routes (a diagram with a mistake is a
 problem with a location, an SVG that CanvasNet rejects is not decodable), because the pixel route would fail the same
-way. A link of an SVG that the resolver refuses is a warning (`PM0024`) in `LinkProblems`, and the picture is still
+way. A link of an SVG that the resolver refuses is a warning (`PM0024`) in `Problems`, and the picture is still
 drawn.
 
 #### Dependencies
@@ -240,7 +272,7 @@ drawn.
 
 #### Callers
 
-`BlockLayouter` (the pictures of figures, and the report of `LinkProblems`), `PageLayerPainter` (the images of template
+`BlockLayouter` (the pictures of figures, and the report of `Problems`), `PageLayerPainter` (the images of template
 layers), `ProjectLoader` (which reads the images that a theme writes literally when the project is loaded, into the
 library of the project), and `Compiler` (which creates the library for a compilation of plain sources from the content
 resolver and the limits of the options, and takes a copy of the library of the project for a compilation of a project,

@@ -54,6 +54,24 @@ by `CanvasNet_RenderPicture_VectorAndRasterSources_SvgTextOrPixelsWithTheNatural
 `CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize`, and
 `ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile`.
 
+**Formats** (`PrintMark-Shared-CanvasNet-Formats`): a PDF file, a PowerPoint presentation, and a Visio drawing (as vsdx
+and as vsdm), each of two pages or slides filled with one color, come back as pixels of the natural size of a page (192
+by 128, 480 by 360, and 384 by 288) with the color of the first page in the middle; an OpenSCAD model comes back as
+pixels; a MathML equation comes back as SVG text; and `CanvasNetViewer.Extensions` names every kind that PrintMark
+accepts and neither `.tex` nor `.webp`. Tested by
+`CanvasNet_RenderPicture_PagedAndModelFormats_DrawPdfPptxVisioAndOpenScadAsPixels`,
+`CanvasNet_Extensions_NameEveryKindThatPrintMarkAccepts`, and
+`ImageLibrary_TryGetPicture_PixelKind_PixelsWithoutReasonUnderEveryFileAccess`.
+
+**Fragments** (`PrintMark-Shared-CanvasNet-Fragments`): the page 2 of a PDF file is chosen by the fragment `page=2` and
+by the attribute `page=2` (the color of the second page, `Page` 2 of 2, no note), the fragment `page=1` wins over the
+attribute `page=2`, the fragment `page=2&bogus=1` draws page 2 with one warning note `image-fragment-unknown-parameter`
+that names the parameter, `page=9` is refused with the error code `page-out-of-range`, and `page=abc` with
+`image-fragment-invalid`. Tested by `CanvasNet_RenderPicture_Fragments_ChoosePagesAndReportWhatIsNotUsed`,
+`ImageLibrary_TryGetPicture_Visio_FragmentAndAttributes_ChooseThePage`,
+`ImageLibrary_TryGetPicture_PageOrSlideOutOfRange_IsPM0025`, and
+`ImageLibrary_TryGetPicture_UnknownParameter_WarningAndStillDrawn`.
+
 **SVG Output** (`PrintMark-Shared-CanvasNet-SvgOutput`, `-SvgOutputFileAccess`, and `-SvgOutputErrors`): a Mermaid flow,
 a PlantUML sequence, a Vega-Lite chart, and an SVG picture, each rendered to SVG text in memory from a stream and a
 location, give SVG text that starts with the `svg` element, has paths (or rectangles) and the label of the picture as a
