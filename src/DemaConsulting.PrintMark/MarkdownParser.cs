@@ -431,7 +431,7 @@ internal static partial class MarkdownParser
                     builder.Append(auto.Url);
                     break;
                 case TexMathNode math:
-                    // Where the math is not drawn (a heading) the text is the source as typed, so the anchor matches the text
+                    // An anchor is plain text: the math as typed, so the anchor matches the text that Pandoc would make
                     builder.Append(math.Source);
                     break;
                 case MdInlines.HtmlInline:

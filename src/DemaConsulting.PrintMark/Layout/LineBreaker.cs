@@ -230,6 +230,13 @@ internal static class LineBreaker
     private const double Tolerance = 0.001;
 
     /// <summary>
+    ///     The share of its width that an inline picture (an equation) needs at least in a column of a table: the layout scales a
+    ///     picture that is wider than its cell down to the cell, so a table is only too narrow for a picture when even this
+    ///     share does not fit.
+    /// </summary>
+    private const double ShrinkablePictureShare = 0.5;
+
+    /// <summary>
     ///     The zero-width space (U+200B), which marks a place where a line may break and is not drawn.
     /// </summary>
     private const int ZeroWidthSpace = 0x200B;
@@ -466,7 +473,8 @@ internal static class LineBreaker
     {
         if (piece.SoftBreaks is not { } softs)
         {
-            stretch += piece.Width;
+            // A picture can be scaled down to fit a column, so it does not need its whole width to avoid breaking a word
+            stretch += piece.Picture is null ? piece.Width : piece.Width * ShrinkablePictureShare;
             widest = Math.Max(widest, stretch);
             return stretch;
         }

@@ -15,13 +15,13 @@ verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/Blo
 files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`),
 `Layout/BlockLayouterPictureOptionsTests.cs` (the size of a picture that has a scale or a size, and the report of an
 option that the picture does not use), `Layout/BlockLayouterMathTests.cs` (TeX math: inline equations on the baseline of
-their line, display equations, equation numbers and labels, and the equations that are written as their source), and
-`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
+their line, display equations, equation numbers and labels, and the equations that are written as their source),
+`Layout/BlockLayouterMathContextTests.cs` (TeX math in a heading, a table, a caption, a term, link text, and the
+contents, and the plain texts of math), and `Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers
 resolved by `SignatoryModel`). `LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `MathRenderer`,
-`SignatoryModel`,
-`CodeHighlighter`, the theme, and the document model are documented dependencies and are used for real; a private block
-type that the unit does not know is defined in the tests to prove the fallback. Nothing is mocked. The tests that run
-the paginator over whole documents (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`,
+`SignatoryModel`, `CodeHighlighter`, the theme, and the document model are documented dependencies and are used for
+real; a private block type that the unit does not know is defined in the tests to prove the fallback. Nothing is mocked.
+The tests that run the paginator over whole documents (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`,
 `Layout/FigureLayoutTests.cs`, and `Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
 
 #### Test Environment
@@ -56,8 +56,11 @@ that does not hold an equation above and below its baseline or that is drawn ove
 changed, a display equation that is not on a row of its own, not centered, or split, a number that is not at the right
 edge on the baseline of the equation or that runs into it, a label that is not counted, registered, or resolved (also
 ahead of the equation), a duplicate label that is not reported, an equation that cannot be drawn and is lost or not
-reported, and math in a heading, a table cell, a caption, a term, or a link that is drawn or lost
-(`PrintMark-BlockLayouter-InlineMath`, `-DisplayMath`, `-EquationNumbers`, and `-MathProblems`).
+reported, and math in a place that is drawn (a heading, a table cell, a caption, a term, a link, or the contents) that
+is lost, written as its source, or reported, a row of a table that is drawn over another, text of cells that is not on
+one baseline, a column that an equation squeezes, a plain text that is reported or has no TeX source
+(`PrintMark-BlockLayouter-InlineMath`, `-DisplayMath`, `-EquationNumbers`, `-MathProblems`, `-MathInHeadings`,
+`-MathInTables`, `-MathInCaptionsAndTerms`, `-MathInContents`, `-MathPlainText`, and `-MathDisplayInline`).
 
 #### Test Scenarios
 
@@ -687,10 +690,62 @@ same font library, which is a documented dependency used for real, so that the p
   another run in the first run, is `Equation 1` in the second, and a reference to a label that does not exist is one
   `PM0039`; and in a paginated document both references (the bare and the bracket form) read "Equation 1" with a link to
   `pm:equation-1`, and nothing is reported.
-- `BlockLayouter_Layout_MathWhereItIsNotDrawn_IsItsSourceAndReported` and
-  `BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported` (`PrintMark-BlockLayouter-MathProblems`): math in a
-  heading, a table cell, a term, and a link is written as its source with the dollar signs, no picture is made, and each
-  of the four is one `PM0045` warning whose message says that math is drawn in the text of a paragraph; an unsupported
-  command, a syntax error, and a character that no font has, inline and display, are written as their source, each is
-  one `PM0045` of the source that names the reason, the source name is the one of the document, and a labeled display
-  equation that is not drawn is written with its number after the source and is still registered under that number.
+- `BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported` and
+  `BlockLayouter_Layout_MathProblemInAnyPlace_IsItsSourceAndPM0045` (`PrintMark-BlockLayouter-MathProblems`): an
+  unsupported command, a syntax error, and a character that no font has, inline and display, are written as their
+  source, each is one `PM0045` of the source that names the reason, the source name is the one of the document, and a
+  labeled display equation that is not drawn is written with its number after the source and is still registered under
+  that number; the same unsupported command in a heading, a pipe table cell, a caption, a definition term, a definition,
+  and link text is written as its source with the dollar signs, no picture is made, and each is one `PM0045` warning
+  that names the command, with the source name of the document.
+
+The places other than a paragraph are in `Layout/BlockLayouterMathContextTests.cs`, with a `MathRenderer` of the same
+font library for the expected sizes. A heading, a cell, a caption, a term, and the entries of the contents are laid out
+with the real fonts, themes, and paginator, and nothing is mocked.
+
+- `BlockLayouter_Layout_HeadingMath_IsDrawnAtHeadingSizeOnTheBaseline`,
+  `BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow`,
+  `BlockLayouter_Layout_NumberedHeadingWithTallMath_KeepsTheNumberOnTheBaseline`, and
+  `BlockLayouter_Layout_MathInHeadingCellTermAndLink_IsDrawn` (`PrintMark-BlockLayouter-MathInHeadings`): the equation
+  of a heading is a picture of the size that the renderer gives at the heading size (bigger than the same equation at
+  the body size), a formula element inside the heading element with the TeX as its alternative text, on the baseline of
+  the heading text, and nothing is reported and no dollar sign is written; a heading with a long text and a fraction of
+  fractions wraps, keeps with the next block on every row, and has one row that is as high as the line plus the growth
+  while its other rows are as high as a line, and the picture is inside its row; a numbered heading whose number stands
+  in a column of its own has the number and the text on one baseline although the equation moved the text down.
+- `BlockLayouter_Layout_PipeTableMath_IsDrawnInHeaderAndBodyCells`,
+  `BlockLayouter_Layout_TallMathInATableCell_GrowsTheRowWithoutOverlap`,
+  `BlockLayouter_Layout_MathInATableCell_CountsForTheColumnWidth`,
+  `BlockLayouter_Layout_GridAndMultilineTableMath_IsDrawnInTheCells`, and
+  `BlockLayouter_Layout_MathInAMiddleAlignedTable_StaysInsideItsSlices` (`PrintMark-BlockLayouter-MathInTables`): the
+  equations of the cells of a header and of the body are formulas inside `TH` and `TD` at the size of the table text and
+  on one baseline with the text of their row; a fraction of fractions in one cell makes its row as high as the line plus
+  the growth, with the text of the other cell on the same baseline, the picture inside the row, and every other row as
+  high as before; an equation of twelve terms in a column of its own is not scaled while the table has room, and one
+  that is wider than the table is scaled to it without `PM0027`; grid and multi-line tables draw their equations in
+  `TD`; and a middle aligned row keeps every picture and every line inside its own slice.
+- `BlockLayouter_Layout_TableCaptionMath_IsDrawnAndItsLabelTitleIsPlain`,
+  `BlockLayouter_Layout_DefinitionListMath_IsDrawnInTermAndDefinition`, and
+  `BlockLayouter_Layout_LinkMath_IsInsideTheLinkElement` (`PrintMark-BlockLayouter-MathInCaptionsAndTerms`): the
+  equation of a caption is a formula inside the caption element at the size of the caption, with the label `Table 1:`
+  kept; the term has its formula inside the label element at the size of the term style and the definition inside its
+  paragraph; the equation in link text (also in a heading) is a child of the link element, its picture has the link, and
+  the text before and after it has the same link while the text outside the link has none.
+- `BlockLayouter_Paginate_TocEntryMath_IsDrawnAndTheOutlineIsPlain` and
+  `BlockLayouter_Paginate_ListOfTablesMath_IsDrawnAndAProblemIsReportedOnce` (`PrintMark-BlockLayouter-MathInContents`):
+  the entry of a heading with an equation in the contents has the picture inside the link of the `TOCI` entry (the
+  heading without math has none), no run of the lines of the entries holds a dollar sign, the outline has the plain
+  titles with the TeX as typed, the entry of a list of tables draws the equation of the caption, and a caption with an
+  equation that has a problem shows its source in the list and is one `PM0045`, where the caption is.
+- `BlockLayouter_Layout_HeadingMathPlainTexts_AreTheTexSourceWithoutADiagnostic`
+  (`PrintMark-BlockLayouter-MathPlainText`, with the caption and contents tests above): the mark of the heading, the
+  text of its destination, and the title of its label are `Head $x^2$ end` with the dollar signs, a heading without math
+  has no content for the contents, and nothing is reported; the title of the label of a table is its caption as typed.
+- `BlockLayouter_Layout_DisplayMathInAHeadingOrCell_IsSetAsInlineMath` (`PrintMark-BlockLayouter-MathDisplayInline`): a
+  `$$...$$` equation in a heading and in a cell has the size and the height of the same equation in inline style (not
+  those of display style, which are different), and nothing is reported.
+- `BlockLayouter_Layout_ListQuoteAdmonitionAndSpans_DrawTheirMath` and
+  `BlockLayouter_Layout_MathAfterAFootnoteReference_IsStillDrawn` (`PrintMark-BlockLayouter-InlineMath`): ordered,
+  unordered, task, and nested list items, a quotation, an admonition, emphasis, strong, and struck text have a formula
+  in a paragraph element each, and an equation after a footnote reference in the same paragraph is drawn although the
+  note was laid out in the middle of the paragraph.

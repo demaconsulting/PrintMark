@@ -124,7 +124,12 @@ of its own geometry when it has one and the size of the layout otherwise.
   the drawing, where `tex` is the TeX text that is also the alternate description of the element: the glyphs of an
   equation are those of a math font (the mathematical italic letters of Unicode), which text extraction cannot map back
   to what the author wrote, so a reader or a search tool that copies the equation gets the TeX (the same mechanism as
-  the *Replacement text of broken tokens*). Every other picture is drawn as before.
+  the *Replacement text of broken tokens*). Every other picture is drawn as before. A picture that has a link
+  (`PlacedImage.Link`: an equation in link text, whose formula element is a child of the link element) gets a clickable
+  area of that link over its bounds, added right after it is drawn while the link element is open (`AddLinkArea` with
+  the TeX as the description of the area, shared with the areas of the text of the link), so the whole text of a link
+  with an equation in it can be clicked; a picture without a link gets none. The picture of an equation is a transparent
+  drawing, so no white box is painted behind it (see *VectorPainter Design*).
 - **Empty table cells** (`PlacedCellAnchor`) draw nothing but enter their element, so that every row of a table has all
   its cells.
 - **Signature fields** (`PlacedSignatureField`) are added to the page at their rectangle through PdfKit as empty

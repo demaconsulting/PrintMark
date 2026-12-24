@@ -184,7 +184,9 @@ public class PrintMarkCompilerMathTests
     [Theory]
     [InlineData("Text $x \\foo y$ here.\n")]
     [InlineData("$$x \\foo y$$ {#eq:bad}\n")]
-    [InlineData("# Heading $x$\n")]
+    [InlineData("# Heading $x \\foo y$\n")]
+    [InlineData("| a |\n|---|\n| $x \\foo y$ |\n")]
+    [InlineData("[the $x \\foo y$ page](https://example.com)\n")]
     public void PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild(string markdown)
     {
         // Arrange
@@ -237,24 +239,25 @@ public class PrintMarkCompilerMathTests
     }
 
     /// <summary>
-    ///     Proves that math inside a heading, a table cell, and a link does not fail the compilation: the source is shown as
-    ///     typed, each place is reported once as PM0045 and the rest of the document is intact.
+    ///     Proves that math inside a heading, a table cell, and a link is drawn (this replaces the earlier behavior that showed
+    ///     the TeX source of the math in these places and reported each as PM0045): nothing is reported, the equations are
+    ///     formula elements, and none of the dollar signs is written as text.
     /// </summary>
     [Fact]
-    public void PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsShownAsSourceAndReported()
+    public void PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsDrawnAndNotReported()
     {
         // Act
         var pdf = Compile("# The $O(n)$ bound\n\n| a | b |\n|---|---|\n| $x$ | y |\n\n[the $z$ page](https://example.com) and $w$ fine.\n", out var result);
 
         // Assert
         Assert.True(result.Success, Describe(result));
-        Assert.Equal(3, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.MathProblem));
+        Assert.Empty(result.Diagnostics);
         using var readback = PdfReadback.Open(pdf);
-        var text = readback.FoldedAllText;
-        Assert.Contains("The $O(n)$ bound", text, StringComparison.Ordinal);
-        Assert.Contains("$x$", text, StringComparison.Ordinal);
-        Assert.Contains("the $z$ page", text, StringComparison.Ordinal);
-        Assert.Equal(["w"], readback.Elements.Where(element => element.Type == "Formula").Select(element => element.Alt));
+
+        // The running header shows the title, which is taken from the heading: plain text, so its TeX source is typed
+        Assert.DoesNotContain("$", readback.FoldedAllText.Replace("The $O(n)$ bound", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Equal(["O(n)", "x", "z", "w"], readback.Elements.Where(element => element.Type == "Formula").Select(element => element.Alt));
+        Assert.Empty(readback.AccessibilityIssues);
     }
 
     /// <summary>

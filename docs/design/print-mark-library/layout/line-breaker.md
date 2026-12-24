@@ -130,7 +130,9 @@ null.
 The same measurement with a third result, the hard minimum: the width of the widest stretch of text that no soft break
 point splits (a chunk of a style without the flag is one stretch). It is never more than the narrowest width, and equal
 to it for text without soft break points. Table layout passes it on so that a column is only called too narrow when even
-the pieces of its long tokens do not fit. `NaturalWidths` is this method without the third result.
+the pieces of its long tokens do not fit. An inline picture (an equation) counts for half of its width in the hard
+minimum, because the layout scales a picture that is wider than its column down to the column; it counts for its whole
+width in the narrowest width. `NaturalWidths` is this method without the third result.
 
 ##### LineBreaker.WrapPreformatted(text, style, width)
 

@@ -64,9 +64,13 @@ as the head of its column (scope column), a cell whose node spans more than one 
 spans, a figure gets the alternative text of its node, and a formula gets the TeX text of its node (the `Alt` of the
 node) as its alternate description and as its replacement text (`ActualText`), because an equation is drawn as glyphs of
 a math font that cannot be read back as the text that the author wrote, and PDF/UA requires an alternate description for
-a formula. An inline equation is a `Formula` inside the paragraph element of its text; a display equation is a
-`Paragraph` element that holds the `Formula` and the text of its number. Returns the element of the node, to tag the
-content with. Entering the node that is already innermost creates nothing.
+a formula. An inline equation is a `Formula` inside the element of its text: the paragraph, the heading, the table cell
+(`TH` or `TD`), the caption, the label (`Lbl`) of a definition term, or the link (`Link`) when it is in link text; a
+display equation is a `Paragraph` element that holds the `Formula` and the text of its number. A formula whose parent is
+a link is entered while the link is open (the open path is shared), so the link stays one element when its text goes on
+after the equation, and the clickable area of the link that the renderer adds for the equation (`AddLinkArea`) finds the
+element open. Returns the element of the node, to tag the content with. Entering the node that is already innermost
+creates nothing.
 
 ##### StructureTagger.TypeOf(node)
 

@@ -195,15 +195,19 @@ sections:
           - id: PrintMark-DocumentModel-Math
             title: >-
               The DocumentModel shall describe TeX math as an inline that carries the TeX text, whether it was written
-              as display math, the math as typed with its dollar signs (which is its text where no layout is at hand),
-              and the line, and as a block for a display equation that carries the TeX text, the math as typed, and the
-              label of a numbered equation.
+              as display math, the math as typed with its dollar signs (which is its plain text, the text of the places
+              that cannot hold a picture), and the line, as a block for a display equation that carries the TeX text,
+              the math as typed, and the label of a numbered equation, and shall tell whether inline content holds math
+              at any depth (inside emphasis, a span, or a link), so that a place that lays its content out as text can
+              draw the math and a place that only holds plain text keeps the source.
             justification: |
               Layout draws the equation, so the model must keep the TeX, and it must keep what was written so that the
-              words of a heading or a sentence, and the text where the math is not drawn, are what the author typed.
+              words of a heading or a sentence, and the text where the math is not drawn (the bookmarks, the title of
+              the document, an anchor), are what the author typed.
             tests:
               - MarkdownParser_Math_AcceptedForms_AreReadWithTheirTex
               - MarkdownParser_Math_DisplayLabel_IsReadFromTheAttributeBlock
               - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
               - DocumentModel_InlineMath_CarriesTexSourceLabelAndLine
               - DocumentModel_MathBlock_IsABlockWithTexSourceLineAndLabel
+              - DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText

@@ -22,9 +22,13 @@ which the layout turns into the TeX source in the text and the diagnostic `PM004
 height above the baseline), and the `Descent` (the height below it) in points, and the `Problems` (the reasons, empty
 when the equation was drawn exactly). The drawing keeps the units of the equation as it was laid out, a quarter of a
 CSS pixel (`Resolution` is 4, so that the whole-pixel baseline and size that CanvasNet reports are fine enough to place
-the equation, 0.19 point); the layout scales the drawing to points when it places it. The `MathRenderer` holds the font
+the equation, 0.19 point); the layout scales the drawing to points when it places it. The drawing is transparent
+(`VectorDrawing.Transparent`): an equation stands in text on the color of its place (a table header, a box, a panel),
+so the renderer of the page does not paint a white box behind it. The `MathRenderer` holds the font
 library for the text of the drawing, and the equations drawn so far, kept by the TeX text, the display mode, the size,
-and the color. An instance belongs to one layout and is not thread-safe.
+and the color. The size is the size of the text of the place of the equation (the body, a heading, a table cell, a
+caption), so the same TeX in places of different sizes is drawn once for each size, and the equation of a heading is
+bigger than the one in the body. An instance belongs to one layout and is not thread-safe.
 
 #### Key Methods
 
@@ -78,6 +82,7 @@ refused with an exception, as above.
 
 #### Callers
 
-`BlockLayouter`, which draws an inline equation as a word of a line, a display equation as a row of its own, and writes
-the source of an equation that has a problem. A page of the output holds the equation as a figure drawing inside a
-`Formula` element (see *StructureTagger Design*).
+`BlockLayouter`, which draws an inline equation as a word of a line (in a paragraph, a heading, a table cell, a caption,
+a definition term, link text, and the entries of the table of contents and the lists), a display equation as a row of
+its own, and writes the source of an equation that has a problem. A page of the output holds the equation as a figure
+drawing inside a `Formula` element (see *StructureTagger Design*).

@@ -56,9 +56,9 @@ tested without blocks.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
 - **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag, and whether a table of contents lists
-  it) and **`HeadingMark`** (level, text,
-  number): the destination and section information that a row carries; the label of a heading is its printed number, a
-  letter for an appendix.
+  it; plus the inline content and the block of a title that holds TeX math, which the contents draw) and
+  **`HeadingMark`** (level, text, number): the destination and section information that a row carries; the label of a
+  heading is its printed number, a letter for an appendix.
 - **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
   number, appendix flag) and one entry of the list of numbered headings (anchor, destination, number, depth, source,
   line).
@@ -437,18 +437,22 @@ padding. The vertical mode draws the lines of the frame and a line between every
 along the top, under the header, and along the bottom, but none between body rows. The padding of a cell is read by side
 (`PadTop`, `PadRight`, `PadBottom`, `PadLeft` of the style, which are the vertical and horizontal padding unless the
 style has four sides of its own): the first line of a row adds the top padding and the last line the bottom padding to
-its height. A cell with fewer lines than its row is moved down for the middle and bottom alignment by half or all of the
-missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that starts in a line
-of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`), because nothing
-clips the text of a row. The alignment is the same for header and body cells, and the text never leaves the table row,
-which is kept whole. An empty cell gets a `RowCellAnchor` on the first line so that it exists in the structure. A table
-row is kept whole (all lines but the last keep with the next, so a page break falls between table rows), the header
-stays with the first body row, a last row stays with a caption below, and the last line of a body row carries the body
-index and the body row count as its group position. When the style repeats the header, an artifact copy of the header
-rows (no gap, no structure) is stored in the `TableFlow` that all rows of the table share, for the paginator to draw at
-the top of a page that continues the table. Every option of the table style that is not written has the value of the old
-behavior (the same arithmetic, so that the output of an unchanged theme is byte for byte the same), which the tests
-state by comparing the rows of a style that states every default with those of a style that states none.
+its height. A line that holds an equation is as high as the equation needs (see *TeX math*), so the height of a line of
+a table row is the line height plus the largest growth of the equations of the cells in it, and the text of the cells of
+that line shares one baseline. A cell with fewer lines than its row is moved down for the middle and bottom alignment by
+half or all of the missing lines, counted in half lines (an integer, so that no rounding error builds up): the line that
+starts in a line of the row is found from the shift, and a half line is a distance inside that line (`RowText.Top`),
+because nothing clips the text of a row; a row that holds equations is shifted by whole lines (the shift is rounded down
+to a whole line), so that every line of a cell stays in its own line of the row. The alignment is the same for header
+and body cells, and the text never leaves the table row, which is kept whole. An empty cell gets a `RowCellAnchor` on
+the first line so that it exists in the structure. A table row is kept whole (all lines but the last keep with the next,
+so a page break falls between table rows), the header stays with the first body row, a last row stays with a caption
+below, and the last line of a body row carries the body index and the body row count as its group position. When the
+style repeats the header, an artifact copy of the header rows (no gap, no structure) is stored in the `TableFlow` that
+all rows of the table share, for the paginator to draw at the top of a page that continues the table. Every option of
+the table style that is not written has the value of the old behavior (the same arithmetic, so that the output of an
+unchanged theme is byte for byte the same), which the tests state by comparing the rows of a style that states every
+default with those of a style that states none.
 
 ##### Figures
 
@@ -514,15 +518,56 @@ TeX math is drawn by `BlockLayouter.Math.cs` with the `MathRenderer` unit, which
 first equation (`Equations`, with the font library of the layouter). The renderer gives a drawing and the width, the
 ascent, and the descent in points, or no drawing and the reasons (see *MathRenderer Design*).
 
-*Inline math.* `Flatten` hands each `InlineMath` to `FlattenMath`. In the text of a paragraph the equation is rendered
-at the font size and in the color of the text around it, as inline or as display math as written (a display equation
-that stayed an inline, inside emphasis), scaled down to the width of the frame when it is wider, and added as an
-`InlineImageItem` of its width whose `InlinePicture` has the ascent as its height, the descent as its `Descent`, the
-drawing, and a `Formula` structure element (a child of the element of the paragraph) with the TeX text as its
-alternative text. The line breaker treats it as a word (see *Inline images*), the baseline of the equation is the
-baseline of the line, and the row of its line grows up by what the equation rises above the text and down by what it
-hangs below the room under the baseline (`growDown`), so a fraction or a sum with limits is never drawn over the row
-above or below it, in a paragraph of several lines as well. A line without math is laid out as before.
+*Inline math.* `Flatten` hands each `InlineMath` to `FlattenMath`, wherever inline content is laid out as text: a
+paragraph (also in a list item, a quotation, an admonition, a footnote, a definition, and emphasis), a heading, a table
+cell, a caption, a definition term, link text, and the entries of the table of contents and the lists (see *Places of
+math*). The equation is rendered in inline style at the font size and in the color of the text around it
+(`RunStyle.Size` and `RunStyle.Color`, so that the math of a heading is as big as the heading; a display equation that
+stayed an inline, in a heading, a cell, or inside emphasis, is set in inline style too, because such a place has no row
+to center it in), and added as an `InlineImageItem` of its natural width whose `InlinePicture` has the ascent as its
+height, the descent as its `Descent`, the drawing, and a `Formula` structure element with the TeX text as its
+alternative text; the element is a child of the element of the text (the paragraph, the heading, the cell, the caption,
+the label of the term) or, in link text, of the link element (`RunStyle.Link`). A picture that is wider than the room it
+is broken in is scaled to it where the lines are broken (`FitPictures`, called by `AppendText`, by the cells of a table,
+and by the entries of the contents), because only there is the width known. The line breaker treats it as a word (see
+*Inline images*), the baseline of the equation is the baseline of the line, and the row of its line grows up by what the
+equation rises above the text and down by what it hangs below the room under the baseline (`PictureGrowth`, the
+`growDown` of `ImageLineItems`), so a fraction or a sum with limits is never drawn over the row above or below it, in a
+paragraph of several lines as well. A line without math is laid out as before. The context of a paragraph is saved and
+restored around the layout of the paragraph, because a footnote reference lays the paragraphs of its note out in the
+middle of the paragraph that holds the reference, and the images and equations after it must still see their paragraph.
+
+*Places of math.* Each place lays its inline content out with `Flatten` and `AppendText` (or the line breaker of its
+cells), so an equation follows the style of its place: a heading (`LayoutHeading`: the number column of a numbered
+heading follows the text that a tall equation moved down, so the number and the text keep one baseline), a caption of a
+table or a figure (`BuildCaption`), a definition term (`LayoutDefinitionItem`, the formula is a child of the label
+element), the paragraphs of a definition, a list item, a quotation, an admonition, and a footnote. In a table
+(`BuildRowSlices`) the lines of a cell are cut into row items like those of a paragraph, and the height of a slice,
+which is one line of the tallest cell, is the line height plus what the equations of the lines in that slice need above
+and below the text (`PictureGrowth`); the text of every cell in the slice stands on one baseline (`minGrow` of
+`ImageLineItems`, the plain `RowText` of a cell without equations is moved down by the same amount), a cell that is
+aligned to the middle or the bottom is shifted by whole lines in a row that holds equations (it is shifted by half lines
+in every other row, as before), and a row without equations is built exactly as before. The column widths count the
+width of an equation as the width of a word (`LineBreaker.NaturalWidthsWithBreaks`, whose hard minimum counts half of
+it), and a picture that is wider than its cell is scaled to the cell, so a cell with math is not squeezed to nothing and
+`PM0027` is not reported for an equation that fits at half its size. The entries of the table of contents and the lists
+lay their titles out as text (see *Table of contents*), so the title of a heading or a caption that holds math is drawn
+there too: `NavMark.Content` carries the inline content of such a title and `NavMark.Origin` its block, and
+`FlattenTitle` adds the text of the title as plain text and each equation as a formula inside the link of the entry; the
+problems of the equations were reported where the heading or caption is laid out, so `FlattenTitle` reports nothing
+again.
+
+*Link text.* The formula of an equation in link text is a child of the link element, `ImageLineItems` gives its
+`RowImage` the link (`RowImage.Link`, set only when the element of the picture is a child of the link of its segment),
+and the paginator hands it on (`PlacedImage.Link`), so the renderer adds a clickable area of the link over the equation
+(see *PdfRenderer Design*). The text before and after the equation has the same link element, so it stays one link.
+
+*Plain texts.* Where a title is a plain string the TeX source as typed, with the dollar signs, is the text and nothing
+is reported (`InlineMath.PlainText`, `PlainOf`): the mark that the page furniture reads (`HeadingMark.Text`), the text
+of the destination (`NavMark.Text`, which the outline shows), the title of a cross-reference label of a heading or
+caption (`LabelEntry.Title`; the title of an equation label is its TeX without dollar signs), and the alternative text
+of a figure with a caption. A table of contents that is plain text would take the same string; the table of contents of
+PrintMark is laid out as lines of text, so it draws the math (see above).
 
 *Display math.* `LayoutMathBlock` lays out a `MathBlock` as one row that the paginator never splits (a group of one
 line). The paragraph structure element of the row holds the `Formula` element and the number. The equation is rendered
@@ -541,12 +586,11 @@ and `[@eq:a; @eq:b]` resolve like any other reference, with the prefixes `Equati
 change between runs). `Reset` sets the counters back to 0. There are no theme keys of its own: the equation uses the
 body style, the cross-reference style, and the color of the text.
 
-*Where math is not drawn.* An equation that cannot be drawn is written as its TeX source as typed, with the dollar signs
+*Math with a problem.* An equation that cannot be drawn is written as its TeX source as typed, with the dollar signs
 (a display equation centered on its row, with its number after it when it has a label, and the label registered all the
 same), and reported as `PM0045`, a warning, with the reasons of the renderer, the source quoted (at most 60 characters),
-and the line. Math anywhere but in the text of a paragraph (a heading, a table cell, a caption, a definition term, the
-text of a link) is not drawn at all: its source is written in its place, and `PM0045` says that math is drawn in the
-text of a paragraph. Nothing the author typed is lost.
+and the line, in every place where math is laid out. A place that cannot hold a picture is not a problem and reports
+nothing (see *Plain texts*). Nothing the author typed is lost.
 
 ##### Signatory blocks
 
@@ -661,7 +705,12 @@ wraps then start after the glyph and the number column. The `Indent` of the styl
 offset of the entry from the left edge in place of the step of the theme times the level less one. The letters of the
 title of an entry change by the `text-transform` of the entry style (a list entry keeps its label, such as `Figure 1:`,
 as it is), and so do the letters of the title of the part, before the text is made showable and measured; the numbers
-and the page labels never change.
+and the page labels never change. A title that holds TeX math (`NavMark.Content` is set) is laid out from its inline
+content instead of its plain text (`FlattenTitle`): the text of the title is the plain text of its parts, in the style
+of the entry, and each equation is drawn at the size of the entry as a formula inside the link of the entry; the entry
+is still one `TOCI` with one link, a line with an equation is cut into row items by `ImageLineItems`, its row is as high
+as the equation needs (the connector hairlines follow the row), and the outline of the document keeps the plain text. A
+title without math is laid out from its plain text as before.
 
 *Number column floor.* Every level measures the widest raw number of the level (`numberWidth`, the number and 0.6 em)
 and, next to it, what a stated gap needs at least (`numberNeed`, the widest number and the width of one space of the

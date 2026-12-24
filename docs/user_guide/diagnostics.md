@@ -82,7 +82,7 @@ used). See *Command-Line Reference*.
 | `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
 | `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
 | `PM0044` | Warning (Error, strict) | A picture option does nothing: unknown, or not used by the kind of picture |
-| `PM0045` | Warning (Error, strict) | An equation is shown as TeX: it cannot be drawn, or is in a heading |
+| `PM0045` | Warning (Error, strict) | An equation is shown as TeX because it cannot be drawn |
 | `PM0046` | Info | An installed font drew characters (`--system-fonts`); the output depends on this machine |
 | `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
 | `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
@@ -246,14 +246,15 @@ used). See *Command-Line Reference*.
   or an option is given twice with different values. The message names the option and the picture. It is an error in a
   strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
   Markdown*.
-- `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. Two
-  things cause it. The equation cannot be drawn: it has a syntax error, it uses a TeX command or environment that is
-  not supported (the message names it and its column), it uses a character that no bundled font has, or it is too large
-  or too complex. Or the equation stands where math is not drawn: a heading, a table cell, a caption, a term of a
-  definition list, or the text of a link. A numbered display equation that is shown as source still gets its number.
-  Rewrite or simplify the equation, or move it into the text of a paragraph. It is an error in a strict build, so a
-  document with a lost equation is not published. A document with `canvasnet-math: false` reports nothing, because there
-  the dollar signs are plain text. See *Math* in *Writing Markdown*.
+- `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. The
+  equation cannot be drawn: it has a syntax error, it uses a TeX command or environment that is not supported (the
+  message names it and its column), it uses a character that no bundled font has, or it is too large or too complex. It
+  is reported in every place that lays text out (a paragraph, a heading, a table cell, a caption, a term of a definition
+  list, or the text of a link), and a numbered display equation that is shown as source still gets its number. Rewrite
+  or simplify the equation. Math in a place that holds only plain text, such as the bookmarks or the title of the file,
+  is the TeX as typed and is not reported. `PM0045` is an error in a strict build, so a document with a lost equation is
+  not published. A document with `canvasnet-math: false` reports nothing, because there the dollar signs are plain text.
+  See *Math* in *Writing Markdown*.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
   pattern, a mask, a filter other than a plain background behind a label, an image that is a file or a web address (not

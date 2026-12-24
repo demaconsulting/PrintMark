@@ -173,6 +173,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSvgFeatureTests.cs"     # unit tests (SVG features)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathTests.cs"           # unit tests (TeX math)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerMathContextTests.cs"     # unit tests (TeX math places)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerSystemFontTests.cs"     # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/TestFormats.cs"                          # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
@@ -658,6 +659,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathTests.cs"        # unit tests (TeX math)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (TeX math places)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPictureOptionsTests.cs"  # unit tests (picture options)
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
@@ -800,6 +802,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs"     # unit tests (diagnostics)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs"  # unit tests (math in table rows)
 
   # PrintMarkLibrary-Layout-PageNumbering Review (one per unit)
   - id: PrintMarkLibrary-Layout-PageNumbering

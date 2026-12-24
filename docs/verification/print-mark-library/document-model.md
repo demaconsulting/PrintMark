@@ -89,3 +89,8 @@ or any list that changes after the producer changed its own is a failure.
   `MarkdownParserMathTests.cs`, which builds the model through the parser, as the cross-reference scenarios do): an
   inline equation exposes its TeX and its mode, a display equation is a block with its TeX, its label (or none), and its
   line and source name, and the source of an inline equation is the math as typed.
+- `DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText` (`PrintMark-DocumentModel-Math`):
+  content holds math when an equation is inside emphasis, strong text, strike-through, a superscript, a subscript, a
+  span, or a link (also inside two of them), and does not hold math for text, code, or a link that spells `$x$` as text
+  or code; empty content has none; the plain text of text and a link with an equation is `a $x$` (the math as typed);
+  and a null list throws `ArgumentNullException`.

@@ -290,3 +290,18 @@ sections:
                   stay the same.
                 tests:
                   - LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment
+
+              - id: PrintMark-LineBreaker-InlineMathNarrowest
+                title: >-
+                  The LineBreaker shall count an inline picture (an equation) for its whole width in the narrowest width
+                  of a text, and for half of its width in the narrowest width that does not break a word, so that a
+                  table whose column is too narrow for an equation, which the layout scales down to the column, is not
+                  reported as too narrow for its words until even half of the equation does not fit, and shall count
+                  every other word as before.
+                justification: |
+                  A cell with an equation must get the room that the equation needs when the table has it, and must not
+                  be reported as squeezed, with its words broken between characters, only because an equation is wider
+                  than its column and is drawn smaller.
+                tests:
+                  - LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured
+                  - LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum

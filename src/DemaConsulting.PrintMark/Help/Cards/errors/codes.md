@@ -67,7 +67,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0042 | Warning | An appendix marker has no effect (below level 1, or heading numbers off). |
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 | PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
-| PM0045 | Warning, Error in strict | An equation is shown as TeX: not drawable, or in a heading. |
+| PM0045 | Warning, Error in strict | An equation cannot be drawn and is shown as TeX. |
 | PM0046 | Info | An installed font drew characters (`UseSystemFonts`); the output depends on this machine. |
 
 ## Output, accessibility, and signatures

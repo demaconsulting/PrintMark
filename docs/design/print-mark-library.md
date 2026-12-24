@@ -311,19 +311,25 @@ destination inside the document.
   picture is remembered under. An option that does nothing (an attribute that nothing reads, an option that the kind
   does not use) is `PM0044`, a warning and an error in a strict project, so a picture never differs silently from what
   was asked for; a value that cannot be used is `PM0025`.
-- **TeX math**: `$...$` (inline) and `$$...$$` (display) in the text of a paragraph are TeX math with the rules of the
-  Pandoc extension `tex_math_dollars` (a dollar sign that has a space on the wrong side, or a digit after the closing
-  sign, is text, so prices stay text; never inside code). The parser reads them (`TexMathSyntax`, `InlineMath`, and
-  `MathBlock`), the `MathRenderer` has CanvasNet lay them out at the size of the text and translates the SVG into paths
-  and text of the bundled math font, so that they are vector graphics, never images, the `BlockLayouter` puts an inline
-  equation on the baseline of its line (the row grows up and down to hold it), centers a display equation on a row of
-  its own, and prints the number `(n)` of an equation that has a label (`{#eq:name}`) at the right edge and registers
-  the label for `@eq:name` references. Every equation is a `Formula` element with its TeX as alternative text and as
-  the replacement text of its drawing, so the file stays PDF/A and accessible. An equation that cannot be drawn (a
-  syntax error, a command that is not supported, a character that no font has, an equation that is too large) and math
-  in a heading, a table cell, a caption, a term, or a link is shown as its TeX source with the dollar signs and
-  reported as `PM0045`, a warning and an error in a strict project. The metadata key `canvasnet-math: false` turns math
-  off, so that the dollar signs are plain text and nothing is reported. The output is the same for the same input.
+- **TeX math**: `$...$` (inline) and `$$...$$` (display) are TeX math with the rules of the Pandoc extension
+  `tex_math_dollars` (a dollar sign that has a space on the wrong side, or a digit after the closing sign, is text, so
+  prices stay text; never inside code). The parser reads them wherever text is read (`TexMathSyntax`, `InlineMath`, and
+  `MathBlock`), the `MathRenderer` has CanvasNet lay them out at the size of the text of their place and translates the
+  SVG into paths and text of the bundled math font, so that they are vector graphics, never images, the `BlockLayouter`
+  puts an inline equation on the baseline of its line in a paragraph, a list item, a quotation, an admonition, a
+  footnote, a heading, a table cell, a caption, a definition term, link text, and the table of contents and the lists
+  (the row grows up and down to hold it), sets a display equation that cannot be a block as inline math, centers a
+  display equation that stands alone on a row of its own, and prints the number `(n)` of an equation that has a label
+  (`{#eq:name}`) at the right edge and registers the label for `@eq:name` references. Every equation is a `Formula`
+  element in the element of its place with its TeX as alternative text and as the replacement text of its drawing, so
+  the file stays PDF/A and accessible; an equation in link text is inside the link, whose clickable area covers it. An
+  equation that cannot be drawn (a syntax error, a command that is not supported, a character that no font has, an
+  equation that is too large) is shown as its TeX source with the dollar signs and reported as `PM0045`, a warning and
+  an error in a strict project, in every place. The places that only hold plain text (the bookmarks, the title of the
+  document, the running header and footer, the alternative text of a figure, the identifier of a heading, the title of a
+  cross-reference label) show the TeX source as typed, with the dollar signs, and report nothing. The metadata key
+  `canvasnet-math: false` turns math off, so that the dollar signs are plain text and nothing is reported. The output is
+  the same for the same input.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
   written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
   paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.

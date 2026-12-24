@@ -117,7 +117,7 @@ internal sealed partial class BlockLayouter
         var captionNode = table.Caption is { Count: > 0 } ? new StructureNode(StructureKind.Caption, tableNode) : null;
         var captionLabel = string.Empty;
         var captionItems = captionNode is null ? null : BuildCaption(table.Caption!, style.Number, style.Label, captionStyle, captionNode, table, ref _tableNumber, out captionLabel);
-        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Table, table.Caption!, captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Table, table.Caption!, captionLabel, table);
         RegisterCaptionLabel(table.Label, LabelKind.Table, captionNode is not null && style.Number ? _tableNumber : 0, captionNav?.Dest, table.Caption, table);
         if (captionItems is not null && captionAbove)
         {
@@ -241,13 +241,20 @@ internal sealed partial class BlockLayouter
     /// <param name="kind">Table or figure.</param>
     /// <param name="caption">The caption inlines.</param>
     /// <param name="labelText">The label that the caption prints (empty when it takes no number).</param>
+    /// <param name="block">The table or figure the caption is from, which names the place of the math of the caption in the table of contents.</param>
     /// <returns>The destination mark; its name counts the captions of the kind in the document.</returns>
-    private NavMark CaptionNav(NavKind kind, IReadOnlyList<IInline> caption, string labelText)
+    private NavMark CaptionNav(NavKind kind, IReadOnlyList<IInline> caption, string labelText, Block block)
     {
         var count = kind == NavKind.Table ? ++_tableDestinations : ++_figureDestinations;
         var plain = string.Join(' ', PlainOf(caption).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         var name = kind == NavKind.Table ? "pm:table-" : "pm:figure-";
-        return new NavMark(kind, name + count.ToString(CultureInfo.InvariantCulture), labelText.Trim(), plain, 0);
+
+        // The list of tables or figures draws the math of a caption; the plain text is what the bookmarks and the search read
+        return new NavMark(kind, name + count.ToString(CultureInfo.InvariantCulture), labelText.Trim(), plain, 0)
+        {
+            Content = InlineText.ContainsMath(caption) ? caption : null,
+            Origin = block
+        };
     }
 
     /// <summary>
@@ -316,10 +323,14 @@ internal sealed partial class BlockLayouter
         foreach (var cell in plan.Cells)
         {
             var cellWidth = columnX[cell.Column + cell.Span] - columnX[cell.Column];
-            wrapped.Add(LineBreaker.Break(cell.Items, Math.Max(cellWidth - (padLeft + padRight), 1), false));
+            wrapped.Add(LineBreaker.Break(FitPictures(cell.Items, Math.Max(cellWidth - (padLeft + padRight), 1)), Math.Max(cellWidth - (padLeft + padRight), 1), false));
         }
 
         var count = Math.Max(1, wrapped.Max(lines => lines.Count));
+
+        // A row with equations has lines of different heights: a line is as tall as its tallest equation needs, and a cell
+        // that is shifted down (middle or bottom alignment) is shifted by whole lines then, so that its lines stay in the slices
+        var picturesInRow = wrapped.Any(lines => lines.Any(line => line.Segments.Any(segment => segment.Picture is not null)));
 
         var isLastRow = rowIndex == rowTotal - 1;
         var isFirstRow = rowIndex == 0;
@@ -355,11 +366,37 @@ internal sealed partial class BlockLayouter
             _ => 0
         };
         var slices = new List<FlowRow>(count);
+
+        // How far a cell is shifted down, in half lines: a row with equations shifts by whole lines
+        int ShiftOf(int cellIndex)
+        {
+            var shift = slack * (count - wrapped[cellIndex].Count);
+            return picturesInRow ? shift & ~1 : shift;
+        }
+
         for (var s = 0; s < count; s++)
         {
             var first = s == 0;
             var last = s == count - 1;
-            var height = lineHeight + (first ? padTop : 0) + (last ? padBottom : 0);
+
+            // The equations of the lines that stand in this slice decide how far it grows above and below its line of text
+            var growUp = 0.0;
+            var growDown = 0.0;
+            if (picturesInRow)
+            {
+                for (var c = 0; c < wrapped.Count; c++)
+                {
+                    var at = s - (ShiftOf(c) / 2);
+                    if (at >= 0 && at < wrapped[c].Count)
+                    {
+                        var (up, down) = PictureGrowth(wrapped[c][at], lineHeight, baseline);
+                        growUp = Math.Max(growUp, up);
+                        growDown = Math.Max(growDown, down);
+                    }
+                }
+            }
+
+            var height = lineHeight + growUp + growDown + (first ? padTop : 0) + (last ? padBottom : 0);
             var items = new List<IRowItem>();
             if (fill is { } color)
             {
@@ -388,14 +425,23 @@ internal sealed partial class BlockLayouter
 
                 // The cell is shifted down by half lines (a middle or bottom aligned cell with fewer lines than the row):
                 // the line that starts in this slice, and whether it starts half a line into it, follow from that shift
-                var shift = slack * (count - lines.Count);
+                var shift = ShiftOf(c);
                 var offset = (2 * s) - shift;
                 var k = (offset + 1) >> 1;
                 if (k >= 0 && k < lines.Count)
                 {
                     var align = ColumnAlignment(columns, cell.Column);
                     var x = cellX + padLeft + AlignmentOffset(align, cellWidth - (padLeft + padRight), lines[k].Width);
-                    items.Add(new RowText(x, (first ? padTop : 0) + ((offset & 1) * lineHeight / 2), lineHeight, baseline, lines[k], cell.Node));
+                    var top = first ? padTop : 0;
+                    if (lines[k].Segments.Any(segment => segment.Picture is not null))
+                    {
+                        // The text and the equations of the line, cut into pieces; every cell of the slice has its text on one baseline
+                        items.AddRange(ImageLineItems(lines[k], x, lineHeight, baseline, cell.Node, out _, out _, top, growUp));
+                    }
+                    else
+                    {
+                        items.Add(new RowText(x, top + growUp + ((offset & 1) * lineHeight / 2), lineHeight, baseline, lines[k], cell.Node));
+                    }
                 }
             }
 

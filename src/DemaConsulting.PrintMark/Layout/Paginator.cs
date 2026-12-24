@@ -1365,7 +1365,10 @@ internal static partial class Paginator
                     RowImage image => image.Node,
                     _ => ((RowCellAnchor)item).Node
                 };
-                var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
+
+                // The element of an equation in a cell is inside the cell, so the cell is the element or its nearest ancestor
+                var cells = row.RowGroup?.Cells;
+                var order = cells is null ? 0 : IndexOfCell(cells, node);
                 pending.Add((order, pending.Count, new RowItemAt(item, rowTop, row.Height, row.Artifact)));
             }
 
@@ -1387,6 +1390,28 @@ internal static partial class Paginator
     private sealed record RowItemAt(IRowItem Item, double RowTop, double RowHeight, bool Artifact);
 
     /// <summary>
+    ///     Finds the cell that a node is the element of or is inside of (the formula of an equation in a cell).
+    /// </summary>
+    /// <param name="cells">The cell elements of the table row, left to right.</param>
+    /// <param name="node">The node of the item, or <see langword="null"/> for a decorative picture.</param>
+    /// <returns>The index of the cell; -1 when the node is in none of them.</returns>
+    private static int IndexOfCell(IReadOnlyList<StructureNode> cells, StructureNode? node)
+    {
+        for (var ancestor = node; ancestor is not null; ancestor = ancestor.Parent)
+        {
+            for (var i = 0; i < cells.Count; i++)
+            {
+                if (ReferenceEquals(cells[i], ancestor))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     ///     Places the collected text of rows: in the order collected, except that lines of one table row go cell by cell.
     /// </summary>
     private static void FlushRowText(List<PlacedItem> items, List<(int Order, int Sequence, RowItemAt Item)> pending, double left)
@@ -1405,7 +1430,13 @@ internal static partial class Paginator
                     items.Add(new PlacedSignatureField(new Area(left + field.X, at.RowTop + field.Top, field.Width, field.Height), field.Name, field.Node));
                     break;
                 case RowImage image:
-                    items.Add(new PlacedImage(new Area(left + image.X, at.RowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
+                    // The picture of a repeated header is decoration like its text: drawn as an artifact, with no element and no link
+                    items.Add(new PlacedImage(
+                        new Area(left + image.X, at.RowTop + image.Top, image.Width, image.Height),
+                        image.Image,
+                        at.Artifact ? null : image.Node,
+                        image.Drawing,
+                        at.Artifact ? null : image.Link));
                     break;
             }
         }

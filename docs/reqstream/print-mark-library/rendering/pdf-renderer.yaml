@@ -535,6 +535,19 @@ sections:
                 tests:
                   - PrintMarkCompiler_Compile_NumberedMath_HasNumbersReferencesAndReplacementText
 
+              - id: PrintMark-PdfRenderer-FormulaLinkArea
+                title: >-
+                  The PdfRenderer shall add a clickable area of the link, over the picture, for a formula that is the
+                  text of a link (an equation in link text), described by the TeX of the formula, inside the element of
+                  that link, so that the whole text of a link with an equation in it can be clicked and the link
+                  annotation stays in the element of the link, and shall add no area for any other picture.
+                justification: |
+                  A link that has an equation in its text is one link to a reader; if only the words around the
+                  equation could be clicked, the link would have a hole where the equation is, and the equation would
+                  be the one part of the link text that a person using the keyboard or a screen reader cannot reach.
+                tests:
+                  - PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation
+
               - id: PrintMark-PdfRenderer-TokenReplacementText
                 title: >-
                   The PdfRenderer shall draw each piece of a broken long token in a replacement-text span that holds the

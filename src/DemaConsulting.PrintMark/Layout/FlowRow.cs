@@ -77,7 +77,8 @@ internal sealed record RowStem(double X, double Width, double Bottom, Rgb Color,
 /// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
 /// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
 /// <param name="Inline">Whether the picture stands in a line of text: it is then drawn in the reading order of the text around it, not before it.</param>
-internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null, bool Inline = false) : IRowItem;
+/// <param name="Link">The link that the picture is the text of (an equation inside link text), or <see langword="null"/>; the clickable area of the link then covers the picture too.</param>
+internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null, bool Inline = false, StructureNode? Link = null) : IRowItem;
 
 /// <summary>
 ///     An empty table cell, which draws nothing but belongs to the structure.
@@ -357,4 +358,18 @@ internal enum NavKind
 /// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
 /// <param name="IsAppendix">Whether the heading is an appendix or part of one, so that its number is a letter.</param>
 /// <param name="Listed">Whether a table of contents lists the heading; <see langword="false"/> for a heading written with <c>{.unlisted}</c>.</param>
-internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false, bool Listed = true);
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false, bool Listed = true)
+{
+    /// <summary>
+    ///     Gets the inline content of the heading or caption when it holds TeX math, so that a table of contents or a list of
+    ///     figures or tables, which lays its entries out as lines of text, draws the math; <see langword="null"/> for a title
+    ///     without math, which is <see cref="Text"/>. The outline (the bookmarks) never draws: it shows <see cref="Text"/>.
+    /// </summary>
+    public IReadOnlyList<IInline>? Content { get; init; }
+
+    /// <summary>
+    ///     Gets the block that the title is from (the heading, the table, or the figure), which names the place in the diagnostics of
+    ///     <see cref="Content"/>; <see langword="null"/> when there is no content.
+    /// </summary>
+    public Block? Origin { get; init; }
+}

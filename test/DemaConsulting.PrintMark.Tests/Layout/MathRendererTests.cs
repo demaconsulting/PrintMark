@@ -83,6 +83,20 @@ public class MathRendererTests
     }
 
     /// <summary>
+    ///     Proves that the drawing of an equation is transparent (no white background of its own), so that it stands in the text on
+    ///     the color of its place (a table header, a box, a panel).
+    /// </summary>
+    [Fact]
+    public void MathRenderer_Render_Drawing_IsTransparent()
+    {
+        // Act
+        var math = Render("\\frac{a}{b}");
+
+        // Assert
+        Assert.True(math.Drawing!.Transparent);
+    }
+
+    /// <summary>
     ///     Proves that the characters of an equation are text in the math font of the bundled fonts (the letters are the
     ///     mathematical italic letters of Unicode, which is why the layout gives the TeX as replacement text).
     /// </summary>
@@ -148,6 +162,30 @@ public class MathRendererTests
         Assert.True(fraction.Ascent > letter.Ascent && fraction.Descent > letter.Descent + 2);
         Assert.True(display.Height > fraction.Height);
         Assert.True(big.Width > 1.5 * letter.Width && big.Ascent > 1.5 * letter.Ascent && big.Height > 1.5 * letter.Height);
+    }
+
+    /// <summary>
+    ///     Proves that the same TeX in places of different text sizes (the body, a heading, a table cell) is drawn once for each
+    ///     size, and that the drawing grows with the size, so that the equation of a heading is bigger than the one of the body.
+    /// </summary>
+    [Fact]
+    public void MathRenderer_Render_SeveralSizes_AreEachDrawnOnceAndGrowWithTheSize()
+    {
+        // Arrange
+        var renderer = new MathRenderer(FontLibrary.Default);
+        const string tex = "\\frac{a}{b} + x^2";
+
+        // Act
+        var body = renderer.Render(tex, false, 11, Black);
+        var heading = renderer.Render(tex, false, 24, Black);
+        var table = renderer.Render(tex, false, 9, Black);
+
+        // Assert
+        Assert.Same(body, renderer.Render(tex, false, 11, Black));
+        Assert.Same(heading, renderer.Render(tex, false, 24, Black));
+        Assert.Same(table, renderer.Render(tex, false, 9, Black));
+        Assert.True(heading.Width > body.Width * 2 && heading.Height > body.Height * 2);
+        Assert.True(table.Width < body.Width && table.Height < body.Height);
     }
 
     /// <summary>

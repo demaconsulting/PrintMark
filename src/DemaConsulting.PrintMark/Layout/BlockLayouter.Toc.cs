@@ -212,7 +212,25 @@ internal sealed partial class BlockLayouter
             var shown = TextTransforms.Apply(entry.Text, run.Transform);
             var text = isToc || entry.Label.Length == 0 ? shown : entry.Label + " " + shown;
             var titleWidth = Math.Max(contentWidth - indent - connectorWidth - numberColumn - reserved, LeastTitleWidth);
-            var lines = LineBreaker.Break([new TextItem(MakeShowable(run.Face, text, null, null), run)], titleWidth, false);
+
+            // The title is laid out as lines of text like any other text, so the math of a heading or caption is drawn in it
+            List<IInlineItem> titleItems;
+            if (entry.Content is { } titleContent && entry.Origin is { } origin)
+            {
+                titleItems = [];
+                if (!isToc && entry.Label.Length > 0)
+                {
+                    titleItems.Add(new TextItem(MakeShowable(run.Face, entry.Label + " ", null, null), run));
+                }
+
+                FlattenTitle(titleContent, run, itemNode, origin, titleItems);
+            }
+            else
+            {
+                titleItems = [new TextItem(MakeShowable(run.Face, text, null, null), run)];
+            }
+
+            var lines = LineBreaker.Break(FitPictures(titleItems, titleWidth), titleWidth, false);
             if (lines.Count == 0)
             {
                 lines = [new TextLine([], 0, 0)];
@@ -266,21 +284,32 @@ internal sealed partial class BlockLayouter
                 }
 
                 var width2 = segments.Sum(segment => segment.Width);
-                var text0 = new RowText(x, 0, lineHeight, baseline, new TextLine(segments, width2, 0), itemNode);
-                var rowItems = new List<IRowItem>(openStems.Select(open => (IRowItem)new RowStem(open.X, open.Width, lineHeight, open.Color, true)));
+                var entryLine = new TextLine(segments, width2, 0);
+
+                // A line with equations is cut into pieces of text and the equations; the row grows for a tall one
+                var grow = 0.0;
+                var rowHeight = lineHeight;
+                IRowItem[] entryItems = [new RowText(x, 0, lineHeight, baseline, entryLine, itemNode)];
+                if (segments.Any(segment => segment.Picture is not null))
+                {
+                    entryItems = ImageLineItems(entryLine, x, lineHeight, baseline, itemNode, out grow, out var growDown);
+                    rowHeight = lineHeight + grow + growDown;
+                }
+
+                var rowItems = new List<IRowItem>(openStems.Select(open => (IRowItem)new RowStem(open.X, open.Width, rowHeight, open.Color, true)));
                 if (drawn && l == 0)
                 {
-                    rowItems.AddRange(ConnectorLines(connector!, connectorRun.Color, indent, connectorWidth, baseline, style.Text.Size, runsOn ? lineHeight : null));
+                    rowItems.AddRange(ConnectorLines(connector!, connectorRun.Color, indent, connectorWidth, baseline + grow, style.Text.Size, runsOn ? rowHeight : null));
                 }
                 else if (runsOn)
                 {
-                    rowItems.Add(new RowStem(indent, connector!.Width, lineHeight, connectorRun.Color, true));
+                    rowItems.Add(new RowStem(indent, connector!.Width, rowHeight, connectorRun.Color, true));
                 }
 
-                rowItems.Add(text0);
+                rowItems.AddRange(entryItems);
                 var spaceBefore = isToc ? style.SpaceBefore : Math.Max(style.SpaceBefore, ListEntrySpace);
                 var gap = l == 0 ? Math.Max(_pending, spaceBefore) : 0;
-                _rows.Add(new FlowRow(gap, lineHeight, rowItems, !last, l, lines.Count));
+                _rows.Add(new FlowRow(gap, rowHeight, rowItems, !last, l, lines.Count));
             }
 
             if (runsOn)

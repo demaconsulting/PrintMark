@@ -469,6 +469,9 @@ These scenarios are in `MarkdownParserMathTests.cs` (`PrintMark-MarkdownParser-T
   two display equations are two blocks with their labels and their own lines.
 - `MarkdownParser_Math_InContainers_IsReadWhereverTextIs`: math is read in list items, quotations, headings, table
   cells, footnotes, and link text.
+- `MarkdownParser_Math_InCaptionsTermsAndDefinitions_IsRead`: math is read in the caption of a table, the caption of a
+  figure, a definition term, and a definition, and a `$$d$$` equation in a table cell and in a heading stays an inline
+  equation with the display flag set (there is no block to split).
 - `MarkdownParser_Math_InHeading_AnchorFollowsTheTypedText`: the text of a heading is the math as typed and its
   identifier is made from that text.
 - `MarkdownParser_Math_Off_LeavesDollarSignsAsText`: with math off the dollar signs are plain text, also in a footnote,

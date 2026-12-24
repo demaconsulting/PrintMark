@@ -205,20 +205,25 @@ theme sets and open down to the open depth. The layout carries the page labels o
 other; the space above the first row of a page is dropped, except that a row with `TopSpace` is placed that far below
 the top (the top space replaces the dropped space and is not added to it, and only the first row of a page uses it). A
 row with a navigation mark gets a `PlacedDestination` at its top. For each row the panels, rules, boxes, and pictures
-are added first (a `RowImage` becomes a `PlacedImage` that carries the same image or vector drawing, unchanged: the
-paginator does not look inside a picture) and the text lines after them, so that panels are drawn behind text. A panel
-that joins the row above also covers the space between them, unless the row is the first of its page. A `RowStem` (the
-vertical hairline of a drawn contents connector) is placed as a `PlacedRule` at its x from the left edge of the content:
-when it joins the row above and is not the first row of a page it starts at the bottom of the row above (`rowTop - gap`)
-and is `gap` higher than its `Bottom`, so the hairlines of the entries of a level are continuous; at the first row of a
-page, where nothing is above (also when the row keeps top space), it starts at the top of its row and is `Bottom` high.
-The text of a table row is placed cell by cell so that each cell is one element of the structure. Each text line becomes
-a `PlacedText`: its runs are laid out from the line origin and every space of a justified line is widened by
-`ExtraSpace`, so that the widths of the runs include the added space and the runs are contiguous. The run takes the
-letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width of the segment already includes the
-spacing of every character, so the positions need no change. For every stretch of runs that belong to one link a
-`PlacedLink` with the rectangle of that stretch is added after the text (a repeated table header, which is decoration,
-gets none).
+are added first (a `RowImage` that is not in a line of text becomes a `PlacedImage` that carries the same image or
+vector drawing, unchanged: the paginator does not look inside a picture) and the text lines after them, so that panels
+are drawn behind text. A picture that stands in a line of text (`RowImage.Inline`, an inline image or an equation) is
+placed with the text, in the order of the row; in a table row the items are placed cell by cell, and a picture belongs
+to the cell that is its element or the nearest ancestor of its element (`IndexOfCell`: the formula of an equation is a
+child of the cell, so the cell order does not put it first), and a picture carries the link of its text (`RowImage.Link`
+becomes `PlacedImage.Link`). In a repeated table header, which is decoration, an equation is placed with no element and
+no link, as the text is. A panel that joins the row above also covers the space between them, unless the row is the
+first of its page. A `RowStem` (the vertical hairline of a drawn contents connector) is placed as a `PlacedRule` at its
+x from the left edge of the content: when it joins the row above and is not the first row of a page it starts at the
+bottom of the row above (`rowTop - gap`) and is `gap` higher than its `Bottom`, so the hairlines of the entries of a
+level are continuous; at the first row of a page, where nothing is above (also when the row keeps top space), it starts
+at the top of its row and is `Bottom` high. The text of a table row is placed cell by cell so that each cell is one
+element of the structure. Each text line becomes a `PlacedText`: its runs are laid out from the line origin and every
+space of a justified line is widened by `ExtraSpace`, so that the widths of the runs include the added space and the
+runs are contiguous. The run takes the letter spacing of the style of its segment (`PlacedRun.LetterSpacing`); the width
+of the segment already includes the spacing of every character, so the positions need no change. For every stretch of
+runs that belong to one link a `PlacedLink` with the rectangle of that stretch is added after the text (a repeated table
+header, which is decoration, gets none).
 
 ##### Footnotes
 

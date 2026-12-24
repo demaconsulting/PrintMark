@@ -476,7 +476,8 @@ internal sealed record PlacedCellAnchor(Area Bounds, StructureNode Node) : Place
 /// <param name="Image">The image, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
 /// <param name="Node">The figure element the picture belongs to, or <see langword="null"/> for a decorative picture that is drawn as an artifact.</param>
 /// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
-internal sealed record PlacedImage(Area Bounds, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null) : PlacedItem(Bounds);
+/// <param name="Link">The link that the picture is the text of (an equation inside link text), or <see langword="null"/>; the renderer adds a clickable area of the link over the picture.</param>
+internal sealed record PlacedImage(Area Bounds, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null, StructureNode? Link = null) : PlacedItem(Bounds);
 
 /// <summary>
 ///     One page of a laid-out document: its number and the items to draw.

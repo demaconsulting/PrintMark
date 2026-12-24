@@ -523,6 +523,12 @@ internal sealed class PdfRenderer
                     break;
                 case PlacedImage picture:
                     DrawFigure(content, picture);
+                    if (picture.Link is { } pictureLink)
+                    {
+                        // An equation in link text is part of the link: its area is clickable too
+                        AddLinkArea(pdfPage, pictureLink, picture.Bounds, picture.Node?.Alt ?? string.Empty);
+                    }
+
                     break;
                 case PlacedText text:
                     DrawRunning(content, text);
@@ -1101,6 +1107,18 @@ internal sealed class PdfRenderer
             bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
+        AddLinkArea(pdfPage, link, bounds, string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)));
+    }
+
+    /// <summary>
+    ///     Adds one clickable area of a link: of a stretch of linked text, or of an equation in link text.
+    /// </summary>
+    /// <param name="pdfPage">The PDF page.</param>
+    /// <param name="link">The link element; it must be open, so the content of the area was just drawn.</param>
+    /// <param name="bounds">The area in layout coordinates.</param>
+    /// <param name="text">The text of the area, which describes the link for assistive technology (the TeX of an equation).</param>
+    private void AddLinkArea(PdfPage pdfPage, StructureNode link, Area bounds, string text)
+    {
         var height = _pageHeight;
         var area = new PdfRectangle(bounds.X, height - bounds.Bottom, bounds.Right, height - bounds.Y);
 
@@ -1118,7 +1136,7 @@ internal sealed class PdfRenderer
                 return;
             }
 
-            var label = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+            var label = text.Trim();
             _tagger.AddDestinationArea(pdfPage, link, area, link.Dest, label.Length > 0 ? label : link.Dest);
             return;
         }
@@ -1135,7 +1153,7 @@ internal sealed class PdfRenderer
             return;
         }
 
-        var description = string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)).Trim();
+        var description = text.Trim();
         if (description.Length == 0)
         {
             description = target.AbsoluteUri;

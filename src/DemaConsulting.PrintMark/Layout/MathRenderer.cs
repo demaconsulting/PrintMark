@@ -202,7 +202,7 @@ internal sealed class MathRenderer
         }
 
         const double unit = PointsPerPixel / Resolution;
-        return new RenderedMath(drawing, picture.Width * unit, picture.Ascent * unit, picture.Descent * unit, []);
+        return new RenderedMath(drawing with { Transparent = true }, picture.Width * unit, picture.Ascent * unit, picture.Descent * unit, []);
     }
 
     /// <summary>

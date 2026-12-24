@@ -120,6 +120,38 @@ public class StructureTaggerTests
     }
 
     /// <summary>
+    ///     Proves that the formula of an equation in link text is a child of the element of the link: the link stays one element
+    ///     and stays open while the equation is entered, so that its clickable areas can be added after it; and that the link text
+    ///     after the equation continues the same element. The formula carries the TeX as its alternative text and replacement text.
+    /// </summary>
+    [Fact]
+    public void StructureTagger_Enter_FormulaInsideALink_IsAChildOfTheLinkElement()
+    {
+        // Arrange: a paragraph with link text, an equation in the link, and link text again
+        using var document = PdfDocument.Create();
+        var tagger = new StructureTagger(document.StructureBuilder);
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, 0, "https://example.com/");
+        var formula = new StructureNode(StructureKind.Formula, link, alt: "x^2");
+
+        // Act
+        var first = tagger.Enter(link);
+        var math = tagger.Enter(formula);
+        var addedWhileInside = tagger.AddLinkArea(document.AddPage(new PdfRectangle(0, 0, 100, 100)), link, new PdfRectangle(1, 1, 20, 20), "https://example.com/", "x^2");
+        var second = tagger.Enter(link);
+
+        // Assert
+        Assert.Equal(PdfStandardStructureType.Formula, math.StandardType);
+        Assert.Same(first, math.Parent);
+        Assert.Equal("x^2", math.AlternateDescription);
+        Assert.Equal("x^2", math.ActualText);
+        Assert.True(addedWhileInside);
+        Assert.Same(first, second);
+        Assert.Equal(2, tagger.OpenCount);
+        tagger.Finish();
+    }
+
+    /// <summary>
     ///     Proves that entering the same node again keeps its element open and creates no new one, so that content on
     ///     several lines (and pages) belongs to one element.
     /// </summary>

@@ -27,24 +27,26 @@ signatories, the revision history, attachments, PDF/A, and custom fonts) are ver
 compile a project that is written to a scratch folder (or Markdown text) and read the PDF file back. The scenarios are
 in `PrintMarkLibraryFeatureTests.cs` and `PrintMarkLibraryPictureOptionsTests.cs`; the scenarios of TeX math (inline,
 display, and numbered equations, their numbers and references, their structure, and the switch that turns them off) are
-in `PrintMarkLibraryMathTests.cs`, and those of the tool in `MathIntegrationTests.cs`; the scenarios of signatories,
-signature fields, and the revision history are in the classes `SignatoryTests.cs` and `SignatureFieldTests.cs` of the
-Layout folder, whose tests carry the system prefix `PrintMarkLibrary_` and use only the public API. The scenarios of the
-text fidelity features (letter spacing, the gap between a number and its title, inline code and list typography, the
-content gap of the rules, character styles, the stacked layout of the signatories, their restated defaults, and the
-maintenance procedure sample) are in `PrintMarkLibraryTextFidelityTests.cs`, with those of
-`PrintMarkLibraryFeatureTests.cs` that belong to the same requirements. The scenarios of the fidelity polish features
-(the drawn connector and the leader spacing of the table of contents, the number gap below the old floor, the row gap of
-the stacked signatories, small capitals, the space kept at the top of a page, their restated defaults, and their wrong
-values) are in `PrintMarkLibraryFidelityPolishTests.cs`. The scenarios of the themed-project features (the furniture,
-rules, and mirrored frame of a sample theme, the section field, page templates of parts, heading numbers, kerning, and
-custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The scenarios of the help cards of the library (what the catalog
-teaches, how a host composes it, and that the examples compile through the public compiler) are in
-`PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs (fancy lists, heading attributes, page breaks,
-line blocks, and span attributes) are in `PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests
-with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
-PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
-verification documents of the subsystem and the unit.
+in `PrintMarkLibraryMathTests.cs`, those of math in every place that lays text out (headings, tables, captions, links,
+the contents, and the plain places) are in `PrintMarkCompilerMathContextTests.cs`, and those of the tool in
+`MathIntegrationTests.cs`; the scenarios of signatories, signature fields, and the revision history are in the classes
+`SignatoryTests.cs` and `SignatureFieldTests.cs` of the Layout folder, whose tests carry the system prefix
+`PrintMarkLibrary_` and use only the public API. The scenarios of the text fidelity features (letter spacing, the gap
+between a number and its title, inline code and list typography, the content gap of the rules, character styles, the
+stacked layout of the signatories, their restated defaults, and the maintenance procedure sample) are in
+`PrintMarkLibraryTextFidelityTests.cs`, with those of `PrintMarkLibraryFeatureTests.cs` that belong to the same
+requirements. The scenarios of the fidelity polish features (the drawn connector and the leader spacing of the table of
+contents, the number gap below the old floor, the row gap of the stacked signatories, small capitals, the space kept at
+the top of a page, their restated defaults, and their wrong values) are in `PrintMarkLibraryFidelityPolishTests.cs`. The
+scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme, the section field,
+page templates of parts, heading numbers, kerning, and custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The
+scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
+compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
+(fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
+`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
+tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
+Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
+unit.
 
 ## Test Environment
 
@@ -1334,8 +1336,11 @@ The brace form of diagram fences and the links to headings of other files are in
 
 #### TeX math
 
-The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and through a contained scope) and
-`MathIntegrationTests.cs` (the tool as a process):
+The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and through a contained scope),
+`PrintMarkCompilerMathContextTests.cs` (math in every place that lays text out, and the plain places; the scenarios are
+described with the Compiler unit, which verifies them: `PrintMark-Lib-TexMathEveryPlace`,
+`PrintMark-Lib-TexMathPlainText`, and `PrintMark-Lib-TexMathReported`), and `MathIntegrationTests.cs` (the tool as a
+process):
 
 - `PrintMarkLibrary_Math_InMemory_InlineDisplayAndNumberedEquations` (`PrintMark-Lib-TexMath`, a theory of PDF/A-3a, 3b,
   and 3u): a chapter with inline equations, an unnumbered display equation, two numbered ones, a reference ahead
@@ -1352,6 +1357,11 @@ The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and 
   levels): the tool compiles a document with equations and references with `--strict --pdfa` with exit code 0, nothing
   on the standard error, the text "see Equation 1 and Equation 2." with the numbers `(1)` and `(2)` and the price as
   text, and the same bytes on a second run.
+- `PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly` (`PrintMark-Lib-TexMathEveryPlace`, a
+  theory of three PDF/A levels): the tool compiles a document with an equation in a heading, a table header and body
+  cell, a caption, a term, and link text with `--strict --pdfa` with exit code 0 and nothing on the standard error (no
+  `PM0045`), and the only dollar signs in the text of the file are those of the title in the running header, which is
+  plain text.
 - `PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict` (`PrintMark-Lib-TexMathReported`): an equation
   with an unsupported command is the warning `PM0045` with the file, the line, and the command, exit code 0, and a file
   that shows the TeX source in its place; with `--strict` it is an error, exit code 1, and no file.

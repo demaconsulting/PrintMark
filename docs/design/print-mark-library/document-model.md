@@ -111,10 +111,14 @@ What the fields hold:
   is the alternative text, so the words of a sentence are the same whether the picture is drawn or written as text.
 - `InlineMath` is TeX math inside running text as the Pandoc rules of `tex_math_dollars` read it: `Tex` is the text
   between the dollar signs (trimmed), `Display` tells whether it was written with two dollar signs on each side, and
-  `Source` is the math as typed, with its dollar signs; the `PlainText` is `Source`, so where the layout does not draw
-  math (a heading, a table cell, a caption, a term, a link) the text is what the author typed, and the identifier of a
-  heading is made from it. `Label` (`eq:energy`, or null) and `Line` (one-based, 0 when unknown) belong to a display
-  equation that stays an inline, which is one inside emphasis or a link.
+  `Source` is the math as typed, with its dollar signs; the `PlainText` is `Source`, so where only plain text is held
+  (the bookmarks, the title of the document, the alternative text of an element, the running header and footer, the
+  title of a label, an anchor) the text is what the author typed, and the identifier of a heading is made from it; the
+  layout draws the math wherever it lays inline content out as text (a heading, a table cell, a caption, a term, a link,
+  and the table of contents). `Label` (`eq:energy`, or null) and `Line` (one-based, 0 when unknown) belong to a display
+  equation that stays an inline, which is one in a heading, a cell, a caption, a term, a link, or inside emphasis.
+  `InlineText.ContainsMath(content)` tells whether content holds math at any depth, so that a place can keep to its
+  plain text when it has none.
 - `MathBlock` is a display equation on a row of its own (the parser splits the paragraph around it): `Tex`, `Source`
   (the math as typed with its double dollar signs, which stands where the equation cannot be drawn), and `Label`, the
   identifier as written (`eq:energy`) of a numbered equation or null for an equation without a number. Its `SourceName`

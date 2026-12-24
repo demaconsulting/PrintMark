@@ -80,7 +80,7 @@ Constructs and their treatment:
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
 | `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
 | `{#tbl:id}`, `{#fig:id}` | `Label` of the table, figure, or code block | none |
-| `$x^2$` (the rules of Pandoc, below) | `InlineMath` with the TeX | none (`PM0045` at layout if not drawn) |
+| `$x^2$` (the rules of Pandoc, below) | `InlineMath` with the TeX | none (`PM0045` at layout if it cannot be drawn) |
 | `$$...$$`, with an optional `{#eq:name}` | `MathBlock`; the paragraph is split around it | none (`PM0045` at layout) |
 | `$` that opens no math (`costs $5 and $6`) | its text | none |
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
@@ -349,9 +349,11 @@ line) and records that the sources hold math (`ParseResult.HasMath`). `AddParagr
 display equation at the top level of its inlines into the text before it, a `MathBlock`, and the text after it; the
 breaks and blanks around the equation belong to neither part, and an equation that stands alone in its paragraph is
 only the block. A labeled equation keeps its label in the block, and the source of a `MathBlock` is the math as typed
-without the attribute block, because the layout writes the number. A display equation inside emphasis or a link stays an
-inline. Where the layout does not draw math (a heading, a table cell, a caption, a term, a link) the text of the inline
-is its source as typed, and the anchor of a heading is made from that text, so the anchor and the text agree.
+without the attribute block, because the layout writes the number. A display equation in a heading, a table cell, a
+caption, a term, link text, or inside emphasis stays an inline (there is no block to split), and the layout sets it as
+inline math. The text of the inline is its source as typed (`InlineMath.PlainText`), which is what the places that only
+hold plain text read, and the anchor of a heading is made from that text, so the anchor and the text agree. The layout
+draws the math wherever it lays text out.
 
 With `math` false the pipeline has no `TexMathParser` (a second shared pipeline), also for the text that is parsed
 again (a footnote, a table cell), so the dollar signs are text, emphasis inside them is read as emphasis, and nothing is

@@ -431,7 +431,12 @@ internal sealed partial class BlockLayouter
 
         RegisterHeadingLabel(heading, destination, number, depth, plain);
 
-        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false, heading.Listed);
+        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false, heading.Listed)
+        {
+            // A title with math is drawn with its math in the table of contents; the plain text above stays what the outline shows
+            Content = InlineText.ContainsMath(heading.Content) ? heading.Content : null,
+            Origin = heading
+        };
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
 
@@ -466,10 +471,19 @@ internal sealed partial class BlockLayouter
         var node = new StructureNode(StructureKind.Paragraph, parent);
         var run = CreateRunStyle(style.Text, frame.TextColor);
 
+        // The context of the paragraph is restored afterwards: a footnote reference lays its note out, with paragraphs, while
+        // the text of the paragraph that holds the reference is still being flattened
         var items = new List<IInlineItem>();
+        var outer = _inline;
         _inline = new InlineContext(frame, style.Text.LineHeight * style.Text.Size);
-        Flatten(paragraph.Content, run, node, paragraph, items);
-        _inline = null;
+        try
+        {
+            Flatten(paragraph.Content, run, node, paragraph, items);
+        }
+        finally
+        {
+            _inline = outer;
+        }
 
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
@@ -661,7 +675,7 @@ internal sealed partial class BlockLayouter
         // The column never takes so much of the frame that less than the minimum width is left for the text
         var columnWidth = column is null ? 0 : Math.Clamp(column.Gap, 0, Math.Max(frame.Width - MinimumWidth, 0));
         var textFrame = column is null ? frame : frame with { X = frame.X + columnWidth, Width = frame.Width - columnWidth };
-        var lines = LineBreaker.Break(items, textFrame.Width, style.Alignment == TextAlignment.Justify);
+        var lines = LineBreaker.Break(FitPictures(items, textFrame.Width), textFrame.Width, style.Alignment == TextAlignment.Justify);
         if (lines.Count == 0)
         {
             // A numbered heading without a title still shows its number
@@ -697,7 +711,8 @@ internal sealed partial class BlockLayouter
             {
                 var numberWidth = column.Run.Measure(column.Text);
                 var numberLine = new TextLine([new LineSegment(column.Text, column.Run, numberWidth)], numberWidth, 0);
-                rowItems = [new RowText(frame.X, 0, lineHeight, baseline, numberLine, node), .. rowItems];
+                // The number stands on the baseline of the first line, which a tall equation of the title has moved down
+                rowItems = [new RowText(frame.X, grow, lineHeight, baseline, numberLine, node), .. rowItems];
             }
 
             _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight + grow + growDown, rowItems, keepWithNext, i, lines.Count)

@@ -122,8 +122,9 @@ warning that stays a warning in strict mode; it comes from the parser and the bl
 `PM0041` (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target that
 has no number; found by the block layouter, warnings that are errors in strict mode), `PM0045` (TeX math that is shown
 as its TeX source: a syntax error, a command or environment that CanvasNet does not support, a character that no font
-has, an equation that is too large, or math in a heading, a table cell, a caption, a term, or a link, where math is not
-drawn; found by the block layouter, a warning that is an error in strict mode); the compiler and renderer `PM0009` (no
+has, or an equation that is too large, in any place where math is laid out; found by the block layouter, a warning that
+is an error in strict mode; math in a place that cannot carry a picture, such as the bookmarks or the title of the
+document, is plain text and is not reported); the compiler and renderer `PM0009` (no
 content, a note), `PM0010` (a link address that could not be written, a warning), `PM0011` (finding of the accessibility
 check, a warning), `PM0033` (no document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A
 check). Codes are never reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no
@@ -317,6 +318,14 @@ sources). The metadata is only known after the front matter is read, so the comp
 math is never parsed twice. Nothing is reported for a document with math off, and since no equation is numbered an
 `@eq:` reference has no target (`PM0039`). The unit also lists `PM0045` in `ApplyStrictToLayout`, as described under
 *The pipeline*.
+
+*Plain-text places.* The title of the document that is taken from the first heading (`PrintMarkCompiler` and
+`ProjectLoader` read `InlineText.ToPlainText(heading.Content)`) and a title from the metadata are strings, so math in a
+heading is the TeX source as typed, with its dollar signs, in the `Info.Title` and the XMP title of the file, and it
+is the same string that the running header shows when it reads the title; the outline (the bookmarks) is the plain text
+of the headings that the layout hands over, which has the same property. None of them is reported, because a string is
+not a place that can hold a picture, and none of them makes a strict build fail; only an equation with a problem is
+`PM0045`, where the heading or the table cell or any other text is laid out.
 
 #### Source validation
 

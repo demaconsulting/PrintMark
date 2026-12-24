@@ -96,7 +96,8 @@ Most keys are yours to choose. These are read by PrintMark itself:
 | `revisions` | The list of the revision history |
 | `canvasnet-math` | `false` (also `no` or `off`) leaves the dollar signs as text, see *Math* in *Writing Markdown* |
 
-Without a `title`, the title is the text of the first level-1 heading, then the name of the first input file without its
+Without a `title`, the title is the text of the first level-1 heading (math in it stays the TeX as typed, such as
+`The $x^2$ law`, because a title is plain text), then the name of the first input file without its
 folder and extension, then `Untitled`.
 
 `canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with

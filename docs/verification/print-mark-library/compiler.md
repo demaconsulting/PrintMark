@@ -13,9 +13,10 @@ files: none, a trusted scope, a scope that confines file access with each link m
 scope, and memory alone through the overload that returns bytes; the resolver doubles of `Layout/ResolverDoubles.cs` and
 a recording resolver prove which files were asked for), `PrintMarkCompilerFormatTests.cs` (every kind of picture that
 CanvasNet draws), and `PrintMarkCompilerPictureOptionsTests.cs` (the options of a picture, through every way of giving
-the compiler its files, in PDF/A, and in a strict project), and `PrintMarkCompilerMathTests.cs` (TeX math: the
+the compiler its files, in PDF/A, and in a strict project), `PrintMarkCompilerMathTests.cs` (TeX math: the
 structure, the text, and the replacement text of the equations, PDF/A and accessibility, the report of an equation that
-cannot be drawn, strict mode, and the switch that turns math off) that use the public API (`PrintMarkCompiler`,
+cannot be drawn, strict mode, and the switch that turns math off), and `PrintMarkCompilerMathContextTests.cs` (TeX math
+in every place that lays text out, and the plain places) that use the public API (`PrintMarkCompiler`,
 `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`, `PrintMarkProject`,
 `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files back with PdfKit
 (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and the embedded
@@ -257,28 +258,69 @@ others, or a diagnostic out of the order of the stages is a failure.
   warning. `PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025`: a size together with a scale and a theme that does
   not exist are the warning `PM0025` and the text of the image is written.
 - `PrintMarkCompiler_Compile_MathProblem_IsShownAsSourceAndReportedAsPM0045` (a theory of an unsupported command, a
-  syntax error, and a character that no font has),
-  `PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild` (a theory of an inline equation, a labeled display
-  equation, and a heading with math),
-  `PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsShownAsSourceAndReported`, and
-  `PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel` (in `PrintMarkCompilerMathTests.cs`,
-  `PrintMark-Compiler-StrictModeMath`): an equation that cannot be drawn is one `PM0045` warning of the source and the
-  line, with the reason (`\foo`, `syntax error`, or `no glyph`) in the message, the result is successful, and the text
-  of the PDF file holds the TeX as typed and no formula element; a strict project loaded from files fails with `PM0045`
-  as an error for each of the three documents while the same project that is not strict succeeds with the warning; math
-  in a heading, a table cell, and the text of a link is three `PM0045` warnings, the source is in the text, and the
-  equation in plain text is the only formula; and a strict project of two files with inline, display, and numbered
-  math, with references both ways, compiles with no diagnostic at each PDF/A level, with three formula elements, the
-  numbers read as "Equation 2" and "Equation 1", and no finding of the accessibility checker.
+  syntax error, and a character that no font has), `PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild` (a
+  theory of an inline equation, a labeled display equation, a heading, a table cell, and link text, each with a
+  problem), `PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsDrawnAndNotReported`,
+  `PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict`, and
+  `PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel` (in `PrintMarkCompilerMathTests.cs` and
+  `PrintMarkCompilerMathContextTests.cs`, `PrintMark-Compiler-StrictModeMath`): an equation that cannot be drawn is one
+  `PM0045` warning of the source and the line, with the reason (`\foo`, `syntax error`, or `no glyph`) in the message,
+  the result is successful, and the text of the PDF file holds the TeX as typed and no formula element; a strict project
+  loaded from files fails with `PM0045` as an error for each of the documents while the same project that is not strict
+  succeeds with the warning, and this holds in a heading, a pipe table cell, a caption, a list item, a term, a
+  definition, link text, a footnote, and an admonition (a theory of nine places, each with one warning and one error and
+  no formula); math that can be drawn in a heading, a table cell, and the text of a link is no warning, the equations
+  are the four formula elements of the structure, no dollar sign is in the text of the body, and the file has no finding
+  of the accessibility checker; and a strict project of two files with inline, display, and numbered math, with
+  references both ways, compiles with no diagnostic at each PDF/A level, with three formula elements, the numbers read
+  as "Equation 2" and "Equation 1", and no finding of the accessibility checker.
+- `PrintMarkCompiler_Compile_HeadingMath_BookmarksAndTitleArePlainTexWithoutADiagnostic`,
+  `PrintMarkCompiler_Compile_MetadataTitleWithDollarSigns_IsKeptAsTyped`, and
+  `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible`
+  (`PrintMark-Compiler-MathPlainText`): the headings `The $x^2$ law` and `Sub $\alpha$ part` are the titles of the
+  bookmarks with the TeX as typed, the title of the file is the first heading as typed (`The $x^2$ law`), a title of the
+  metadata with dollar signs is kept as typed, nothing is reported (also in a strict project with a table of contents
+  and the lists), and the headings still draw their equations as formula elements.
 - `PrintMarkCompiler_Compile_FrontMatterMathOff_LeavesTheDollarSignsAsText`,
-  `PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText`, and
+  `PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText`,
+  `PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText`, and
   `PrintMarkCompiler_Compile_Currency_IsNotMath` (`PrintMark-Compiler-MathSwitch`): a document whose front matter says
   `canvasnet-math: false` shows TeX that would be a problem, a display equation, and its label as the text that was
   typed, with no diagnostic and no formula, while the same text with `true` reports `PM0045` and gives another file; a
+  document with math in every place (a heading, a table, a caption, a term, a link, a list, and a footnote) shows the
+  dollar signs of each of them as text, with no formula and no diagnostic; a
   project with the metadata `canvasnet-math: false`, and the same project with the override of the metadata, give the
   same bytes with no diagnostic, also when strict, and the project without either fails with `PM0045` as an error;
   prices (`$5 and $6`, `$20,000 and $30,000`), an escaped dollar sign, and a spaced `$ b $` are text with no diagnostic
   and no formula, with math on.
+- `PrintMarkCompiler_Compile_MathInEveryPlace_IsAFormulaInTheElementOfItsPlace`,
+  `PrintMarkCompiler_Compile_MathInEveryPlace_KeepsTheReadingOrderOfTheStructure`,
+  `PrintMarkCompiler_Compile_MathInEveryPlace_IsDrawnWithOperationsInTheContentStream`,
+  `PrintMarkCompiler_Compile_MathOnAColoredBackground_DrawsNoWhiteBox`,
+  `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible` (a theory of PDF/A-3a, 3b, and
+  3u), `PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsDeterministic`,
+  `PrintMarkCompiler_Compile_InMemoryMathInEveryPlace_IsPdfAAndAccessible` (a theory of the same three levels),
+  `PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation`,
+  `PrintMarkCompiler_Compile_FootnoteDefinitionAndAdmonitionMath_AreFormulasInTheirElements`, and
+  `PrintMarkCompiler_Compile_HeadingMathProblem_IsReportedOnceAlsoWithATableOfContents` (in
+  `PrintMarkCompilerMathContextTests.cs`, `PrintMark-Lib-TexMathEveryPlace` and `PrintMark-Lib-TexMathReported`): a
+  document with math in a heading, the header and a body cell of a table, a caption, an ordered, an unordered, and a
+  task list item, a quotation, an admonition, a term and a definition, emphasis and strong text, a link, and a footnote
+  compiles with no diagnostic, and its sixteen equations are formula elements with the TeX as alternative text inside
+  `H1`, `Link`, `TH`, `TD`, `Caption`, `P`, `Lbl`, and `P` of the note as listed, with no figure and no finding of the
+  accessibility checker, and its elements other than the formulas are the same, in the same order and depth, as those of
+  the document with a letter in place of each equation; a document with fractions in a heading, a cell, and a caption
+  has three more filled paths than the one with letters in their place, no image, and no text of the TeX outside the
+  replacement text; the equation in a table header adds only the clip rectangle of its box to the page, so that no white
+  box is painted over the color of the header; a project with a table of contents and lists of tables and figures, a
+  figure whose caption has an equation (its alternative text is the caption as typed), and math in every place is strict
+  clean at each PDF/A level, valid, accessible, with the formulas inside the links of the entries of the contents and
+  the lists and inside the caption of the figure and a bookmark `1 Heading $E$ title`, and gives the same bytes on a
+  second compile and other bytes than the project with letters; a link with an equation has three clickable areas that
+  cover the link text without a gap wider than a space, one of them described by the TeX, in one link element that holds
+  the formula; a footnote, a definition list, and an admonition have their formulas inside the `Note`, the `Lbl` of the
+  term, and the paragraphs of the box; and a heading with an equation that has a problem is one `PM0045`, not one more
+  for its entry in the contents, whose text shows the source.
 - `PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible` (a theory of PDF/A-3a, 3b, and 3u),
   `PrintMarkCompiler_Compile_Math_IsDeterministic`,
   `PrintMarkCompiler_Compile_Math_IsFormulaStructureWithTheTexAsAlternativeText`,

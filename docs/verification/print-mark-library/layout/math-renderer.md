@@ -41,6 +41,11 @@ exception for any TeX text, or a hang is a failure.
   for another.
 - `MathRenderer_Render_Color_IsTheColorOfTheText`: the color that is passed is the color of every text run and every
   path of the drawing.
+- `MathRenderer_Render_Drawing_IsTransparent`: the drawing of an equation is marked transparent, so that no white box is
+  painted behind it.
+- `MathRenderer_Render_SeveralSizes_AreEachDrawnOnceAndGrowWithTheSize`: the same TeX at the sizes 9, 11, and 24 points
+  is three drawings, each kept (the same object when asked again), the drawing at 24 points is more than twice as wide
+  and as high as the one at 11 points, and the one at 9 points is smaller than it.
 - `MathRenderer_Render_UnsupportedCommand_IsAProblemThatNamesIt`: an unsupported command is reported by name, the
   equation has no drawing (it is neither dropped silently nor drawn with a marker, and the problem does not mention
   one), and two different unsupported commands are two problems, while a command that is used twice is named once.

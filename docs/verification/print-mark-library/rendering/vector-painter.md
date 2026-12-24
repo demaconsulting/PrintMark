@@ -38,6 +38,9 @@ different operator lists for one drawing is a failure.
 
 - `VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce`: a box is clipped to its rectangle, backed with a white
   rectangle of the same size, and the drawing is placed with one transformation that scales and flips it into the box.
+- `VectorPainter_Draw_TransparentDrawing_HasNoWhiteBacking` (`PrintMark-VectorPainter-Backing`): a drawing that is
+  marked transparent is clipped to its box and placed with one transformation, with the operators `q`, `re`, `W`, `n`,
+  and `cm` in that order, no rectangle is added before its first paint, and the state is restored at the end.
 - `VectorPainter_Draw_Drawing_NoImageOperators`: a drawing of a path and a text run writes no `Do` operator and no image
   object.
 - `VectorPainter_Draw_Box_EveryCoordinateLandsAtTheScaledPlaceInThePage`: in four boxes (other origins, sizes, and

@@ -279,7 +279,9 @@ a note (`PM0030`).
 ## Bookmarks
 
 The PDF file gets a bookmark outline, which a viewer shows as a navigation pane, built from the headings in document
-order. The `navigation.bookmarks` key of the theme controls it:
+order. A bookmark is plain text, so a heading with TeX math has its math as typed, such as `The $x^2$ law`; the table of
+contents and the lists draw the math of a heading or caption like the heading does. The `navigation.bookmarks` key of
+the theme controls it:
 
 | Key | Meaning |
 | ------------- | ----------------------------------------------------------------------------------- |

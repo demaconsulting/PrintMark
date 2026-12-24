@@ -211,7 +211,8 @@ public class SampleProjectTests
         Assert.Equal(
             ["Appendix A Pinned toolchain", "A.1 Compiler and libraries", "A.1.1 Verification of the archive", "A.2 Flashing tools", "Appendix B Calibration limits", "B.1 Temperature channel", "B.2 Pressure channel"],
             appendices);
-        var contents = pdf.FoldedText(1);
+        // The contents of the sample run over two pages (the heading with math of the build chapter is one more entry)
+        var contents = pdf.FoldedText(1) + " " + pdf.FoldedText(2);
         Assert.Contains("Appendix A", contents, StringComparison.Ordinal);
         Assert.Contains("Calibration limits", contents, StringComparison.Ordinal);
         Assert.Contains("B.2", contents, StringComparison.Ordinal);

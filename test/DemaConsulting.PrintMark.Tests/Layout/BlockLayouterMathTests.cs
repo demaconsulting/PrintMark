@@ -327,29 +327,22 @@ public class BlockLayouterMathTests
     }
 
     /// <summary>
-    ///     Proves that math in a heading, a table cell, a caption, a term, and link text is written as its TeX source with the
-    ///     dollar signs and reported once for each place (PM0045 warning), that the document is still laid out, and that the
-    ///     message says where math is drawn.
+    ///     Proves that math in a heading, a table cell, a term, and link text is drawn like math in a paragraph (this replaces the
+    ///     earlier behavior that wrote the TeX source of the math in these places and reported it): a picture for each, nothing
+    ///     reported, and none of the dollar signs written as text. The context tests of <see cref="BlockLayouterMathContextTests"/>
+    ///     check each place in detail.
     /// </summary>
     [Fact]
-    public void BlockLayouter_Layout_MathWhereItIsNotDrawn_IsItsSourceAndReported()
+    public void BlockLayouter_Layout_MathInHeadingCellTermAndLink_IsDrawn()
     {
         // Act
         var (rows, layouter) = Run("# Head $h$\n\n| col |\n|-----|\n| $c$ |\n\nTerm $t$\n:   Definition\n\n[Link $l$](https://example.com)\n");
 
         // Assert
         var text = string.Concat(rows.Select(TextOf));
-        Assert.Contains("Head $h$", text, StringComparison.Ordinal);
-        Assert.Contains("$c$", text, StringComparison.Ordinal);
-        Assert.Contains("Term $t$", text, StringComparison.Ordinal);
-        Assert.Contains("Link $l$", text, StringComparison.Ordinal);
-        Assert.Empty(rows.SelectMany(row => row.Items).OfType<RowImage>());
-        Assert.Equal(4, layouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.MathProblem));
-        Assert.All(layouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MathProblem), d =>
-        {
-            Assert.Equal(DiagnosticSeverity.Warning, d.Severity);
-            Assert.Contains("in the text of a paragraph", d.Message, StringComparison.Ordinal);
-        });
+        Assert.DoesNotContain("$", text, StringComparison.Ordinal);
+        Assert.Equal(4, rows.SelectMany(row => row.Items).OfType<RowImage>().Count());
+        Assert.Empty(layouter.Diagnostics);
     }
 
     /// <summary>

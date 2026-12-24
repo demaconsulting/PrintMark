@@ -1072,10 +1072,11 @@ sections:
               paragraph, and `$$...$$ {#eq:name}` is a numbered display equation (any other attribute block stays text);
               shall end the paragraph before a display equation and start a new one after it, so that the equation is
               a block of its own (a labeled equation also when it is alone); shall read math wherever text is read (a
-              heading, a list item, a quotation, a table cell, a footnote, a link) and never inside code; shall not read
-              the underscores and stars of math as emphasis; shall keep the math as typed for the places where it is
-              not drawn; shall read a text of hostile length in linear time; and shall read the dollar signs as plain
-              text when math is switched off.
+              heading, a list item, a quotation, a table cell, a caption, a definition term, a footnote, a link) and
+              never inside code; shall not read the underscores and stars of math as emphasis; shall keep the math as
+              typed, which is its plain text for the places that only hold plain text (the identifier of a heading, the
+              title, the outline); shall read a text of hostile length in linear time; and shall read the dollar signs
+              as plain text when math is switched off.
             justification: |
               Documents of the Pandoc pipeline write equations as TeX between dollar signs, and prices, amounts, and
               shell variables that contain a dollar sign must not turn into equations; the rules of Pandoc are what
@@ -1091,6 +1092,7 @@ sections:
               - MarkdownParser_Math_DisplayInParagraph_SplitsTheParagraph
               - MarkdownParser_Math_TwoDisplays_AreTwoBlocksWithTheirLines
               - MarkdownParser_Math_InContainers_IsReadWhereverTextIs
+              - MarkdownParser_Math_InCaptionsTermsAndDefinitions_IsRead
               - MarkdownParser_Math_InHeading_AnchorFollowsTheTypedText
               - MarkdownParser_Math_Off_LeavesDollarSignsAsText
               - MarkdownParser_Math_HostileText_IsLinear

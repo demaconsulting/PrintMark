@@ -38,9 +38,10 @@ parameters sets the property directly and does not copy again; the producers do 
 - **`PlacedItem`** (abstract, with `Bounds`): `PlacedText` (one line of text), `PlacedRule` (a horizontal rule),
   `PlacedFill` (a panel or bar), `PlacedLink` (the clickable rectangle of a link on one line), `PlacedDestination` (a
   named place that links and bookmarks jump to; it draws nothing), `PlacedCellAnchor` (an empty table cell that belongs
-  to the structure), `PlacedImage` (the picture of a figure: the PDF image of a picture drawn as pixels or the
-  `VectorDrawing` of a vector picture, with its figure element or none for a decorative picture), `PlacedSignatureField`
-  (an empty signature field with its name and table cell), and the decoration of page layers.
+  to the structure), `PlacedImage` (the picture of a figure or an equation: the PDF image of a picture drawn as pixels
+  or the `VectorDrawing` of a vector picture, with its figure or formula element or none for a decorative picture, and
+  the link that an equation in link text is the text of), `PlacedSignatureField` (an empty signature field with its name
+  and table cell), and the decoration of page layers.
 - **`PlacedDecoration`** (abstract, with whether it is drawn in front of the content, its opacity, and its rotation in
   degrees about the center of its box): `PlacedShape` (a filled and outlined rounded rectangle), `PlacedPicture` (a
   picture drawn into a rectangle that may be larger than the box that clips it), and `PlacedTextBlock` (the lines of a

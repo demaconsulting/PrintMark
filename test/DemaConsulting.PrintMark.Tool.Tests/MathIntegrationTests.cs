@@ -52,6 +52,37 @@ public class MathIntegrationTests
     }
 
     /// <summary>
+    ///     Test that a document with math in a heading, a table cell, a caption, a definition term, and link text (places that
+    ///     the tool used to write as TeX source with PM0045) compiles with --strict at every PDF/A level with exit code 0 and
+    ///     nothing on standard error, and that the text of the file has the dollar signs only where the title is plain text.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData("a3a")]
+    [InlineData("a3b")]
+    [InlineData("a3u")]
+    public void PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly(string level)
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(
+            Path.Join(folder.Path, "a.md"),
+            "# The $x^2$ law\n\n| Name | Value $v$ |\n|------|-----------|\n| a | $\\frac{1}{2}$ |\n\nTable: Caption $\\alpha$ here\n\n"
+            + "Term $t$\n:   Definition\n\nSee [the $z$ page](https://example.com/).\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "one.pdf", "--strict", "--pdfa", level);
+
+        // Assert
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0045", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        var text = PdfFile.AllText(PdfFile.Open(Path.Join(folder.Path, "one.pdf"))).ReplaceLineEndings(" ");
+        Assert.DoesNotContain("$", text.Replace("The $x^2$ law", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that an unsupported command is the warning PM0045 without --strict (the file is written with the TeX source
     ///     in place of the equation) and an error with --strict (exit code 1, no file).
     /// </summary>

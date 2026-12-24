@@ -1431,12 +1431,14 @@ sections:
 
       - id: PrintMark-Lib-TexMath
         title: >-
-          The library shall draw TeX math as vector graphics of the text of a paragraph with the rules of the Pandoc
+          The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a
+          list item, a quotation, an admonition, and a footnote, and also a heading, a table cell, a caption, a
+          definition term, link text, and the table of contents and the lists), with the rules of the Pandoc
           extension `tex_math_dollars` (`$...$` inline, standing on the baseline of its line, and `$$...$$` display,
-          centered on a row of its own, so that currency such as `$5 and $6` stays text), number the display equations
-          that have a label (`$$...$$ {#eq:name}`) and let `@eq:name` refer to them with the number and a link, tag
-          every equation as a formula with its TeX as alternative and replacement text, and give the same file for the
-          same input, a valid PDF/A file, and an accessible structure.
+          centered on a row of its own where it stands alone, so that currency such as `$5 and $6` stays text),
+          number the display equations that have a label (`$$...$$ {#eq:name}`) and let `@eq:name` refer to them
+          with the number and a link, tag every equation as a formula with its TeX as alternative and replacement
+          text, and give the same file for the same input, a valid PDF/A file, and an accessible structure.
         tags: [system]
         justification: |
           Technical and scientific documents are full of formulas; they are written as TeX between dollar signs in the
@@ -1458,14 +1460,73 @@ sections:
           - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
           - PrintMarkTool_Math_StrictPdfA_CompilesWithTheEquationNumbers
 
+      - id: PrintMark-Lib-TexMathEveryPlace
+        title: >-
+          The library shall draw TeX math in every place that lays inline text out, each equation on the baseline of
+          its text at the size and in the color of that text and as a formula inside the element of its place (a
+          heading, a table header or body cell, a caption of a table or a figure, a list item, an admonition, a
+          quotation, a footnote, a definition term and definition, the text of a link, and the entries of the table of
+          contents and the lists), shall let a table row grow for a tall equation without overlap and count the width
+          of an equation for the column of its cell, shall keep the link of link text with an equation in it one link
+          whose clickable area covers the equation, shall draw an equation without a background of its own, and shall
+          give a valid PDF/A file that passes the accessibility checks with the same reading order as the same
+          document without the equations.
+        tags: [system]
+        justification: |
+          The Pandoc pipeline that the authors know draws math everywhere; a document whose headings, tables, and
+          captions show TeX source, or fail a strict build, is a document that cannot be moved to PrintMark. An
+          equation is part of the sentence it is in, so it must follow the style, the element, and the link of the text
+          around it, and must not change the structure that assistive technology reads.
+        children:
+          - PrintMark-BlockLayouter-MathInHeadings
+          - PrintMark-BlockLayouter-MathInTables
+          - PrintMark-BlockLayouter-MathInCaptionsAndTerms
+          - PrintMark-BlockLayouter-MathInContents
+          - PrintMark-BlockLayouter-MathDisplayInline
+          - PrintMark-LineBreaker-InlineMathNarrowest
+          - PrintMark-Paginator-MathInTableRows
+          - PrintMark-PdfRenderer-FormulaLinkArea
+          - PrintMark-VectorPainter-Backing
+        tests:
+          - PrintMarkCompiler_Compile_MathInEveryPlace_IsAFormulaInTheElementOfItsPlace
+          - PrintMarkCompiler_Compile_MathInEveryPlace_KeepsTheReadingOrderOfTheStructure
+          - PrintMarkCompiler_Compile_MathInEveryPlace_IsDrawnWithOperationsInTheContentStream
+          - PrintMarkCompiler_Compile_MathOnAColoredBackground_DrawsNoWhiteBox
+          - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible
+          - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsDeterministic
+          - PrintMarkCompiler_Compile_InMemoryMathInEveryPlace_IsPdfAAndAccessible
+          - PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation
+          - PrintMarkCompiler_Compile_FootnoteDefinitionAndAdmonitionMath_AreFormulasInTheirElements
+          - PrintMarkTool_Math_InHeadingTableCaptionTermAndLink_StrictPdfA_CompilesCleanly
+
+      - id: PrintMark-Lib-TexMathPlainText
+        title: >-
+          The library shall use the TeX source of math as typed, with its dollar signs, as plain text, and report
+          nothing, in the places that cannot carry a picture: the bookmarks (the outline), the title of the document
+          that is taken from a heading or from the metadata, the text of the running header and footer, the
+          alternative text of a figure, the identifier of a heading, and the title of a cross-reference label.
+        tags: [system]
+        justification: |
+          A bookmark, a document title, and an alternative text hold characters, not pictures; Pandoc writes the TeX
+          source there, and a place that cannot hold a picture is not a problem of the author's document, so it must
+          not fail a strict build.
+        children:
+          - PrintMark-BlockLayouter-MathPlainText
+          - PrintMark-Compiler-MathPlainText
+        tests:
+          - PrintMarkCompiler_Compile_HeadingMath_BookmarksAndTitleArePlainTexWithoutADiagnostic
+          - PrintMarkCompiler_Compile_MetadataTitleWithDollarSigns_IsKeptAsTyped
+          - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible
+
       - id: PrintMark-Lib-TexMathReported
         title: >-
           The library shall show TeX math that it cannot draw (a syntax error, a command or environment that is not
-          supported, a character that no font has, an equation that is too large, and math in a heading, a table cell, a
-          caption, a term, or a link) as its TeX source, and report it as PM0045, a warning that names the reason and
-          the equation and that is an error in a strict project, shall draw no equation whose reasons it cannot give,
-          and shall read the dollar signs as plain text, with nothing reported, when the metadata key `canvasnet-math`
-          is `false`.
+          supported, a character that no font has, and an equation that is too large) as its TeX source, in every place
+          where math is laid out (a paragraph, a heading, a table cell, a caption, a term, link text, a list item, a
+          footnote, and an admonition), and report it as PM0045, a warning that names the reason and the equation and
+          that is an error in a strict project, shall report nothing for math in a place that cannot carry a picture,
+          shall draw no equation whose reasons it cannot give, and shall read the dollar signs as plain text, with
+          nothing reported, when the metadata key `canvasnet-math` is `false`, in every place.
         tags: [system]
         justification: |
           An equation that disappears, or that is drawn wrong, is a silent error in a technical document; the author
@@ -1480,6 +1541,9 @@ sections:
           - PrintMarkLibrary_Math_ProjectThroughAScope_IsStrictCleanAndCanBeSwitchedOff
           - PrintMarkTool_Math_UnsupportedCommand_IsAWarningAndAnErrorWithStrict
           - PrintMarkTool_Math_MetadataOff_LeavesTheDollarSignsAsText
+          - PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict
+          - PrintMarkCompiler_Compile_HeadingMathProblem_IsReportedOnceAlsoWithATableOfContents
+          - PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText
 
       - id: PrintMark-Lib-Images
         title: >-

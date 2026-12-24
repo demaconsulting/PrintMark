@@ -259,3 +259,10 @@ The repeated runs for cross-references are in `Layout/PaginatorCrossReferenceTes
 - `Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce`: a theme whose page template has an image layer that
   is not found and a text layer that does not fit its box, on three pages, gives one diagnostic of each, with no source
   and no line.
+- `BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder` and
+  `BlockLayouter_Paginate_RepeatedTableHeaderMath_IsDecorationInTheCopy` (`PrintMark-Paginator-MathInTableRows`, in
+  `Layout/BlockLayouterMathContextTests.cs`): in a table row of two cells with an equation in each the placed items come
+  as the text and the equation of the first cell, then those of the second (four runs of items of the cells, each cell
+  once), and a table with a repeated header whose header has an equation has the picture of the header in the structure
+  on the first page and, on every page that continues the table, a copy that is decoration (no element), one picture on
+  each page, with nothing reported.

@@ -114,6 +114,28 @@ public class VectorPainterTests
     }
 
     /// <summary>
+    ///     Proves that a transparent drawing (an equation, which stands in text on the color of its background) is clipped to its
+    ///     box and transformed like any drawing but has no white backing: the box is not painted before the drawing is.
+    /// </summary>
+    [Fact]
+    public void VectorPainter_Draw_TransparentDrawing_HasNoWhiteBacking()
+    {
+        // Arrange
+        var drawing = new VectorDrawing(200, 100, [Rectangle(new Rgb(255, 0, 0))], Transparent: true);
+
+        // Act
+        var operations = Paint(drawing);
+
+        // Assert: the clip of the box and the transform, and the first paint is the path of the drawing, not the box
+        Assert.Equal(["q", "re", "W", "n", "cm"], operations.Take(5).Select(operation => operation.Operator));
+        var firstPaint = operations.First(operation => operation.Operator is "f" or "S" or "B");
+        var beforeFirstPaint = operations.TakeWhile(operation => !ReferenceEquals(operation, firstPaint)).ToList();
+        Assert.DoesNotContain(beforeFirstPaint.Skip(4), operation => operation.Operator == "re");
+        Assert.Equal(1, operations.Count(operation => operation.Operator == "cm"));
+        Assert.Equal("Q", operations[^1].Operator);
+    }
+
+    /// <summary>
     ///     Proves that no image is drawn: the picture is paths and text only.
     /// </summary>
     [Fact]

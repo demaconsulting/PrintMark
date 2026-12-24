@@ -199,7 +199,7 @@ public class MarkdownParserMathTests
 
     /// <summary>
     ///     Proves that math is read in list items, block quotes, headings, table cells, footnotes, and link text, so that the
-    ///     layout can draw it where a paragraph holds it and write its source elsewhere.
+    ///     layout can draw it wherever it lays text out.
     /// </summary>
     [Fact]
     public void MarkdownParser_Math_InContainers_IsReadWhereverTextIs()
@@ -267,6 +267,31 @@ public class MarkdownParserMathTests
 
         CollectBlocks(result.Document.Blocks);
         Assert.Equal(["a", "b", "c", "d", "e", "f"], all.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that math is read in the caption of a table and of a figure, in a definition term and in a definition, and
+    ///     that a display equation written in a table cell or a heading stays an inline equation (it has no block to be in).
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Math_InCaptionsTermsAndDefinitions_IsRead()
+    {
+        // Act
+        var result = Parse("| h |\n|---|\n| $$d$$ |\n\nTable: Caption $t$\n\n![Figure $f$](fig.svg)\n\nTerm $e$\n:   Definition $g$\n\n# Head $$h$$ tail\n");
+
+        // Assert
+        var table = Assert.IsType<TableBlock>(result.Document.Blocks[0]);
+        var cell = Assert.IsType<InlineMath>(Assert.Single(table.Body[0].Cells[0].Content));
+        Assert.True(cell.Display);
+        Assert.Equal("d", cell.Tex);
+        Assert.Equal(["t"], table.Caption!.OfType<InlineMath>().Select(math => math.Tex));
+        var figure = result.Document.Blocks.OfType<FigureBlock>().Single();
+        Assert.Equal(["f"], figure.Caption.OfType<InlineMath>().Select(math => math.Tex));
+        var definitions = result.Document.Blocks.OfType<DefinitionList>().Single().Items[0];
+        Assert.Equal(["e"], definitions.Terms[0].Content.OfType<InlineMath>().Select(math => math.Tex));
+        Assert.Equal(["g"], Assert.IsType<Paragraph>(definitions.Definitions[0].Blocks[0]).Content.OfType<InlineMath>().Select(math => math.Tex));
+        var heading = result.Document.Blocks.OfType<Heading>().Single();
+        Assert.True(Assert.Single(heading.Content.OfType<InlineMath>()).Display);
     }
 
     /// <summary>

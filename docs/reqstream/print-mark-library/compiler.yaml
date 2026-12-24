@@ -787,10 +787,10 @@ sections:
           - id: PrintMark-Compiler-StrictModeMath
             title: >-
               The Compiler shall report TeX math that is shown as its source (PM0045: a syntax error, a command or
-              environment that is not supported, a character that no font has, an equation that is too large, and math
-              in a place where math is not drawn) as an error when the project is strict, so that the result is not
+              environment that is not supported, a character that no font has, and an equation that is too large, in any
+              place where math is laid out) as an error when the project is strict, so that the result is not
               successful, and as a warning otherwise, and shall write the TeX source in place of the equation in both
-              cases.
+              cases; math in a place that cannot carry a picture shall not be reported.
             justification: |
               A build that publishes controlled documents must not publish an equation that is shown as its TeX text
               without anyone noticing, while an author who is still writing wants the document with a warning, and
@@ -798,21 +798,36 @@ sections:
             tests:
               - PrintMarkCompiler_Compile_MathProblem_IsShownAsSourceAndReportedAsPM0045
               - PrintMarkCompiler_Compile_StrictProject_MathProblemFailsTheBuild
-              - PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsShownAsSourceAndReported
+              - PrintMarkCompiler_Compile_MathInHeadingCellAndLink_IsDrawnAndNotReported
               - PrintMarkCompiler_Compile_ProjectWithMath_IsStrictCleanAtEveryPdfALevel
+              - PrintMarkCompiler_Compile_MathProblemInEveryPlace_IsPM0045AndAnErrorWhenStrict
+
+          - id: PrintMark-Compiler-MathPlainText
+            title: >-
+              The Compiler shall give the bookmarks and the title of the document (from the first heading or from the
+              metadata) the TeX source of math as typed, with its dollar signs, and shall report nothing for it, also
+              in a strict project, while the heading itself draws the equation.
+            justification: |
+              The outline and the document information are strings; Pandoc writes the TeX source in them, and an
+              author must not be told that a bookmark is a problem.
+            tests:
+              - PrintMarkCompiler_Compile_HeadingMath_BookmarksAndTitleArePlainTexWithoutADiagnostic
+              - PrintMarkCompiler_Compile_MetadataTitleWithDollarSigns_IsKeptAsTyped
+              - PrintMarkCompiler_Compile_ProjectWithMathInEveryPlace_IsStrictCleanPdfAAndAccessible
 
           - id: PrintMark-Compiler-MathSwitch
             title: >-
               The Compiler shall draw TeX math by default and, when the metadata key `canvasnet-math` of the document
               (the front matter of the sources, the metadata of a project, or an override of it, for instance
               `--meta canvasnet-math=false`) is `false`, `no`, or `off` in any case, shall read the dollar signs as
-              plain text and report nothing about them.
+              plain text, in every place, and report nothing about them.
             justification: |
               A document that is full of dollar signs that are not equations must be able to say so once, in the way
               that the Pandoc filter of CanvasNet does, and every other document must be unchanged.
             tests:
               - PrintMarkCompiler_Compile_FrontMatterMathOff_LeavesTheDollarSignsAsText
               - PrintMarkCompiler_Compile_ProjectMathOff_LeavesTheDollarSignsAsText
+              - PrintMarkCompiler_Compile_MathOffInEveryPlace_LeavesTheDollarSignsAsText
               - PrintMarkCompiler_Compile_Currency_IsNotMath
 
           - id: PrintMark-Compiler-StrictModeCharacters

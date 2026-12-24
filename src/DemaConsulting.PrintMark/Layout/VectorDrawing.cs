@@ -207,10 +207,11 @@ internal sealed record VectorImage(DemaConsulting.PdfKit.PdfImage Image, double 
 /// </summary>
 /// <remarks>
 ///     The coordinates are in the units of the natural size of the picture (pixels of 1/96 inch; y grows downward), and the
-///     picture is white where nothing is drawn, like the pixels it replaces. The renderer scales the whole drawing to the
-///     size the picture is placed at.
+///     picture is white where nothing is drawn, like the pixels it replaces, unless it is transparent (an equation stands in
+///     text on whatever color the text has). The renderer scales the whole drawing to the size the picture is placed at.
 /// </remarks>
 /// <param name="Width">The natural width in drawing units, more than 0.</param>
 /// <param name="Height">The natural height in drawing units, more than 0.</param>
 /// <param name="Ops">The operations in drawing order.</param>
-internal sealed record VectorDrawing(double Width, double Height, IReadOnlyList<IVectorOp> Ops);
+/// <param name="Transparent">Whether nothing is drawn where the picture draws nothing, instead of an opaque white background.</param>
+internal sealed record VectorDrawing(double Width, double Height, IReadOnlyList<IVectorOp> Ops, bool Transparent = false);

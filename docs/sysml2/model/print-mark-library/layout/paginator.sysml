@@ -13,7 +13,8 @@ package PrintMarkLibrary_Paginator {
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFlowTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorFootnoteTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorCrossReferenceTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/PaginatorDiagnosticsTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterMathContextTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/paginator.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/paginator.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/paginator.yaml");

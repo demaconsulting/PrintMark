@@ -41,7 +41,7 @@ package PrintMarkLibrary_DocumentModel {
     }
 
     attribute def InlineMath :> Inline {
-        doc /* TeX math inside running text, as the Pandoc rules of tex_math_dollars read it: the TeX text between the dollar signs, whether it was written with two dollar signs on each side (display), and the math as typed, which is its plain text and stands where the math is not drawn; a display equation may carry a label and has the line where it starts. */
+        doc /* TeX math inside running text, as the Pandoc rules of tex_math_dollars read it: the TeX text between the dollar signs, whether it was written with two dollar signs on each side (display), and the math as typed, which is its plain text (the text of the places that only hold plain text, and of math that cannot be drawn); a display equation may carry a label and has the line where it starts. The inline content can be asked whether it holds math at any depth. */
         attribute tex : String;
         attribute display : Boolean;
         attribute source : String;

@@ -552,4 +552,34 @@ public class DocumentModelTests
         Assert.NotEqual(math, unnumbered);
         Assert.Empty(unnumbered.Attributes);
     }
+
+    /// <summary>
+    ///     Proves that inline content is asked whether it holds math at any depth (inside emphasis, strong, strike-through,
+    ///     superscript, subscript, a span, and a link), that text, code, and a typed note do not count, and that the plain text of
+    ///     the content keeps the math as typed.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineText_ContainsMath_FindsMathAtAnyDepthAndKeepsThePlainText()
+    {
+        // Arrange
+        var math = new InlineMath("x", false, "$x$");
+        IInline[] wrappers =
+        [
+            new Emphasis([math]),
+            new Strong([new TextRun("a"), math]),
+            new Strikethrough([math]),
+            new Superscript([math]),
+            new Subscript([math]),
+            new Span("c", [math]),
+            new Link("https://example.com/", [new Emphasis([math])])
+        ];
+
+        // Act / Assert
+        Assert.All(wrappers, wrapper => Assert.True(InlineText.ContainsMath([new TextRun("t"), wrapper])));
+        Assert.True(InlineText.ContainsMath([math]));
+        Assert.False(InlineText.ContainsMath([]));
+        Assert.False(InlineText.ContainsMath([new TextRun("$x$"), new CodeSpan("$x$"), new Emphasis([new TextRun("e")]), new Link("https://example.com/", [new TextRun("l")])]));
+        Assert.Equal("a $x$", InlineText.ToPlainText([new TextRun("a "), new Link("https://example.com/", [math])]));
+        Assert.Throws<ArgumentNullException>(() => InlineText.ContainsMath(null!));
+    }
 }

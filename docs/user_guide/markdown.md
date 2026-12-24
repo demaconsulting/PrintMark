@@ -195,22 +195,36 @@ An inline equation is a word of the line. It stands on the baseline of the text,
 (a fraction, a sum with limits) becomes higher, so lines without math are unchanged. An equation that is wider than the
 line, or than the room beside the number of a display equation, is scaled down to fit.
 
-Math is drawn only in the text of a paragraph, also in a list item, a block quotation, a footnote, emphasis, and strong
-text. In a heading, a table cell, a caption, the term of a definition list, and the text of a link it is not drawn: the
-TeX is written as typed, with its dollar signs, and `PM0045` reports it. The same happens to an equation that cannot be
-drawn: a syntax error, a TeX command or environment that is not supported (the message names it and its column), a
-character that no bundled font has, or an equation that is too large or too complex (more than 20,000 characters of
-TeX). A numbered equation that is shown as its source keeps its number. `PM0045` is a warning, and an error in a strict
-build.
+Math is drawn wherever PrintMark lays text out: a paragraph, list items (ordered, bulleted, task, and nested), block
+quotations, admonitions, footnotes, emphasis and strong text, headings, table cells (pipe, grid, and multi-line tables),
+the captions of tables and figures, the terms and definitions of definition lists, the text of a link, and the entries
+of the table of contents and of the lists of figures and tables. An equation takes the size and the color of the text
+around it: the math of a heading is as large as the heading, and the math of a table cell as large as the table text. A
+heading with math wraps and keeps with the next block as any heading does, and a table row that holds a tall equation
+grows to hold it, with the text of the other cells of the row on the same baseline; the width of an equation counts when
+the columns are sized, and an equation that is wider than its cell is scaled to it. A `$$...$$` equation that cannot be
+a block of its own (it is in a heading, a table cell, or a caption) is set as inline math in the text around it. The
+equation in the text of a link is part of the link, and the whole link text, the equation too, is clickable.
+
+Some places hold characters and not pictures: the bookmarks (the outline), the title of the document, the running header
+and footer, the alternative text of a figure, the anchor of a heading, and the title of a cross-reference label. In them
+the TeX is written as typed, with its dollar signs, as Pandoc writes math into plain text, and nothing is reported. The
+title of a document that is taken from a heading with math, such as `# The $x^2$ law`, is `The $x^2$ law`.
+
+An equation that cannot be drawn is written as typed, with its dollar signs, in every place, and `PM0045` reports it: a
+syntax error, a TeX command or environment that is not supported (the message names it and its column), a character that
+no bundled font has, or an equation that is too large or too complex (more than 20,000 characters of TeX). A numbered
+equation that is shown as its source keeps its number. `PM0045` is a warning, and an error in a strict build.
 
 To turn math off, set the metadata key `canvasnet-math` to `false` (also `no` or `off`) in the front matter, in the
-`metadata` of a project, or with `--meta canvasnet-math=false`. Dollar signs are then plain text and nothing is
-reported, which suits a document that is full of dollar amounts.
+`metadata` of a project, or with `--meta canvasnet-math=false`. Dollar signs are then plain text in every place and
+nothing is reported, which suits a document that is full of dollar amounts.
 
-In the tagged structure an inline equation is a `Formula` element inside its paragraph, and a display equation is a
-paragraph that holds a `Formula` and the text of its number. The TeX is the alternative text and the replacement text
-of the `Formula`, so a screen reader reads it and copied text carries it. The output is accepted at every PDF/A-3 level
-and by the PDF/UA checks, and is the same for the same input.
+In the tagged structure an inline equation is a `Formula` element inside the element of its text (the paragraph, the
+heading, the table cell, the caption, the label of the term, or the link), and a display equation is a paragraph that
+holds a `Formula` and the text of its number. The TeX is the alternative text and the replacement text of the
+`Formula`, so a screen reader reads it and copied text carries it. The output is accepted at every PDF/A-3 level and by
+the PDF/UA checks, and is the same for the same input.
 
 ## What Is Not Rendered
 
@@ -227,7 +241,7 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |
 | A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
-| An equation that cannot be drawn, or math in a heading, cell, or link | The TeX source is written | `PM0045` |
+| An equation that cannot be drawn | The TeX source is written, in any place | `PM0045` |
 
 A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition. In running text the tag
 of a known HTML element (`<span>`, `<sup>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break,

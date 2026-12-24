@@ -1299,14 +1299,15 @@ sections:
 
               - id: PrintMark-BlockLayouter-InlineMath
                 title: >-
-                  The BlockLayouter shall draw TeX math inside the text of a paragraph (also in a list item, a
-                  quotation, a footnote, and emphasis) as vector graphics on the line it stands in, at the font size and
-                  in the color of the text around it, as a word that is never split and that stands on the baseline of
-                  the line, with the part above the baseline as high as the equation says and the part below it hanging
-                  under the baseline; shall make the row grow upward by what the equation rises above the text and
-                  downward by what it hangs below the line, moving the text down by the first, so that no row is drawn
-                  over another; shall scale an equation that is wider than the line to the line; shall leave a line
-                  without math as it was; and shall give the same rows for the same input.
+                  The BlockLayouter shall draw TeX math inside the text of a paragraph (also in a list item of every
+                  kind, a quotation, an admonition, a footnote, and emphasis, strong, and struck text, and after a
+                  footnote reference in the same paragraph) as vector graphics on the line it stands in, at the font
+                  size and in the color of the text around it, as a word that is never split and that stands on the
+                  baseline of the line, with the part above the baseline as high as the equation says and the part
+                  below it hanging under the baseline; shall make the row grow upward by what the equation rises above
+                  the text and downward by what it hangs below the line, moving the text down by the first, so that no
+                  row is drawn over another; shall scale an equation that is wider than the line to the line; shall
+                  leave a line without math as it was; and shall give the same rows for the same input.
                 justification: |
                   A symbol or a formula in a sentence belongs on the line, standing on its baseline as it does in a
                   typeset document; a fraction or a sum with limits is taller than the text and must not be drawn over
@@ -1318,7 +1319,106 @@ sections:
                   - BlockLayouter_Layout_TallInlineMath_StaysInsideItsRowInAParagraphOfSeveralLines
                   - BlockLayouter_Layout_InlineMathWiderThanTheLine_IsScaledToTheLine
                   - BlockLayouter_Layout_MathInListQuoteAndEmphasis_IsDrawn
+                  - BlockLayouter_Layout_ListQuoteAdmonitionAndSpans_DrawTheirMath
+                  - BlockLayouter_Layout_MathAfterAFootnoteReference_IsStillDrawn
                   - BlockLayouter_Layout_Math_IsDeterministic
+
+              - id: PrintMark-BlockLayouter-MathInHeadings
+                title: >-
+                  The BlockLayouter shall draw TeX math in a heading as an equation on the baseline of the heading
+                  text, at the font size and in the color of the heading (so that the equation of a heading is bigger
+                  than the same equation in the body text), as a formula inside the heading element, shall make the
+                  row of a line with a tall equation grow up and down with the number of a numbered heading and its
+                  text on one baseline, shall wrap a heading with math and keep it with the next block as a heading
+                  without math, and shall report nothing for math that can be drawn.
+                justification: |
+                  A heading such as "The $O(n)$ bound" or "Energy $E=mc^2$" is part of every technical document, and the
+                  old pipeline drew the math in it; a heading that shows the TeX source instead looks broken and fails a
+                  strict build.
+                tests:
+                  - BlockLayouter_Layout_HeadingMath_IsDrawnAtHeadingSizeOnTheBaseline
+                  - BlockLayouter_Layout_HeadingWithTallMath_WrapsKeepsWithNextAndGrowsItsRow
+                  - BlockLayouter_Layout_NumberedHeadingWithTallMath_KeepsTheNumberOnTheBaseline
+                  - BlockLayouter_Layout_MathInHeadingCellTermAndLink_IsDrawn
+
+              - id: PrintMark-BlockLayouter-MathInTables
+                title: >-
+                  The BlockLayouter shall draw TeX math in the cells of a table (header and body cells of pipe, grid,
+                  and multi-line tables) on the baseline of the text of the row, at the size and in the color of the
+                  table text, as a formula inside the cell element; shall make a row with a tall equation as high as its
+                  tallest line needs, with the text of every cell of the row on one baseline and the equation inside its
+                  row, also for a middle or bottom aligned cell; shall give a column the width that its equation needs
+                  when the table has the room, and scale an equation that is wider than its cell to the cell; and shall
+                  keep every other row of the table as high as before.
+                justification: |
+                  Tables are where formulas and values are compared; a cell that shows the TeX, a row that is drawn over
+                  the one above it, or a column that is squeezed to nothing by an equation is a table that cannot be
+                  used.
+                tests:
+                  - BlockLayouter_Layout_PipeTableMath_IsDrawnInHeaderAndBodyCells
+                  - BlockLayouter_Layout_TallMathInATableCell_GrowsTheRowWithoutOverlap
+                  - BlockLayouter_Layout_MathInATableCell_CountsForTheColumnWidth
+                  - BlockLayouter_Layout_GridAndMultilineTableMath_IsDrawnInTheCells
+                  - BlockLayouter_Layout_MathInAMiddleAlignedTable_StaysInsideItsSlices
+
+              - id: PrintMark-BlockLayouter-MathInCaptionsAndTerms
+                title: >-
+                  The BlockLayouter shall draw TeX math in the caption of a table or a figure (as a formula inside the
+                  caption element, at the size of the caption, with its label and number as before), in a definition
+                  term and a definition (as a formula inside the label of the term, and inside the paragraph of the
+                  definition), and in the text of a link (as a formula inside the link element, with the text around it
+                  in the same link and the picture knowing its link, so that the clickable area covers it), also in a
+                  heading.
+                justification: |
+                  Captions, terms, and links are text like any other, and an author who writes a formula in them expects
+                  to see it there; a link with an equation in it is still one link.
+                tests:
+                  - BlockLayouter_Layout_TableCaptionMath_IsDrawnAndItsLabelTitleIsPlain
+                  - BlockLayouter_Layout_DefinitionListMath_IsDrawnInTermAndDefinition
+                  - BlockLayouter_Layout_LinkMath_IsInsideTheLinkElement
+
+              - id: PrintMark-BlockLayouter-MathInContents
+                title: >-
+                  The BlockLayouter shall lay the entries of the table of contents and of the lists of figures and
+                  tables out as lines of text that draw the math of the heading or caption (as a formula inside the link
+                  of the entry, on the baseline of the entry, at the size of the style of its level, with the row of the
+                  entry as high as the equation needs), shall report a problem of that math once, where the heading or
+                  caption is, and not again for the entry (the entry shows the source), and shall lay out an entry of a
+                  title without math as before.
+                justification: |
+                  The table of contents shows the titles of the document as lines of text, so a title with a formula
+                  must show the formula there too, and one equation with a problem is one problem, not one for each
+                  place that shows its title.
+                tests:
+                  - BlockLayouter_Paginate_TocEntryMath_IsDrawnAndTheOutlineIsPlain
+                  - BlockLayouter_Paginate_ListOfTablesMath_IsDrawnAndAProblemIsReportedOnce
+
+              - id: PrintMark-BlockLayouter-MathPlainText
+                title: >-
+                  The BlockLayouter shall use the TeX source of math as typed, with its dollar signs, as plain text, and
+                  report nothing, wherever a title is a plain string (the mark of a heading that the page furniture
+                  reads, the text of the destination of a heading or caption that the bookmarks show, the title of a
+                  cross-reference label of a heading or a caption, and the alternative text of a figure with a
+                  caption), and shall give the title of the label of an equation as its TeX.
+                justification: |
+                  A bookmark, a running header, and an alternative text cannot hold a picture; the TeX source is what
+                  Pandoc writes there, it is what the author typed, and a place that cannot hold a picture is not a
+                  problem of the author's document.
+                tests:
+                  - BlockLayouter_Layout_HeadingMathPlainTexts_AreTheTexSourceWithoutADiagnostic
+                  - BlockLayouter_Layout_TableCaptionMath_IsDrawnAndItsLabelTitleIsPlain
+                  - BlockLayouter_Paginate_TocEntryMath_IsDrawnAndTheOutlineIsPlain
+
+              - id: PrintMark-BlockLayouter-MathDisplayInline
+                title: >-
+                  The BlockLayouter shall set a display equation that cannot be a block of its own (it is in a heading,
+                  a table cell, a caption, a term, or link text) as inline math, in inline style, on the baseline of the
+                  text around it, at the size of that text.
+                justification: |
+                  Such a place has no row to center the equation in; the same equation in inline style is the one that
+                  fits a line of text, and the author still gets an equation, not a message.
+                tests:
+                  - BlockLayouter_Layout_DisplayMathInAHeadingOrCell_IsSetAsInlineMath
 
               - id: PrintMark-BlockLayouter-DisplayMath
                 title: >-
@@ -1356,14 +1456,16 @@ sections:
 
               - id: PrintMark-BlockLayouter-MathProblems
                 title: >-
-                  The BlockLayouter shall write an equation that cannot be drawn, and the math in a place where math is
-                  not drawn (a heading, a table cell, a caption, a definition term, and the text of a link), as the TeX
-                  source as typed with its dollar signs (a labeled display equation still has its number after the
-                  source), and shall report each as PM0045, a warning, with the reasons, the source, and the line.
+                  The BlockLayouter shall write an equation that cannot be drawn, in every place where math is laid out
+                  (a paragraph, a list item, a heading, a table cell, a caption, a definition term and definition, link
+                  text, and the entry of a table of contents or a list), as the TeX source as typed with its dollar
+                  signs (a labeled display equation still has its number after the source), and shall report each as
+                  PM0045, a warning, with the reasons, the source, and the line, once for each place of the equation.
                 justification: |
                   An equation that is lost, or drawn wrong, is a silent error in a technical document; the author must
                   see the source where the equation could not be drawn, and be told why, so that nothing the author
-                  typed disappears.
+                  typed disappears. Only a real problem of the equation is reported: a place that cannot hold a picture
+                  is not one.
                 tests:
-                  - BlockLayouter_Layout_MathWhereItIsNotDrawn_IsItsSourceAndReported
                   - BlockLayouter_Layout_MathWithProblems_IsItsSourceAndReported
+                  - BlockLayouter_Layout_MathProblemInAnyPlace_IsItsSourceAndPM0045

@@ -3,10 +3,10 @@
 #
 # These requirements describe what the VectorPainter unit must do: draw a vector drawing that layout placed in a box of
 # a page as the paths, text, gradients, and embedded images of the PDF file (never as one image of the whole drawing),
-# scaled to its box, clipped to it, and backed with white, with the exact line, color, gradient, and opacity that the
-# drawing states and with real text in the embedded fonts, and give the same operations for the same drawing. Each is a
-# child of the Rendering subsystem requirement it helps satisfy, states one criterion that a unit test can show, and
-# links down to the PdfKit requirement it relies on.
+# scaled to its box, clipped to it, and backed with white (unless it is transparent), with the exact line, color,
+# gradient, and opacity that the drawing states and with real text in the embedded fonts, and give the same operations
+# for the same drawing. Each is a child of the Rendering subsystem requirement it helps satisfy, states one criterion
+# that a unit test can show, and links down to the PdfKit requirement it relies on.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -37,16 +37,19 @@ sections:
 
               - id: PrintMark-VectorPainter-Backing
                 title: >-
-                  The VectorPainter shall draw an opaque white rectangle of the box behind every drawing and clip the
-                  drawing to the box, so that nothing is drawn outside the box and a drawing looks the same on a page of
-                  any color.
+                  The VectorPainter shall draw an opaque white rectangle of the box behind every drawing, except a
+                  drawing that is marked transparent, and clip the drawing to the box, so that nothing is drawn outside
+                  the box and a drawing looks the same on a page of any color.
                 justification: |
                   A picture drawn as pixels is opaque white where it draws nothing; a vector drawing replaces the pixels
-                  and must not look different on a colored page or run over the text around it.
+                  and must not look different on a colored page or run over the text around it. An equation in the text
+                  of a heading, a table cell, or a box has the color of that place behind it, so a white box around it
+                  would be seen on every colored background.
                 children:
                   - PrintMark-Shared-PdfKit-VectorContent
                 tests:
                   - VectorPainter_Draw_Box_ClippedBackedWhiteAndTransformedOnce
+                  - VectorPainter_Draw_TransparentDrawing_HasNoWhiteBacking
 
               - id: PrintMark-VectorPainter-Paths
                 title: >-

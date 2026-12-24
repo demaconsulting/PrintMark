@@ -20,12 +20,16 @@ sections:
                   around it, in the color of that text, as a vector drawing of paths and text of the math font that the
                   library bundles, never as an image, and shall give the width, the height above the baseline, and the
                   height below the baseline of the equation in points, with the baseline that CanvasNet reports, so
-                  that an equation can stand on the baseline of a line of text; it shall give the same drawing for the
-                  same TeX, mode, size, and color, and draw an equation that is used again once.
+                  that an equation can stand on the baseline of a line of text; it shall mark the drawing transparent
+                  (it has no background of its own); and it shall give the same drawing for the same TeX, mode, size,
+                  and color, and draw an equation that is used again once, also when the same TeX is used in places
+                  of different text sizes (each size is drawn once).
                 justification: |
                   Equations are drawings that must stay sharp at any zoom and print resolution, keep their glyphs as
                   text of an embedded font, and stand on the baseline of the sentence they are in; the layout and the
-                  file must be the same for the same input, however often an equation is used.
+                  file must be the same for the same input, however often an equation is used. An equation stands in
+                  headings, table cells, and boxes that have a color of their own, and a white box around it would show
+                  on all of them.
                 children:
                   - PrintMark-Shared-CanvasNet-TexMath
                 tests:
@@ -35,6 +39,8 @@ sections:
                   - MathRenderer_Render_TallMath_HasAscentAndDescentBeyondALetter
                   - MathRenderer_Render_SameInput_GivesTheSameDrawingAndIsCached
                   - MathRenderer_Render_Color_IsTheColorOfTheText
+                  - MathRenderer_Render_Drawing_IsTransparent
+                  - MathRenderer_Render_SeveralSizes_AreEachDrawnOnceAndGrowWithTheSize
 
               - id: PrintMark-MathRenderer-Problems
                 title: >-

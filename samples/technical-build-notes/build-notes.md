@@ -110,6 +110,8 @@ The compile stages take most of the time, as @fig:times shows.
 
 ![Build time per stage for a typical release build, in minutes](images/build-times.png){#fig:times width=60%}
 
+## Expected run time $E[T]$
+
 The elapsed time $T$ of one run is the sum of the times $t_i$ of its $n$ stages, and the compile stage is the largest
 term. A failed run starts again from the first step, so when a run fails with the probability $p$, the expected time is
 longer by the factor $1/(1-p)$:
@@ -121,7 +123,16 @@ a release the sum reads
 
 $$T = t_{\mathrm{compile}} + t_{\mathrm{link}} + t_{\mathrm{sign}} + t_{\mathrm{package}}$$
 
-and @eq:expected multiplies it by the expected number of runs.
+and @eq:expected multiplies it by the expected number of runs. @tbl:expected gives the factor for three failure
+probabilities, for a run of 20 minutes.
+
+Table: Expected time of a run for the failure probability $p$ {#tbl:expected}
+
+| Failure probability $p$ | Factor $\frac{1}{1-p}$ | Expected time (min) |
+| :---------------------- | ---------------------: | ------------------: |
+| 0.05 | $1.05$ | 21.1 |
+| 0.10 | $1.11$ | 22.2 |
+| 0.25 | $1.33$ | 26.7 |
 
 A signed image goes through the boot sequence in @fig:boot before it runs. The sequence was drawn in Visio and is
 shown as it is saved.

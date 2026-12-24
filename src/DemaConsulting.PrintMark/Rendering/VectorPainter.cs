@@ -13,7 +13,8 @@ namespace DemaConsulting.PrintMark.Rendering;
 ///         The painter knows how to write the operations of a drawing and nothing else: it draws no structure and decides no
 ///         tagging (the caller wraps the call in the figure's marked content or in an artifact), it reads no layout, and it
 ///         touches no file. The picture is clipped to the box it is placed in and starts with an opaque white rectangle, which
-///         is what the pixels it replaces have, so that a picture looks the same on any page color.
+///         is what the pixels it replaces have, so that a picture looks the same on any page color; a drawing that is marked
+///         transparent (an equation, which stands in text on the background of the text) has no such rectangle.
 ///     </para>
 ///     <para>
 ///         One transform maps the drawing (units of 1/96 inch, y growing downward) to the box, so every coordinate of the
@@ -50,9 +51,13 @@ internal static class VectorPainter
         var bottom = pageHeight - yTop - height;
         content.SaveState();
 
-        // Nothing is drawn outside the box, and the box is white where the picture draws nothing
+        // Nothing is drawn outside the box, and the box is white where the picture draws nothing (not for an equation, which
+        // stands in text on the color of the text's background)
         content.Rectangle(x, bottom, width, height).Clip().EndPath();
-        content.SetFillColor(PdfColor.White).Rectangle(x, bottom, width, height).Fill();
+        if (!drawing.Transparent)
+        {
+            content.SetFillColor(PdfColor.White).Rectangle(x, bottom, width, height).Fill();
+        }
 
         // The drawing has y growing downward from its top-left corner: scale it to the box and flip it
         content.Transform(new PdfMatrix(width / drawing.Width, 0, 0, -height / drawing.Height, x, pageHeight - yTop));

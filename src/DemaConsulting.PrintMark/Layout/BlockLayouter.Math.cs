@@ -9,12 +9,23 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Inline math</b> (<see cref="InlineMath"/>) is drawn by the <see cref="MathRenderer"/> at the size of the text
-///         around it and sits on the baseline: the part of the equation above its baseline is as high as the equation says,
-///         and the part below it hangs under the baseline, so the row of a line with a tall equation (a fraction, a sum with
-///         limits) grows upward for the height above the text and downward for the depth below it, and no row is drawn over
-///         another. A line without math is unchanged. In the structure the equation is a <c>Formula</c> element inside the
-///         paragraph, with the TeX text as its alternative text.
+///         <b>Inline math</b> (<see cref="InlineMath"/>) is drawn by the <see cref="MathRenderer"/> wherever inline content is
+///         laid out as lines of text: a paragraph (also in a list item, a block quote, an admonition, a footnote, and a
+///         definition), a heading, a table cell, a caption of a figure or a table, a definition term, link text, emphasis, and
+///         the entries of the table of contents and the lists of figures and tables. It is drawn at the size and in the color of
+///         the text around it (the size of a heading is the size of the heading) and sits on the baseline: the part of the
+///         equation above its baseline is as high as the equation says, and the part below it hangs under the baseline, so the
+///         row of a line with a tall equation (a fraction, a sum with limits) grows upward for the height above the text and
+///         downward for the depth below it, and no row is drawn over another. A line without math is unchanged. In the structure
+///         the equation is a <c>Formula</c> element inside the element of its text (the paragraph, the heading, the cell, the
+///         caption, the term, the link), with the TeX text as its alternative text. An equation that is wider than the room it is
+///         broken in (the line, the cell, the title of an entry) is scaled to fit it, as a picture is.
+///     </para>
+///     <para>
+///         <b>Display math written inline.</b> A display equation (<c>$$x$$</c>) that cannot be a block of its own (it is in a
+///         heading, a table cell, a caption, a term, or link text) is set as inline math, in inline style, on the baseline: the
+///         context has no block to center it in. An equation that is alone in its paragraph (also in a list item or a block
+///         quote) is a <see cref="MathBlock"/> instead.
 ///     </para>
 ///     <para>
 ///         <b>Display math</b> (<see cref="MathBlock"/>) is one row that is never split: the equation centered in the frame,
@@ -25,9 +36,11 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         included. A paragraph, and with it the structure element, holds the formula and the number.
 ///     </para>
 ///     <para>
-///         <b>When math is not drawn.</b> An equation with a problem (see <see cref="MathRenderer"/>), and math anywhere but in
-///         the text of a paragraph (a heading, a table cell, a caption, a term, a link), is written as its TeX source with
-///         the dollar signs, so nothing is lost, and reported as <see cref="DiagnosticCodes.MathProblem"/>.
+///         <b>When math is written as source.</b> An equation with a problem (see <see cref="MathRenderer"/>) is written as its
+///         TeX source with the dollar signs, so nothing is lost, and reported as <see cref="DiagnosticCodes.MathProblem"/>, in
+///         every context. A place that cannot hold a picture is not a problem: the outline, the document title, the page
+///         furniture, the alternative text of an element, an anchor, and the title of a cross-reference read the plain text of the
+///         math (its source as typed) and report nothing.
 ///     </para>
 /// </remarks>
 internal sealed partial class BlockLayouter
@@ -72,16 +85,8 @@ internal sealed partial class BlockLayouter
     /// <param name="items">The list that receives the item.</param>
     private void FlattenMath(InlineMath math, RunStyle style, StructureNode parent, Block block, List<IInlineItem> items)
     {
-        // Only the text of a paragraph draws math: a heading, a cell, a caption, and a term are measured and listed as text,
-        // and a link cannot hold a picture that is not its own
-        if (_inline is not { } context || block is not Paragraph || style.Link is not null)
-        {
-            ReportMath(block.SourceName, math.Line > 0 ? math.Line : block.Line, math.Source, "math is drawn in the text of a paragraph, not in a heading, a table cell, a caption, a term, or a link");
-            AddText(math.Source, style, block, items);
-            return;
-        }
-
-        var rendered = Equations.Render(math.Tex, math.Display, style.Size, style.Color);
+        // Inline style at the size and in the color of the text around the equation, also for display math written inline
+        var rendered = Equations.Render(math.Tex, false, style.Size, style.Color);
         if (!rendered.IsDrawn)
         {
             ReportMath(block.SourceName, math.Line > 0 ? math.Line : block.Line, math.Source, string.Join("; ", rendered.Problems));
@@ -89,10 +94,63 @@ internal sealed partial class BlockLayouter
             return;
         }
 
-        // An equation wider than the line is made to fit it, as a figure is
-        var scale = Math.Min(1, context.Frame.Width / rendered.Width);
-        var formula = new StructureNode(StructureKind.Formula, parent, alt: math.Tex);
-        items.Add(new InlineImageItem(rendered.Width * scale, new InlinePicture(rendered.Ascent * scale, null, rendered.Drawing, formula, rendered.Descent * scale), style));
+        // The equation of link text is inside the link element, so that the link and its text stay one element; a wider
+        // equation than the room is scaled where the lines are broken
+        var formula = new StructureNode(StructureKind.Formula, style.Link ?? parent, alt: math.Tex);
+        items.Add(new InlineImageItem(rendered.Width, new InlinePicture(rendered.Ascent, null, rendered.Drawing, formula, rendered.Descent), style));
+    }
+
+    /// <summary>
+    ///     Adds the content of a title to the items of an entry of a table of contents or a list: the text as plain text and
+    ///     the math drawn, so that the entry shows what the heading or caption shows.
+    /// </summary>
+    /// <remarks>
+    ///     The formatting of the title (emphasis, links, spans) does not carry to the entry, which has the style of its level; a
+    ///     cross-reference is the text that it prints. The problems of the math were reported where the heading or caption was
+    ///     laid out, so they are not reported again.
+    /// </remarks>
+    /// <param name="content">The inline content of the heading or caption.</param>
+    /// <param name="style">The style of the entry, with the link of the entry.</param>
+    /// <param name="parent">The structure element of the entry.</param>
+    /// <param name="block">The heading, table, or figure the title is from.</param>
+    /// <param name="items">The list that receives the items.</param>
+    private void FlattenTitle(IReadOnlyList<IInline> content, RunStyle style, StructureNode parent, Block block, List<IInlineItem> items)
+    {
+        foreach (var inline in content)
+        {
+            switch (inline)
+            {
+                case InlineMath math:
+                    var before = _diagnostics.Count;
+                    FlattenMath(math, style, parent, block, items);
+                    _diagnostics.RemoveRange(before, _diagnostics.Count - before);
+                    break;
+                case Emphasis emphasis:
+                    FlattenTitle(emphasis.Content, style, parent, block, items);
+                    break;
+                case Strong strong:
+                    FlattenTitle(strong.Content, style, parent, block, items);
+                    break;
+                case Strikethrough strike:
+                    FlattenTitle(strike.Content, style, parent, block, items);
+                    break;
+                case Superscript superscript:
+                    FlattenTitle(superscript.Content, style, parent, block, items);
+                    break;
+                case Subscript subscript:
+                    FlattenTitle(subscript.Content, style, parent, block, items);
+                    break;
+                case Span span:
+                    FlattenTitle(span.Content, style, parent, block, items);
+                    break;
+                case Link link:
+                    FlattenTitle(link.Content, style, parent, block, items);
+                    break;
+                default:
+                    AddText(PlainOf([inline]), style, block, items);
+                    break;
+            }
+        }
     }
 
     /// <summary>

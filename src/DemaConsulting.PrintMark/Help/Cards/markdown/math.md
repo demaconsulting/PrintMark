@@ -57,18 +57,24 @@ The words come from the theme, see [[markdown/references]].
 
 ## Where math is drawn
 
-Math is drawn in the text of a paragraph, also in a list item, a block quotation, a footnote, and emphasis. An inline
-equation stands on the text baseline, and a line with a tall equation grows, so other lines do not change. An equation
-wider than the line, or than the room beside the number, is scaled to fit.
+Math is drawn wherever text is laid out: a paragraph, list items (also task and nested ones), block quotations,
+admonitions, footnotes, headings, table cells (pipe, grid, and multi-line), the captions of tables and figures, the
+terms and definitions of definition lists, link text, emphasis, and the entries of the table of contents and the lists.
+The equation takes the size and color of its text, so a heading's math is bigger than a cell's. It stands on the text
+baseline, and a line or table row with a tall equation grows, so other lines do not change. An equation wider than its
+room (line, cell, or the room beside the number) is scaled to fit. `$$...$$` where it cannot be a block of its own (a
+heading, a cell, a caption) is set as inline math. In link text the equation is part of the link and clickable.
 
-In a heading, a table cell, a caption, the term of a definition list, and the text of a link math is not drawn: the TeX
-is shown as typed, with its dollar signs, and `PM0045` reports it.
+Some places hold only plain text: the bookmarks, the PDF title, the running header, the alternative text of a figure,
+heading anchors, and the title of a cross-reference label. There the TeX is shown as typed, with its dollar signs, and
+nothing is reported.
 
 ## What cannot be drawn
 
 An equation with a syntax error, a TeX command or environment that is not supported (the message names it and its
-column), a character that no bundled font has, or more than 20000 characters of TeX is shown as its source and
-reported as `PM0045` (a numbered one keeps its number). `PM0045` is a warning, and an error in a strict build.
+column), a character that no bundled font has, or more than 20000 characters of TeX is shown as its source, in every
+place, and reported as `PM0045` (a numbered one keeps its number). `PM0045` is a warning, and an error in a strict
+build.
 
 ## Switching math off
 

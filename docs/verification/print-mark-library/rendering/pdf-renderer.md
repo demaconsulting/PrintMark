@@ -217,3 +217,9 @@ failure.
   the string), the text of the page holds the numbers `(1)` and `(2)`, the references "Equation 1" and "Equation 2", and
   the TeX of the equations, and no dollar sign. The file of the document is also free of findings of the accessibility
   checker and the PDF/A checkers (`PrintMarkCompiler_Compile_Math_IsPdfAAndAccessible`, verified with the Compiler).
+- `PrintMarkCompiler_Compile_LinkMath_KeepsTheLinkAreaOverTheEquation` (`PrintMark-PdfRenderer-FormulaLinkArea`, in
+  `PrintMarkCompilerMathContextTests.cs`): a link whose text is "the link", an equation `\frac{a}{b}`, and "text" has
+  three link annotations that go to the same address, one of them with the contents `\frac{a}{b}`, ordered from the left
+  each starts at most 5 points after the end of the one before it and not before it, and the structure has one link
+  element that holds the formula; a picture without a link has no annotation (the other tests of math in the file have
+  none).

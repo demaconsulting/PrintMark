@@ -35,7 +35,7 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     attribute def InlineImageItem :> InlineItem {
-        doc /* A picture or equation inside the text: a word of the width of the picture that is never split, with the picture to draw; it stands on the baseline of the line, with its height above the baseline, and an equation also hangs under the baseline by its descent (0 for an image). */
+        doc /* A picture or equation inside the text: a word of the width of the picture that is never split, with the picture to draw; it stands on the baseline of the line, with its height above the baseline, and an equation also hangs under the baseline by its descent (0 for an image); in a table it counts for half of its width in the narrowest width that does not break a word. */
         attribute width : Real;
         attribute height : Real;
         attribute descent : Real;

@@ -57,8 +57,13 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   `LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween`: a line feed inside a text ends the
   line like a forced break (the white space around it is dropped and the lines are not justified), also across items;
   one at the end leaves no empty line and consecutive ones leave blank lines.
-- `LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured`: an inline picture is a word of its own width that moves
+- `LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured` (`PrintMark-LineBreaker-InlineMathNarrowest`, with the
+  scenario below): an inline picture is a word of its own width that moves
   to the next line when it does not fit, keeps its picture in a segment of its own, and counts in the natural widths.
+- `LineBreaker_NaturalWidthsWithBreaks_InlinePicture_CanBeScaledDownToHalfInTheHardMinimum`
+  (`PrintMark-LineBreaker-InlineMathNarrowest`): a picture of 80 points between two words has the narrowest width 80 and
+  the hard minimum 40 (half of it, because the layout scales a picture that is wider than its column), and the widest
+  width holds the picture and the first word.
 - `LineBreaker_Break_InlinePictureWithDescent_KeepsTheDescentOnTheSegment` (`PrintMark-LineBreaker-InlineMathDescent`):
   a line of text with a picture that hangs 4 points below the baseline and one that has no depth keeps the same
   `InlinePicture` object on each segment, the depths are 4 and 0 and the heights above the baseline are 9 for both, so

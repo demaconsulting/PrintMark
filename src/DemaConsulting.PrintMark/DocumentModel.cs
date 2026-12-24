@@ -1057,8 +1057,11 @@ internal sealed record InlineImage(PictureRef Picture, string Alt) : IInline
 /// <remarks>
 ///     A display equation that stands in a paragraph with other text ends the text before it and starts the text after it
 ///     (the parser splits the paragraph, so the equation is a <see cref="MathBlock"/>); an <see cref="InlineMath"/> with
-///     <see cref="Display"/> only remains where a block cannot be made (a heading, a table cell, a caption, a link).
-///     Where math is not drawn, the layout writes <see cref="Source"/>, so nothing the author typed is lost.
+///     <see cref="Display"/> only remains where a block cannot be made (a heading, a table cell, a caption, a term, a link),
+///     and the layout sets it like inline math there. The layout draws the math wherever it lays inline content out as text
+///     lines; it writes <see cref="Source"/> (so nothing the author typed is lost) where the math has a problem and reports it,
+///     and the places that only hold plain text (the outline, the document title, an anchor, an alternative text) read
+///     <see cref="PlainText"/>, which is the same source, without a report.
 /// </remarks>
 /// <param name="Tex">The TeX text between the dollar signs, trimmed.</param>
 /// <param name="Display">Whether the math was written with two dollar signs on each side.</param>
@@ -1158,6 +1161,35 @@ internal static class InlineText
         ArgumentNullException.ThrowIfNull(inlines);
 
         return string.Concat(inlines.Select(inline => inline.PlainText));
+    }
+
+    /// <summary>
+    ///     Tells whether inline content holds TeX math anywhere, also inside emphasis, a span, or a link.
+    /// </summary>
+    /// <remarks>
+    ///     The plain text of math (<see cref="InlineMath.Source"/>, the math as typed) is the text of the places that are only
+    ///     text (the outline, the document title, an anchor); the places that lay inline content out as text lines draw the
+    ///     math, and ask this first so that content without math keeps the plain text path.
+    /// </remarks>
+    /// <param name="inlines">The inline content. Must not be null.</param>
+    /// <returns><see langword="true"/> when an <see cref="InlineMath"/> is in the content.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="inlines"/> is null.</exception>
+    public static bool ContainsMath(IReadOnlyList<IInline> inlines)
+    {
+        ArgumentNullException.ThrowIfNull(inlines);
+
+        return inlines.Any(inline => inline switch
+        {
+            InlineMath => true,
+            Emphasis emphasis => ContainsMath(emphasis.Content),
+            Strong strong => ContainsMath(strong.Content),
+            Strikethrough strike => ContainsMath(strike.Content),
+            Superscript superscript => ContainsMath(superscript.Content),
+            Subscript subscript => ContainsMath(subscript.Content),
+            Span span => ContainsMath(span.Content),
+            Link link => ContainsMath(link.Content),
+            _ => false
+        });
     }
 }
 

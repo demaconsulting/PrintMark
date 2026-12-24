@@ -566,3 +566,17 @@ sections:
                   - Paginator_Paginate_SameMessageInThreePlaces_KeepsEveryDiagnostic
                   - Paginator_Paginate_SameMessageAtTheSamePlace_IsReportedOnce
                   - Paginator_Paginate_FurnitureProblemsOnEveryPage_AreReportedOnce
+
+              - id: PrintMark-Paginator-MathInTableRows
+                title: >-
+                  The Paginator shall place the text and the equations of a table row cell by cell, in the order of the
+                  text of each cell (an equation is inside its cell, so it goes with the cell and not first), so that
+                  the structure reads each cell as one element, and shall draw the equations of the repeated copy of a
+                  header as decoration with no structure element and no link, as it draws the text of the copy.
+                justification: |
+                  An equation in a cell is part of the text of the cell; if it were placed before the cells, the
+                  reading order of the table would be wrong, and a repeated header that tagged its equations again
+                  would put the same formula into the structure of the document twice.
+                tests:
+                  - BlockLayouter_Paginate_MathInATableRow_IsPlacedCellByCellInReadingOrder
+                  - BlockLayouter_Paginate_RepeatedTableHeaderMath_IsDecorationInTheCopy

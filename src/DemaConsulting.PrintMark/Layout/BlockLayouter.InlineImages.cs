@@ -101,6 +101,65 @@ internal sealed partial class BlockLayouter
         _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, problem.Code, problem.Message, block.SourceName, block.Line));
 
     /// <summary>
+    ///     Measures how far the pictures of a line reach above and below the line of text that holds them.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="lineHeight">The height of a line of text.</param>
+    /// <param name="baseline">The distance of the baseline from the top of a line of text.</param>
+    /// <returns>How far the line grows above the line of text, and how far below it; both 0 for a line without pictures.</returns>
+    private static (double Up, double Down) PictureGrowth(TextLine line, double lineHeight, double baseline)
+    {
+        var up = 0.0;
+        var down = 0.0;
+        foreach (var picture in line.Segments.Where(segment => segment.Picture is not null).Select(segment => segment.Picture!))
+        {
+            up = Math.Max(up, picture.Height - baseline);
+            down = Math.Max(down, picture.Descent - (lineHeight - baseline));
+        }
+
+        return (up, down);
+    }
+
+    /// <summary>
+    ///     Makes the pictures of a text fit a width: a picture that is wider is scaled down, with its proportions, to the width.
+    /// </summary>
+    /// <remarks>
+    ///     The width is known where the text is broken into lines (a paragraph, a heading, the cell of a table, the entry of a
+    ///     table of contents), which is why the pictures stand in the items at their natural size until then.
+    /// </remarks>
+    /// <param name="items">The flat inline content.</param>
+    /// <param name="width">The width the lines are broken at.</param>
+    /// <returns>The same list when every picture fits; otherwise a copy with the wide pictures scaled.</returns>
+    private static List<IInlineItem> FitPictures(List<IInlineItem> items, double width)
+    {
+        var room = Math.Max(width, 1);
+        if (!items.Any(item => item is InlineImageItem picture && picture.Width > room + 0.001))
+        {
+            return items;
+        }
+
+        var fitted = new List<IInlineItem>(items.Count);
+        foreach (var item in items)
+        {
+            if (item is InlineImageItem { } wide && wide.Width > room + 0.001)
+            {
+                var scale = room / wide.Width;
+                fitted.Add(wide with
+                {
+                    Width = room,
+                    Picture = wide.Picture with { Height = wide.Picture.Height * scale, Descent = wide.Picture.Descent * scale }
+                });
+            }
+            else
+            {
+                fitted.Add(item);
+            }
+        }
+
+        return fitted;
+    }
+
+    /// <summary>
     ///     Cuts a line that holds pictures into the pieces of text and the pictures, in the order of the line.
     /// </summary>
     /// <param name="line">The line, with at least one picture segment.</param>
@@ -110,13 +169,15 @@ internal sealed partial class BlockLayouter
     /// <param name="node">The structure element of the paragraph.</param>
     /// <param name="grow">Receives how far the row grows above the line of text; the text is moved down by it.</param>
     /// <param name="growDown">Receives how far the row grows below the line of text, for a picture that hangs under the baseline (an equation); the text does not move.</param>
+    /// <param name="top">The distance of the line from the top of the row before any growth (the padding above a table cell).</param>
+    /// <param name="minGrow">How far the text is moved down at least: the growth of the tallest line that shares the row (the cells of a table row), so that all their baselines agree.</param>
     /// <returns>The row items in drawing order.</returns>
-    private static IRowItem[] ImageLineItems(TextLine line, double x, double lineHeight, double baseline, StructureNode node, out double grow, out double growDown)
+    private static IRowItem[] ImageLineItems(TextLine line, double x, double lineHeight, double baseline, StructureNode node, out double grow, out double growDown, double top = 0, double minGrow = 0)
     {
-        var pictures = line.Segments.Where(segment => segment.Picture is not null).Select(segment => segment.Picture!).ToList();
-        grow = pictures.Max(picture => Math.Max(0, picture.Height - baseline));
-        growDown = pictures.Max(picture => Math.Max(0, picture.Descent - (lineHeight - baseline)));
-        var topOfText = grow;
+        (grow, growDown) = PictureGrowth(line, lineHeight, baseline);
+        grow = Math.Max(0, grow);
+        growDown = Math.Max(0, growDown);
+        var topOfText = top + Math.Max(grow, minGrow);
         var items = new List<IRowItem>();
         var piece = new List<LineSegment>();
         var pieceStart = x;
@@ -136,7 +197,10 @@ internal sealed partial class BlockLayouter
             if (segment.Picture is { } picture)
             {
                 EndPiece();
-                items.Add(new RowImage(cursor, topOfText + baseline - picture.Height, segment.Width, picture.Height + picture.Descent, picture.Image, picture.Node, picture.Drawing, Inline: true));
+                // An equation inside link text is part of the link: its element is a child of the link element, and the
+                // clickable area of the link covers it
+                var link = picture.Node is { Parent: { } holder } && ReferenceEquals(holder, segment.Style.Link) ? segment.Style.Link : null;
+                items.Add(new RowImage(cursor, topOfText + baseline - picture.Height, segment.Width, picture.Height + picture.Descent, picture.Image, picture.Node, picture.Drawing, Inline: true, Link: link));
                 cursor += segment.Width;
                 continue;
             }

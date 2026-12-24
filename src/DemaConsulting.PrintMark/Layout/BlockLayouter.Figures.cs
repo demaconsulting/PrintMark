@@ -94,7 +94,7 @@ internal sealed partial class BlockLayouter
         var captionBlock = captionStyle.Block with { Alignment = captionStyle.AlignGiven ? captionStyle.Block.Alignment : style.Align };
         var captionLabel = string.Empty;
         var captionItems = captionNode is null ? null : BuildCaption(caption, style.Number, style.Label, captionStyle, captionNode, figure, ref _figureNumber, out captionLabel);
-        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel);
+        var captionNav = captionNode is null ? null : CaptionNav(NavKind.Figure, caption, captionLabel, figure);
         RegisterCaptionLabel(figure.Label, LabelKind.Figure, captionNode is not null && style.Number ? _figureNumber : 0, captionNav?.Dest, caption, figure);
         var captionAbove = style.CaptionPosition == CaptionPosition.Above;
 

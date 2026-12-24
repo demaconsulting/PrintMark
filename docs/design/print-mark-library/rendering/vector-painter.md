@@ -34,7 +34,8 @@ Preconditions: the content builder and the drawing are not null (`ArgumentNullEx
 1. Save the graphics state.
 2. Clip to the box, then fill an opaque white rectangle of the box. This is what the pixels that the drawing replaces
    have: the picture is white where it draws nothing, so it looks the same on any page color, and nothing runs outside
-   its box.
+   its box. A drawing that is marked transparent (`VectorDrawing.Transparent`, which an equation is: it stands in text
+   on the color of its place) is clipped but not backed, so a table header or a box shows through it.
 3. Apply one transformation that scales the drawing to the box and flips the vertical axis (`width / drawing.Width`,
    `-height / drawing.Height`, origin at the top-left of the box), so every coordinate of the drawing is written as it
    is.
