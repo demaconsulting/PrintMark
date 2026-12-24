@@ -140,6 +140,7 @@ sections:
                 tests:
                   - PageLayerPainter_SignatoriesLayer_Box_DrawsBlocksWithBorderAndTagsThem
                   - PageLayerPainter_SignatoriesLayer_BoxTooSmall_ContinuesTheRestOnTheNextPage
+                  - PageLayerPainter_SignatoriesLayer_TitlesWithGroupsAndSpans_AreExpanded
 
               - id: PrintMark-PageLayerPainter-SignatoryRollover
                 title: >-

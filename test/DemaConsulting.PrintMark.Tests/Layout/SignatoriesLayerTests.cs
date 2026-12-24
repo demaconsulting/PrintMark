@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.FileScope;
+using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests.Layout;
 
@@ -475,5 +476,312 @@ public class SignatoriesLayerTests
         // Assert: the same report is an error in a strict project
         Assert.Equal(DiagnosticSeverity.Error, Assert.Single(strictResult.Diagnostics, d => d.Code == DiagnosticCodes.TextOverflow).Severity);
         Assert.False(strictResult.Success);
+    }
+
+    // ----- a signer is never dropped: the plan of pass 1 agrees with what pass 2 paints, and titles take fields -----
+
+    private static byte[] BuildDoc(string yaml, (string Name, string Text)[] files, out CompileResult result)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(scratch.Path);
+        foreach (var (name, text) in files)
+        {
+            File.WriteAllText(Path.Join(scratch.Path, name), text);
+        }
+
+        File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), yaml);
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out result);
+    }
+
+    private static string Box(double height) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"box: {{of: content, left: 0, right: 0, top: 50, height: {height}}}");
+
+    private static void AssertEachOnceInOrder(PdfReadback pdf, IReadOnlyList<string> names)
+    {
+        var all = pdf.AllText;
+        var at = names.Select(name => System.Text.RegularExpressions.Regex.Matches(all, $@"{System.Text.RegularExpressions.Regex.Escape(name)}(?!\d)", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Index).ToList()).ToList();
+        Assert.All(at.Zip(names), pair => Assert.True(pair.First.Count == 1, $"'{pair.Second}' appears {pair.First.Count} times"));
+        var order = at.Select(list => list[0]).ToList();
+        Assert.Equal(order.Order(), order);
+    }
+
+    /// <summary>
+    ///     Proves that a condition that reads a late field (the page, the page count, the physical page, the section) gives
+    ///     the same answer when the pages are planned as when they are painted: three signers in a box of 100 points, with the
+    ///     layer shown only because the late field is not empty, are all there, once and in order, on a continuation page
+    ///     (the finding that one signer was shown and no page was added).
+    /// </summary>
+    /// <param name="when">The condition of the layer.</param>
+    [Theory]
+    [InlineData("{page}")]
+    [InlineData("{pages}")]
+    [InlineData("{physical-page}")]
+    [InlineData("{section}")]
+    [InlineData("{? {pages}}")]
+    public void PageLayerPainter_SignatoriesLayer_LateFieldWhen_PlansWhatItPaintsAndNeverDropsASigner(string when)
+    {
+        // Arrange / Act
+        using var pdf = Build("{kind: signatories, when: \"" + when + "\", " + Box(100) + "}", "  author:\n" + People("Auth", 3), out var result);
+
+        // Assert
+        Assert.True(pdf.PageCount >= 2, "the three signers do not fit 100 points");
+        AssertEachOnceInOrder(pdf, ["Auth 1", "Auth 2", "Auth 3"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains($"of {pdf.PageCount}", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a late field in the title of a layer is the value of the page of the layer when the pages are
+    ///     final ("p1/2": the page count includes the continuation page that the layer itself adds), and that the signers are
+    ///     all there, for a table and for the stacked layout.
+    /// </summary>
+    /// <param name="layout">The layout of the layer.</param>
+    [Theory]
+    [InlineData("table")]
+    [InlineData("stacked")]
+    public void PageLayerPainter_SignatoriesLayer_LateFieldInTitle_IsTheFinalValueAndNothingIsDropped(string layout)
+    {
+        // Arrange / Act
+        using var pdf = Build("{kind: signatories, layout: " + layout + ", rows: [\"{name}\", \"{role}\"], title: \"Approvals p{page}/{pages}\", " + Box(150) + "}", "  author:\n" + People("Auth", 6), out var result);
+
+        // Assert
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Contains("Approvals p1/2", pdf.FoldedText(0), StringComparison.Ordinal);
+        AssertEachOnceInOrder(pdf, ["Auth 1", "Auth 2", "Auth 3", "Auth 4", "Auth 5", "Auth 6"]);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a layer whose condition is empty on every page (a group that tests a missing key) is hidden, adds no
+    ///     page, and shows no signer.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_LateFieldWhenEmpty_HidesTheLayerAndAddsNoPage()
+    {
+        // Arrange / Act
+        using var pdf = Build("{kind: signatories, when: \"{? {nothing}}\", " + Box(100) + "}", "  author:\n" + People("Auth", 3), out var result);
+
+        // Assert
+        Assert.Equal(1, pdf.PageCount);
+        Assert.DoesNotContain("Auth", pdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    ///     Proves that a document without signers prints the empty groups of the theme ("N/A") and no signer row, that
+    ///     they fit one page when the box is tall enough, and that when the box is too small the headings of the groups are
+    ///     continued rather than dropped: each heading is there once.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_ZeroSigners_ShowsTheEmptyGroupsOnceAndDropsNothing()
+    {
+        // Arrange / Act
+        using var tall = Build("{kind: signatories, " + Box(300) + "}", string.Empty, out var tallResult);
+        using var small = Build("{kind: signatories, " + Box(60) + "}", string.Empty, out var smallResult);
+        using var hidden = Build("{kind: signatories, groups: [reviewers], when: \"{? {nothing}}\", " + Box(60) + "}", string.Empty, out var hiddenResult);
+
+        // Assert
+        Assert.Equal(1, tall.PageCount);
+        Assert.Equal(1, Count(tall.AllText, "Authors"));
+        Assert.Equal(1, Count(tall.AllText, "Approvers"));
+        Assert.DoesNotContain("Signature", tall.AllText, StringComparison.Ordinal);
+        Assert.True(small.PageCount >= 2);
+        Assert.Equal(1, Count(small.AllText, "Authors"));
+        Assert.Equal(1, Count(small.AllText, "Approvers"));
+        Assert.Equal(1, hidden.PageCount);
+        Assert.DoesNotContain(tallResult.Diagnostics.Concat(smallResult.Diagnostics).Concat(hiddenResult.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves the boundary of an exact fit: the smallest box height at which three signers fit (found by halving) shows
+    ///     them all on the one page, a box that is a fraction of a point smaller continues one signer on a second page, and
+    ///     in both cases every signer is there once and in order, for a table and for the stacked layout.
+    /// </summary>
+    /// <param name="layout">The layout of the layer.</param>
+    [Theory]
+    [InlineData("table")]
+    [InlineData("stacked")]
+    public void PageLayerPainter_SignatoriesLayer_ExactFitAtTheBoxBoundary_NeverDropsASigner(string layout)
+    {
+        // Arrange
+        string[] names = ["Auth 1", "Auth 2", "Auth 3"];
+        string Layer(double height) => "{kind: signatories, layout: " + layout + ", rows: [\"{name}\", \"{role}\"], " + Box(height) + "}";
+        PdfReadback Open(double height) => Build(Layer(height), "  author:\n" + People("Auth", 3), out _);
+
+        // Act: the box height at which the signers just fit
+        double low = 20;
+        double high = 400;
+        while (high - low > 0.01)
+        {
+            var middle = (low + high) / 2;
+            using var probe = Open(middle);
+            if (probe.PageCount == 1)
+            {
+                high = middle;
+            }
+            else
+            {
+                low = middle;
+            }
+        }
+
+        using var fits = Open(high);
+        using var short1 = Open(low);
+
+        // Assert
+        Assert.Equal(1, fits.PageCount);
+        AssertEachOnceInOrder(fits, names);
+        Assert.Equal(2, short1.PageCount);
+        AssertEachOnceInOrder(short1, names);
+    }
+
+    /// <summary>
+    ///     Proves that a signatories part at the very end of the document, on a page template whose layer rolls over, puts the
+    ///     signers of the layer on continuation pages after the part's own page, the last page of the file, with the page count
+    ///     of the footers and every signer once.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_OnTheLastPartOfTheDocument_AppendsTheContinuationPagesAtTheEnd()
+    {
+        // Arrange / Act
+        var bytes = BuildDoc(
+            "printmark: 1\nmetadata:\n  title: Doc\n" + FiveSigners + "overrides:\n  page-templates:\n    sig:\n      footer: {all: {center: \"Page {page} of {pages}\"}}\n      layers:\n        - {kind: signatories, groups: [approvers], title: Approvals, " + Box(120) + "}\n"
+            + "parts:\n  - {id: a, files: [a.md]}\n  - {id: sign, kind: signatories, groups: [authors], template: sig, start: next}\n",
+            [("a.md", "# Intro\n\nBody text.\n")],
+            out var result);
+        using var pdf = PdfReadback.Open(bytes);
+
+        // Assert: the body, the page of the part (the author and the first approvers), then the pages of the rest
+        Assert.True(pdf.PageCount >= 3);
+        Assert.Contains("Ann Author", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Pat Four", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+        Assert.Equal(1, Count(pdf.AllText, "Ann Author"));
+        AssertEachOnceInOrder(pdf, ["Pat One", "Pat Two", "Pat Three", "Pat Four"]);
+        Assert.Contains($"Page {pdf.PageCount} of {pdf.PageCount}", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that groups of different roles (authors, reviewers, and approvers) are each shown once and in order for
+    ///     every cut: the height of the box runs through values that cut between the heading, the column header, the signers
+    ///     and the groups, in the table layout and the stacked layout.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_MixedRoleGroups_EverySignerOnceAtEveryCut()
+    {
+        // Arrange
+        var metadata = "  author:\n" + People("Auth", 2) + "  reviewer:\n" + People("Rev", 2) + "  approver:\n" + People("App", 3);
+        string[] names = ["Auth 1", "Auth 2", "Rev 1", "Rev 2", "App 1", "App 2", "App 3"];
+
+        // Act / Assert
+        foreach (var layout in new[] { "table", "stacked" })
+        {
+            for (var height = 24; height <= 360; height += 8)
+            {
+                using var pdf = Build("{kind: signatories, layout: " + layout + ", rows: [\"{name}\", \"{role}\"], title: Sign-off, " + Box(height) + "}", metadata, out var result);
+                AssertEachOnceInOrder(pdf, names);
+                Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the continuation pages of a cover count in the page bookkeeping of the document: the destinations of
+    ///     the contents and the outline, the target of a link from one file to a heading of another file, and the page count
+    ///     of the footers are those of the document with the continuation page, one page later than the same document whose
+    ///     signers fit the cover.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_ContinuationPages_ShiftTocBookmarksLinksAndPageCounts()
+    {
+        // Arrange
+        var filler = string.Join("\n\n", Enumerable.Range(0, 30).Select(_ => string.Join(' ', Enumerable.Repeat("filler", 60))));
+        (string, string)[] files = [("a.md", $"# Alpha\n\nSee [the beta chapter](b.md#beta).\n\n{filler}\n"), ("b.md", "# Beta\n\ntext\n")];
+
+        static string Project(double height) =>
+            "printmark: 1\nmetadata:\n  title: Doc\n" + FiveSigners + "overrides:\n  page-templates:\n    cover:\n      layers:\n        - {kind: signatories, title: Approvals, " + Box(height) + "}\n"
+            + "parts:\n  - {id: cover, kind: cover}\n  - {id: contents, kind: toc, title: Contents}\n  - {id: body, files: [a.md, b.md], start: next}\n";
+
+        // Act
+        using var rolled = PdfReadback.Open(BuildDoc(Project(120), files, out var rolledResult));
+        using var fitted = PdfReadback.Open(BuildDoc(Project(600), files, out var fittedResult));
+
+        // Assert: the signers continue on one more page, and everything after it is one page later
+        Assert.Equal(fitted.PageCount + 1, rolled.PageCount);
+        static int PageOf(PdfReadback pdf, string title) => pdf.Document.Outline.Descendants().Single(item => item.Title == title).PageIndex!.Value;
+        Assert.Equal(PageOf(fitted, "Beta") + 1, PageOf(rolled, "Beta"));
+        Assert.Equal(PageOf(fitted, "Alpha") + 1, PageOf(rolled, "Alpha"));
+        Assert.Contains("Beta", rolled.Text(PageOf(rolled, "Beta")), StringComparison.Ordinal);
+
+        // Assert: the contents print the number of the page of the heading, which counts the continuation page
+        var contents = Enumerable.Range(0, rolled.PageCount).First(i => rolled.FoldedText(i).Contains("Contents", StringComparison.Ordinal) && rolled.FoldedText(i).Contains("Alpha", StringComparison.Ordinal));
+        Assert.Matches($@"Beta\W*{PageOf(rolled, "Beta") + 1}\b", rolled.FoldedText(contents));
+
+        // Assert: the link from the first file reaches the heading of the second one
+        var alphaPage = PageOf(rolled, "Alpha");
+        var link = rolled.Links(alphaPage).Select(l => l.Action).OfType<PdfGoToAction>().Single();
+        Assert.Equal(PageOf(rolled, "Beta"), link.Destination?.PageIndex);
+
+        // Assert: the page count of the footers is that of the file, and every signer is on the cover and the page after it
+        Assert.Contains($"of {rolled.PageCount}", rolled.Text(rolled.PageCount - 1), StringComparison.Ordinal);
+        AssertEachOnceInOrder(rolled, ["Ann Author", "Pat One", "Pat Two", "Pat Three", "Pat Four"]);
+        Assert.DoesNotContain(rolledResult.Diagnostics.Concat(fittedResult.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
+    ///     Proves that a signatories layer on a page that pass 1 does not plan for (a blank page inserted before a part that
+    ///     starts on a right-hand page) cannot silently lose signers: the plan and the paint disagree, which is reported as an
+    ///     error (PM0032) and fails the result.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayer_OnAnUnplannedPage_FailsClosedWithAnError()
+    {
+        // Arrange / Act
+        _ = BuildDoc(
+            "printmark: 1\nmetadata:\n  title: Doc\n" + FiveSigners + "overrides:\n  page-templates:\n    blank:\n      layers:\n        - {kind: signatories, " + Box(60) + "}\n"
+            + "parts:\n  - {id: cover, kind: cover}\n  - {id: a, files: [a.md], start: recto}\n",
+            [("a.md", "# Intro\n\nBody text.\n")],
+            out var result);
+
+        // Assert
+        var error = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem && d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("did not settle", error.Message, StringComparison.Ordinal);
+        Assert.False(result.Success);
+    }
+
+    /// <summary>
+    ///     Proves that conditional groups and character styles work in the title of a layer and in its continuation titles
+    ///     (the title that is made from the layer title and the marker, and a continuation title of its own), set and unset:
+    ///     a group of a key that is missing leaves nothing, and no brace, bracket, or class name is printed.
+    /// </summary>
+    /// <param name="withRevision">Whether the metadata has the revision.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PageLayerPainter_SignatoriesLayer_TitlesWithGroupsAndSpans_AreExpanded(bool withRevision)
+    {
+        // Arrange
+        var metadata = (withRevision ? "  docrev: B\n" : string.Empty) + FiveSigners;
+        const string spans = "  styles:\n    spans:\n      label: {bold: true}\n      ph: {italic: true}\n";
+        var box = "box: {of: content, left: 0, right: 0, top: 100, height: 220}";
+
+        // Act
+        using var marker = BuildCover("{kind: signatories, title: \"[Approvals]{.label}{? Rev [{docrev}]{.ph}}\", " + box + "}", metadata, out var markerResult, overrides: spans);
+        using var own = BuildCover("{kind: signatories, title: Approvals, continuation-title: \"More{? for [{docrev}]{.ph}}\", " + box + "}", metadata, out var ownResult, overrides: spans);
+
+        // Assert: the title of the layer and the title of the continuation page that is made from it, set and unset
+        var rev = withRevision ? " Rev B" : string.Empty;
+        Assert.Contains($"Approvals{rev} Authors", marker.FoldedText(0), StringComparison.Ordinal);
+        Assert.Contains($"Approvals{rev} (continued) Approvers (continued)", marker.FoldedText(1), StringComparison.Ordinal);
+
+        // Assert: the continuation title of its own
+        var more = withRevision ? "More for B" : "More";
+        Assert.Contains($"{more} Approvers (continued)", own.FoldedText(1), StringComparison.Ordinal);
+        Assert.All(new[] { marker, own }, pdf => Assert.DoesNotMatch(@"[{}\[\]]|\.label|\.ph", pdf.AllText));
+        Assert.DoesNotContain(markerResult.Diagnostics.Concat(ownResult.Diagnostics), d => d.Severity != DiagnosticSeverity.Info);
     }
 }

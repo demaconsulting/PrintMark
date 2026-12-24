@@ -274,6 +274,7 @@ sections:
                   - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
                   - ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile
                   - ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn
+                  - ImageLibrary_TryGetPicture_IdenticalChartFencesInTwoFolders_EachReadItsOwnData
                   - ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted
                   - ImageLibrary_TryGetPicture_ChartDataOnThePixelRoute_ApprovedFileIsLoaded
                   - ImageLibrary_TryGetPicture_ChartDataThroughALinkOutOfTheRoots_RefusedWhenConfinedAndLoadedWhenFollowing

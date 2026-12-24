@@ -200,6 +200,10 @@ access when the files are in memory, or a cache that a compilation of a loaded p
 - `ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn`: a chart whose data is a CSV file next to it
   (next to the Markdown file for a fence, in the subfolder of the chart for a file) is a drawing with the labels of the
   file under a trusted scope and under a scope that confines file access (within and block).
+- `ImageLibrary_TryGetPicture_IdenticalChartFencesInTwoFolders_EachReadItsOwnData`: two identical fenced charts naming
+  `data.csv` in the Markdown files of two folders, each with a CSV of its own, draw the labels of their own folder (the
+  remembered source, data files, and picture are keyed by the folder), a third folder without the file is a problem
+  that does not inherit the picture of another folder, and the first folder still draws its own labels afterwards.
 - `ImageLibrary_TryGetPicture_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedWhenTrusted`: a chart whose data file
   is outside the roots (by absolute path, or through `..`) is drawn with the unique text of the file under a trusted
   scope, and under a scope that confines file access (within and block) or no scope is a `PM0026` problem whose message

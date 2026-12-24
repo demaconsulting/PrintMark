@@ -462,6 +462,28 @@ sections:
                   matter off their numbering.
                 tests:
                   - Paginator_Paginate_SignatoriesLayerWithRest_InsertsContinuationPagesInTheRunOfThePage
+                  - PageLayerPainter_SignatoriesLayer_OnTheLastPartOfTheDocument_AppendsTheContinuationPagesAtTheEnd
+                  - PageLayerPainter_SignatoriesLayer_ContinuationPages_ShiftTocBookmarksLinksAndPageCounts
+
+              - id: PrintMark-Paginator-SignatoryNoDrop
+                title: >-
+                  The Paginator shall plan the signers that continue after a page with the identity that the page has in
+                  the finished document (its label, its page count, its section), lay the pages out again until what was
+                  planned for every signatories layer is what the page paints, and report as an error (PM0032), when
+                  the plan does not settle or a signatories layer is on a page that is not planned, that signers may be
+                  missing, so that no signer is silently dropped.
+                justification: |
+                  A layer whose condition or text reads a late field is shown or hidden, and sized, by the number of
+                  the page it is on, which the continuation pages themselves change; a signer that is painted away
+                  without a page for it is a lost signature line.
+                tests:
+                  - PageLayerPainter_SignatoriesLayer_LateFieldWhen_PlansWhatItPaintsAndNeverDropsASigner
+                  - PageLayerPainter_SignatoriesLayer_LateFieldInTitle_IsTheFinalValueAndNothingIsDropped
+                  - PageLayerPainter_SignatoriesLayer_LateFieldWhenEmpty_HidesTheLayerAndAddsNoPage
+                  - PageLayerPainter_SignatoriesLayer_ZeroSigners_ShowsTheEmptyGroupsOnceAndDropsNothing
+                  - PageLayerPainter_SignatoriesLayer_ExactFitAtTheBoxBoundary_NeverDropsASigner
+                  - PageLayerPainter_SignatoriesLayer_MixedRoleGroups_EverySignerOnceAtEveryCut
+                  - PageLayerPainter_SignatoriesLayer_OnAnUnplannedPage_FailsClosedWithAnError
 
               - id: PrintMark-Paginator-SignatoryContinuationTemplate
                 title: >-

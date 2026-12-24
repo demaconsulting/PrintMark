@@ -147,7 +147,7 @@ internal sealed partial class BlockLayouter
         {
             var titleStyle = request.TitleStyle is null ? headingStyle : FindBlockStyle(request.TitleStyle);
             var node = new StructureNode(StructureKind.Paragraph, null);
-            rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null));
+            rows.AddRange(TextRows(title, titleStyle, node, request.Width, Math.Max(pending, titleStyle.SpaceBefore), true, null, request.Fields));
             pending = titleStyle.SpaceAfter;
         }
 

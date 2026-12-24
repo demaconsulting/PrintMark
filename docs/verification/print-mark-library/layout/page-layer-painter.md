@@ -209,6 +209,10 @@ of the last segment kept, and a layer line that is wider than its box are failur
   (`PrintMark-PageLayerPainter-SignatoryRollover`): a box of 20 points leaves the cover without signers and puts all of
   them on the continuation page under the title and the headings without a marker, and a layer whose `when` is empty
   adds no page and no signer.
+- `PageLayerPainter_SignatoriesLayer_TitlesWithGroupsAndSpans_AreExpanded` (`PrintMark-PageLayerPainter-Signatories`):
+  the title of a layer and the continuation titles (`Approvals{? Rev [{docrev}]{.ph}}`, and a `continuation-title` of
+  its own) read "Approvals Rev B" and "More for B" with `docrev: B` and "Approvals" and "More" without it, with the
+  character styles applied, and no brace, bracket, or class name is printed.
 - `PageLayerPainter_Paint_HeaderCellsWithSmallCaps_PlaceSeveralRunsAtTheirOwnSizes`
   (`PrintMark-PageLayerPainter-SmallCaps`): with small capitals for the furniture style (10 points) the header cell
   "Harbor Row hl-100" is the runs "H", "ARBOR", " R", "OW", " ", "HL", and "-100" at 10 and 8 points, each as wide as
