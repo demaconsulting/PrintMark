@@ -24,7 +24,7 @@ namespace DemaConsulting.PrintMark;
 ///     </para>
 ///     <para>
 ///         <b>Problems.</b> Markdown has no syntax errors, and constructs that PrintMark cannot render (HTML, images
-///         inside running text, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
+///         in table cells and headings, pictures that cannot be read or drawn) are replaced by readable text and reported in <see cref="CompileResult.Diagnostics"/>; a
 ///         compilation never fails because of the content of the Markdown. Programming errors are reported with
 ///         exceptions: a null or empty list of sources, a null source, two sources with the same name, and invalid
 ///         options throw <see cref="ArgumentException"/> (or a subclass). Problems with files and streams surface as the

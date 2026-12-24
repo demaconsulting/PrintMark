@@ -31,8 +31,8 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
 - `LineBreaker_Break_LongText_BreaksAtSpacesAndEveryLineFits`: lines fit, have no spaces at the ends, and join to the
   original text.
 - `LineBreaker_Break_LongText_FillsEachLineGreedily`: the first word of the next line would not fit on the line before.
-- `LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed`: spaces, tabs, and line feeds, also across item
-  boundaries, give single spaces and trimmed ends.
+- `LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed`: spaces, tabs, and carriage returns, also
+  across item boundaries, give single spaces and trimmed ends.
 - `LineBreaker_Break_NonBreakingSpace_KeepsWordsTogether`: a pair joined by a non-breaking space moves to the next line
   as a unit.
 - `LineBreaker_Break_NonBreakingSpaceInOversizedWord_SplitsToFitWidth`: a joined group wider than a line is split to
@@ -53,6 +53,12 @@ style without small capitals that is changed are failures too (`PrintMark-LineBr
   justified.
 - `LineBreaker_Break_ConsecutiveAndTrailingForcedBreaks_KeepBlankLineButNoTrailingLine`: two breaks between texts leave
   a blank line; a trailing break leaves none, and n trailing breaks leave n - 1 blank lines.
+- `LineBreaker_Break_LineFeedInText_IsForcedBreak` and
+  `LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween`: a line feed inside a text ends the
+  line like a forced break (the white space around it is dropped and the lines are not justified), also across items;
+  one at the end leaves no empty line and consecutive ones leave blank lines.
+- `LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured`: an inline picture is a word of its own width that moves
+  to the next line when it does not fit, keeps its picture in a segment of its own, and counts in the natural widths.
 - `LineBreaker_Break_NoText_ReturnsNoLines`: nothing, only white space, and only a forced break give no lines.
 - `LineBreaker_Break_WordWiderThanLine_SplitsBetweenCharactersAndEveryLineFits`: a very long word is split, fits, and
   loses nothing.

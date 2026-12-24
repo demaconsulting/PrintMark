@@ -152,6 +152,127 @@ sections:
         tests:
           - PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent
 
+      - id: PrintMark-Lib-FancyLists
+        title: >-
+          The library shall print an ordered list that is written the Pandoc way (with letters, roman numerals, or
+          parentheses, or the automatic number) with the markers of its style counted from its first item, in the
+          structure of a list, and shall leave a line that only looks like such a marker as text.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc number their lists as (a), b), iv., or #.. Printed as one merged paragraph they
+          lose their structure, and numbers that are not the ones the author wrote can change what a reference such as
+          "see item (c)" points to.
+        children:
+          - PrintMark-PandocPreprocessor-FancyLists
+          - PrintMark-PandocPreprocessor-ListRules
+          - PrintMark-PandocPreprocessor-SkippedRegions
+          - PrintMark-PandocPreprocessor-SameWidth
+          - PrintMark-PandocPreprocessor-OrdinaryUntouched
+          - PrintMark-PandocPreprocessor-Deterministic
+          - PrintMark-MarkdownParser-FancyLists
+          - PrintMark-MarkdownParser-PandocDeterministic
+          - PrintMark-DocumentModel-PandocStyles
+          - PrintMark-BlockLayouter-ListMarkers
+        tests:
+          - PrintMarkLibrary_FancyLists_PrintTheirMarkersInTheListStructure
+          - PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-HeadingAttributes
+        title: >-
+          The library shall not print the attribute block that ends a heading ({-}, {.unnumbered}, {.unlisted}, an
+          identifier), shall leave an unnumbered heading without a section number and without moving the numbers of
+          the other headings, shall leave an unlisted heading out of the table of contents while it stays a bookmark,
+          and shall report an attribute it does not support as information.
+        tags: [system]
+        justification: |
+          Pandoc documents write "{-}" after a heading to leave out its number. Printing the braces in the heading and
+          in the contents changes the text, and an attribute that is dropped without a trace could change the document
+          without notice.
+        children:
+          - PrintMark-MarkdownParser-HeadingAttributes
+          - PrintMark-MarkdownParser-HeadingAttributesReported
+          - PrintMark-AnchorSlug-Attributes
+          - PrintMark-BlockLayouter-UnnumberedHeadings
+          - PrintMark-BlockLayouter-UnlistedHeadings
+          - PrintMark-Paginator-UnlistedHeadings
+        tests:
+          - PrintMarkLibrary_HeadingAttributes_AreNotPrintedAndControlNumberAndContents
+
+      - id: PrintMark-Lib-PageBreaks
+        title: >-
+          The library shall start a new page where the text has a page break (\newpage, \pagebreak, \clearpage,
+          <pagebreak/>, or <pagebreak></pagebreak>), without printing the marker and without a blank page.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc and for HTML templates mark where a page ends. Printing the marker as text puts a
+          command on the page, and a break that makes a blank page wastes paper.
+        children:
+          - PrintMark-MarkdownParser-PageBreaks
+          - PrintMark-BlockLayouter-PageBreaks
+        tests:
+          - PrintMarkLibrary_PageBreaks_StartNewPages
+
+      - id: PrintMark-Lib-LineBlocks
+        title: >-
+          The library shall print a line block (lines that start with a bar) as separate lines, with the indent after
+          the bar, without the bars.
+        tags: [system]
+        justification: |
+          Addresses and verses are written as line blocks in Pandoc; printing the bars on one line changes the text.
+        children:
+          - PrintMark-MarkdownParser-LineBlocks
+        tests:
+          - PrintMarkLibrary_LineBlocks_KeepTheirLines
+
+      - id: PrintMark-Lib-SpanAttributes
+        title: >-
+          The library shall print the text of a bracketed span that has attributes the theme cannot use (a style, an
+          identifier, a further class) without the brackets and the attribute list, and shall report what was dropped as
+          information that does not fail a strict build.
+        tags: [system]
+        justification: |
+          A span such as [x]{style="color:red"} is not printed as source text; its words must stay, and the author
+          must be told that the style was not applied.
+        children:
+          - PrintMark-MarkdownParser-SpanAttributes
+        tests:
+          - PrintMarkLibrary_SpanAttributes_PrintTheTextAndReportInformation
+
+      - id: PrintMark-Lib-PandocTables
+        title: >-
+          The library shall print the simple, headerless, and multiline tables of Pandoc as tables, with the header
+          cells as header cells, the alignment that the header text states, the widths that the dashes of a multiline
+          table give, the cells read as Markdown, and the caption written beside the table, and shall never turn a row
+          of such a table into a heading.
+        tags: [system]
+        justification: |
+          Documents written for Pandoc use dashes-and-spaces tables. Printed as text they lose their structure, and the
+          line of dashes under a row would make the row a heading, which changes what the document says. A real table
+          keeps its reading order and its header cells for assistive technology.
+        children:
+          - PrintMark-PandocPreprocessor-Tables
+          - PrintMark-PandocPreprocessor-TablePlaceholders
+          - PrintMark-MarkdownParser-PandocTables
+        tests:
+          - PrintMarkLibrary_PandocTables_RenderAsRealTables
+          - PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible
+          - PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-PandocTablesReported
+        title: >-
+          The library shall report text that looks like a Pandoc table but fits none of its forms as the diagnostic
+          PM0050, a warning that is an error in a strict build, and shall print the text as it is written, never as a
+          heading and never dropped.
+        tags: [system]
+        justification: |
+          A table that is not recognized would otherwise pass unnoticed and print as a paragraph of dashes. The author
+          must be told, and a strict build must not publish it.
+        children:
+          - PrintMark-PandocPreprocessor-TableProblems
+          - PrintMark-MarkdownParser-PandocTablesReported
+        tests:
+          - PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict
+
       - id: PrintMark-Lib-BlockQuotes
         title: The library shall render block quotations, including quotations that contain other blocks.
         tags: [system]
@@ -679,6 +800,34 @@ sections:
           - PrintMark-Project-PandocReporting
         tests:
           - PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata
+
+      - id: PrintMark-Lib-PandocPathBase
+        title: >-
+          The library shall let a caller or a Pandoc defaults file choose the folder of the defaults file as the base of
+          its relative paths, so that a definition with bare file names builds from any working folder, and shall keep
+          the working folder as the base when nobody chooses.
+        tags: [system]
+        justification: |
+          Teams that write the files of a document beside its defaults file need one setting, not a prefix in every
+          path, and the documents that already build must not change.
+        children:
+          - PrintMark-Project-PandocPathBase
+        tests:
+          - PrintMarkLibrary_PandocPathBase_DefaultsFileFolder_CompilesFromParentFolderDeterministically
+
+      - id: PrintMark-Lib-PandocFrame
+        title: >-
+          The library shall build a complete document, with a cover, a table of contents, revisions, signatories, and a
+          theme, from one Pandoc defaults file whose x-printmark key carries the project settings, with an accessible
+          structure and identical bytes for identical input.
+        tags: [system]
+        justification: |
+          The same definition file that Pandoc read must be able to carry everything a corporate document needs, so
+          that the move is one edit of one file per document.
+        children:
+          - PrintMark-Project-PandocFrame
+        tests:
+          - PrintMarkLibrary_PandocFrame_FullDocumentFromOneDefaultsFile_AccessibleAndDeterministic
 
       - id: PrintMark-Lib-MetadataLayers
         title: >-
@@ -1209,16 +1358,57 @@ sections:
 
       - id: PrintMark-Lib-InlineImages
         title: >-
-          The library shall replace a picture that is inside running text by its alternative text and report it once
-          with the source and the line, because such a picture cannot be placed.
+          The library shall draw a local picture inside the text of a paragraph on the line it stands in, at the height
+          of a line of text or at the size written after it, as a figure element with its alternative text inside the
+          paragraph in the order of the sentence (and as decoration when it has none), with the text around it reading
+          on, and shall produce the same file for the same input.
         tags: [system]
         justification: |
-          A picture inside a sentence cannot be placed; the alternative text keeps the sentence readable, and the author
-          is told how to get a figure instead.
+          Documents written for Pandoc put logos and symbols in sentences. A picture that is only its alternative text
+          loses what the author drew, and a picture whose element comes before or after the paragraph would be read to
+          an assistive technology out of place.
         children:
           - PrintMark-MarkdownParser-InlineImages
+          - PrintMark-DocumentModel-InlineImage
+          - PrintMark-LineBreaker-InlineImage
+          - PrintMark-BlockLayouter-InlineImages
+          - PrintMark-BlockLayouter-InlineImageStructure
+          - PrintMark-BlockLayouter-InlineImageProblems
         tests:
-          - PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported
+          - PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine
+          - PrintMarkLibrary_InlineImages_ReadingOrder_IsTextFigureText
+          - PrintMarkLibrary_InlineImages_AreAccessibleAndDeterministic
+
+      - id: PrintMark-Lib-InlineImagesNotPlaced
+        title: >-
+          The library shall write the alternative text in place of a picture that is remote or is in a table cell, a
+          heading, a caption, a line block or a link, and shall report it as PM0002, a warning that is an error in a
+          strict build, so that a lost picture cannot pass a strict build.
+        tags: [system]
+        justification: |
+          These places cannot hold a picture that is drawn on the line, and a remote picture is never fetched. The text
+          keeps the sentence readable, and the author must be told, and a build that must be clean must fail.
+        children:
+          - PrintMark-MarkdownParser-InlineImageFallback
+          - PrintMark-MarkdownParser-FigureRemote
+        tests:
+          - PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported
+          - PrintMarkLibrary_InlineImagesNotPlaced_AreReportedAndFailStrict
+
+      - id: PrintMark-Lib-MetadataLineBreaks
+        title: >-
+          The library shall print a break tag (<br>, <br/>, or <br />) or a line ending written in a metadata value,
+          such as the role of a signer, as a line break where the value is printed, in the table and in the stacked
+          layout of signatories.
+        tags: [system]
+        justification: |
+          Signer roles and titles are often written over two lines (a title and a program). Folded into one line they
+          are wrong, and the break tag that Markdown accepts in the text must also work in the metadata.
+        children:
+          - PrintMark-FieldTemplate-LineBreaks
+          - PrintMark-LineBreaker-LineFeedBreaks
+        tests:
+          - PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines
 
       - id: PrintMark-Lib-Diagrams
         title: >-
@@ -1302,8 +1492,8 @@ sections:
         tags: [system]
         justification: |
           Technical documents are full of listings; color makes them quicker to read. The highlighter must change only
-          the color, never the text, so that a listing can still be copied and compared, and code in any other language
-          stays plain.
+          the color, never the text, so that a listing can still be copied and compared, and code in a language that is
+          not highlighted stays plain.
         children:
           - PrintMark-CodeHighlighter-Languages
           - PrintMark-CodeHighlighter-UnknownLanguage
@@ -1329,6 +1519,38 @@ sections:
         tests:
           - PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode
           - PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode
+
+      - id: PrintMark-Lib-CodeHighlightingMore
+        title: >-
+          The library shall highlight code in shell (bash, sh, zsh), TOML, INI, Markdown, Python, JavaScript,
+          TypeScript, SQL, Dockerfile, diff, Groovy, nginx, and JSON Lines with the token colors of the theme without
+          changing any character of the code, under the names that authors write after a fence, and shall leave the
+          names for plain text (console, text, log) plain.
+        tags: [system]
+        justification: |
+          The listings of technical documents are mostly shell sessions, configuration files, and scripts; the colors
+          of the token kinds that the theme already has make them as quick to read as the listings in C# or YAML. The
+          same rule as for the first languages applies: only the color changes, never the text, and the same code is
+          colored the same way every time.
+        children:
+          - PrintMark-CodeHighlighter-Shell
+          - PrintMark-CodeHighlighter-Toml
+          - PrintMark-CodeHighlighter-Ini
+          - PrintMark-CodeHighlighter-Markdown
+          - PrintMark-CodeHighlighter-Python
+          - PrintMark-CodeHighlighter-JavaScript
+          - PrintMark-CodeHighlighter-Sql
+          - PrintMark-CodeHighlighter-Dockerfile
+          - PrintMark-CodeHighlighter-Diff
+          - PrintMark-CodeHighlighter-Groovy
+          - PrintMark-CodeHighlighter-Nginx
+          - PrintMark-CodeHighlighter-JsonLines
+          - PrintMark-CodeHighlighter-NewLanguageNames
+          - PrintMark-CodeHighlighter-PlainNames
+          - PrintMark-CodeHighlighter-Deterministic
+        tests:
+          - PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode
+          - PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible
 
       - id: PrintMark-Lib-CodeFenceOptions
         title: >-

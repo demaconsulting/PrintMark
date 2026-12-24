@@ -140,6 +140,20 @@ public sealed class ProjectOverrides
     public string? Output { get; init; }
 
     /// <summary>
+    ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to: <see langword="true"/> for the
+    ///     folder of the defaults file, <see langword="false"/> for the working folder, or <see langword="null"/> to let the
+    ///     file decide.
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> by default: the <c>base</c> key of <c>x-printmark</c> in the defaults file decides, and
+    ///     without it the paths are relative to the working folder (the base folder of the scope), as in Pandoc. A value
+    ///     that is set wins over the key of the file. It applies to <c>input-files</c>, <c>metadata-files</c>, and
+    ///     <c>resource-path</c> of a Pandoc defaults file only; a native project file is not affected, and <c>${.}</c> is
+    ///     the folder of the defaults file with either value.
+    /// </remarks>
+    public bool? DefaultsFileBase { get; init; }
+
+    /// <summary>
     ///     Gets the theme files that apply after the theme files of the project, in order.
     /// </summary>
     /// <remarks>

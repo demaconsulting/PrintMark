@@ -188,6 +188,7 @@ internal sealed partial class BlockLayouter
         ResetNotes();
         ResetAppendices();
         ResetReferences(keepLabels);
+        _pageBreaks.Clear();
     }
 
     /// <summary>
@@ -208,6 +209,7 @@ internal sealed partial class BlockLayouter
         // The space below the last block of the previous part must not leak into the first block of this one
         _rows.Clear();
         _pending = 0;
+        _pageBreaks.Clear();
         _numbered = numbered;
         BeginAppendices(appendix, document.SourceNames.Count > 0 ? document.SourceNames[0] : null);
         _contentHeight = contentHeight ?? _theme.Page.ContentHeight;
@@ -215,6 +217,7 @@ internal sealed partial class BlockLayouter
         try
         {
             LayoutBlocks(document.Blocks, new Frame(0, contentWidth, false, null, 0), null);
+            ApplyPageBreaks();
         }
         finally
         {
@@ -333,6 +336,9 @@ internal sealed partial class BlockLayouter
                 case ThematicBreak:
                     LayoutRule(frame);
                     break;
+                case PageBreak:
+                    LayoutPageBreak();
+                    break;
                 case TableBlock table:
                     LayoutTable(table, frame, parent);
                     break;
@@ -370,7 +376,7 @@ internal sealed partial class BlockLayouter
 
         // The number is part of the heading text, so that it is read and extracted with the heading; with a number gap it
         // stands in a column of its own in front of the first line of the title (a row item of the same heading element)
-        var number = NextHeadingNumber(depth, heading);
+        var number = heading.Numbered ? NextHeadingNumber(depth, heading) : null;
         NumberColumn? column = null;
         if (number is not null)
         {
@@ -399,7 +405,7 @@ internal sealed partial class BlockLayouter
 
         RegisterHeadingLabel(heading, destination, number, depth, plain);
 
-        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false);
+        var nav = new NavMark(NavKind.Heading, destination, number?.Text ?? string.Empty, plain, depth, number?.IsAppendix ?? false, heading.Listed);
         AppendText(node, items, style, frame, style.SpaceBefore, style.SpaceAfter, style.KeepWithNext ?? true, mark, style.StartsPage, style.StartSide, nav, column);
     }
 
@@ -435,7 +441,9 @@ internal sealed partial class BlockLayouter
         var run = CreateRunStyle(style.Text, frame.TextColor);
 
         var items = new List<IInlineItem>();
+        _inline = new InlineContext(frame, style.Text.LineHeight * style.Text.Size);
         Flatten(paragraph.Content, run, node, paragraph, items);
+        _inline = null;
 
         // In a tight list the item spacing alone separates paragraphs from their neighbors
         var before = frame.Tight ? 0 : style.SpaceBefore;
@@ -473,7 +481,7 @@ internal sealed partial class BlockLayouter
                 TaskState.Checked => style.TaskChecked,
                 TaskState.Unchecked => style.TaskUnchecked,
                 _ => list.Ordered
-                    ? (list.StartNumber + i).ToString(CultureInfo.InvariantCulture) + "."
+                    ? FormatListMarker(list, list.StartNumber + i)
                     : style.Bullets[frame.ListDepth % style.Bullets.Count]
             };
             markers[i] = MakeShowable(face, marker, list.SourceName, list.Line);
@@ -650,6 +658,14 @@ internal sealed partial class BlockLayouter
 
             // A numbered heading without a title has only its number on the first row
             IRowItem[] rowItems = column is not null && lines[i].Segments.Count == 0 ? [] : [new RowText(x, 0, lineHeight, baseline, lines[i], node)];
+
+            // A line with inline pictures is cut into pieces of text and the pictures; the row grows for a tall picture
+            var grow = 0.0;
+            if (lines[i].Segments.Any(segment => segment.Picture is not null))
+            {
+                rowItems = ImageLineItems(lines[i], x, lineHeight, baseline, node, out grow);
+            }
+
             if (column is not null && i == 0)
             {
                 var numberWidth = column.Run.Measure(column.Text);
@@ -657,7 +673,7 @@ internal sealed partial class BlockLayouter
                 rowItems = [new RowText(frame.X, 0, lineHeight, baseline, numberLine, node), .. rowItems];
             }
 
-            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight, rowItems, keepWithNext, i, lines.Count)
+            _rows.Add(new FlowRow(i == 0 ? Math.Max(_pending, before) : 0, lineHeight + grow, rowItems, keepWithNext, i, lines.Count)
             {
                 Mark = i == 0 ? mark : null,
                 Nav = i == 0 ? nav : null,
@@ -781,6 +797,9 @@ internal sealed partial class BlockLayouter
                     break;
                 case CrossReference reference:
                     AddCrossReference(reference, style, parent, block, items);
+                    break;
+                case InlineImage image:
+                    FlattenImage(image, style, parent, block, items);
                     break;
                 case HardBreak:
                     items.Add(new ForcedBreak());

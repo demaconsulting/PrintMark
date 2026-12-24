@@ -76,7 +76,8 @@ internal sealed record RowStem(double X, double Width, double Bottom, Rgb Color,
 /// <param name="Image">The image, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
 /// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
 /// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>; exactly one of the two is set.</param>
-internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null) : IRowItem;
+/// <param name="Inline">Whether the picture stands in a line of text: it is then drawn in the reading order of the text around it, not before it.</param>
+internal sealed record RowImage(double X, double Top, double Width, double Height, DemaConsulting.PdfKit.PdfImage? Image, StructureNode? Node, VectorDrawing? Drawing = null, bool Inline = false) : IRowItem;
 
 /// <summary>
 ///     An empty table cell, which draws nothing but belongs to the structure.
@@ -355,4 +356,5 @@ internal enum NavKind
 /// <param name="Text">The text of the heading or caption.</param>
 /// <param name="Depth">The depth of a heading in the outline, 1 for a top-level heading; 0 for a caption.</param>
 /// <param name="IsAppendix">Whether the heading is an appendix or part of one, so that its number is a letter.</param>
-internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false);
+/// <param name="Listed">Whether a table of contents lists the heading; <see langword="false"/> for a heading written with <c>{.unlisted}</c>.</param>
+internal sealed record NavMark(NavKind Kind, string Dest, string Label, string Text, int Depth, bool IsAppendix = false, bool Listed = true);

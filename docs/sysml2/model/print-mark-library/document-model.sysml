@@ -34,6 +34,12 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    attribute def InlineImage :> Inline {
+        doc /* A local picture inside running text, drawn on the line; its plain text is the alternative text (empty for a decorative picture). */
+        attribute picture : PictureRef;
+        attribute alt : String;
+    }
+
     attribute def CodeSpan :> Inline {
         doc /* A short piece of code inside running text. */
         attribute text : String;
@@ -80,6 +86,9 @@ package PrintMarkLibrary_DocumentModel {
         attribute destination : String [0..1];
         // The classes of the attribute block after the heading ({.appendix}, without the dot); "appendix" on a level-1 heading starts the lettered appendices
         attribute classes : String [0..*];
+        // Whether the heading takes a section number and whether the contents list it ({-}, {.unnumbered}, {.unlisted})
+        attribute numbered : Boolean;
+        attribute listed : Boolean;
     }
 
     attribute def Paragraph :> Block {
@@ -87,11 +96,29 @@ package PrintMarkLibrary_DocumentModel {
         attribute content : Inline [0..*];
     }
 
+    enum def ListNumbering {
+        doc /* The kind of the numbers of a numbered list: decimal, letters, or roman numerals, in lower or upper case. */
+        enum Decimal;
+        enum LowerAlpha;
+        enum UpperAlpha;
+        enum LowerRoman;
+        enum UpperRoman;
+    }
+
+    enum def ListDelimiter {
+        doc /* What surrounds the number of an item: a period, a closing parenthesis, or parentheses. */
+        enum Period;
+        enum OneParen;
+        enum TwoParens;
+    }
+
     attribute def ListBlock :> Block {
-        doc /* A bulleted or numbered list. */
+        doc /* A bulleted or numbered list; a numbered list has the numbering and delimiter that its first marker wrote (the Pandoc way). */
         attribute ordered : Boolean;
         attribute startNumber : Integer;
         attribute tight : Boolean;
+        attribute numbering : ListNumbering;
+        attribute delimiter : ListDelimiter;
         attribute items : ListItem [0..*];
     }
 
@@ -137,6 +164,10 @@ package PrintMarkLibrary_DocumentModel {
 
     attribute def ThematicBreak :> Block {
         doc /* A horizontal rule separating parts of the document. */
+    }
+
+    attribute def PageBreak :> Block {
+        doc /* A page break written in the text (\newpage, <pagebreak/>): the next block starts on a new page. */
     }
 
     enum def ColumnAlign {

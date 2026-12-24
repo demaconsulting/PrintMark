@@ -20,7 +20,7 @@ public class AnchorSlugAttributeTests
     [InlineData("Title {#x .a .b key=value}", "Title", "x", "a,b")]
     [InlineData("Title {#custom-id}", "Title", "custom-id", "")]
     [InlineData("Title {.appendix}  ", "Title", null, "appendix")]
-    [InlineData("Title {width=50%}", "Title {width=50%}", null, "")]
+    [InlineData("Title {width=50%}", "Title", null, "")]
     [InlineData("Title {#}", "Title {#}", null, "")]
     [InlineData("Title {note}", "Title {note}", null, "")]
     [InlineData("Use {braces} inside", "Use {braces} inside", null, "")]
@@ -28,12 +28,12 @@ public class AnchorSlugAttributeTests
     public void AnchorSlug_SplitAttributes_TrailingBlock_GivesTextIdentifierAndClasses(string text, string expectedText, string? expectedId, string expectedClasses)
     {
         // Act
-        var (rest, id, classes) = AnchorSlug.SplitAttributes(text);
+        var (rest, attributes) = AnchorSlug.SplitAttributes(text);
 
         // Assert
         Assert.Equal(expectedText, rest);
-        Assert.Equal(expectedId, id);
-        Assert.Equal(expectedClasses.Length == 0 ? [] : expectedClasses.Split(','), classes);
+        Assert.Equal(expectedId, attributes?.Id);
+        Assert.Equal(expectedClasses.Length == 0 ? [] : expectedClasses.Split(','), attributes?.Classes ?? []);
     }
 
     /// <summary>
@@ -54,17 +54,17 @@ public class AnchorSlugAttributeTests
         var table = new AnchorTable("s1");
 
         // Act
-        var first = table.Add("Limits {.appendix}", out var firstClasses);
-        var again = table.Add("Limits", out var againClasses);
-        var named = table.Add("Limits {#sec:limits .appendix}", out var namedClasses);
+        var first = table.Add("Limits {.appendix}", out var firstAttributes);
+        var again = table.Add("Limits", out var againAttributes);
+        var named = table.Add("Limits {#sec:limits .appendix}", out var namedAttributes);
 
         // Assert
         Assert.Equal(("limits", "s1#limits", "Limits"), first);
-        Assert.Equal(["appendix"], firstClasses);
+        Assert.Equal(["appendix"], firstAttributes!.Classes);
         Assert.Equal(("limits-1", "s1#limits-1", "Limits"), again);
-        Assert.Empty(againClasses);
+        Assert.Null(againAttributes);
         Assert.Equal(("sec:limits", "s1#sec:limits", "Limits"), named);
-        Assert.Equal(["appendix"], namedClasses);
+        Assert.Equal(["appendix"], namedAttributes!.Classes);
     }
 
     /// <summary>

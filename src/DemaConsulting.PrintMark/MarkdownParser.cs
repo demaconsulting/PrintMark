@@ -55,7 +55,7 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 ///     </para>
 ///     <para>
 ///         The parser never fails on Markdown text: CommonMark has no syntax errors, and constructs outside the
-///         supported subset (HTML, images inside running text, links to anything but an absolute address) are
+///         supported subset (HTML, images in table cells and headings, links to anything but an absolute address) are
 ///         replaced by text and reported, so the author sees what was not rendered as written. Every source is parsed
 ///         on its own and the blocks are concatenated in the order supplied.
 ///     </para>
@@ -63,7 +63,7 @@ internal sealed record FrontMatter(string Source, string Text, int LineOffset);
 ///         The class is stateless (the Markdig pipeline is immutable once built) and therefore thread-safe.
 ///     </para>
 /// </remarks>
-internal static class MarkdownParser
+internal static partial class MarkdownParser
 {
     /// <summary>
     ///     Deepest block nesting that is converted; deeper content is dropped with a diagnostic so that hostile
@@ -122,6 +122,7 @@ internal static class MarkdownParser
         // Parse every source first: a link may point to a heading of a file that comes later, so the anchors of all
         // files must be known before the first link is converted
         var syntax = new List<Md.MarkdownDocument?>(sources.Count);
+        var prepared = new List<PandocPreprocessed>(sources.Count);
         foreach (var source in sources)
         {
             if (source is null)
@@ -130,7 +131,10 @@ internal static class MarkdownParser
             }
 
             names.Add(source.Name);
-            syntax.Add(Converter.TryParse(source.Text));
+
+            // The Pandoc list markers become ordinary ones of the same width before Markdig reads the text
+            prepared.Add(PandocPreprocessor.Run(source.Text));
+            syntax.Add(Converter.TryParse(prepared[^1].Text));
         }
 
         for (var index = 0; index < sources.Count; index++)
@@ -141,7 +145,7 @@ internal static class MarkdownParser
         // Convert the syntax trees to the format-independent model
         for (var index = 0; index < sources.Count; index++)
         {
-            converter.ConvertSource(sources[index], syntax[index], blocks);
+            converter.ConvertSource(sources[index], syntax[index], blocks, prepared[index]);
         }
 
         return new ParseResult(new Document(names, blocks), converter.Diagnostics) { FrontMatter = converter.FrontMatter };
@@ -154,7 +158,7 @@ internal static class MarkdownParser
     ///     Instances hold the per-parse state (diagnostics, used heading identifiers, and the source and line being
     ///     converted) and are therefore not thread-safe; <see cref="Parse"/> creates one per call.
     /// </remarks>
-    private sealed class Converter
+    private sealed partial class Converter
     {
         /// <summary>
         ///     Which files make up the document, for links between them.
@@ -169,7 +173,7 @@ internal static class MarkdownParser
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
         /// </summary>
-        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasCustomId, IReadOnlyList<string> Classes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Md.HeadingBlock, (string Anchor, string Destination, bool HasAttributes, HeadingAttributes? Attributes)> _headingAnchors = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="Converter"/> class.
@@ -199,6 +203,12 @@ internal static class MarkdownParser
         ///     The one-based line of the block being converted, used to locate diagnostics found inside inline content.
         /// </summary>
         private int _line = 1;
+
+        /// <summary>
+        ///     Whether the inline content being converted is the text of a paragraph, where a local image is drawn on the
+        ///     line (<see cref="InlineImage"/>) instead of being written as its alternative text.
+        /// </summary>
+        private bool _inlineImages;
 
         /// <summary>
         ///     The text of the source being converted, to measure the lines of a table.
@@ -282,8 +292,8 @@ internal static class MarkdownParser
                 var builder = new StringBuilder();
                 AppendPlainText(heading.Inline, builder);
                 var original = builder.ToString().Trim();
-                var (anchor, destination, text) = table.Add(original, out var classes);
-                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal), classes);
+                var (anchor, destination, text) = table.Add(original, out var attributes);
+                _headingAnchors[heading] = (anchor, destination, !string.Equals(text, original, StringComparison.Ordinal), attributes);
             }
         }
 
@@ -393,13 +403,17 @@ internal static class MarkdownParser
         /// <param name="source">The source.</param>
         /// <param name="syntax">The syntax tree of the source, or null when it could not be parsed.</param>
         /// <param name="output">Receives the converted blocks.</param>
-        public void ConvertSource(MarkdownSource source, Md.MarkdownDocument? syntax, List<Block> output)
+        /// <param name="pandoc">What the Pandoc preprocessor made of the source: the text that was parsed and the list styles.</param>
+        public void ConvertSource(MarkdownSource source, Md.MarkdownDocument? syntax, List<Block> output, PandocPreprocessed pandoc)
         {
             _source = source.Name;
-            _text = source.Text;
+            _text = pandoc.Text;
+            _listStyles = pandoc.Lists;
+            _tables = pandoc.Tables;
             _pendingCaption = null;
             _pendingCaptionLabel = null;
             _line = 1;
+            ReportUnrecognizedTables(pandoc.Problems);
 
             if (syntax is null)
             {
@@ -453,8 +467,8 @@ internal static class MarkdownParser
                 var child = container[i];
 
                 // A Pandoc caption paragraph ("Table: text") belongs to the table beside it, so it is not a paragraph
-                var attachBack = i > first && container[i - 1] is Table && output.Count > 0 && output[^1] is TableBlock { Caption: null };
-                var attachForward = i + 1 < container.Count && container[i + 1] is Table;
+                var attachBack = i > first && IsTable(container[i - 1]) && output.Count > 0 && output[^1] is TableBlock { Caption: null };
+                var attachForward = i + 1 < container.Count && IsTable(container[i + 1]);
                 if ((attachBack || attachForward) && child is Md.ParagraphBlock candidate && TryReadCaption(candidate, out var caption, out var captionLabel))
                 {
                     if (attachBack)
@@ -531,7 +545,7 @@ internal static class MarkdownParser
                     var open = trimmed.LastIndexOf("{#", StringComparison.Ordinal);
                     if (open >= 0)
                     {
-                        label = AnchorSlug.SplitAttributes(trimmed[open..]).CustomId;
+                        label = AnchorSlug.SplitAttributes(trimmed[open..]).Attributes?.Id;
                         trimmed = trimmed[..open].TrimEnd();
                     }
                 }
@@ -576,10 +590,10 @@ internal static class MarkdownParser
                 case Md.HeadingBlock heading:
                     var content = ConvertInlines(heading.Inline);
                     _headingAnchors.TryGetValue(heading, out var known);
-                    if (known.HasCustomId && content.Count > 0 && content[^1] is TextRun last)
+                    if (known.HasAttributes && content.Count > 0 && content[^1] is TextRun last)
                     {
-                        // The trailing {#id .class} block names the heading; it is not part of the text
-                        var kept = AnchorSlug.SplitAttributes(last.Text).Text;
+                        // The trailing {#id .class} names and classifies the heading; it is not part of the text
+                        var kept = StripHeadingAttributes(last.Text);
                         if (kept.Length == 0)
                         {
                             content.RemoveAt(content.Count - 1);
@@ -590,22 +604,17 @@ internal static class MarkdownParser
                         }
                     }
 
-                    var classes = known.Classes ?? [];
-                    if (classes.Contains(Heading.AppendixClass, StringComparer.Ordinal) && heading.Level != 1)
-                    {
-                        Report(
-                            DiagnosticCodes.AppendixMarkerIgnored,
-                            $"The class '{Heading.AppendixClass}' only starts an appendix on a level-1 heading; on a level-{heading.Level} heading it is ignored.",
-                            line);
-                    }
-
-                    output.Add(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination, Classes = classes });
+                    output.Add(ApplyHeadingAttributes(new Heading(heading.Level, content, MakeId(content), _source, line) { Anchor = known.Anchor, Destination = known.Destination }, known.Attributes));
                     break;
 
                 case Md.ParagraphBlock paragraph:
-                    if (!TryConvertFigure(paragraph, output, line))
+                    if (!TryConvertPandocParagraph(paragraph, output, line) && !TryConvertFigure(paragraph, output, line))
                     {
-                        output.Add(new Paragraph(ConvertInlines(paragraph.Inline), _source, line));
+                        // Only the text of a paragraph can hold a picture that is drawn on the line
+                        _inlineImages = true;
+                        var paragraphContent = ConvertInlines(paragraph.Inline);
+                        _inlineImages = false;
+                        output.Add(new Paragraph(paragraphContent, _source, line));
                     }
 
                     break;
@@ -628,6 +637,9 @@ internal static class MarkdownParser
 
                 case Md.ThematicBreakBlock:
                     output.Add(new ThematicBreak(_source, line));
+                    break;
+
+                case Md.HtmlBlock html when TryConvertPageBreak(html, output, line):
                     break;
 
                 case Md.HtmlBlock html:
@@ -704,7 +716,7 @@ internal static class MarkdownParser
             var start = list.IsOrdered && int.TryParse(list.OrderedStart, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
                 ? parsed
                 : 1;
-            return new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1);
+            return ApplyListStyle(new ListBlock(list.IsOrdered, start, !list.IsLoose, items, _source, list.Line + 1), list.Line + 1);
         }
 
         /// <summary>
@@ -795,7 +807,7 @@ internal static class MarkdownParser
         /// </summary>
         /// <remarks>
         ///     The alternative text of the image is the caption (the Pandoc rule); an image without alternative text uses
-        ///     its title, and an image with neither is decorative. An image in running text stays text (see
+        ///         its title, and an image with neither is decorative. An image in running text is an inline image (see
         ///     <see cref="ConvertImage"/>). A remote image (an address with a scheme) is never fetched: its alternative
         ///     text is written instead and the image is reported.
         /// </remarks>
@@ -852,7 +864,7 @@ internal static class MarkdownParser
             // Remote images are never fetched
             if (url.Length == 0 || HasScheme(url))
             {
-                Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is not a local file and is never fetched; its alternative text was written instead.", line);
+                Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is not a local file and is never fetched; its alternative text was written instead.", line, _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
                 output.Add(new Paragraph([new TextRun(alt.Length > 0 ? alt : "[image]")], _source, line));
                 return true;
             }
@@ -1616,14 +1628,14 @@ internal static class MarkdownParser
                 return ResolveHtmlTags(result);
             }
 
-            // Pandoc attributes after an image in running text ({width=50%}) belong to the image, which is not placed, so
-            // they are dropped with it instead of being written as text
+            // Pandoc attributes after an image in running text ({width=50%}) belong to the image
             var afterImage = false;
             foreach (var inline in container)
             {
                 if (afterImage && inline is MdInlines.LiteralInline { Content: var content } && content.ToString() is { } text
                     && text.StartsWith('{') && text.IndexOf('}', StringComparison.Ordinal) is var close and > 0)
                 {
+                    ApplyImageAttributes(result, text[..(close + 1)]);
                     AddText(result, text[(close + 1)..]);
                     afterImage = false;
                     continue;
@@ -1637,11 +1649,11 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Tells whether the literal text of a container can hold the closing part of a span (<c>]{.</c>), which is the
+        ///     Tells whether the literal text of a container can hold the closing part of a span (<c>]{</c>), which is the
         ///     cheap test that keeps the span pass away from every container without one.
         /// </summary>
         /// <param name="container">The container.</param>
-        /// <returns><see langword="true"/> when consecutive literals of the container contain <c>]{.</c>.</returns>
+        /// <returns><see langword="true"/> when consecutive literals of the container contain <c>]{</c>.</returns>
         private static bool MayHoldSpan(MdInlines.ContainerInline container)
         {
             var tail = string.Empty;
@@ -1662,7 +1674,7 @@ internal static class MarkdownParser
                 if (inline is MdInlines.LiteralInline literal)
                 {
                     var text = tail + literal.Content.ToString();
-                    if (text.Contains("]{.", StringComparison.Ordinal))
+                    if (text.Contains("]{", StringComparison.Ordinal))
                     {
                         return true;
                     }
@@ -1699,8 +1711,9 @@ internal static class MarkdownParser
         /// </summary>
         /// <param name="Close">The index of the closing bracket.</param>
         /// <param name="End">The index of the last character of the marker <c>{.class}</c>.</param>
-        /// <param name="ClassName">The class name.</param>
-        private readonly record struct SpanMatch(int Close, int End, string ClassName);
+        /// <param name="ClassName">The class name; empty when the attribute list has no class, which makes the brackets markup only.</param>
+        /// <param name="Dropped">The attributes of the list that are not supported (identifiers, key-value pairs, more classes), or <see langword="null"/>.</param>
+        private readonly record struct SpanMatch(int Close, int End, string ClassName, IReadOnlyList<string>? Dropped = null);
 
         /// <summary>
         ///     Converts the inlines of a container that holds <c>[text]{.class}</c> markers into model inlines with spans.
@@ -1798,9 +1811,9 @@ internal static class MarkdownParser
                 else if (atom.Node is null && !atom.Inert && atom.Char == ']' && open.Count > 0)
                 {
                     var opener = open.Pop();
-                    if (i > opener + 1 && TryReadMarker(atoms, i + 1, out var className, out var end))
+                    if (i > opener + 1 && TryReadMarker(atoms, i + 1, out var className, out var end, out var dropped))
                     {
-                        matches[opener] = new SpanMatch(i, end, className);
+                        matches[opener] = new SpanMatch(i, end, className, dropped);
                         i = end;
                     }
                 }
@@ -1812,24 +1825,26 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Reads <c>{.class}</c> at an atom index.
+        ///     Reads an attribute list such as <c>{.class}</c> or <c>{.class key=value}</c> at an atom index.
         /// </summary>
         /// <param name="atoms">The characters and inlines.</param>
         /// <param name="start">The index of the opening brace.</param>
-        /// <param name="className">Receives the class name.</param>
+        /// <param name="className">Receives the class name, which is empty when the list has no class.</param>
         /// <param name="end">Receives the index of the closing brace.</param>
+        /// <param name="dropped">Receives the attributes that are not supported, or <see langword="null"/>.</param>
         /// <returns><see langword="true"/> when a valid marker starts at the index.</returns>
-        private static bool TryReadMarker(List<SpanAtom> atoms, int start, out string className, out int end)
+        private static bool TryReadMarker(List<SpanAtom> atoms, int start, out string className, out int end, out IReadOnlyList<string>? dropped)
         {
             className = string.Empty;
+            dropped = null;
             end = start;
-            if (start + 2 >= atoms.Count || !IsPlain(atoms[start], '{') || !IsPlain(atoms[start + 1], '.'))
+            if (start + 2 >= atoms.Count || !IsPlain(atoms[start], '{'))
             {
                 return false;
             }
 
             var name = new StringBuilder();
-            for (var i = start + 2; i < atoms.Count; i++)
+            for (var i = start + 1; i < atoms.Count; i++)
             {
                 if (atoms[i].Node is not null || atoms[i].Inert)
                 {
@@ -1839,9 +1854,8 @@ internal static class MarkdownParser
 
                 if (atoms[i].Char == '}')
                 {
-                    className = name.ToString();
                     end = i;
-                    return Theming.FieldTemplate.IsClassName(className);
+                    return TryReadSpanAttributes(name.ToString(), out className, out dropped);
                 }
 
                 name.Append(atoms[i].Char);
@@ -1901,7 +1915,7 @@ internal static class MarkdownParser
                     Flush();
                     var content = new List<IInline>();
                     BuildSpans(atoms, i + 1, match.Close, matches, content);
-                    output.Add(new Span(match.ClassName, ResolveHtmlTags(content)));
+                    AddSpan(output, match, ResolveHtmlTags(content));
                     i = match.End;
                 }
                 else
@@ -1926,7 +1940,7 @@ internal static class MarkdownParser
             // more precise than the line where the block starts
             if (inline.Line >= 0)
             {
-                _line = inline.Line + 1;
+                _line = inline.Line + 1 + _lineBase;
             }
 
             switch (inline)
@@ -1971,7 +1985,12 @@ internal static class MarkdownParser
                     break;
 
                 case MdInlines.LinkInline link:
-                    AddLink(output, link.Url ?? string.Empty, WithoutReferences(ConvertInlines(link)));
+                    // A picture inside a link would need a clickable area of its own, so it is written as its alternative text
+                    var imagesAllowed = _inlineImages;
+                    _inlineImages = false;
+                    var linkContent = ConvertInlines(link);
+                    _inlineImages = imagesAllowed;
+                    AddLink(output, link.Url ?? string.Empty, WithoutReferences(linkContent));
                     break;
 
                 case MdInlines.HtmlInline html when html.Tag.StartsWith("<!--", StringComparison.Ordinal):
@@ -2131,26 +2150,74 @@ internal static class MarkdownParser
         }
 
         /// <summary>
-        ///     Replaces an image inside running text by its alternative text and reports it.
+        ///     Reads an image inside running text as a picture that is drawn on the line, or as its alternative text.
         /// </summary>
         /// <remarks>
-        ///     Images are placed as figures only when they stand alone in a paragraph; an inline image would need a new kind
-        ///     of item in the line breaker, so it is written as its alternative text instead.
+        ///     A local image in the text of a paragraph (a list item and a quotation hold paragraphs too) is an
+        ///     <see cref="InlineImage"/>. An image in a table cell, a heading, a caption, a line block or a link, with an
+        ///     empty address, or with a remote address (never fetched) is written as its alternative text and reported
+        ///     with <see cref="DiagnosticCodes.UnsupportedImage"/>: a warning, an error when the project is strict, so a
+        ///     picture that is lost cannot go unnoticed in a build that must be clean.
         /// </remarks>
         /// <param name="image">The Markdig image.</param>
-        /// <param name="output">Receives the fallback text.</param>
+        /// <param name="output">Receives the inline image or the fallback text.</param>
         private void ConvertImage(MdInlines.LinkInline image, List<IInline> output)
         {
-            Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' is inside running text and is not placed; put an image on a line of its own to get a figure. It was replaced by its alternative text.", _line);
+            var url = DecodeUrl(image.Url ?? string.Empty);
+
+            // The alternative text may itself hold an image; it is never drawn
+            var allowed = _inlineImages;
+            _inlineImages = false;
+            var alt = ConvertInlines(image);
+            _inlineImages = allowed;
+
+            var severity = _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
+            if (url.Length > 0 && !HasScheme(url) && allowed)
+            {
+                var title = string.IsNullOrWhiteSpace(image.Title) ? null : image.Title.Trim();
+                var altText = InlineText.ToPlainText(alt).Trim();
+                output.Add(new InlineImage(new PictureRef(url, null, ExtensionOf(url), title, null, null), altText.Length > 0 ? altText : title ?? string.Empty));
+                return;
+            }
+
+            var reason = url.Length == 0 || HasScheme(url)
+                ? "is not a local file and is never fetched"
+                : "is inside a table cell, a heading, a caption, a line block or a link, where it is not placed";
+            Report(DiagnosticCodes.UnsupportedImage, $"The image '{image.Url}' {reason}; it was replaced by its alternative text. Put a local image inside the text of a paragraph to draw it on the line.", _line, severity);
 
             // Keep the alternative text so the sentence still reads; without one, mark where the image was
-            var alt = ConvertInlines(image);
             if (alt.Count == 0)
             {
                 alt.Add(new TextRun("[image]"));
             }
 
             output.AddRange(alt);
+        }
+
+        /// <summary>
+        ///     Applies the Pandoc attributes written after an image (<c>{width=50% height=2em alt=".."}</c>) to the inline
+        ///     image before them; they are dropped when the image was written as text.
+        /// </summary>
+        /// <param name="inlines">The converted inlines; the last one is the image when it has attributes.</param>
+        /// <param name="attributeText">The attribute text with its braces.</param>
+        private static void ApplyImageAttributes(List<IInline> inlines, string attributeText)
+        {
+            if (inlines.Count == 0 || inlines[^1] is not InlineImage image)
+            {
+                return;
+            }
+
+            var attributes = ParseAttributes(attributeText);
+            var picture = image.Picture with
+            {
+                Width = ReadSize(attributes, "width") ?? image.Picture.Width,
+                Height = ReadSize(attributes, "height") ?? image.Picture.Height
+            };
+            inlines[^1] = image with
+            {
+                Picture = picture,
+                Alt = attributes.TryGetValue("alt", out var alt) && alt.Length > 0 ? alt : image.Alt
+            };
         }
 
         /// <summary>

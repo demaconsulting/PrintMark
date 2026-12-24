@@ -114,6 +114,12 @@ internal class FieldContext
 ///         late fields in a context that does not know them are <see cref="DiagnosticCodes.BadField"/> errors.
 ///     </para>
 ///     <para>
+///         The text of a metadata value (not the template, and not a theme constant) has its line breaks turned into line
+///         feeds when it is expanded: <c>&lt;br&gt;</c>, <c>&lt;br/&gt;</c>, and <c>&lt;br /&gt;</c> in any case, and the
+///         line endings of a quoted or block scalar; the one line feed that a block scalar keeps at its end is dropped. The
+///         line breaker ends a line at a line feed, so a field such as a role can run over several lines.
+///     </para>
+///     <para>
 ///         The class is stateless and thread-safe.
 ///     </para>
 /// </remarks>
@@ -458,7 +464,7 @@ internal static class FieldTemplate
         const string partPrefix = "part.";
         if (name.StartsWith(partPrefix, StringComparison.Ordinal))
         {
-            return context.Part.TryGetValue(name[partPrefix.Length..], out var partValue) ? partValue : null;
+            return context.Part.TryGetValue(name[partPrefix.Length..], out var partValue) ? BreakLines(partValue) : null;
         }
 
         const string themePrefix = "theme.";
@@ -472,7 +478,7 @@ internal static class FieldTemplate
         {
             // A wildcard that matched values (even only deliberately empty ones) is a value that exists; only a
             // wildcard that matched nothing is missing
-            var matched = context.Metadata.Select(segments).Select(scalar => scalar.Text).ToList();
+            var matched = context.Metadata.Select(segments).Select(scalar => BreakLines(scalar.Text)).ToList();
             if (matched.Count == 0)
             {
                 return null;
@@ -486,8 +492,76 @@ internal static class FieldTemplate
             return null;
         }
 
-        return string.Join(", ", value.Leaves().Select(scalar => scalar.Text).Where(text => text.Length > 0));
+        return string.Join(", ", value.Leaves().Select(scalar => BreakLines(scalar.Text)).Where(text => text.Length > 0));
     }
+
+    /// <summary>
+    ///     Matches an HTML line break tag (<c>&lt;br&gt;</c>, <c>&lt;br/&gt;</c>, <c>&lt;br /&gt;</c>) in any case.
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex BreakTag = new(
+        @"<br\s*/?>",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     Turns the line breaks that an author wrote in a field value into line feeds, which the line breaker ends a line at.
+    /// </summary>
+    /// <remarks>
+    ///     <c>&lt;br&gt;</c>, <c>&lt;br/&gt;</c> and <c>&lt;br /&gt;</c> (any case) and the line endings of a quoted or block
+    ///     scalar become one line feed each; the one line feed that a block scalar (<c>|</c>) keeps at its end is dropped.
+    ///     Only the text of a value is changed, never a template, so a metadata value cannot change what a template means
+    ///     and other readers of the metadata (the title of the PDF file) still see the text as it was written.
+    /// </remarks>
+    /// <param name="text">The text of a value.</param>
+    /// <returns>The text with line feeds in place of the line breaks.</returns>
+    private static string BreakLines(string text)
+    {
+        if (!text.Contains('<', StringComparison.Ordinal) && !text.Contains('\n', StringComparison.Ordinal) && !text.Contains('\r', StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        var broken = BreakTag.Replace(text, "\n").Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        return broken.EndsWith('\n') ? broken[..^1] : broken;
+    }
+
+    /// <summary>
+    ///     Gives a copy of a metadata value in which every text has its line breaks turned into line feeds, as a field value
+    ///     has when it is expanded (see <see cref="Expand"/>).
+    /// </summary>
+    /// <remarks>
+    ///     For the places that read the values of the metadata without a template, such as the signers of a signatories
+    ///     block, so that a role written with a break tag or over several lines breaks its line there as well. The value
+    ///     itself is not changed.
+    /// </remarks>
+    /// <param name="value">The value. Must not be null.</param>
+    /// <returns>The copy.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
+    public static MetaValue WithLineBreaks(MetaValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        switch (value)
+        {
+            case MetaScalar scalar:
+                var broken = BreakLines(scalar.Text);
+                return broken == scalar.Text ? scalar : new MetaScalar(broken, scalar.Origin);
+            case MetaList list:
+                return new MetaList(list.Items.Select(WithLineBreaks));
+            case MetaMap map:
+                return new MetaMap(map.Entries.Select(entry => new KeyValuePair<string, MetaValue>(entry.Key, WithLineBreaks(entry.Value))));
+            default:
+                return value;
+        }
+    }
+
+    /// <summary>
+    ///     Gives a copy of a metadata tree in which every text has its line breaks turned into line feeds.
+    /// </summary>
+    /// <param name="metadata">The metadata. Must not be null.</param>
+    /// <returns>The copy.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="metadata"/> is null.</exception>
+    public static MetaMap WithLineBreaks(MetaMap metadata) => (MetaMap)WithLineBreaks((MetaValue)metadata);
 
     /// <summary>
     ///     Reports a malformed template.

@@ -4,6 +4,8 @@ summary: 'Images and diagrams as numbered figures: size, alt text, kinds, and ve
 tags:
   - authoring
   - markdown
+children:
+  - inline-images
 see-also:
   - markdown
   - project/schema
@@ -15,13 +17,15 @@ examples:
     kind: source
     language: markdown
     save-as: figures.markdown
-    description: A figure with a size and an alternative text, and a decoration without any text.
+    description: Figures with a size and an alternative text, a decoration without any text, and a picture inside a sentence.
     content: |
       # Figures
 
       ![A blue circle in a frame](images/dot.svg){width=40% alt="A blue circle inside a pale frame"}
 
       ![](images/dot.svg){width=20mm}
+
+      A small ![blue circle](images/dot.svg){height=1em} sits inside this sentence.
   - name: picture
     kind: source
     language: xml
@@ -37,7 +41,8 @@ A paragraph that holds one image and nothing else is a figure. It may be followe
 The caption is the alt text of the image, else its title; the attribute `alt=` changes only the text for accessibility,
 not the caption. Captioned figures are numbered "Figure 1: ..." below the picture and listed by a `list-of-figures`
 part. An image with neither alt text nor title is a decoration: it is not tagged and not listed. The document
-[[#figures]] shows both, with the picture [[#picture]].
+[[#figures]] shows both, with the picture [[#picture]]. An image inside the text of a paragraph is
+drawn on the line, see [[markdown/figures/inline-images]].
 
 ## Size
 
@@ -84,8 +89,8 @@ images through its file scope, see [[files]]. Remote addresses are never fetched
 
 ## Diagnostics
 
-- `PM0002` (warning): the address is empty or remote, or the image is inside running text; the alt text is
-  written instead.
+- `PM0002` (warning; error in strict mode): the image is not drawn (table cell, heading, link, empty or remote
+  address); the alt text is written instead.
 - `PM0024` (warning; error in strict mode): the file is not found or cannot be read, and a line such as
   `[Image: alt text]` takes its place. Fix the path or `resource-path`.
 - `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.

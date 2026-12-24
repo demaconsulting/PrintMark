@@ -130,11 +130,29 @@ internal sealed record TextItem(string Text, RunStyle Style) : IInlineItem;
 internal sealed record ForcedBreak : IInlineItem;
 
 /// <summary>
-///     A stretch of text of one style on a line.
+///     A picture that stands in the text like a word: it is measured by its width, never split, and drawn on the line with
+///     its bottom edge on the baseline.
 /// </summary>
-/// <param name="Text">The text of the segment.</param>
+/// <param name="Width">The width the picture is drawn at, in points.</param>
+/// <param name="Picture">The picture to draw.</param>
+/// <param name="Style">The style of the text around the picture, which decides how the picture is merged with its neighbors.</param>
+internal sealed record InlineImageItem(double Width, InlinePicture Picture, RunStyle Style) : IInlineItem;
+
+/// <summary>
+///     The picture of an inline image as it reaches a line.
+/// </summary>
+/// <param name="Height">The height the picture is drawn at, in points.</param>
+/// <param name="Image">The image, or <see langword="null"/> for a picture that is a <paramref name="Drawing"/>.</param>
+/// <param name="Drawing">The picture as paths and text, or <see langword="null"/> for a picture that is an <paramref name="Image"/>.</param>
+/// <param name="Node">The figure element, or <see langword="null"/> for a decorative picture (an artifact).</param>
+internal sealed record InlinePicture(double Height, DemaConsulting.PdfKit.PdfImage? Image, VectorDrawing? Drawing, StructureNode? Node);
+
+/// <summary>
+///     A stretch of text of one style on a line, or an inline picture.
+/// </summary>
+/// <param name="Text">The text of the segment; empty for a picture.</param>
 /// <param name="Style">How the text looks.</param>
-/// <param name="Width">The natural width of the text in points, before any justification.</param>
+/// <param name="Width">The natural width of the text or picture in points, before any justification.</param>
 /// <param name="Fragment">
 ///     The word that the text is a piece of when a line broke a long word inside, or <see langword="null"/> for text that
 ///     is whole.
@@ -143,7 +161,8 @@ internal sealed record ForcedBreak : IInlineItem;
 ///     Whether the word that the text ends goes on in the next line (the line broke at a hyphen or a zero-width space inside
 ///     a word of text that breaks tokens), so that the renderer adds no line-end space.
 /// </param>
-internal sealed record LineSegment(string Text, RunStyle Style, double Width, TokenFragment? Fragment = null, bool WordContinues = false);
+/// <param name="Picture">The picture of a segment that is an inline image; <see langword="null"/> for text.</param>
+internal sealed record LineSegment(string Text, RunStyle Style, double Width, TokenFragment? Fragment = null, bool WordContinues = false, InlinePicture? Picture = null);
 
 /// <summary>
 ///     Says that a segment is a piece of a long word that the line breaker broke inside, so that the renderer can keep the
@@ -249,6 +268,7 @@ internal static class LineBreaker
     ///     Whether the word goes on in the next piece (the piece ends at a hyphen or a zero-width space inside a word of text
     ///     that breaks tokens), so that a line ending here adds no space to the extracted text.
     /// </param>
+    /// <param name="Picture">The picture of a piece that is an inline image; <see langword="null"/> for text.</param>
     private sealed record Piece(
         PieceKind Kind,
         string Text,
@@ -257,18 +277,20 @@ internal static class LineBreaker
         bool BreakAfter,
         IReadOnlyList<int>? SoftBreaks = null,
         TokenFragment? Fragment = null,
-        bool WordContinues = false);
+        bool WordContinues = false,
+        InlinePicture? Picture = null);
 
     /// <summary>
     ///     Breaks text into lines no wider than a width, optionally justifying them.
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         White space of any kind (except non-breaking spaces) between words becomes one ordinary space; leading
-    ///         and trailing white space of a line is dropped. A line may break at a space, after a hyphen or dash that
-    ///         follows a letter or digit, and at a forced break. A word that is wider than a line moves to a line of its
-    ///         own and is split between characters, so no line is wider than <paramref name="width"/> unless one
-    ///         character alone is.
+    ///         White space of any kind (except non-breaking spaces and the line feed) between words becomes one ordinary
+    ///         space; a line feed inside a text item is a forced break; leading and trailing white space of a line is
+    ///         dropped. A line may break at a space, after a hyphen or dash that follows a letter or digit, and at a
+    ///         forced break. An inline picture is a word of its own width. A word that is wider than a line moves to a
+    ///         line of its own and is split between characters, so no line is wider than <paramref name="width"/> unless
+    ///         one character alone is.
     ///     </para>
     ///     <para>
     ///         When <paramref name="justify"/> is <see langword="true"/>, every line except the last one and the lines
@@ -619,6 +641,13 @@ internal static class LineBreaker
                 afterSpace = true;
                 previous = null;
             }
+            else if (item is InlineImageItem image)
+            {
+                // A picture is a word that is never split: it sticks to the text next to it until a space or a dash allows a break
+                pieces.Add(new Piece(PieceKind.Word, string.Empty, image.Style, image.Width, false, Picture: image.Picture));
+                afterSpace = false;
+                previous = null;
+            }
             else if (item is TextItem text)
             {
                 TokenizeText(text, pieces, ref afterSpace, ref previous);
@@ -649,6 +678,17 @@ internal static class LineBreaker
 
         foreach (var rune in item.Text.EnumerateRunes())
         {
+            if (rune.Value == '\n')
+            {
+                // A line feed inside a text (a field value that holds a line break) ends the line like a forced break;
+                // white space around it is dropped, and a break at the end makes no empty line
+                FlushWord(word, style, pieces, breakAfter: true);
+                pieces.Add(new Piece(PieceKind.Forced, string.Empty, null, 0, true));
+                afterSpace = true;
+                previous = null;
+                continue;
+            }
+
             if (FontLibrary.IsBreakingWhitespace(rune))
             {
                 // End the word and emit one space unless the previous character already was one
@@ -951,7 +991,7 @@ internal static class LineBreaker
                 for (var p = 0; p < unit.Count; p++)
                 {
                     var piece = unit[p];
-                    if (breakTokens)
+                    if (breakTokens && piece.Picture is null)
                     {
                         piece = piece with { Fragment = new TokenFragment(whole, u == 0 && p == 0, u == units.Count - 1 && p == unit.Count - 1) };
                     }
@@ -974,6 +1014,13 @@ internal static class LineBreaker
             foreach (var piece in chunk)
             {
                 var style = piece.Style!;
+                if (piece.Picture is not null)
+                {
+                    // A picture is never split; it is a unit of its own that starts a new line when it does not fit
+                    units.Add([piece]);
+                    continue;
+                }
+
                 var elements = StringInfo.GetTextElementEnumerator(piece.Text);
                 while (elements.MoveNext())
                 {
@@ -1059,7 +1106,7 @@ internal static class LineBreaker
 
                 // Pieces of one broken word on the same line merge like any neighbors of equal style; a piece of a broken
                 // word never merges with text that is not part of the same word
-                if (segments.Count > 0 && segments[^1].Style == style && CanMerge(segments[^1].Fragment, piece.Fragment))
+                if (segments.Count > 0 && segments[^1].Style == style && piece.Picture is null && segments[^1].Picture is null && CanMerge(segments[^1].Fragment, piece.Fragment))
                 {
                     var last = segments[^1];
                     segments[^1] = last with
@@ -1072,7 +1119,7 @@ internal static class LineBreaker
                 }
                 else
                 {
-                    segments.Add(new LineSegment(piece.Text, style, piece.Width, piece.Fragment, piece.WordContinues));
+                    segments.Add(new LineSegment(piece.Text, style, piece.Width, piece.Fragment, piece.WordContinues, piece.Picture));
                 }
             }
 

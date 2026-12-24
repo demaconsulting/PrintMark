@@ -28,9 +28,9 @@ file.
 | --- | --- | --- |
 | `Document` | Root | `SourceNames`, `Blocks` |
 | `Block` | Abstract base | `SourceName`, `Line`, `Attributes` |
-| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination` |
+| `Heading` | Block | `Level`, `Content`, `Id`, `Anchor`, `Destination`, `Classes`, `Numbered`, `Listed` |
 | `Paragraph` | Block | `Content` |
-| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items` |
+| `ListBlock` | Block | `Ordered`, `StartNumber`, `Tight`, `Items`, `Numbering`, `Delimiter` |
 | `ListItem` | Block | `Blocks`, `Task` |
 | `DefinitionList` | Block | `Items` |
 | `DefinitionItem` | Value | `Terms`, `Definitions` |
@@ -41,6 +41,7 @@ file.
 | `CodeOptions` | Value | `FontSize`, `LineNumbers`, `FirstLine`, `Highlight`, `Wrap`, `Caption` |
 | `Admonition` | Block | `Kind`, `Title`, `Blocks` |
 | `ThematicBreak` | Block | none |
+| `PageBreak` | Block | none |
 | `TableBlock` | Block | `Columns`, `Header`, `Body`, `Caption` |
 | `FigureBlock` | Block | `Picture`, `Alt`, `Caption`, `Fallback` |
 | `IInline` | Interface | `PlainText` |
@@ -50,6 +51,7 @@ file.
 | `FootnoteRef` | Inline | `Label`, `Blocks` |
 | `CrossReference` | Inline | `Items` (`ReferenceItem`), `Text` |
 | `Span` | Inline | `ClassName`, `Content` |
+| `InlineImage` | Inline | `Picture`, `Alt` |
 | `Link` | Inline | `Uri`, `Destination`, `Content` |
 | `SoftBreak`, `HardBreak` | Inline | none |
 
@@ -58,7 +60,14 @@ What the fields hold:
 - `Block.Line` is one-based, and `Attributes` is an optional bag of extension attributes that is empty by default.
 - `Heading.Level` is 1 to 6 as written; `Id` is unique and non-empty, made from the text; `Anchor` and `Destination` are
   optional (see *Destinations* below). `Classes` are the classes of the attribute block after the heading (empty by
-  default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`.
+  default, a read-only copy); `StartsAppendices` is true for a level-1 heading with the class `appendix`. `Numbered` is
+  true unless the heading was written with `{-}` or `{.unnumbered}`
+  (it then takes no section number and does not advance the numbers), and `Listed` is true unless it was written with
+  `{.unlisted}` (the table of contents then leaves it out; the outline and the bookmarks keep it).
+- `ListBlock.Numbering` (`Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, `UpperRoman`) and `Delimiter` (`Period`,
+  `OneParen`, `TwoParens`) say how the markers of a numbered list are written; the defaults, `Decimal` and `Period`,
+  are those of an ordinary Markdown list, and `StartNumber` is the value of the first item whatever the numbering.
+- `PageBreak` has no content: the block that follows it starts a new page.
 - `CodeBlock.Text` has its lines joined by line feeds; `Language` is null when none was written; `Options` (a
   `CodeOptions`) is null when the fence had no attributes that code blocks use. `CodeOptions.Highlight` is a list of
   `LineRange` values (both ends included, counted from 1), and `Wrap` is null for the default.
@@ -93,6 +102,9 @@ What the fields hold:
   the typed text, because the model does not know the numbers (the layout writes them); the heading identifier is made
   from that text. `TableBlock.Label`, `FigureBlock.Label`, and `CodeOptions.Label` hold the identifier as written
   (`tbl:timing`), or null.
+- `InlineImage.Picture` is a `PictureRef` of a local file (its `Width` and `Height` are the size of the attributes
+  written after the image, or null) and `Alt` is the alternative text, empty for a decorative picture; its `PlainText`
+  is the alternative text, so the words of a sentence are the same whether the picture is drawn or written as text.
 - Destinations: a heading carries the `Anchor` that links use to name it (the GitHub slug, or a custom identifier) and
   the name of its `Destination`; both are null for a heading that was not made by the parser.
 The model has no report types of its own; the stages report problems with the `Diagnostic` of the Compiler unit.

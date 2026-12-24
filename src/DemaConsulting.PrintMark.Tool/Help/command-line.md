@@ -62,14 +62,15 @@ Markdown files or exactly one project file, not both.
 | `--author <text>`, `--subject <text>` | The document author and subject. |
 | `--keywords <list>` | Comma-separated keywords; repeatable. |
 | `--language <tag>` | The document language, such as `de-DE`; default `en-US`. |
-| `--meta <key=value>` | Set a metadata value by path such as `author.0.name`; an index may add a list item. |
+| `--meta <key=value>` | Set a metadata value by path such as `author.0.name`; an index may add an item. |
 | `--strict` | Make the findings listed under *Strict mode* errors. |
 | `--theme <file>` | A theme file, layered after the project's themes and below its `overrides`; repeatable. |
 | `--page-size <size>` | `letter` or `a4`; beats themes. |
 | `--justify` | Justify the body text; beats themes. |
-| `--number-headings` | Number the headings 1, 1.1, 1.1.1, and so on; beats the project and themes. |
+| `--number-headings` | Number the headings 1, 1.1, 1.1.1; beats the project and themes. |
 | `--pdfa <level>` | PDF/A-3 level: `a3a`, `a3b`, `a3u`, `none`; beats the project. |
 | `--attach-sources` | Embed the Markdown sources as associated files; beats the project. |
+| `--pandoc-base <base>` | `working` or `defaults-file`: where Pandoc paths start. |
 
 **Projects.** A native project (`printmark.yaml`, key `printmark: 1`) sets the metadata, themes, and parts of a
 document, as [[getting-started]] shows. Any other YAML file is read as Pandoc defaults; keys PrintMark cannot use
@@ -102,10 +103,10 @@ fonts lack) stay warnings.
 be used, as [[files]] explains. A refused path is an `Error:` and nothing is written. The output, the log, and the
 results file never replace an input, a project, a theme, or each other.
 
-**Diagnostics.** Markdown that the tool cannot render (HTML, an image inside running text) is replaced by
-readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have their own `PM`
-codes. A warning does not change the exit code. An `Error:` line, such as a
-missing input file or an invalid project, exits 1 and writes no PDF file.
+**Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) is replaced by
+readable text and reported as `Warning: file:line: PM0003: message` on stderr; other problems have `PM` codes too.
+A warning does not change the exit code; an `Error:` line (a missing input file) exits 1 and writes no PDF
+file.
 
 **Reproducible output.** The environment variable `SOURCE_DATE_EPOCH`, whole seconds since 1970-01-01 UTC from 0 to
 253402300799, sets the creation date of the PDF file, as [[#reproducible]] shows. Without it (or when empty) the file
@@ -113,9 +114,8 @@ has no date, so the same input, options, and .NET runtime give the same file. An
 
 **Order and errors.** With valid arguments, `--version` prints only the version; otherwise the tool prints a banner and
 handles the first of `--help`, `--validate`, or the compilation. An unknown argument or an option without its value
-prints `Error: ...` ([[#unknown-option]]) before `--silent` and `--log` take effect, so it is always printed and never
-logged.
+prints `Error: ...` ([[#unknown-option]]) before `--silent` and `--log` take effect, so it is never logged.
 
-**Exit codes.** 0 means success; 1 means failure, for every kind of failure.
+**Exit codes.** 0 means success; 1 means failure of any kind.
 
 **Help.** `help` is a command, not an option, and must be the first argument; an unknown topic exits 1.

@@ -1406,6 +1406,7 @@ public class ContextTests
         Assert.Empty(context.ThemeFiles);
         Assert.Null(context.PdfA);
         Assert.Null(context.AttachSources);
+        Assert.Null(context.PandocBaseDefaultsFile);
     }
 
     /// <summary>
@@ -1538,6 +1539,41 @@ public class ContextTests
         // Assert
         Assert.True(given.AttachSources);
         Assert.Null(absent.AttachSources);
+    }
+
+    /// <summary>
+    ///     Test that --pandoc-base takes working and defaults-file in any letter case and is unset otherwise.
+    /// </summary>
+    [Theory]
+    [InlineData("working", false)]
+    [InlineData("Defaults-File", true)]
+    public void Context_Create_PandocBaseFlag_KnownBase_SetsChoice(string value, bool expected)
+    {
+        // Act
+        using var given = Context.Create(["--pandoc-base", value]);
+        using var absent = Context.Create([]);
+
+        // Assert
+        Assert.Equal(expected, given.PandocBaseDefaultsFile);
+        Assert.Null(absent.PandocBaseDefaultsFile);
+    }
+
+    /// <summary>
+    ///     Test that an unknown base, a missing one, and another option in its place are rejected with a message that
+    ///     names the choices; the last value wins when the option is repeated.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException()
+    {
+        // Act & Assert
+        var unknown = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base", "project"]));
+        var missing = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base"]));
+        var swallowed = Assert.Throws<ArgumentException>(() => Context.Create(["--pandoc-base", "--strict"]));
+        Assert.Equal("--pandoc-base requires 'working' or 'defaults-file', not 'project'", unknown.Message);
+        Assert.Equal("--pandoc-base requires a base argument", missing.Message);
+        Assert.Equal("--pandoc-base requires a base argument", swallowed.Message);
+        using var repeated = Context.Create(["--pandoc-base", "working", "--pandoc-base", "defaults-file"]);
+        Assert.True(repeated.PandocBaseDefaultsFile);
     }
 }
 

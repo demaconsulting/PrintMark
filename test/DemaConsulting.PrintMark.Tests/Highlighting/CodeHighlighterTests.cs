@@ -279,7 +279,11 @@ public class CodeHighlighterTests
     public void CodeHighlighter_Languages_Definitions_AreImmutable()
     {
         // Arrange
-        var definitions = new[] { Languages.CSharp, Languages.PowerShell, Languages.Json };
+        var definitions = new[]
+        {
+            Languages.CSharp, Languages.PowerShell, Languages.Json, Languages.Shell, Languages.Python, Languages.JavaScript,
+            Languages.TypeScript, Languages.Groovy, Languages.Sql, Languages.Dockerfile, Languages.Nginx
+        };
 
         // Act and assert
         Assert.All(definitions, definition =>
@@ -292,6 +296,8 @@ public class CodeHighlighterTests
         });
         Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(Languages.PowerShellOperators);
         Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(Languages.PowerShellVerbs);
+        Assert.IsAssignableFrom<System.Collections.Frozen.FrozenSet<string>>(Languages.TypeIntroducers);
+        Assert.IsAssignableFrom<System.Collections.Immutable.ImmutableDictionary<Dialect, string>>(Languages.PunctuationByDialect);
     }
 
     /// <summary>

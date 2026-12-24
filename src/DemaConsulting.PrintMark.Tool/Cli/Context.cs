@@ -120,6 +120,13 @@ internal sealed class Context : IDisposable
     public bool Strict { get; private init; }
 
     /// <summary>
+    ///     Gets the folder that the relative paths of a Pandoc defaults file are relative to when <c>--pandoc-base</c> was
+    ///     given: <see langword="true"/> for the folder of the defaults file (<c>defaults-file</c>), <see langword="false"/>
+    ///     for the working folder (<c>working</c>), or <see langword="null"/> when it was not given (the file decides).
+    /// </summary>
+    public bool? PandocBaseDefaultsFile { get; private init; }
+
+    /// <summary>
     ///     Gets the <c>--theme</c> files in the order given; they apply after the theme files of a project and below its
     ///     <c>overrides</c>.
     /// </summary>
@@ -246,6 +253,7 @@ internal sealed class Context : IDisposable
             ProjectFiles = [.. parser.ProjectFiles],
             Meta = [.. parser.Meta],
             Strict = parser.Strict,
+            PandocBaseDefaultsFile = parser.PandocBaseDefaultsFile,
             ThemeFiles = [.. parser.ThemeFiles],
             OutputFile = parser.OutputFile,
             Title = parser.Title,
@@ -625,6 +633,7 @@ internal sealed class Context : IDisposable
             "--project",
             "--meta",
             "--strict",
+            "--pandoc-base",
             "--theme",
             "--file-access",
             "--allow-root"
@@ -709,6 +718,12 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether <c>--strict</c> was given.
         /// </summary>
         public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets the base of the paths of a Pandoc defaults file given with <c>--pandoc-base</c>: <see langword="true"/>
+        ///     for <c>defaults-file</c>, <see langword="false"/> for <c>working</c>, or <see langword="null"/> when not given.
+        /// </summary>
+        public bool? PandocBaseDefaultsFile { get; private set; }
 
         /// <summary>
         ///     Gets the <c>--theme</c> files in the order given.
@@ -872,6 +887,10 @@ internal sealed class Context : IDisposable
                     Strict = true;
                     return index;
 
+                case "--pandoc-base":
+                    PandocBaseDefaultsFile = ParsePandocBase(arg, GetRequiredStringArgument(arg, args, index, "a base argument"));
+                    return index + 1;
+
                 case "--theme":
                     ThemeFiles.Add(GetRequiredStringArgument(arg, args, index, "a theme file argument"));
                     return index + 1;
@@ -969,6 +988,21 @@ internal sealed class Context : IDisposable
                 "a3b" => PdfALevel.A3b,
                 "a3u" => PdfALevel.A3u,
                 _ => throw new ArgumentException($"{arg} requires 'none', 'a3a', 'a3b', or 'a3u', not '{value}'")
+            };
+
+        /// <summary>
+        ///     Converts the value of <c>--pandoc-base</c> to the choice of the base folder.
+        /// </summary>
+        /// <param name="arg">Argument name</param>
+        /// <param name="value">The option value; the case does not matter.</param>
+        /// <returns><see langword="true"/> for <c>defaults-file</c>, <see langword="false"/> for <c>working</c>.</returns>
+        /// <exception cref="ArgumentException">Thrown when the value is neither <c>working</c> nor <c>defaults-file</c>.</exception>
+        private static bool ParsePandocBase(string arg, string value) =>
+            value.ToLowerInvariant() switch
+            {
+                "working" => false,
+                "defaults-file" => true,
+                _ => throw new ArgumentException($"{arg} requires 'working' or 'defaults-file', not '{value}'")
             };
 
         /// <summary>

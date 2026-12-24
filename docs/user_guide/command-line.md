@@ -59,13 +59,16 @@ The `--output` option is optional for a project that sets `output`. A project fi
 | `--project <file>` | The same, with an explicit option |
 | `-o`, `--output <file>` | The PDF file to write; required unless the project sets `output` |
 | `--theme <file>` | A theme file, applied after the theme files of the project; repeatable |
+| `--pandoc-base <base>` | Where Pandoc paths start: `working` (default) or `defaults-file`; beats the file |
 
 The path of `--output` is used literally, relative to the working folder: no fields are expanded, even if it contains
-braces. The `output` key of a project is a template that is written relative to the project folder instead, see
-*Project Files*. One or more `--theme` files turn a list of Markdown files into a project of one content part, so the
-theme layering applies to them as well. The themes layer in the order given, and the last one wins key by key, see
-*Themes*; a theme file that cannot be read or is not valid is an error, and a key that PrintMark does not know is a
-warning that names the file and the line (an error with `--strict`).
+braces. The `output` key of a project is a template that is written relative to the project folder instead, see *Project
+Files*. `--pandoc-base` applies to the input files, the metadata files, and the resource path of a Pandoc defaults file
+only (a native project and Markdown files are not affected), see *Importing Pandoc Defaults Files*. One or more
+`--theme` files turn a list of Markdown files into a project of one content part, so the theme layering applies to them
+as well. The themes layer in the order given, and the last one wins key by key, see *Themes*; a theme file that cannot
+be read or is not valid is an error, and a key that PrintMark does not know is a warning that names the file and the
+line (an error with `--strict`).
 
 ## Options That Set Document Values
 
@@ -124,6 +127,9 @@ file and exits with code 1:
 - A link whose target cannot be followed (`PM0006`: a file outside the document without a `link-base-url`, an unsafe
   scheme, or an absolute path) and a link whose heading does not exist (`PM0028`), in plain Markdown files as well as in
   a project.
+- An image that is not drawn and is written as its alternative text (`PM0002`): an image in a table cell, a heading, a
+  caption, a line block, or a link, or with an empty or a remote address, so that a lost picture cannot be published by
+  a strict build.
 - A picture that was not found or cannot be read (`PM0024`, `PM0025`) and the image of a page layer, such as a cover
   logo, that cannot be used (`PM0019`), so that a figure that is replaced by a line such as `[Image: alt text]` cannot
   be published by a strict build.

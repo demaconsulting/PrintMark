@@ -406,7 +406,8 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that the attributes written after an image are still dropped with the image in a paragraph that also holds a span.
+    ///     Proves that the attributes written after an image are still dropped (not written as text) in a paragraph that also
+    ///     holds a span, and that the image is an inline image.
     /// </summary>
     [Fact]
     public void MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes()
@@ -414,10 +415,11 @@ public class MarkdownParserTests
         // Act
         var result = Parse("A ![alt](pic.png){width=50%} and [span]{.c}.");
 
-        // Assert: the image became its alternative text (reported as before) and the attributes are gone
-        Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedImage);
+        // Assert: the image is placed on the line (no report) and the attributes are gone from the text
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == DiagnosticCodes.UnsupportedImage);
         var content = ParagraphContent(result);
         Assert.Equal("A alt and span.", InlineText.ToPlainText(content));
+        Assert.Contains(content, inline => inline is InlineImage { Alt: "alt" });
         Assert.Contains(content, inline => inline is Span { ClassName: "c" });
     }
 
@@ -706,17 +708,21 @@ public class MarkdownParserTests
     }
 
     /// <summary>
-    ///     Proves that an image is replaced by its alternative text and reported.
+    ///     Proves that an image in a paragraph is an inline image with its alternative text (empty when it has none), and
+    ///     that a remote image is replaced by its alternative text or a placeholder and reported.
     /// </summary>
     [Fact]
-    public void MarkdownParser_Parse_Image_BecomesAltTextWithWarning()
+    public void MarkdownParser_Parse_Image_BecomesInlineImageOrAltTextWithWarning()
     {
-        // Act: an image with alternative text and one without
-        var result = Parse("![A cat](cat.png) and ![](dog.png)");
+        // Act: a local image with alternative text and one without, then remote ones
+        var local = Parse("![A cat](cat.png) and ![](dog.png)");
+        var remote = Parse("![A cat](https://example.org/cat.png) and ![](https://example.org/dog.png)");
 
-        // Assert: the alt text or a placeholder remains, with a PM0002 warning each
-        Assert.Equal("A cat and [image]", InlineText.ToPlainText(ParagraphContent(result)));
-        Assert.Equal(2, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedImage));
+        // Assert: the local images are placed on the line; the remote ones leave the alt text or a placeholder with a PM0002 each
+        Assert.Equal(["A cat", string.Empty], ParagraphContent(local).OfType<InlineImage>().Select(image => image.Alt));
+        Assert.Empty(local.Diagnostics);
+        Assert.Equal("A cat and [image]", InlineText.ToPlainText(ParagraphContent(remote)));
+        Assert.Equal(2, remote.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedImage));
     }
 
     /// <summary>
@@ -952,8 +958,9 @@ public class MarkdownParserTests
     [Fact]
     public void MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct()
     {
-        // Arrange: constructs on the second and third lines of one paragraph, then in a quotation and in a list item
-        const string text = "first line\nsecond ![alt](a.png)\nthird <b>x</b> and [rel](x.md)\n\n> quoted\n> more[^n]\n\n- item\n  continued ![b](b.png)\n\n[^n]: Note.\n";
+        // Arrange: constructs on the second and third lines of one paragraph, then in a quotation and in a list item (the
+        // images are remote, which is reported; a local picture in a paragraph is drawn)
+        const string text = "first line\nsecond ![alt](https://example.org/a.png)\nthird <b>x</b> and [rel](x.md)\n\n> quoted\n> more[^n]\n\n- item\n  continued ![b](https://example.org/b.png)\n\n[^n]: Note.\n";
 
         // Act
         var result = Parse(text);

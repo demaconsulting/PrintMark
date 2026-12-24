@@ -365,7 +365,7 @@ internal static partial class Paginator
                 if (part.Kind == PartKind.Signatories)
                 {
                     var signatories = partTheme.Signatories;
-                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, metadata, diagnostics), part.Groups);
+                    var groups = SignatoryModel.Select(SignatoryModel.Resolve(signatories, FieldTemplate.WithLineBreaks(metadata), diagnostics), part.Groups);
                     rows = layouter.AppendSignatories(new SignatoryRequest(
                         groups,
                         signatories.Columns,
@@ -393,11 +393,11 @@ internal static partial class Paginator
             : plans.First(plan => ReferenceEquals(plan.Part, firstPart)).FirstTemplate;
 
         // The destinations that a generated part can list, in document order; the headings of a part that asks to stay
-        // out of the contents are left out here (its figures and tables are still listed), while the outline, the
-        // numbering, and the links use other data and are not affected
+        // out of the contents are left out here (its figures and tables are still listed), and so is a heading marked as
+        // unlisted ({.unlisted}); the outline, the numbering, and the links use other data and are not affected
         var navItems = plans
             .Where(plan => plan.Rows is not null)
-            .SelectMany(plan => plan.Rows!.Select(row => row.Nav).OfType<NavMark>().Where(nav => plan.Part.InToc || nav.Kind != NavKind.Heading))
+            .SelectMany(plan => plan.Rows!.Select(row => row.Nav).OfType<NavMark>().Where(nav => nav.Listed && (plan.Part.InToc || nav.Kind != NavKind.Heading)))
             .ToList();
         var hasGenerated = plans.Any(plan => plan.Part.Kind.IsGenerated());
 
@@ -519,9 +519,9 @@ internal static partial class Paginator
                 var rows = layouter.BuildSignatoryLayout(request, 0).Rows;
                 diagnostics.AddRange(layouter.Diagnostics.Skip(known));
                 var entries = rows.Select(row => new Entry(row, part, continuation, false, false, null)).ToList();
-                foreach (var pageRows in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography))
+                foreach (var split in SplitIntoPages(entries, entry => ContentArea(entry.Template, context), theme.Typography, theme.Markdown.Footnotes))
                 {
-                    builds.Add(new PageBuild { Rows = pageRows, Template = continuation, Part = part, Role = PageRole.Body, Run = build.Run });
+                    builds.Add(new PageBuild { Rows = split.Rows, Template = continuation, Part = part, Role = PageRole.Body, Run = build.Run });
                 }
             }
         }
@@ -1244,18 +1244,21 @@ internal static partial class Paginator
                         var stemTop = bridges ? rowTop - gap : rowTop;
                         items.Add(new PlacedRule(new Area(left + stem.X, stemTop, stem.Width, stem.Bottom + (bridges ? gap : 0)), stem.Color));
                         break;
-                    case RowImage image:
+                    case RowImage image when !image.Inline:
                         items.Add(new PlacedImage(new Area(left + image.X, rowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
                         break;
                 }
             }
 
-            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField))
+            // The text of a row is drawn in the order of the row, with the pictures that stand in the lines between the
+            // pieces of text, so that the reading order follows the sentence
+            foreach (var item in row.Items.Where(item => item is RowText or RowCellAnchor or RowSignatureField or RowImage { Inline: true }))
             {
                 var node = item switch
                 {
                     RowText text => text.Node,
                     RowSignatureField field => field.Node,
+                    RowImage image => image.Node,
                     _ => ((RowCellAnchor)item).Node
                 };
                 var order = row.RowGroup?.Cells.ToList().FindIndex(cell => ReferenceEquals(cell, node)) ?? 0;
@@ -1296,6 +1299,9 @@ internal static partial class Paginator
                     break;
                 case RowSignatureField field:
                     items.Add(new PlacedSignatureField(new Area(left + field.X, at.RowTop + field.Top, field.Width, field.Height), field.Name, field.Node));
+                    break;
+                case RowImage image:
+                    items.Add(new PlacedImage(new Area(left + image.X, at.RowTop + image.Top, image.Width, image.Height), image.Image, image.Node, image.Drawing));
                     break;
             }
         }

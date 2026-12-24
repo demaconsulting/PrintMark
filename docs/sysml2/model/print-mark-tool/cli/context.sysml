@@ -2,7 +2,7 @@ package PrintMarkTool_Context {
     private import SoftwareItemMetadata::*;
 
     part def Context {
-        doc /* Command-line argument parser and I/O owner for one tool invocation: holds the files to compile (Markdown files or project files), the document, layout, theme, PDF/A, attachment, and strict options (unset when not given), the file scope of the run, the output channels, and the exit code. */
+        doc /* Command-line argument parser and I/O owner for one tool invocation: holds the files to compile (Markdown files or project files), the document, layout, theme, PDF/A, attachment, strict, and Pandoc path base options (unset when not given), the file scope of the run, the output channels, and the exit code. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark.Tool/Cli/Context.cs");

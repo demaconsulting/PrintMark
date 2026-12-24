@@ -48,6 +48,16 @@ sections:
                   - Paginator_Paginate_LongText_ContinuesOnNumberedPagesWithoutLosingLines
                   - Paginator_Paginate_Rows_FillPageBeforeBreaking
 
+              - id: PrintMark-Paginator-UnlistedHeadings
+                title: >-
+                  The Paginator shall leave the headings that are marked as unlisted out of the entries of a table of
+                  contents, and keep them in the bookmarks and as link destinations.
+                justification: |
+                  The contents are built from the destinations that the paginator collects; a heading that its author
+                  excludes must not appear there, and excluding it from the contents must not break links to it.
+                tests:
+                  - BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks
+
               - id: PrintMark-Paginator-PageTop
                 title: >-
                   The Paginator shall drop the space above the first row of a page, so that every page starts at the

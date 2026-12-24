@@ -343,6 +343,20 @@ sections:
         tests:
           - PrintMarkTool_PdfAAndAttachSourcesOptions_Provided_IdentifyFileAndEmbedSources
 
+      - id: PrintMark-Tool-PandocBase
+        title: >-
+          The tool shall resolve the relative paths of a Pandoc defaults file against the folder of the defaults file
+          when `--pandoc-base defaults-file` is given (or the file asks for it), against the working folder otherwise,
+          and shall build a document with a cover and signatories from a defaults file with an `x-printmark` frame.
+        tags: [system]
+        justification: |
+          A repository of documentation sets is built from one working folder; the option moves the whole build to
+          PrintMark by changing one command, and the frame gives the documents what a Pandoc definition cannot say.
+        children:
+          - PrintMark-Cli-PandocBase
+        tests:
+          - PrintMarkTool_PandocBase_DefaultsFileFolderAndFrame_BuildFromParentWorkingFolder
+
       - id: PrintMark-Tool-AttachmentNames
         title: >-
           The tool shall name an embedded file by its path relative to the folder of the project file (an extra file

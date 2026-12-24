@@ -82,56 +82,153 @@ internal static class AnchorSlug
     }
 
     /// <summary>
-    ///     Splits the Pandoc attribute block, written as <c>{#id .class1 .class2 key=value}</c>, from the end of a heading
-    ///     text. The identifier and the classes may come in any order; other attributes are dropped with the block.
+    ///     Splits a Pandoc attribute block, written as <c>{#id .class key=value}</c> or <c>{-}</c> (the short form of
+    ///     <c>{.unnumbered}</c>), from the end of a heading text.
     /// </summary>
     /// <remarks>
-    ///     A block that names neither an identifier nor a class (such as <c>{note}</c>) is text, not attributes, and stays.
+    ///     A block that holds anything else than attributes (<c>{Placeholder}</c>, <c>{field}</c>) is text and is not split.
+    ///     <see cref="SplitCustomId"/> stays for the older, looser form <c>{#id more}</c>.
     /// </remarks>
     /// <param name="text">The plain text of the heading.</param>
-    /// <returns>The text without the block, the identifier or <see langword="null"/>, and the classes (empty when there are none).</returns>
+    /// <returns>
+    ///     The text without the block, and the attributes, or the unchanged text and <see langword="null"/> when the text does
+    ///     not end with an attribute block.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
-    public static (string Text, string? CustomId, IReadOnlyList<string> Classes) SplitAttributes(string text)
+    public static (string Text, HeadingAttributes? Attributes) SplitAttributes(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
         var trimmed = text.TrimEnd();
         if (!trimmed.EndsWith('}'))
         {
-            return (text, null, []);
+            return (text, null);
         }
 
         var open = trimmed.LastIndexOf('{');
-        if (open < 0)
+        if (open < 0 || !TryParseAttributes(trimmed[(open + 1)..^1], true, out var attributes))
         {
-            return (text, null, []);
+            return (text, null);
         }
+
+        return (trimmed[..open].TrimEnd(), attributes);
+    }
+
+    /// <summary>
+    ///     Reads the inside of an attribute block.
+    /// </summary>
+    /// <param name="inner">The text between the braces.</param>
+    /// <param name="allowDash">Whether a lone <c>-</c> is the short form of the class <c>unnumbered</c> (a heading) or not an attribute (a span).</param>
+    /// <param name="attributes">Receives the attributes.</param>
+    /// <returns><see langword="true"/> when the text is made of attributes only and holds at least one.</returns>
+    public static bool TryParseAttributes(string inner, bool allowDash, out HeadingAttributes attributes)
+    {
+        ArgumentNullException.ThrowIfNull(inner);
 
         string? id = null;
         var classes = new List<string>();
-        var recognized = false;
-        foreach (var token in trimmed[(open + 1)..^1].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        var pairs = new List<KeyValuePair<string, string>>();
+        attributes = new HeadingAttributes(null, classes, pairs);
+        var position = 0;
+        var count = 0;
+        while (true)
         {
-            if (token.Length > 1 && token[0] == '#')
+            while (position < inner.Length && char.IsWhiteSpace(inner[position]))
             {
-                id ??= token[1..];
-                recognized = true;
+                position++;
             }
-            else if (token.Length > 1 && token[0] == '.')
+
+            if (position >= inner.Length)
             {
-                classes.Add(token[1..]);
-                recognized = true;
+                break;
             }
-            else if (token.Contains('=', StringComparison.Ordinal))
+
+            // One attribute: a word up to white space, where the value of key=value may be quoted and hold white space
+            var start = position;
+            var quote = '\0';
+            while (position < inner.Length && (quote != '\0' || !char.IsWhiteSpace(inner[position])))
             {
-                // Another attribute (key=value) is dropped with the block
-                continue;
+                if (quote == '\0' && inner[position] is '"' or '\'')
+                {
+                    quote = inner[position];
+                }
+                else if (quote != '\0' && inner[position] == quote)
+                {
+                    quote = '\0';
+                }
+
+                position++;
             }
+
+            if (quote != '\0' || !TryReadAttribute(inner[start..position], allowDash, ref id, classes, pairs))
+            {
+                return false;
+            }
+
+            count++;
         }
 
-        return recognized ? (trimmed[..open].TrimEnd(), id, classes) : (text, null, []);
+        attributes = new HeadingAttributes(id, classes, pairs);
+        return count > 0;
+    }
+
+    /// <summary>
+    ///     Reads one attribute of an attribute block.
+    /// </summary>
+    /// <param name="word">The attribute: <c>#id</c>, <c>.class</c>, <c>-</c>, or <c>key=value</c>.</param>
+    /// <param name="allowDash">Whether a lone <c>-</c> is an attribute.</param>
+    /// <param name="id">Receives the identifier of an <c>#id</c>; the first one wins.</param>
+    /// <param name="classes">Receives the class of a <c>.class</c> (<c>unnumbered</c> for <c>-</c>).</param>
+    /// <param name="pairs">Receives the pair of a <c>key=value</c>.</param>
+    /// <returns><see langword="true"/> when the word is an attribute.</returns>
+    private static bool TryReadAttribute(string word, bool allowDash, ref string? id, List<string> classes, List<KeyValuePair<string, string>> pairs)
+    {
+        if (word == "-")
+        {
+            if (allowDash)
+            {
+                classes.Add("unnumbered");
+            }
+
+            return allowDash;
+        }
+
+        if (word.Length > 1 && word[0] == '#')
+        {
+            id ??= word[1..];
+            return !word.Contains('{', StringComparison.Ordinal) && !word.Contains('}', StringComparison.Ordinal);
+        }
+
+        if (word.Length > 1 && word[0] == '.' && Theming.FieldTemplate.IsClassName(word[1..]))
+        {
+            classes.Add(word[1..]);
+            return true;
+        }
+
+        var equals = word.IndexOf('=', StringComparison.Ordinal);
+        if (equals <= 0 || !(char.IsAsciiLetter(word[0]) || word[0] == '_') || word[..equals].Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or ':' or '.')))
+        {
+            return false;
+        }
+
+        var value = word[(equals + 1)..];
+        if (value.Length >= 2 && value[0] is '"' or '\'' && value[^1] == value[0])
+        {
+            value = value[1..^1];
+        }
+
+        pairs.Add(new KeyValuePair<string, string>(word[..equals], value));
+        return true;
     }
 }
+
+/// <summary>
+///     The attributes of a heading, written as a trailing <c>{#id .class key=value}</c> block.
+/// </summary>
+/// <param name="Id">The identifier of <c>#id</c>, or <see langword="null"/>.</param>
+/// <param name="Classes">The classes, in order; <c>{-}</c> counts as the class <c>unnumbered</c>.</param>
+/// <param name="Pairs">The <c>key=value</c> pairs, in order, with quotes removed from the value.</param>
+internal sealed record HeadingAttributes(string? Id, IReadOnlyList<string> Classes, IReadOnlyList<KeyValuePair<string, string>> Pairs);
 
 /// <summary>
 ///     The anchors of the headings of one file: hands out unique anchors in document order and finds a heading from
@@ -193,16 +290,22 @@ internal sealed class AnchorTable
     public (string Anchor, string Destination, string Text) Add(string text) => Add(text, out _);
 
     /// <summary>
-    ///     Adds the next heading of the file and reports the classes of its attribute block.
+    ///     Adds the next heading of the file and reads the attributes written after its text.
     /// </summary>
-    /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id .class}</c> block.</param>
-    /// <param name="classes">Receives the classes written in the block (such as <c>appendix</c>); empty when there are none.</param>
-    /// <returns>The anchor of the heading, its destination name, and the text without the attribute block.</returns>
+    /// <param name="text">The plain text of the heading, possibly with a trailing <c>{#id .class}</c> or <c>{-}</c>.</param>
+    /// <param name="attributes">Receives the attributes, or <see langword="null"/> when the heading has no attribute block.</param>
+    /// <returns>The anchor of the heading, its destination name, and the text without the attributes.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is null.</exception>
-    public (string Anchor, string Destination, string Text) Add(string text, out IReadOnlyList<string> classes)
+    public (string Anchor, string Destination, string Text) Add(string text, out HeadingAttributes? attributes)
     {
-        var (plain, customId, written) = AnchorSlug.SplitAttributes(text);
-        classes = written;
+        // The Pandoc attribute block wins; the older loose form {#id more} still names the heading
+        var (plain, parsed) = AnchorSlug.SplitAttributes(text);
+        attributes = parsed;
+        var customId = parsed?.Id;
+        if (parsed is null)
+        {
+            (plain, customId) = AnchorSlug.SplitCustomId(text);
+        }
 
         // The automatic slug is numbered like on GitHub, also when a custom identifier replaces it, so that the
         // numbering of the other headings does not depend on who wrote an identifier

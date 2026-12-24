@@ -183,6 +183,20 @@ sections:
                 tests:
                   - ProjectFile_Parse_Mistakes_AreErrors
 
+              - id: PrintMark-ProjectFile-InputFilesToken
+                title: >-
+                  The ProjectFile shall accept the text ${input-files} as an entry of the files of a part only when it
+                  reads the frame of a Pandoc defaults file, keep it for the merge with the input files, give a frame
+                  without files and parts one body part with it, and report it anywhere else as an error that says
+                  where it is valid.
+                justification: |
+                  The token stands for input that only a Pandoc defaults file has. In a native project it would name a
+                  file that does not exist, so the error says what the author meant to write instead.
+                tests:
+                  - PandocFrame_InputFilesToken_ReplacedByInputFiles
+                  - PandocFrame_NoPartsInFrame_ImplicitBody
+                  - PandocFrame_TokenInNativeProject_Error
+
               - id: PrintMark-ProjectFile-ContentPartSettings
                 title: >-
                   The ProjectFile shall read the settings of a content part (template, first-page template, start, page

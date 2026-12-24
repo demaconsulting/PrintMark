@@ -13,7 +13,7 @@ examples:
     kind: source
     language: markdown
     save-as: listing.markdown
-    description: A highlighted listing with line numbers, a highlighted range, and a caption, and a plain fence.
+    description: A highlighted listing with line numbers, a highlighted range, and a caption, a bash fence, a TOML fence, and a plain fence.
     content: |
       # Listing
 
@@ -23,6 +23,17 @@ examples:
       // a comment
       var c = b * 2;
       return c;
+      ```
+
+      ```bash
+      set -e
+      echo "hello $USER" # greet
+      ```
+
+      ```toml
+      [server]
+      port = 8080
+      name = "demo"
       ```
 
       ```text
@@ -36,12 +47,27 @@ form `{.cs ...}` works too. These languages are highlighted, with case ignored:
 | --- | --- |
 | C# | `csharp`, `cs`, `c#` |
 | PowerShell | `powershell`, `ps1`, `pwsh`, `ps` |
-| JSON | `json`, `jsonc` |
+| JSON, JSON Lines | `json`, `jsonc`, `jsonl`, `ndjson`, `jsonlines` |
 | YAML | `yaml`, `yml` |
 | XML | `xml`, `csproj`, `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx` |
+| Shell | `bash`, `sh`, `zsh`, `shell`, `ksh`, `shellscript` |
+| TOML | `toml` |
+| INI | `ini`, `cfg`, `properties`, `editorconfig` |
+| Markdown | `markdown`, `md`, `mdown`, `commonmark`, `gfm` |
+| Python | `python`, `py`, `python3`, `py3` |
+| JavaScript | `javascript`, `js`, `jsx`, `mjs`, `cjs`, `node` |
+| TypeScript | `typescript`, `ts`, `tsx`, `mts`, `cts` |
+| SQL | `sql`, `tsql`, `mysql`, `pgsql`, `postgresql`, `plsql`, `sqlite` |
+| Dockerfile | `dockerfile`, `docker`, `containerfile` |
+| diff | `diff`, `patch`, `udiff` |
+| Groovy | `groovy`, `gradle`, `jenkinsfile` |
+| nginx | `nginx`, `nginxconf` |
 
-Any other language, or none, is shown as plain text, and that is not reported. Tabs expand to 4-column stops and
-trailing blank lines are dropped. The document [[#listing]] shows the options below.
+Fenced code inside a `markdown` fence is colored by its own language, and every language uses the token colors of the
+theme, so no language needs a theme key of its own. A console session (`console`, `shell-session`, `terminal`),
+text (`text`, `txt`, `plain`, `output`, `log`), any other language, or none is shown as plain text, and that is not
+reported. Tabs expand to 4-column stops and trailing blank lines are dropped. The document
+[[#listing]] shows the options below.
 
 ## Options of a fence
 

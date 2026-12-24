@@ -241,6 +241,29 @@ public class DocumentModelTests
     }
 
     /// <summary>
+    ///     Proves that an inline image exposes its picture and alternative text, and that its plain text is the alternative
+    ///     text (nothing for a decorative picture), so that headings, identifiers, and fallbacks read the words.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt()
+    {
+        // Arrange
+        var picture = new PictureRef("img/cat.png", null, ".png", "Title", null, null);
+        var described = new InlineImage(picture, "A cat");
+        var decorative = new InlineImage(picture, string.Empty);
+
+        // Act
+        var text = InlineText.ToPlainText([new TextRun("See "), described, new TextRun(" and "), decorative, new TextRun(".")]);
+
+        // Assert
+        Assert.Same(picture, described.Picture);
+        Assert.Equal("A cat", described.Alt);
+        Assert.Equal("A cat", described.PlainText);
+        Assert.Equal(string.Empty, decorative.PlainText);
+        Assert.Equal("See A cat and .", text);
+    }
+
+    /// <summary>
     ///     Proves that both kinds of line break flatten to a single space so that neighboring words stay apart.
     /// </summary>
     [Fact]
@@ -455,5 +478,40 @@ public class DocumentModelTests
         Assert.Equal("Text more", InlineText.ToPlainText([new TextRun("Text "), reference, new TextRun("more")]));
         Assert.Single((reference with { Blocks = [new ThematicBreak("s.md", 1)] }).Blocks);
         Assert.Throws<ArgumentNullException>(() => new FootnoteRef("a", null!));
+    }
+
+    /// <summary>
+    ///     Proves that a list is an ordinary decimal list with a period unless it says otherwise, and that a heading is numbered
+    ///     and listed unless it says otherwise.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants()
+    {
+        // Arrange / Act
+        var list = new ListBlock(true, 1, true, [], "s.md", 1);
+        var fancy = list with { Numbering = ListNumbering.LowerRoman, Delimiter = ListDelimiter.TwoParens, StartNumber = 4 };
+        var heading = new Heading(1, [new TextRun("h")], "h", "s.md", 1);
+        var plain = heading with { Numbered = false, Listed = false };
+
+        // Assert
+        Assert.Equal((ListNumbering.Decimal, ListDelimiter.Period), (list.Numbering, list.Delimiter));
+        Assert.Equal((ListNumbering.LowerRoman, ListDelimiter.TwoParens, 4), (fancy.Numbering, fancy.Delimiter, fancy.StartNumber));
+        Assert.True(heading.Numbered && heading.Listed);
+        Assert.False(plain.Numbered);
+        Assert.False(plain.Listed);
+    }
+
+    /// <summary>
+    ///     Proves that a page break is a block that carries its source and line.
+    /// </summary>
+    [Fact]
+    public void DocumentModel_PageBreak_IsABlockWithSourceAndLine()
+    {
+        // Act
+        Block block = new PageBreak("s.md", 12);
+
+        // Assert
+        Assert.Equal(("s.md", 12), (block.SourceName, block.Line));
+        Assert.Equal(new PageBreak("s.md", 12), block);
     }
 }

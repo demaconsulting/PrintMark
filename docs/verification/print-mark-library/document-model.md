@@ -30,6 +30,11 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Block_AllKinds_ExposeTheirContent`: heading level, identifier, and content; paragraph inline content;
   list order, start number, looseness, and items; the blocks of a list item and of a quotation; code text and language.
 - `DocumentModel_Block_Attributes_DefaultIsEmpty`: a block starts with an empty attribute bag.
+- `DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants`: a list is decimal with a period and a heading is
+  numbered and listed by default; a derived list holds a roman numbering with parentheses and a start of 4, and a
+  derived heading is neither numbered nor listed.
+- `DocumentModel_PageBreak_IsABlockWithSourceAndLine`: a page break is a block with its source name and line, and equal
+  to another page break with the same values.
 - `DocumentModel_Block_WithExpression_LeavesOriginalUnchanged`: a derived copy changes, the original does not.
 - `DocumentModel_Collections_AreCopiedWhenCreatedOrDerived`: after the producer adds to or clears its own lists, the
   document, a paragraph, and an emphasis still hold what they were given, a derived copy holds the list that was set
@@ -59,6 +64,9 @@ or any list that changes after the producer changed its own is a failure.
 - `DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent` (`PrintMark-DocumentModel-Span`): a span exposes its
   class and content, copies the list it was given (a later change is not seen), has the plain text of its content also
   inside strong text and through `ToPlainText`, and a derived span has the new content.
+- `DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt` (`PrintMark-DocumentModel-InlineImage`): an inline
+  image exposes its picture reference and alternative text, and its plain text is the alternative text (nothing for a
+  decorative picture), also through `ToPlainText`.
 - `DocumentModel_Inline_Breaks_PlainTextIsSingleSpace`: soft and hard breaks flatten to one space.
 - `DocumentModel_InlineText_ToPlainText_Null_ThrowsArgumentNullException`: null content is rejected.
 - `DocumentModel_DefinitionList_CopiesItsListsAndScriptsReadAsText` (`PrintMark-DocumentModel-DefinitionLists`): a

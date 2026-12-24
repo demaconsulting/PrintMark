@@ -577,4 +577,4 @@ sections:
               - NavigationSubsystem_Appendices_HeadingClass_KeepsAnchorsAndLinkTargets
               - NavigationSubsystem_SampleProject_TechnicalBuildNotes_AppendicesAreLetteredInContentsAndOutline
             children:
-              - PrintMark-AnchorSlug-Attributes
+              - PrintMark-AnchorSlug-HeadingClasses

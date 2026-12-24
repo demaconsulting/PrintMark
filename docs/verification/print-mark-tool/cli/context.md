@@ -262,6 +262,15 @@ missing value is reported as a missing level argument. This scenario is tested b
 arguments; `AttachSources` is true for the first and null for the second. This scenario is tested by
 `Context_Create_AttachSourcesFlag_SetsTrue`.
 
+**Context_Create_PandocBaseFlag_KnownBase_SetsChoice**: `Context.Create` is called with `--pandoc-base working` and
+`--pandoc-base Defaults-File`, and with no arguments; `PandocBaseDefaultsFile` is false, true, and null. This scenario
+is tested by `Context_Create_PandocBaseFlag_KnownBase_SetsChoice`.
+
+**Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException**: `Context.Create` is called with an
+unknown base, with the option at the end, and with another option of the tool in the place of the value; an
+`ArgumentException` is thrown that names the choices, or reports a missing base argument, and the last of a repeated
+option wins. This scenario is tested by `Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException`.
+
 **Context_WriteLine_NotSilent_WritesToConsole**: A non-silent `Context` calls `WriteLine` with a test message; the
 message appears on standard output. This scenario is tested by `Context_WriteLine_NotSilent_WritesToConsole`.
 

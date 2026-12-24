@@ -17,9 +17,10 @@ internal static class DiagnosticCodes
     public const string UnsupportedTable = "PM0001";
 
     /// <summary>
-    ///     An image that cannot become a figure was replaced by its alternative text (Warning): the image is inside running
-    ///     text and is not placed, or its address is empty or remote (a scheme such as <c>https:</c>) and is never fetched.
-    ///     An image on a line of its own with a local file name becomes a figure; its problems use PM0024 to PM0026.
+    ///     An image that cannot be drawn was replaced by its alternative text (Warning, Error in a strict project): the image
+    ///     is inside a table cell, a heading, a caption, a line block, or a link, or its address is empty or remote (a scheme
+    ///     such as <c>https:</c>) and is never fetched. A local image in the text of a paragraph is drawn on the line, and one
+    ///     on a line of its own becomes a figure; their problems use PM0024 to PM0026.
     /// </summary>
     public const string UnsupportedImage = "PM0002";
 
@@ -98,6 +99,22 @@ internal static class DiagnosticCodes
     ///     (<c>imageClass</c>, <c>format</c>, <c>background</c> of <c>{.mermaid ...}</c>) is reported the same way.
     /// </summary>
     public const string PandocKeyIgnored = "PM0014";
+
+    /// <summary>
+    ///     A Pandoc attribute of a heading or a bracketed span is not supported and is ignored (Info; it never fails a strict
+    ///     build): a class other than <c>unnumbered</c> and <c>unlisted</c> on a heading, a <c>key=value</c> pair such as
+    ///     <c>style="color:red"</c>, an identifier or an extra class on a span. The message names the attribute; the text of
+    ///     the heading or span is kept. It is reported once for each attribute name in a source.
+    /// </summary>
+    public const string PandocAttributeIgnored = "PM0051";
+
+    /// <summary>
+    ///     Text looks like a Pandoc simple, headerless, or multiline table but fits none of the forms: no row, a table that is
+    ///     not closed, or text that is not aligned with the columns (Warning; Error in strict mode). The text is written as
+    ///     ordinary Markdown, which is not a table; the message says what is wrong and points to the pipe table and the grid
+    ///     table.
+    /// </summary>
+    public const string PandocTableNotRecognized = "PM0050";
 
     /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).

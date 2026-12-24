@@ -657,6 +657,33 @@ public class CliSubsystemTests
     }
 
     /// <summary>
+    ///     Test that <c>--pandoc-base</c> flows from the context through the compile command to the project loader: a
+    ///     defaults file with bare names compiles with <c>defaults-file</c> and is refused with <c>working</c>.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder()
+    {
+        // Arrange: a defaults file with a bare input name beside it
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("d/a.md", "# Intro\n\nText.\n");
+        var definition = folder.WriteText("d/definition.yaml", "input-files: [a.md]\n");
+        var beside = folder.PathOf("beside.pdf");
+        var working = folder.PathOf("working.pdf");
+
+        // Act
+        using var besideContext = Context.Create(["--silent", definition, "--pandoc-base", "defaults-file", "-o", beside]);
+        CompileCommand.Run(besideContext);
+        using var workingContext = Context.Create(["--silent", definition, "--pandoc-base", "working", "-o", working]);
+        CompileCommand.Run(workingContext);
+
+        // Assert
+        Assert.Equal(0, besideContext.ExitCode);
+        Assert.True(File.Exists(beside));
+        Assert.Equal(1, workingContext.ExitCode);
+        Assert.False(File.Exists(working));
+    }
+
+    /// <summary>
     ///     Runs the entry point with arguments and captures what it writes to standard error.
     /// </summary>
     /// <param name="args">The command-line arguments.</param>

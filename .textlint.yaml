@@ -48,7 +48,13 @@ words:
   - autolinks
   - Beziers
   - biblatex
+  - bytearray
+  - chgrp
   - citeproc
+  - clearpage
+  - commonmark
+  - containerfile
+  - coproc
   - crossref
   - cyclonedx
   - dejavu
@@ -58,32 +64,47 @@ words:
   - docnumber
   - docrev
   - enduml
+  - esac
   - FEFF
   - FILESCOPE
+  - frozenset
   - gantt
   - GPOS
+  - headerless
   - IDAT
   - IEND
   - IHDR
   - imageclass
   - inlines
+  - journalctl
+  - jsonlines
   - LASTEXITCODE
   - layouter
   - lintmark
   - loca
   - Markdig
   - maxp
+  - mcmxciv
   - mindmap
+  - MMMCMXCIX
   - natbib
   - ncipollo
   - nestings
   - netstandard
+  - newpage
+  - nginxconf
+  - nohup
   - notdef
   - numberlines
+  - nvarchar
+  - ONBUILD
+  - pagebreak
   - pdfa
   - pdfaid
   - pdfuaid
+  - pgsql
   - PLTE
+  - PMTABLE
   - printmark
   - readback
   - rmse
@@ -100,13 +121,17 @@ words:
   - sonarscanner
   - startfrom
   - startuml
+  - STOPSIGNAL
   - subsettable
   - subsetting
   - subtag
   - Syside
   - thirdparty
+  - tinyint
   - titlepage
   - TOCI
+  - udiff
+  - unalias
   - unencodable
   - unidirectionality
   - unkerned

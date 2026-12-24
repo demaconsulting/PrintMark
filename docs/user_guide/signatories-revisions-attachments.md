@@ -31,7 +31,8 @@ metadata:
 
 An entry that is neither a text nor a map is left out, with a warning (`PM0032`). The signers are numbered one, two,
 three, and so on over all groups, in the order of the groups, so that one signer keeps one number wherever the blocks
-are printed.
+are printed. A value, such as a `role`, may run over two lines: write `<br>` in it or give it a line ending (a `|` block
+scalar), see *Fields* in *Metadata and Fields*.
 
 ### The Signatories Part
 

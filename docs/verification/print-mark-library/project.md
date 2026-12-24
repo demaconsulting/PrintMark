@@ -40,6 +40,12 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
 - `ProjectSubsystem_Load_PandocDefaults_ImportsIntoTheSameProject`: a defaults file in a subfolder with input files
   relative to the working folder gives a table of contents part before the body, the metadata and the title of the title
   file, heading numbers, and the information for the template and for the filter key (no warning).
+- `ProjectSubsystem_Load_PandocDefaults_BaseChoiceAndHint`: bare names beside a defaults file loaded from the folder
+  above are an error with the hint that names the file found, and load with the key `base: defaults-file` and with the
+  choice of the host.
+- `ProjectSubsystem_Load_PandocDefaults_FrameDrivesTheProject`: a frame gives the parts (cover, contents, body at the
+  token, signatories), the theme, and the output; the metadata of the frame beats the metadata of the defaults; a frame
+  that names a project file takes its structure from that file and the input from the defaults.
 - `ProjectSubsystem_Load_MetadataLevels_HigherLevelsWinKeyByKey`: keys set at one to four levels have the value of the
   highest level that sets them, and the title and author of the PDF information come from the layered metadata.
 - `ProjectSubsystem_Load_MetaIndexOverrides_SetsAnItemOfAnExistingList`: with real files, command-line values for an

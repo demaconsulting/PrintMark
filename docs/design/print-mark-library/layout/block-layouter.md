@@ -7,6 +7,8 @@ several files in `Layout/`: `BlockLayouter.cs` (the entry points, text, headings
 helpers they share), `BlockLayouter.Code.cs` (code blocks and admonitions), `BlockLayouter.Tables.cs` (tables and
 captions), `BlockLayouter.Figures.cs` (figures), `BlockLayouter.Signatories.cs` (signatory blocks),
 `BlockLayouter.Definitions.cs` (definition lists), `BlockLayouter.Footnotes.cs` (footnotes),
+`BlockLayouter.InlineImages.cs` (pictures inside text), `BlockLayouter.ListMarkers.cs` (the markers of numbered lists),
+`BlockLayouter.PageBreaks.cs` (page breaks),
 `BlockLayouter.Appendices.cs` (appendix numbering), `BlockLayouter.CrossReferences.cs` (numbered cross-references; the
 registry and formatter types are in `CrossReferences.cs`), and
 `BlockLayouter.Toc.cs` (the table of contents and the lists of figures and tables), plus `FlowRow.cs` (the row types it
@@ -46,12 +48,14 @@ tested without blocks.
   in the row: table lines, admonition border, signature line, the tick of a drawn contents connector), `RowStem` (the
   vertical hairline of a drawn contents connector, from the top of the row, over the space above it when it joins the
   row before, down to its bottom), `RowImage` (a picture with its figure element: the PDF image of a picture drawn as
-  pixels, or the `VectorDrawing` of a vector picture; exactly one of the two),
-  `RowCellAnchor` (an empty table cell that must exist in the structure), and `RowSignatureField` (an empty PDF
-  signature field with its name). Positions are relative to the left edge of the content area and the top of the row.
+  pixels, or the `VectorDrawing` of a vector picture; exactly one of the two; the flag `Inline` marks a picture that
+  stands in a line of text and is drawn in the order of the row, not before it), `RowCellAnchor` (an empty table cell
+  that must exist in the structure), and `RowSignatureField` (an empty PDF signature field with its name). Positions are
+  relative to the left edge of the content area and the top of the row.
 - **`TableFlow`** and **`TableRowGroup`**: what the rows of one table share (the artifact copies of the header that a
   continuing page repeats) and the cell elements of one table row in reading order.
-- **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag) and **`HeadingMark`** (level, text,
+- **`NavMark`** (kind, destination name, label, plain text, depth, appendix flag, and whether a table of contents lists
+  it) and **`HeadingMark`** (level, text,
   number): the destination and section information that a row carries; the label of a heading is its printed number, a
   letter for an appendix.
 - **`HeadingNumber`** and **`NumberedHeading`**: the number of a heading as the layout wrote it (printed text, plain
@@ -70,7 +74,8 @@ tested without blocks.
 - **State of one run**: the rows, the diagnostics, the set of characters already reported, the space still pending below
   the previous block, the open outline (written levels of open headings), the section counters, the number of headings
   without an anchor, the counters of numbered tables, figures, and listings (and of their destinations), the style
-  names already reported as unknown, the theme in force, the images, and the height of the content area.
+  names already reported as unknown, the theme in force, the images, the height of the content area, and the indexes of
+  the rows that must start a page (the page breaks of the text).
 - **`Frame`**: the horizontal extent (left edge and width) for the blocks being laid out, whether the context is a tight
   list item, the text color of an enclosing quotation, and the list nesting depth.
 
@@ -158,6 +163,36 @@ number of a heading from it. When an appendix marker meets headings that take no
 level-1 entries of appendices a number column of their own, sized by their labels, so the long label ("Appendix A") does
 not widen the column of the numbers of the body. The numbers of tables, figures, and listings are not touched: their
 counters run through the appendices like through any other part.
+
+##### Unnumbered and unlisted headings
+
+A heading that the document marks as unnumbered (`Heading.Numbered` false) takes no number: `NextHeadingNumber` is not
+called for it, so the section counters do not advance and the numbers of the headings around it are those they would
+have without it, but the outline depth is computed as for every heading, so the heading keeps its place in the outline,
+the bookmarks, and the structure. Its `NavMark` has an empty label. A heading that is marked as unlisted
+(`Heading.Listed` false) gives its `NavMark` `Listed` false, which the paginator uses to leave it out of the entries of
+a table of contents; it stays an ordinary destination.
+
+##### List markers
+
+`LayoutList` makes the marker of each item with `FormatListMarker` (in `BlockLayouter.ListMarkers.cs`): the number
+`StartNumber + index` written in the numbering of the list (digits; letters, `a` to `z` and then `aa`, `ab`, and so on;
+or lower or upper case roman numerals) and surrounded as the delimiter of the list says (`1.`, `1)`, or `(1)`). A number
+that the numbering cannot express (below 1, or above 3999 for roman numerals) is written with digits, so every item has
+a marker. A bullet is taken from the theme as before. The widest marker decides the indent (`MarkerGap` after it), the
+markers are right-aligned on the baseline of the first line of the item, and each marker is a `RowText` on the label
+element of its item, so the structure of a list (list, item, label, body) is the same for every numbering.
+
+##### Page breaks
+
+A `PageBreak` block takes no room and has no element of its own. `LayoutPageBreak` records the index in the rows of the
+part at which the next row will be added; consecutive breaks record the same index once. At the end of `Continue`,
+`ApplyPageBreaks` replaces the row at each recorded index by a copy with `StartsPage` set, which the paginator already
+honors, and drops a break that has no row after it. A break therefore never makes a blank page: when the previous row
+ends a page exactly, the marked row starts the next one anyway. Because the flag is on the row and the row is only
+copied (`with`), a break inside a list item or a quotation works like any other. A break in front of the first block of
+a part marks the first row of the part, which the paginator treats like a heading that starts a page: it breaks only
+when there is something before it in the document.
 
 ##### Letter spacing
 
@@ -433,6 +468,28 @@ is laid out first and stays with the picture. The picture is aligned as the styl
 replaced by `FallBack`: a warning with the code of the problem (`PM0024`, `PM0025`, or `PM0026`), source, and line is
 reported and the source of a diagram is laid out as a code block, or a line `[Image: name]` as a paragraph; such a
 figure takes no number.
+
+##### Inline images
+
+A picture inside the text of a paragraph (an `InlineImage`) is placed on the line (`BlockLayouter.InlineImages.cs`).
+`LayoutParagraph` sets the context of the paragraph (its frame and the height of a line of text) while it flattens the
+content, and `Flatten` hands each `InlineImage` to `FlattenImage`; an image anywhere else (a heading, a caption, a table
+cell, which the parser does not produce) is written as its alternative text. `FlattenImage` loads and sizes the picture
+as `LayoutFigure` does (`ImageLibrary.TryGetPicture` twice, `FigureSize`, the same `PM0024`, `PM0025`, `PM0026`, and
+`PM0038` reports with the source and line of the paragraph), with the height of a line of text when the author gave
+neither width nor height, and adds an `InlineImageItem` of the width of the picture to the items; a picture that cannot
+be used is reported and its alternative text, or `[Image: name]`, is written in its place. A described picture gets a
+figure element that is a child of the element of the paragraph; a picture without alternative text has none (an
+artifact). `LineBreaker` breaks the items as it breaks text (the picture is a word), and `AppendText` cuts each line
+that holds a picture segment with `ImageLineItems` into the row items of that line, in the order of the sentence: the
+pieces of text (`RowText` at the x position that the alignment offset, the widths of the segments before it, and the
+extra space of a justified line give) and the pictures (`RowImage` with the flag `Inline`). The bottom of a picture is
+on the baseline; a picture taller than the room above the baseline makes the row grow by the difference
+(`FlowRow.Height` is the line height plus the growth) and the pieces of text are moved down by the same amount
+(`RowText.Top`), so that a row is never drawn over the one above it. The paginator places an inline picture in the order
+of the row (`PlaceRows`), between the text before and after it, so that the structure tree reads text, figure, text; the
+renderer and the structure tagger are not changed (a figure element that is a child of the open paragraph element is
+begun and ended around the picture).
 
 ##### Signatory blocks
 

@@ -22,11 +22,16 @@ text and is reported with a diagnostic, so a build never fails because of the co
 | Bulleted and numbered lists | Nested to 64 levels, with a marker for every item; a numbered list may start anywhere |
 | Task lists, `- [ ]` and `- [x]` | A box in place of the bullet, see *Lists and Scripts* |
 | Definition lists, `Term` and `: text` | The term in bold, the definitions indented, see *Lists and Scripts* |
+| `(a)`, `a)`, `iv.`, `(1)`, `#.` lists | A list with the markers of its style, see *Pandoc Syntax* |
 | Block quotations | Indented with a bar, and may contain other blocks |
 | Fenced and indented code blocks | Fixed-pitch on a shaded panel, with color for a few languages |
 | Horizontal rules | A line across the text width |
+| `\newpage`, `<pagebreak/>` | A page break, see *Pandoc Syntax* |
+| Lines that start with `\| ` | A line block: the lines keep their breaks, see *Pandoc Syntax* |
 | Pipe tables and grid tables | A real table, with a themed header, stripes, borders, and a caption |
+| Simple, headerless, and multiline tables | A real table as well, see *Pandoc Syntax* |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
+| An image inside a sentence | A picture drawn on the line, see *Pictures Inside a Sentence* |
 | A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
 | A fenced div, `::: warning` | An admonition box, see *Admonitions* |
 | Links, autolinks, and bare addresses | Clickable links in the link color, see *Links, Contents, and Bookmarks* |
@@ -161,6 +166,8 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
 | A footnote that cannot be placed | A note inside a note is written as text; see *Footnotes* | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
+| Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
+| An image in a cell, heading, caption, or link | The alternative text is written; the image is not drawn | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
 | Other links (a file outside the document) | The link text is written without a link | `PM0006` |
 | A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
@@ -187,14 +194,17 @@ A heading may end with a custom identifier in braces. The identifier is not part
 Pandoc attributes may also carry classes: `# Calibration limits {.appendix}` (or `{#sec:limits .appendix}`) on a level-1
 heading starts the lettered appendices, A, B, C with sections A.1, see *Links, Contents, and Bookmarks*. The class is
 not printed and is not part of the anchor, and on a heading below level 1 it has no effect (`PM0042`).
+A heading may also end with attributes in the Pandoc style, which are not printed either: `{-}` or `{.unnumbered}`
+leaves the heading out of the section numbers, and `{.unlisted}` leaves it out of the table of contents (it stays in the
+bookmarks); see *Pandoc Syntax*.
 
 Section numbers are off unless the project or the command line turns them on, see *Project Files*. A part with
 `numbered: false` leaves its headings unnumbered.
 
 ## Tables
 
-A pipe table or a grid table becomes a table. The first row is the header, and the colons in the separator row align the
-columns:
+A pipe table or a grid table becomes a table (the simple, headerless, and multiline tables of Pandoc do as well, see
+*Pandoc Syntax*). The first row is the header, and the colons in the separator row align the columns:
 
 ```markdown
 | Step      | Time  | Note              |
@@ -255,6 +265,30 @@ pixels by CanvasNet. SVG pictures and diagrams are written as vector graphics wh
 or Pixels* below. A picture that is not found (`PM0024`) or cannot be read
 (`PM0025`) is replaced by a line such as `[Image: Architecture of PrintMark]` and a warning. In a strict build the
 warning is an error, so the document is not published with a missing figure.
+
+### Pictures Inside a Sentence
+
+A local image inside the text of a paragraph (also of a list item or a quotation) is drawn on the line it stands in:
+
+```markdown
+Press ![the power button](power.svg) to start, or ![](reset.png){height=10pt} to reset.
+```
+
+Without a size the picture is as high as a line of text, with its proportions kept. The attributes `width` and `height`
+after the image (the same units as for a figure) set another size, and a picture is never wider than the text. The
+bottom edge of the picture stands on the baseline of the line, and a line that holds a picture taller than the room
+above the baseline grows upward so that it never overlaps the line above. The picture is not numbered, captioned, or
+listed.
+
+For assistive technology the picture is a figure inside its paragraph, read in the order of the sentence, with the
+alternative text of the image (else its title); an image with neither is decoration. A picture that is not found
+(`PM0024`), cannot be read (`PM0025`), or is drawn as pixels instead of vectors (`PM0038`) is reported as for a figure,
+and its alternative text is written in its place.
+
+An image is not drawn, and its alternative text is written with `PM0002` instead, when it is inside a table cell, a
+heading, a caption, a line block, or a link, or when its address is empty or remote. `PM0002` is a warning, and an error
+in a strict build, so a picture that is lost cannot pass unnoticed. The attributes after an image in a paragraph that
+also holds a bracketed span are dropped.
 
 ## Diagrams
 
@@ -350,14 +384,47 @@ The built-in highlighter colors these languages, which it knows by these names (
 | ----------- | ----------------------------------------------------------------------------------- |
 | C# | `csharp`, `cs`, `c#` |
 | PowerShell | `powershell`, `ps1`, `pwsh`, `ps` |
-| JSON | `json`, `jsonc` |
+| JSON, JSON Lines | `json`, `jsonc`, `jsonl`, `ndjson`, `jsonlines` |
 | YAML | `yaml`, `yml` |
 | XML | `xml`, `csproj`, `props`, `targets`, `xaml`, `html`, `xhtml`, `svg`, `slnx` |
+| Shell | `bash`, `sh`, `zsh`, `shell`, `ksh`, `shellscript` |
+| TOML | `toml` |
+| INI | `ini`, `cfg`, `properties`, `editorconfig` |
+| Markdown | `markdown`, `md`, `mdown`, `commonmark`, `gfm` |
+| Python | `python`, `py`, `python3`, `py3` |
+| JavaScript | `javascript`, `js`, `jsx`, `mjs`, `cjs`, `node` |
+| TypeScript | `typescript`, `ts`, `tsx`, `mts`, `cts` |
+| SQL | `sql`, `tsql`, `mysql`, `pgsql`, `postgresql`, `plsql`, `sqlite` |
+| Dockerfile | `dockerfile`, `docker`, `containerfile` |
+| diff | `diff`, `patch`, `udiff` |
+| Groovy | `groovy`, `gradle`, `jenkinsfile` |
+| nginx | `nginx`, `nginxconf` |
+
+A shell script and a TOML file, for example, are colored like this:
+
+````markdown
+```bash
+#!/bin/bash
+set -e
+echo "hello $USER"   # greet
+```
+
+```toml
+[server]
+port = 8080
+name = "demo"
+```
+````
+
+A fence of Markdown colors the fenced code inside it by its own language, and a `diff` colors the added and the removed
+lines. The names for plain text (`console`, `shell-session`, `terminal`, `text`, `txt`, `plain`, `output`, `log`) are
+never colored, so a console session or a log is shown as written.
 
 The highlighter is small and approximate on purpose: it recognizes keywords, types, strings, comments, numbers,
 directives, property names, and punctuation, and nothing about grammar, so unusual code may be colored imperfectly but
 is always shown exactly as written. Any other language, and a block with no language, is shown plain in the code font
-with no diagnostic. The colors of the token kinds come from the theme, see *Themes*.
+with no diagnostic. Every language uses the same ten token colors of the theme (see *Themes*); there are no colors for a
+single language.
 
 ## Admonitions
 
@@ -380,6 +447,123 @@ and `error` stand for `note`, `tip`, `important`, `caution`, and `caution`. A `t
 The Pandoc forms `::: {.tip}` and `::: {custom-style="Warning"}` work as well. A name that no style knows gets the
 colors of a note and its own name as the title, so `::: {custom-style="Very Bad"}` prints a box titled "Very Bad". A
 theme adds or changes a kind under `styles.admonitions`, see *Themes*.
+
+## Pandoc Syntax
+
+Documents that were written for Pandoc use a few constructs that CommonMark does not have. PrintMark reads the ones
+below, so such documents print as they were written, and the help card `markdown/pandoc`
+(`printmark help markdown/pandoc`) has the same rules in short form.
+
+### Ordered Lists with Letters and Roman Numerals
+
+The marker of a numbered list may be a number, a letter, or a roman numeral, with a period, a closing parenthesis, or
+parentheses around it. The automatic number `#.` counts for you:
+
+```markdown
+(a) Prepare the unit
+(b) Check the cable
+(c) Switch it on
+
+iv. Fourth, because the list starts at four
+v. Fifth
+
+#. Counted automatically
+#. And again
+```
+
+The first item sets the style and the start of the list (`(c)` starts at c, `iv.` at four), and the other items are
+counted on from there. The markers are printed as the first item wrote them: `(a)`, `iv.`, `I.`. Past `z` the letters
+go on as `aa`, `ab`, and a roman numeral above 3999 is printed with digits. A list of numbers followed by a period or a
+parenthesis (`1.`, `1)`) is the ordinary Markdown list and is printed as `1.`, `2.`.
+
+The rules of Pandoc keep ordinary text from becoming a list. The first item needs a blank line before it (or the start
+of the file, a heading, or the list item that holds it); an uppercase letter and a period need two spaces after them, so
+that `B. Russell` stays text; and a lone `i` or `I` is a roman numeral, while any other lone letter is a letter. Lists
+in block quotations, code, and front matter are not changed.
+
+### Heading Attributes
+
+A heading may end with an attribute block in braces: `# Preface {-}` or `# Preface {.unnumbered}` leaves the heading
+without a section number and does not advance the numbers of the other headings, and `# Notes {.unlisted}` leaves it out
+of the table of contents (it stays in the bookmarks). The classes can be combined with an identifier, as in
+`{#intro .unnumbered .unlisted}`. The block is never printed, and braces that are not attributes, such as `## Fill in
+{Name}`, stay in the text. Any other class, and every `key=value` pair, is ignored and reported once for each name as
+`PM0051`, which is information and never fails a strict build.
+
+### Page Breaks
+
+A paragraph that holds only `\newpage`, `\pagebreak`, `\clearpage`, `<pagebreak/>`, or `<pagebreak></pagebreak>` starts
+the next block on a new page. The marker is not printed, two breaks in a row are one, and a break at the end of a part
+makes no blank page. A marker inside a sentence stays text.
+
+### Line Blocks
+
+Lines that start with a bar and a space keep their line breaks, and the spaces after the bar keep the indent:
+
+```markdown
+| Example Corporation
+|   Building 7, Room 12
+| 100 Main Street
+```
+
+A line without a bar continues the line before it, a lone bar is an empty line, and emphasis, code, and links work
+inside the lines.
+
+### Simple, Headerless, and Multiline Tables
+
+The tables that Pandoc calls simple, headerless, and multiline are real tables, not text. A simple table is a header
+line over a line of dash groups, with one line for each row:
+
+```markdown
+  Name   Qty   Note
+-------- ---- ------
+Apples    12   red
+Pears      3   green
+```
+
+Each group of dashes is a column, and the text is cut at the middle of the gaps between the groups; the last column runs
+to the end of the line. The header text decides the alignment, as in Pandoc: text that is flush with both ends of the
+dashes keeps the table's default, text flush left or flush right aligns that way, and text with room on both sides is
+centered. The same table, as PrintMark prints it:
+
+  Name   Qty   Note
+-------- ---- ------
+Apples    12   red
+Pears      3   green
+
+A headerless table has no header line. It starts with the line of dash groups and ends with a closing line of dashes,
+and the first row decides the alignment. A multiline table lets a row span lines: the rows are separated by blank
+lines, the lines of a cell are joined with a space, and the lengths of the dashes always give the relative widths of
+the columns:
+
+```markdown
+-------------------------------
+ Id   Description
+---- --------------------------
+ 1    The first line of a
+      description that goes on
+
+ 2    A short one
+-------------------------------
+```
+
+The cells are Markdown, so emphasis, links, code, and `<br>` work in them, and a caption is written as for a pipe
+table. A simple table takes the widths of its dashes only when one of its lines is longer than 72 characters. A table
+needs a blank line before it, as in Pandoc, and a table in a list item is indented by the text of the item. A single
+group of dashes under a line is a heading, and `- - -` is a horizontal rule, so neither is a table.
+
+Text that looks like a table but fits none of the forms is never turned into a heading and never lost: it is written
+as ordinary text and reported as `PM0050`, a warning that is an error in a strict build. The usual reasons are a header
+with no row below it, a multiline table without its closing line of dashes, and a word that crosses the boundary of two
+columns because the text is not aligned with the dashes. Align the text, complete the table, or write a pipe table.
+
+### Spans with Attributes
+
+A bracketed span may carry the attributes of Pandoc: `[text]{.class}` uses the first class as its character style, see
+*Character Styles*. An identifier, a `key=value` pair such as `style="color:red"`, and a further class are ignored and
+reported as `PM0051`, and the text of the span is printed. A list without a class, such as `[text]{style="color:red"}`,
+is not a span, so the text is printed alone. Braces with no class, identifier, or pair, such as `[x]{field}`, stay text.
+A theme defines the look of a class, not the document, so a color is not taken from a `style` attribute.
 
 ## Text and Fonts
 

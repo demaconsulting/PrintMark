@@ -332,6 +332,17 @@ sections:
                 tests:
                   - CompileCommand_Run_AttachSourcesOption_EmbedsMarkdownSources
 
+              - id: PrintMark-CompileCommand-PandocBase
+                title: >-
+                  The CompileCommand class shall pass the choice of the base of the paths of a Pandoc defaults file of
+                  the context to the project overrides, so that the defaults file is read with that base and the
+                  choice of the command line beats the key of the defaults file.
+                justification: |
+                  The choice of the command line has no effect unless it reaches the loader that reads the defaults
+                  file; it must beat the file so that a build can fix the base for every document.
+                tests:
+                  - CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile
+
               - id: PrintMark-CompileCommand-CreationDate
                 title: >-
                   The CompileCommand class shall record the date given by the `SOURCE_DATE_EPOCH` environment

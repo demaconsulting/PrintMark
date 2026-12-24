@@ -17,6 +17,9 @@ PrintMarkLibrary is a pipeline of independent stages that communicate only throu
   `PageSize`, `PdfALevel`, `PrintMarkProject`, and `ProjectOverrides`).
 - **MarkdownParser (unit)**: reads Markdown sources and builds the document model (including tables, figures, code
   options, and admonitions), replacing every construct that cannot be rendered by readable text and a diagnostic.
+- **PandocPreprocessor (unit)**: rewrites the Pandoc list markers that Markdown does not know into ordinary ones of the
+  same width before a source is parsed, records the style of each list for the parser, and cuts the Pandoc simple,
+  headerless, and multiline tables into cells behind a placeholder line.
 - **DocumentModel (unit)**: the format-independent description of a document (blocks and inlines).
 - **CodeHighlighter (unit)**: the dependency-free scanner that splits code into colored tokens for the layout.
 - **PrintMarkHelp (unit)**: the help of the library, embedded Markdown help cards with a closed vocabulary of tags
@@ -287,8 +290,8 @@ destination inside the document.
   scope neither consulted nor widened. An SVG file is a vector drawing with any scope. See *SvgTranslator Design* for
   the investigation, the options, and the decisions.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
-  written once, in its own row, and reported with an information), and pictures inside running text (replaced by their
-  alternative text and reported) are not provided.
+  written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
+  paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.
 
 ### Platform Support
 

@@ -37,10 +37,12 @@ the top of a page, their restated defaults, and their wrong values) are in `Prin
 scenarios of the themed-project features (the furniture, rules, and mirrored frame of a sample theme, the section field,
 page templates of parts, heading numbers, kerning, and custom fonts) are in `PrintMarkLibraryLayoutTests.cs`. The
 scenarios of the help cards of the library (what the catalog teaches, how a host composes it, and that the examples
-compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. A system requirement cites only tests with
-the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and the
-PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in the
-verification documents of the subsystem and the unit.
+compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
+(fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
+`PrintMarkLibraryPandocParityTests.cs`. A system requirement cites only tests with the prefix `PrintMarkLibrary_`; the
+tests of a subsystem or a unit (for example the page-flow and the PDF/A-and-attachment scenarios of the Layout and
+Rendering areas) are never cited from here, and they are named in the verification documents of the subsystem and the
+unit.
 
 ## Test Environment
 
@@ -153,6 +155,36 @@ with an independent reader.
   Formatted text keeps every word.
 - `PrintMarkLibrary_Lists_NestedBulletAndNumbered_MarkersAndTextPresent` (`PrintMark-Lib-Lists`): Nested lists show a
   marker and the text of every item.
+- `PrintMarkLibrary_FancyLists_PrintTheirMarkersInTheListStructure` (`PrintMark-Lib-FancyLists`): A document with a list
+  of letters in parentheses, one of roman numerals that starts at four, and one of automatic numbers prints the markers
+  `(a) (b) (c)`, `iv. v.`, and `1. 2.` in the label elements of three lists with seven items, keeps the words of the
+  items, and has no accessibility finding.
+- `PrintMarkLibrary_HeadingAttributes_AreNotPrintedAndControlNumberAndContents` (`PrintMark-Lib-HeadingAttributes`):
+  With numbered headings and a contents part, `{-}`, `{.unnumbered}`, and `{.unlisted}` are printed nowhere; the heading
+  with `{-}` has no number and the numbers of the other headings are not moved; the unlisted heading is not in the
+  contents and is in the outline; there is no accessibility finding.
+- `PrintMarkLibrary_PageBreaks_StartNewPages` (`PrintMark-Lib-PageBreaks`): `\newpage` and `<pagebreak/>` make three
+  pages out of a document that is one page without them, the markers are not printed, and each page starts with the
+  text that follows its break.
+- `PrintMarkLibrary_LineBlocks_KeepTheirLines` (`PrintMark-Lib-LineBlocks`): Three lines that start with bars are three
+  lines under each other without a bar, and the second line, written with an indent, starts to the right of the others.
+- `PrintMarkLibrary_SpanAttributes_PrintTheTextAndReportInformation` (`PrintMark-Lib-SpanAttributes`): In a strict
+  project, a span with a style attribute prints its words alone, the compilation succeeds, and the one diagnostic
+  `PM0051` is information.
+- `PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic` (`PrintMark-Lib-FancyLists`): A document with every
+  construct has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTables_RenderAsRealTables` (`PrintMark-Lib-PandocTables`): A document with a simple table with
+  a caption, a multiline table, and a headerless table has three `Table` elements, eight rows, five header cells (`TH`,
+  the header of the first two tables) and fourteen `TD` cells, one heading only, the caption in a `Caption` element, the
+  text of a multiline cell on one line, no line of dashes in the text, and no diagnostic.
+- `PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible` (`PrintMark-Lib-PandocTables`): The numbers of a column
+  whose header is flush right end at the same place, and the second column of a multiline table starts far to the right
+  of the first because the dashes give it its width.
+- `PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic` (`PrintMark-Lib-PandocTables`): The document with every
+  table form has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict` (`PrintMark-Lib-PandocTablesReported`): A header
+  with a line of dash groups and no row gives the diagnostic `PM0050` as a warning and a successful compilation, and as
+  an error and a failed compilation in a strict project; in both the text is printed and is no table and no heading.
 - `PrintMarkLibrary_BlockQuotes_QuotedText_PresentInOutput` (`PrintMark-Lib-BlockQuotes`): Quoted text is present and
   set apart.
 - `PrintMarkLibrary_CodeBlocks_FencedCode_PreservedVerbatim` (`PrintMark-Lib-CodeBlocks`,
@@ -191,11 +223,11 @@ with an independent reader.
 - `PrintMarkLibrary_FrontMatter_Block_NotPrinted` (`PrintMark-Lib-FrontMatter`): Front matter text is absent from the
   output.
 - `PrintMarkLibrary_UnsupportedConstructs_TableImageHtml_WarnAndStillProducePdf`
-  (`PrintMark-Lib-UnsupportedConstructs`): A table, an image, an HTML block, and inline HTML tags (`PM0004` twice) yield
-  warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text
-  without its tags (`Inline spanned text and comment.`),
-  and a footnote that is placed as a note (the number after `Note`, the note text with its label, and no `PM0005`) are
-  all in the output, and an inline HTML comment is absent without a warning.
+  (`PrintMark-Lib-UnsupportedConstructs`): A table, a remote image, an HTML block, and inline HTML tags (`PM0004` twice)
+  yield warnings and a complete document: the cell text, the alternative text, the HTML text, the inline text without
+  its tags (`Inline spanned text and comment.`), and a footnote that is placed as a note (the number after `Note`, the
+  note text with its label, and no `PM0005`) are all in the output, and an inline HTML comment is absent without a
+  warning.
 - `PrintMarkLibrary_UnsupportedConstructs_KnownInlineTags_DoNotShowAndBreakInTableCell`
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
@@ -308,6 +340,15 @@ reads the PDF file back.
 - `PrintMarkLibrary_PandocImport_DefinitionAndTitle_CompileWithMetadata` (`PrintMark-Lib-PandocImport`): A Pandoc
   defaults file and its title file compile with the title, author, and language of the title file and numbered
   sections, and the key that has no meaning (`template`) is reported.
+- `PrintMarkLibrary_PandocPathBase_DefaultsFileFolder_CompilesFromParentFolderDeterministically`
+  (`PrintMark-Lib-PandocPathBase`): A defaults file with bare file names, loaded from the folder above it, compiles with
+  the host choice of the folder of the defaults file and with the key `x-printmark: {base: defaults-file}`; the text is
+  there, the structure is accessible, and the three files are identical byte for byte.
+- `PrintMarkLibrary_PandocFrame_FullDocumentFromOneDefaultsFile_AccessibleAndDeterministic`
+  (`PrintMark-Lib-PandocFrame`): One defaults file with a frame (a theme file, a cover, the body at the token, a
+  revision history and signatories from its metadata, and the Pandoc table of contents) compiles to the parts in that
+  order, with the title of the title file, the revision and the signer in tables, an accessible structure, and the same
+  bytes on a second compilation.
 - `PrintMarkLibrary_MetadataLayers_FrontMatterProjectAndOptions_WinInThatOrder` (`PrintMark-Lib-MetadataLayers`): The
   same title and author in the front matter, the project, and the options resolve to the value of the highest level,
   the resolved title is in the header and in the file properties, and the front matter is not printed.
@@ -852,9 +893,25 @@ reads the PDF file back.
   each in a paragraph of its own, give three images in the file (the PNG, the JPEG, and the decorative picture; the SVG
   is a vector drawing with no image object), three figures with their alternative text and the numbered captions "Figure
   1" to "Figure 3", and the fourth picture is decoration without a caption.
-- `PrintMarkLibrary_InlineImages_PictureInsideText_IsReplacedByItsAlternativeTextAndReported`
-  (`PrintMark-Lib-InlineImages`): A picture inside a sentence is replaced by its alternative text, no image is
+- `PrintMarkLibrary_InlineImages_PictureInsideText_IsDrawnOnTheLine` (`PrintMark-Lib-InlineImages`): In a strict
+  project, pictures in a sentence, in a list item, and in a quotation are drawn on their lines with no diagnostic: one
+  image object (the raster file used three times) and one vector picture, three `Figure` elements with their
+  alternative text that are children of their paragraphs, and a sentence that reads on around the picture on one line.
+- `PrintMarkLibrary_InlineImages_ReadingOrder_IsTextFigureText` (`PrintMark-Lib-InlineImages`): The content of a
+  paragraph with a picture, read from the file, is a text, the figure element, and the text after it, in that order.
+- `PrintMarkLibrary_InlineImages_AreAccessibleAndDeterministic` (`PrintMark-Lib-InlineImages`): The document with
+  pictures in sentences has no accessibility finding, three figure elements (the picture without alternative text is
+  decoration), and the same bytes when compiled twice.
+- `PrintMarkLibrary_InlineImages_PictureInTableCell_IsReplacedByItsAlternativeTextAndReported`
+  (`PrintMark-Lib-InlineImagesNotPlaced`): A picture in a table cell is replaced by its alternative text, no image is
   embedded, and one warning names the file and the line.
+- `PrintMarkLibrary_InlineImagesNotPlaced_AreReportedAndFailStrict` (`PrintMark-Lib-InlineImagesNotPlaced`): A remote
+  picture in a sentence and a picture in a table cell each give `PM0002` as a warning and a successful compilation, and
+  as an error and a failed compilation in a strict project; in both the alternative texts are printed and no figure
+  exists.
+- `PrintMarkLibrary_MetadataLineBreaks_SignerRoleBreaksLines` (`PrintMark-Lib-MetadataLineBreaks`): Roles written with
+  `<br>`, with an escaped line feed, and as a block scalar are two lines each in a signatories part, in the table and in
+  the stacked layout, with the first word above the second and no tag printed, and no accessibility finding.
 - `PrintMarkLibrary_PictureProblems_MissingCorruptAndBrokenVector_AreReportedAndReplacedByText`
   (`PrintMark-Lib-PictureProblems`): A picture that is missing, a raster file that is not an image, and a vector file
   that is not valid are three warnings with the file and the lines 3, 5, and 7, each picture is replaced by its
@@ -892,10 +949,14 @@ reads the PDF file back.
   `strict: true` has the `PM0038` as an error and the compile is not successful.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two
   diagrams and a table are numbered per kind in order and appear in the list of figures and the list of tables.
-- `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`): For
-  each of C#, PowerShell, JSON, YAML, and XML (five cases of one parameterized scenario) the lines of a listing are the
-  lines of the code, the text of the page is the same as for the same code in a fence without a language, and the
-  highlighted listing sets at least two more fill colors than the plain one.
+- `PrintMarkLibrary_CodeHighlighting_EachLanguage_ColorsTokensAndKeepsTheCode` (`PrintMark-Lib-CodeHighlighting`,
+  `PrintMark-Lib-CodeHighlightingMore`): For each of C#, PowerShell, JSON, YAML, XML, shell, TOML, INI, Markdown,
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, nginx, and JSON Lines (18 cases of one parameterized
+  scenario) the lines of a listing are the lines of the code, the text of the page is the same as for the same code in a
+  fence without a language, and the highlighted listing sets at least two more fill colors than the plain one.
+- `PrintMarkLibrary_CodeHighlighting_ShellAndTomlFences_SameDocument_CompileCleanAndAccessible`
+  (`PrintMark-Lib-CodeHighlightingMore`): A bash fence and a TOML fence in one document compile with no diagnostic,
+  their code is on the page, and the file has no accessibility issue.
 - `PrintMarkLibrary_CodeHighlighting_FenceOptions_ReachThePdfWithoutChangingTheCode` (`PrintMark-Lib-CodeHighlighting`,
   `PrintMark-Lib-CodeFenceOptions`): A C# fence with line numbers, a first line, and a caption prints the caption, the
   numbers from the first line, the unchanged code, and at least four different colors.

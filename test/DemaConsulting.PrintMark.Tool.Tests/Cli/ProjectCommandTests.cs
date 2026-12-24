@@ -74,6 +74,31 @@ public class ProjectCommandTests
     }
 
     /// <summary>
+    ///     Test that --pandoc-base defaults-file reaches the project loader: bare names beside the defaults file compile, and
+    ///     without the option the same file is reported as missing, with the hint.
+    /// </summary>
+    [Fact]
+    public void CompileCommand_Run_PandocBaseOption_ResolvesInputsAgainstTheDefaultsFile()
+    {
+        // Arrange: the defaults file names its inputs by bare name; the working folder of the test process is elsewhere
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("d/a.md", "# Intro\n\nHello world.\n");
+        var definition = folder.WriteText("d/definition.yaml", "input-files: [a.md]\n");
+        var output = Path.Join(folder.Path, "out.pdf");
+
+        // Act
+        var without = Run(definition, "-o", output);
+        var with = Run(definition, "--pandoc-base", "defaults-file", "-o", output);
+
+        // Assert
+        Assert.Equal(1, without.ExitCode);
+        Assert.Contains("'a.md' was not found", without.Error, StringComparison.Ordinal);
+        Assert.Equal(0, with.ExitCode);
+        using var document = PdfDocument.Open(File.ReadAllBytes(output));
+        Assert.Equal(1, document.PageCount);
+    }
+
+    /// <summary>
     ///     Test that the language and the keywords of a project stay when the command line gives neither.
     /// </summary>
     [Fact]

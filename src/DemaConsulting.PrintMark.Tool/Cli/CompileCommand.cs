@@ -331,6 +331,7 @@ internal static class CompileCommand
             Author = context.Author,
             Meta = meta,
             Strict = context.Strict ? true : null,
+            DefaultsFileBase = context.PandocBaseDefaultsFile,
             Output = context.OutputFile,
             ThemeFiles = context.ThemeFiles
         };

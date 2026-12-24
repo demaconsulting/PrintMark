@@ -192,6 +192,62 @@ public class ProjectLoaderTests
     }
 
     /// <summary>
+    ///     Proves that a missing Pandoc input file that exists beside the defaults file gets a hint that names the file and
+    ///     the two ways to resolve against the defaults file, that no hint is given when the file is nowhere, and that the
+    ///     base makes the same project load.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_MissingInputBesideDefaults_MessageHasHint()
+    {
+        // Arrange: bare names beside the defaults file, run from the working folder
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, nowhere.md]\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n\nText\n");
+
+        // Act
+        var plain = Load(scratch, "docs/x/definition.yaml");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt]\n");
+        var withKey = Load(scratch, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = true });
+
+        // Assert: Pandoc semantics are kept, so the file is missing, with the hint for the file that is beside the defaults file
+        var hinted = Assert.Single(plain.Diagnostics, d => d.Message.Contains("'title.txt' was not found", StringComparison.Ordinal));
+        Assert.Contains("found beside the defaults file as 'docs/x/title.txt'", hinted.Message, StringComparison.Ordinal);
+        Assert.Contains("x-printmark: {base: defaults-file}", hinted.Message, StringComparison.Ordinal);
+        Assert.Contains("--pandoc-base defaults-file", hinted.Message, StringComparison.Ordinal);
+        var plain2 = Assert.Single(plain.Diagnostics, d => d.Message.Contains("'nowhere.md'", StringComparison.Ordinal));
+        Assert.DoesNotContain("beside", plain2.Message, StringComparison.Ordinal);
+
+        // Assert: the base found it
+        Assert.False(withKey.HasErrors, string.Join("; ", withKey.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["docs/x/title.txt"], withKey.InputFiles);
+    }
+
+    /// <summary>
+    ///     Proves that the key <c>base: defaults-file</c> makes a defaults file load from a parent working folder, and that
+    ///     the host can switch it back to the working folder.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_PandocBaseKey_LoadsFromParentWorkingFolder()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/x/definition.yaml", "input-files: [title.txt, intro.md]\nx-printmark: {base: defaults-file}\n");
+        Write(scratch, "docs/x/title.txt", "---\ntitle: Beside\n---\n");
+        Write(scratch, "docs/x/intro.md", "# Intro\n");
+
+        // Act
+        var byKey = Load(scratch, "docs/x/definition.yaml");
+        var forcedBack = Load(scratch, "docs/x/definition.yaml", new ProjectOverrides { DefaultsFileBase = false });
+
+        // Assert
+        Assert.False(byKey.HasErrors);
+        Assert.Equal(["docs/x/title.txt", "docs/x/intro.md"], byKey.InputFiles);
+        Assert.Equal("Beside", Scalar(byKey, "title"));
+        Assert.True(forcedBack.HasErrors);
+        Assert.Contains(forcedBack.Diagnostics, d => d.Message.Contains("'title.txt' was not found", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves the output name: static fields, sanitized values, relative to the project folder.
     /// </summary>
     [Fact]

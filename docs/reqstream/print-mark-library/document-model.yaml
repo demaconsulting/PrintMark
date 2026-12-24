@@ -24,6 +24,20 @@ sections:
               - DocumentModel_Block_Attributes_DefaultIsEmpty
               - DocumentModel_Block_WithExpression_LeavesOriginalUnchanged
 
+          - id: PrintMark-DocumentModel-PandocStyles
+            title: >-
+              The DocumentModel shall describe a numbered list with its numbering (decimal, lower or upper case letters,
+              lower or upper case roman numerals) and its delimiter (period, closing parenthesis, or parentheses), a
+              heading with whether it takes a section number and whether the contents list it, and a page break as a
+              block of its own, with the defaults that describe the ordinary Markdown constructs.
+            justification: |
+              Layout draws the markers, numbers, contents, and page breaks that Pandoc documents ask for; one
+              description independent of the syntax keeps every stage free of the Pandoc spellings, and the
+              defaults keep every document that does not use them as it was.
+            tests:
+              - DocumentModel_ListAndHeading_PandocStyleDefaultsAndVariants
+              - DocumentModel_PageBreak_IsABlockWithSourceAndLine
+
           - id: PrintMark-DocumentModel-BlocksCopies
             title: >-
               The DocumentModel shall hold its own read-only copy of every collection it is given (the lists of a
@@ -112,6 +126,17 @@ sections:
               and without it.
             tests:
               - DocumentModel_Span_ExposesClassAndContentAndPlainTextIsContent
+
+          - id: PrintMark-DocumentModel-InlineImage
+            title: >-
+              The DocumentModel shall represent a picture inside running text as an inline that holds the picture
+              reference (file, kind, title, and the size the author asked for) and the alternative text, whose plain
+              text is the alternative text (nothing for a decorative picture).
+            justification: |
+              A picture in a sentence is drawn by layout, but everything that reads the words (headings, identifiers,
+              fallbacks) must still see the words that describe it.
+            tests:
+              - DocumentModel_InlineImage_ExposesPictureAndAltAndPlainTextIsAlt
 
           - id: PrintMark-DocumentModel-Destinations
             title: >-

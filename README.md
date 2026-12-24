@@ -35,8 +35,11 @@ CanvasNet are the runtime dependencies][architecture]
 PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
-  character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists, and
-  superscript and subscript
+  character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists,
+  superscript and subscript, and the Pandoc constructs that older
+  documents use: lists with letters and roman numerals, `{-}` and `{.unnumbered}` headings, page breaks, line blocks,
+  simple, headerless, and multiline tables, and pictures inside a sentence; a `<br>` or a line ending in a metadata
+  value breaks the line
 - 📚 **Projects**: A `printmark.yaml` joins files into one document with a cover, contents, lists of tables and
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
@@ -48,7 +51,9 @@ PrintMark provides:
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite, and
   SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be vector, such as
   one with a gradient, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error)
-- 💻 **Code Highlighting**: C#, PowerShell, JSON, YAML, and XML, with line numbers, highlighted lines, and captions
+- 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
+  Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
+  captions
 - 🔗 **Links and Bookmarks**: Links between files and headings (a `#heading` link may name a heading of another input
   file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
@@ -61,7 +66,9 @@ PrintMark provides:
 - ✍️ **Signatures**: Signature blocks as a table or as stacked rows with signature and date lines (underscores or
   rules, of a stated length), signature fields, and invisible anchors for e-signature services such as DocuSign;
   signers that do not fit a box on a cover continue on the next page, so every signer always appears
-- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use
+- 📥 **Pandoc Import**: Reads a Pandoc `definition.yaml` defaults file and reports the keys it cannot use; paths can
+  start at the defaults file (`--pandoc-base`), and an `x-printmark` key can carry a cover, signatories, revisions, and
+  a theme
 - ♻️ **Reproducible and Verifiable**: The same input and options give the same bytes on one .NET runtime and one
   PrintMark version, and
   `printmark --validate --results validation.trx` saves TRX or JUnit results for CI
@@ -150,7 +157,8 @@ attachments record 1970-01-01 without one). .NET 10 and .NET 11 give equivalent 
 byte-identical. The names of attachments are paths relative to the project folder (or the common folder of the input
 files), so they do not depend on the folder in which you build (see [Reproducible output][link-guide-reproducible]). A
 Pandoc `definition.yaml` defaults file can be given in place of a `printmark.yaml`; keys that PrintMark cannot use are
-reported.
+reported. Its paths are relative to the working folder as in Pandoc, or to the defaults file with `--pandoc-base
+defaults-file`, and its `x-printmark` key can hold the project settings of a full document.
 
 The tool prints diagnostics for Markdown it cannot render, such as HTML, and exits `0` unless there is
 an error such as a missing input file, which exits `1`.

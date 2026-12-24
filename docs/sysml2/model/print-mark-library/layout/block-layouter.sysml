@@ -94,6 +94,8 @@ package PrintMarkLibrary_BlockLayouter {
         attribute depth : Integer;
         // Whether the heading is an appendix or part of one: its label is a letter ("Appendix A", "A.1")
         attribute isAppendix : Boolean;
+        // Whether a table of contents lists the heading (false for a heading written with {.unlisted})
+        attribute listed : Boolean;
     }
 
     attribute def HeadingNumber {
@@ -132,7 +134,7 @@ package PrintMarkLibrary_BlockLayouter {
     }
 
     part def BlockLayouter {
-        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings, lists, quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), and the table of contents and lists of figures and tables. The row types are part of this unit. */
+        doc /* Turns the blocks of a document into rows (lines of text, panels, bars, lines, pictures, and rules with spacing and page-break rules) in reading order, positioned horizontally, tied to their structure elements, without knowing where the pages end: text, headings (also unnumbered and unlisted ones), lists (with the markers of every numbering, and task boxes), definition lists, footnotes at the bottom of the page, numbered cross-references, page breaks (the next row starts a page), quotations, code, admonitions, tables, figures (with their picture as pixels or as a vector drawing at the same size, and an informational diagnostic when a picture could not be a vector drawing), pictures inside the text of a paragraph (drawn on the line, in the order of the sentence), the signatory blocks of a part or a cover (with a rest request for the signers that did not fit a box, and a continued marker on repeated headings), and the table of contents and lists of figures and tables. The row types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -143,6 +145,9 @@ package PrintMarkLibrary_BlockLayouter {
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Definitions.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Figures.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Footnotes.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.InlineImages.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.ListMarkers.cs",
+                "src/DemaConsulting.PrintMark/Layout/BlockLayouter.PageBreaks.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Signatories.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Tables.cs",
                 "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs",
@@ -155,6 +160,8 @@ package PrintMarkLibrary_BlockLayouter {
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterDefinitionTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFootnoteTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterInlineImageTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs",

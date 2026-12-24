@@ -18,7 +18,8 @@ The tool prints a diagnostic as `Severity: file:line: PM0013: message`; a diagno
 released, so scripts can match on them, and a message may be reworded between releases, so do not match on its text.
 
 In strict mode (`--strict`, or `strict: true` in a project) an unresolved link (`PM0006`) or anchor (`PM0028`, `PM0043`)
-is an error, in plain Markdown files as well as in a project, a picture that was not found or cannot be read (`PM0024`,
+is an error, in plain Markdown files as well as in a project, an image that is not drawn and is written as its
+alternative text (`PM0002`) is an error, a picture that was not found or cannot be read (`PM0024`,
 `PM0025`), the image of a page layer that cannot be used (`PM0019`), a character that no font has (`PM0035`), and a
 cross-reference that cannot be resolved (`PM0039`, `PM0040`, `PM0041`) are errors, the warnings that are found while a
 project or theme is loaded become errors (an unknown key, a file pattern that matches no file, a metadata override with
@@ -32,7 +33,7 @@ warnings. See *Command-Line Reference*.
 | Code | Severity | Meaning |
 | -------- | ------------------ | ------------------------------------------------------------------------------- |
 | `PM0001` | Info | A table row span, or a list or code in a cell, was written in a simpler form |
-| `PM0002` | Warning | An image in running text, or a remote image, became its alternative text |
+| `PM0002` | Warning (Error, strict) | A remote image, or one in a cell or heading, became its alternative text |
 | `PM0003` | Warning | An HTML block was found; only its text was written |
 | `PM0004` | Warning | An inline HTML tag was found; known tags were dropped, other tags were written as text |
 | `PM0005` | Warning | A footnote cannot be placed (a note in a note, or an unused definition), see *Footnotes* |
@@ -74,6 +75,8 @@ warnings. See *Command-Line Reference*.
 | `PM0041` | Warning (Error, strict) | A cross-reference names a target without a number; its title is printed |
 | `PM0042` | Warning | An appendix marker has no effect (below level 1, or heading numbers are off) |
 | `PM0043` | Warning (Error, strict) | A link `#anchor` that several other files have is not resolved |
+| `PM0050` | Warning (Error, strict) | A Pandoc table is incomplete or misaligned; the text is written as it is |
+| `PM0051` | Info | A Pandoc attribute of a heading or a span is not supported and was dropped; the text stays |
 
 ## What to Do
 
@@ -81,8 +84,10 @@ warnings. See *Command-Line Reference*.
 
 - `PM0001` is a note. A row span cannot be drawn, so the cell stays in one row; restructure the table if it matters. A
   list or a code block in a table cell is written as plain text.
-- `PM0002` is reported for an image that is in running text and for an image with a web address. Put the image on a line
-  of its own to get a figure, and use a local file, because PrintMark never fetches anything.
+- `PM0002` is reported for an image that is not drawn: an image in a table cell, a heading, a caption, a line block, or
+  a link, and an image with an empty or a web address. Its alternative text is written instead. Move the image into the
+  text of a paragraph (or onto a line of its own to get a figure), and use a local file, because PrintMark never fetches
+  anything. It is an error in a strict build, so a lost picture fails the build.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
   written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
@@ -98,6 +103,14 @@ warnings. See *Command-Line Reference*.
   Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
+- `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
+  with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
+  The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with
+  the dashes, or write a pipe table, see *Simple, Headerless, and Multiline Tables* in *Writing Markdown*.
+- `PM0051` is information: a heading or a bracketed span carries an attribute that PrintMark does not use, such as a
+  class other than `unnumbered` and `unlisted` on a heading, a `key=value` pair, or `style="..."` on a span. It is
+  reported once for each name, the text is printed, and a strict build does not fail. Remove the attribute, or move the
+  look into a theme class, see *Pandoc Syntax* in *Writing Markdown*.
 - `PM0010` is reported when a link cannot be written into the PDF file because its destination is not in the document or
   its address is not valid. The text stays.
 - `PM0028` names a link whose heading or file has no such heading. Fix the anchor, see *Anchors* in *Links, Contents,

@@ -4,12 +4,12 @@ namespace DemaConsulting.PrintMark.Highlighting;
 ///     Scans C-like and PowerShell-like code driven by a <see cref="LanguageDefinition"/>: comments, strings, numbers,
 ///     words, and punctuation, with a few rules for what a dialect adds.
 /// </summary>
-internal static class GenericScanner
+internal static partial class GenericScanner
 {
     /// <summary>
     ///     The characters shown as punctuation.
     /// </summary>
-    private const string PunctuationChars = "{}()[];,.:<>=+-*/%&|!?^~@\\";
+    private const string DefaultPunctuation = "{}()[];,.:<>=+-*/%&|!?^~@\\";
 
     /// <summary>
     ///     Scans code.
@@ -21,6 +21,7 @@ internal static class GenericScanner
     {
         var spans = new List<TokenSpan>();
         var lineStart = true;
+        var state = new DialectState();
         string? previousWord = null;
         var i = 0;
         while (i < text.Length)
@@ -30,6 +31,7 @@ internal static class GenericScanner
             {
                 lineStart = true;
                 i++;
+                i = state.HereDocs.Count > 0 ? ScanHereDocBodies(text, i, state, spans) : i;
                 continue;
             }
 
@@ -41,7 +43,8 @@ internal static class GenericScanner
 
             var first = lineStart;
             lineStart = false;
-            var end = ScanToken(text, i, first, language, previousWord, spans, out var word);
+            var end = ScanToken(text, i, first, language, previousWord, state, spans, out var word);
+            state.Advance(language.Dialect, text[i]);
             previousWord = word;
             i = Math.Max(end, i + 1);
         }
@@ -53,9 +56,13 @@ internal static class GenericScanner
     ///     Scans the token that starts at an offset and adds its span.
     /// </summary>
     /// <returns>The offset after the token.</returns>
-    private static int ScanToken(string text, int i, bool atLineStart, LanguageDefinition language, string? previousWord, List<TokenSpan> spans, out string? word)
+    private static int ScanToken(string text, int i, bool atLineStart, LanguageDefinition language, string? previousWord, DialectState state, List<TokenSpan> spans, out string? word)
     {
-        word = null;
+        if (ScanDialect(text, i, atLineStart, language, previousWord, state, spans, out word) is > 0 and var dialectEnd)
+        {
+            return dialectEnd;
+        }
+
         var c = text[i];
 
         // Directives and attributes at the start of a line, then comments, then strings
@@ -97,7 +104,7 @@ internal static class GenericScanner
             return ScanWord(text, i, language, previousWord, spans, out word);
         }
 
-        return PunctuationChars.Contains(c) ? Add(spans, i, i + 1, TokenKind.Punctuation) : i + 1;
+        return Languages.PunctuationByDialect.GetValueOrDefault(language.Dialect, DefaultPunctuation).Contains(c) ? Add(spans, i, i + 1, TokenKind.Punctuation) : i + 1;
     }
 
     /// <summary>
@@ -263,7 +270,8 @@ internal static class GenericScanner
             return Add(spans, i, j, TokenKind.Keyword);
         }
 
-        if (language.Types.Contains(word) || (language.Dialect == Dialect.CSharp && LooksLikeType(text, i, j, previousWord, language)))
+        if (language.Types.Contains(word) || (language.Dialect == Dialect.CSharp && LooksLikeType(text, i, j, previousWord, language))
+            || (language.Dialect is Dialect.Python or Dialect.Decorated && FollowsTypeIntroducer(text, i, previousWord)))
         {
             return Add(spans, i, j, TokenKind.Type);
         }

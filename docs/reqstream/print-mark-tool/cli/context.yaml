@@ -162,6 +162,20 @@ sections:
                   - Context_Create_NoArguments_ProjectOptionsAreUnset
                   - Context_Create_AttachSourcesFlag_SetsTrue
 
+              - id: PrintMark-Context-PandocBase
+                title: >-
+                  The Context class shall take the base of the paths of a Pandoc defaults file from the
+                  `--pandoc-base` option, accept `working` and `defaults-file` in any letter case, reject any other
+                  value or a missing one with a message that names the choices, and leave the choice unset when the
+                  option is absent so that the defaults file decides.
+                justification: |
+                  An absent option is not a choice of the working folder, so it must not override a defaults file that
+                  asks for the folder of the defaults file, and a mistyped value must fail before any file is read.
+                tests:
+                  - Context_Create_NoArguments_ProjectOptionsAreUnset
+                  - Context_Create_PandocBaseFlag_KnownBase_SetsChoice
+                  - Context_Create_PandocBaseFlag_UnknownOrMissingValue_ThrowsArgumentException
+
               - id: PrintMark-Context-WriteWarning
                 title: >-
                   The Context class shall write a warning to standard error and to the log file, without

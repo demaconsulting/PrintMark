@@ -72,14 +72,14 @@ public class LineBreakerTests
     }
 
     /// <summary>
-    ///     Proves that runs of white space (spaces, tabs, line feeds, also across item boundaries) become one space and
+    ///     Proves that runs of white space (spaces, tabs, carriage returns, also across item boundaries) become one space and
     ///     that white space at both ends is dropped.
     /// </summary>
     [Fact]
     public void LineBreaker_Break_WhitespaceRuns_CollapseToOneSpaceAndEndsAreTrimmed()
     {
-        // Arrange: white space inside, at both ends, and split across two items
-        IInlineItem[] items = [Run("  one \t\n two "), Run("  three  ")];
+        // Arrange: white space inside, at both ends, and split across two items (a carriage return folds; a line feed breaks)
+        IInlineItem[] items = [Run("  one \t\r two "), Run("  three  ")];
 
         // Act
         var lines = LineBreaker.Break(items, 500, false);
@@ -250,6 +250,67 @@ public class LineBreakerTests
         Assert.Equal(["a", string.Empty], Texts(trailingPair));
         Assert.Equal(["a", string.Empty, string.Empty], Texts(trailingTriple));
         Assert.All(trailingTriple.Skip(1), line => Assert.Empty(line.Segments));
+    }
+
+    /// <summary>
+    ///     Proves that a line feed inside a text ends the line like a forced break, that the white space around it is
+    ///     dropped (so that <c>A &lt;br&gt; B</c> written in a field gives two clean lines), and that it is never justified.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LineFeedInText_IsForcedBreak()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("one two \n  three four")], 400, true);
+
+        // Assert
+        Assert.Equal(["one two", "three four"], Texts(lines));
+        Assert.All(lines, line => Assert.Equal(0, line.ExtraSpace));
+    }
+
+    /// <summary>
+    ///     Proves that a line feed at the end of a text makes no empty line and that consecutive line feeds leave blank lines,
+    ///     as consecutive forced breaks do.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LineFeedAtEndAndConsecutive_NoEmptyLineAtEndBlankLinesBetween()
+    {
+        // Act
+        var trailing = LineBreaker.Break([Run("a\n")], 400, false);
+        var blank = LineBreaker.Break([Run("a\n\nb")], 400, false);
+        var acrossItems = LineBreaker.Break([Run("a"), Run("\nb", Style(bold: true))], 400, false);
+
+        // Assert
+        Assert.Equal(["a"], Texts(trailing));
+        Assert.Equal(["a", string.Empty, "b"], Texts(blank));
+        Assert.Equal(["a", "b"], Texts(acrossItems));
+    }
+
+    /// <summary>
+    ///     Proves that an inline picture is measured by its width, is a word that is never split, sticks to the text next
+    ///     to it, goes to the next line when it does not fit, and counts in the natural widths.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured()
+    {
+        // Arrange: the picture is as wide as most of a line
+        var style = Style();
+        var picture = new InlinePicture(10, null, null, null);
+        var wide = Width("alpha beta ") + 20;
+        IInlineItem[] items = [Run("alpha beta "), new InlineImageItem(wide, picture, style), Run(" gamma")];
+
+        // Act
+        var lines = LineBreaker.Break(items, wide + 5, false);
+        var natural = LineBreaker.NaturalWidths(items);
+
+        // Assert: the picture does not fit after the words and gets a line of its own, and so does the word after it
+        Assert.Equal(["alpha beta", string.Empty, "gamma"], Texts(lines));
+        Assert.Null(lines[0].Segments[^1].Picture);
+        var pictureLine = Assert.Single(lines[1].Segments);
+        Assert.Same(picture, pictureLine.Picture);
+        Assert.Equal(wide, pictureLine.Width, 6);
+        Assert.Equal(wide, lines[1].Width, 6);
+        Assert.Equal(wide, natural.Min, 6);
+        Assert.True(natural.Max >= wide + Width("alpha beta "));
     }
 
     /// <summary>

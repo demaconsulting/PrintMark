@@ -1,6 +1,7 @@
 package PrintMarkLibrary {
     public import PrintMarkLibrary_Compiler::*;
     public import PrintMarkLibrary_MarkdownParser::*;
+    public import PrintMarkLibrary_PandocPreprocessor::*;
     public import PrintMarkLibrary_DocumentModel::*;
     public import PrintMarkLibrary_CodeHighlighter::*;
     public import PrintMarkLibrary_PrintMarkHelp::*;
@@ -26,6 +27,7 @@ package PrintMarkLibrary {
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFeatureTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryPandocParityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryTextFidelityTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs",
@@ -40,6 +42,7 @@ package PrintMarkLibrary {
 
         part compiler : Compiler;
         part markdownParser : MarkdownParser;
+        part pandocPreprocessor : PandocPreprocessor;
         part documentModel : DocumentModel;
         part codeHighlighter : CodeHighlighter;
         part printMarkHelp : PrintMarkHelp;

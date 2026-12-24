@@ -8,14 +8,15 @@ The unit is verified by unit tests that lay out small documents, built directly 
 helpers of `Layout/LayoutTestSupport.cs`) or parsed from short Markdown text, with the built-in theme or a variant of
 it, and assert on the rows: positions inside the content area, line texts, styles, spacing, group information for page
 breaks, structure elements, and diagnostics. The tests are in `Layout/BlockLayouterTests.cs` (text, headings, lists,
-quotations, rules, spacing, characters that cannot be shown), `CodeBlockTests.cs` (code options, wrapping, highlighting,
+quotations, rules, spacing, characters that cannot be shown), `Layout/BlockLayouterPandocTests.cs` (the markers of fancy
+lists, unnumbered and unlisted headings, and page breaks), `CodeBlockTests.cs` (code options, wrapping, highlighting,
 captions, and admonitions; the same file also holds tests of the parser, the theme binder, and the compiler, which are
 verified as their own units), `Layout/TableLayoutTests.cs` (tables), `Layout/BlockLayouterFigureTests.cs` (figures; the
 files and diagrams come from a scratch folder through `Layout/FigureTestSupport.cs`), and
-`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers resolved by `SignatoryModel`).
-`LineBreaker`, `FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `CodeHighlighter`, the theme, and the
-document model are documented dependencies and are used for real; a private block type that the unit does not know is
-defined in the tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
+`Layout/BlockLayouterSignatoryTests.cs` (signatory blocks, with signers resolved by `SignatoryModel`). `LineBreaker`,
+`FontLibrary`, `TableLayouter`, `ImageLibrary`, `SignatoryModel`, `CodeHighlighter`, the theme, and the document model
+are documented dependencies and are used for real; a private block type that the unit does not know is defined in the
+tests to prove the fallback. Nothing is mocked. The tests that run the paginator over whole documents
 (`LayoutSubsystem_*` in `Layout/TablePaginationTests.cs`, `Layout/FigureLayoutTests.cs`, and
 `Layout/LayoutSubsystemContentTests.cs`) verify the Layout subsystem, not this unit.
 
@@ -60,6 +61,27 @@ first of its block or on a style that did not ask for it, and a restated default
   starts at level 2 and levels that are skipped.
 - `BlockLayouter_Layout_HeadingsWithoutNumbering_HaveNoNumber`: no numbers without the option.
 - `BlockLayouter_Layout_Headings_OutlineLevelsNeverSkipALevel`: outline depths never skip a level.
+- `BlockLayouter_Layout_UnnumberedHeading_NoNumberAndCountersDoNotAdvance`: with numbering on, an unnumbered heading
+  (also one level below another) has no number and the headings after it continue the numbers as if it was not there.
+- `BlockLayouter_Layout_UnnumberedHeading_KeepsOutlineDepth`: an unnumbered heading below a heading has the next outline
+  depth.
+- `BlockLayouter_Layout_UnlistedHeading_NotInContentsStillInBookmarks` (through the paginator): a contents part lists
+  the two listed headings and the outline holds all three.
+- `BlockLayouter_FormatListMarker_Numbering_FormatsNumberAndDelimiter` (a theory): digits, letters (`z.`, `aa.`, `az.`,
+  `AB.`), and roman numerals (`iv)`, `(ix)`, `IV.`, `MMMCMXCIX.`) with the three delimiters, and digits for a number the
+  numbering cannot express (4000 as roman, 0 and a negative number).
+- `BlockLayouter_Layout_FancyList_MarkersFormatted` and `BlockLayouter_Layout_FancyList_WideMarkerPushesTextRight`: a
+  lettered list that starts at 3, a roman list, and an ordinary list show `(c) (d) (e)`, `I. II. III. IV.`, and `1. 2.`
+  in the label elements; a wide marker moves the text of the items to the right and ends before it.
+- `BlockLayouter_Layout_PageBreak_StartsNewPage`, `BlockLayouter_Layout_TwoPageBreaks_OnePage`,
+  `BlockLayouter_Layout_PageBreakAtEnd_NoBlankPage`, and `BlockLayouter_Layout_PageBreakFirstInPart_NoBlankPage`
+  (through the paginator): one line on each of two pages for one break and for two in a row; one page for a break at the
+  end and a break before the first block.
+- `BlockLayouter_Layout_PageBreak_MarksTheNextRowOnly`: with and without a break the rows have the same heights and
+  gaps, and only the row after the break starts a page.
+- `BlockLayouter_Layout_PageBreakInsideItemAndQuote_BreaksThere` and
+  `BlockLayouter_Layout_PageBreaks_DoNotLeakBetweenRuns`: a break inside a list item and a quotation marks the row after
+  it, and a second layout of the same instance has no breaks of the first.
 - `BlockLayouter_Layout_InlineFormatting_SelectsMatchingStyles`: italic, bold, struck, code, and link text get the
   matching styles and the link element with the target address and the paragraph as parent.
 - `BlockLayouter_Layout_NestedEmphasis_CombinesAndTogglesSlant`: emphasis in bold is bold italic and emphasis in
@@ -177,6 +199,26 @@ first of its block or on a style that did not ask for it, and a restated default
   decodable and replaced by text.
 - `BlockLayouter_Layout_Figure_InvalidDiagramReportedAndSourceShown`: a diagram that cannot be drawn is reported and its
   source shown as code.
+- `BlockLayouter_Layout_InlineImage_ScaledToLine`, `BlockLayouter_Layout_InlineImage_WidthAttribute`: an inline picture
+  without a size is as high as a line of text with its proportions kept, in the row of its line between the text before
+  and after it; a width, or a width and a height, set the size, and a wide picture is limited to the frame.
+- `BlockLayouter_Layout_InlineImage_MidSentence_XPositionsFollowText` and
+  `BlockLayouter_Layout_InlineImage_Justified_XIncludesExtraSpace`: the picture starts where the text before it ends and
+  the text after it starts where the picture ends, also on a justified line, where the extra space of the spaces is
+  counted and the line ends at the right margin.
+- `BlockLayouter_Layout_InlineImage_TallerThanLine_RowGrows` and
+  `BlockLayouter_Layout_InlineImage_SmallPicture_RowKeepsLineHeight`: a picture taller than the room above the baseline
+  makes the row grow by the difference and moves the text down by it, with the bottom of the picture on the baseline; a
+  small picture leaves the row as high as a line.
+- `BlockLayouter_Layout_InlineImage_WrapsLikeAWord`: twelve pictures in a long paragraph wrap with the words and none
+  passes the right margin.
+- `BlockLayouter_Layout_InlineImage_VectorSvg_StaysVectorWithFigureNode`: a vector picture stays a drawing, a described
+  picture is a figure element that is a child of the paragraph with the alternative text, and one without has none.
+- `BlockLayouter_Layout_InlineImage_Missing_PM0024AndAltText`,
+  `BlockLayouter_Layout_InlineImage_PixelFallback_ReportedOnce`, and
+  `BlockLayouter_Layout_InlineImageInTableCell_StaysAltText`: a missing picture is reported with the code, source and
+  line of a figure (an error when strict) and replaced by text, a picture drawn as pixels is reported once as `PM0038`,
+  and a table cell holds no picture.
 - `BlockLayouter_BuildSignatoryRows_Group_HeadingHeaderAndOneRowPerSigner`: heading, column header, and one row per
   signer with a signature line and a date line each.
 - `BlockLayouter_BuildSignatoryRows_Title_PrintedAboveTheGroups`: a title is printed above the groups.

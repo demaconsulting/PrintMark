@@ -11,6 +11,7 @@ includes:
   - docs/reqstream/print-mark-library.yaml
   - docs/reqstream/print-mark-library/platform-requirements.yaml
   - docs/reqstream/print-mark-library/markdown-parser.yaml
+  - docs/reqstream/print-mark-library/pandoc-preprocessor.yaml
   - docs/reqstream/print-mark-library/document-model.yaml
   - docs/reqstream/print-mark-library/compiler.yaml
   - docs/reqstream/print-mark-library/project.yaml

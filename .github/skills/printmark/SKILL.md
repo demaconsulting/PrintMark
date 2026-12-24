@@ -84,6 +84,7 @@ examples before writing a key.
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Images and diagrams as figures | `markdown/figures` |
+| Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |
@@ -152,7 +153,11 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   (`template`, `filters`, `css`, `pdf-engine`, ...) are notes and never fail `--strict`; an unknown key
   is a warning, an error in strict mode (`help project/pandoc`). Pandoc diagram fences in the brace form
   (`{.mermaid caption="..."}`) are drawn like the plain form, and `[x](#id)` may name a heading of another input file
-  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor).
+  (`document-wide-links: false` turns that off; `PM0043` means that several files have the anchor). The relative paths
+  of an imported definition start at the working
+  folder; a definition with bare names beside itself needs `--pandoc-base defaults-file` or
+  `x-printmark: {base: defaults-file}` (the missing-file error says so), and `x-printmark` can carry a theme, a cover,
+  signatories, and revisions, with `${input-files}` marking where the input goes.
 - **Do not edit generated PDFs.** Change the source, the project, or the theme, and compile again.
 - **Reproducible output.** Set `SOURCE_DATE_EPOCH` (whole seconds since 1970-01-01 UTC) when the
   same input must give the same bytes (`help command-line --example reproducible`).

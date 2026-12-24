@@ -15,6 +15,8 @@ unique.
 #### Data Model
 
 `AnchorSlug` is stateless; its constant `EmptyAnchor` (`heading`) is the anchor of a heading with nothing to keep.
+`HeadingAttributes` (an immutable record in the same file) holds the identifier, the classes, and the key-value pairs
+of a Pandoc attribute block.
 
 `AnchorTable` holds the state of one input file: the slugs handed out so far (to number repeats), the destination of
 each anchor that a heading owns, the destination of the automatic slug of each heading that has a custom identifier (the
@@ -38,27 +40,32 @@ Looks for `{#name}` at the end of the text (the name ends at the first space, so
 the text before the braces, trimmed, and the name; when there is no identifier, or the braces hold another attribute,
 it returns the text unchanged and no name. Precondition: the text is not null.
 
-##### AnchorSlug.SplitAttributes(text)
+##### AnchorSlug.SplitAttributes(text) and TryParseAttributes(inner, allowDash)
 
-Reads the whole Pandoc attribute block at the end of the text, `{#id .class1 .class2 key=value}`: the identifier (the
-first word that starts with `#`) and the classes (the words that start with `.`) may come in any order, a `key=value`
-word is dropped with the block, and any other word is ignored. A block that names neither an identifier nor a class
-(`{note}`, `{width=50%}`, `{#}`, an unclosed brace) is text, so the text is returned unchanged with no identifier and no
-classes. It returns the text before the block, trimmed, the identifier or null, and the classes without the dot.
-`SplitCustomId` stays for callers that only need the identifier. Precondition: the text is not null.
+Looks for a Pandoc attribute block at the end of the text: the last `{` to the closing `}`. The inside is read as words
+separated by white space, where a word is `#id`, `.class` (a letter followed by letters, digits, underscores, and
+hyphens), `key=value` (a key of letters, digits, `_`, `-`, `:`, and `.` that starts with a letter or an underscore, and
+a value that is a bare word or is quoted with `"` or `'` and may then hold white space), or a lone `-`, which is the
+class `unnumbered`. The block is split off only when every word is one of these and there is at least one; otherwise
+(`{Placeholder}`, `{field name}`, `{}`, an unclosed quote) the text is unchanged and there are no attributes. It returns
+the text before the block, trimmed, and a `HeadingAttributes` record with the first identifier, the classes in order,
+and the pairs in order. `TryParseAttributes` is the same reader for the inside of the braces, with the dash allowed (a
+heading) or not (a span, where `{-}` is text); the parser uses it for the attribute list of a bracketed span.
+Precondition: the text is not null.
 
-##### AnchorTable.Add(text)
+##### AnchorTable.Add(text, out attributes)
 
-Splits the attribute block from the text (`SplitAttributes`), makes the automatic slug from the text without the block,
-and numbers it (`name`, `name-1`, `name-2`) against the slugs handed out before, also when an identifier replaces it, so
-that other headings are numbered the same whoever wrote an identifier. The anchor is the identifier, or the numbered
-slug. A custom identifier is reserved in the table: an identifier that an earlier heading of the file already owns is
-not used again, and an automatic slug that equals an identifier (or any anchor) that a heading owns is numbered further,
-so that no two headings share an anchor or a destination, whatever the order of the headings. A heading with an
-identifier also records its numbered slug as an alias. The call returns the anchor, the destination name, and the text
-without the identifier, and remembers the first destination. The overload `Add(text, out classes)` also gives the
-classes of the block (such as `appendix`), which a class never changes the anchor of. Precondition: the text is not null
-(`ArgumentNullException` otherwise).
+Splits the attribute block from the text (`SplitAttributes`; when the text has none, the older `SplitCustomId`, which
+also accepts `{#id other words}`), makes the automatic slug, and numbers it (`name`, `name-1`, `name-2`) against the
+slugs handed out before, also when an identifier replaces it, so that other headings are numbered the same whoever
+wrote an identifier. The anchor is the identifier, or the numbered slug. A custom identifier is reserved in the table:
+an identifier that an earlier heading of the file already owns is not used again, and an automatic slug that equals an
+identifier (or any anchor) that a heading owns is numbered further, so that no two headings share an anchor or a
+destination, whatever the order of the headings. A heading with an identifier also records its numbered slug as an
+alias. The call returns the anchor, the destination name, and the text without the attributes, hands back the
+attributes (null when there were none), and remembers the first destination. The slug never holds the dash, a class, or
+a pair, because it is made from the text without the block. `Add(text)` is the same call without the attributes.
+Precondition: the text is not null (`ArgumentNullException` otherwise).
 
 ##### AnchorTable.TryFind(anchor, out destination)
 
@@ -82,4 +89,5 @@ None outside the .NET base class library. The prefix that starts destination nam
 #### Callers
 
 The parser, which creates one `AnchorTable` for each input file, adds every heading, and looks up the anchor of every
-link. The parser also calls `SplitCustomId` to clean the text of headings it keeps.
+link. The parser also calls `SplitAttributes` and `SplitCustomId` to clean the text of headings it keeps, and
+`TryParseAttributes` to read the attribute list of a bracketed span.

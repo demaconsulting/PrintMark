@@ -114,6 +114,135 @@ sections:
             tests:
               - MarkdownParser_Parse_AnchorVariants_StillResolve
 
+          - id: PrintMark-MarkdownParser-FancyLists
+            title: >-
+              The MarkdownParser shall give a numbered list that was written with Pandoc markers (letters, roman
+              numerals, parentheses, or the automatic number) the numbering, the delimiter, and the start value of its
+              first item, keep its items and its nesting, leave an ordinary numbered list as it was, and leave a marker
+              that directly follows paragraph text as text.
+            justification: |
+              A list written for Pandoc must print the markers its author chose and count from the start the author
+              chose, while a line that is only text must not become a list.
+            tests:
+              - MarkdownParser_Parse_FancyList_HasStyleStartAndItems
+              - MarkdownParser_Parse_OrdinaryOrderedList_KeepsDecimalPeriod
+              - MarkdownParser_Parse_FancyListAfterParagraphText_StaysParagraph
+              - MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle
+              - MarkdownParser_Parse_AdjacentFancyLists_StayApart
+
+          - id: PrintMark-MarkdownParser-HeadingAttributes
+            title: >-
+              The MarkdownParser shall read a trailing attribute block of a heading (an identifier, classes, and
+              key-value pairs, and the dash as the short form of the class unnumbered), keep it out of the text, the
+              identifier, and the anchor of the heading, mark the heading as unnumbered for the class unnumbered and
+              as unlisted for the class unlisted, use the identifier as the anchor, and leave braces that are not an
+              attribute block in the text.
+            justification: |
+              Pandoc documents write "{-}" or "{.unnumbered}" after a heading to leave out its number. Printing the
+              braces in the heading and in the contents changes the text, and a heading such as "Fill in {Name}" must
+              keep its braces.
+            tests:
+              - MarkdownParser_Parse_HeadingDash_NotInTextSlugOrAnchor
+              - MarkdownParser_Parse_HeadingUnnumberedClassWithId_KeepsIdAndFlag
+              - MarkdownParser_Parse_HeadingUnlisted_Flag
+              - MarkdownParser_Parse_HeadingBraceWordWithoutAttributes_StaysText
+
+          - id: PrintMark-MarkdownParser-HeadingAttributesReported
+            title: >-
+              The MarkdownParser shall report a class of a heading other than unnumbered and unlisted, and every
+              key-value pair of a heading, once for each name in a source as the diagnostic PM0051 with the severity
+              Info, and shall drop the attribute and keep the heading text.
+            justification: |
+              An attribute that PrintMark does not support must not vanish without a trace, but it does not change the
+              printed text, so it is information and never fails a strict build.
+            tests:
+              - MarkdownParser_Parse_HeadingUnknownClass_InfoPM0051OncePerName
+
+          - id: PrintMark-MarkdownParser-PageBreaks
+            title: >-
+              The MarkdownParser shall read a paragraph or an HTML block that holds nothing but one of the markers
+              \newpage, \pagebreak, \clearpage, <pagebreak/>, or <pagebreak></pagebreak> (in any case, with white space
+              inside the tag) as a page break block, and shall keep a marker that stands among other text as text.
+            justification: |
+              Pandoc and the HTML templates of the older toolchain use these markers to start a new page. Printing them
+              as text puts commands on the page, while dropping a marker inside a sentence would lose text.
+            tests:
+              - MarkdownParser_Parse_PageBreakVariants_AllSpellings_BecomePageBreak
+              - MarkdownParser_Parse_PageBreakInsideText_StaysText
+
+          - id: PrintMark-MarkdownParser-LineBlocks
+            title: >-
+              The MarkdownParser shall read a paragraph that starts with a bar and a space as a line block: every line
+              that starts with a bar is a line of its own joined to the others by line breaks, the spaces after the bar
+              are kept as the indent, a line without a bar continues the line before it, and inline formatting is kept.
+            justification: |
+              Addresses, verses, and signature blocks are written as line blocks in Pandoc. Printing the bars and
+              merging the lines changes the text, and the indent is part of the layout the author wrote.
+            tests:
+              - MarkdownParser_Parse_LineBlock_KeepsBreaksAndLeadingSpaces
+              - MarkdownParser_Parse_LineBlockContinuationLine_JoinsPreviousLine
+              - MarkdownParser_Parse_LineBlockInlineFormatting_Kept
+              - MarkdownParser_Parse_PipeTableLookingLines_AreNotALineBlock
+
+          - id: PrintMark-MarkdownParser-SpanAttributes
+            title: >-
+              The MarkdownParser shall read the attribute list after a bracketed span, use its first class as the class
+              of the span, report an identifier, a key-value pair, and a further class as the diagnostic PM0051 with the
+              severity Info once for each name in a source, print the text of a span that has no class without the
+              brackets and the list, and leave braces that hold no attribute in the text.
+            justification: |
+              Pandoc spans may carry a style attribute that has no equivalent here. The words must still be printed, the
+              author must be told what was dropped, and text such as "[x]{field}" must not be swallowed.
+            tests:
+              - MarkdownParser_Parse_SpanStyleAttribute_TextKeptInfoPM0051
+              - MarkdownParser_Parse_SpanClassWithStyle_AppliesClassDropsStyle
+              - MarkdownParser_Parse_SpanFieldBraces_StayText
+              - MarkdownParser_Parse_SpanInHeading_AnchorUsesText
+
+          - id: PrintMark-MarkdownParser-PandocTables
+            title: >-
+              The MarkdownParser shall convert the placeholder of a Pandoc table into a table block with the alignment
+              of the preprocessor, the header row (none for a headerless table), the body rows, and the cells read as
+              Markdown (emphasis, links, code, spans, and line breaks), keep a cell that Markdown would read as another
+              block (a number sign, a bullet, a quotation mark at its start) as text, take the relative widths of the
+              dashes only for a multiline table and for a table with a line of more than 72 characters, and attach a
+              caption beside the table.
+            justification: |
+              The cells of a Pandoc table are Markdown, and a column keeps the alignment and width the author gave it.
+              A cell such as "- two" must not become a list that the table cannot hold, and widths that are not asked
+              for would change tables that fit on a line.
+            tests:
+              - MarkdownParser_Parse_SimpleTable_IsTableBlockNotHeading
+              - MarkdownParser_Parse_CellInlines_EmphasisLinkSpan
+              - MarkdownParser_Parse_HeaderlessTable_EmptyHeader
+              - MarkdownParser_Parse_CellThatLooksLikeABlock_IsKeptAsText
+              - MarkdownParser_Parse_TableCaption_BeforeAndAfter_AreAttached
+              - MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines
+              - MarkdownParser_Parse_Alignment_ReachesTheColumns
+              - MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow
+
+          - id: PrintMark-MarkdownParser-PandocTablesReported
+            title: >-
+              The MarkdownParser shall report each text that the preprocessor found to look like a Pandoc table and to
+              fit no form as the diagnostic PM0050 at its first line, with the severity Warning and the severity Error
+              when the project is strict, shall keep the text as ordinary blocks that are never a table of the text, and
+              shall not report a single group of dashes under a line (a heading) or a rule.
+            justification: |
+              A table that is silently printed as a paragraph or a heading changes the document without notice. The
+              message must say what is wrong and what to do, and a strict build must fail.
+            tests:
+              - MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict
+              - MarkdownParser_Parse_UnrecognizedTable_NeverMakesAHeading
+              - MarkdownParser_Parse_SetextHeadingAndRule_AreNotTables
+
+          - id: PrintMark-MarkdownParser-PandocDeterministic
+            title: >-
+              The MarkdownParser shall give the same blocks and diagnostics for the same Pandoc constructs every time.
+            justification: |
+              The output of PrintMark is identical for identical input.
+            tests:
+              - MarkdownParser_Parse_PandocConstructs_AreDeterministic
+
           - id: PrintMark-MarkdownParser-InlineFormatting
             title: >-
               The MarkdownParser shall parse emphasis, strong emphasis, strikethrough, and code spans inside a
@@ -506,24 +635,45 @@ sections:
 
           - id: PrintMark-MarkdownParser-FigureRemote
             title: >-
-              The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic.
+              The MarkdownParser shall never fetch a remote image but write its alternative text with a diagnostic that
+              is a warning, or an error when the project is strict.
             justification: |
-              Fetching an address while compiling would make the build depend on the network and leak the source.
+              Fetching an address while compiling would make the build depend on the network and leak the source, and a
+              picture that is lost must not pass a strict build unnoticed.
             tests:
               - MarkdownParser_Figure_RemoteImage_NotFetchedAndReported
+              - MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict
 
           - id: PrintMark-MarkdownParser-InlineImages
             title: >-
-              The MarkdownParser shall replace an image inside running text by its alternative text (or a placeholder
-              when there is none), drop the attributes written after it, and report the image once with a diagnostic
-              that says where it was.
+              The MarkdownParser shall read a local image inside the text of a paragraph (a list item and a quotation
+              hold paragraphs) as an inline image that names the picture file and carries the alternative text (else the
+              title, else none for a decorative picture), shall read the width and height of the attributes written
+              after it, and shall report nothing for it.
             justification: |
-              A picture inside a sentence cannot be placed; the alternative text keeps the sentence readable and is
-              also what an assistive technology would announce, and the author is told how to get a figure instead.
+              A picture in a sentence is placed on the line by layout; the attributes after it, which Pandoc documents
+              use, must size it instead of being dropped or printed.
             tests:
-              - MarkdownParser_Parse_Image_BecomesAltTextWithWarning
-              - MarkdownParser_Figure_InlineImage_AltTextAndWarning
-              - MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage
+              - MarkdownParser_Figure_InlineImage_IsInlineImageWithoutReport
+              - MarkdownParser_Figure_InlineImage_AltFallsBackToTitleThenNothing
+              - MarkdownParser_Figure_InlineImageAttributes_ReadWidthAndHeight
+              - MarkdownParser_Figure_NotAlone_StaysParagraph
+              - MarkdownParser_Parse_Image_BecomesInlineImageOrAltTextWithWarning
+              - MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes
+
+          - id: PrintMark-MarkdownParser-InlineImageFallback
+            title: >-
+              The MarkdownParser shall write the alternative text (or a placeholder when there is none) in place of an
+              image that is inside a table cell, a heading, a caption, a line block or a link, or that has an empty
+              address, and shall report each one with PM0002 and the line where it is, as a warning, or as an error when
+              the project is strict.
+            justification: |
+              These places cannot hold a picture that is drawn on the line, so the text keeps the sentence readable; the
+              picture is lost, so a strict build must fail instead of printing a document that lacks it.
+            tests:
+              - MarkdownParser_Figure_InlineImageWhereNotPlaced_AltTextAndWarning
+              - MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict
+              - MarkdownParser_Parse_InlineDiagnostics_NameTheLineOfTheConstruct
 
           - id: PrintMark-MarkdownParser-Diagrams
             title: >-

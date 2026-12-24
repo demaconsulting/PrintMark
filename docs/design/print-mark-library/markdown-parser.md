@@ -3,9 +3,9 @@
 ![PrintMarkLibrary Structure](PrintMarkLibraryView.svg)
 
 The MarkdownParser unit turns Markdown source text into the document model. Its source files are `MarkdownParser.cs`
-(the parser, the `ParseResult` it returns, and the `FrontMatter` record) and `PandocSyntax.cs` (the Markdig extension
-that lets Pandoc table captions and definition lists live together). The public input type `MarkdownSource` belongs to
-the Compiler unit.
+(the parser, the `ParseResult` it returns, and the `FrontMatter` record), `MarkdownParser.Pandoc.cs` (the Pandoc
+constructs, see *Pandoc constructs* below), and `PandocSyntax.cs` (the Markdig extension that lets Pandoc table captions
+and definition lists live together). The public input type `MarkdownSource` belongs to the Compiler unit.
 
 ### Purpose
 
@@ -41,22 +41,32 @@ Constructs and their treatment:
 | --- | --- | --- |
 | Heading (number signs or underlines) | `Heading` with identifier, anchor, destination | none |
 | Trailing `{#id}` of a heading | the anchor of the heading, not its text | none |
-| Trailing `{.class}` of a heading | the classes of the heading, not its text or anchor | `PM0042` below level 1 |
+| Trailing `{.appendix}` of a heading | the classes of the heading (all) | `PM0042` below level 1 |
+| Trailing `{-}` or `{.unnumbered}` of a heading | `Heading` with `Numbered` false, not in the text | none |
+| Trailing `{.unlisted}` of a heading | `Heading` with `Listed` false, not in the text | none |
+| Other class or `key=value` after a heading | dropped, not in the text | `PM0051` (Info), once for each name |
 | Paragraph and inline formatting | `Paragraph` with inlines | none |
 | `[text]{.class}` | `Span` with the class and the content | none (`PM0036` at layout if undefined) |
+| `[text]{.class key=value}` | `Span` of the first class, or plain content | `PM0051` (Info) for what is dropped |
 | Lists, items, nested lists | `ListBlock` and `ListItem` | none |
 | Task item (`- [ ]`, `- [x]`) | `ListItem` with its `Task` state; the box is not text | none |
 | Term lines and colon lines | `DefinitionList` of `DefinitionItem` values | none |
 | `^text^` and `~text~` | `Superscript` and `Subscript` (the markers as typed when the run holds a blank) | none |
 | `~~text~~` | `Strikethrough` | none |
+| `(a)`, `a)`, `iv.`, `(1)`, `#.` lists | `ListBlock` with numbering, delimiter, and start | none |
+| Paragraph of `\newpage`, `\pagebreak`, `\clearpage`, `<pagebreak/>` | `PageBreak` | none |
+| Paragraph that starts with `\| ` | `Paragraph` with the lines joined by `HardBreak` | none |
 | Quotation, indented code, rule | `BlockQuote`, `CodeBlock`, `ThematicBreak` | none |
 | Fenced code, with attributes | `CodeBlock` with language and `CodeOptions` | none |
 | Fence of a diagram language | `FigureBlock` plus fallback code | none |
 | Fenced div | `Admonition` | none |
 | Pipe table, grid table | `TableBlock` | `PM0001` (Info), row span or block in a cell |
+| Pandoc simple, headerless, or multiline table | `TableBlock` with Markdown cells | none |
+| Table-like text that is no Pandoc table | the text as Markdown | `PM0050` (Error if strict) |
 | `Table:` or `:` paragraph by a table | the caption of the table | none |
 | Image alone in a paragraph | `FigureBlock` of a file | `PM0002` if remote (text) |
-| Image inside text | its alternative text, or `[image]` | `PM0002` |
+| Local image inside the text of a paragraph | `InlineImage` (alt text, size from attributes) | none |
+| Image in a cell, heading, caption, or link; empty or remote address | its alt text, or `[image]` | `PM0002` |
 | Absolute web or mail link | `Link` with normalized address | none |
 | Link to a heading or file inside | `Link` with the heading destination | `PM0028` if not found (error if strict) |
 | Link to a file outside | `Link` with an address under the base | `PM0006` without a base (error if strict) |
@@ -71,13 +81,15 @@ Constructs and their treatment:
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
-The severity of a diagnostic is a warning unless stated: `PM0001` is an Info. Strict mode (the `Strict` flag of the
-`LinkTargets` that the caller passes) makes every unresolved link an error, without exception: `PM0006` (a target that
-cannot be linked: an unsafe scheme, an absolute or invalid path, or a file outside the document without a base address)
-as well as `PM0028` (a heading or file of the document that is not found), also for plain Markdown files that have no
-project. The links that resolve report nothing in either mode. The parser changes only these link diagnostics; the other
-strict rules (unknown and ignored project keys) belong to the project loader, and warnings found later, at layout time,
-stay warnings.
+The severity of a diagnostic is a warning unless stated: `PM0001` and `PM0051` are Info. Strict mode (the `Strict` flag
+of the `LinkTargets` that the caller passes) makes every unresolved link an error, without exception: `PM0006` (a target
+that cannot be linked: an unsafe scheme, an absolute or invalid path, or a file outside the document without a base
+address) as well as `PM0028` (a heading or file of the document that is not found), also for plain Markdown files that
+have no project; it makes `PM0050` (text that looks like a Pandoc table and is none) and `PM0002` (an image that is lost
+and written as its alternative text) errors as well. The links that
+resolve report nothing in either mode. The parser changes only these diagnostics;
+the other strict rules (unknown and ignored project keys) belong to the project loader, and warnings found later, at
+layout time, stay warnings.
 
 ### Key Methods
 
@@ -174,6 +186,16 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   remote image and is never fetched. A fenced block whose first word is a diagram language becomes a figure whose
   picture is the diagram text; the rest of the info string is read as attributes, and the code block (without options)
   is kept as the fallback.
+- Inline images: `ConvertBlock` sets the flag `_inlineImages` only while it converts the text of a paragraph (a list
+  item and a quotation hold paragraphs), and `ConvertImage` turns a local image under that flag into an `InlineImage`
+  with the picture reference (path, kind, title) and the alternative text (the plain text of the alt, else the title,
+  else none: a decorative picture). The attributes in braces after the image are read by `ConvertInlines`
+  (`ApplyImageAttributes`: `width`, `height`, `alt`, the same `ReadSize` as for a figure). A link sets the flag off
+  while its content is converted, because a picture inside a link would need a clickable area of its own. In a table
+  cell, a heading, a caption, a line block, a link, or with an empty or remote address the alternative text (or
+  `[image]`) is written and `PM0002` is reported at the line of the image, a warning, or an error when the project is
+  strict, so that a lost picture fails a strict build. The attributes after an image in a paragraph that also holds a
+  span (the span pass) are still dropped.
 - Tables: Markdig's pipe and grid tables become `TableBlock`: header rows are the rows Markdig marks as header, column
   alignment comes from the separator row, a cell keeps the inlines of its paragraphs (separated by hard breaks), the
   column span is kept, and block content in a cell is written as plain text once per table with `PM0001`. A row span
@@ -192,20 +214,20 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
 - Spans: `[text]{.class}` is a `Span` with the class and the converted content. Markdig's generic attributes cannot be
   used (they would read `{title}` in running text as an attribute and drop it, and do not attach to bracketed text), so
   the converter reads the notation itself. `ConvertInlines` first asks `MayHoldSpan` whether the literal text of a
-  container, including the text that follows a bracket that Markdig left open (a `LinkDelimiterInline`), contains `]{.`;
+  container, including the text that follows a bracket that Markdig left open (a `LinkDelimiterInline`), contains `]{`;
   a container that does not (nearly all of them) is converted by the plain path and the output of a document without
   spans is unchanged. Otherwise `TryConvertSpans` turns the container into atoms (each character of a literal, marked
   inert when Markdig says it was escaped, and every other inline as one atom; an open bracket is written back as its
   characters, so the text inside takes part and the bracket is kept), `FindSpans` matches each `]` followed by a valid
-  `{.class}` marker with the closest open `[` (an empty span and a bracket without a partner stay text, and spans may
-  nest; the `]` and every character of the marker, the braces, the dot, and the name, must be written without an escape,
-  so `[x]\{.c}`, `[x]{\.c}`, and `[x]{.c\}` are text, which the reader sees as `[x]{.c}`), and `BuildSpans` converts the
-  atoms, converting each other inline once and merging text as everywhere else.
-  When no span is found nothing has been converted and the plain path runs. The pass works on the siblings of one
-  container, so a span does not reach across the boundary of emphasis or a link, and the attributes after an image are
-  still dropped. The anchor of a heading is made from the words without the markers (`AppendPlainText` skips them), so
-  links to `#heading-text` keep working. No diagnostic is made here: a class that the theme does not define is found
-  where the theme is known (layout, `PM0036`).
+  attribute list `{...}` (see *Pandoc constructs*) with the closest open `[` (an empty span and a bracket without a
+  partner stay text, and spans may nest; the `]` and every character of the list, the braces and the attributes, must be
+  written without an escape, so `[x]\{.c}`, `[x]{\.c}`, and `[x]{.c\}` are text, which the reader sees as `[x]{.c}`),
+  and `BuildSpans` converts the atoms, converting each other inline once and merging text as everywhere else. When no
+  span is found nothing has been converted and the plain path runs. The pass works on the siblings of one container, so
+  a span does not reach across the boundary of emphasis or a link, and the attributes after an image are still dropped.
+  The anchor of a heading is made from the words without the markers (`AppendPlainText` skips them), so links to
+  `#heading-text` keep working. No diagnostic is made here for a class that the theme does not define: it is found where
+  the theme is known (layout, `PM0036`).
 - Nesting limit: blocks nested deeper than 64 levels are cut off with a diagnostic so that hostile input cannot exhaust
   the stack.
 
@@ -303,6 +325,54 @@ case) gives its destination (the destination names carry the position of the fil
 two or more tables give no destination, `PM0043` with the names of the files, and the `PM0028` that was always reported.
 A link that names a file is never looked up in other files.
 
+#### Pandoc constructs
+
+The constructs that Markdig does not know are read by the Pandoc part of the converter (`MarkdownParser.Pandoc.cs`); the
+main file only calls it where a construct can occur, so a document without them is converted exactly as before.
+
+- Fancy lists: before Markdig sees a source, `PandocPreprocessor.Run` rewrites the Pandoc list markers to ordinary ones
+  of the same width and returns the style of each list by the line of its first item. `ConvertList` reads the style
+  by the line of the Markdig list (`ApplyListStyle`) and sets the numbering, delimiter, and start value of the
+  `ListBlock`; an ordinary list is not in the table and keeps the decimal numbering with a period. Because no line or
+  column moves, `_text`, the line numbers of diagnostics, and the nested blocks of the items are those of the source.
+- Heading attributes: `AnchorTable.Add` splits the trailing attribute block from the plain text of the heading when the
+  anchors are registered (`AnchorSlug.SplitAttributes`: `#id`, `.class`, `key=value` with an optionally quoted value,
+  and a lone `-` as the class `unnumbered`; anything else, such as `{Placeholder}`, makes the braces text) and keeps the
+  attributes with the anchor. `ConvertBlock` removes the same block from the last text of the heading and
+  `ApplyHeadingAttributes` sets `Numbered` (false for `unnumbered`), `Listed` (false for `unlisted`), and `Classes` (all
+  the classes, so the layout can read `appendix`; the class `appendix` below level 1 is reported as `PM0042`). A class
+  that is none of these, and every `key=value` pair, is dropped and reported once for each name in a source as `PM0051`
+  with the severity Info (never an error, also in strict mode, because the printed text does not change).
+- Page breaks: a paragraph whose first inline is a backslash text or an HTML tag, or an HTML block, is read as raw text
+  (`RawText`: the literals and the tags only); when its lower-case text without white space is one of `\newpage`,
+  `\pagebreak`, `\clearpage`, `<pagebreak/>`, or `<pagebreak></pagebreak>` the block is a `PageBreak`. A marker with
+  other text around it is not, so no text is dropped.
+- Line blocks: a paragraph whose first text is `|` followed by a space (or `|` alone on its line, which Markdig may
+  split into two literals) is converted as usual; the converted inlines are cut at the soft and hard breaks, every part
+  that starts with a bar starts a line (the bar and one space are removed, further leading spaces become no-break
+  spaces, which the line breaker does not drop), any other part continues the line before it, and the lines are joined
+  by `HardBreak`, the same structure that `<br>` makes. A break inside emphasis is not cut (a documented limit).
+- Span attribute lists: `TryReadMarker` reads the characters between `{` and `}` as an attribute list with the parser of
+  the heading attributes (a lone `-` is not an attribute here). The first class is the class of the span; an identifier,
+  a `key=value` pair, and further classes are dropped and reported as `PM0051` (Info) once for each name in a source; a
+  list without a class makes the brackets and the list markup only, and the content is written as plain inlines. Braces
+  that hold no attribute (`{field}`) are not a marker.
+- Simple, headerless, and multiline tables: `PandocPreprocessor.Run` replaces the lines of such a table by one
+  placeholder line and returns the cells, alignment, and widths by the number in the placeholder. A paragraph whose only
+  inline is a literal that reads as a placeholder of this source (`FindTable`) is converted by `TryConvertTable`, which
+  is called from `TryConvertPandocParagraph`, to a `TableBlock`: the columns take the alignment, and the relative widths
+  of the dashes only for a multiline table and for a table whose longest line is more than 72 characters (the rule of
+  pipe tables); the header row is empty for a headerless table. Every cell goes through `ConvertFragment`, which parses
+  the text of the cell with the shared pipeline and converts the inlines of its paragraph with the usual inline code, so
+  emphasis, links, code, spans, and `<br>` work in a cell; a cell that Markdig reads as another block (a number sign, a
+  bullet, a quotation mark at its start) is kept as text, and a reference-style link in a cell finds no definition,
+  because the cell is parsed on its own. The fragment is converted with a line base (`_lineBase`), so that a diagnostic
+  names the line of the row in the source. A caption paragraph beside the placeholder is attached by the existing
+  caption code, which treats the placeholder paragraph like a Markdig table (`IsTable`).
+- Text that looks like a table and is none: each `PandocTableProblem` that the preprocessor returned is reported by
+  `ReportUnrecognizedTables` as `PM0050` at its line, as a warning, and as an error when the `Strict` flag of the link
+  targets is set (like an unresolved link). The text stays in the blocks as the Markdown parser read it.
+
 ### Error Handling
 
 Markdown has no syntax errors, so the parser reports only argument misuse by exceptions. Markdig itself refuses text
@@ -316,6 +386,7 @@ the one-based line; nothing is logged or printed by the unit.
 
 - **Markdig** (runtime OTS): syntax tree for the source text; see *Markdig Integration Design*.
 - **DocumentModel**: the model types the parser produces.
+- **PandocPreprocessor**: the rewritten text, the styles of the fancy lists, the Pandoc tables, and the table problems.
 - **Compiler**: the `MarkdownSource` input type and the `Diagnostic` type with its codes.
 - **AnchorSlug** and **LinkTargets** (Navigation subsystem): the anchors of headings and the lookup of link targets.
 - **Theme** (`Theming.Length`): the type of a requested picture size.

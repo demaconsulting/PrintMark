@@ -2,12 +2,17 @@ package PrintMarkLibrary_MarkdownParser {
     private import SoftwareItemMetadata::*;
 
     part def MarkdownParser {
-        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). */
+        doc /* Turns Markdown sources into the document model with Markdig (tables, figures, diagrams, code fence options, admonitions, and links between the files of a document included), replacing unsupported constructs by readable text and reporting them as diagnostics; in strict mode every link that cannot be resolved is an error. Heading identifiers and anchors come from one algorithm (the GitHub slug of AnchorSlug). It reads the Pandoc constructs that Markdown lacks: the styles of fancy lists (from the PandocPreprocessor), heading attributes, page breaks, line blocks, bracketed spans with attributes, simple, headerless, and multiline tables, and local pictures inside the text of a paragraph (inline images, with the size of the attributes after them; an image that cannot be drawn is its alternative text and an error in strict mode). */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.PrintMark/MarkdownParser.cs", "src/DemaConsulting.PrintMark/PandocSyntax.cs");
+            sourceFiles = (
+                "src/DemaConsulting.PrintMark/MarkdownParser.cs",
+                "src/DemaConsulting.PrintMark/MarkdownParser.Pandoc.cs",
+                "src/DemaConsulting.PrintMark/PandocSyntax.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserFigureTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/MarkdownParserSyntaxTests.cs",
@@ -27,6 +32,7 @@ package PrintMarkLibrary_MarkdownParser {
         // anchors of headings and the lookup of link targets from the navigation units, and resolves the path of a link
         // with the path rules of the project file
         dependency MarkdownParser to PrintMarkLibrary_DocumentModel::DocumentModel;
+        dependency MarkdownParser to PrintMarkLibrary_PandocPreprocessor::PandocPreprocessor;
         dependency MarkdownParser to PrintMarkLibrary_AnchorSlug::AnchorSlug;
         dependency MarkdownParser to PrintMarkLibrary_LinkTargets::LinkTargets;
         dependency MarkdownParser to PrintMarkLibrary_ProjectFile::ProjectFile;

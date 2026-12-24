@@ -9,6 +9,7 @@ children:
   - figures
   - code
   - spans
+  - pandoc
   - links
   - lists
   - footnotes
@@ -48,23 +49,22 @@ examples:
       Press the reset button twice.
       :::
 ---
-PrintMark reads CommonMark with a small set of extensions: strikethrough, superscript and subscript, autolinks, pipe
-tables, grid tables, definition lists, task lists, footnotes, custom containers, and YAML front
-matter. Nothing else is enabled, so there are no smart quotes or dashes and no
-generic attributes (PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself). The document
+PrintMark reads CommonMark with a few extensions: strikethrough, superscript and subscript, autolinks, pipe and grid
+tables, definition lists, task lists, footnotes, custom containers, and YAML front matter. There are no smart quotes or
+dashes, and PrintMark reads the `{...}` after an image, a heading, a fence, or a caption itself. The document
 [[#document]] uses the common constructs.
 
 ## Constructs
 
 - Headings 1 to 6. A custom anchor is written `## Title {#custom-id}` and is not printed; see [[markdown/links]].
   Numbering is set by `heading-numbers` in the project or theme.
-- Paragraphs, soft line breaks (a space) and hard line breaks, emphasis, strong text, strikethrough, and inline code.
-- Bulleted and numbered lists, nested up to {{nestingDepth}} levels (see [[limits]]); a numbered list may start at any
-  number.
+- Paragraphs, line breaks, emphasis, strong text, strikethrough, and inline code.
+- Bulleted and numbered lists, nested to {{nestingDepth}} levels (see [[limits]]), from any number.
 - Block quotations, horizontal rules, and fenced or indented code, see [[markdown/code]].
 - Tables, figures, spans, and links: [[markdown/tables]], [[markdown/figures]], [[markdown/spans]],
   [[markdown/links]].
-- Task and definition lists, scripts, footnotes: [[markdown/lists]], [[markdown/footnotes]].
+- Task and definition lists, scripts, footnotes, Pandoc extras: [[markdown/lists]],
+  [[markdown/footnotes]], [[markdown/pandoc]].
 
 ## Admonitions
 
@@ -80,7 +80,7 @@ Markdown that PrintMark cannot render is replaced by readable text, never by a f
 | Code | Construct and result |
 | --- | --- |
 | `PM0003` | An HTML block: its text is kept (comments are dropped without a diagnostic). |
-| `PM0004` | Inline HTML: known tags are dropped (`<br>` breaks the line); others, like `<file>`, show as text. |
+| `PM0004` | Inline HTML: known tags are dropped (`<br>` breaks the line); others show as text. |
 | `PM0005` | A footnote that cannot be placed. |
 | `PM0007` | Another unknown construct, or nesting deeper than {{nestingDepth}} levels. |
 

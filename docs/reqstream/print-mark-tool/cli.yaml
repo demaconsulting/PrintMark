@@ -308,6 +308,19 @@ sections:
             tests:
               - CliSubsystem_PdfAFlow_ContextAndCompileCommand_IdentifiesFileAndEmbedsSources
 
+          - id: PrintMark-Cli-PandocBase
+            title: >-
+              The Cli subsystem shall apply the base of the paths of a Pandoc defaults file of the command line
+              (`--pandoc-base working|defaults-file`) to the project, above the choice of the defaults file.
+            justification: |
+              A documentation build runs many defaults files from one folder; one option on the command line makes
+              them all resolve their files beside themselves without editing any.
+            children:
+              - PrintMark-Context-PandocBase
+              - PrintMark-CompileCommand-PandocBase
+            tests:
+              - CliSubsystem_PandocBaseFlow_ContextAndCompileCommand_ResolvesAgainstTheChosenFolder
+
           - id: PrintMark-Cli-Diagnostics
             title: >-
               The Cli subsystem shall report the warnings of a compilation on the error channel without changing

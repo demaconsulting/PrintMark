@@ -24,7 +24,7 @@ package PrintMarkLibrary_CodeHighlighter {
     }
 
     part def CodeHighlighter {
-        doc /* A small, dependency-free tokenizer that cuts code into tokens, line by line, for C#, PowerShell, JSON, YAML, and XML. It is deliberately approximate, never fails, and never changes the text; the language is found by name or alias, and an unknown language stays plain. */
+        doc /* A small, dependency-free tokenizer that cuts code into tokens, line by line, for C#, PowerShell, JSON (and JSON Lines), YAML, XML, shell, TOML, INI, Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx. It is deliberately approximate, never fails, and never changes the text; the language is found by name or alias, and an unknown language stays plain. */
 
         // One list of tokens for each line of the code
         attribute lines : CodeToken [0..*];
@@ -33,11 +33,18 @@ package PrintMarkLibrary_CodeHighlighter {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Highlighting/CodeHighlighter.cs",
                 "src/DemaConsulting.PrintMark/Highlighting/CodeToken.cs",
+                "src/DemaConsulting.PrintMark/Highlighting/ConfigScanner.cs",
+                "src/DemaConsulting.PrintMark/Highlighting/DiffScanner.cs",
                 "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.cs",
+                "src/DemaConsulting.PrintMark/Highlighting/GenericScanner.Dialects.cs",
                 "src/DemaConsulting.PrintMark/Highlighting/Languages.cs",
+                "src/DemaConsulting.PrintMark/Highlighting/Languages.Scripting.cs",
+                "src/DemaConsulting.PrintMark/Highlighting/MarkdownScanner.cs",
                 "src/DemaConsulting.PrintMark/Highlighting/XmlScanner.cs",
                 "src/DemaConsulting.PrintMark/Highlighting/YamlScanner.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterTests.cs");
+            testFiles = (
+                "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterLanguageTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Highlighting/CodeHighlighterTests.cs");
             designFiles = ("docs/design/print-mark-library/code-highlighter.md");
             verificationFiles = ("docs/verification/print-mark-library/code-highlighter.md");
             requirementFiles = ("docs/reqstream/print-mark-library/code-highlighter.yaml");

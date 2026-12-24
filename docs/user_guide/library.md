@@ -78,9 +78,10 @@ CompileResult result = compiler.Compile(project, scope);
 
 `PrintMarkProject.LoadFiles` loads a list of Markdown files as one content part, so `ProjectOverrides` can apply theme
 files and metadata to them. The `ProjectOverrides` class holds what the command line overrides: `Title`, `Author`, and
-`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, and `Themes` (themes given as
-text, see *Style a Document from Text*). The project also offers
-`Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
+`Meta` (a dictionary of dotted paths), `Strict`, `Output` (used literally), `ThemeFiles`, `Themes` (themes given as
+text, see *Style a Document from Text*), and `DefaultsFileBase` (`true` for the folder of a Pandoc defaults file,
+`false` for the working folder, `null` to let the file decide; see *Importing Pandoc Defaults Files*). The project also
+offers `Metadata`, `InputFiles`, `ResolvedOutputPath`, and `Diagnostics`. Compiling a project that has errors throws an
 `InvalidOperationException`, so check `HasErrors` first. `Compile(project, stream)` and `Compile(project, out result)`
 write to a stream and return bytes, like the overloads for sources.
 

@@ -8,6 +8,8 @@ The unit is verified by unit tests that call `MarkdownParser.Parse` with Markdow
 document model, the front matter, and the diagnostics: `MarkdownParserTests.cs` (blocks, inlines, links, headings,
 sources), `MarkdownParserTableTests.cs` (tables and captions), `MarkdownParserFigureTests.cs` (figures and diagrams),
 `MarkdownParserSyntaxTests.cs` (definition lists, task lists, scripts, and the colon captions of tables),
+`MarkdownParserPandocTests.cs` (the Pandoc constructs: fancy lists, heading attributes, page breaks, line blocks, and
+spans with attributes), `MarkdownParserPandocTableTests.cs` (the simple, headerless, and multiline tables),
 and, from other test files of the repository that exercise the parser, `Navigation/MarkdownParserLinkTests.cs` (links
 between files, with the link targets made from source names, a base address, and strict mode) and `CodeBlockTests.cs`
 (fence attributes and fenced divs). Nothing is mocked: the unit has no injectable dependencies, Markdig (the runtime OTS
@@ -108,12 +110,20 @@ strict mode, or a missing or extra diagnostic is a failure.
   the caption and alternative text of a lone image.
 - `MarkdownParser_Figure_PandocAttributes_ReadWidthAndHeight` and
   `MarkdownParser_Figure_PandocAttributes_BothAndInvalid`: the size attributes, also together and invalid.
-- `MarkdownParser_Figure_NotAlone_StaysParagraph`: two images, or text after an image, make no figure.
-- `MarkdownParser_Figure_RemoteImage_NotFetchedAndReported` and `MarkdownParser_Figure_Extension_LowerCase`: a remote
-  image is text with `PM0002`; the kind of a picture from its extension and a decoded path.
-- `MarkdownParser_Parse_Image_BecomesAltTextWithWarning`, `MarkdownParser_Figure_InlineImage_AltTextAndWarning`, and
-  `MarkdownParser_Figure_InlineImageAttributes_DroppedWithImage`: an image in running text is its alternative text,
-  reported once, with its attributes dropped.
+- `MarkdownParser_Figure_NotAlone_StaysParagraph`: two images, or text around an image, make no figure but a paragraph
+  with inline images.
+- `MarkdownParser_Figure_RemoteImage_NotFetchedAndReported`,
+  `MarkdownParser_Figure_RemoteAndCellImage_PM0002_ErrorInStrict`, and `MarkdownParser_Figure_Extension_LowerCase`: a
+  remote image is text with `PM0002` (an error in a strict project); the kind of a picture from its extension and a
+  decoded path.
+- `MarkdownParser_Figure_InlineImage_IsInlineImageWithoutReport`,
+  `MarkdownParser_Figure_InlineImage_AltFallsBackToTitleThenNothing`,
+  `MarkdownParser_Figure_InlineImageAttributes_ReadWidthAndHeight`, and
+  `MarkdownParser_Parse_Image_BecomesInlineImageOrAltTextWithWarning`: a local image in the text of a paragraph is an
+  inline image with its alternative text (else the title, else none) and the size of its attributes, and is not
+  reported; a remote one is its text with `PM0002`.
+- `MarkdownParser_Figure_InlineImageWhereNotPlaced_AltTextAndWarning`: an image in a table cell, a heading, a link, or
+  with an empty address is written as its alternative text and reported once.
 - `MarkdownParser_Figure_DiagramFence_BecomesFigure`, `MarkdownParser_Figure_DiagramAttributes_CaptionAndWidth`,
   `MarkdownParser_Figure_DiagramAltAttribute_UsedAsAlt`, `MarkdownParser_Parse_DiagramFence_FallbackHasNoCodeOptions`,
   and `MarkdownParser_Figure_OtherCode_Unchanged`: the diagram languages, their attributes and fallback, and the code
@@ -151,7 +161,7 @@ strict mode, or a missing or extra diagnostic is a failure.
   `{version}`, and `{x}` around a span stay text.
 - `MarkdownParser_Parse_Span_NextToAnInlineImage_StillDropsTheImageAttributes`
   (`PrintMark-MarkdownParser-Spans-ImageAttributes`): the attributes after an inline image are still dropped with the
-  image (which is reported as before) in a paragraph that holds a span.
+  image (which is now an inline image and is not reported) in a paragraph that holds a span.
 - `MarkdownParser_Parse_NoSpanMarker_ConvertsAsBefore` (`PrintMark-MarkdownParser-Spans-Compatibility`): a paragraph
   with a bracket, braces, a dot in braces, a link, and a code span that holds a marker gives text, one link, and one
   code span with its text as written, no span, and no diagnostic.
@@ -181,6 +191,67 @@ strict mode, or a missing or extra diagnostic is a failure.
   `MarkdownParser_Parse_PathOutsideRoot_StaysUnsupported`, and
   `MarkdownParser_Parse_ExternalAndUnsafeSchemes_AreAsBefore`: files outside the document with and without a base
   address, paths that leave the root, and the unchanged handling of web, mail, and unsafe targets.
+
+#### Pandoc Constructs
+
+- `MarkdownParser_Parse_FancyList_HasStyleStartAndItems` (a theory, `PrintMark-MarkdownParser-FancyLists`): a list of
+  each family (`(a)`, `b)`, `A.`, `i.`, `(IV)`, `(3)`, `#.`) is one numbered list of three items with the numbering,
+  delimiter, and start of its first item, and no diagnostic.
+- `MarkdownParser_Parse_OrdinaryOrderedList_KeepsDecimalPeriod`: a `3)` list has the decimal numbering with a period
+  and the start 3, as before.
+- `MarkdownParser_Parse_FancyListAfterParagraphText_StaysParagraph`: a marker straight after paragraph text is one
+  paragraph that still holds the marker text.
+- `MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle` and `MarkdownParser_Parse_AdjacentFancyLists_StayApart`: a
+  lettered list inside an item of a numbered list has its own style; four lists that follow each other with different
+  styles (also with the same delimiter) stay four lists with their items.
+- `MarkdownParser_Parse_HeadingDash_NotInTextSlugOrAnchor`,
+  `MarkdownParser_Parse_HeadingUnnumberedClassWithId_KeepsIdAndFlag`, `MarkdownParser_Parse_HeadingUnlisted_Flag`, and
+  `MarkdownParser_Parse_HeadingBraceWordWithoutAttributes_StaysText` (`PrintMark-MarkdownParser-HeadingAttributes`):
+  `{-}` and `{.unnumbered}` are not in the text, the identifier, or the anchor and clear `Numbered`; `{#id}` is the
+  anchor; `{.unlisted}` clears `Listed`; `{Placeholder}` stays in the text with both flags set.
+- `MarkdownParser_Parse_HeadingUnknownClass_InfoPM0051OncePerName`: an unknown class and a pair are each reported once
+  as `PM0051` with the severity Info and the line of the first heading that has them, and are not in the text.
+- `MarkdownParser_Parse_PageBreakVariants_AllSpellings_BecomePageBreak` (a theory over eight spellings) and
+  `MarkdownParser_Parse_PageBreakInsideText_StaysText`: the page break block on the line of the marker between two
+  paragraphs with no diagnostic; a marker among words, and a marker on the line after text, stay text.
+- `MarkdownParser_Parse_LineBlock_KeepsBreaksAndLeadingSpaces`,
+  `MarkdownParser_Parse_LineBlockContinuationLine_JoinsPreviousLine`,
+  `MarkdownParser_Parse_LineBlockInlineFormatting_Kept`, and
+  `MarkdownParser_Parse_PipeTableLookingLines_AreNotALineBlock`: lines joined by hard breaks without the bars, the
+  indent as no-break spaces, a line without a bar joined to the line before, a lone bar as an empty line, formatting
+  kept, and a real table and a bar without a space left alone.
+- `MarkdownParser_Parse_SpanStyleAttribute_TextKeptInfoPM0051`,
+  `MarkdownParser_Parse_SpanClassWithStyle_AppliesClassDropsStyle`, `MarkdownParser_Parse_SpanFieldBraces_StayText`, and
+  `MarkdownParser_Parse_SpanInHeading_AnchorUsesText`: a span with a style prints its words and gives one `PM0051` Info;
+  the class of a span with an identifier and a pair is kept and the two others are reported once each; `[x]{field}`,
+  `[y]{-}`, and `[z]{}` stay text with no diagnostic; the anchor of a heading with such a span is made from the words.
+- `MarkdownParser_Parse_PandocConstructs_AreDeterministic`: parsing the same text twice gives the same blocks and
+  diagnostics.
+
+#### Pandoc Tables
+
+- `MarkdownParser_Parse_SimpleTable_IsTableBlockNotHeading` (`PrintMark-MarkdownParser-PandocTables`): a simple table
+  between two paragraphs is one table block of three columns with the header and two rows, on its first line, with no
+  heading, no rule, and no diagnostic.
+- `MarkdownParser_Parse_CellInlines_EmphasisLinkSpan`: the cells of a row hold emphasis, a link, code, and a span.
+- `MarkdownParser_Parse_HeaderlessTable_EmptyHeader`: a headerless table has no header row and its rows are the body.
+- `MarkdownParser_Parse_CellThatLooksLikeABlock_IsKeptAsText`: cells that start with a number sign, a bullet, and a
+  quotation mark are plain text.
+- `MarkdownParser_Parse_TableCaption_BeforeAndAfter_AreAttached`: a caption paragraph after the table (with a trailing
+  `{#tbl:id}`) and one before it are the caption of the one table, and no paragraph is left over.
+- `MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines`: a short simple table has no widths, a multiline table has
+  the widths of its dashes, and a simple table with a line of more than 72 characters has widths.
+- `MarkdownParser_Parse_Alignment_ReachesTheColumns`: right, left, default, and center reach the columns.
+- `MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow`: a remote image in a cell is reported as `PM0002` on the
+  line of its row.
+- `MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict` (a theory,
+  `PrintMark-MarkdownParser-PandocTablesReported`): a header and dashes without a row stay text and give one `PM0050` on
+  the first line, a warning normally and an error in strict mode, with a message that names the help card
+  `markdown/tables`.
+- `MarkdownParser_Parse_UnrecognizedTable_NeverMakesAHeading`: text that is not aligned with the dashes makes no heading
+  and no table, and is reported.
+- `MarkdownParser_Parse_SetextHeadingAndRule_AreNotTables`: a heading underlined with dashes and a rule of single dashes
+  are a heading and a rule, with no diagnostic.
 
 #### Unsupported Constructs and Robustness
 

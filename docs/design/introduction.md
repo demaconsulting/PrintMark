@@ -27,8 +27,11 @@ software items, specifically:
 - **PrintMarkLibrary (System)** — The .NET library that compiles Markdown into print-ready, tagged PDF documents
 - **Compiler (Unit)** — The public entry point, its options and result, and the public input and report types
 - **MarkdownParser (Unit)** — Turns Markdown sources into the document model, with fallbacks and diagnostics
+- **PandocPreprocessor (Unit)** — Rewrites Pandoc list markers (`(a)`, `iv.`, `#.`) into ordinary ones of the same width
+  and records the list styles, and stands in a placeholder for Pandoc tables, before the parser reads a source
 - **DocumentModel (Unit)** — The format-independent document description
-- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, and XML code
+- **CodeHighlighter (Unit)** — The dependency-free token scanner for C#, PowerShell, JSON, YAML, XML, shell, TOML, INI,
+  Markdown, Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx code
 - **PrintMarkHelp (Unit)** — The help cards of the library, with their closed tag vocabulary, for hosts and AI tools
 - **Project (Subsystem)** — The project file, the Pandoc import, and the document metadata, with the **YamlReader**,
   **ProjectFile**, **ProjectLoader**, **PandocImport**, and **DocumentMetadata** units
@@ -115,8 +118,8 @@ the OTS tools listed in Scope never ship, so they are the parts of the `Toolchai
 ![Software Structure](SoftwareStructureView.svg)
 
 The structure view shows the two systems of the repository, PrintMarkLibrary and PrintMarkTool. PrintMarkLibrary
-consists of five units directly under it (`Compiler`, `MarkdownParser`, `DocumentModel`, `CodeHighlighter`, and
-`PrintMarkHelp`), the
+consists of six units directly under it (`Compiler`, `MarkdownParser`, `PandocPreprocessor`, `DocumentModel`,
+`CodeHighlighter`, and `PrintMarkHelp`), the
 `Project` subsystem with its five units (`YamlReader`, `ProjectFile`, `ProjectLoader`, `PandocImport`, and
 `DocumentMetadata`), the `Navigation` subsystem with its two units (`AnchorSlug` and `LinkTargets`), the `Theming`
 subsystem with its six units (`Theme`, `BuiltInTheme`, `ThemeLayers`, `ThemeBinder`, `PageTemplate`, and
@@ -173,6 +176,10 @@ src/DemaConsulting.PrintMark/
 ├── DiagnosticCodes.cs          — Stable diagnostic code constants (Compiler unit)
 ├── DocumentModel.cs            — Document, block, and inline model types (DocumentModel unit)
 ├── MarkdownParser.cs           — Markdig tree to document model conversion (MarkdownParser unit)
+├── MarkdownParser.Pandoc.cs    — Pandoc constructs of the conversion: list styles, heading and span attributes, page
+│                                 breaks, line blocks (MarkdownParser unit)
+├── PandocPreprocessor.cs       — Rewriting of Pandoc list markers before parsing (PandocPreprocessor unit)
+├── PandocPreprocessor.Tables.cs — Pandoc simple, headerless, and multiline tables (PandocPreprocessor unit)
 ├── MetaValue.cs                — Metadata value types (DocumentMetadata unit)
 ├── NamespaceDoc.cs             — Namespace documentation that ApiMark turns into the API reference landing page
 ├── Help/
@@ -184,8 +191,13 @@ src/DemaConsulting.PrintMark/
 ├── Highlighting/
 │   ├── CodeHighlighter.cs      — Entry point: language lookup and token scanning, code tokens (CodeHighlighter unit)
 │   ├── CodeToken.cs            — Token kinds, which decide the color (CodeHighlighter unit)
-│   ├── GenericScanner.cs       — Scanner for C-like and PowerShell-like code, and JSON (CodeHighlighter unit)
+│   ├── ConfigScanner.cs        — INI and TOML scanner (CodeHighlighter unit)
+│   ├── DiffScanner.cs          — Unified diff scanner (CodeHighlighter unit)
+│   ├── GenericScanner.cs       — Scanner for C-like, PowerShell-like, scripting code, and JSON (CodeHighlighter unit)
+│   ├── GenericScanner.Dialects.cs — Dialect rules of shell, Python, Dockerfile, nginx (CodeHighlighter unit)
 │   ├── Languages.cs            — Language definitions and keyword tables (CodeHighlighter unit)
+│   ├── Languages.Scripting.cs  — Definitions of the scripting languages (CodeHighlighter unit)
+│   ├── MarkdownScanner.cs      — Markdown scanner (CodeHighlighter unit)
 │   ├── XmlScanner.cs           — XML scanner (CodeHighlighter unit)
 │   └── YamlScanner.cs          — YAML scanner (CodeHighlighter unit)
 ├── Project/
@@ -222,6 +234,9 @@ src/DemaConsulting.PrintMark/
 │   ├── BlockLayouter.cs        — Blocks to rows: lists, quotations, headings, spacing (BlockLayouter unit)
 │   ├── BlockLayouter.Code.cs   — Code blocks and admonitions (BlockLayouter unit)
 │   ├── BlockLayouter.Figures.cs      — Figures and captions (BlockLayouter unit)
+│   ├── BlockLayouter.InlineImages.cs — Pictures inside the text of a paragraph (BlockLayouter unit)
+│   ├── BlockLayouter.ListMarkers.cs  — Markers of numbered lists: digits, letters, roman numerals (BlockLayouter unit)
+│   ├── BlockLayouter.PageBreaks.cs   — Page breaks written in the text (BlockLayouter unit)
 │   ├── BlockLayouter.Signatories.cs  — Signatory blocks (BlockLayouter unit)
 │   ├── BlockLayouter.Tables.cs — Tables (BlockLayouter unit)
 │   ├── BlockLayouter.Toc.cs    — Table of contents and lists of figures and tables (BlockLayouter unit)
