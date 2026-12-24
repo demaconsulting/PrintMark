@@ -144,6 +144,22 @@ sections:
                 tests:
                   - ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope
 
+              - id: PrintMark-ThemeLayers-ThemeResources
+                title: >-
+                  The ThemeLayers shall look for the fonts and images that a theme names through the resolver of that
+                  theme when it has one, else through the content resolver of the compilation, against the base folder
+                  of the theme and then the resource folders, whatever the resolver is (a file scope, files held in
+                  memory, or a resolver of the caller), treat a file that the resolver does not have as not found, and
+                  leave a path as written when there is no resolver at all.
+                justification: |
+                  A theme travels with its fonts and images (in a folder, or in memory with the theme text), and the
+                  caller who owns the policy for files decides where they are read from; a theme held in memory must
+                  not need a folder to find its typeface or its logo.
+                tests:
+                  - ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope
+                  - PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed
+                  - PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed
+
               - id: PrintMark-ThemeLayers-TextExtends
                 title: >-
                   The ThemeLayers shall report an error, giving no tree, for theme text that extends anything other

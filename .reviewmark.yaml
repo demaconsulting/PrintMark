@@ -165,6 +165,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs"     # unit tests (picture files)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs"    # unit tests (vector scope)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs"      # unit tests (content resolver)
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs"        # unit tests
 
@@ -676,11 +677,13 @@ reviews:
       - "docs/design/print-mark-library/layout/image-library.md"                      # unit design
       - "docs/verification/print-mark-library/layout/image-library.md"                # unit verification
       - "src/DemaConsulting.PrintMark/Layout/ImageLibrary.cs"                         # unit source
-      - "src/DemaConsulting.PrintMark/Layout/CanvasNetSvgExport.cs"                   # unit source (SVG export)
+      - "src/DemaConsulting.PrintMark/Layout/PictureRenderer.cs"                      # unit source (CanvasNet calls)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryPictureTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryVectorTests.cs"       # unit tests (vector sources)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryFileAccessTests.cs"   # unit tests (picture files)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryResourceTests.cs"     # unit tests (resolver)
       - "test/DemaConsulting.PrintMark.Tests/Layout/ImageLibraryCompilationCopyTests.cs"  # unit tests (copies)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/ResolverDoubles.cs"               # test support
       - "test/DemaConsulting.PrintMark.Tests/OutsideSentinel.cs"                      # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/TestImages.cs"                           # unit tests

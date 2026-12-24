@@ -62,9 +62,13 @@ layer loses although no higher layer names it, is a failure.
   `extends` other than `default` is the error of `FromText` at its line, text that holds only a comment gives no tree
   and one `PM0012` error that names the source and says it is empty, and `FromText` itself stays silent about empty
   text.
-- `ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope`: with a scope a font beside the base
-  folder, a font on the resource path, and an image that is nowhere are rewritten as for a theme file; without a scope
-  nothing is rewritten; `FromSources` gives one entry per source with null for the one that cannot be used.
+- `ThemeLayers_FromSource_Resources_AreResolvedAgainstTheBaseFolderOnlyWithAScope` (also
+  `PrintMark-ThemeLayers-ThemeResources`): with a scope (which is a resolver) a font beside the base folder, a font on
+  the resource path, and an image that is nowhere are rewritten as for a theme file; without a scope nothing is
+  rewritten; `FromSources` gives one entry per source with null for the one that cannot be used. That a resolver that
+  holds files in memory, or that a theme brings with it (`ThemeSource.Resources`), is used the same way is proved
+  through the compiler by `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed` and
+  `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed` (see *Compiler Verification*).
 - `ThemeLayers_LoadFile_GoodAndBadFiles_GiveTreeOrProblem`: a good file gives its keys, and a missing file, a file
   without the header, and a file with a null value give no tree and a problem.
 - `ThemeLayers_LoadFile_Extends_StartsFromTheParentTheme`: a file that extends `default` has the built-in values under

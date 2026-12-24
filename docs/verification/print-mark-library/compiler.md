@@ -6,8 +6,12 @@ This document describes the unit-level verification strategy for the `Compiler` 
 
 The unit is verified by unit tests in `PrintMarkCompilerTests.cs`, `PrintMarkCompilerThemeTests.cs` (the theme input),
 `PrintMarkCompilerProjectTests.cs`, `PrintMarkCompilerFileAccessTests.cs` (the files that a picture names, with real
-files of unique content in a folder outside the folder of the scope), and `PrintMarkCompilerVectorScopeTests.cs`
-(whether a diagram is a vector drawing or pixels for each kind of scope, by every way that compiles) that use the public
+files of unique content in a folder outside the folder of the scope), `PrintMarkCompilerVectorScopeTests.cs`
+(whether a diagram is a vector drawing or pixels for each kind of scope, by every way that compiles), and
+`PrintMarkCompilerResourcesTests.cs` (the content resolver of the options, through every way of giving the compiler its
+files: none, a trusted scope, a scope that confines file access with each link mode, files held in memory, memory over a
+scope, and memory alone through the overload that returns bytes; the resolver doubles of `Layout/ResolverDoubles.cs` and
+a recording resolver prove which files were asked for) that use the public
 API (`PrintMarkCompiler`, `CompileOptions`, `CompileResult`, `MarkdownSource`, `ThemeSource`, `Diagnostic`,
 `PrintMarkProject`, `ProjectOverrides`) and the internal accessibility and PDF/A checks, and read the compiled PDF files
 back with PdfKit (page count, title, language, dates, media box, text, structure, links, the PDF/A identification, and
@@ -130,7 +134,8 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_ThemeSource_UnknownKey_ReportsWarningNamingTheSource`: an unknown key is `PM0013` (Warning)
   with the theme name and the line.
 - `PrintMarkCompiler_Compile_ThemeSource_Resources_ResolveAgainstBaseFolderThroughTheScope`: a font and a layer image in
-  the base folder are used through the scope of the call and through `ImageScope`, with no diagnostic; with another base
+  the base folder are used through the scope of the call and through `ImageScope` (and so through the content resolver
+  of the options, which the older option behaves like), with no diagnostic; with another base
   folder the same files are not found and are reported as `PM0018` and `PM0019`, and the text falls back to the bundled
   font.
 - `PrintMarkCompiler_Compile_ThemeSource_ScopeRefuses_ReportsFontAndImageProblems`: a scope whose roots exclude the
@@ -216,9 +221,9 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkLibrary_VectorFallback_SvgWithGradient_WarningAndAStrictProjectFails` (system test in
   `PrintMarkLibraryFeatureTests.cs`, `PrintMark-Compiler-StrictModeImages`): an SVG with a gradient in a project that is
   not strict gives one `PM0038` warning and a successful result; in a strict project the same diagnostic is an error and
-  the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038`
-  (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a forced export failure: `ApplyStrictToLayout` keeps
-  the warning without strict and makes it an error with strict.
+  the result is not successful. `PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038`
+  (in `Layout/FigureVectorRenderingTests.cs`) shows the same for a diagram whose SVG the translator cannot draw exactly:
+  `ApplyStrictToLayout` keeps the warning without strict and makes it an error with strict.
 - `PrintMarkCompiler_CompileProject_Strict_TextThatDoesNotFitALayerIsAnErrorOtherwiseAWarning`
   (`PrintMark-Compiler-StrictModeOverflow`): the text of a layer that is longer than its box is the error `PM0022` and
   the result is not successful in a strict project, and a warning that leaves the result successful otherwise.
@@ -242,12 +247,20 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheScope_NeverDrawsTheFile` (in
   `PrintMarkCompilerFileAccessTests.cs`): an SVG file that names a real, readable PNG or SVG file outside the folder of
   the scope (by absolute path, `xlink:href`, `file:` reference, `..`, a nested SVG, or `use`) is compiled with a scope
-  that confines file access and with a trusted scope by the overload that writes through the scope, the byte overload
+  that confines file access (within and block) by the overload that writes through the scope, the byte overload
   with an image scope, the stream overload, and a loaded project, and none of the four PDF files has a pixel of the
-  unique color of the file.
-- `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndTheirLinksAreNot`: the positive control: a picture
-  file and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a
-  file that is drawn), and an SVG that names a file inside the folder does not load it.
+  unique color of the file; the refusal is reported as a warning of the file access.
+- `PrintMarkCompiler_Compile_PicturesInsideTheScope_AreDrawnAndSoAreTheirLinks`: the positive control: a picture file
+  and an SVG that draws the color itself are in the PDF file by the same four ways (so the count of pixels sees a file
+  that is drawn), and an SVG that names a file inside the folder has it read through the resolver of the compile and
+  drawn, in a scope that confines file access and in a trusted one.
+- `PrintMarkCompiler_Compile_SvgNamingAFileOutsideTheBase_TrustedScopeReadsIt`: a trusted scope, which follows whatever
+  it is asked for, reads the file that an SVG names outside its base folder (by absolute path, `xlink:href`, `file:`
+  reference, or `..`) by every way of compiling, because the resolver is the whole policy; the same SVG files are
+  refused by the confined scopes (the test above).
+- `PrintMarkCompiler_Compile_PlantUmlIncludeOutsideTheBase_TrustedScopeReadsIt`: a trusted scope reads the included file
+  of a PlantUML diagram outside its base folder (by absolute path or `..`) and draws the diagram with no report; the
+  confined scopes refuse the same diagram.
 - `PrintMarkCompiler_Compile_ChartDataNextToTheChart_IsDrawnOnEveryWay` and
   `PrintMarkCompiler_Compile_ChartDataOutsideTheRoots_RefusedWhenConfinedAndLoadedUnderFollow` (in
   `PrintMarkCompilerFileAccessTests.cs`, `PrintMark-Compiler-PictureFileAccess`): by the four ways of compiling, a chart
@@ -261,15 +274,15 @@ others, or a diagnostic out of the order of the stages is a failure.
   `--allow-root` is a `Warning:` with `PM0026` that names the confinement (exit code 0) and, with `--strict`, an
   `Error:` with exit code 1 and no PDF file.
 - `PrintMarkCompiler_Compile_DiagramNamingAFileOutsideTheScope_IsReportedAndNeverRead`: a Vega-Lite chart whose data
-  file (with no scope or a confining scope), and a PlantUML diagram whose included file (with every scope), is a real,
-  readable file outside the folder (by absolute path or
+  file (with no scope or a confining scope), and a PlantUML diagram whose included file (with no scope or a confining
+  scope), is a real, readable file outside the folder (by absolute path or
   `..`), written in the Markdown, is reported once as `PM0026` and shows nothing of the file (no unique text, no pixel
   of its color).
 - `PrintMarkCompiler_Compile_DiagramWithNoScope_IsVectorWithNoNoteOnEveryOverload` (`PrintMark-Compiler-VectorScope` and
   `PrintMark-Compiler-PictureFilesNoScope`, in `PrintMarkCompilerVectorScopeTests.cs`): a Mermaid diagram compiled by
   the byte overload and by the stream overload with no image scope has no image object in the file, its labels as text,
-  the same bytes from both overloads, and no warning, error, or `PM0038`, because the private scratch folder of the
-  export is open whatever the scope.
+  the same bytes from both overloads, and no warning, error, or `PM0038`, because the diagram is drawn in memory,
+  whatever the file access.
 - `PrintMarkCompiler_Compile_DiagramWithContainedScope_IsVectorOnEveryWay` (same file): with a scope that confines file
   access (the link modes within and block, two cases of one scenario, one root) the diagram and an SVG file of the same
   folder are drawn as paths and text with no image object and no note, by the overload that writes through the scope,
@@ -277,12 +290,57 @@ others, or a diagnostic out of the order of the stages is a failure.
   wrote.
 - `PrintMarkCompiler_Compile_DiagramWithTrustedScope_IsVectorWithNoNoteOnEveryWay` (same file): with a trusted scope the
   same four ways draw the diagram with no image object, with its labels as text, with no diagnostic, and the byte
-  overload and the stream overload give the same bytes; the folder holds only the Markdown file (the private temporary
-  folder of the export is not in the folder of the scope).
+  overload and the stream overload give the same bytes; the folder holds only the Markdown file (no temporary folder or
+  file of the library is made).
 - `PrintMarkCompiler_Compile_SvgFile_IsVectorWhicheverScopeItIsReadThrough` (same file, with a confining and a trusted
   scope): an SVG file read through the scope is paths and text with no image object and no diagnostic by every way.
 - `PrintMarkCompiler_Compile_DiagramsWithTheirOwnContent_AreDrawnWithNoError`: the same diagrams with their data inline
   compile with no error by each of those scopes, so that the report above is the file access.
+
+#### Content resolver (`PrintMarkCompilerResourcesTests.cs`)
+
+- `PrintMarkCompiler_Compile_Resources_EveryWayOfProvidingFiles_DrawsTheWholeDocument` (a theory over the ways: a
+  trusted scope, a scope with the link mode within, a scope with block, memory, memory over a scope, and memory alone
+  through the byte overload, called `resources-only`; the case with no resolver is the next scenario): a document with a
+  picture, a chart with its data file, an SVG with a link, and a theme with a font and an image is compiled with every
+  file found: the picture and the file that the SVG links to are in the PDF file, the chart is a vector drawing with the
+  labels of its data file, and nothing is reported.
+- `PrintMarkCompiler_Compile_Resources_None_ReportsEveryFileThatTheDocumentNames`: with no resolver the picture and the
+  SVG file are not found, the data file of the chart is refused, every file that the document names is reported, and the
+  document is still produced.
+- `PrintMarkCompiler_Compile_Resources_SameBytesEveryRun` (a theory over the ways): the output of every way is the same
+  on every run, and from several threads at once.
+- `PrintMarkCompiler_Compile_Resources_MemoryAndFiles_SameBytes`: the same document from memory and from files gives the
+  same bytes, so the resolver is where the files come from and never a part of the output.
+- `PrintMarkCompiler_Compile_Resources_InMemory_PdfAAndAccessibilityPass` (a theory over the PDF/A levels A, B, and U):
+  the PDF file of a compilation from memory is a valid PDF/A-3 file, the accessibility check finds nothing, and nothing
+  is reported.
+- `PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument`: a compilation entirely in memory asks
+  only for the files of the document, as locations in the resolver relative to the Markdown source, never for a file
+  system path, and reads each of them.
+- `PrintMarkCompiler_Compile_Resources_DocumentWithoutFiles_NeverAsksTheResolver`: a resolver that throws for everything
+  is never asked when the document names no file (a diagram written in the Markdown included).
+- `PrintMarkCompiler_Compile_Resources_WithAScopeThatWrites_ResolverReadsAndScopeWrites`: the overload that writes a
+  file, given a resolver and a scope, reads the content through the resolver and writes only the PDF file through the
+  scope: the folder of the scope holds nothing but the output.
+- `PrintMarkCompiler_Compile_Resources_ImageScopeStillWorksAndTheResolverWinsOverIt`: the older image scope reads the
+  content when no resolver is set, and the resolver wins when both are set.
+- `PrintMarkCompiler_Compile_ResourceLimits_PictureOverTheLimit_IsReported` (`PrintMark-Compiler-ResourceLimits`): a
+  picture over the size limit of the options is reported with its reason and the document is still produced.
+- `PrintMarkCompiler_Constructor_NegativeResourceLimit_Throws`: a negative limit is a mistake of the caller that is
+  reported when the compiler is created.
+- `PrintMarkCompiler_Compile_Resources_Overlay_AbsolutePathReachesTheLowerScopeOnlyFromMemoryOnTop`
+  (`PrintMark-Compiler-ResourceOverlay`): with memory over a scope a picture named by its absolute path outside the
+  folder of a trusted scope is read, and one outside the roots of a contained scope is reported with the reason of the
+  roots; with the scope on top the same absolute path is refused by a contained scope and memory is never asked.
+- `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed`: the font and the image of a theme are
+  read from the content resolver, from memory: the custom font is used for the text, the image is drawn, and nothing is
+  reported, with no file.
+- `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed`: a theme with a resolver of its own
+  has its font and image read through it when the content resolver does not have them, so a theme can ship its assets
+  apart from the content.
+- `PrintMarkCompiler_Compile_Resources_MarkdownSourceFromResource_PicturesAreNextToIt`: a source read with
+  `MarkdownSource.FromResource` is named by its location, so the pictures that it names are looked for next to it.
 - `PrintMarkCompiler_Compile_PdfALevel_IdentifiesTheFileAndRecordsADate`: level B with a date, level U without one (the
   fixed date and the note `PM0033`), and no level give the expected identification, dates, and checker results.
 - `PrintMarkCompiler_Compile_PdfAWithoutDate_RecordsTheFixedDateNeverTheClock`: PDF/A and attached sources without a

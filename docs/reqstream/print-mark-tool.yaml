@@ -123,7 +123,8 @@ sections:
           The tool shall let the user choose how symbolic links and junctions are treated with `--file-access`
           (`follow`, the default, `within`, or `block`) and the folders that files may be in with `--allow-root`, shall
           apply the choice to every file that the user names or that the tool writes for the user (the Markdown files,
-          the files of a project, the theme files, the PDF file, the log file, and the results file), shall refuse a
+          the files of a project, the theme files, the pictures and the files that a picture names, the PDF file, the
+          log file, and the results file), shall refuse a
           file that the choice does not allow before it writes anything, and shall report a mistake in the options
           before it reads any input.
         tags: [system]
@@ -134,8 +135,9 @@ sections:
           overwrite a file outside it. The options and their values are the shared command-line contract of the tools
           of DEMA Consulting, and are provided by FileScope. The system tests cover every class of file: the inputs, the
           project and theme files, and each of the three outputs, with a path outside the roots and with a path through
-          a link. The one file that is not a file of the user, the private temporary folder of a diagram, is the subject
-          of PrintMark-Tool-DiagramVector.
+          a link. The tool has no file access of its own: even the drawing of a diagram is made in memory, and the files
+          that a picture names are read through the same scope, so its roots and links decide on them (see
+          PrintMark-Tool-DiagramVector).
         children:
           - PrintMark-Cli-FileAccess
         tests:
@@ -156,11 +158,11 @@ sections:
           file access does not change how a diagram is drawn.
         tags: [system]
         justification: |
-          A vector diagram needs one file access that is not a file of the user: a private temporary folder that holds
-          only the text of the diagram and its SVG, is the only place that the diagram renderer may read or write, is
-          removed again, and is never named in a message. That folder is part of the tool and not content of the
-          document, so the tool always has access to it, whatever the file access mode; a host that must confine reads
-          for safety gets vector diagrams with extractable text instead of blurry pixels. The system tests compile a
+          A vector diagram needs no file access of the tool: the diagram is drawn in memory, so no folder, temporary
+          file, or file name of the tool is involved, and a diagram is a vector graphic whatever the file access mode.
+          A host that must confine reads for safety gets vector diagrams with extractable text instead of blurry
+          pixels, and the files that a diagram names (the data file of a chart) are read through the same scope,
+          relative to the diagram, so its roots and links decide on them. The system tests compile a
           Mermaid fence and file, and a Vega-Lite chart with inline data, with every mode and with `--strict`.
         tests:
           - PrintMarkTool_MermaidFence_VectorUnderEveryFileAccessMode

@@ -28,7 +28,8 @@ namespace DemaConsulting.PrintMark;
 ///         layout options, <see cref="PageSize"/>, <see cref="Justify"/>, and <see cref="NumberHeadings"/> are the highest
 ///         level of the theme (above the built-in theme, theme files, and <see cref="Themes"/>), and are
 ///         <see langword="null"/> to follow the theme and the project. <see cref="PdfA"/>, <see cref="AttachSources"/>, and
-///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="ImageScope"/> and <see cref="Themes"/> apply
+///         <see cref="LinkBaseUrl"/> win over the project when set. <see cref="Resources"/> (and <see cref="ImageScope"/>, which it
+///         supersedes) and <see cref="Themes"/> apply
 ///         to compilations without a project.
 ///     </para>
 /// </remarks>
@@ -216,21 +217,65 @@ public sealed class CompileOptions
     public bool CompressStreams { get; init; } = true;
 
     /// <summary>
-    ///     Gets the file scope through which the image files of the Markdown are read.
+    ///     Gets the resolver through which every file that the content of the compilation names is read: the picture files
+    ///     of the Markdown, the data files and includes that a diagram or an SVG names, the font files and images that
+    ///     <see cref="Themes"/> name, and the files that the Markdown links to.
     /// </summary>
     /// <remarks>
-    ///     <see langword="null"/> by default: image files cannot be read (a figure whose picture is a file is then
-    ///     replaced by text and reported), while diagrams written in the Markdown are still drawn, as vector graphics under
-    ///     every scope, because exporting their text uses only the private scratch folder of the tool; one that cannot be
-    ///     exported is drawn as pixels, with a warning (<c>PM0038</c>, an error in a strict project) that says why. A file named in a
-    ///     Markdown source is looked for relative to the folder of that source, as the source name is a path of the
-    ///     scope. The caller owns the scope and must not dispose it before the compilation ends. A project brings its
-    ///     own scope and resource path, so this option applies to compilations without a project. It is also the scope
-    ///     through which the font files and images that <see cref="Themes"/> name are read when the compilation has no
-    ///     scope of its own (the scope of the overload that writes a file takes precedence over it). When you create the
-    ///     scope with <c>Scope.Create</c>, every root must already be an existing folder, otherwise FileScope throws
-    ///     <c>PathException</c>; the scope may be shared by concurrent compilations but must not be disposed while they
-    ///     run.
+    ///     <para>
+    ///         <see langword="null"/> by default: nothing is read through it (a figure whose picture is a file is then
+    ///         replaced by text and reported, while diagrams written in the Markdown are still drawn, as vector graphics).
+    ///         A <see cref="DemaConsulting.FileScope.Scope"/> is a resolver, so it can be used here to read files with the
+    ///         roots and link mode of the scope; <see cref="DemaConsulting.FileScope.MemoryResources"/> serves files that the
+    ///         host holds in memory, so a document can be compiled with no file on disk: the Markdown as
+    ///         <see cref="MarkdownSource"/> values, the resources here, and the PDF as a stream or bytes. To serve some
+    ///         files from memory and the rest from a scope, put the memory first:
+    ///         <c>memory.Overlay(scope)</c> (the other order, <c>scope.Overlay(memory)</c>, lets the scope refuse a
+    ///         rooted path or one that leaves its folder before memory is asked, which is what a scope does; only a
+    ///         <see cref="DemaConsulting.FileScope.MemoryResources"/> layer, whose paths are logical, passes an absolute path
+    ///         on to the layer below). Every reference that a file makes starts from the location of that file: a Markdown
+    ///         source has the location of its <see cref="MarkdownSource.Name"/>.
+    ///     </para>
+    ///     <para>
+    ///         The resolver is the whole file policy of the content, so a host that confines file access hands over a
+    ///         confined scope, and a resolver that refuses a file is reported (PM0024 for a picture, PM0026 for a diagram,
+    ///         PM0018 and PM0019 for a theme) with the reason of the resolver. This option applies to compilations without a
+    ///         project, which brings its own scope; it wins over <see cref="ImageScope"/>, and over the scope that the overload
+    ///         which writes a file is given (that scope then only writes the PDF file). The caller owns the resolver and must not
+    ///         dispose it before the compilation ends; it may be shared by concurrent compilations.
+    ///     </para>
+    /// </remarks>
+    public DemaConsulting.FileScope.IResourceResolver? Resources { get; init; }
+
+    /// <summary>
+    ///     Gets the limits that apply to every resource that is read through <see cref="Resources"/> (or the scope that
+    ///     stands in its place).
+    /// </summary>
+    /// <remarks>
+    ///     <see langword="null"/> (the default) is <c>new ResourceLimits()</c>: at most 16 MiB for each resource and no limit
+    ///     on the number of resources. A resource over the limit is refused and reported with the reason, and a limit on the
+    ///     number counts the distinct resources of one compilation. A negative limit makes the compiler throw
+    ///     <see cref="ArgumentOutOfRangeException"/> when it is created.
+    /// </remarks>
+    public DemaConsulting.FileScope.ResourceLimits? ResourceLimits { get; init; }
+
+    /// <summary>
+    ///     Gets the file scope through which the image files of the Markdown are read; superseded by <see cref="Resources"/>.
+    /// </summary>
+    /// <remarks>
+    ///     Still supported and not obsolete: a <see cref="DemaConsulting.FileScope.Scope"/> is a resolver, so this option
+    ///     behaves like <see cref="Resources"/> set to the scope, and is used only when <see cref="Resources"/> is
+    ///     <see langword="null"/>. <see langword="null"/> by default: image files cannot be read (a figure whose picture is a
+    ///     file is then replaced by text and reported), while diagrams written in the Markdown are still drawn, as vector
+    ///     graphics, under every scope; one that cannot be drawn as vectors is drawn as pixels, with a warning
+    ///     (<c>PM0038</c>, an error in a strict project) that says why. A file named in a Markdown source is looked for
+    ///     relative to the folder of that source, as the source name is a path of the scope. The caller owns the scope and
+    ///     must not dispose it before the compilation ends. A project brings its own scope and resource path, so this option
+    ///     applies to compilations without a project. It is also the scope through which the font files and images that
+    ///     <see cref="Themes"/> name are read when the compilation has no scope of its own (the scope of the overload that
+    ///     writes a file takes precedence over it). When you create the scope with <c>Scope.Create</c>, every root must
+    ///     already be an existing folder, otherwise FileScope throws <c>PathException</c>; the scope may be shared by
+    ///     concurrent compilations but must not be disposed while they run.
     /// </remarks>
     public DemaConsulting.FileScope.Scope? ImageScope { get; init; }
 

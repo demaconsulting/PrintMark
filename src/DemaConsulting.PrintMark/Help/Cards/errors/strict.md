@@ -51,16 +51,19 @@ Strict mode is for builds that must be clean, such as a release or a pull reques
   cell, a heading, a caption, a line block, or a link). The picture is lost, so a strict build must not publish the
   document without it.
 - `PM0019`, `PM0024`, and `PM0025`: an image that is missing or cannot be read: the picture of a figure (the line
-  `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. They are found while the pages are
+  `[Image: ...]` takes its place) or the image of a page layer such as a cover logo. A file that a picture links to and
+  the file scope refuses is also `PM0024`. They are found while the pages are
   laid out, and the compiler makes them errors, so a strict build cannot publish a document with a missing picture.
-- `PM0026`: a diagram or chart that cannot be drawn (an error in its source, or a data file that is missing or refused
-  by the file scope), so that its source is shown as code. The compiler makes it an error, so a strict build cannot
+- `PM0026`: a diagram or chart that cannot be drawn (an error in its source, or a data file or include that is missing
+  or refused by the file scope or resolver, with the reason in the message), so that its source is shown as code. The
+  compiler makes it an error, so a strict build cannot
   publish a chart that is missing its drawing.
 - `PM0035`: a character that no font has (the `?` takes its place; reported once for each distinct code point). It is
   found while the pages are laid out, and the
   compiler makes it an error, so a strict build cannot publish a document with a missing glyph.
 - `PM0038`: a diagram or SVG picture that is drawn as pixels instead of vector graphics (a gradient or another
-  feature the vector drawing cannot show exactly, too many operations, or a failed export of a diagram). The picture is
+  feature the vector drawing cannot show exactly, too many operations, or a diagram that cannot be drawn as vectors).
+  The picture is
   complete, but a vector drawing was lost, and a strict build must not hide that.
 - `PM0022`: text that does not fit the box of a text layer and is clipped, and a signatory block that is taller than a
   page and cannot be placed whole. They are found while the pages are laid out, and the compiler makes them errors, so a

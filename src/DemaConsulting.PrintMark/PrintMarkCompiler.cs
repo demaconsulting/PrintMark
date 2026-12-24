@@ -44,15 +44,15 @@ namespace DemaConsulting.PrintMark;
 ///         <see cref="Compile(IReadOnlyList{MarkdownSource}, Scope, string)"/> writes the PDF file), so the caller
 ///         chooses the base folder for relative paths, the link mode (follow, within, or block), and the allowed
 ///         roots for every file the library reads or writes. The overloads that take a stream or return bytes write no
-///         file, but they can still read resources through <see cref="CompileOptions.ImageScope"/>: the image files
-///         that the Markdown names, and the font files and images that the <see cref="CompileOptions.Themes"/> name.
-///         When <see cref="CompileOptions.ImageScope"/> is <see langword="null"/> (the default), these overloads
-///         access no file at all: a picture or a font that is a file is then reported as a diagnostic, and a diagram
-///         written in the Markdown is still drawn, as vector graphics: its text is exported through a private scratch folder
-///         that the tool always has access to, whatever the scope. A diagram that cannot be exported is drawn as pixels
-///         (warning <c>PM0038</c>). A compilation of a loaded
-///         project reads the picture files of the
-///         Markdown through the scope that loaded the project.
+///         file, and a compilation can be done entirely in memory: the Markdown as <see cref="MarkdownSource"/> values, and
+///         everything else that the content names (the picture files of the Markdown, the data files and includes of
+///         a diagram or an SVG, the font files and images of the <see cref="CompileOptions.Themes"/>) read through the
+///         <see cref="CompileOptions.Resources"/> resolver, which is a <see cref="MemoryResources"/> that holds them, a
+///         <see cref="Scope"/>, or an overlay of the two (<see cref="CompileOptions.ImageScope"/> is the older way to give a
+///         scope). With neither set, these overloads access no file at all: a picture or a font that is a file is then
+///         reported as a diagnostic, and a diagram written in the Markdown is still drawn, as vector graphics, in memory.
+///         A diagram that cannot be drawn as vectors is drawn as pixels (warning <c>PM0038</c>). A compilation of a loaded
+///         project reads the picture files of the Markdown through the scope that loaded the project.
 ///     </para>
 ///     <para>
 ///         <b>Reproducible output.</b> The same sources and options always give the same bytes on the same .NET runtime:
@@ -112,12 +112,21 @@ public sealed class PrintMarkCompiler
     ///     Thrown when the title is empty or white space, the language is not a valid language tag, a keyword is null, or
     ///     the link base address is not an absolute http or https address.
     /// </exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when the page size or the PDF/A level is not a defined value, or a resource limit is negative.</exception>
     public PrintMarkCompiler(CompileOptions? options = null)
     {
         _options = options ?? new CompileOptions();
 
         // Reject invalid options now, where the mistake is, rather than in the middle of a compilation
+        if (_options.ResourceLimits is { } limits)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(limits.MaxBytes);
+            if (limits.MaxCount is < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), limits.MaxCount, "The limit on the number of resources must not be negative.");
+            }
+        }
+
         if (_options.Title is not null && string.IsNullOrWhiteSpace(_options.Title))
         {
             throw new ArgumentException("The title must not be empty or white space.", nameof(options));
@@ -158,11 +167,12 @@ public sealed class PrintMarkCompiler
     /// <remarks>
     ///     No file is written. The whole PDF file is built in memory first and then written to the stream in one piece, so
     ///     a compilation that throws leaves the stream as it was. Use it for a response body, a network stream, or a file
-    ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the image
-    ///     scope of <see cref="CompileOptions.ImageScope"/>, but there is no other scope: the image files of the Markdown,
-    ///     and a font file or an image that a theme names, can only be read through the image scope, so this overload
-    ///     can read files when <see cref="CompileOptions.ImageScope"/> is set and accesses no file when it is
-    ///     <see langword="null"/>. The second example reads a picture beside the Markdown file this way.
+    ///     that the caller opens itself. The themes of <see cref="CompileOptions.Themes"/> apply, and so does the resolver
+    ///     of <see cref="CompileOptions.Resources"/> (or the older <see cref="CompileOptions.ImageScope"/>): the picture
+    ///     files of the Markdown, the data files of its diagrams, and a font file or an image that a theme names are read
+    ///     only through it, so this overload reads files when it is set and accesses no file when it is
+    ///     <see langword="null"/>. With a <see cref="MemoryResources"/> the whole compilation is in memory (the third
+    ///     example). The second example reads a picture beside the Markdown file through a scope.
     /// </remarks>
     /// <example>
     ///     Compile in-memory Markdown to a stream.
@@ -178,7 +188,8 @@ public sealed class PrintMarkCompiler
     /// </example>
     /// <example>
     ///     Compile to a stream and let the compilation read the pictures beside the Markdown file: the stream overload
-    ///     writes no file, and the scope in <see cref="CompileOptions.ImageScope"/> is the only way it reads one.
+    ///     writes no file, and the resolver in <see cref="CompileOptions.Resources"/> (here a confined scope) is the only way
+    ///     it reads one.
     ///     <code language="csharp">
     /// using System;
     /// using System.IO;
@@ -187,7 +198,7 @@ public sealed class PrintMarkCompiler
     ///
     /// var folder = Path.GetFullPath("docs"); // the root must already exist, or Scope.Contained throws PathException
     /// using var scope = Scope.Contained(folder, [folder], LinkMode.Within);
-    /// var compiler = new PrintMarkCompiler(new CompileOptions { ImageScope = scope });
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Resources = scope });
     ///
     /// using var output = new MemoryStream();
     /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], output);
@@ -195,6 +206,24 @@ public sealed class PrintMarkCompiler
     /// {
     ///     Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}"); // PM0024 for a picture that cannot be read
     /// }
+    /// </code>
+    /// </example>
+    /// <example>
+    ///     Compile with no file at all: the Markdown, a picture, and a chart data file are all held in memory, and the
+    ///     references of a Markdown source start from its name (here the folder <c>docs</c>).
+    ///     <code language="csharp">
+    /// using System;
+    /// using System.IO;
+    /// using DemaConsulting.FileScope;
+    /// using DemaConsulting.PrintMark;
+    ///
+    /// var resources = new MemoryResources().Add("docs/data.csv", "a,b\nA,3\nB,5\n");
+    /// var markdown = "# Report\n\n```vega-lite\n{\"data\":{\"url\":\"data.csv\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}\n```\n";
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Resources = resources });
+    ///
+    /// using var output = new MemoryStream();
+    /// var result = compiler.Compile([new MarkdownSource("docs/report.md", markdown)], output);
+    /// Console.WriteLine($"{output.Length} bytes, {result.PageCount} page(s), success: {result.Success}");
     /// </code>
     /// </example>
     /// <param name="sources">
@@ -236,7 +265,9 @@ public sealed class PrintMarkCompiler
     ///     replaces the destination in one step. A missing folder is created, a symbolic link or hard link at the
     ///     destination is replaced and never written through, and a failed compilation or write leaves an existing
     ///     file untouched and leaves no temporary file. The scope is also the scope through which the image files of the
-    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read.
+    ///     Markdown, and the font files and images of <see cref="CompileOptions.Themes"/>, are read, unless
+    ///     <see cref="CompileOptions.Resources"/> is set: that resolver then reads the content and the scope only writes the
+    ///     PDF file (set it to <c>memory.Overlay(scope)</c> to serve some files from memory and the rest from the scope).
     /// </remarks>
     /// <example>
     ///     Compile two Markdown files to one PDF file inside a contained folder.
@@ -288,8 +319,10 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <remarks>
     ///     The simplest overload: it writes no file and takes no scope. It can still read files when
-    ///     <see cref="CompileOptions.ImageScope"/> is set (the image files of the Markdown, and the font files and images
-    ///     of <see cref="CompileOptions.Themes"/>), and it accesses no file when that option is <see langword="null"/>;
+    ///     <see cref="CompileOptions.Resources"/> (or <see cref="CompileOptions.ImageScope"/>) is set (the image files of
+    ///     the Markdown, the data files of its diagrams, and the font files and images of
+    ///     <see cref="CompileOptions.Themes"/>), from the disk through a scope or from memory through a
+    ///     <see cref="MemoryResources"/>, and it accesses no file when that option is <see langword="null"/>;
     ///     a picture that is a file is then reported instead of read. The result reports the problems found; a compilation
     ///     of sources returns the file also when it reports an error, so check <see cref="CompileResult.Success"/> before
     ///     publishing it.
@@ -327,16 +360,21 @@ public sealed class PrintMarkCompiler
     /// </summary>
     /// <param name="sources">The sources in document order.</param>
     /// <param name="project">The project whose theme, fonts, metadata, and parts apply, or <see langword="null"/>.</param>
-    /// <param name="scope">The scope that image files of the Markdown are read through when there is no project, or <see langword="null"/> for none.</param>
+    /// <param name="scope">The scope that the PDF file is written through (and that image files of the Markdown are read through when <see cref="CompileOptions.Resources"/> is not set) when there is no project, or <see langword="null"/> for none.</param>
     /// <param name="result">Receives the diagnostics and the page count.</param>
     /// <returns>The bytes of the PDF file.</returns>
     private byte[] CompileCore(IReadOnlyList<MarkdownSource> sources, PrintMarkProject? project, Scope? scope, out CompileResult result)
     {
         ValidateSources(sources);
 
+        // The content resolver reads every file that the content names (pictures, diagram data, includes, theme assets): the
+        // scope of a project; else the resolver of the options (which wins over the scope that writes the file); else that
+        // scope; else the image scope of the options. A scope is a resolver, and decides as it always did
+        IResourceResolver? content = project?.LinkScope ?? _options.Resources ?? scope ?? (IResourceResolver?)_options.ImageScope;
+
         // Stage 1: Markdown to the document model
         var options = project is null ? _options : MergeProject(project);
-        var linkScope = project?.LinkScope ?? scope ?? _options.ImageScope;
+        var linkScope = content as Scope;
         var baseUrl = options.LinkBaseUrl ?? project?.Model?.LinkBaseUrl;
         var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
         var strictLinks = project?.Spec.Strict ?? false;
@@ -369,7 +407,7 @@ public sealed class PrintMarkCompiler
         // Stage 2: the theme (built-in, project layers or the theme sources of the options, then the options that were given), then the document model to pages
         var title = ResolveTitle(parsed.Document, sources, options.Title);
         var themeDiagnostics = new List<Diagnostic>();
-        var resourceScope = scope ?? _options.ImageScope;
+        var resourceScope = content;
         var themeTree = project is null
             ? ThemeLayers.Layer(
                 [
@@ -385,13 +423,15 @@ public sealed class PrintMarkCompiler
             diagnostics.AddRange(themeDiagnostics);
         }
 
-        // A plain compilation reads the fonts of its theme sources here, through the scope it has (a project loaded its fonts)
+        // A plain compilation reads the fonts of its theme sources here (a project loaded its fonts), and the images of the
+        // layers through the library below. A theme source with a resolver of its own has its assets read through it when
+        // the content resolver does not have them
+        var assets = project is null ? WithThemeResources(content, _options.Themes) : content;
         var customFonts = project?.CustomFonts
-            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, resourceScope, diagnostics) : null);
+            ?? (theme.Fonts.Count > 0 ? CustomFonts.Load(theme.Fonts.Values, assets, diagnostics, _options.ResourceLimits) : null);
         var fonts = new FontLibrary(theme.Typography.Kerning, customFonts);
         var metadata = (project?.Metadata ?? plainMetadata).With("title", new MetaScalar(title));
-        var imageScope = resourceScope;
-        var images = imageScope is null ? ImageLibrary.None : new ImageLibrary(imageScope, []);
+        var images = assets is null ? ImageLibrary.None : new ImageLibrary(assets, [], _options.ResourceLimits, null);
         var layoutOptions = project is null
             ? LayoutOptions.Default with { Images = images }
             : CreateLayoutOptions(project);
@@ -433,6 +473,24 @@ public sealed class PrintMarkCompiler
 
         result = new CompileResult(diagnostics, layout.PageCount);
         return rendered.Bytes;
+    }
+
+    /// <summary>
+    ///     Puts the resolvers of the theme sources below the content resolver, so that a font or an image that a theme names
+    ///     and that its own resolver holds is read when the content resolver does not have it.
+    /// </summary>
+    /// <param name="content">The content resolver, or <see langword="null"/> for none.</param>
+    /// <param name="themes">The theme sources of the compilation.</param>
+    /// <returns>The resolver the assets of the themes are read through.</returns>
+    private static IResourceResolver? WithThemeResources(IResourceResolver? content, IReadOnlyList<ThemeSource> themes)
+    {
+        var layered = content;
+        foreach (var resources in themes.Select(theme => theme.Resources).OfType<IResourceResolver>().Distinct())
+        {
+            layered = layered is null ? resources : layered.Overlay(resources);
+        }
+
+        return layered;
     }
 
     /// <summary>
@@ -712,7 +770,8 @@ public sealed class PrintMarkCompiler
             AttachSources = _options.AttachSources,
             CompressStreams = _options.CompressStreams,
             ImageScope = _options.ImageScope,
-            Themes = _options.Themes,
+            Resources = _options.Resources,
+            ResourceLimits = _options.ResourceLimits,
             LinkBaseUrl = _options.LinkBaseUrl,
             ProducerOverride = _options.ProducerOverride
         };

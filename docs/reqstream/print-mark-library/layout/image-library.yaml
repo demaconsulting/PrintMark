@@ -1,11 +1,12 @@
 ---
 # Software Unit Requirements for ImageLibrary
 #
-# These requirements describe what the ImageLibrary unit must do: find the pictures of figures and page layers through
-# the file scope, give raster pictures to the PDF file as images, give SVG pictures and diagrams as vector drawings
-# wherever they can be drawn exactly and as pixels (at a resolution that fits the size they are placed at) everywhere
-# else, remember the outcome, and report what cannot be used instead of failing. Each is a child of the Layout subsystem
-# requirement it helps satisfy.
+# These requirements describe what the ImageLibrary unit must do: find the pictures of figures and page layers, and
+# every file that a picture names, through the content resolver of the compilation (a file scope, files held in memory,
+# or a resolver of the caller) and nothing else, give raster pictures to the PDF file as images, give SVG pictures and
+# diagrams as vector drawings wherever they can be drawn exactly (under every file access) and as pixels (at a
+# resolution that fits the size they are placed at) everywhere else, remember the outcome, and report what cannot be
+# used, and why, instead of failing. Each is a child of the Layout subsystem requirement it helps satisfy.
 
 sections:
   - title: PrintMarkLibrary Requirements
@@ -63,6 +64,7 @@ sections:
                   the one of the pixels, so that a document is laid out the same whichever way a picture is drawn.
                 children:
                   - PrintMark-Shared-CanvasNet-SvgOutput
+                  - PrintMark-Shared-CanvasNet-RenderPicture
                   - PrintMark-Shared-CanvasNet-VectorPictures
                 tests:
                   - ImageLibrary_TryGetPicture_SvgFile_DrawingWithTheNaturalSizeOfThePixels
@@ -71,38 +73,41 @@ sections:
                   - ImageLibrary_TryGetPicture_DiagramCorpus_TrustedScope_DrawingWithTheNaturalSizeOfThePixels
                   - ImageLibrary_TryGetPicture_Mermaid_LabelsAreText
                   - ImageLibrary_TryGetPicture_Mermaid_NotoSansIsMeasuredAndDrawnAsNotoSans
-                  - CanvasNetSvgExport_Export_TrustedScope_SvgWithTextAndPathsAndTheNaturalSize
-                  - CanvasNetSvgExport_Export_SameSourceTwice_SameText
+                  - PictureRenderer_Vector_Diagram_SvgWithTextAndPathsAndTheNaturalSize
+                  - PictureRenderer_Vector_SameSourceTwiceAndInParallel_SameText
+
               - id: PrintMark-ImageLibrary-DiagramScope
                 title: >-
-                  The ImageLibrary shall draw a diagram as a vector drawing under every file scope (none, one that
-                  confines file access, or a trusted one), through its private scratch folder, which it always has
-                  access to and which it never lets the scope widen, shall keep CanvasNet confined to that folder, and
-                  shall report a diagram with a mistake with the same message whichever way it is drawn, without the
-                  name of any temporary folder.
+                  The ImageLibrary shall draw a diagram as a vector drawing under every file access of the compilation
+                  (no resolver, a resolver that confines file access, a trusted one, or files held in memory), in
+                  memory and without making a file or a folder of its own, shall give the renderer no folder and no
+                  file access policy of its own, so that the content resolver is the only judge of every file, and shall
+                  report a diagram with a mistake with the same message whichever way it is drawn, without the name of
+                  any folder.
                 justification: |
-                  Exporting a diagram as vectors is the one file access that the library makes for itself (a private
-                  temporary folder, see the design of the unit). The folder is part of the tool and not content of the
-                  document, so a caller that compiles untrusted trees or that promised to touch no file of the scope can
-                  still rely on that promise for the content, and gets vector diagrams. A random folder
-                  name in a message would make the output differ from run to run.
+                  Drawing a diagram as vectors needs no file access of the tool: the renderer returns the drawing as
+                  text in memory, and every file that the diagram names (a chart's data, an include) is read through the
+                  content resolver of the caller, as the images are. A caller that compiles untrusted trees, or that
+                  promised to touch no file, can therefore rely on that promise for everything, and still gets vector
+                  diagrams under any file scope. A folder name in a message would make the output differ from run to
+                  run.
                 children:
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
                 tests:
                   - ImageLibrary_TryGetPicture_Diagram_NoScope_IsADrawing
                   - ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing
-                  - ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason
+                  - ImageLibrary_TryGetPicture_Diagram_RendererFailure_IsAProblemNotAnException
                   - ImageLibrary_TryGetPicture_Diagram_Mistake_SameProblemAsThePixelRouteNoScratchPath
                   - ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing
-                  - CanvasNetSvgExport_Export_MistakeInTheDiagram_ProblemWithLocationNoScratchFolder
+                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
+                  - PictureRenderer_ProblemOf_MistakeInTheDiagram_ProblemWithLocation
 
               - id: PrintMark-ImageLibrary-VectorFallback
                 title: >-
                   The ImageLibrary shall draw a picture as pixels, and state the reason, when it cannot be drawn as a
                   vector drawing exactly (it uses a feature that a vector drawing cannot show, a character that no font
-                  face can show, or too many drawing operations, the diagram cannot be exported, or the picture is a
-                  MathML equation), and shall never give a partly drawn vector picture and never fail a picture for that
-                  reason alone.
+                  face can show, or too many drawing operations, or the picture is a MathML equation), and shall never
+                  give a partly drawn vector picture and never fail a picture for that reason alone.
                 justification: |
                   No picture may be lost because it cannot be a vector drawing: pixels can show every picture that
                   CanvasNet can draw, so they are the complete way to draw the rest. The reason lets the author change
@@ -111,7 +116,6 @@ sections:
                   - ImageLibrary_TryGetPicture_SvgFile_UnsupportedFeature_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_Diagram_TooManyOperations_PixelsWithTheReason
                   - ImageLibrary_TryGetPicture_Diagram_ExportedSvgNotDrawable_PixelsWithTheReason
-                  - ImageLibrary_TryGetPicture_Diagram_ExportUnavailable_PixelsWithItsReason
                   - ImageLibrary_TryGetPicture_SvgFile_NotesOfThePixelsOnlyWhenDrawnAsPixels
                   - ImageLibrary_TryGetPicture_MathMl_AlwaysPixelsNoExportNoReason
                   - ImageLibrary_TryGetPicture_SvgFile_Hostile_NeverThrows
@@ -138,9 +142,9 @@ sections:
               - id: PrintMark-ImageLibrary-Diagrams
                 title: >-
                   The ImageLibrary shall draw diagrams written as text (Mermaid, PlantUML, and Vega-Lite) from their
-                  source, as vector drawings where the file scope allows it and as pixels otherwise, so that a diagram
-                  is drawn without needing a file or a file scope, and shall report a diagram that cannot be drawn as a
-                  diagram failure with the message of the renderer.
+                  source, as vector drawings wherever they can be drawn exactly and as pixels otherwise, so that a
+                  diagram that names no file is drawn without needing a file or a resolver, and shall report a diagram
+                  that cannot be drawn as a diagram failure with the message of the renderer.
                 justification: |
                   Diagrams kept as text next to the prose are easier to maintain and review than exported pictures, and
                   a mistake in one must be reported where the author can find it.
@@ -153,13 +157,15 @@ sections:
               - id: PrintMark-ImageLibrary-Lookup
                 title: >-
                   The ImageLibrary shall look for the file of a picture next to the Markdown file that names it, then in
-                  the resource folders of the project, then as written, and shall read files only through the file
-                  scope, so that its roots and link policy apply.
+                  the resource folders of the project, then as written, and shall read files only through the content
+                  resolver, so that the roots and link policy of a file scope, or whatever else the resolver refuses,
+                  apply.
                 justification: |
                   Authors write image paths relative to their Markdown file, projects keep shared artwork in resource
                   folders, and the caller decides which files a document may read.
                 children:
                   - PrintMark-Shared-FileScope-TryRead
+                  - PrintMark-Shared-FileScope-ResourceResolver
                 tests:
                   - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
                   - ImageLibrary_TryGetPicture_OutsideRoot_Refused
@@ -168,9 +174,9 @@ sections:
               - id: PrintMark-ImageLibrary-Problems
                 title: >-
                   The ImageLibrary shall report a picture that cannot be used, without failing or throwing, as not found
-                  (a missing file or no file scope, naming the places that were looked in, or a file that exists in no
-                  place where it can be read, with the reason) or as not decodable (a damaged file or JPEG, an
-                  extension that is not supported), with the reason.
+                  (a missing file or no resolver, naming the places that were looked in, or a file that the resolver
+                  refuses or that cannot be read, with the reason that the resolver gave) or as not decodable (a damaged
+                  file or JPEG, an extension that is not supported), with the reason.
                 justification: |
                   A bad picture must not stop the document, and the author needs a reason that says what to fix.
                 children:
@@ -188,7 +194,7 @@ sections:
                   - ImageLibrary_TryGetPicture_UnsupportedExtension_NotDecodable
                   - ImageLibrary_TryGetPicture_SvgFile_CorruptOrMissing_ProblemsAsBefore
                   - ImageLibrary_TryGetPicture_SvgFile_MarkerThatUsesItself_IsAnErrorOfTheSource
-                  - ImageLibrary_TryGetPicture_Diagram_ExportSourceError_ProblemWithoutPixelAttempt
+                  - ImageLibrary_TryGetPicture_Diagram_RendererSourceError_ProblemWithoutPixelAttempt
 
               - id: PrintMark-ImageLibrary-Reuse
                 title: >-
@@ -231,36 +237,36 @@ sections:
 
               - id: PrintMark-ImageLibrary-PictureFileAccess
                 title: >-
-                  The ImageLibrary shall read no file that a picture names: whatever file scope it was given (none, one
-                  that confines file access, or a trusted one), the files that an SVG picture links to or uses, and the
-                  file that a PlantUML diagram includes shall stay unread, also when they are inside the roots of the
-                  scope; the picture shall be drawn without them, or reported as a diagram failure when it cannot be
-                  drawn without them, and a picture that names no file shall be drawn as before. The one file that a
-                  picture may name is the data file of a Vega-Lite chart: its relative address shall be resolved against
-                  the folder of the chart, and the file shall be read by the library through the file scope, which
-                  decides on the file that is really opened (the roots, the link mode, links, junctions, hard links, and
-                  a link swapped in during the check): anywhere under a trusted scope, inside the roots and without a
-                  link out of them under a scope that confines file access, and not at all with no scope. Only the
-                  approved bytes shall reach the renderer, in a private folder that is the only place it may read, on
-                  the export route and on the pixel route alike, and a refusal shall be a diagram failure whose message
-                  names the confinement.
+                  The ImageLibrary shall let the content resolver be the whole file policy of a picture: whatever the
+                  resolver is (none, a file scope that confines file access or a trusted one, files held in memory, or
+                  a resolver of the caller), a file that a picture names (the image or nested SVG that an SVG picture
+                  links to, the file that a PlantUML diagram includes, the data file of a Vega-Lite chart) shall be
+                  read only through it, relative to the folder of the picture, and shall be read exactly when the
+                  resolver allows it (the roots, the link mode, links, junctions, hard links, a link swapped in during
+                  the check, and the limits of the resolver all apply, and a trusted scope allows what a trusted scope
+                  allows), and refused when it does not, without reading it; a refusal shall draw the picture without
+                  the file and report it as a warning that names the file and the reason (an SVG link), or shall be a
+                  diagram failure whose message names the confinement (a diagram), and a picture that names no file
+                  shall be drawn as before. The renderer shall be given the resolver and no folder and no file access
+                  policy of its own, on the vector route and on the pixel route alike.
                 justification: |
                   The text of a picture comes from the author of the document, which may be an untrusted tree, and may
-                  name any file of the machine. The library reads only the files that the document names through the
-                  file scope of the caller, so that the roots and link policy that the caller chose govern every
-                  file; a file that a picture names would be read by the renderer outside that scope. Every picture is
-                  given to the renderer as its bytes with a policy that denies every file, a chart gets the copies that
-                  the file scope approved in a private folder that is all its policy allows, and the private folder of
-                  a diagram export confines the renderer to itself, so that the guarantee does not rest on a default of
-                  the renderer or on a decision about a path that is not the file that was opened.
+                  name any file of the machine. The caller chose the resolver (the roots and link policy of a scope, or
+                  the files in memory), so that choice must govern every file a picture names exactly as it governs the
+                  pictures themselves: neither wider (a file outside the roots must stay unread) nor narrower (a file
+                  that the caller allowed, such as the data file of a chart next to it, must be drawn). Giving the
+                  renderer only the resolver, and never a folder or a policy that could widen it, means the guarantee
+                  does not rest on a default of the renderer or on a decision about a path that is not the file that
+                  was opened.
                 children:
                   - PrintMark-Shared-CanvasNet-RenderFileAccess
                   - PrintMark-Shared-CanvasNet-SvgOutputFileAccess
+                  - PrintMark-Shared-CanvasNet-ResourceLinks
                 tests:
-                  - ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder
-                  - ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad
+                  - PictureRenderer_Options_GiveTheResolverAndNoFolderOrFileAccessPolicy
+                  - ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad
                   - ImageLibrary_TryGetPicture_SvgNamingAFileOutsideTheRoots_NeverDrawsTheFile
-                  - ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot
+                  - ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndSoAreTheirLinks
                   - ImageLibrary_TryGetPicture_DiagramNamingAFileOutsideTheRoots_IsRefusedAndNeverRead
                   - ImageLibrary_TryGetPicture_PlantUmlIncludeAsFileUri_NeverReadsTheFile
                   - ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn
@@ -270,3 +276,113 @@ sections:
                   - ImageLibrary_TryGetPicture_ChartDataThroughALinkInsideTheRoots_FollowedByWithinRefusedByBlock
                   - ImageLibrary_TryGetPicture_ChartDataRefused_IsPM0026AndStrictMakesItAnError
                   - ImageLibrary_TryGetPicture_DiagramWithItsOwnContent_IsDrawn
+
+              - id: PrintMark-ImageLibrary-ContentResolver
+                title: >-
+                  The ImageLibrary shall read every picture, every file that a picture names, and the image of every
+                  layer only through the content resolver that it is given (a file scope, files held in memory, an
+                  overlay of the two, or a resolver of the caller), apply the limits that it is given to each of them,
+                  refuse every file when it has no resolver, and report a refusal, a missing file, or a file over a
+                  limit as a problem with the reason that the resolver gave, never as an exception.
+                justification: |
+                  A host that embeds the library decides where files come from (a folder with a link policy, a database,
+                  a package) and how much it will read; one resolver for everything keeps that decision in one place and
+                  makes the confinement of a build exactly the confinement of the resolver, never weaker. The reason
+                  that the resolver gave (outside the roots, a link that is not followed, too large) is what lets the
+                  author fix the picture.
+                children:
+                  - PrintMark-Shared-FileScope-ResourceResolver
+                  - PrintMark-Shared-FileScope-ResourceLimits
+                tests:
+                  - ImageLibrary_PictureSearch_NoResolver_NamesTheMissingResolver
+                  - ImageLibrary_ResourceLimits_PictureOverTheSizeLimit_IsRefusedAsTooLarge
+                  - ImageLibrary_ResourceLimits_TooManyPictures_TheNextOneIsRefused
+                  - ImageLibrary_TryGetPicture_OutsideRoot_Refused
+                  - ImageLibrary_TryGetPicture_NoScope_ImageNotFound
+
+              - id: PrintMark-ImageLibrary-SearchOrder
+                title: >-
+                  The ImageLibrary shall look for the picture of a figure next to the Markdown file that names it, then
+                  in each resource folder in order, then as written, and for the image of a layer as written, then in
+                  the resource folders; a place where the file is not there shall lead on to the next place, and any
+                  other refusal (outside the roots, a link that is not followed, over a limit) shall end the search and
+                  be reported with its reason, so that a file that the caller refused is never found in another place.
+                justification: |
+                  Authors expect the nearest copy of a picture to win, and the caller who refused a file must be able to
+                  rely on that refusal: a search that went on to a second place after a refusal could read a file that
+                  the first refusal was meant to protect, and would hide the reason from the author.
+                tests:
+                  - ImageLibrary_PictureSearch_Memory_ReferrerFolderThenResourceFolderThenAsWritten
+                  - ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason
+                  - ImageLibrary_TryGetPicture_Lookup_MarkdownFolderThenResourcePathThenAsWritten
+                  - ImageLibrary_TryGet_LayerImageInMemory_FoundAsWrittenThenInTheResourceFolders
+
+              - id: PrintMark-ImageLibrary-InMemory
+                title: >-
+                  The ImageLibrary shall draw a picture of every kind (PNG, JPEG, SVG, and diagrams written as text)
+                  from files held in memory, with no file system access of its own (no temporary file and no folder, no
+                  file read except through the resolver), and shall give the same drawing from files in memory as from
+                  the same files in a folder.
+                justification: |
+                  A service that builds documents from content that never was a file (a database, an upload, a
+                  generated tree) needs a compilation that touches no file system at all, and that is also a compilation
+                  whose file access can be audited from the resolver alone; the output must not depend on where the
+                  bytes came from.
+                children:
+                  - PrintMark-Shared-FileScope-MemoryResources
+                tests:
+                  - ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile
+                  - ImageLibrary_DiagramFiles_ChartInMemory_DataFileRelativeToTheChart
+                  - ImageLibrary_PictureSearch_Memory_ReferrerFolderThenResourceFolderThenAsWritten
+
+              - id: PrintMark-ImageLibrary-ConfinedVector
+                title: >-
+                  The ImageLibrary shall draw a diagram as a vector drawing (text as text, shapes as paths) when the
+                  resolver confines file access (a file scope with the link mode within or block), exactly as it does
+                  when the scope is trusted, and shall report as pixels, with the reason, only a picture that a vector
+                  drawing cannot show.
+                justification: |
+                  A build that confines file access must not pay for it with blurred, unsearchable diagrams; the
+                  confinement is a property of the files a picture may read, not of how the picture is drawn.
+                tests:
+                  - ImageLibrary_TryGetPicture_Diagram_ContainedScope_IsADrawing
+                  - ImageLibrary_TryGetPicture_Diagram_EveryScope_SameDrawing
+                  - ImageLibrary_TryGetPicture_SvgFile_ContainedScope_StillADrawing
+
+              - id: PrintMark-ImageLibrary-DiagramFiles
+                title: >-
+                  The ImageLibrary shall resolve the files that a diagram or an SVG picture names (the data file of a
+                  Vega-Lite chart, the include of a PlantUML diagram, the image or nested SVG that an SVG links to)
+                  relative to the folder of the picture that names it (the Markdown file for a diagram written in the
+                  Markdown, also when the Markdown file is held by an absolute name), read each through the content
+                  resolver, and draw a picture whose link is refused without that file, reporting the refused link as a
+                  warning (PM0024) that gives the reason.
+                justification: |
+                  A chart next to its data file, or an SVG next to its images, must work the same wherever the folder is
+                  and whichever way the files are provided, while the caller's resolver alone decides which of those
+                  files may be read; a refused link must not hide the picture, but the author must be told what is
+                  missing from it.
+                tests:
+                  - ImageLibrary_DiagramFiles_ChartInMemory_DataFileRelativeToTheChart
+                  - ImageLibrary_DiagramFiles_InlineChartInMemory_DataFileRelativeToTheMarkdownFolder
+                  - ImageLibrary_DiagramFiles_InlineChartInRootedMarkdown_DataFileNextToTheMarkdown
+                  - ImageLibrary_DiagramFiles_SvgInMemory_LinksAreReadRelativeToTheSvg
+                  - ImageLibrary_DiagramFiles_SvgLinkRefused_IsALinkProblemAndThePictureIsDrawn
+                  - ImageLibrary_TryGetPicture_ChartDataNextToTheChart_IsLoadedAndDrawn
+
+              - id: PrintMark-ImageLibrary-ResourceOverlay
+                title: >-
+                  The ImageLibrary shall let files held in memory sit above a file scope in an overlay so that a picture
+                  named by an absolute path, or by a path through the parent folder, that memory does not hold is judged
+                  by the file scope below (read when the scope allows it, refused with the scope's reason when it does
+                  not), and shall never consult memory for a file that a file scope above it refused.
+                justification: |
+                  A host that serves some files from memory and the rest from disk needs the rest to stay under the
+                  disk scope's policy: the scope, not the library, decides what an absolute path may reach, and a
+                  refusal of a scope must never be undone by a lower layer.
+                children:
+                  - PrintMark-Shared-FileScope-ResourceOverlay
+                tests:
+                  - ImageLibrary_Overlay_MemoryOnTop_AbsolutePathReachesTheLowerScope
+                  - ImageLibrary_Overlay_MemoryOnTop_ParentPathReachesTheLowerScope
+                  - ImageLibrary_Overlay_ScopeOnTop_RefusalIsFinalAndMemoryIsNeverAsked

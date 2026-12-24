@@ -137,6 +137,7 @@ file and exits with code 1:
 - Text that does not fit the box of a layer and is cut, and a signer block that is taller than a page (`PM0022`).
 - A diagram or chart that cannot be drawn and is shown as code instead (`PM0026`), for example a Vega-Lite chart whose
   data file the file access mode refuses.
+- A file that an SVG or a picture links to and the file access mode refuses (`PM0024`).
 - A diagram or an SVG picture that is drawn as pixels instead of vector graphics (`PM0038`), because a vector drawing
   was lost.
 - The warnings found while a project or a theme is loaded: an unknown key (`PM0013`), a file pattern that matches no

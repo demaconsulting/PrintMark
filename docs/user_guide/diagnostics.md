@@ -199,18 +199,23 @@ warnings. See *Command-Line Reference*.
 ### Figures and Layers
 
 - `PM0024` means that the picture of a figure was not found next to the Markdown file, in the `resource-path`, or as
-  written. A line such as `[Image: alt text]` takes its place. It is a warning, so a draft still builds, and an error in
-  a strict build, so a document with a missing figure is not published.
+  written, or that the file scope refused it (the message gives the reason, for example that the file is outside the
+  allowed roots or too large; the search stops at the first refusal). It is also the code of a file that an SVG or a
+  picture links to and the scope refuses: the picture is drawn without it. A line such as `[Image: alt text]` takes the
+  place of a picture that is lost. It is a warning, so a draft still builds, and an error in a strict build, so a
+  document with a missing figure is not published.
 - `PM0025` means that the picture is damaged, is too large, or is a kind that cannot be read. The supported kinds are
   PNG, JPEG, GIF, BMP, TIFF, SVG, Mermaid, PlantUML, and Vega-Lite. Like `PM0024` it is an error in a strict build.
-- `PM0026` means that a diagram cannot be drawn: its source has an error, or the data file of a Vega-Lite chart is
-  missing or refused by the file access mode (the message names the confinement). The source is shown as a code block.
+- `PM0026` means that a diagram cannot be drawn: its source has an error, or a data file or include of it (the data
+  file of a Vega-Lite chart, a file that a PlantUML diagram includes) is missing or refused by the file scope, and the
+  message gives the reason. The source is shown as a code block.
   It is an error in a strict build. As a note it carries a message of the renderer that did not stop the drawing.
 - `PM0038` is a warning, and an error in a strict build, because a vector drawing was lost. It means that a diagram or
   an SVG picture is drawn as pixels instead of vector graphics, and the message gives the reason: the SVG uses a
-  gradient, a pattern, a mask, a clip path, a filter, an embedded image, a style sheet, or a line join of SVG 2
+  gradient, a pattern, a mask, a clip path, a filter, an embedded image (also a linked picture that is read), a style
+  sheet, or a line join of SVG 2
   (`miter-clip` or `arcs`), it has text in a character that no bundled font has, it has more than 200,000 drawing
-  operations, or the private temporary folder that a diagram is exported through could not be made. The picture is
+  operations, or a diagram could not be drawn as vector graphics. The picture is
   complete and has the same size and place. If you want vector graphics, change the picture (remove the feature that
   the message names). See *Vector Graphics or Pixels* in *Writing Markdown*.
 - `PM0042` is a warning that stays a warning in a strict build. It means that an appendix marker did nothing: the class

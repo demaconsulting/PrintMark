@@ -72,30 +72,28 @@ patterns, masks, clip paths, filters other than a plain background behind a labe
 the SVG 2 line joins `miter-clip` and `arcs`, text with a character that no bundled font has (for example Japanese),
 and a picture of more than {{maxVectorOperations}} drawing operations. A PNG or JPEG is always used as made.
 
-A diagram is exported through a private temporary folder of the library that is open under every file scope, so it is
-written as vectors with no scope, a scope that confines files, or a trusted one; only a folder that cannot be made gives
-pixels, and `PM0038` says so, see [[files]]. An SVG file is a vector drawing with any scope. The data file of a
-Vega-Lite chart (`"data": {"url": "data.csv"}`) is looked for next to the chart (next to the Markdown file for a
-fence) and is loaded where the file scope allows it: anywhere with `follow`, inside the allowed roots with a scope that
-confines file access (`within`); a file that the scope refuses is reported as `PM0026` with a message that names the
-confinement. The
-`dpi` and `max-pixel-width` of the figure style, and the limit of {{maxVectorPixels}} pixels, apply only to
-pictures drawn as pixels, see [[theme/figures]].
+A diagram is drawn in memory (no temporary folder, no file), so it is written as vectors under every file scope and with
+no file at all. The data file of a Vega-Lite chart, a file that a PlantUML diagram includes, and a file that an SVG
+links to are read through the file scope from the folder of the picture (the Markdown file for a fence), as an image is,
+so a scope that confines file access refuses one outside its roots, see [[files]]. An SVG that links to a
+picture is still drawn as pixels, also when the file is read. The `dpi` and `max-pixel-width` of the figure style, and
+the limit of {{maxVectorPixels}} pixels, apply only to pictures drawn as pixels, see [[theme/figures]].
 
 ## Where files are searched
 
-The folder of the Markdown file first, then the folders of `resource-path`, then the path as written. A host reads
-images through its file scope, see [[files]]. Remote addresses are never fetched.
+The folder of the Markdown file first, then the folders of `resource-path`, then the path as written; the search
+stops at the first file that the scope refuses, see [[files]]. Remote addresses are never fetched.
 
 ## Diagnostics
 
 - `PM0002` (warning; error in strict mode): the image is not drawn (table cell, heading, link, empty or remote
   address); the alt text is written instead.
-- `PM0024` (warning; error in strict mode): the file is not found or cannot be read, and a line such as
-  `[Image: alt text]` takes its place. Fix the path or `resource-path`.
+- `PM0024` (warning; error in strict mode): the file is not found, cannot be read, or is refused by the scope (the
+  message gives the reason), and a line such as `[Image: alt text]` takes its place. Fix the path or `resource-path`.
+  A file that a picture links to and is refused is reported too, and the picture is drawn without it.
 - `PM0025` (warning; error in strict mode): an unsupported kind, a damaged file, or a file over the size limit.
 - `PM0026` (warning; error in strict mode): a diagram or chart cannot be drawn, so its source is shown as code: it has
-  an error, or the data file of a chart is missing or refused by the file scope (the message names the confinement).
+  an error, or a data file or include of it is missing or refused (the message gives the reason).
   Notes of a diagram renderer are information. A diagram in a footnote, which cannot hold a figure, is reported with it
   too.
 - `PM0038` (warning; error in strict mode): a diagram or SVG picture is drawn as pixels, not as vectors; the message

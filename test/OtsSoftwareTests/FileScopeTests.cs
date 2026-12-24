@@ -550,4 +550,135 @@ public class FileScopeTests
         Assert.False(Directory.Exists(workspacePath));
         Assert.Equal("keep", File.ReadAllText(precious));
     }
+
+    /// <summary>
+    ///     Proves that a scope is a resource resolver that opens a reference relative to the location of the referring
+    ///     file (never the working directory), refuses what is never local (a remote address, a network path) before any read,
+    ///     answers a missing file as a miss that a search continues past and a file outside its roots as a refusal that stops
+    ///     it, and reads a whole resource within a limit.
+    /// </summary>
+    [Fact]
+    public void FileScope_ResourceResolver_Scope_OpensRelativeToTheReferrerAndRefusesWhatIsNeverLocal()
+    {
+        // Arrange: a workspace with a file under a folder, and a root folder inside it that confines a scope
+        using var scratch = ScratchDirectory.Create(Prefix);
+        scratch.WriteText("docs/img/pic.txt", "picture");
+        scratch.CreateFolder("docs");
+        using var confined = Scope.Contained(scratch.PathOf("docs"), ["."], LinkMode.Within);
+        IResourceResolver trusted = scratch.Scope;
+        IResourceResolver contained = confined;
+        var referrer = ContentLocation.Parse("docs/page.md");
+
+        // Act
+        var opened = trusted.TryOpen("img/pic.txt", referrer, out var resource, out var openedDecision);
+        var text = opened ? new StreamReader(resource!.Stream).ReadToEnd() : string.Empty;
+        var location = resource?.Location;
+        resource?.Dispose();
+        var missing = trusted.TryOpen("img/none.txt", referrer, out _, out var missingDecision);
+        var remote = trusted.TryOpen("https://example.com/a.png", referrer, out _, out var remoteDecision);
+        var outside = contained.TryOpen("../docs/../outside.txt", ContentLocation.Parse("page.md"), out _, out var outsideDecision);
+        var bounded = trusted.TryReadAllBytes("img/pic.txt", referrer, 3, out _, out var boundedDecision);
+
+        // Assert
+        Assert.True(opened, openedDecision.Message);
+        Assert.Equal("picture", text);
+        Assert.Equal("docs/img/pic.txt", location?.Path);
+        Assert.False(missing);
+        Assert.True(missingDecision.IsMissing());
+        Assert.False(remote);
+        Assert.False(remoteDecision.IsMissing());
+        Assert.False(outside);
+        Assert.False(outsideDecision.IsMissing());
+        Assert.False(bounded);
+        Assert.Equal(PathFault.TooLarge, boundedDecision.Fault);
+    }
+
+    /// <summary>
+    ///     Proves that a memory resolver serves the content that a host holds under logical locations, relative to the
+    ///     referrer, and that an overlay with memory on top lets a rooted path or a path that leaves the folder fall through to
+    ///     the layer below (a trusted scope reads it, a scope that confines file access refuses it), while with the scope on top
+    ///     the refusal is final and memory is never asked.
+    /// </summary>
+    [Fact]
+    public void FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop()
+    {
+        // Arrange: a file outside the folder of the scopes, a file inside, and memory with a file of its own
+        using var outside = ScratchDirectory.Create(Prefix);
+        outside.WriteText("outside.txt", "outside");
+        using var folder = ScratchDirectory.Create(Prefix);
+        folder.WriteText("inside.txt", "inside");
+        using var confined = Scope.Contained(folder.Path, [folder.Path], LinkMode.Within);
+        var memory = new MemoryResources().Add("docs/held.txt", "held");
+        var recording = new MemoryResources().Recording();
+        var rooted = outside.PathOf("outside.txt").Replace('\\', '/');
+
+        // Act
+        var held = Read(memory.Overlay(confined), "held.txt", ContentLocation.Parse("docs/page.md"));
+        var inside = Read(memory.Overlay(confined), "inside.txt", default);
+        var trustedAbsolute = Read(memory.Overlay(folder.Scope), rooted, default);
+        var confinedAbsolute = Read(memory.Overlay(confined), rooted, default);
+        var scopeOnTop = Read(confined.Overlay(recording), rooted, default);
+
+        // Assert
+        Assert.Equal("held", held.Text);
+        Assert.Equal("inside", inside.Text);
+        Assert.Equal("outside", trustedAbsolute.Text);
+        Assert.Null(confinedAbsolute.Text);
+        Assert.False(confinedAbsolute.Decision.IsMissing());
+        Assert.Null(scopeOnTop.Text);
+        Assert.False(scopeOnTop.Decision.IsMissing());
+        Assert.Empty(recording.Accesses);
+    }
+
+    /// <summary>
+    ///     Proves that the limits of a resolver refuse a resource that is larger than the size limit before it is read, and the
+    ///     resource that is over the limit on the number of distinct resources, while a repeat of a counted resource and a
+    ///     miss are not counted.
+    /// </summary>
+    [Fact]
+    public void FileScope_ResourceLimits_WithLimits_RefuseTooLargeAndTooManyResources()
+    {
+        // Arrange
+        var memory = new MemoryResources().Add("small.txt", "abc").Add("large.txt", "abcdefghij").Add("other.txt", "x");
+        var bySize = memory.WithLimits(new ResourceLimits(MaxBytes: 5));
+        var byCount = memory.WithLimits(new ResourceLimits(MaxCount: 1));
+
+        // Act
+        var small = bySize.TryOpen("small.txt", out var smallResource, out _);
+        smallResource?.Dispose();
+        var large = bySize.TryOpen("large.txt", out _, out var largeDecision);
+        var first = byCount.TryOpen("small.txt", out var firstResource, out _);
+        firstResource?.Dispose();
+        var again = byCount.TryOpen("small.txt", out var againResource, out _);
+        againResource?.Dispose();
+        var miss = byCount.TryOpen("none.txt", out _, out var missDecision);
+        var next = byCount.TryOpen("other.txt", out _, out var nextDecision);
+
+        // Assert
+        Assert.True(small);
+        Assert.False(large);
+        Assert.Equal(PathFault.TooLarge, largeDecision.Fault);
+        Assert.True(first && again);
+        Assert.False(miss);
+        Assert.True(missDecision.IsMissing());
+        Assert.False(next);
+        Assert.Equal(PathFault.TooMany, nextDecision.Fault);
+        Assert.Throws<ArgumentOutOfRangeException>(() => memory.WithLimits(new ResourceLimits(-1)));
+    }
+
+    /// <summary>
+    ///     Reads a text through a resolver, answering the text or the decision that refused it.
+    /// </summary>
+    private static (string? Text, PathDecision Decision) Read(IResourceResolver resolver, string reference, ContentLocation referrer)
+    {
+        if (!resolver.TryOpen(reference, referrer, out var resource, out var decision))
+        {
+            return (null, decision);
+        }
+
+        using (resource)
+        {
+            return (new StreamReader(resource.Stream).ReadToEnd(), decision);
+        }
+    }
 }

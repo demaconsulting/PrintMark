@@ -41,12 +41,11 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 - **No vector bridge.** CanvasNet has no operation that gives a diagram as a vector scene or display list, and no writer
   of PDF content: its PDF package only reads and rasterizes PDF files. PdfKit writes content operators and has no
   knowledge of SVG. Something in PrintMark therefore has to turn SVG text into PdfKit operations.
-- **SVG output exists but is mostly not public.** CanvasNet writes SVG for the three diagram kinds, for MathML, and for
-  an SVG source, but the methods that return the SVG text and the typed SVG model are internal to the package. The only
-  public way to get the SVG text is the file-based operation of its viewer (`ImageRenderer.Execute`, with an output file
-  of the `.svg` kind): it reads the source from a path and writes the SVG to a path. There is no overload that takes a
-  stream or bytes and none that returns the text. An upstream request for a public in-memory operation (CanvasNet issue
-  184) is open; when it is delivered, `CanvasNetSvgExport` is the one place that changes.
+- **SVG output is public and in memory.** CanvasNet writes SVG for the three diagram kinds, for MathML, and for an SVG
+  source, and its viewer gives the SVG text, with the natural size and the notes, from a stream and a logical location
+  (`CanvasNetViewer.RenderSvg`), reading every file that the source names through a resolver that the caller supplies.
+  This replaced the file-based operation that this investigation started from (a source read from a path and the SVG
+  written to a path, with no overload that takes a stream); `PictureRenderer` is the one place that calls it.
 - **The SVG that CanvasNet writes is a small, regular subset.** A census of diagrams of all Mermaid, PlantUML, and
   Vega-Lite kinds shows the elements `svg`, `g`, `path`, `rect`, `line`, `circle`, `text`, and `title`; colors, strokes,
   dashes, caps, font attributes, text anchors, and `translate` and `matrix` transforms; and the fonts of the Liberation
@@ -76,26 +75,26 @@ from the natural drawing, and the renderer wrote one image object inside the fig
 ##### Problem B: how to get the SVG text of a diagram
 
 - **B1**: Use the public file-based operation of CanvasNet in a private scratch folder (FileScope's `ScratchDirectory`),
-  confined to that folder, behind one internal seam (`CanvasNetSvgExport`). Chosen, as the interim route: Uses only
-  advertised, public features; the seam is replaced in one place when an in-memory operation exists. Costs about half a
-  second per distinct diagram (the result is kept for the compile).
+  confined to that folder, behind one internal seam. Rejected now (it was the interim route, and it was used until the
+  in-memory operation existed): it cost about half a second per distinct diagram, needed a folder that was not content
+  of the document, copies of the approved data files, and a rewrite of the data addresses of a chart, and made a chart's
+  files depend on a policy of the tool instead of the resolver of the caller.
 - **B2**: Call the internal methods of CanvasNet by reflection. Rejected: Fast and file free, but it breaks the rule
   that shared packages are used by their advertised features and not their internals, breaks with the next prerelease,
   fails under trimming, and is a review and security risk.
-- **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case; the interim
-  route plus an upstream request is cheaper than a second change later.
-- **B4**: Use the scratch folder in every compile, whatever the scope. Chosen (this reverses the first decision, which
-  guarded the scratch folder behind a trusted scope and drew a diagram as pixels in a confined compile): the folder is
-  created and read by the tool itself, never by document content, so the promises of a scope (no file for no scope, and
-  the roots and links of a contained scope) are about the content of the document and stay true; a confined build gets
-  vector diagrams instead of blurry, unsearchable pixels. CanvasNet itself stays confined to the folder.
+- **B3**: Wait and draw SVG files only. Rejected: Misses the goal for diagrams, which are the common case.
+- **B4**: Use the scratch folder in every compile, whatever the scope. Rejected with B1: it gave a confined build vector
+  diagrams, but only because the folder was the tool's own and always open.
+- **B5**: Use the in-memory operation of the viewer (`RenderSvg`) with a resolver, behind one internal seam
+  (`PictureRenderer`). Chosen: it uses an advertised, public feature, makes no file, folder, or temporary file, gives
+  deterministic text, and lets the resolver of the caller be the whole file policy (the data of a chart, an include, and
+  the images of an SVG are read relative to the picture through it).
 
-The consequence of B1 and B4 is that the scratch folder is the tool's own, always open: PrintMark always has access to
-the folder it creates, whatever the file scope of the compile (none, contained, or trusted), and the scope is neither
-consulted nor widened. An SVG *file* does not need the scratch folder at all, because its bytes are read through the
-scope and translated in memory, so it is a vector drawing with any scope. If the
-scratch folder cannot be created or written, the diagram falls back to pixels with the warning `PM0038` (an error in a
-strict project), and it is never an error of its own.
+The consequence of B5 is that the tool has no file access of its own: a diagram is a vector drawing under every file
+access of the compile (no resolver, a scope that confines file access, a trusted scope, or files held in memory), and so
+is an SVG file, whose bytes are read through the resolver and translated in memory. If the renderer fails for a reason
+that is not a mistake in the diagram, the diagram is a problem of its own (`PM0026`); a diagram that the translator
+cannot draw exactly falls back to pixels with the warning `PM0038` (an error in a strict project).
 
 ##### Text strategy
 
@@ -172,8 +171,9 @@ viewers or printers with vector figures is reported, the natural place for an op
 
 - **Determinism.** The translation reads no clock, no random value, and no machine font; operations keep the order of
   the picture; coordinates are computed with `double` in a fixed order; the numbers are written by PdfKit with invariant
-  formatting; and the name of the scratch folder never enters the output (error messages have it replaced by the logical
-  name `picture.mmd`). The same SVG gives equal drawings, and the same document gives the same bytes.
+  formatting; and no folder name enters the output (there is no scratch folder, and an error message names the logical
+  location of the picture, such as `picture.mmd`). The same SVG gives equal drawings, and the same document gives the
+  same bytes.
 - **PDF/UA.** The drawing is written inside the marked content of the figure element, with the alternative text and the
   bounding box, or as a layout artifact for a decorative picture; the structure logic of the renderer is unchanged, and
   all text is in embedded fonts. The accessibility check of PdfKit runs on every compile and is empty for vector
@@ -303,6 +303,7 @@ picture and not faster. A caller that gets a reason draws the picture as pixels;
 
 #### Callers
 
-`ImageLibrary` calls `TryTranslate` for an SVG file (its bytes read through the file scope) and for the SVG that
-`CanvasNetSvgExport` wrote for a diagram, and keeps the resulting `VectorDrawing` in the `Picture`. The block layouter,
-the paginator, and the page layout carry the drawing to the renderer, and `VectorPainter` draws it.
+`ImageLibrary` calls `TryTranslate` for the SVG text that `PictureRenderer` obtained from CanvasNet in memory, for an
+SVG file (its bytes read through the content resolver, with the images and nested SVG files that it links read through
+the same resolver) and for a diagram alike, and keeps the resulting `VectorDrawing` in the `Picture`. The block
+layouter, the paginator, and the page layout carry the drawing to the renderer, and `VectorPainter` draws it.

@@ -24,7 +24,7 @@ package SharedPackages {
     }
 
     part def CanvasNetPackage {
-        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels, and writes diagrams and SVG pictures as SVG text (paths and text elements) through its file-to-file viewer operation. */
+        doc /* Shared Package: DemaConsulting.CanvasNet.Viewer, which draws SVG pictures and Mermaid, PlantUML, and Vega-Lite diagrams, and decodes raster pictures, into pixels, and gives diagrams and SVG pictures as SVG text (paths and text elements) in memory from a stream and a location, reading every file that a picture names (the image of an SVG, the data of a chart, the include of a diagram) through the resolver that it is given. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/canvas-net.md");
@@ -34,7 +34,7 @@ package SharedPackages {
     }
 
     part def FileScope {
-        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots; whole-file reads (also non-throwing), glob matching, atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, and scratch workspaces with link creation for the tests and the self-validation. */
+        doc /* Shared Package: DemaConsulting.FileScope, the file and path access of the library and the tool: a caller-chosen scope with a base folder, a link mode (follow, within, or block), and roots; whole-file reads (also non-throwing), glob matching, atomic output writes, a crash-safe log stream, existence checks, real-path reporting and file identity, a resolver of resources (a scope is one) with files held in memory, overlays that put memory over a scope, and limits on the size and number of resources, and scratch workspaces with link creation for the tests and the self-validation. */
 
         metadata info : SoftwareInfo {
             designFiles = ("docs/design/shared/file-scope.md");

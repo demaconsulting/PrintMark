@@ -31,18 +31,8 @@ public class ImageLibraryPictureTests
     ///     No file-system trick is used (a lock, a permission), because none of them behaves the same on every system.
     /// </summary>
     private static ImageLibrary LibraryWithUnreadable(ScratchDirectory scratch, string unreadableName, string[] folders) =>
-        new(
-            scratch.Scope,
-            folders,
-            (string path, out byte[]? content, out PathDecision decision) =>
-            {
-                if (FsPath.ToForwardSlashes(path).EndsWith(unreadableName, StringComparison.Ordinal))
-                {
-                    throw new IOException($"The file '{path}' is being used by another process.");
-                }
+        new(new FaultyResolver(scratch.Scope, unreadableName), folders);
 
-                return scratch.Scope.TryReadAllBytes(path, out content, out decision);
-            });
     /// <summary>
     ///     Proves that a raster format that a PDF file cannot embed as it is (a 24-bit BMP) is decoded to pixels and is usable.
     /// </summary>

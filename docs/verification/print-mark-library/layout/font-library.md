@@ -97,6 +97,12 @@ reported or that stops the other faces from loading is a failure.
 - `FontLibrary_CustomFonts_NullScope_ReportsFacesAndFallsBackToBundledFont`: loading two families with no file scope
   reports one `PM0018` error per named face (three), each saying that there is no file scope and naming the file,
   defines no family, and resolves both families to the bundled sans-serif face, with no exception.
+- `PrintMarkCompiler_Compile_Resources_ThemeAssetsInMemory_FontAndImageAreUsed` and
+  `PrintMarkCompiler_Compile_Resources_ThemeWithItsOwnResolver_FontAndImageAreUsed` (through the public compiler,
+  `PrintMark-FontLibrary-CustomFontsResources`; see *Compiler Verification*): the custom font of a theme whose files are
+  held in memory, or that the theme brings in a resolver of its own, is read through the resolver and used for the text,
+  with no file and no diagnostic, while `FontLibrary_CustomFonts_Load_UnusableFiles_AreReportedAndTheRestLoads` shows
+  that a file that the resolver cannot give is reported and the rest still loads.
 - `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces` (system test,
   `PrintMark-FontLibrary-GlyphFallback`): a paragraph with Latin text, a check mark, a cross, a warning sign, an arrow,
   and an emoji compiles without a `PM0035`, the saved file embeds the fallback faces as subsets, and the text extracts

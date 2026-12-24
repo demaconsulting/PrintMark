@@ -57,7 +57,8 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
 - `Themes`: themes that the host holds as text, a list of `ThemeSource` (`new ThemeSource(name, text)`, or
   `ThemeSource.FromStream` and `ThemeSource.FromFile`). They apply after `ThemeFiles` and below the `overrides` of the
   project. A theme source works as a theme file in its `BaseFolder`: its fonts and images are found there, then on the
-  resource path, through the scope. It can extend only `default`. A bad theme is a `PM0012` error of the load, and it is
+  resource path, through the scope (or through its own `Resources` resolver, for a theme that brings its assets, for
+  example in memory). It can extend only `default`. A bad theme is a `PM0012` error of the load, and it is
   not attached when the project attaches its files.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
@@ -65,6 +66,18 @@ the PDF/A level, and whether the sources are attached. They win over the project
 compiled without a project takes its themes in `CompileOptions.Themes`, with the same `ThemeSource` type, layered
 between the built-in theme and the page size, justification, and numbering options; a project does not use
 `CompileOptions.Themes`.
+
+## Resources and memory
+
+A project reads every file through its own scope: `PrintMarkProject.Load` takes a `Scope`, and there is no overload
+with another resolver. A compilation of plain Markdown sources reads the files that the document names (pictures, the
+data file of a chart, a file that an SVG links to, linked files) through `CompileOptions.Resources`, which is any
+resolver of DemaConsulting.FileScope: a `Scope` with its roots and link mode as the policy, or a `MemoryResources` that
+holds files in memory. With the Markdown as `MarkdownSource` values (`MarkdownSource.FromResource` reads one through a
+resolver), the resources in memory, and the PDF as a stream or bytes, no file is read or written. A `MemoryResources`
+on top of a scope (`memory.Overlay(scope)`) serves some files from memory and the rest from the scope.
+`CompileOptions.ResourceLimits` bounds every resource (16 MiB each by default). `CompileOptions.ImageScope` is
+superseded by `Resources` and still works. See [[files]] for what a picture may read.
 
 ## List indexes in Meta
 

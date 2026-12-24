@@ -29,23 +29,30 @@ All public types are immutable and safe to share between threads.
   sources and for a loaded project.
 - `CompileOptions` (sealed class with `init` properties): `Title`, `Author`, `Subject`, `Keywords` (a read-only copy of
   the list that is set), `Language` (default `en-US`), `PageSize`, `Justify`, `NumberHeadings`, `PdfA`, and
-  `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default
-  none), `CompressStreams` (default on), `ImageScope` (the scope through which pictures are read, default none), and
-  `LinkBaseUrl` (default none), and `Themes` (the themes given as text for a compilation of Markdown sources, a
-  read-only copy, default empty, null entries rejected). The options remember whether `Language` and `Keywords` were
-  set (the internal
-  `LanguageSet` and `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the
-  place of the project's value, while an option that is not set leaves the project's value alone.
+  `AttachSources` (all four `null` by default, so that the theme or the project decides), `CreationDate` (default none),
+  `CompressStreams` (default on), `Resources` (the content resolver through which pictures, the files that pictures
+  name, and the fonts and images of themes are read, default none), `ResourceLimits` (the limits that apply to every
+  resource read through it, default 16 MiB for each resource and no limit on the number; a negative limit makes the
+  constructor of the compiler throw `ArgumentOutOfRangeException`), `ImageScope` (superseded by `Resources`: the scope
+  through which pictures are read, default none, used only when `Resources` is not set), and `LinkBaseUrl` (default
+  none), and `Themes` (the themes given as text for a compilation of Markdown sources, a read-only copy, default empty,
+  null entries rejected). The options remember whether `Language` and `Keywords` were set (the internal `LanguageSet`
+  and `KeywordsSet`): a value that is set, also `en-US` or an empty list, counts as given and takes the place of the
+  project's value, while an option that is not set leaves the project's value alone.
 - `CompileResult` (record): `Diagnostics` (a read-only copy of the list given; the list and its entries must not be
   null), `PageCount` (at least 1), and `Success` (no diagnostic of severity error).
 - `MarkdownSource` (record): `Name` (not null, empty, or white space, unique within one compilation) and `Text` (not
-  null, may be empty); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte
-  order mark.
+  null, may be empty); `Location` (the name as a logical location: a rooted name has the root as its folder and its file
+  name); `FromFile(scope, path)` reads UTF-8 through the scope that the caller supplies and honors a byte order mark;
+  `FromResource(resolver, reference, referrer)` reads UTF-8 (at most 16 MiB) through a resolver and names the source by
+  the location where the resource was found, so the pictures of that Markdown are looked for next to it.
 - `ThemeSource` (record): `Name` (not null, empty, or white space; the `Source` of every diagnostic of the theme),
-  `Text` (not null; the YAML of a theme file, may be empty, which is reported when the theme is applied), and
-  `BaseFolder` (an `init` property, not null, empty by default; the folder of the file scope that the fonts and images
-  of the theme are looked for in). `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the
-  stream open; `FromFile(scope, path)` reads UTF-8 through the scope and sets `BaseFolder` to the folder of the path.
+  `Text` (not null; the YAML of a theme file, may be empty, which is reported when the theme is applied), `BaseFolder`
+  (an `init` property, not null, empty by default; the folder, a location in the resolver, that the fonts and images of
+  the theme are looked for in), and `Resources` (an `init` property, null by default: the resolver that this theme's
+  fonts, images, and templates are read through, when the theme brings its own, for example in memory).
+  `FromStream(name, stream)` reads UTF-8 (a byte order mark honored) and leaves the stream open; `FromFile(scope, path)`
+  reads UTF-8 through the scope, sets `BaseFolder` to the folder of the path, and sets `Resources` to the scope.
 - `PrintMarkProject` (sealed class): the result of loading; its public members are `Diagnostics`, `HasErrors`,
   `Metadata`, `ResolvedOutputPath`, and `InputFiles`, and its static `Load` and `LoadFiles`. Internally it also holds
   the document specification, the sources that were read, the PDF information, the layered theme tree, the loaded fonts,
@@ -118,8 +125,8 @@ The private core that every `Compile` overload calls, for sources with or withou
    size, justification, and heading numbers stay as given because they are the highest level of the theme precedence.
    Without a project the same merge (`MergeInfo`) is done after the parse (step 3) with the metadata of the front matter
    of the sources (see *Plain sources and front matter*).
-3. Build the link targets (`LinkTargets`) from the names of the sources, or from the file scope when there is one (the
-   scope of the project, the scope of the call, or `ImageScope`), with the base address (options before project) and the
+3. Build the link targets (`LinkTargets`) from the names of the sources, or from the content resolver when there is one
+   (see *The content resolver*), with the base address (options before project) and the
    strict flag of the project; parse with `MarkdownParser.Parse(sources, links)`; start the diagnostics with those of
    the parser; without a project read the front matter (step 2); when the document has no blocks add the note `PM0009`.
 4. Choose the title (see *Title*), then the theme. With a project the layers of the project (or the built-in theme) and
@@ -129,19 +136,19 @@ The private core that every `Compile` overload calls, for sources with or withou
    `ThemeBinder.Bind` types the result; the problems of a theme that belongs to a project were reported when the
    project loaded, so they are added only without a project, where the problems of the theme sources come first.
 5. Create the fonts (`FontLibrary`, with the custom fonts of the project; without a project the custom fonts of the
-   theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the resource scope), the
-   metadata (the project metadata, or without a project the metadata of the front matter, with the title added), and the
-   images (`ImageLibrary` of the resource scope, or none), where the resource scope of a compilation without a project
-   is the scope of the call, else `ImageScope`, else none; split the document into the parts the paginator lays out
-   (`CreateParts`: one part without a project, else one per part of the project with the blocks of its sources, the
-   fields of its front matter, the generated documents, and the flag of the part that says whether its headings are in
-   the contents (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics
-   through `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`,
-   `PM0024`, `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, or `PM0041` becomes an error, so a missing
-   figure or logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost its vector
-   drawing, or a cross-reference to a label that does not exist (a duplicate label, a target without a number) cannot
-   pass a strict build, while the placeholder text, the pixels, or the question mark is still laid out; every other
-   layout warning, and every diagnostic without a project, is added as it is.
+   theme are loaded here with `CustomFonts.Load` only when the theme defines any, through the content resolver and the
+   resolvers of the theme sources, with the size limit of the resource limits), the metadata (the project metadata, or
+   without a project the metadata of the front matter, with the title added), and the images (`ImageLibrary` of the
+   content resolver and the limits, or none); split the document into the parts the paginator lays out (`CreateParts`:
+   one part without a project, else one per part of the project with the blocks of its sources, the fields of its front
+   matter, the generated documents, and the flag of the part that says whether its headings are in the contents
+   (`InToc`, from `toc` of the part)); lay out with `Paginator.Paginate`; add the layout diagnostics through
+   `ApplyStrictToLayout`: in a strict project (`Spec.Strict`) a warning with the code `PM0019`, `PM0022`, `PM0024`,
+   `PM0025`, `PM0026`, `PM0035`, `PM0038`, `PM0039`, `PM0040`, or `PM0041` becomes an error, so a missing figure or
+   logo, a diagram or chart that cannot be drawn, a character that no font has, a picture that lost its vector drawing,
+   or a cross-reference to a label that does not exist (a duplicate label, a target without a number) cannot pass a
+   strict build, while the placeholder text, the pixels, or the question mark is still laid out; every other layout
+   warning, and every diagnostic without a project, is added as it is.
 6. Work out PDF/A and attachments: the level (options, else project, else none), the files to embed
    (`CollectAttachments`), and the date (`DocumentDate`); render with `PdfRenderer.Render` and the settings; add the
    renderer diagnostics.
@@ -157,29 +164,55 @@ single exception of PDF/A and attachments (see *PDF/A and attachments*), which n
 of the clock. The internal `CompileOptions.ProducerOverride` (not public API; the project merge carries it) replaces the
 producer text, so that a test which stores the hash of a file does not depend on the version of the build.
 
+#### The content resolver
+
+Every file that the content of a document needs (the pictures, the files that pictures name, the fonts and images of
+themes, and the files that links point at) is read through one `IResourceResolver` of FileScope, chosen once per
+compilation in `CompileCore`:
+
+1. the scope of the project (`LinkScope`), when a project is compiled (a project reads through its own scope; there is
+   no project loader for a resolver, because a resolver has no way to list files for the globs of a project);
+2. else `CompileOptions.Resources`;
+3. else the scope given to the file overload (`Compile(sources, scope, path)`), which then reads content and writes the
+   PDF file; when `Resources` is also set it reads the content and that scope only writes the PDF file;
+4. else `CompileOptions.ImageScope`, which is superseded by `Resources` and behaves like it set to the scope.
+
+The compiler never builds an overlay itself. A host that wants some files from memory and the rest from a folder passes
+`memory.Overlay(scope)` as `Resources`, and the order matters: only a layer of files held in memory above a scope lets a
+path that memory cannot hold (an absolute path, a path through the parent folder) fall through to the scope, which then
+judges it by its roots and links, while a scope above memory is final (its refusal stands and memory is never asked).
+The limits of the options (`ResourceLimits`, default 16 MiB for each resource and no limit on the number) are applied to
+the resolver once (`WithLimits`) by the image library and by the custom fonts, so a limit on the number counts the
+distinct resources of one compilation; the constructor of the compiler rejects a negative limit.
+
+The theme sources are read through the resolver of the theme when it has one (`ThemeSource.Resources`); for a
+compilation without a project those resolvers are layered below the content resolver for the custom fonts and the layer
+images, so a theme that ships its own assets in memory needs no folder. A resolver that is not a scope has no folder
+listing, so a template image whose path has a field in it (such as `{part.hero}`) is looked for in the base folder only.
+
+A compilation whose Markdown is given as `MarkdownSource` text, whose resources are in memory, and whose PDF is a stream
+or bytes needs no file: the library has no file access of its own, the same input gives the same bytes from memory, from
+a trusted scope, and from memory over a scope, and the PDF/A and accessibility checks pass for it.
+
 #### Compile overloads
 
 `Compile(sources, out result)` is the byte overload. The stream overload requires a non-null, writable stream
 (`ArgumentNullException` and `ArgumentException` naming `output`), compiles into memory first, and then writes all bytes
 in one call, so a failed compilation never leaves partial output; the stream is not closed, and an exception of the
 stream itself reaches the caller unchanged. Neither the byte nor the stream overload writes a file, but both read
-resources through `ImageScope` when the options give one (the pictures of the Markdown, and the fonts and images of the
-theme sources); with no `ImageScope` they access no file, and a missing resource is a diagnostic. The one file access
-that the library makes for itself is the private scratch folder in which CanvasNet writes the SVG of a diagram
-(*SvgTranslator Design*); it is part of the tool, not content of the document, so the library always has access to it
-whatever the scope, and a compile with no scope, with a contained scope, or with a trusted scope draws the diagram as
-vector graphics, and neither consults nor widens the scope for the diagram itself; only a folder that cannot be made
-gives pixels, with the warning
-`PM0038` that says why. An SVG file is read through the scope and is a vector drawing whatever the scope. A picture
-makes the compiler read no file of its own choice: the files that an SVG picture names (an image, a nested SVG, a `use`)
-and the file that a PlantUML diagram includes are loaded by no scope (none, one that confines file access, or a
-trusted one), also when they are inside the roots, because the library gives CanvasNet the bytes of the picture only and
-a policy that denies every file (see *File access of the pictures* in *ImageLibrary Design*); a diagram that needs
-such a file is reported as `PM0026`, an SVG is drawn without it. The one exception is the data file of a Vega-Lite
-chart: a relative address is resolved against the folder of the chart (the Markdown file for a fence), and the file is
-read only when the file scope of the compile permits it (anywhere under a trusted scope, inside the roots under a scope
-that confines file access, with the link mode applied); a file that the scope refuses is reported as `PM0026` with a
-message that names the confinement, and `PM0026` is an error in a strict project.
+resources through the content resolver when the options give one (`Resources`, or the older `ImageScope`): the pictures
+of the Markdown, the files that the pictures name, and the fonts and images of the theme sources; with neither they
+access no file, and a missing resource is a diagnostic. The library makes no file access of its own: a diagram is drawn
+in memory (CanvasNet gives its SVG text, see *SvgTranslator Design*), so a compile with no resolver, with a contained
+scope, with a trusted scope, or with files in memory draws the diagram as vector graphics, and the resolver is not
+consulted for a diagram that names no file. An SVG file is read through the resolver and is a vector drawing whatever
+the resolver is. The files that a picture names (the image or nested SVG of an SVG picture, the data file of a Vega-Lite
+chart, the file that a PlantUML diagram includes) are read through the same resolver, relative to the folder of the
+picture (the Markdown file for a fence), and are judged by it alone: the roots, the link mode, and the links of a scope,
+or whatever a resolver of the caller refuses, apply (see *File access of the pictures* in *ImageLibrary Design*). A file
+that the resolver refuses leaves an SVG drawn without it (reported as the warning `PM0024`) and a diagram that needs it
+reported as `PM0026` with a message that names the confinement; `PM0026` is an error in a strict project. Under a
+trusted scope an SVG link or an include to any readable file is read, which is what a trusted scope means.
 
 The file overload requires a scope that is not null and a path that is not null, empty, or white space
 (`ArgumentNullException` naming `scope` or `outputPath`, `ArgumentException` naming `outputPath`), compiles first, and
@@ -264,15 +297,16 @@ as a theme file, and it is read by `ThemeLayers.FromSource` (see *ThemeLayers De
   dropped silently by every compilation). The theme and the fonts of a project are typed and loaded when the project is
   loaded, through its scope, so a project takes its list in `ProjectOverrides.Themes`, the sibling of `ThemeFiles`,
   where `ProjectLoader.BuildTheme` layers it. `CompileOptions.Themes` is therefore not used when a project is compiled
-  (the same split that `ImageScope` has); it is ignored, not rejected, so one options object serves both.
+  (the same split that `Resources` has); it is ignored, not rejected, so one options object serves both.
 - **Order.** Without a project: built-in theme, the sources in list order, the scalar options (`PageSize`, `Justify`,
   `NumberHeadings`). With a project: built-in theme, theme files of the project, the theme files and then the sources of
   the overrides, the heading numbering, the `overrides` key of the project file, the scalar options.
 - **Resources.** A source behaves as a theme file in its `BaseFolder`: fonts and layer images are looked for there first
-  and, for a project, then in the resource path of the project, always through the scope of the compilation (the project
-  scope; for a plain compilation the scope of the call, else `ImageScope`). A path that the scope refuses or that does
-  not exist is PM0018 (font) or PM0019 (layer image), never an exception. With no scope at all a font file cannot be
-  read: `CustomFonts.Load` takes a null scope, reports PM0018 for each face, and marks the family unusable, so the
+  and, for a project, then in the resource path of the project, always through the resolver of the theme source when it
+  has one, else through the content resolver of the compilation (the project scope; for a plain compilation
+  `Resources`, else the scope of the call, else `ImageScope`). A path that the resolver refuses or that does
+  not exist is PM0018 (font) or PM0019 (layer image), never an exception. With no resolver at all a font file cannot be
+  read: `CustomFonts.Load` takes a null resolver, reports PM0018 for each face, and marks the family unusable, so the
   bundled sans-serif face is used; the layer image is reported by the empty `ImageLibrary`. `BaseFolder` that does not
   exist is not an error by itself.
 - **Problems** (no new codes). Invalid YAML, a missing or other header, a root that is not a map, `extends` other than
@@ -401,8 +435,9 @@ reader can still read.
 - **DocumentModel**: the document, `Heading`, and `InlineText` (for the title and the generated parts).
 - **PdfKit** (Shared Package): opening the finished file, the accessibility and PDF/A checkers, and the associated-file
   relationship.
-- **FileScope** (Shared Package): reads the Markdown files and writes the PDF file through the scope of the caller; see
-  *FileScope Integration Design*.
+- **FileScope** (Shared Package): reads the Markdown files and writes the PDF file through the scope of the caller, and
+  reads the content of the document through the content resolver of the caller (a scope, files held in memory, an
+  overlay, or a resolver of the caller's own) with the limits of the options; see *FileScope Integration Design*.
 
 ### Callers
 

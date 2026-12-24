@@ -157,7 +157,8 @@ Liberation Serif; Courier New, Consolas, and `monospace` to Liberation Mono). Fo
 are never used.
 
 Face files are TrueType (`.ttf`) or CFF OpenType (`.otf`) files. Their paths are relative to the theme file and are then
-looked up in the `resource-path` of the project, and they are read through the file scope, so the file access policy
+looked up in the `resource-path` of the project, and they are read through the file scope (the content resolver, in the
+library), so the file access policy
 applies. Both kinds are subset, so the PDF file embeds only the glyphs that the document shows. A few cases are reported
 as `PM0018`:
 

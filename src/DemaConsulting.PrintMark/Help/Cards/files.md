@@ -49,11 +49,12 @@ examples:
       var project = PrintMarkProject.Load(scope, "printmark.yaml");
       var result = new PrintMarkCompiler().Compile(project, scope, "out/document.pdf");
 ---
-The library never touches the file system by itself, with one exception for diagrams (see below). Every file
-that it reads or writes goes through a `Scope` of DemaConsulting.FileScope that the host creates and owns, so
-the host decides the base folder, the way links are treated, and the allowed roots. The snippet [[#open]] uses
-`Scope.Trusted`, which follows links like a command-line tool; `Scope.Create` gives a boundary with the link
-modes `follow`, `within` (a link must stay inside an allowed root), and `block` (no links at all).
+The library never touches the file system by itself. Every file that it reads or writes goes through a `Scope` of
+DemaConsulting.FileScope that the host creates and owns, so the host decides the base folder, the way links are treated,
+and the allowed roots. The snippet [[#open]] uses `Scope.Trusted`, which follows links like a
+command-line tool; `Scope.Create` gives a boundary with the link modes `follow`, `within` (a link must stay inside an
+allowed root), and `block` (no links at all). A host that compiles plain sources can give a resolver instead of a
+scope (see *Content resolver*), for example files held in memory.
 
 ## Where paths start
 
@@ -65,30 +66,35 @@ A Pandoc defaults file is the exception: its paths start at the base folder of t
 
 - Markdown files and metadata files: as named in the project.
 - Images of a figure: the folder of the Markdown file, then each folder of `resource-path`, then the path as
-  written. The project [[#project]] finds the picture [[#gate]] of [[#visit]] in `assets`.
+  written. The project [[#project]] finds the picture [[#gate]] of [[#visit]] in
+  `assets`. The search goes on past a missing file and stops at the first file that the scope refuses; the message
+  of `PM0024` gives the reason.
 - Fonts and images of a theme: the folder of the theme file, then `resource-path`.
-- When plain sources are compiled without a project, figure images are read only through the image scope that the host
-  sets in the compiler options; without one, no image file is readable.
+- Plain sources compiled without a project read the files that they name through the resolver in the compiler options
+  (`Resources`); without one, no file is readable.
 
-## The one file the library makes
+## Content resolver
 
-A diagram (Mermaid, PlantUML, or Vega-Lite) is written into the PDF file as vector graphics with real text. To do that,
-the library creates a private temporary folder, lets the diagram renderer work only inside it, and deletes it at once;
-the diagram renderer can read no other file. The folder is part of the tool, not content of the document, so the library
-always has access to it, whatever the scope: with no scope, a scope that enforces roots (the `within` and `block`
-modes), or `Scope.Trusted`, a diagram is a vector drawing. The scope is not consulted and not widened. Only a folder
-that cannot be made or written gives pixels, with the warning `PM0038` (an error in a strict project) that says why.
-An SVG file needs no folder, because it is read through the scope, so it is a vector drawing with any scope.
+A resolver is the one policy for every file that a document names: pictures, the data file of a Vega-Lite chart, a
+file that an SVG links to or a diagram includes, linked files, and the fonts and images of a theme. A scope is a
+resolver, with its roots and link mode as the policy. A host can also hold files in memory (`MemoryResources`), so
+that a document is compiled with no file at all: the Markdown as named text, the resources in memory, and the PDF as
+a stream or bytes. To serve some files from memory and the rest from a scope, the memory goes first
+(`memory.Overlay(scope)`); with the scope first, its refusal of a rooted path is final. Every file is limited
+(16 MiB by default). A project reads every file through its own scope.
 
-A picture never makes the library read another file of its own choice. An SVG that links to an image or uses another
-file and the file that a PlantUML diagram includes are not loaded, whatever the scope (none, one that confines file
-access, or `Scope.Trusted`), also when the file is inside an allowed root; a diagram that needs such a file is reported
-as `PM0026`. The one exception is the data file of a Vega-Lite chart (`"data": {"url": "data.csv"}`): a relative
-address starts at the folder of the chart (the Markdown file for a fence), and the file is loaded only where the scope
-allows it, anywhere with a trusted scope and inside the roots with a scope that confines file access; a file that the
-scope refuses is `PM0026` with a message that names the confinement, an error in a strict project. Put everything else
-that a picture shows into the picture itself. A loaded project can be compiled by several threads at once, because every
-compilation keeps its own pictures.
+## What a picture may read
+
+A diagram (Mermaid, PlantUML, or Vega-Lite) is written into the PDF file as vector graphics, in memory: no temporary
+folder and no file is made. A picture reads another file only through the resolver, starting at the folder of the
+picture (of the Markdown file for a diagram in a fence): the data file of a chart, a file that a PlantUML diagram
+includes, and a file that an SVG links to. The scope is the policy, as for an image: a scope that confines file access
+(`within`, `block`) refuses a file outside the allowed roots, and `Scope.Trusted` reads any readable file.
+
+A chart or diagram whose data or include is refused is `PM0026` with the reason, and its source is shown as code. A
+link of a picture that is refused is `PM0024`, and the picture is drawn without it. An SVG that links to a picture is
+still drawn as pixels (`PM0038`), also when the link is read. A loaded project can be compiled by several threads at
+once, because every compilation keeps its own pictures.
 
 ## Writing
 

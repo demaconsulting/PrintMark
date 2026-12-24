@@ -117,7 +117,7 @@ internal static class ThemeLayers
     /// <param name="diagnostics">Receives problems.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the text unusable.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> or <paramref name="resourcePaths"/> is null.</exception>
-    public static YamlMap? FromSource(ThemeSource source, Scope? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
+    public static YamlMap? FromSource(ThemeSource source, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(resourcePaths);
@@ -137,7 +137,9 @@ internal static class ThemeLayers
             return null;
         }
 
-        return scope is null ? tree : ResolveResources(tree, scope, source.BaseFolder, resourcePaths);
+        // A theme that carries its own resolver reads its fonts, images, and templates through it
+        var resolver = source.Resources ?? scope;
+        return resolver is null ? tree : ResolveResources(tree, resolver, source.BaseFolder, resourcePaths);
     }
 
     /// <summary>
@@ -148,7 +150,7 @@ internal static class ThemeLayers
     /// <param name="resourcePaths">The resource folders of the project.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <returns>One entry per source, in order; the entry of a source that is unusable is <see langword="null"/>.</returns>
-    public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, Scope? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
+    public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
@@ -395,7 +397,7 @@ internal static class ThemeLayers
     /// <param name="resourcePaths">The resource folders searched after <paramref name="folder"/>. Must not be null.</param>
     /// <returns>A new tree; the one that was passed in is not changed.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument other than <paramref name="folder"/> is null.</exception>
-    public static YamlMap ResolveResources(YamlMap tree, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
+    public static YamlMap ResolveResources(YamlMap tree, IResourceResolver scope, string folder, IReadOnlyList<string> resourcePaths)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(scope);
@@ -417,7 +419,7 @@ internal static class ThemeLayers
     /// <param name="folder">The folder of the file that holds the tree, as a path of the scope.</param>
     /// <param name="resourcePaths">The resource folders searched after the folder of the file.</param>
     /// <returns>The tree with the image paths rewritten.</returns>
-    private static YamlMap ResolveImages(YamlMap map, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
+    private static YamlMap ResolveImages(YamlMap map, IResourceResolver scope, string folder, IReadOnlyList<string> resourcePaths)
     {
         if (map.Find("page-templates") is not { Value: YamlMap templates } entry)
         {
@@ -522,7 +524,7 @@ internal static class ThemeLayers
     /// <param name="folder">The folder of the file that holds the tree.</param>
     /// <param name="resourcePaths">The resource folders.</param>
     /// <returns>The tree with the font paths rewritten.</returns>
-    private static YamlMap ResolveFonts(YamlMap map, Scope scope, string folder, IReadOnlyList<string> resourcePaths)
+    private static YamlMap ResolveFonts(YamlMap map, IResourceResolver scope, string folder, IReadOnlyList<string> resourcePaths)
     {
         if (map.Find("fonts") is not { Value: YamlMap fonts } fontsEntry)
         {
@@ -566,7 +568,7 @@ internal static class ThemeLayers
     ///     The path of the file where it exists; else the path against the first folder where the text is a valid path, so
     ///     that a later problem names a path that includes the origin; else the text.
     /// </returns>
-    private static string FindFont(Scope scope, string folder, IReadOnlyList<string> resourcePaths, string text)
+    private static string FindFont(IResourceResolver scope, string folder, IReadOnlyList<string> resourcePaths, string text)
     {
         var first = string.Empty;
         foreach (var baseFolder in new[] { folder }.Concat(resourcePaths))
@@ -607,7 +609,7 @@ internal static class ThemeLayers
     /// <param name="resourcePaths">The resource folders.</param>
     /// <param name="text">The path as written, with a field.</param>
     /// <returns>The path with the folder in front, still holding the field; the text when it is not a valid path.</returns>
-    private static string FindTemplate(Scope scope, string folder, IReadOnlyList<string> resourcePaths, string text)
+    private static string FindTemplate(IResourceResolver scope, string folder, IReadOnlyList<string> resourcePaths, string text)
     {
         var open = text.IndexOf('{', StringComparison.Ordinal);
         var slash = text[..open].LastIndexOfAny(['/', '\\']);
@@ -638,11 +640,23 @@ internal static class ThemeLayers
     /// <param name="scope">The file scope.</param>
     /// <param name="path">The path.</param>
     /// <returns><see langword="true"/> when the scope allows the question and the file exists.</returns>
-    private static bool Exists(Scope scope, string path)
+    private static bool Exists(IResourceResolver scope, string path)
     {
         try
         {
-            return scope.TryFileExists(path, out var exists, out _) && exists;
+            if (scope is Scope fileScope)
+            {
+                return fileScope.TryFileExists(path, out var exists, out _) && exists;
+            }
+
+            // Any other resolver is asked to open the file: a miss and a refusal are both "no"
+            if (!scope.TryOpen(path, ContentLocation.Root, out var resource, out _))
+            {
+                return false;
+            }
+
+            resource.Dispose();
+            return true;
         }
         catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
         {
@@ -651,16 +665,17 @@ internal static class ThemeLayers
     }
 
     /// <summary>
-    ///     Tests whether a folder exists, treating a refusal or a malformed path as "no".
+    ///     Tests whether a folder exists, treating a refusal or a malformed path as "no". A resolver that is not a scope has
+    ///     no folders to ask about, so the answer is "no" and the caller keeps the folder of the theme file.
     /// </summary>
-    /// <param name="scope">The file scope.</param>
+    /// <param name="scope">The resolver.</param>
     /// <param name="path">The path.</param>
     /// <returns><see langword="true"/> when the scope allows the question and the folder exists.</returns>
-    private static bool FolderExists(Scope scope, string path)
+    private static bool FolderExists(IResourceResolver scope, string path)
     {
         try
         {
-            return scope.TryFolderExists(path, out var exists, out _) && exists;
+            return scope is Scope fileScope && fileScope.TryFolderExists(path, out var exists, out _) && exists;
         }
         catch (Exception ex) when (ex is PathException or IOException or UnauthorizedAccessException)
         {

@@ -28,31 +28,24 @@ public class ImageLibraryCompilationCopyTests
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.Write("logo.png", TestImages.Png(10, 10));
         scratch.Write("figure.png", TestImages.Png(40, 20));
-        var reads = 0;
-        var library = new ImageLibrary(
-            scratch.Scope,
-            [],
-            (string path, out byte[]? content, out PathDecision decision) =>
-            {
-                Interlocked.Increment(ref reads);
-                return scratch.Scope.TryReadAllBytes(path, out content, out decision);
-            });
+        var counting = new FaultyResolver(scratch.Scope);
+        var library = new ImageLibrary(counting, []);
         Assert.True(library.TryGet("logo.png", out _, out _));
         Assert.False(library.TryGet("missing.png", out _, out var missingReason));
-        var readsAtLoad = reads;
+        var readsAtLoad = counting.Opens;
 
         // Act
         var first = library.ForCompilation();
         var second = library.ForCompilation();
         var layerFound = first.TryGet("logo.png", out var layerImage, out _);
         var missingFound = first.TryGet("missing.png", out _, out var missingAgain);
-        var readsAfterLayers = reads;
+        var readsAfterLayers = counting.Opens;
         var figureInFirst = first.TryGetPicture(File("figure.png"), "doc.md", null, Style, FontLibrary.Default, out var firstPicture, out _);
-        var readsAfterFirstFigure = reads;
+        var readsAfterFirstFigure = counting.Opens;
         var figureInFirstAgain = first.TryGetPicture(File("figure.png"), "doc.md", null, Style, FontLibrary.Default, out var firstAgain, out _);
-        var readsAfterCached = reads;
+        var readsAfterCached = counting.Opens;
         var figureInSecond = second.TryGetPicture(File("figure.png"), "doc.md", null, Style, FontLibrary.Default, out var secondPicture, out _);
-        var readsAfterSecond = reads;
+        var readsAfterSecond = counting.Opens;
         var figureInProject = library.TryGetPicture(File("figure.png"), "doc.md", null, Style, FontLibrary.Default, out _, out _);
 
         // Assert: the layer images came with the copy (no read), the figure was read by each library that was asked for it, once
@@ -68,7 +61,7 @@ public class ImageLibraryCompilationCopyTests
         Assert.Equal(readsAfterCached + 1, readsAfterSecond);
         Assert.NotSame(firstPicture, secondPicture);
         Assert.Equal((firstPicture.PixelWidth, firstPicture.PixelHeight), (secondPicture.PixelWidth, secondPicture.PixelHeight));
-        Assert.Equal(readsAfterSecond + 1, reads);
+        Assert.Equal(readsAfterSecond + 1, counting.Opens);
     }
 
     /// <summary>

@@ -131,19 +131,19 @@ packages, and the library ships no font file of its own):
   destinations, page labels, attachments, PDF/A-3, and (through `PdfKit.Signing`) empty signature fields; see *PdfKit
   Integration Design* (`docs/design/shared/pdf-kit.md`).
 - **FileScope** (Shared Package): every file that the library reads or writes goes through a `Scope` that the caller
-  creates and owns, so the base folder, the link mode, and the roots of the caller govern it; see *FileScope
-  Integration Design* (`docs/design/shared/file-scope.md`). The one exception is the private scratch folder of the
-  vector export of a diagram (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*): it
-  is created, with a random name, for every compilation that has a diagram, whatever the scope of the compilation (none,
-  one that confines file access, or a trusted one: the folder is part of the tool, not content of the document), holds
-  only the text of one diagram and its SVG result, is the only place that CanvasNet may read or write
-  while it exports, is removed again, and never appears in a message; the scope of the caller is neither consulted nor
-  widened for it. The library project enables the banned-API
-  list of FileScope, so the build fails when library code uses a `System.IO` file API that bypasses a scope (the
-  scratch folder is made with the `ScratchDirectory` of FileScope).
+  creates and owns, so the base folder, the link mode, and the roots of the caller govern it, and the content of a
+  document (pictures, the files that pictures name, theme fonts and images) is read through one content resolver of the
+  compilation (`CompileOptions.Resources`: a `Scope` is one, so is `MemoryResources`, and so is an overlay of the two or
+  a resolver of the caller), limited by `CompileOptions.ResourceLimits`; see *FileScope Integration Design*
+  (`docs/design/shared/file-scope.md`). The library has no file access of its own: the vector drawing of a diagram is
+  made in memory (see *Vector pictures* in the quality attributes and *CanvasNet Integration Design*), so a diagram is
+  drawn under every file access, and a compilation of Markdown given as text from files in memory touches no file. The
+  library project enables the banned-API list of FileScope, so the build fails when library code uses a `System.IO` file
+  API that bypasses a scope.
 - **CanvasNet** (Shared Package): decodes raster pictures into pixels, draws SVG pictures and diagram sources (for
   example Mermaid) into pixels where a vector drawing is not possible, and writes the SVG of a diagram that PrintMark
-  draws as vector graphics; see *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
+  draws as vector graphics, reading every file that a picture names through the resolver of the compilation; see
+  *CanvasNet Integration Design* (`docs/design/shared/canvas-net.md`).
 
 The package references for analyzers, SourceLink, SBOM generation (SbomMark), and ApiMark are private build-time assets
 that do not flow to consumers. ApiMark generates the Markdown API reference that ships in the `api/` folder of the
@@ -284,11 +284,12 @@ destination inside the document.
   and their labels can be selected and searched), at the same size and place as pixels would take, wherever that can be
   done exactly. What cannot (gradients, patterns, masks, filters other than a label background, images, a character that
   no font has, or too many drawing operations) is drawn as pixels, so no picture is lost, and the warning `PM0038` (an
-  error in a strict project) says why. A diagram is exported through a private temporary folder, the one file access
-  that the library makes for itself; the folder is part of the tool, not content of the document, so the library always
-  has access to it and a diagram is a vector drawing under every file scope (none, contained, or trusted), with the
-  scope neither consulted nor widened. An SVG file is a vector drawing with any scope. See *SvgTranslator Design* for
-  the investigation, the options, and the decisions.
+  error in a strict project) says why. A diagram is drawn in memory (CanvasNet gives its SVG text, with no file and no
+  folder of the tool), so the library makes no file access of its own and a diagram is a vector drawing under every file
+  access (no resolver, a file scope that confines file access, a trusted one, or files held in memory). The files that a
+  picture names (the data of a chart, an include, the images of an SVG) are read through the content resolver of the
+  compilation, relative to the picture, and are judged by it alone. An SVG file is a vector drawing with any resolver.
+  See *SvgTranslator Design* for the investigation, the options, and the decisions.
 - **Not supported**: multi-column layout, the "(Section x, page y)" link suffix, row spans of tables (the cell is
   written once, in its own row, and reported with an information) are not provided. A picture inside the text of a
   paragraph is drawn on the line; one in a table cell is replaced by its alternative text and reported.

@@ -63,9 +63,10 @@ Consumed: the document model (`Document` and its blocks and inlines), the theme 
 page templates, the bundled family names, and the custom font specifications), the project file (the parts of a
 document, their start rules, and their numbering runs), the document metadata (the values of fields), `Diagnostic` and
 its codes (Compiler), the Fonts Shared Package (the faces, the family resolution, and the glyph fallback), PdfKit
-(Shared Package) for loading and measuring
-fonts and for the images of pictures, and the file scope (Shared Package) through which custom fonts and pictures are
-read (and, for every scope, the private scratch folder of the tool in which CanvasNet writes the SVG of a diagram).
+(Shared Package) for loading and measuring fonts and for the images of pictures, and the content resolver of the
+compilation (a file scope, files held in memory, or a resolver of the caller; Shared Package) through which custom
+fonts, pictures, and the files that pictures name are read (the library has no file access of its own: CanvasNet gives
+the SVG text of a diagram in memory).
 
 The pictures of figures are vector drawings (`VectorDrawing`: paths and real text in the faces of the font library, with
 no PDF

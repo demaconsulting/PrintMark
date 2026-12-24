@@ -175,12 +175,12 @@ printmark guide.md -o guide.pdf --file-access within
 printmark docs/guide.md -o build/guide.pdf --file-access block --allow-root docs --allow-root build
 ```
 
-Diagrams are written as vector graphics through a private temporary folder of the tool, which is open under every file
-access mode (`follow`, `within`, `block`, and `--allow-root` alike).
+Diagrams are written as vector graphics in memory (no temporary folder), under every file access mode (`follow`,
+`within`, `block`, and `--allow-root` alike). The files that a picture names (the data file of a chart, an include, a
+link of an SVG) are read through the same scope, so a confined mode refuses one outside the allowed roots.
 
 Use the library from C#. The library reads and writes files only through a [FileScope][link-filescope] `Scope` that you
-create (apart from the private temporary folder of a vector diagram, which it always has access to), so you choose the
-base folder, the link mode, and the roots for every file it touches:
+create, so you choose the base folder, the link mode, and the roots for every file it touches:
 
 ```csharp
 using DemaConsulting.FileScope;
@@ -196,6 +196,9 @@ foreach (Diagnostic diagnostic in result.Diagnostics)
     Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
 }
 ```
+
+To compile with no file at all, give the Markdown as `MarkdownSource` text and the pictures as a `MemoryResources` (or
+any resolver) in `CompileOptions.Resources`; the PDF file comes back as bytes or a stream.
 
 To compile a project (the library takes the files, the metadata, and the themes from the project file), load it first
 and check it for errors:

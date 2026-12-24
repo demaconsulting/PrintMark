@@ -34,11 +34,11 @@ Every file access of the tool goes through one FileScope scope, which the `Conte
 inputs and writes the PDF file with it, `Validation` writes the results file with it and creates its scratch folders
 with its `ScratchDirectory`, and `Context` also decides with it whether two file names reach one file, so that no
 output, log, or results file replaces an input. The tool has no file access of its own: the banned-API list of FileScope
-makes the build fail when a unit uses a `System.IO` file API that bypasses the scope. The one file access that is not
-a path of the user is made inside the library, not by the tool: the private scratch folder of a diagram exported to
-vector graphics, which the library creates under every scope that the tool made (`--file-access follow`, `within`,
-`block`, or `--allow-root`; it is part of the tool, not content of the document; see *PrintMarkLibrary System Design*,
-*Dependencies*, and the *Compiler* unit design), so diagrams are vector graphics in a confined run as well.
+makes the build fail when a unit uses a `System.IO` file API that bypasses the scope, and the library, which receives
+the same scope as the content resolver of the compile (`CompileOptions.Resources`), has none either: a diagram is drawn
+to vector graphics in memory, under every scope that the tool made (`--file-access follow`, `within`, `block`, or
+`--allow-root`), and the files that a picture names are read through that scope and judged by its roots and links (see
+*PrintMarkLibrary System Design*, *Dependencies*, and the *Compiler* unit design).
 
 The tool contains no PDF, Markdown, project, or layout code of its own. Everything that the document looks like and
 everything that a project says is decided by PrintMarkLibrary; the tool only turns command-line arguments into library

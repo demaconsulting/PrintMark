@@ -77,17 +77,18 @@ sections:
       - id: PrintMark-Lib-FileAccess
         title: >-
           The library shall read a Markdown file and write a PDF file only through a file scope that the caller
-          supplies, so that the base folder, the link mode (follow, within, or block), and the allowed roots that the
-          caller chose govern every file that the library touches, with the one exception of a private temporary folder
-          that it uses, only where the scope does not confine file access, to draw a diagram as a vector drawing.
+          supplies, and read the content of a document (pictures, the files that pictures name, and the fonts and
+          images of themes) only through a content resolver that the caller supplies (a file scope, files held in
+          memory, or a resolver of its own), so that the base folder, the link mode (follow, within, or block), and the
+          allowed roots of a scope, or whatever the resolver refuses, govern every file that the library touches, with
+          no file access of its own.
         tags: [system]
         justification: |
-          The library is used by tools that compile untrusted trees as well as by trusted ones, and later versions
-          resolve images and included files relative to the Markdown files. Every file access of the library goes
-          through the scope of the caller, so a link planted in a tree cannot make the library read or overwrite a file
-          that the caller did not allow, and the library has no file access of its own to audit, except the temporary
-          folder of a diagram, which holds only the text of the diagram and its result, is removed again, and is never
-          used for a caller who confined file access or gave no scope.
+          The library is used by tools that compile untrusted trees as well as by trusted ones, and by services that
+          hold their content in memory, and it resolves images and included files relative to the Markdown files.
+          Every file access of the library goes through the scope or the resolver of the caller, so a link planted in a
+          tree cannot make the library read or overwrite a file that the caller did not allow, and the library has no
+          file access of its own to audit: even the drawing of a diagram is made in memory.
         children:
           - PrintMark-Compiler-FileScope
           - PrintMark-Compiler-FileScopeBase
@@ -96,6 +97,9 @@ sections:
           - PrintMark-Compiler-ResourceReads
           - PrintMark-Compiler-VectorScope
           - PrintMark-Compiler-PictureFileAccess
+          - PrintMark-Compiler-Resources
+          - PrintMark-Compiler-ResourceLimits
+          - PrintMark-Compiler-ResourceOverlay
           - PrintMark-Project-FileAccess
           - PrintMark-Project-FileAccessRefusal
         tests:
@@ -1451,7 +1455,7 @@ sections:
         title: >-
           The library shall draw a diagram or SVG picture that cannot be drawn exactly as a vector graphic (it uses a
           feature that a vector drawing cannot show, a character that no font face can show, or too many drawing
-          operations, or the private scratch folder of the export of the diagram cannot be used) as pixels instead, with
+          operations) as pixels instead, with
           a warning, PM0038, that states the reason and that a strict project makes an error, so that no
           picture is lost, is never drawn in part or wrongly, and a lost vector drawing never passes a strict build.
         tags: [system]
@@ -1460,7 +1464,7 @@ sections:
           must never disappear or be drawn wrongly because of it. Pixels show every picture, and a warning tells the
           author why, and what to change if the vector drawing matters; the picture is complete, but a vector drawing
           was lost, which a strict build must not hide. Confined file access is no reason for the fallback: the
-          diagram is exported through the private scratch folder of the tool, which is open under every scope.
+          diagram is drawn in memory, under every file access.
         children:
           - PrintMark-Layout-VectorFallback
           - PrintMark-Compiler-VectorScope

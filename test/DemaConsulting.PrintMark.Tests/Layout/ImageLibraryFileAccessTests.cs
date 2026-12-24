@@ -20,14 +20,14 @@ public class ImageLibraryFileAccessTests
 
     /// <summary>
     ///     Gets the ways that an SVG file can name a file outside the roots: the element, the way to write the reference, and
-    ///     the file, for a scope that confines file access and for a trusted scope.
+    ///     the file, for the scopes that confine file access (within, and block).
     /// </summary>
     public static TheoryData<string, string, string, string> SvgLinks
     {
         get
         {
             var data = new TheoryData<string, string, string, string>();
-            foreach (var scope in new[] { "contained", "trusted" })
+            foreach (var scope in new[] { "contained", "block" })
             {
                 data.Add(scope, "image", "absolute", "sentinel.png");
                 data.Add(scope, "image", "file-uri", "sentinel.png");
@@ -43,9 +43,9 @@ public class ImageLibraryFileAccessTests
 
     /// <summary>
     ///     Gets the diagrams that name a file outside the roots and must never get it read: the scope, the language, and whether
-    ///     the diagram is a file of the scope (else the text of a diagram written in the Markdown). A chart may read its data
-    ///     file where the scope allows it (see the tests of the chart data), so a chart appears here only for the scopes that
-    ///     do not allow the file.
+    ///     the diagram is a file of the scope (else the text of a diagram written in the Markdown). A trusted scope follows
+    ///     whatever it is asked for (see the tests of the trusted scope), so only the library with no resolver and the scopes
+    ///     that confine file access appear here.
     /// </summary>
     public static TheoryData<string, string, bool> Diagrams
     {
@@ -57,11 +57,8 @@ public class ImageLibraryFileAccessTests
                 data.Add("none", language, false);
                 data.Add("contained", language, false);
                 data.Add("contained", language, true);
-                if (language == "plantuml")
-                {
-                    data.Add("trusted", language, false);
-                    data.Add("trusted", language, true);
-                }
+                data.Add("block", language, false);
+                data.Add("block", language, true);
             }
 
             return data;
@@ -112,43 +109,22 @@ public class ImageLibraryFileAccessTests
         return count;
     }
 
-    // ----- the policy that CanvasNet runs under -----
+    // ----- the resolver is the policy -----
 
     /// <summary>
-    ///     Proves that the options of every render of CanvasNet carry the policy that denies every file and no folder to look
-    ///     in, whatever the width, so that the library never relies on the default policy of CanvasNet (which allows every
-    ///     local file).
-    /// </summary>
-    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
-    [Theory]
-    [InlineData(0)]
-    [InlineData(640)]
-    public void ImageLibrary_PictureOptions_DenyEveryFileAndGiveNoFolder(int width)
-    {
-        // Act
-        var options = ImageLibrary.PictureOptions(width);
-
-        // Assert
-        Assert.Same(ImageLibrary.PictureFileAccess, options.FileAccess);
-        Assert.Equal("no-linked-files", options.FileAccess.Name);
-        Assert.Null(options.Folder);
-        Assert.Equal(width > 0 ? width : (int?)null, options.Width);
-    }
-
-    /// <summary>
-    ///     Proves that the policy denies a real, readable file that a picture names even when CanvasNet is given a folder to
-    ///     look in (which the library never does): the picture of an SVG is not drawn, the data file of a chart and the included
-    ///     file of a diagram are refused. The same render under the default policy of CanvasNet reads the file, which shows that
-    ///     the check can tell the two apart.
+    ///     Proves that the resolver decides which file a picture may load: a picture that names a file reads it through a
+    ///     resolver that holds it (the control), and is refused when the resolver refuses everything, so the library never
+    ///     relies on anything else (no folder, no file access policy of CanvasNet): the picture of an SVG is not drawn, the data
+    ///     file of a chart and the included file of a diagram are refused.
     /// </summary>
     /// <param name="kind">The kind of picture: <c>svg-image</c>, <c>vega-data</c>, or <c>plantuml-include</c>.</param>
     [Theory]
     [InlineData("svg-image")]
     [InlineData("vega-data")]
     [InlineData("plantuml-include")]
-    public void ImageLibrary_PictureFileAccess_DeniesAFileThatCanvasNetIsAskedToLoad(string kind)
+    public void ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad(string kind)
     {
-        // Arrange: a picture that names a file of the folder that CanvasNet is told to look in
+        // Arrange: a picture that names a file that the control resolver holds, in memory
         using var sentinel = new OutsideSentinel();
         var (text, name) = kind switch
         {
@@ -156,19 +132,21 @@ public class ImageLibraryFileAccessTests
             "vega-data" => (string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.json\""), "picture.vl.json"),
             _ => ($"@start{"uml"}\n!include skin.puml\nAlice -> Bob: Hello\n@end{"uml"}\n", "picture.puml")
         };
-        var denying = ImageLibrary.PictureOptions(0);
-        var allowing = new ViewerRenderOptions { Folder = sentinel.FolderPath };
-        var denyingWithFolder = new ViewerRenderOptions { Folder = sentinel.FolderPath, FileAccess = denying.FileAccess };
+        var holding = new MemoryResources()
+            .Add("sentinel.png", System.IO.File.ReadAllBytes(sentinel.PathOf("sentinel.png")))
+            .Add("data.json", System.IO.File.ReadAllBytes(sentinel.PathOf("data.json")))
+            .Add("skin.puml", System.IO.File.ReadAllBytes(sentinel.PathOf("skin.puml")));
+        var location = ContentLocation.Parse(name);
 
-        // Act: the control reads the file; the policy of the library does not
+        // Act: the control reads the file; the refusing resolver does not
         using var controlStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text), false);
-        using var control = CanvasNetViewer.Render(controlStream, name, allowing);
+        using var control = CanvasNetViewer.Render(controlStream, location, PictureRenderer.Options(holding, 0));
         using var deniedStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text), false);
         ViewerImage? denied = null;
         ViewerException? refused = null;
         try
         {
-            denied = CanvasNetViewer.Render(deniedStream, name, denyingWithFolder);
+            denied = CanvasNetViewer.Render(deniedStream, location, PictureRenderer.Options(NoResources.Instance, 0));
         }
         catch (ViewerException ex)
         {
@@ -178,7 +156,7 @@ public class ImageLibraryFileAccessTests
         using var deniedImage = denied;
 
         // Assert
-        Assert.True(Green(control) > 100, "the control draws the file under the default policy");
+        Assert.True(Green(control) > 100, "the control draws the file that the resolver holds");
         if (kind == "svg-image")
         {
             Assert.NotNull(deniedImage);
@@ -197,7 +175,8 @@ public class ImageLibraryFileAccessTests
     /// <summary>
     ///     Proves that an SVG file of the scope that links to a real, readable file outside its roots (an image by absolute
     ///     path, <c>xlink:href</c>, <c>file:</c> reference, or <c>..</c>, a nested SVG, or a <c>use</c>) is drawn without the
-    ///     file, in a scope that confines file access and in a trusted scope: no pixel of the file reaches the PDF file.
+    ///     file, in a scope that confines file access (within and block): no pixel of the file reaches the PDF file, and the
+    ///     refusal is reported with its reason.
     /// </summary>
     /// <param name="scope">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
     /// <param name="element">The element that names the file.</param>
@@ -225,13 +204,14 @@ public class ImageLibraryFileAccessTests
     /// <summary>
     ///     Proves that the check of the PDF file can see the file when it is drawn (so that the tests above prove something),
     ///     that a picture file inside the roots is drawn in every kind of scope that has files, and that a file that an SVG file
-    ///     names is not loaded even when it is inside the roots: CanvasNet is given the bytes of the picture only.
+    ///     names inside the roots is drawn too: CanvasNet reads it through the resolver of the compile, so the scope decides,
+    ///     and what the scope allows is read.
     /// </summary>
     /// <param name="scope">The kind of scope: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
     [InlineData("contained")]
     [InlineData("trusted")]
-    public void ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndTheirLinksAreNot(string scope)
+    public void ImageLibrary_TryGetPicture_PicturesInsideTheRoots_AreDrawnAndSoAreTheirLinks(string scope)
     {
         // Arrange: a green picture inside the roots, an SVG that draws green itself (and is drawn as pixels because of an
         // image that is missing), and an SVG that names the green picture inside the roots
@@ -248,7 +228,7 @@ public class ImageLibraryFileAccessTests
         // Assert
         Assert.True(OutsideSentinel.CountSentinelPixels(file.Bytes) > 100);
         Assert.True(OutsideSentinel.CountSentinelPixels(drawn.Bytes) > 1000);
-        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(linked.Bytes));
+        Assert.True(OutsideSentinel.CountSentinelPixels(linked.Bytes) > 1000);
     }
 
     // ----- diagrams -----
@@ -445,7 +425,7 @@ public class ImageLibraryFileAccessTests
     }
 
     /// <summary>
-    ///     Proves that the pixel route (a library whose export is unavailable, so the chart is drawn into pixels) loads the
+    ///     Proves that the pixel route (a chart whose SVG cannot be drawn as vectors, so it is drawn into pixels) loads the
     ///     data file that the scope approved beside the chart and draws it, under every scope that allows the file.
     /// </summary>
     /// <param name="scope">The kind of scope: <c>trusted</c>, <c>contained</c>, or <c>block</c>.</param>
@@ -455,11 +435,13 @@ public class ImageLibraryFileAccessTests
     [InlineData("block")]
     public void ImageLibrary_TryGetPicture_ChartDataOnThePixelRoute_ApprovedFileIsLoaded(string scope)
     {
-        // Arrange: a library whose export is unavailable, over a scope with the data file beside the chart
+        // Arrange: a library whose vector renderer gives an SVG that is not drawn as vectors, over a scope with the data file
+        // beside the chart
         using var scratch = ScratchDirectory.Create("printmark_test_");
         scratch.WriteText("data.csv", "a,b\nAlpha,3\nBeta,5\nGamma,2\n");
         using var contained = scope == "trusted" ? null : Scope.Contained(scratch.Path, [scratch.Path], ModeOf(scope));
-        var library = new ImageLibrary(contained ?? scratch.Scope, [], null, (_, _, _) => SvgExportResult.Unavailable("test: pixels"));
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>";
+        var library = new ImageLibrary(contained ?? scratch.Scope, [], null, (_, _, _) => new ViewerSvg(svg, 100, 50, "svg", []));
         var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Chart, "\"url\":\"data.csv\"");
 
         // Act
@@ -469,7 +451,7 @@ public class ImageLibraryFileAccessTests
         Assert.True(found, problem?.Message);
         Assert.Null(picture.Drawing);
         Assert.NotNull(picture.Image);
-        Assert.Equal("test: pixels", picture.FallbackReason);
+        Assert.Contains("gradient", picture.FallbackReason, StringComparison.Ordinal);
     }
 
     /// <summary>

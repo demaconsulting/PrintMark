@@ -29,7 +29,9 @@ an optional last argument.
 Create the targets from the sources, the base address, the root folder, and the strict setting (and the scope for
 `ForScope`). `ForScope` keys by real path through the scope and falls back to the lexical name when the scope cannot
 make sense of a path; `ForNames` keys by normalized name. The first source with a key wins when two sources have the
-same key. Preconditions: the sources (and the scope) are not null.
+same key. Preconditions: the sources (and the scope) are not null. When the content resolver of a compilation is not a
+scope (files held in memory, or a resolver of the caller), the compiler uses `ForNames`, so the names of the inputs are
+compared lexically: a resolver has no real paths to compare.
 
 ##### LinkTargets.TryFindSource(path, out sourceName)
 

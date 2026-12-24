@@ -318,10 +318,13 @@ The attributes that only a Pandoc filter reads, such as `imageClass`, `format`, 
 are reported as information (`PM0014`) that never fails a strict build. A diagram in a footnote cannot be drawn, because
 a footnote holds no figure: that is `PM0026` too.
 
-A diagram with an error in its source, or a chart whose data file is missing or refused by the file access mode, cannot
+A diagram with an error in its source, or a chart whose data file (or a diagram whose include) is missing or refused by
+the file access mode, cannot
 be drawn: the source is shown as a code block instead, with a warning (`PM0026`, an error in a strict build). Notes of
 the renderer that do not stop the drawing are reported as `Info` with the same code. A Vega-Lite chart may name a data
-file (`"data": {"url": "data.csv"}`) next to the chart; see *Paths and File Access* for when it is loaded.
+file (`"data": {"url": "data.csv"}`) next to the chart, a PlantUML diagram may include a file, and an SVG may link to
+a picture; they are read through the file scope from the folder of the picture, see *Paths and File Access* for what a
+picture may read.
 
 ### Vector Graphics or Pixels
 
@@ -337,19 +340,20 @@ says why. The picture is complete, but a vector drawing was lost, so a strict bu
 pixels:
 
 - an SVG that uses a gradient, a pattern, a mask, a clip path, or a filter other than a plain background behind a label;
-- an SVG with an embedded image, a style sheet (a `style` element), `use`, or a line join of SVG 2 (`miter-clip` or
+- an SVG with an embedded or linked image (also a linked file that is read), a style sheet (a `style` element), `use`,
+  or a line join of SVG 2 (`miter-clip` or
   `arcs`);
 - a picture with text in a character that no bundled font has, for example Japanese;
 - a picture with more than 200,000 drawing operations;
-- a diagram whose private temporary folder cannot be made or written (rare).
+- a diagram that cannot be drawn as vector graphics (rare).
 
 A PNG or JPEG file is never redrawn: it is embedded as it is.
 
-To be written as vector graphics, a diagram is exported through a private temporary folder. The tool makes one for the
-compile and deletes it when the diagram is done, and CanvasNet works only inside it. The folder is part of the tool, not
-content of your document, so it is available in every mode: a diagram is a vector graphic with `--file-access follow`
-(the default), `--file-access within`, `--file-access block`, and `--allow-root` alike, and so is an SVG file, which is
-read through the scope. See *Paths and File Access*.
+A diagram is drawn in memory: no temporary folder and no file is made, so it is a vector graphic with
+`--file-access follow` (the default), `--file-access within`, `--file-access block`, and `--allow-root` alike, and so is
+an SVG file. The files that a picture names (the data file of a chart, an include, a link of an SVG) are read through
+the file scope, from the folder of the picture, and a file that the mode refuses is reported (`PM0026` for a diagram,
+`PM0024` for a link). See *Paths and File Access*.
 
 ## Code Blocks
 

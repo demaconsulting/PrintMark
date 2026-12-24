@@ -99,7 +99,8 @@ is named and not defined without one error for each text, or a field that does n
 - `ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope`: with
   a scope, the font and an image that a source names are found in its base folder (`assets/...`) and an image that only
   a resource folder holds is taken from there (`res/hero.png`), with no diagnostic from this stage; without a scope the
-  paths of the bound theme stay as written.
+  paths of the bound theme stay as written. That the same holds for files held in memory or a resolver of the theme is
+  proved through the compiler (`PrintMark-ThemeLayers-ThemeResources`, see *Compiler Verification*).
 - `ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed`: with a scope contained in a folder, a
   base folder beside it that holds the image is refused and counts as not holding it, so the image of the resource
   folder is used and nothing is thrown or reported by this stage, while a trusted scope finds the image in the base

@@ -886,6 +886,7 @@ sections:
               - PrintMark-FontLibrary-FontProblemsWhole
               - PrintMark-FontLibrary-FontProblemsRecovery
               - PrintMark-FontLibrary-CustomFontsNoScope
+              - PrintMark-FontLibrary-CustomFontsResources
               - PrintMark-FontLibrary-FontFallback
 
           - id: PrintMark-Layout-Tables
@@ -965,20 +966,26 @@ sections:
 
           - id: PrintMark-Layout-PictureFileAccess
             title: >-
-              The Layout subsystem shall read no file that a picture names (the images that an SVG picture links to, the
-              file that a diagram includes), whatever file scope the pictures are read
-              through, and shall lay out the document with the picture drawn without the file, or with the source of a
-              diagram that needs the file shown as code and reported; the one file that a picture may name is the data
-              file of a Vega-Lite chart, which it shall read only where the file scope permits it, and shall report a
-              refusal as a diagram that cannot be drawn.
+              The Layout subsystem shall read every file that a picture names (the images that an SVG picture links to,
+              the data file of a chart, the file that a diagram includes) only through the content resolver of the
+              compilation, relative to the folder of the picture, and only where the resolver allows it (so that a file
+              outside the roots of a file scope stays unread whatever the picture says, and a trusted scope reads what a
+              trusted scope reads), and shall lay out the document with the picture drawn without a file that is
+              refused, or with the source of a diagram that needs the file shown as code, and report the refusal with
+              its reason.
             justification: |
               A document whose pictures name files must not make the compilation read a file that the caller did not
-              allow, so that a document from an untrusted tree can be laid out safely; a chart's data file is read
-              through the scope like an image.
+              allow, so that a document from an untrusted tree can be laid out safely, and must not lose a file that the
+              caller did allow; the resolver of the caller is the whole policy, for the pictures and for the files that
+              the pictures name alike.
             tests:
               - LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows
             children:
               - PrintMark-ImageLibrary-PictureFileAccess
+              - PrintMark-ImageLibrary-ContentResolver
+              - PrintMark-ImageLibrary-DiagramFiles
+              - PrintMark-ImageLibrary-ResourceOverlay
+              - PrintMark-ImageLibrary-InMemory
 
           - id: PrintMark-Layout-VectorPictures
             title: >-
@@ -1013,23 +1020,24 @@ sections:
               The Layout subsystem shall draw a diagram or SVG picture that cannot be drawn as a vector drawing exactly
               as pixels in the same place and at the same size, and report that once for each such picture as a warning
               (PM0038) that names the reason, the source, and the line, and shall draw a diagram as a vector drawing
-              under every file scope (none, one that confines file access, or a trusted one).
+              under every file access (no resolver, one that confines file access, a trusted one, or files in memory).
             justification: |
               No picture may be lost or drawn wrongly because it cannot be a vector drawing, and the author who cares
               about the vector drawing must be told what to change; a warning, which a strict build makes an error,
-              because a vector drawing was lost although the picture is drawn completely. A confined file scope must not
-              change how a diagram is drawn.
+              because a vector drawing was lost although the picture is drawn completely. A confined file access must
+              not change how a diagram is drawn.
             tests:
               - LayoutSubsystem_FigureVector_Fallback_DrawnAtResolutionOfPlacedWidth
               - PdfRenderer_Render_FigureVector_Fallback_SvgFile_PixelsWithWarningPM0038
               - PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback
               - PdfRenderer_Render_FigureVector_ContainedScope_DiagramAndSvgAreVector
-              - PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038
+              - PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038
               - PdfRenderer_Render_FigureVector_AllVector_NoFallbackNote
               - PdfRenderer_Render_FigureVector_HostileSvg_DocumentStillProduced
             children:
               - PrintMark-ImageLibrary-VectorFallback
               - PrintMark-ImageLibrary-DiagramScope
+              - PrintMark-ImageLibrary-ConfinedVector
               - PrintMark-BlockLayouter-FigurePixelFallback
               - PrintMark-SvgTranslator-Unsupported
               - PrintMark-SvgTranslator-Limits
@@ -1043,7 +1051,8 @@ sections:
             title: >-
               The Layout subsystem shall report a picture that cannot be found, read, or drawn with its source and line
               and keep laying out the document with a line of text (or the source of a diagram) in its place, and shall
-              find pictures next to the Markdown file, in the resource folders, and as written through the file scope.
+              find pictures next to the Markdown file, in the resource folders, and as written through the content
+              resolver, ending the search at a file that the resolver refuses.
             justification: |
               A bad picture must not stop a document, and the author must be told where it is.
             tests:
@@ -1056,6 +1065,7 @@ sections:
             children:
               - PrintMark-BlockLayouter-FigureFallback
               - PrintMark-ImageLibrary-Lookup
+              - PrintMark-ImageLibrary-SearchOrder
               - PrintMark-ImageLibrary-Problems
 
           - id: PrintMark-Layout-Diagrams

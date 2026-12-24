@@ -142,11 +142,10 @@ the `DocumentModel`, the `Layout` subsystem turns the model into pages, and the 
 PDF file, with PDF/A-3 identification and attachments when asked for, and reports the diagnostics. The `Theming`
 subsystem supplies the page templates and styles to the layout, and the `Navigation` subsystem supplies the anchors and
 link targets that the parser, the layout, and the renderer use. The library relies on Markdig, YamlDotNet, PdfKit, the
-Fonts packages, FileScope, and CanvasNet (every file that it reads or writes goes through the scope of the
-caller, with one exception: when the scope does not confine file access, a diagram is exported to vector graphics
-through a private, short-lived scratch folder that holds nothing but that diagram and is confined to itself, and a
-compilation with no scope or with a scope that confines file access never creates it). The SysML2 model remains the
-authority when the diagram and the model disagree.
+Fonts packages, FileScope, and CanvasNet (every file that it reads or writes goes through the scope or the content
+resolver of the caller: a file scope, files held in memory, or a resolver of the caller's own; the library has no file
+access of its own, a diagram is drawn in memory, and a compilation from files in memory creates no file at all). The
+SysML2 model remains the authority when the diagram and the model disagree.
 
 ![Architecture of PrintMark: the printmark tool or an application calls the Compiler of the library, which takes
 Markdown files, a project file, theme files, and options and runs the Project, MarkdownParser, Layout, and Rendering
@@ -243,7 +242,7 @@ src/DemaConsulting.PrintMark/
 │   ├── FlowRow.cs              — Row types produced by the block layouter (BlockLayouter unit)
 │   ├── TableLayouter.cs        — Column widths of tables (TableLayouter unit)
 │   ├── ImageLibrary.cs         — Pictures: rasters, SVG, and diagrams as vector drawings or pixels (ImageLibrary unit)
-│   ├── CanvasNetSvgExport.cs   — SVG text of a diagram through a private scratch folder, under every file scope (ImageLibrary unit)
+│   ├── PictureRenderer.cs      — The one call of CanvasNet: SVG text and pixels in memory through a resolver (ImageLibrary unit)
 │   ├── SvgTranslator.cs        — SVG to a vector drawing, or the reason it cannot (SvgTranslator unit)
 │   ├── SvgTranslator.Values.cs, .Paths.cs, .Text.cs, .Markers.cs, .Filters.cs — Parts of the translator (SvgTranslator unit)
 │   ├── VectorDrawing.cs        — Paths, text, and clips of a vector drawing, with no PDF type (SvgTranslator unit)

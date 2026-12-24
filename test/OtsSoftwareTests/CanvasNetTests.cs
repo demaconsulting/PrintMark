@@ -169,45 +169,44 @@ public class CanvasNetTests
     }
 
     /// <summary>
-    ///     Writes a source into a scratch folder, exports it as SVG through the public viewer operation with all file access
-    ///     confined to that folder, and returns the SVG text and the size of the picture, as PrintMark does for the diagram
-    ///     text that it draws as vector graphics.
+    ///     Renders a source held in memory to SVG text through the public viewer operation for a stream and a logical location,
+    ///     with no file and no resolver that holds anything, as PrintMark does for the diagram text that it draws as vector
+    ///     graphics.
     /// </summary>
     /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
     /// <param name="text">The text of the source.</param>
     /// <returns>The SVG text, and the width and height of the picture in pixels.</returns>
     private static (string Svg, int Width, int Height) ExportSvg(string fileName, string text)
     {
-        using var scratch = ScratchDirectory.Create("ots_svg_");
-        return ExportSvg(scratch, fileName, text);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text), false);
+        var svg = CanvasNetViewer.RenderSvg(stream, ContentLocation.Parse(fileName), new ViewerRenderOptions { Resources = new MemoryResources() });
+        return (svg.Text, svg.Width, svg.Height);
     }
 
     /// <summary>
-    ///     Exports a source that is written into an existing scratch folder (which may already hold files that the source
-    ///     names) as SVG, with all file access confined to that folder.
+    ///     Renders a source that names files of a scratch folder to SVG, with every file that it names read through a
+    ///     resolver: a scope that confines file access to the folder, or a trusted scope (the control of a test).
     /// </summary>
-    /// <param name="scratch">The scratch folder: the only root of the file access policy.</param>
-    /// <param name="fileName">The name of the source file, whose extension names the kind of source.</param>
+    /// <param name="scratch">The scratch folder: the only root of the confined scope, and the base folder of both.</param>
+    /// <param name="fileName">The name of the source file, whose extension names the kind of source; it lies in the folder.</param>
     /// <param name="text">The text of the source.</param>
-    /// <param name="allowAll">Whether the file access policy allows every file (the control of a test), instead of only the scratch folder.</param>
+    /// <param name="allowAll">Whether the resolver is a trusted scope that follows every file (the control of a test), instead of a scope that confines file access to the folder.</param>
     /// <returns>The SVG text, and the width and height of the picture in pixels.</returns>
     private static (string Svg, int Width, int Height) ExportSvg(ScratchDirectory scratch, string fileName, string text, bool allowAll = false)
     {
-        var input = scratch.WriteText(fileName, text);
-        var policy = allowAll ? FileAccessPolicy.AllowAll : FileAccessPolicy.UnderRoots(scratch.Path);
-        var request = new RenderRequest(scratch.PathOf("out.svg")) { Source = new SourceOptions { FileAccess = policy } };
-        var result = ImageRenderer.Execute(SourceLoader.Probe(input, policy), request);
-        var page = Assert.Single(result.Pages);
-        return (scratch.Scope.ReadAllText("out.svg"), (int)Math.Round((double)page.Result.Width), (int)Math.Round((double)page.Result.Height));
+        using var confined = allowAll ? null : Scope.Contained(scratch.Path, [scratch.Path], LinkMode.Within);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text), false);
+        var svg = CanvasNetViewer.RenderSvg(stream, ContentLocation.Parse(fileName), new ViewerRenderOptions { Resources = confined ?? scratch.Scope });
+        return (svg.Text, svg.Width, svg.Height);
     }
 
     /// <summary>
-    ///     Proves that the SVG output that CanvasNet writes through its public viewer operation draws a Mermaid, a PlantUML, and
-    ///     a Vega-Lite diagram and an SVG picture as vector graphics with the labels as text (and no embedded picture), at the
-    ///     size of their pixel drawing, with the same bytes on every run.
+    ///     Proves that the SVG text that CanvasNet returns for a stream and a logical location (<c>RenderSvg</c>) draws a
+    ///     Mermaid, a PlantUML, and a Vega-Lite diagram and an SVG picture as vector graphics with the labels as text (and no
+    ///     embedded picture), in memory with no file, at the size of their pixel drawing, with the same text on every run.
     /// </summary>
     [Fact]
-    public void CanvasNet_ImageRenderer_SvgOutput_WritesVectorTextForDiagramsAndSvg()
+    public void CanvasNet_RenderPicture_VectorSources_SvgTextWithPathsAndLabelsAtTheNaturalSize()
     {
         // Arrange: a diagram of each kind and an SVG picture that links to a file
         const string mermaid = "flowchart LR\n  Commit --> Build --> Test\n";
@@ -245,14 +244,14 @@ public class CanvasNetTests
     }
 
     /// <summary>
-    ///     Proves that the SVG output reads the file that a diagram names only inside the folder that the file access policy
-    ///     allows: a Vega-Lite chart whose data file, and a PlantUML diagram whose included file, lies inside the folder is
-    ///     drawn with the content of the file, and the same sources that name a real, readable file outside the folder (as an
-    ///     absolute path, a <c>file:</c> reference, or a path through <c>..</c>) are refused with the error code
-    ///     <c>file-access-denied</c> and show nothing of the file.
+    ///     Proves that a picture reads the files that it names only through the resolver that it is given, and only the
+    ///     files that the resolver allows: a Vega-Lite chart whose data file, and a PlantUML diagram whose included file, lies
+    ///     inside the folder of a scope that confines file access is drawn with the content of the file, and the same sources that
+    ///     name a real, readable file outside the folder (as an absolute path, a <c>file:</c> reference, or a path through
+    ///     <c>..</c>) are refused with the error code <c>file-access-denied</c> and show nothing of the file.
     /// </summary>
     [Fact]
-    public void CanvasNet_ImageRenderer_SvgOutput_FileAccessPolicy_ReadsInsideAndDeniesOutsideFiles()
+    public void CanvasNet_RenderPicture_FileAccessThroughTheResolver_ReadsInsideAndDeniesOutsideFiles()
     {
         // Arrange: a folder that the policy allows with a data file and an included file that have unique content, and a
         // second folder, outside it, with the same kinds of files and other unique content
@@ -289,7 +288,6 @@ public class CanvasNetTests
             var chartError = Assert.Throws<ViewerException>(() => ExportSvg(scratch, "outside.vl.json", Chart(dataReference)));
             Assert.Equal("file-access-denied", chartError.Code);
             Assert.DoesNotContain("OUTSIDE-SENTINEL", chartError.Message + chartError.Hint, StringComparison.Ordinal);
-            Assert.False(scratch.Scope.FileExists("out.svg") && scratch.Scope.ReadAllText("out.svg").Contains("OUTSIDE", StringComparison.Ordinal), kind);
 
             var (includeSvg, includeError) = TryExportSvg(scratch, "outside.puml", Diagram(includeReference));
             Assert.DoesNotContain("OUTSIDE_SENTINEL", (includeSvg ?? string.Empty) + includeError?.Message + includeError?.Hint, StringComparison.Ordinal);
@@ -342,58 +340,55 @@ public class CanvasNetTests
     private static string Diagram(string include) => "@start" + "uml\n!include " + include + "\nAlice -> Bob: hello\n@end" + "uml\n";
 
     /// <summary>
-    ///     Proves that a render of a stream with a file access policy that denies every file loads no file that the picture
-    ///     names, even when it is given a folder to look in: a picture of an SVG is left out with the note
-    ///     <c>image-access-denied</c>, and the data file of a chart and the file that a diagram includes are refused with the
-    ///     error code <c>file-access-denied</c>, while the same render under the default policy loads the same real files (so
-    ///     that the denial is the policy), and that a render of a stream with no folder loads none at all.
+    ///     Proves that a render of a stream with a resolver loads no file that the picture names when the resolver refuses it: a
+    ///     picture of an SVG is left out with the note <c>image-access-denied</c>, and the data file of a chart and the file that a
+    ///     diagram includes are refused with the error code <c>file-access-denied</c>, while the same render through a resolver
+    ///     that allows them loads the same real files (so that the denial is the resolver), and that a render with no resolver
+    ///     loads none at all. No folder and no file access policy is set: CanvasNet refuses to combine them with a resolver.
     /// </summary>
     [Fact]
-    public void CanvasNet_Render_DenyAllFileAccessPolicy_LoadsNoFileThatThePictureNames()
+    public void CanvasNet_RenderPicture_NoFolderNoPolicy_LoadsOnlyWhatTheResolverAllows()
     {
         // Arrange: real files of unique content in a folder, and pictures that name them
         using var folder = ScratchDirectory.Create("ots_render_");
         folder.Write("sentinel.png", TestPictures.Png(8, 4, TestPictures.PngColor.Rgb));
         folder.WriteText("data.json", "[{\"a\":\"X\",\"b\":3}]");
         folder.WriteText("skin.puml", "skinparam ParticipantBackgroundColor #01fe03\n");
-        var denyAll = FileAccessPolicy.FromDelegate("deny-all", static _ => FileAccessDecision.Deny("the test allows no file", null));
+        var denying = folder.Scope.Filter(static _ => "the test allows no file");
         var picture = Encoding.UTF8.GetBytes(Svg.Replace("</svg>", "<image href=\"sentinel.png\" width=\"200\" height=\"100\"/></svg>", StringComparison.Ordinal));
         var chart = Encoding.UTF8.GetBytes("{\"data\":{\"url\":\"data.json\"},\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"nominal\"},\"y\":{\"field\":\"b\",\"type\":\"quantitative\"}}}");
         var diagram = Encoding.UTF8.GetBytes("@start" + "uml\n!include skin.puml\nAlice -> Bob: hello\n@end" + "uml\n");
 
-        // Act and assert, the picture: drawn with the image when the policy allows it, left out with a note when it does not
-        using var allowedPicture = RenderWithFolder(picture, "picture.svg", folder.Path, FileAccessPolicy.AllowAll);
-        using var deniedPicture = RenderWithFolder(picture, "picture.svg", folder.Path, denyAll);
-        using var noFolderStream = new MemoryStream(picture, false);
-        using var noFolderPicture = CanvasNetViewer.Render(noFolderStream, "picture.svg", new ViewerRenderOptions { FileAccess = denyAll });
+        // Act and assert, the picture: drawn with the image when the resolver allows it, left out with a note when it does not
+        using var allowedPicture = RenderThrough(picture, "picture.svg", folder.Scope);
+        using var deniedPicture = RenderThrough(picture, "picture.svg", denying);
+        using var noResolverPicture = RenderThrough(picture, "picture.svg", null);
         Assert.DoesNotContain(allowedPicture.Diagnostics, note => note.Code == "image-access-denied");
         Assert.Contains(deniedPicture.Diagnostics, note => note.Code == "image-access-denied");
         Assert.NotEqual(PixelsOf(allowedPicture), PixelsOf(deniedPicture));
-        Assert.Equal(PixelsOf(deniedPicture), PixelsOf(noFolderPicture));
+        Assert.Equal(PixelsOf(deniedPicture), PixelsOf(noResolverPicture));
 
-        // Act and assert, the chart and the diagram: read when the policy allows it, refused when it does not
-        using var allowedChart = RenderWithFolder(chart, "chart.vl.json", folder.Path, FileAccessPolicy.AllowAll);
-        using var allowedDiagram = RenderWithFolder(diagram, "diagram.puml", folder.Path, FileAccessPolicy.AllowAll);
+        // Act and assert, the chart and the diagram: read when the resolver allows it, refused when it does not
+        using var allowedChart = RenderThrough(chart, "chart.vl.json", folder.Scope);
+        using var allowedDiagram = RenderThrough(diagram, "diagram.puml", folder.Scope);
         Assert.True(allowedChart.Surface.Width > 0 && allowedDiagram.Surface.Width > 0);
-        var chartError = Assert.Throws<ViewerException>(() => RenderWithFolder(chart, "chart.vl.json", folder.Path, denyAll));
-        var diagramError = Assert.Throws<ViewerException>(() => RenderWithFolder(diagram, "diagram.puml", folder.Path, denyAll));
+        var chartError = Assert.Throws<ViewerException>(() => RenderThrough(chart, "chart.vl.json", denying));
+        var diagramError = Assert.Throws<ViewerException>(() => RenderThrough(diagram, "diagram.puml", denying));
         Assert.Equal("file-access-denied", chartError.Code);
         Assert.Equal("file-access-denied", diagramError.Code);
     }
 
     /// <summary>
-    ///     Renders a stream with a folder that the file references of the picture are resolved against and a file access
-    ///     policy.
+    ///     Renders a stream at a logical location, with every file that the picture names read through a resolver.
     /// </summary>
     /// <param name="source">The bytes of the picture.</param>
     /// <param name="fileName">The name of the picture, whose extension names the kind of source.</param>
-    /// <param name="folder">The folder that references are resolved against.</param>
-    /// <param name="policy">The policy that decides which files may be read.</param>
+    /// <param name="resources">The resolver, or <see langword="null"/> for none (every reference is then a miss).</param>
     /// <returns>The rendered picture; the caller disposes it.</returns>
-    private static ViewerImage RenderWithFolder(byte[] source, string fileName, string folder, FileAccessPolicy policy)
+    private static ViewerImage RenderThrough(byte[] source, string fileName, IResourceResolver? resources)
     {
         using var stream = new MemoryStream(source, false);
-        return CanvasNetViewer.Render(stream, fileName, new ViewerRenderOptions { Folder = folder, FileAccess = policy });
+        return CanvasNetViewer.Render(stream, ContentLocation.Parse(fileName), new ViewerRenderOptions { Resources = resources });
     }
 
     /// <summary>
@@ -418,7 +413,7 @@ public class CanvasNetTests
     ///     ends in <c>-error</c> and the line and column of the mistake.
     /// </summary>
     [Fact]
-    public void CanvasNet_ImageRenderer_SvgOutput_SyntaxError_CarriesLocation()
+    public void CanvasNet_RenderPicture_SyntaxError_CarriesLocation()
     {
         // Act
         var error = Assert.Throws<ViewerException>(() => ExportSvg("bad.mmd", "this is not ( a diagram\n"));
@@ -426,6 +421,74 @@ public class CanvasNetTests
         // Assert
         Assert.EndsWith("-error", error.Code, StringComparison.Ordinal);
         Assert.Equal((1, 1), (error.Location?.Line, error.Location?.Column));
+    }
+
+    /// <summary>
+    ///     Proves that <c>RenderPicture</c> returns SVG text for a vector source (an SVG picture, a Mermaid diagram) and pixels
+    ///     for a raster picture, whatever the options, with the size that a pixel render gives, and that the picture owns the
+    ///     pixels it returns.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_RenderPicture_VectorAndRasterSources_SvgTextOrPixelsWithTheNaturalSize()
+    {
+        // Arrange
+        var png = TestPictures.Png(8, 4, TestPictures.PngColor.Rgb);
+        var vector = new[] { ("picture.svg", Encoding.UTF8.GetBytes(Svg)), ("flow.mmd", Encoding.UTF8.GetBytes("flowchart LR\n  A --> B\n")) };
+
+        // Act and assert: vector sources give SVG text and no surface
+        foreach (var (fileName, bytes) in vector)
+        {
+            using var stream = new MemoryStream(bytes, false);
+            using var picture = CanvasNetViewer.RenderPicture(stream, ContentLocation.Parse(fileName), new ViewerRenderOptions { Resources = new MemoryResources() });
+            var pixels = Draw(bytes, fileName);
+            Assert.Equal(ViewerPictureKind.Vector, picture.Kind);
+            Assert.StartsWith("<svg", picture.Svg, StringComparison.Ordinal);
+            Assert.Null(picture.Surface);
+            Assert.Equal((pixels.Width, pixels.Height), (picture.Width, picture.Height));
+        }
+
+        // Act and assert: a raster picture gives pixels of its own size and no SVG text
+        using var pngStream = new MemoryStream(png, false);
+        using var raster = CanvasNetViewer.RenderPicture(pngStream, ContentLocation.Parse("photo.png"), new ViewerRenderOptions { Resources = new MemoryResources() });
+        Assert.Equal(ViewerPictureKind.Pixels, raster.Kind);
+        Assert.Null(raster.Svg);
+        Assert.Equal((8, 4), (raster.Surface!.Width, raster.Surface.Height));
+    }
+
+    /// <summary>
+    ///     Proves that an SVG picture that links to files has them read through the resolver relative to the location of the
+    ///     picture, in memory: a linked picture is embedded in the SVG text, a linked file that the resolver refuses (a path that
+    ///     leaves the folder of a confined scope) stays as written and is reported with the note <c>image-access-denied</c>,
+    ///     and a picture that links nothing is returned as it is.
+    /// </summary>
+    [Fact]
+    public void CanvasNet_RenderPicture_SvgLinks_ReadThroughTheResolverRelativeToThePicture()
+    {
+        // Arrange: a picture in memory under a folder, its linked picture beside it, and a file outside a confined scope
+        using var outside = ScratchDirectory.Create("ots_outside_");
+        outside.Write("secret.png", TestPictures.Png(8, 4, TestPictures.PngColor.Rgb));
+        using var folder = ScratchDirectory.Create("ots_links_");
+        using var confined = Scope.Contained(folder.Path, [folder.Path], LinkMode.Within);
+        var memory = new MemoryResources().Add("figs/photo.png", TestPictures.Png(8, 4, TestPictures.PngColor.Rgb));
+        var resources = memory.Overlay(confined);
+        var linking = Svg.Replace("</svg>", "<image href=\"photo.png\" width=\"10\" height=\"10\"/></svg>", StringComparison.Ordinal);
+        var escaping = Svg.Replace("</svg>", $"<image href=\"{outside.PathOf("secret.png").Replace('\\', '/')}\" width=\"10\" height=\"10\"/></svg>", StringComparison.Ordinal);
+
+        // Act
+        using var linkedStream = new MemoryStream(Encoding.UTF8.GetBytes(linking), false);
+        using var linked = CanvasNetViewer.RenderPicture(linkedStream, ContentLocation.Parse("figs/link.svg"), new ViewerRenderOptions { Resources = resources });
+        using var escapingStream = new MemoryStream(Encoding.UTF8.GetBytes(escaping), false);
+        using var escaped = CanvasNetViewer.RenderPicture(escapingStream, ContentLocation.Parse("figs/escape.svg"), new ViewerRenderOptions { Resources = resources });
+        using var plainStream = new MemoryStream(Encoding.UTF8.GetBytes(Svg), false);
+        using var plain = CanvasNetViewer.RenderPicture(plainStream, ContentLocation.Parse("figs/plain.svg"), new ViewerRenderOptions { Resources = resources });
+
+        // Assert
+        Assert.Contains("data:image/png", linked.Svg, StringComparison.Ordinal);
+        Assert.DoesNotContain(linked.Diagnostics, note => note.Code is "image-access-denied" or "svg-image-unresolved");
+        Assert.DoesNotContain("data:image", escaped.Svg, StringComparison.Ordinal);
+        Assert.Contains(escaped.Diagnostics, note => note.Code == "image-access-denied");
+        Assert.DoesNotContain("<image", plain.Svg, StringComparison.Ordinal);
+        Assert.Empty(plain.Diagnostics);
     }
 
     /// <summary>

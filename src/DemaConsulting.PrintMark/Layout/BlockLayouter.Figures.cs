@@ -67,6 +67,13 @@ internal sealed partial class BlockLayouter
                 figure.Line));
         }
 
+        foreach (var linkProblem in picture.LinkProblems)
+        {
+            // A file that the picture links was refused by the file access (or is missing): the picture is drawn without it,
+            // and the reason is a warning (an error in a strict project)
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, linkProblem.Code, $"{Describe(figure)}: {linkProblem.Message}", figure.SourceName, figure.Line));
+        }
+
         foreach (var note in picture.Notes)
         {
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Info, DiagnosticCodes.DiagramRenderFailed, $"{Describe(figure)}: {note}", figure.SourceName, figure.Line));

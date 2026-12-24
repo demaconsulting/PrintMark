@@ -75,7 +75,7 @@ foreach (var diagnostic in result.Diagnostics)
 }
 ```
 
-Markdown and a text-only theme in memory, without a file or a scope (the themes are YAML text, described by the help card `theme`; picture files, and the fonts and images that a theme names, are read only when `CompileOptions.ImageScope` is set):
+Markdown and a text-only theme in memory, without a file or a scope (the themes are YAML text, described by the help card `theme`; picture files, and the fonts and images that a theme names, are read only when `CompileOptions.Resources` is set, or the theme brings its own `Resources`):
 
 ```csharp
 using System;
@@ -92,11 +92,11 @@ Console.WriteLine($"{pdf.Length} bytes, {result.PageCount} page(s), success: {re
 
 Where to start:
 
-- `PrintMarkCompiler` compiles `MarkdownSource` values (named Markdown text, from memory or read from a file) or a loaded `PrintMarkProject` to a PDF file, a stream, or bytes. `CompileOptions` sets title, author, subject, keywords, language, `PageSize`, justification, heading numbers, creation date, `PdfA`, `AttachSources`, `LinkBaseUrl`, the image scope, and themes given as text; every option has a documented default and precedence.
+- `PrintMarkCompiler` compiles `MarkdownSource` values (named Markdown text, from memory or read from a file) or a loaded `PrintMarkProject` to a PDF file, a stream, or bytes. `CompileOptions` sets title, author, subject, keywords, language, `PageSize`, justification, heading numbers, creation date, `PdfA`, `AttachSources`, `LinkBaseUrl`, the resolver of the files that the content names (`Resources`, with `ResourceLimits`; a `Scope` or a `MemoryResources`), and themes given as text; every option has a documented default and precedence.
 - `ThemeSource` is a theme given as text, from a stream, or from a file; supply it with `CompileOptions.Themes` for Markdown sources and `ProjectOverrides.Themes` for a project.
 - `PrintMarkProject.Load` and `LoadFiles` read a project file, a Pandoc defaults file, or plain Markdown files, with `ProjectOverrides` (title, author, metadata by dotted path, strict mode, output path, theme files, themes) above the project; check `HasErrors` before compiling. Signatory blocks and revision histories are project parts whose signers and entries are metadata, so a host supplies them through the project metadata or `ProjectOverrides.Meta`.
 - `CompileResult` (the page count and the `Diagnostic` values found) and `DiagnosticSeverity` report problems with stable `PM` codes; strict mode is a setting of a project. Programming mistakes are exceptions.
-- Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary; every root must already exist, otherwise FileScope throws `PathException`). All types are immutable and safe to share between threads.
+- Files are read and written only through a `Scope` of DemaConsulting.FileScope that you create and own (`Scope.Trusted()` for the behavior of a command-line tool, or `Scope.Create` with a link mode and roots for a boundary; every root must already exist, otherwise FileScope throws `PathException`), except that the files the content names of a compilation without a project can come from any resolver: a `MemoryResources` compiles a document with no file on disk. All types are immutable and safe to share between threads.
 
 Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMark.Help`) serves the embedded help cards, which are the authoritative reference for the theme keys, the Markdown extensions, the project file, the metadata, and every diagnostic code. Take `PrintMarkHelp.Source` to compose the cards into the help catalog of your own host, `PrintMarkHelp.Catalog` for a ready catalog, and `PrintMarkHelp.Configure` to add them to a catalog builder; the `printmark` tool shows the same cards with `printmark help`.</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
@@ -112,8 +112,9 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
   </PropertyGroup>
 
   <!-- Runtime Dependencies: Markdig parses the Markdown source; DemaConsulting.PdfKit.Core writes the tagged
-       PDF output (every dependency here is a stable release, so a stable version of this package can be packed: keep
-       it that way, because a prerelease dependency fails the pack with NU5104);
+       PDF output (every dependency here should be a stable release, so a stable version of this package can be packed:
+       a prerelease dependency fails the pack with NU5104, which is why the two TODO(release) references below must be
+       replaced before a release);
        DemaConsulting.FileScope gives every file the library touches the scope and link policy of
        the caller (its Scope type is part of the public API); DemaConsulting.HelpCards serves the help cards of the
        library (the public PrintMarkHelp exposes its HelpSource and HelpCatalog types, so it is a normal dependency and
@@ -123,9 +124,11 @@ Help for people and AI tools: `PrintMarkHelp` (namespace `DemaConsulting.PrintMa
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0" />
     <PackageReference Include="DemaConsulting.PdfKit.Signing" Version="0.1.0" />
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <!-- TODO(release): FileScope 0.2.1-dev.3 and CanvasNet.Viewer 0.4.1-dev.1 come from the local feed of the repository nuget.config;
+         replace them with the released versions (and remove the local source) before the pull request -->
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1-dev.3" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
-    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.0" />
+    <PackageReference Include="DemaConsulting.CanvasNet.Viewer" Version="0.4.1-dev.1" />
   </ItemGroup>
 
   <!-- Fonts: DemaConsulting.Fonts selects the font faces (it resolves family names and falls back from one face to

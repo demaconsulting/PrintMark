@@ -52,7 +52,7 @@ a file is involved, the file and line. This table lists every code; strict mode 
 | PM0008 | Not raised | Retired in version 0.1.1: a character that no font has is now `PM0035`. |
 | PM0019 | Warning, Error in strict | The image of a page layer is unusable, so the layer is left out. Fix the image. |
 | PM0022 | Warning, Error in strict | Layer text is clipped, or a signer block is taller than a page. Shorten it. |
-| PM0024 | Warning, Error in strict | A figure image is not found or cannot be read. Fix the path or `resource-path`. |
+| PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. Fix the path. |
 | PM0025 | Warning, Error in strict | An image is damaged, too large, or of an unsupported kind. Use a supported kind. |
 | PM0026 | Warning, Error in strict, Info | A diagram or chart cannot be drawn, so its source is shown (Info: a note). |
 | PM0027 | Warning | Table columns are too narrow even with long words broken. Shorten the text. |

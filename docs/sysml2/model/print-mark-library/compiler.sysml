@@ -24,20 +24,27 @@ package PrintMarkLibrary_Compiler {
     }
 
     attribute def MarkdownSource {
-        doc /* A named piece of Markdown text that forms all or part of one document; the name is not empty and unique within one compilation. */
+        doc /* A named piece of Markdown text that forms all or part of one document; the name is not empty and unique within one compilation, and is the location that the pictures of the text are looked for next to. */
         attribute name : String;
         attribute text : String;
     }
 
     attribute def ThemeSource {
-        doc /* A theme given as text instead of as a theme file: the YAML of a theme file under a name that every diagnostic of the theme carries as its source; the base folder is the folder of the file scope that the fonts and images of the theme are looked for in (empty by default, the base folder of the scope). */
+        doc /* A theme given as text instead of as a theme file: the YAML of a theme file under a name that every diagnostic of the theme carries as its source; the base folder is the folder of the resolver that the fonts and images of the theme are looked for in (empty by default, the base folder of the scope), and the resolver of the theme is where its fonts, images, and templates are read when the theme brings its own (otherwise the content resolver of the compilation). */
         attribute name : String;
         attribute text : String;
         attribute baseFolder : String;
+        attribute resources : SharedPackages::FileScope [0..1];
+    }
+
+    attribute def ResourceLimits {
+        doc /* The limits that apply to every resource read through the content resolver: the most bytes of one resource (16 MiB by default) and, when set, the most distinct resources of one compilation; a negative limit is refused when the compiler is created. */
+        attribute maxBytes : Integer;
+        attribute maxCount : Integer [0..1];
     }
 
     attribute def CompileOptions {
-        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no file scope for pictures; no themes given as text). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
+        doc /* The choices a caller makes when compiling; every one is optional and has a default (language en-US and compressed streams; the paper size, justification, heading numbers, PDF/A level, and attaching of the sources follow the theme or the project when not given; no content resolver; no themes given as text). A language or keyword list that is set, also en-US or an empty list, takes the place of the project's value. */
         attribute title : String [0..1];
         attribute author : String [0..1];
         attribute 'subject' : String [0..1];
@@ -54,8 +61,14 @@ package PrintMarkLibrary_Compiler {
         // The base address that links to files outside the document are made absolute with; it must be an absolute
         // http or https address, which a compiler checks when it is created
         attribute linkBaseUrl : String [0..1];
-        // The scope of FileScope through which the pictures named in the Markdown are read; absent by default, so that a
-        // compilation reads no picture file and reports each picture as not found
+        // The content resolver of FileScope (a scope, files held in memory, an overlay of the two, or a resolver of the
+        // caller) through which the pictures named in the Markdown, the files that the pictures name, and the fonts and
+        // images of themes are read; absent by default, so that a compilation reads no file and reports each file that the
+        // document names as not found
+        attribute resources : SharedPackages::FileScope [0..1];
+        // The limits that apply to every resource read through the content resolver
+        attribute resourceLimits : ResourceLimits [0..1];
+        // The older scope for the pictures, superseded by the content resolver, which wins when both are set
         attribute imageScope : SharedPackages::FileScope [0..1];
         // The themes given as text for a compilation of Markdown sources, layered in list order above the built-in theme
         // and below the page size, justification, and heading number options; a project compilation does not use them
@@ -126,6 +139,8 @@ package PrintMarkLibrary_Compiler {
                 "test/DemaConsulting.PrintMark.Tests/ApiExampleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerProjectTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerFileAccessTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerVectorScopeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/PrintMarkCompilerResourcesTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Rendering/PdfAAttachmentTests.cs");
             designFiles = ("docs/design/print-mark-library/compiler.md");
             verificationFiles = ("docs/verification/print-mark-library/compiler.md");
@@ -133,8 +148,9 @@ package PrintMarkLibrary_Compiler {
         }
 
         // The compiler drives the stages in order: load the project, parse, theme, layout, render; the accessibility and
-        // PDF/A checks of the finished file use PdfKit directly, and the files that it reads and writes (Markdown files,
-        // the PDF file, and the pictures through the image scope of the options) go through the FileScope scope of the caller
+        // PDF/A checks of the finished file use PdfKit directly, and the files that it reads and writes (Markdown files and
+        // the PDF file through the FileScope scope of the caller, and the pictures, the files that they name, and the
+        // fonts and images of themes through the content resolver of the options) go through FileScope
         dependency Compiler to PrintMarkLibrary_ProjectLoader::ProjectLoader;
         dependency Compiler to PrintMarkLibrary_DocumentMetadata::DocumentMetadata;
         dependency Compiler to PrintMarkLibrary_YamlReader::YamlReader;

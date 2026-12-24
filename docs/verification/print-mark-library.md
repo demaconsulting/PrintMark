@@ -934,12 +934,12 @@ reads the PDF file back.
   pictures in a project that asks for PDF/A-3u and is strict compile with no `PM0034` and no `PM0011`, no image object,
   the PDF/A claim with conformance U, and no accessibility finding.
 - `PrintMarkLibrary_VectorPictures_SameInputTwice_GivesIdenticalBytes` (`PrintMark-Lib-VectorPictures`): The same
-  document compiled twice, each time through a file scope of its own (so that the private temporary folder of every
-  diagram has another name), gives the same bytes.
+  document compiled twice, each time through a file scope of its own (a different folder each time), gives the same
+  bytes.
 - `PrintMarkLibrary_VectorDiagram_DiagramWithoutFileScope_IsVectorWithNoPM0038` (`PrintMark-Lib-VectorFallback`): A
   Mermaid fence compiled with no file scope is a vector drawing (no image object, its labels as text) with no `PM0038`,
-  a figure with its alternative text, and no accessibility finding: the private scratch folder of the export is open
-  whatever the scope.
+  a figure with its alternative text, and no accessibility finding: the diagram is drawn in memory, whatever the file
+  access.
 - `PrintMarkLibrary_VectorDiagram_ContainedScope_DiagramsAndSvgFileAreVector` (`PrintMark-Lib-VectorFallback`): Through
   a scope that confines file access (the link modes within and block, two cases of one parameterized scenario), the
   three diagrams and the SVG file are vector drawings: no image object, the labels in the text, and no `PM0038`.

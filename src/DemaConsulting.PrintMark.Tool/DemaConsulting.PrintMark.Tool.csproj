@@ -50,7 +50,8 @@
        embeds the cards of a project, and the tool has cards of its own (overlays and tool-only topics) next to the cards
        that the library embeds. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.0" />
+    <!-- TODO(release): the dev version comes from the local feed of nuget.config; use the released FileScope version -->
+    <PackageReference Include="DemaConsulting.FileScope" Version="0.2.1-dev.3" />
     <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
   </ItemGroup>

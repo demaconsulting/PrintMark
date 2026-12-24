@@ -181,8 +181,8 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
 - *A `?` appears in the PDF*: no bundled font has that character (`PM0035`). Symbols such as check marks, arrows, and
   emoji do render through the font fallback chain, so replace the character (for example a private-use code point or
   CJK text) or give the theme a font that has it (`help theme/typography`).
-- *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`;
-  see `help files`.
+- *A path or link is refused*: file access is restricted by `--file-access` or `--allow-root`, also for the data file of
+  a chart or a file that an SVG names (`PM0024`, `PM0026`, with the reason); see `help files`.
 - *No PDF appears*: an `Error:` line was printed (a PDF is not written when the compile fails),
   or the project sets no `output` and `-o` was not given.
 - *The tool seems broken*: `dotnet printmark --validate` runs the built-in self-tests

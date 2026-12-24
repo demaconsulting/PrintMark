@@ -71,21 +71,25 @@ parent is loaded first and the tree of the file is merged over it, so the file c
 extends itself, themes that extend each other, and a chain that has reached `MaxExtendsDepth` files are errors
 (`ThemeCycle`, `PM0020`), and no tree is returned for the file that started the chain.
 
-##### ThemeLayers.FromSource(source, scope, resourcePaths, diagnostics) and FromSources(sources, scope, resourcePaths, diagnostics)
+##### ThemeLayers.FromSource(source, resolver, resourcePaths, diagnostics) and FromSources(sources, resolver, resourcePaths, diagnostics)
 
 `FromSource` reads a theme that the caller holds as a `ThemeSource` (see *Compiler Design*) and makes it a layer like a
 theme file that lies in the `BaseFolder` of the source. It calls `FromText` with the text and the name of the source, so
 the header, the shape, and the `extends` rules are those of `FromText` (which is not changed). `FromText` stays silent
 about text that holds nothing (empty, white space, or only comments: the YAML reader reads no node and has nothing to
-report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds
-a `ProjectFileProblem` (`PM0012`) error, "the theme '{name}' is empty", when the tree is missing and nothing was
-reported. With a scope the tree then goes through `ResolveResources` with the base folder of the source and the
-resource paths; without a scope (a compilation that has none) the paths stay as written and the later stages report
-the files that cannot be read (`CustomFonts.Load` with a null scope, and the `ImageLibrary` without a scope).
-`FromSources` applies `FromSource` to a list in order and returns one entry per source, null for a source that cannot be
-used, so the result can go to `Layer` as it is.
+report), as `LoadFile` does for a file; for a source that is a mistake of the calling program, so `FromSource` adds a
+`ProjectFileProblem` (`PM0012`) error, "the theme '{name}' is empty", when the tree is missing and nothing was reported.
+The resolver of the resources is the `Resources` of the source when it has one, else the resolver that the caller passes
+(the content resolver of the compilation): any `IResourceResolver` of FileScope, so a theme that holds its fonts and
+images in memory finds them without a folder, and a `Scope` works as before. With a resolver the tree then goes through
+`ResolveResources` with the base folder of the source (a location in the resolver) and the resource paths; without one
+(a compilation that has none) the paths stay as written and the later stages report the files that cannot be read
+(`CustomFonts.Load` with a null resolver, and the `ImageLibrary` without a resolver). `FromSources` applies `FromSource`
+to a list in order and returns one entry per source, null for a source that cannot be used, so the result can go to
+`Layer` as it is. The theme files themselves (`Load` and `LoadFile`, with their `extends` chain) are read through a
+`Scope`, as before.
 
-##### ThemeLayers.ResolveResources(tree, scope, folder, resourcePaths)
+##### ThemeLayers.ResolveResources(tree, resolver, folder, resourcePaths)
 
 While a file is read, `LoadFile` passes its tree to `ResolveResources`, the one resolver for every tree that names a
 resource. It rewrites the font files named under `fonts` and the images named by the `src` of the layers and the
@@ -101,8 +105,12 @@ resource. It rewrites the font files named under `fonts` and the images named by
   holds the static part wins. A path with no static folder part, or one that no folder holds, is anchored to the folder
   of the theme file. The origin of a nested theme therefore survives, and a theme finds its own images before those of
   another theme or of a resource folder that has the same relative path.
-- The folder is a path of the file scope (empty for the base folder); a path that is not valid for the scope is left as
-  written.
+- The folder is a path of the resolver (empty for the base folder); a path that is not valid for the resolver is left as
+  written. Whether a file exists is asked of a scope with `TryFileExists`, and of any other resolver by opening the file
+  (`TryOpen`) and closing it again: a miss and a refusal both count as not found here (the stage that reads the file
+  reports the reason). A folder can be tested only on a `Scope`
+  (`FolderExists`), which a resolver of another kind cannot answer, so a template image whose path has a field in it is
+  anchored to the base folder alone when the resolver is not a scope.
 
 The rewriting is done per file, before the merge, so each path stays relative to the file that named it. The project
 loader calls `ResolveResources` for the `overrides` of a project with the folder of the project file and the resource
@@ -136,8 +144,9 @@ never fails: access that is not allowed counts as not found.
 - **YamlReader**: `YamlReader.Read` and the node types; see *YamlReader Design*.
 - **ProjectFile**: the path helpers (`ProjectPaths`) that resolve a path against a folder and normalize it.
 - **BuiltInTheme**: `BuiltInThemeYaml.Text`, the lowest layer, and `BuiltInThemeYaml.Name`, the name `default`.
-- **FileScope** (Shared Package): the scope through which files are checked and read; see *FileScope Integration
-  Design*.
+- **FileScope** (Shared Package): the resolver (`IResourceResolver`; a `Scope` is one, so are files held in memory)
+  through which the resources are checked and read, and the scope through which theme files are read; see *FileScope
+  Integration Design*.
 - **Compiler**: `Diagnostic`, `DiagnosticCodes`, `PageSize`, and `ThemeSource`; see *Compiler Design*.
 
 #### Callers

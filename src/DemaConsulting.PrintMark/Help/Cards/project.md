@@ -75,4 +75,4 @@ because a card cannot save a file that ends in `.md`.
 
 **Where things are.** The keys are in [[project/schema]], the kinds of parts in [[project/parts]], and the
 loading and compiling from code in [[project/api]]. Paths are relative to the folder of the project file, and
-files are read only through the file scope of the host, see [[files]].
+files are read only through the file scope of the host (for plain sources, a resolver), see [[files]].

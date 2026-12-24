@@ -264,6 +264,70 @@ sections:
               - PrintMarkLibrary_CustomFont_OutsideScope_IsRefused
               - ImageLibrary_TryGetPicture_OutsideRoot_Refused
 
+          - id: PrintMark-Shared-FileScope-ResourceResolver
+            title: >-
+              FileScope shall provide a resolver of resources, of which a scope is one, that opens a reference relative
+              to the location of the file that names it (the referrer), tells a file that is not there (a miss) from a
+              reference that it refuses, answers every reference without throwing with the decision and its reason, and
+              refuses a reference that is never a local file (a remote address, a network path, a device) before any
+              file is touched.
+            justification: |
+              The library and CanvasNet read the files of a document through one interface, so that the confinement of
+              a build is exactly the confinement of the resolver that the caller chose (a scope with its roots and link
+              policy, a store in memory, or the caller's own). A miss must be told from a refusal so that a search for a
+              picture goes on after a miss and stops at a refusal, and the reason must reach the author.
+            tags: [shared]
+            tests:
+              - FileScope_ResourceResolver_Scope_OpensRelativeToTheReferrerAndRefusesWhatIsNeverLocal
+              - ImageLibrary_PictureSearch_RefusalStopsTheSearchAndGivesItsReason
+              - ImageLibrary_PictureResolver_DecidesWhichFileAPictureMayLoad
+
+          - id: PrintMark-Shared-FileScope-ResourceOverlay
+            title: >-
+              FileScope shall layer resolvers so that a reference that the upper layer does not have goes on to the
+              lower layer, and so that a reference by an absolute path or through the parent folder, which files held
+              in memory do not have, is judged by the lower layer when the upper layer holds files in memory, while a
+              refusal of a scope in the upper layer is final and the lower layer is never asked.
+            justification: |
+              A host that serves some files from memory and the rest from disk needs the disk files to stay under the
+              policy of the scope; the order of the layers decides what an absolute path may reach, and a refusal of a
+              scope must never be undone by the layer below it.
+            tags: [shared]
+            tests:
+              - FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop
+              - ImageLibrary_Overlay_MemoryOnTop_AbsolutePathReachesTheLowerScope
+              - ImageLibrary_Overlay_ScopeOnTop_RefusalIsFinalAndMemoryIsNeverAsked
+
+          - id: PrintMark-Shared-FileScope-ResourceLimits
+            title: >-
+              FileScope shall limit a resolver by the size of each resource and by the number of distinct resources that
+              it opens, and refuse a resource over a limit, without reading a resource that is too large, with a
+              decision that names the reason (too large, too many), while counting neither a repeat of a resource nor a
+              miss, and shall reject a negative limit.
+            justification: |
+              A service that compiles documents from untrusted content must bound what one document makes it read; a
+              refusal with a reason lets the author fix the picture, and a refusal before the read keeps the memory of
+              the host safe.
+            tags: [shared]
+            tests:
+              - FileScope_ResourceLimits_WithLimits_RefuseTooLargeAndTooManyResources
+              - ImageLibrary_ResourceLimits_PictureOverTheSizeLimit_IsRefusedAsTooLarge
+              - ImageLibrary_ResourceLimits_TooManyPictures_TheNextOneIsRefused
+
+          - id: PrintMark-Shared-FileScope-MemoryResources
+            title: >-
+              FileScope shall hold files in memory under logical paths and serve them through the same resolver
+              interface as a scope, so that a document and everything it names can be compiled without any file.
+            justification: |
+              A service that builds documents from content that never was a file (a database, an upload, a generated
+              tree) needs a store that behaves like a folder to the code that reads files, with no file system
+              involved.
+            tags: [shared]
+            tests:
+              - FileScope_MemoryResources_Overlay_RootedAndEscapingFallThroughOnlyFromMemoryOnTop
+              - ImageLibrary_InMemoryLibrary_DrawsEveryKindWithNoFile
+              - PrintMarkCompiler_Compile_Resources_InMemory_AsksOnlyForTheFilesOfTheDocument
+
           - id: PrintMark-Shared-FileScope-Glob
             title: >-
               FileScope shall list the files that match a glob pattern (with `*` and `**`) below the base folder

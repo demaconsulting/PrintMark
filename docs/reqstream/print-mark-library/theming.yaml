@@ -292,17 +292,20 @@ sections:
           - id: PrintMark-Theming-ThemeSourceResources
             title: >-
               The Theming subsystem shall look for the fonts and images that a theme held as text names in its base
-              folder, then on the resource path, through the file scope when there is one, treat a folder that the scope
-              refuses as not holding the file, and leave the paths as written when there is no scope.
+              folder, then on the resource path, through the resolver of the theme or the content resolver of the
+              compilation (a file scope, files held in memory, or a resolver of the caller) when there is one, treat a
+              folder that the resolver refuses as not holding the file, and leave the paths as written when there is
+              none.
             justification: |
-              A theme source behaves like a theme file that lies in its base folder, and the file scope keeps every
-              file under the caller's policy; without a scope nothing can be tested, and the later stages report the
+              A theme source behaves like a theme file that lies in its base folder, and the resolver keeps every
+              file under the caller's policy; without a resolver nothing can be tested, and the later stages report the
               files that cannot be read.
             tests:
               - ThemingSubsystem_Layers_ThemeSourceFontsAndImages_AreFoundInTheBaseFolderThenOnTheResourcePathThroughTheScope
               - ThemingSubsystem_Layers_ThemeSourceImage_InAFolderTheScopeRefuses_IsNotUsed
             children:
               - PrintMark-ThemeLayers-SourceResources
+              - PrintMark-ThemeLayers-ThemeResources
 
           - id: PrintMark-Theming-LayerPrecedence
             title: >-

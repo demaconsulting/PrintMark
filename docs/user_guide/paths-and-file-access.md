@@ -1,8 +1,9 @@
 # Paths and File Access
 
-Every file that PrintMark reads or writes goes through one file scope, with one exception that this chapter describes
-under *File Access Policy*: the private temporary folder that a vector diagram uses, which exists only when the policy
-allows it. This chapter explains where each kind of path
+Every file that PrintMark reads or writes goes through one file scope, and the files that a document names (pictures,
+the data file of a chart, the files that an SVG links to or a diagram includes) go through its content resolver, which
+is that scope in the tool. The scope is the whole policy: no file is read or made behind it. This chapter explains where
+each kind of path
 starts, how patterns match files, and how to limit what a build may touch, which matters most when you compile a
 tree that you do not fully trust.
 
@@ -115,22 +116,30 @@ the same file as an input file, the project file, or a theme file, also through 
 file must not be the output file or the log file. The files are written as a whole, to a temporary
 file that replaces the old file, so a link or hard link at an output path is replaced and never written through.
 
-The one file that the tool makes for itself is a private temporary folder for each diagram (Mermaid, PlantUML, or
-Vega-Lite): PrintMark writes diagrams into the PDF file as vector graphics, and CanvasNet needs the folder to write the
-SVG of a diagram. The folder is made and deleted inside the compile, and CanvasNet is allowed to read nothing outside
-it. The folder is part of the tool, not content of your document, so PrintMark always has access to it, whatever the
-mode: with `follow`, `within`, `block`, and `--allow-root` alike, diagrams are vector graphics, and so are SVG files,
-which are read through the rules above. Only a folder that cannot be made or written gives pixels, with the warning
-`PM0038` that says so.
+## What a Picture May Read
 
-A picture can never make PrintMark read a file that you did not name: an SVG that links to an image or uses another
-file, and the file that a PlantUML diagram includes, are not loaded in any mode (also not when the file is inside an
-allowed root), and a diagram that needs such a file is reported as `PM0026`. The one file that a picture may name is
-the data file of a Vega-Lite chart (`"data": {"url": "data.csv"}`): a relative address starts at the folder of the
-chart (the folder of the Markdown file for a chart written in the Markdown), and the file is loaded when the file access
-mode allows it: anywhere with `follow`, inside the allowed roots with `within` or `--allow-root`, and not through a link
-with `block`. A data file that the mode refuses is reported as `PM0026` with a message that names the confinement, and
-`PM0026` fails a `--strict` build. Everything else that a picture shows has to be in the picture itself.
+A diagram (Mermaid, PlantUML, or Vega-Lite) is drawn in memory, as vector graphics, so no temporary folder or file is
+made, and the file access mode does not change whether a diagram is vector graphics. A picture reads another file only
+through the same scope as every other file, and a reference in a picture starts at the folder of the picture (the folder
+of the Markdown file for a diagram written in the Markdown): the data file of a Vega-Lite chart
+(`"data": {"url": "data.csv"}`), the file that a PlantUML or OpenSCAD diagram includes, and the file that an SVG links
+to (`<image href>`, a nested SVG). The mode decides, as for an image in the Markdown:
+
+- With `follow` (a trusted scope, which has no roots), any readable file that a picture names is read, as
+  `![](/absolute/file.png)` is. Use it for your own files.
+- With `within` or `--allow-root`, a file inside the allowed roots is read, and a file outside them, or behind a link
+  whose target is outside, is refused.
+- With `block`, a file inside the roots is read, but not through a link.
+
+A refusal is not a failure of the whole document. A chart or diagram whose data file or include is refused is reported
+as `PM0026` with the reason of the scope (an error with `--strict`), and its source is shown as code. A link of an SVG
+or picture that is refused is reported as `PM0024`, and the picture is drawn without it. A diagram that cannot be drawn
+as vector graphics is drawn as pixels, with the warning `PM0038` that says why; an SVG that links to a picture is drawn
+as pixels for now, also when the linked file is read. The search for a picture (next to the Markdown file, then the
+`resource-path` folders, then as written) goes on past a file that is missing, and stops at the first file that the
+scope refuses, so the message names the reason. A file larger than 16 MiB is refused as too large.
 
 The options are the same in every tool of DEMA Consulting that is built on FileScope. In the library, the same choices
-are made with the `Scope` that you pass in, see *Library Usage*.
+are made with the `Scope` that you pass in, see *Library Usage*. A library host can also give the content resolver
+separately (`CompileOptions.Resources`), for example files held in memory, and a project still reads through its own
+scope.

@@ -19,9 +19,11 @@ namespace DemaConsulting.PrintMark;
 ///         <b>Resources.</b> A theme source behaves as a theme file that lies in <see cref="BaseFolder"/>: the font files
 ///         (<c>fonts</c>) and the images of the page template layers and backgrounds that it names are looked for in
 ///         that folder first and, for a project, then in the <c>resource-path</c> folders of the project. Every file is
-///         read through the file scope of the compilation, so the link mode and the roots of the scope still apply, and a
+///         read through the resolver of the compilation (<see cref="CompileOptions.Resources"/>, the file scope of the
+///         overload that writes a file, or the scope of the project) or through <see cref="Resources"/> when the theme
+///         has its own, so the link mode and the roots of a scope still apply, and a
 ///         file that cannot be read is reported as a diagnostic (PM0018 for a font, PM0019 for an image), never as an
-///         exception. With no file scope, a theme can still style the document, but a font file or an image file that it
+///         exception. With no resolver, a theme can still style the document, but a font file or an image file that it
 ///         names cannot be read and is reported.
 ///     </para>
 ///     <para>
@@ -109,6 +111,20 @@ public sealed record ThemeSource
     }
 
     /// <summary>
+    ///     Gets the resolver through which the font files and images that this theme names are read, or <see langword="null"/>
+    ///     (the default) to read them through the resolver of the compilation (<see cref="CompileOptions.Resources"/>, the
+    ///     scope that writes the file, or the scope of the project).
+    /// </summary>
+    /// <remarks>
+    ///     A theme that ships its own assets (for example in a <see cref="MemoryResources"/> that holds them) gives them
+    ///     here, so a compilation does not have to hold them with its content. <see cref="BaseFolder"/> is then a location in
+    ///     this resolver. The caller owns the resolver and must not dispose it before the compilation ends. A resolver that is
+    ///     not a <see cref="Scope"/> has no folders to ask about, so a template image with a field in its path (such as
+    ///     <c>{part.hero}</c>) is looked for in <see cref="BaseFolder"/> only, not in the resource folders of a project.
+    /// </remarks>
+    public IResourceResolver? Resources { get; init; }
+
+    /// <summary>
     ///     Reads a theme from a stream into a source.
     /// </summary>
     /// <remarks>
@@ -190,7 +206,7 @@ public sealed record ThemeSource
     /// var theme = ThemeSource.FromFile(scope, "themes/company.yaml");
     /// Console.WriteLine($"{theme.Name}, resources in '{theme.BaseFolder}'");
     ///
-    /// var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme], ImageScope = scope });
+    /// var compiler = new PrintMarkCompiler(new CompileOptions { Themes = [theme], Resources = scope });
     /// var result = compiler.Compile([MarkdownSource.FromFile(scope, "guide.md")], scope, "guide.pdf");
     /// Console.WriteLine($"{result.PageCount} pages");
     /// </code>

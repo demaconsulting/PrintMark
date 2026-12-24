@@ -6,11 +6,12 @@ using SourceFace = DemaConsulting.Fonts.FontFace;
 namespace DemaConsulting.PrintMark.Layout;
 
 /// <summary>
-///     The custom font faces that a theme defines under <c>fonts</c>, read through the file scope and loaded.
+///     The custom font faces that a theme defines under <c>fonts</c>, read through a resource resolver and loaded.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         A face file is read with <see cref="Scope.TryReadAllBytes"/> (so the link mode and roots of the scope apply)
+///         A face file is read through the resolver (a file scope is one, so its link mode and roots apply, as does a
+///         resolver of the host)
 ///         and loaded from the bytes into a <see cref="SourceFace"/> that carries the family name and the style slot that
 ///         the theme gave it (<c>regular</c>, <c>bold</c>, <c>italic</c>, or <c>boldItalic</c>), whatever the font file
 ///         says about itself. The faces go to the font resolver as additional faces: they win over a bundled family of
@@ -33,6 +34,12 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </remarks>
 internal sealed class CustomFonts
 {
+    /// <summary>
+    ///     The largest font file that is read when the compilation sets no limit: 128 MiB, more than any font a document
+    ///     needs and far less than what an endless or hostile resolver could give.
+    /// </summary>
+    private const long MaxFontBytes = 128L * 1024 * 1024;
+
     /// <summary>
     ///     The usable families by name (compared ignoring case), each with the faces that loaded.
     /// </summary>
@@ -103,13 +110,15 @@ internal sealed class CustomFonts
     /// </summary>
     /// <param name="specs">The families.</param>
     /// <param name="scope">
-    ///     The file scope; every face file is read through it. With <see langword="null"/> no face file can be read: each
+    ///     The resolver (a file scope is one); every face file is read through it, so the link mode and roots of a scope
+    ///     apply. With <see langword="null"/> no face file can be read: each
     ///     face is reported as <see cref="DiagnosticCodes.FontProblem"/> (Error) with the reason that there is no file
     ///     scope, and the family is unusable, so that text in it is drawn with a bundled face.
     /// </param>
     /// <param name="diagnostics">Receives a diagnostic for every face that cannot be used and every face embedded whole.</param>
+    /// <param name="limits">The limits of the compilation, whose size limit applies to a font file; or <see langword="null"/> for the default of 128 MiB.</param>
     /// <returns>The faces that loaded.</returns>
-    public static CustomFonts Load(IEnumerable<FontSpec> specs, Scope? scope, List<Diagnostic> diagnostics)
+    public static CustomFonts Load(IEnumerable<FontSpec> specs, IResourceResolver? scope, List<Diagnostic> diagnostics, ResourceLimits? limits = null)
     {
         var result = new CustomFonts();
         foreach (var spec in specs)
@@ -131,7 +140,7 @@ internal sealed class CustomFonts
                     var name = FsPath.ToForwardSlashes(path);
                     diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{spec.Family}' cannot be read: there is no file scope.", name));
                 }
-                else if (LoadFace(scope, path, spec.Family, bold, italic, diagnostics) is var (face, font))
+                else if (LoadFace(scope, path, spec.Family, bold, italic, limits?.MaxBytes ?? MaxFontBytes, diagnostics) is var (face, font))
                 {
                     faces[(bold, italic)] = face;
                     fonts[face] = font;
@@ -161,20 +170,21 @@ internal sealed class CustomFonts
     /// <summary>
     ///     Reads and loads one face file, reporting what is wrong with it.
     /// </summary>
-    /// <param name="scope">The file scope the file is read through.</param>
+    /// <param name="scope">The resolver the file is read through.</param>
     /// <param name="path">The path of the face file as written in the theme.</param>
     /// <param name="family">The family the face belongs to.</param>
     /// <param name="bold">Whether the slot of the theme is a bold slot.</param>
     /// <param name="italic">Whether the slot of the theme is an italic slot.</param>
+    /// <param name="maxBytes">The largest font file that is read.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
     /// <returns>The face and its PDF font, or <see langword="null"/> when the face cannot be used.</returns>
-    private static (SourceFace Face, PdfEmbeddedFont Font)? LoadFace(Scope scope, string path, string family, bool bold, bool italic, List<Diagnostic> diagnostics)
+    private static (SourceFace Face, PdfEmbeddedFont Font)? LoadFace(IResourceResolver scope, string path, string family, bool bold, bool italic, long maxBytes, List<Diagnostic> diagnostics)
     {
         var name = FsPath.ToForwardSlashes(path);
         byte[]? bytes;
         try
         {
-            if (!scope.TryReadAllBytes(path, out bytes, out var decision))
+            if (!scope.TryReadAllBytes(path, ContentLocation.Root, maxBytes, out bytes, out var decision))
             {
                 diagnostics.Add(Problem(DiagnosticSeverity.Error, $"The font file '{name}' of the family '{family}' cannot be read: {decision.Message}", name));
                 return null;

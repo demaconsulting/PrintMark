@@ -181,7 +181,8 @@ failed write never touches an existing file. The unit has no writer of its own.
 
 - *Parameters*: `Context context`, `DateTimeOffset? creationDate`.
 - *Returns*: `CompileOptions` — the title, author, subject, keywords, language, page size, justification, heading
-  numbering, PDF/A level, attach-sources choice, creation date, and the file scope for images (`ImageScope`). Each of
+  numbering, PDF/A level, attach-sources choice, creation date, and the content resolver (`Resources`, the file scope of
+  the context, through which pictures, the files that they name, and theme fonts and images are read). Each of
   the page size, justification, heading numbering, PDF/A level, and attach-sources choice is passed as the context holds
   it: an option that the user did not give stays `null`, so the project and the theme decide, and one that was given
   beats both. A language that the user did not give keeps the default of `CompileOptions`; the tool has no default of

@@ -33,15 +33,15 @@ namespace DemaConsulting.PrintMark;
 ///         name is what diagnostics, the default title, and links between sources use. The overload that takes an
 ///         <c>out CompileResult</c> returns the bytes of the PDF file, and the overload that takes a stream writes the
 ///         finished file to it in one piece (nothing is written when the compilation throws). Neither writes a file,
-///         but both can read resources through the <c>CompileOptions.ImageScope</c> option (below), and they access no
-///         file when it is null.
-///         Several sources are compiled as one document in the order given, and their names must be different. Image
-///         files named in the Markdown can only be read when the compilation has a file scope (the
-///         <c>CompileOptions.ImageScope</c> option); without one, a figure whose picture is a file is replaced by text and
-///         reported, while diagrams written in the Markdown are still drawn. Diagrams and SVG pictures are written as vector
-///         graphics with real text under every scope (a diagram is exported through a private scratch folder that the
-///         tool always has access to); the ones that cannot be are drawn as pixels, with a warning (<c>PM0038</c>, an error
-///         in a strict project) that says why.
+///         but both can read the files that the Markdown names through the <c>CompileOptions.Resources</c> option
+///         (below), and they access no file when it is null.
+///         Several sources are compiled as one document in the order given, and their names must be different. Files
+///         named in the Markdown (pictures, the data file of a chart, a file that an SVG or a diagram includes) can only be
+///         read when the compilation has a resolver (the <c>CompileOptions.Resources</c> option); without one, a figure
+///         whose picture is a file is replaced by text and reported (<c>PM0024</c>), while diagrams written in the
+///         Markdown are still drawn. Diagrams and SVG pictures are written as vector graphics with real text under every
+///         resolver, no file is made on the way; the ones that cannot be are drawn as pixels, with a warning
+///         (<c>PM0038</c>, an error in a strict project) that says why.
 ///     </para>
 ///     <code language="csharp">
 /// using System;
@@ -65,6 +65,43 @@ namespace DemaConsulting.PrintMark;
 /// Console.WriteLine($"{output.Length} bytes, success: {streamResult.Success}");
 /// </code>
 ///     <para>
+///         Resources from memory or from a scope. <c>CompileOptions.Resources</c> is the resolver through which every file
+///         that the content names is read: the pictures, the data file of a chart, a file that an SVG or a diagram
+///         includes, the files that Markdown links to, and the fonts and images of a theme. A <c>Scope</c> is a resolver
+///         (the roots and the link mode of the scope are then the policy of the content), and <c>MemoryResources</c> holds
+///         files in memory, so a document can be compiled with no file on disk: the Markdown as <c>MarkdownSource</c>
+///         values (<c>MarkdownSource.FromResource</c> reads one through a resolver), the pictures in the resolver, and the
+///         PDF file as bytes or a stream. A file that a source names is looked for from the folder of the source name. To
+///         serve some files from memory and the rest from a scope, put the memory first: <c>memory.Overlay(scope)</c>
+///         (a <c>MemoryResources</c> layer on top passes an absolute path or a path that leaves its folder on to the
+///         scope below; <c>scope.Overlay(memory)</c> does not, because the refusal of a scope is final).
+///         <c>CompileOptions.ResourceLimits</c> bounds every resource (16 MiB each by default); a resolver that refuses
+///         a file, or a file over the limit, is reported with the reason (<c>PM0024</c> for a picture or a link,
+///         <c>PM0026</c> for a file that a diagram names). <c>CompileOptions.ImageScope</c> is superseded by
+///         <c>Resources</c>, and still works.
+///     </para>
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.FileScope;
+/// using DemaConsulting.PrintMark;
+///
+/// // The picture and the Markdown that names it, both held in memory; no file is read or written
+/// var svg = "&lt;svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"&gt;&lt;rect width=\"40\" height=\"20\" fill=\"#369\"/&gt;&lt;/svg&gt;";
+/// var resources = new MemoryResources()
+///     .Add("docs/guide.md", "# Guide\n\n![A blue bar](images/bar.svg){width=40%}\n")
+///     .Add("docs/images/bar.svg", svg);
+///
+/// // The picture is looked for next to "docs/guide.md"; each resource may be at most 1 MiB here
+/// var options = new CompileOptions { Resources = resources, ResourceLimits = new ResourceLimits(1024 * 1024) };
+/// var source = MarkdownSource.FromResource(resources, "docs/guide.md");
+/// byte[] pdf = new PrintMarkCompiler(options).Compile([source], out var result);
+/// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
+///
+/// // Memory first, then a scope for the rest: a file that memory lacks is read through the scope
+/// using var scope = Scope.Trusted();
+/// var layered = new CompileOptions { Resources = resources.Overlay(scope) };
+/// </code>
+///     <para>
 ///         Themes from memory. A theme is YAML text that styles the pages; the theme keys are described by the help card
 ///         <c>theme</c>. A host that holds a theme as text, or generates one, wraps it in a <c>ThemeSource</c> (a name
 ///         for diagnostics, the text, and optionally a <c>BaseFolder</c>) and supplies it without writing a file:
@@ -75,9 +112,11 @@ namespace DemaConsulting.PrintMark;
 ///         The three layout options of <c>CompileOptions</c> (<c>PageSize</c>, <c>Justify</c>, <c>NumberHeadings</c>) still
 ///         win over every theme. A theme source behaves like a theme file that lies in its <c>BaseFolder</c>: the font
 ///         files and the images that it names are looked for there first and, for a project, then in the
-///         <c>resource-path</c> of the project, always through the file scope of the compilation (the scope of the
-///         overload that writes a file, else <c>CompileOptions.ImageScope</c>, else the scope that loaded the project).
-///         Without a scope such a file cannot be read and is reported (PM0018 for a font, PM0019 for an image). A theme
+///         <c>resource-path</c> of the project, always through the resolver of the compilation (<c>CompileOptions.Resources</c>,
+///         else the scope of the overload that writes a file, else <c>CompileOptions.ImageScope</c>, else the scope that
+///         loaded the project), or through <c>ThemeSource.Resources</c> when the theme brings its own (a theme in memory
+///         can carry its fonts and images in a <c>MemoryResources</c>).
+///         Without a resolver such a file cannot be read and is reported (PM0018 for a font, PM0019 for an image). A theme
 ///         that is text can extend only <c>default</c>. A project file itself cannot be given as text: a project is
 ///         built around the path of its file, so a host writes a generated project file into the folder of its scope, or
 ///         compiles sources with <c>CompileOptions</c> and <c>Themes</c>.
@@ -97,7 +136,7 @@ namespace DemaConsulting.PrintMark;
 /// var fromFile = ThemeSource.FromFile(scope, "themes/company.yaml");
 ///
 /// // Layered in list order above the built-in theme; the file theme looks for its fonts and images in "themes"
-/// var options = new CompileOptions { Themes = [fromText, fromStream, fromFile], ImageScope = scope };
+/// var options = new CompileOptions { Themes = [fromText, fromStream, fromFile], Resources = scope };
 /// var pdf = new PrintMarkCompiler(options).Compile([new MarkdownSource("guide.md", "# Guide")], out var result);
 /// Console.WriteLine($"{pdf.Length} bytes, success: {result.Success}");
 ///
@@ -173,7 +212,8 @@ namespace DemaConsulting.PrintMark;
 ///         level of the theme precedence and wins over every theme file and in-memory theme. <c>PdfA</c>,
 ///         <c>AttachSources</c>, and <c>LinkBaseUrl</c> that are set win over what the project says, and unset they follow
 ///         the project (none, off, and no base address when the project says nothing). <c>CreationDate</c> is
-///         <c>null</c>, which records no date. <c>ImageScope</c> and <c>Themes</c> apply to compilations without a
+///         <c>null</c>, which records no date. <c>Resources</c> (and <c>ImageScope</c>, which it supersedes) and
+///         <c>Themes</c> apply to compilations without a
 ///         project. Invalid options (a blank title, a language that is not a tag, an undefined enum value, a link base
 ///         address that is not an absolute http or https address) throw when the compiler is created. The details and
 ///         defaults of every option are on its property in <c>CompileOptions</c>, and those of the project settings are on
@@ -330,7 +370,11 @@ namespace DemaConsulting.PrintMark;
 ///         <c>ThemeSource.FromFile</c>, and the compile overloads that write the PDF file). Loading a project reports
 ///         every file problem, even the project file itself, as a diagnostic of the project, and an image, a font, or a
 ///         file that a document names is a diagnostic of the compilation. Writing the PDF file is atomic: the file is
-///         complete or the existing one is untouched.
+///         complete or the existing one is untouched. A host that holds its files in memory gives a <c>MemoryResources</c>
+///         as <c>CompileOptions.Resources</c> instead, and the compilation of Markdown sources then reads no file at all;
+///         the resolver is the whole file policy of the content: a <c>Scope</c> decides with its roots and link mode, and
+///         a <c>Scope.Trusted()</c> follows what an SVG or a diagram names, like a path in the Markdown. A project
+///         still reads through its own scope.
 ///     </para>
 ///     <code language="csharp">
 /// using System;

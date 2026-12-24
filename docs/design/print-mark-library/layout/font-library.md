@@ -99,20 +99,21 @@ Known limitation: the height and the baseline of a line come from the primary fa
 `BaselineOffset`), never from a fallback face, so a tall symbol such as a large emoji can reach above or below the
 line box of a style with a small line height.
 
-##### CustomFonts.Load(specs, scope, diagnostics)
+##### CustomFonts.Load(specs, resolver, diagnostics, limits)
 
-For each family specification reads every face file through the file scope (so the link mode and roots of the scope
-apply) as bytes and makes a face from them. Loading fails in exactly four ways that are the font's fault: the file
-cannot be read, the file holds a font collection (more than one face), the font is not usable or uses a feature that
-PdfKit does not support, or its license forbids embedding (`FontFace.IsEmbeddable` is false, or PdfKit refuses it). Each
-is added to `diagnostics` as `PM0018` (Error) with the file name and the reason, and the face is left out; any other
-exception is a defect and propagates. A font whose license forbids subsetting is loaded and reported as `PM0018` (Info)
-with its size, because it is embedded whole. A face with CFF outlines is subset like a TrueType face. A family without a
-usable regular face is not defined, and its other faces are not offered to the resolver either. With a null scope (a
-compilation of Markdown sources that has no file scope) no face can be read: each face the specifications name is added
-as `PM0018` (Error) "cannot be read: there is no file scope" and the family is not defined, so that text in it is drawn
-with the bundled sans-serif face; the path with a scope is unchanged. Preconditions: the `specs` and `diagnostics`
-arguments are not null.
+For each family specification reads every face file through the content resolver (a file scope, files held in memory, or
+a resolver of the caller, so the link mode and roots of a scope apply) as bytes, no larger than the size limit of the
+resource limits (128 MiB when the caller gives none), and makes a face from them. Loading fails in exactly four ways
+that are the font's fault: the file cannot be read (or the resolver refuses it), the file holds a font collection (more
+than one face), the font is not usable or uses a feature that PdfKit does not support, or its license forbids embedding
+(`FontFace.IsEmbeddable` is false, or PdfKit refuses it). Each is added to `diagnostics` as `PM0018` (Error) with the
+file name and the reason, and the face is left out; any other exception is a defect and propagates. A font whose license
+forbids subsetting is loaded and reported as `PM0018` (Info) with its size, because it is embedded whole. A face with
+CFF outlines is subset like a TrueType face. A family without a usable regular face is not defined, and its other faces
+are not offered to the resolver either. With a null resolver (a compilation of Markdown sources that has no resolver) no
+face can be read: each face the specifications name is added as `PM0018` (Error) "cannot be read: there is no file
+scope" and the family is not defined, so that text in it is drawn with the bundled sans-serif face; the path with a
+resolver is unchanged. Preconditions: the `specs` and `diagnostics` arguments are not null.
 
 ##### FontFace.MakeShowable(text, missing) (FontLibrary.MakeShowable)
 
@@ -150,7 +151,7 @@ stop the document.
   Integration Design*.
 - **PdfKit** (Shared Package): `PdfEmbeddedFont` loads the faces, measures text with and without kerning, and maps
   characters to glyphs; see *PdfKit Integration Design*.
-- **FileScope** (Shared Package): the scope through which custom font files are read; see *FileScope Integration
+- **FileScope** (Shared Package): the resolver through which custom font files are read; see *FileScope Integration
   Design*.
 - **BuiltInTheme** (Theming): the constants naming the bundled families.
 - **Theme** (Theming): the font specifications of a theme.

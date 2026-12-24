@@ -555,9 +555,10 @@ public class FigureLayoutTests
 
     /// <summary>
     ///     Proves that a figure whose picture names a real, readable file outside the roots of the scope leaves the file
-    ///     unread where the scope does not allow it: an SVG picture is laid out (and drawn without the file, whatever the
-    ///     scope), and a chart whose data file is outside the roots is reported (PM0026) with its source shown as code when the
-    ///     scope confines file access, and is drawn from the file when the scope is trusted (follow).
+    ///     unread where the scope does not allow it: an SVG picture is laid out (and drawn without the file when the scope
+    ///     confines file access, with it when the scope is trusted), and a chart whose data file is outside the roots is reported
+    ///     (PM0026) with its source shown as code when the scope confines file access, and is drawn from the file when the
+    ///     scope is trusted (follow): the resolver of the compile is the whole policy.
     /// </summary>
     /// <param name="scope">The kind of scope of the image library: <c>contained</c> or <c>trusted</c>.</param>
     [Theory]
@@ -577,19 +578,21 @@ public class FigureLayoutTests
         var diagram = workspace.Layout($"```vega-lite\n{chart}\n```\n");
         var pdf = workspace.Pdf($"![Linked](link.svg)\n\n```vega-lite\n{chart}\n```\n");
 
-        // Assert: the picture is placed and has none of the file under either scope
+        // Assert: the picture is placed in both
         Assert.Single(FigureWorkspace.Images(picture));
-        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
         if (scope == "trusted")
         {
-            // The trusted scope allows the data file: the chart is a drawing with the text of the file
+            // The trusted scope allows both files: the picture has the file, and the chart is a drawing with the text of the file
+            Assert.True(OutsideSentinel.CountSentinelPixels(pdf.Bytes) > 1000);
             Assert.Single(FigureWorkspace.Images(diagram));
             Assert.DoesNotContain(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
             Assert.Contains(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);
             return;
         }
 
-        // The confined scope refuses it: the diagram is reported and shown as code, and nothing of the file reached the file
+        // The confined scope refuses both: the picture has none of the file, the diagram is reported and shown as code, and
+        // nothing of the file reached the file
+        Assert.Equal(0, OutsideSentinel.CountSentinelPixels(pdf.Bytes));
         Assert.Empty(FigureWorkspace.Images(diagram));
         Assert.Contains(diagram.Diagnostics, d => d.Code == DiagnosticCodes.DiagramRenderFailed);
         Assert.DoesNotContain(OutsideSentinel.Marker, pdf.AllText, StringComparison.Ordinal);

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
@@ -537,6 +538,18 @@ public class FigureVectorRenderingTests
     // ----- layout -----
 
     /// <summary>
+    ///     A vector renderer that draws every diagram as CanvasNet does but adds a gradient that the translator refuses, so
+    ///     that the diagram is drawn as pixels (the pixel drawing is the baseline of the layout); an SVG file stays as it is.
+    /// </summary>
+    private static ViewerSvg DiagramsAsPixels(Stream content, ContentLocation location, ViewerRenderOptions options)
+    {
+        var svg = PictureRenderer.Vector(content, location, options);
+        return location.Extension == ".svg"
+            ? svg
+            : svg with { Text = svg.Text.Replace("</svg>", "<defs><linearGradient id=\"test-g\"/></defs><rect width=\"1\" height=\"1\" fill=\"url(#test-g)\"/></svg>", StringComparison.Ordinal) };
+    }
+
+    /// <summary>
     ///     Proves that the figures are placed exactly where their pixel drawing places them, with the same pages, so that
     ///     documents paginate the same whichever way a picture is drawn.
     /// </summary>
@@ -558,7 +571,7 @@ public class FigureVectorRenderingTests
 
         // Act
         var vector = Lay(workspace.Library);
-        var pixels = Lay(new ImageLibrary(workspace.Scope, [], null, (_, _, _) => SvgExportResult.Unavailable("test: diagrams as pixels")));
+        var pixels = Lay(new ImageLibrary(workspace.Scope, [], null, DiagramsAsPixels));
 
         // Assert: placed at the same places, on the same pages (the pixel drawing of the diagrams is the baseline)
         var vectorImages = FigureWorkspace.Images(vector);
@@ -613,7 +626,7 @@ public class FigureVectorRenderingTests
 
     /// <summary>
     ///     Proves that a diagram compiled with no file scope is still a vector drawing (paths and extractable labels, no image
-    ///     object) and gives no PM0038: the private scratch folder of the tool is open whatever the scope.
+    ///     object) and gives no PM0038: it is drawn in memory, whatever the scope.
     /// </summary>
     [Fact]
     public void PdfRenderer_Render_FigureVector_NoScope_DiagramIsVectorNoFallback()
@@ -657,14 +670,15 @@ public class FigureVectorRenderingTests
     }
 
     /// <summary>
-    ///     Proves that a scratch export that is not available gives pixels and a Warning PM0038 (not an error), and that the
-    ///     strict layout stage makes the same diagnostic an error.
+    ///     Proves that a diagram whose SVG cannot be drawn as vectors gives pixels and a Warning PM0038 (not an error), and
+    ///     that the strict layout stage makes the same diagnostic an error.
     /// </summary>
     [Fact]
-    public void PdfRenderer_Render_FigureVector_Fallback_ScratchUnavailable_PixelsWithWarningPM0038()
+    public void PdfRenderer_Render_FigureVector_Fallback_UntranslatableDiagram_PixelsWithWarningPM0038()
     {
-        // Arrange: a library whose export reports that it cannot use a scratch folder
-        var library = new ImageLibrary(null, [], null, (_, _, _) => SvgExportResult.Unavailable("the scratch export of the diagram failed (IOException)"));
+        // Arrange: a library whose renderer gives an SVG with a gradient
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><defs><linearGradient id=\"g\"/></defs><rect width=\"100\" height=\"50\" fill=\"url(#g)\"/></svg>";
+        var library = new ImageLibrary(null, [], null, (_, _, _) => new ViewerSvg(svg, 100, 50, "svg", []));
         var layout = Paginator.Paginate(
             [new PartInput("body", 0, null, false, FigureWorkspace.Parse("# Title\n\n" + Flow).Document)],
             LayoutTestSupport.DefaultTheme(),
@@ -681,7 +695,7 @@ public class FigureVectorRenderingTests
         // Assert
         var note = Assert.Single(layout.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
         Assert.Equal(DiagnosticSeverity.Warning, note.Severity);
-        Assert.Contains("scratch export", note.Message, StringComparison.Ordinal);
+        Assert.Contains("gradient", note.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity > DiagnosticSeverity.Warning);
         Assert.Equal(1, FigureWorkspace.ImageObjectCount(pdf));
         Assert.Equal(DiagnosticSeverity.Warning, Assert.Single(lax, d => d.Code == DiagnosticCodes.VectorFallback).Severity);

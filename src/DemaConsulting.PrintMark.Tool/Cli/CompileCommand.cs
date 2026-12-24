@@ -454,7 +454,7 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            ImageScope = context.Files
+            Resources = context.Files
         };
 
     /// <summary>
@@ -475,7 +475,7 @@ internal static class CompileCommand
             PdfA = context.PdfA,
             AttachSources = context.AttachSources,
             CreationDate = creationDate,
-            ImageScope = context.Files
+            Resources = context.Files
         };
 
     /// <summary>

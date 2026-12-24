@@ -18,7 +18,8 @@ package PrintMarkLibrary_ThemeLayers {
         dependency ThemeLayers to PrintMarkLibrary_ProjectFile::ProjectFile;
         // The built-in theme text is the lowest layer, and its name is the target of extends
         dependency ThemeLayers to PrintMarkLibrary_BuiltInTheme::BuiltInTheme;
-        // Theme files are checked and read through the file scope
+        // Theme files are checked and read through the file scope, and the fonts and images that a theme names are
+        // looked for through a resolver (a scope, files held in memory, or a resolver of the caller)
         dependency ThemeLayers to SharedPackages::FileScope;
         // Diagnostics, their codes, and the page size option are types of the compiler
         dependency ThemeLayers to PrintMarkLibrary_Compiler::Compiler;
