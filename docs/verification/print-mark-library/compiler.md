@@ -142,6 +142,14 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_HostThemeSource_ExtendsChain_EachThemeReadsItsOwnFolder`: a host theme in one folder that
   extends a host theme in another folder finds the font beside the base and the image beside the child, with no
   diagnostic.
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent`: a host theme
+  names a font and a layer image that its folder lacks, while the resources held in memory hold a font and an image
+  under the very references that the theme makes; PM0018 and PM0019 name the missing files and the folder of the theme,
+  the memory copies are never opened (the recording of the resolver shows it), the files of the theme folder that exist
+  are read, and the picture of the document is still the memory resolver's.
+- `PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed`: the same with a
+  content scope that holds a font of the same name in its own folder: the PM0018 message is the theme's (the file and
+  the folder of the theme), not a message about a file of the content.
 - `PrintMarkCompiler_Compile_HostThemeSource_PicturesOfTheDocument_StayConfined`: a document that names a picture of the
   theme folder and a picture outside the content roots has both refused (PM0024) while the logo that the theme draws is
   the only image of the file.

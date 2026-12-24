@@ -125,7 +125,13 @@ read through anything but the host scope, is a failure too.
   keeping a parent segment, `${.}` stands for the folder, a field is kept, and a folder outside the base folder is
   written fully qualified.
 - `ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss`: a registered reference is opened, a
-  registered file that is absent is a miss, and an unregistered file in the same folder is a miss too.
+  registered file that is absent is a refusal (`PathFault.Denied`, not a miss) whose reason names the file and the
+  folder of the theme, and an unregistered file in the same folder is a miss.
+- `ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent` (a theory over a content scope and resources
+  held in memory): a font that a theme names under the base folder and under a theme folder, and that the theme folder
+  lacks while the content holds the same relative path, is refused with a reason that names the file and the folder, and
+  the content file is never read (the recording of the memory resolver shows no access); a reference that no theme named
+  is still read from the content.
 - `ThemeAssets_TryOpen_ParentSegmentLeavingTheFolder_IsDeniedNotAMiss`: a reference that leaves the folder of the theme
   (to the base folder or to a sibling folder) is a denial with the reason and not a miss, and one that goes up and comes
   back into the folder is opened.

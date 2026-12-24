@@ -317,6 +317,42 @@ reports `is also the project file`, exits with 1, and the project file keeps its
 the context is refused with an `InvalidOperationException` that names the project file, and the project file keeps its
 content. This scenario is tested by `CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject`.
 
+**CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme**: The output option names the
+theme file of `--theme`, for Markdown files and for a project; each run reports `is also a theme file or a project
+file`, exits with 1, writes no PDF file, and the theme keeps its text. These scenarios are tested by
+`CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme` and
+`CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme`.
+
+**CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes**: A theme extends a theme that extends a
+third; the output names the file at the bottom of the chain and then the one in the middle; both runs are refused as
+above and all three files keep their text. This scenario is tested by
+`CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes`.
+
+**CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme**,
+**CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme**, and
+**CompileCommand_Run_OutputIsThemeFileThroughALinkedFolder_IsRefusedAndKeepsTheme**: The output reaches the theme file
+through a path that goes down a folder and up again, through a hard link, and through a link to its folder; each is
+refused as above and the theme keeps its text. The linked folder case is skipped where links cannot be created, and
+failed in CI, which requires them; it is supplementary evidence and no requirement links it. These scenarios are tested
+by the three tests named.
+
+**CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject**: The output names a theme
+file that the project lists in its `theme` key, and the project file when a theme is given too; each is refused and the
+file keeps its text. These scenarios are tested by the two tests named.
+
+**CompileCommand_Run_ThemeChain_OtherOutput_IsWritten**: With a theme that extends another, an output that is none of
+the files is written and the run exits with 0. This scenario is tested by
+`CompileCommand_Run_ThemeChain_OtherOutput_IsWritten`.
+
+**CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme** and
+**CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme**: The `--log` option names the theme file of
+`--theme`, and a file that the theme extends; the first is refused when the context is created, with an
+`InvalidOperationException` that names the theme file, the second after the themes are loaded, with the error that the
+log file cannot be used, before the log is opened and with no PDF file written; the theme files keep their text. These
+scenarios are tested by the two tests named.
+
 **CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput**: The `--log` option names an input file that the
 project lists; after the project is loaded the run reports that the log file cannot be used, exits with 1, writes no PDF
 file, and the input keeps its content, because the log was never opened. This scenario is tested by

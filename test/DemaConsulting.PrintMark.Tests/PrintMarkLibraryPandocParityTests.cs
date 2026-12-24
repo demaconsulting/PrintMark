@@ -75,6 +75,28 @@ public class PrintMarkLibraryPandocParityTests
     }
 
     /// <summary>
+    ///     Proves that a paragraph that starts with a marker that could start a sentence is printed as the sentence it is, in a
+    ///     paragraph and not in a list (no label, no list structure), without a diagnostic, and that the same marker with a
+    ///     second item is a list.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_FancyLists_SentenceThatStartsWithAMarker_IsAParagraph()
+    {
+        // Act: the sentence at the start of the source, after a blank line, and a list of two later
+        using var prose = Compile("(a) is a sentence.\n\nThen text.\n\nJ.  Smith wrote it.\n\ni. is a sentence too.\n", null, out var proseResult);
+        using var list = Compile("(a) is a sentence.\n(b) is another one.\n", null, out var listResult);
+
+        // Assert
+        Assert.True(proseResult.Success, string.Join("; ", proseResult.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(proseResult.Diagnostics);
+        Assert.DoesNotContain(prose.Elements, element => element.Type is "L" or "LI" or "Lbl");
+        Assert.Contains("(a) is a sentence.", prose.AllText, StringComparison.Ordinal);
+        Assert.Contains("i. is a sentence too.", prose.AllText, StringComparison.Ordinal);
+        Assert.True(listResult.Success, string.Join("; ", listResult.Diagnostics.Select(d => d.Message)));
+        Assert.Equal(["(a)", "(b)"], list.Elements.Where(element => element.Type == "Lbl").Select(element => element.Text).ToArray());
+    }
+
+    /// <summary>
     ///     Proves that the attribute block of a heading is not printed, an unnumbered heading takes no number, and an unlisted
     ///     heading is not in the contents but is a bookmark.
     /// </summary>

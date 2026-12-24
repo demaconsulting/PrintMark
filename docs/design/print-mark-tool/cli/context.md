@@ -20,9 +20,9 @@ file: the real path of its folder and its own name, found after the log was open
 by a new regular file, so the real path of the link before the open, which is its target, is not the path of the log;
 and on Windows an open log cannot be queried through its own path); both `null` when logging is not active.
 
-**_pendingLogFile**: `string?` and **_pendingLogEntries**: `List<string>` — for a run with a project file, the log path
-whose opening is deferred until the files of the project are known, and the entries written meanwhile (see *Create*);
-`null` and empty otherwise.
+**_pendingLogFile**: `string?` and **_pendingLogEntries**: `List<string>` — for a run with a project file or a theme
+file, the log path whose opening is deferred until the files of the project and the files that the themes extend are
+known, and the entries written meanwhile (see *Create*); `null` and empty otherwise.
 
 **Files**: `Scope` — the content scope: the FileScope scope through which every file that a document names (and the
 Markdown files of the command line) is read: a trusted scope (links followed, no roots, base folder the working
@@ -112,8 +112,8 @@ or `block`, in any letter case; none when absent) and the folders of every `--al
 - *Returns*: `Context` — a new instance with all properties set.
 - *Preconditions*: `args` is not null (`ArgumentNullException` otherwise).
 - *Postconditions*: All properties reflect the parsed argument state; both file scopes exist; the log file is open if
-  `--log` was supplied and no project file is named (with a project file its opening is pending, see below), and no
-  input file, project file, theme file, or output file was replaced by it.
+  `--log` was supplied and no project file and no theme file is named (with either its opening is pending, see below),
+  and no input file, project file, theme file, or output file was replaced by it.
 
 Delegates to the private `ArgumentParser` helper to parse the arguments, then creates the content scope with
 `CreateScope` and, from its base folder, the trusted host scope (`Scope.Trusted(BaseDirectory)`, so a relative path
@@ -127,31 +127,33 @@ refuses a root that does not exist. All of this happens before any input is read
 its path, so `OpenLogFile` first checks with `FindCollision` that the log file is not an input file, a project file, a
 theme file, or the output file of the command line, and throws before anything is opened or created when it is. For
 Markdown files the check needs only the parsed arguments, so the log is opened at once. A project file names its inputs
-itself, and they are known only after `PrintMarkProject.Load`, so for a run with a project file `DeferLogFile` makes the
-same check against the arguments, records the path, and opens nothing: the entries written before the project is loaded
-(the banner, for instance) are kept in `_pendingLogEntries`, and `OpenPendingLog` (called by `CompileCommand` once the
-project is loaded) compares the log path with the project file, every input the project lists, and the output file
+itself, and a theme file names the files it extends, and they are known only after `PrintMarkProject.Load` (or
+`LoadFiles`), so for a run with a project file or a theme file `DeferLogFile` makes the same check against the
+arguments, records the path, and opens nothing: the entries written before the project is loaded (the banner, for
+instance) are kept in `_pendingLogEntries`, and `OpenPendingLog` (called by `CompileCommand` once the project is loaded)
+compares the log path with the project file, every input the project lists, the output file, the files that configure
+the document (the theme files, the files they extend, and the project files), and the theme files of the command line
 before opening it, writes the kept entries first, and then continues as an open log. If the comparison finds a
 collision, no log is created, the entries are dropped, and the reason is returned; `CompileCommand` reports it as an
 error and compiles nothing, so no file of the project is replaced. A run that ends before the project is loaded (a
-missing project file) leaves the opening to `Dispose`, which opens a pending log so that no entry of the run is lost.
-`OpenLogFile` opens the log through the host scope with `Scope.CreateOrReplace`, which creates the folders that do not
-exist yet, keeps the previous log when the open fails, and replaces a link or hard link at the path as a name instead of
-writing through it, and wraps the stream in a `StreamWriter` with `AutoFlush`; after the open it records the real path
-of the new log (`LogRealPath`: the real path of the folder and the name as written), so that a path to the former target
-of a replaced link is not taken for the log. If the open fails, a `finally` block disposes the half-built context so
-that its scopes are not leaked. The parser reads the arguments left to right. An argument that names an option sets the
-matching value, taking the next argument as its value when the option has one (`--project`, `--theme`, `--meta`,
-`--pdfa`, and `--pandoc-base` among them, with their value checks described under *Error Handling*; `--strict`,
-`--justify`, `--number-headings`, `--attach-sources`, and `--system-fonts` take none). An argument that starts with a
-dash and is not a known option is an error; any other argument is a project file when it ends with `.yaml` or `.yml` and
-an input file otherwise. Throws `ArgumentException` for unknown or malformed arguments; throws
-`InvalidOperationException` if the log file is an input file, a project file, a theme file, or the output file, if the
-host scope refuses the path (a malformed path, which FileScope reports as a `PathException`), if the folder cannot be
-created, or if the log file cannot be opened. That is the one contract for a log file that cannot be opened: every
-failure to open it reaches the caller as an `InvalidOperationException` with the text "Failed to open log file '{path}':
-{detail}", and the original exception (`PathException`, `IOException`, or `UnauthorizedAccessException`) is its inner
-exception.
+missing project file) leaves the opening to `Dispose`, which opens a pending log so that no entry of the run is lost;
+that comparison is against the arguments only. `OpenLogFile` opens the log through the host scope with
+`Scope.CreateOrReplace`, which creates the folders that do not exist yet, keeps the previous log when the open fails,
+and replaces a link or hard link at the path as a name instead of writing through it, and wraps the stream in a
+`StreamWriter` with `AutoFlush`; after the open it records the real path of the new log (`LogRealPath`: the real path of
+the folder and the name as written), so that a path to the former target of a replaced link is not taken for the log. If
+the open fails, a `finally` block disposes the half-built context so that its scopes are not leaked. The parser reads
+the arguments left to right. An argument that names an option sets the matching value, taking the next argument as its
+value when the option has one (`--project`, `--theme`, `--meta`, `--pdfa`, and `--pandoc-base` among them, with their
+value checks described under *Error Handling*; `--strict`, `--justify`, `--number-headings`, `--attach-sources`, and
+`--system-fonts` take none). An argument that starts with a dash and is not a known option is an error; any other
+argument is a project file when it ends with `.yaml` or `.yml` and an input file otherwise. Throws `ArgumentException`
+for unknown or malformed arguments; throws `InvalidOperationException` if the log file is an input file, a project file,
+a theme file, or the output file, if the host scope refuses the path (a malformed path, which FileScope reports as a
+`PathException`), if the folder cannot be created, or if the log file cannot be opened. That is the one contract for a
+log file that cannot be opened: every failure to open it reaches the caller as an `InvalidOperationException` with the
+text "Failed to open log file '{path}': {detail}", and the original exception (`PathException`, `IOException`, or
+`UnauthorizedAccessException`) is its inner exception.
 
 **IsSameFile**: Decides whether two paths name the same file.
 

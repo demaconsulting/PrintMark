@@ -75,19 +75,23 @@ internal static class PictureRenderer
     /// <remarks>
     ///     A picture that is drawn again at the width it is placed at has its <c>scale</c> and <c>size</c> replaced by that
     ///     width (see <see cref="PictureOptions.ForRedraw"/>), because CanvasNet refuses them together; the natural size,
-    ///     which the first drawing gave, has already taken them into account.
+    ///     which the first drawing gave, has already taken them into account. When the height is given too, the picture is
+    ///     drawn into that box (CanvasNet takes both sides as they are), so that the proportions of a very tall or very wide
+    ///     picture, which a width alone would turn into a side beyond what a surface holds, never make it refuse the picture.
     /// </remarks>
     /// <param name="request">What to draw: the resolver and the parameters of the picture.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="height">The pixel height to draw at together with the width, or 0 for the height that keeps the proportions of the picture.</param>
     /// <returns>The options.</returns>
-    internal static ViewerRenderOptions Options(PictureRequest request, int width)
+    internal static ViewerRenderOptions Options(PictureRequest request, int width, int height = 0)
     {
         var attributes = request.Attributes;
         int? drawWidth = null;
         int? drawHeight = null;
         if (width > 0)
         {
-            drawWidth = PictureOptions.ForRedraw(request.Attributes, width, out attributes, out drawHeight);
+            var redrawWidth = PictureOptions.ForRedraw(request.Attributes, width, out attributes, out drawHeight);
+            (drawWidth, drawHeight) = height > 0 ? (width, height) : (redrawWidth, drawHeight);
         }
 
         return new ViewerRenderOptions
@@ -149,15 +153,16 @@ internal static class PictureRenderer
     /// <param name="location">The logical location of the picture.</param>
     /// <param name="request">The resolver the picture's own files are read through, and the fragment and attributes that choose what to draw.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="height">The pixel height to draw at together with the width, or 0 for the height that keeps the proportions of the picture.</param>
     /// <param name="drawable">Whether the picture can be drawn again at another resolution: it comes from a source that CanvasNet draws at any size (a diagram, an SVG, a page, a slide, a model), not from a raster file.</param>
     /// <param name="isDiagram">Whether the picture comes from a vector source that could not be a drawing, which words a problem as a diagram.</param>
     /// <returns>The picture, or the problem when it cannot be drawn.</returns>
-    internal static (Picture? Picture, PictureProblem? Problem) Rasterize(byte[] bytes, ContentLocation location, PictureRequest request, int width, bool drawable, bool isDiagram)
+    internal static (Picture? Picture, PictureProblem? Problem) Rasterize(byte[] bytes, ContentLocation location, PictureRequest request, int width, int height, bool drawable, bool isDiagram)
     {
         try
         {
             using var stream = new MemoryStream(bytes, false);
-            using var rendered = CanvasNetViewer.Render(stream, location, Options(request, width));
+            using var rendered = CanvasNetViewer.Render(stream, location, Options(request, width, height));
             var surface = rendered.Surface;
             var pixels = new byte[checked(surface.Width * surface.Height * 4)];
             for (var y = 0; y < surface.Height; y++)

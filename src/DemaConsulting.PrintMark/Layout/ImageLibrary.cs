@@ -188,9 +188,10 @@ internal sealed class ImageLibrary
     private readonly Dictionary<string, Source> _sources = new(StringComparer.Ordinal);
 
     /// <summary>
-    ///     The decoded or drawn pictures by source key and pixel width (0 for the natural size).
+    ///     The decoded or drawn pictures by source key, pixel width (0 for the natural size), and pixel height (0 when the
+    ///     height follows the proportions of the picture).
     /// </summary>
-    private readonly Dictionary<(string Key, int Width), (Picture? Picture, PictureProblem? Problem)> _pictures = [];
+    private readonly Dictionary<(string Key, int Width, int Height), (Picture? Picture, PictureProblem? Problem)> _pictures = [];
 
     /// <summary>
     ///     The outcome of the attempt to draw a vector source as a drawing, by source key.
@@ -426,7 +427,7 @@ internal sealed class ImageLibrary
             }
         }
 
-        var natural = Decode(renderKey, data, extension, 0, rasterScale, false);
+        var natural = Decode(renderKey, data, extension, 0, 0, rasterScale, false);
         if (natural.Picture is null)
         {
             problem = natural.Problem!;
@@ -438,7 +439,7 @@ internal sealed class ImageLibrary
         {
             var target = TargetWidth(picture, placedWidthPoints.Value, style);
             if (Math.Abs(target - picture.PixelWidth) > RedrawTolerance * picture.PixelWidth
-                && Decode(renderKey, data, extension, target, rasterScale, false).Picture is { } redrawn)
+                && Decode(renderKey, data, extension, target, 0, rasterScale, false).Picture is { } redrawn)
             {
                 // A failed second drawing keeps the first one, which is only less sharp
                 picture = redrawn;
@@ -455,8 +456,9 @@ internal sealed class ImageLibrary
     /// <remarks>
     ///     The natural size is the one CanvasNet gave the SVG, which needs no surface, so a picture of any size is placed. The
     ///     pixels are drawn at the placed width and the dpi of the style, limited by the style, by 8192 pixels on each side,
-    ///     and by 16 million pixels in all (see <see cref="TargetWidth"/>); when a limit lowers the resolution, the picture
-    ///     has a note that says so. The picture keeps the natural size, because the placed size is worked out from it.
+    ///     and by 16 million pixels in all (see <see cref="TargetSize"/>), with both sides given to CanvasNet so that no
+    ///     proportion of the picture, however extreme, makes it refuse a side; when a limit lowers the resolution, the
+    ///     picture has a note that says so. The picture keeps the natural size, because the placed size is worked out from it.
     /// </remarks>
     /// <param name="key">The key of the source with the resolution of the style.</param>
     /// <param name="data">The source.</param>
@@ -479,8 +481,8 @@ internal sealed class ImageLibrary
         }
 
         var wanted = placedWidthPoints.Value / 72 * style.Dpi;
-        var target = TargetWidth(size, placedWidthPoints.Value, style);
-        var pixels = Decode(key, data, extension, target, rasterScale, true);
+        var (targetWidth, targetHeight) = TargetSize(size, placedWidthPoints.Value, style);
+        var pixels = Decode(key, data, extension, targetWidth, targetHeight, rasterScale, true);
         if (pixels.Picture is null)
         {
             problem = pixels.Problem!;
@@ -489,7 +491,7 @@ internal sealed class ImageLibrary
 
         // The picture keeps the natural size for the layout; the pixels are in the image
         var notes = pixels.Picture.Notes;
-        if (ResolutionNote(size, wanted, target, style) is { } note)
+        if (ResolutionNote(size, wanted, targetWidth, style) is { } note)
         {
             notes = [.. notes, note];
         }
@@ -559,7 +561,8 @@ internal sealed class ImageLibrary
     ///         that CanvasNet refuses for its size is asked again at a half, a quarter, and so on of its size until CanvasNet
     ///         gives it. The SVG of that size has the same <c>viewBox</c>, so the drawing is the same, and the natural size is
     ///         the size of the reduced SVG times the divisor (known to within half the divisor, which is at most one part in 8192
-    ///         of the longer side: the divisor is the smallest that makes the SVG small enough). The sizing options of the picture
+    ///         of the longer side: the divisor is the smallest that makes the SVG small enough; the shorter side is taken from the
+    ///         <c>viewBox</c> when that agrees, see <see cref="RefinedNaturalSize"/>). The sizing options of the picture
     ///         (<c>scale</c> and <c>size</c>) are left out of the asks, because CanvasNet refuses them together with the scale
     ///         that is asked for, and they are applied to the natural size here.
     ///     </para>
@@ -606,8 +609,7 @@ internal sealed class ImageLibrary
 
             // The sizing options apply to the natural size (the scale is not limited here, as it is for the size of a raster file,
             // because the picture is not placed at it: only the proportions of a picture of this size matter)
-            var width = (double)rendered.Width * divisor;
-            var height = (double)rendered.Height * divisor;
+            var (width, height) = RefinedNaturalSize(rendered, divisor);
             if (sizing.Size is { } box)
             {
                 (width, height) = box;
@@ -621,6 +623,94 @@ internal sealed class ImageLibrary
         }
 
         throw SizeRefusal(data, $"more than {8192L * SizeDivisors[^1]}");
+    }
+
+    /// <summary>
+    ///     Gets the natural size of a picture from the SVG that CanvasNet gave for a fraction of its size: the size of the
+    ///     reduced SVG times the divisor, with the shorter side taken from the <c>viewBox</c> when that is consistent.
+    /// </summary>
+    /// <remarks>
+    ///     A side of the reduced SVG is rounded to whole pixels, so the natural size is known to within half the divisor on
+    ///     each side, which is a large error for a very thin picture (a <c>1x10000</c> drawing is <c>2x10000</c> after
+    ///     halving, twice as broad as it is). The <c>viewBox</c> that CanvasNet keeps gives the proportions exactly; the
+    ///     shorter side is taken from them, but only when that is within the error of rounding (so a <c>viewBox</c> of another
+    ///     scale than the width and height, which says nothing about the size, is never used).
+    /// </remarks>
+    /// <param name="rendered">The SVG that CanvasNet gave and its size in pixels.</param>
+    /// <param name="divisor">The divisor of the size that CanvasNet was asked for.</param>
+    /// <returns>The natural width and height in user units.</returns>
+    private static (double Width, double Height) RefinedNaturalSize(ViewerSvg rendered, int divisor)
+    {
+        var width = (double)rendered.Width * divisor;
+        var height = (double)rendered.Height * divisor;
+        if (ViewBoxSize(rendered.Text) is not { } box)
+        {
+            return (width, height);
+        }
+
+        // Rounding to whole pixels moves a side by at most half a pixel of the reduced SVG, which is half the divisor here; a
+        // side of one pixel may be anything below that, because a surface has at least one pixel
+        var tolerance = (divisor / 2.0) + 1;
+        if (width >= height)
+        {
+            var shorter = width * box.Height / box.Width;
+            return IsWithin(shorter, height, tolerance, rendered.Height) ? (width, Math.Max(1, shorter)) : (width, height);
+        }
+
+        var narrower = height * box.Width / box.Height;
+        return IsWithin(narrower, width, tolerance, rendered.Width) ? (Math.Max(1, narrower), height) : (width, height);
+    }
+
+    /// <summary>
+    ///     Tells whether a side worked out from the <c>viewBox</c> agrees with the side that the reduced SVG has.
+    /// </summary>
+    /// <param name="candidate">The side from the <c>viewBox</c>, in user units.</param>
+    /// <param name="estimate">The side of the reduced SVG times the divisor.</param>
+    /// <param name="tolerance">How far the estimate can be from the truth.</param>
+    /// <param name="renderedSide">The side of the reduced SVG in pixels; a surface has at least one pixel, so 1 stands for anything up to that.</param>
+    /// <returns><see langword="true"/> when the candidate may be the side that was rounded.</returns>
+    private static bool IsWithin(double candidate, double estimate, double tolerance, int renderedSide) =>
+        candidate <= estimate + tolerance && (renderedSide <= 1 || candidate >= estimate - tolerance);
+
+    /// <summary>
+    ///     Reads the width and height of the <c>viewBox</c> of the root element of an SVG.
+    /// </summary>
+    /// <param name="svg">The text of the SVG.</param>
+    /// <returns>The width and height of the <c>viewBox</c>, or <see langword="null"/> when there is none or it cannot be used.</returns>
+    private static (double Width, double Height)? ViewBoxSize(string svg)
+    {
+        // Only the start tag of the root element is looked at: the viewBox is one of its attributes
+        var start = svg.IndexOf("<svg", StringComparison.Ordinal);
+        var end = start < 0 ? -1 : svg.IndexOf('>', start);
+        if (end < 0)
+        {
+            return null;
+        }
+
+        var tag = svg.AsSpan(start, end - start);
+        var name = tag.IndexOf(" viewBox=\"", StringComparison.Ordinal);
+        if (name < 0)
+        {
+            return null;
+        }
+
+        var value = tag[(name + " viewBox=\"".Length)..];
+        var close = value.IndexOf('"');
+        if (close < 0)
+        {
+            return null;
+        }
+
+        var parts = value[..close].ToString().Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 4
+            && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var boxWidth)
+            && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var boxHeight)
+            && double.IsFinite(boxWidth)
+            && double.IsFinite(boxHeight)
+            && boxWidth > 0
+            && boxHeight > 0
+            ? (boxWidth, boxHeight)
+            : null;
     }
 
     /// <summary>
@@ -660,7 +750,7 @@ internal sealed class ImageLibrary
             "Correct the width, height, or viewBox of the drawing: it is the size that the drawing declares that is too large, not the size it is placed at.");
     }
     /// <summary>
-    ///     Chooses the pixel width to draw a vector picture at.
+    ///     Chooses the pixel size to draw a vector picture at: the width and the height, both within every limit.
     /// </summary>
     /// <remarks>
     ///     The width follows the size the picture is placed at and the dpi of the style, between 64 pixels and the upper
@@ -668,19 +758,39 @@ internal sealed class ImageLibrary
     ///     its proportions) is 8192 pixels high, and the width at which it has 16 million pixels in all. The limits are never
     ///     raised for a minimum width, so a very tall or very wide picture is drawn narrower rather than larger than the
     ///     limit (the width is rounded to whole pixels, so the area can exceed the limit by less than one pixel row or
-    ///     column). The natural size of the picture only gives the proportions: a picture of any natural size is drawn at
-    ///     the size it is placed at.
+    ///     column). The height keeps the proportions of the picture and is between 1 and 8192 pixels: a picture so tall that
+    ///     even one pixel across would be higher than 8192 pixels (a <c>1x10000</c> drawing) is one pixel across and 8192
+    ///     pixels high, and a picture so wide that its height rounds to nothing is one pixel high, so that the proportions
+    ///     of a picture never make CanvasNet refuse a side and never drop the figure (the picture is fitted into that box).
+    ///     The natural size of the picture only gives the proportions: a picture of any natural size is drawn at the size it
+    ///     is placed at.
     /// </remarks>
     /// <param name="natural">The picture at its natural size, which gives the proportions.</param>
     /// <param name="placedWidthPoints">The width in points the picture is placed at.</param>
     /// <param name="style">The figure style that gives the resolution and the largest width.</param>
-    /// <returns>The width in pixels, at least 1 and at most the upper limit.</returns>
-    internal static int TargetWidth(Picture natural, double placedWidthPoints, FigureStyle style)
+    /// <returns>The width in pixels, from 1 to 8192 and at most the upper limit, and the height in pixels, from 1 to 8192.</returns>
+    internal static (int Width, int Height) TargetSize(Picture natural, double placedWidthPoints, FigureStyle style)
     {
+        // The width: what the placed size and the dpi ask for, within the limits of the picture
         var wanted = placedWidthPoints / 72 * style.Dpi;
         var (upper, _) = WidthLimit(natural, style);
-        return (int)Math.Round(Math.Clamp(wanted, Math.Min(64, upper), upper));
+        var width = (int)Math.Round(Math.Clamp(wanted, Math.Min(64, upper), upper));
+
+        // The height keeps the proportions, and is never outside what a surface holds, whatever the proportions are
+        var ratio = (double)Math.Max(natural.PixelWidth, 1) / Math.Max(natural.PixelHeight, 1);
+        var height = (int)Math.Clamp(Math.Round(width / ratio), 1, MaxPixelSide);
+        return (width, height);
     }
+
+    /// <summary>
+    ///     Chooses the pixel width to draw a vector picture at (the width of <see cref="TargetSize"/>).
+    /// </summary>
+    /// <param name="natural">The picture at its natural size, which gives the proportions.</param>
+    /// <param name="placedWidthPoints">The width in points the picture is placed at.</param>
+    /// <param name="style">The figure style that gives the resolution and the largest width.</param>
+    /// <returns>The width in pixels, at least 1 and at most the upper limit.</returns>
+    internal static int TargetWidth(Picture natural, double placedWidthPoints, FigureStyle style) =>
+        TargetSize(natural, placedWidthPoints, style).Width;
 
     /// <summary>
     ///     Gets the widest that a picture is drawn in pixels, and which limit it is.
@@ -842,17 +952,25 @@ internal sealed class ImageLibrary
     }
 
     /// <summary>
-    ///     Decodes or draws a picture at a width and remembers the outcome.
+    ///     Decodes or draws a picture at a width (and a height) and remembers the outcome.
     /// </summary>
-    private (Picture? Picture, PictureProblem? Problem) Decode(string key, Source data, string extension, int width, double rasterScale, bool isDiagram)
+    /// <param name="key">The key of the source with the resolution of the style.</param>
+    /// <param name="data">The source.</param>
+    /// <param name="extension">The extension of the source, in lower case.</param>
+    /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="height">The pixel height to draw at, or 0 for the height that keeps the proportions of the picture.</param>
+    /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels.</param>
+    /// <param name="isDiagram">Whether the source is a vector source that could not be a drawing.</param>
+    /// <returns>The picture, or the problem when it cannot be used.</returns>
+    private (Picture? Picture, PictureProblem? Problem) Decode(string key, Source data, string extension, int width, int height, double rasterScale, bool isDiagram)
     {
-        if (_pictures.TryGetValue((key, width), out var known))
+        if (_pictures.TryGetValue((key, width, height), out var known))
         {
             return known;
         }
 
-        var outcome = DecodeUncached(data, extension, width, rasterScale, isDiagram);
-        _pictures[(key, width)] = outcome;
+        var outcome = DecodeUncached(data, extension, width, height, rasterScale, isDiagram);
+        _pictures[(key, width, height)] = outcome;
         return outcome;
     }
 
@@ -862,10 +980,11 @@ internal sealed class ImageLibrary
     /// <param name="data">The bytes of the file or the text of the diagram, where it is, the resolver that the files the picture names are read through, and the fragment and attributes that choose what to draw.</param>
     /// <param name="extension">The extension of the source, which tells a raster file (whose pixels are the picture) from a source that is drawn at any size.</param>
     /// <param name="width">The pixel width to draw at, or 0 for the natural size.</param>
+    /// <param name="height">The pixel height to draw at, or 0 for the height that keeps the proportions of the picture.</param>
     /// <param name="rasterScale">The scale of the pictures that a composition embeds as pixels (1 is 96 dpi).</param>
     /// <param name="isDiagram">Whether the source is a vector source that could not be a drawing, which words a problem as a diagram.</param>
     /// <returns>The picture, or the problem when it cannot be used.</returns>
-    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(Source data, string extension, int width, double rasterScale, bool isDiagram)
+    private static (Picture? Picture, PictureProblem? Problem) DecodeUncached(Source data, string extension, int width, int height, double rasterScale, bool isDiagram)
     {
         var bytes = data.Bytes!;
         var isRaster = RasterExtensions.Contains(extension);
@@ -901,7 +1020,7 @@ internal sealed class ImageLibrary
         }
 
         // The pixels of a raster file are the picture; every other source can be drawn again at another resolution
-        return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale), width, !isRaster, isDiagram);
+        return PictureRenderer.Rasterize(bytes, NamedFor(data.Location, extension, isPng, isJpeg), data.Request(rasterScale), width, height, !isRaster, isDiagram);
     }
 
     /// <summary>
@@ -990,7 +1109,7 @@ internal sealed class ImageLibrary
     {
         try
         {
-            var (picture, problem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 1, false);
+            var (picture, problem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false);
             return picture?.Image is { } image ? (image, string.Empty) : (null, problem?.Message ?? "the image cannot be used");
         }
         catch (Exception ex) when (PictureRenderer.IsRendererFailure(ex))
@@ -1034,7 +1153,7 @@ internal sealed class ImageLibrary
             // The same decoding as the pictures of figures: a file that the PDF library embeds as it is stays exact,
             // and a PNG with an alpha channel or interlacing is decoded to pixels instead of being refused
             var extension = isPng ? ".png" : ".jpg";
-            var (picture, picProblem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 1, false);
+            var (picture, picProblem) = DecodeUncached(new Source(bytes, ContentLocation.Parse("image" + extension), NoResources.Instance, null), extension, 0, 0, 1, false);
             return picture is null
                 ? (null, $"The image '{source}' cannot be used: {picProblem!.Message}")
                 : (picture.Image, string.Empty);

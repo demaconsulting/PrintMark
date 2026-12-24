@@ -201,15 +201,21 @@ internal static class CompileCommand
     /// <remarks>
     ///     The files that the project resolved are compared with the log file and the output file before anything is
     ///     written: the log is opened only after the comparison (<see cref="Context.OpenPendingLog"/>), and an output
-    ///     file that is the project file or an input file is refused.
+    ///     file that is the project file, an input file, a theme file, or a file that a theme extends is refused. The
+    ///     theme files and the files they extend are host inputs that the load has read, which the output must not
+    ///     replace; they come from <see cref="PrintMarkProject.ConfigurationFiles"/> and from the command line.
     /// </remarks>
     private static void CompileLoaded(Context context, PrintMarkProject project, string projectName, string? projectFile, DateTimeOffset? creationDate)
     {
         // The output is the option, else the project; it must be named, and must never be a file of the project
         var output = context.OutputFile ?? project.ResolvedOutputPath;
 
-        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known
+        // The log replaces whatever is at its path, so it is opened only now that every file of the project is known: the
+        // inputs, the project file, the output, and the files that configure the document (the theme files, the files that
+        // they extend, and the project files), which the load read and the output must not replace either
         var protectedFiles = new List<string?>(project.InputFiles) { projectFile, output };
+        protectedFiles.AddRange(project.ConfigurationFiles);
+        protectedFiles.AddRange(context.ThemeFiles);
         var logCollision = context.OpenPendingLog(protectedFiles);
         if (logCollision is not null)
         {
@@ -239,6 +245,14 @@ internal static class CompileCommand
         if (projectFile is not null && context.IsSameFile(projectFile, output))
         {
             context.WriteError($"Error: The output file '{output}' is also the project file");
+            return;
+        }
+
+        // A theme file, a file that a theme extends, and a project file are host inputs that the load has read: writing the
+        // PDF file over one of them would destroy the settings of the next run, so it is refused before anything is written
+        if (project.ConfigurationFiles.Concat(context.ThemeFiles).FirstOrDefault(file => context.IsSameFile(file, output)) is { } configuration)
+        {
+            context.WriteError($"Error: The output file '{output}' is also a theme file or a project file ('{configuration}')");
             return;
         }
 

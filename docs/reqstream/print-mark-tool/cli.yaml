@@ -407,16 +407,33 @@ sections:
             tests:
               - CliSubsystem_FileProtection_Main_OutputOrLogIsInput_ReportsErrorAndKeepsFiles
 
+          - id: PrintMark-Cli-ThemeProtected
+            title: >-
+              The Cli subsystem shall refuse an output file that is the same file as a theme file, as a file that a
+              theme extends, or as a project file that the project names, and shall leave that file unchanged, deciding
+              by the file system that two names reach one file, before anything is written.
+            justification: |
+              A theme file, the file that it extends, and a project file are inputs that the run has read; writing the
+              PDF file over one of them destroys the settings of the next run. The files that a theme extends are known
+              only after the themes are loaded, so the check follows the load and precedes the write, and it uses the
+              one decision of the subsystem about whether two names reach one file.
+            children:
+              - PrintMark-CompileCommand-OutputNotConfiguration
+              - PrintMark-Context-SameFile
+            tests:
+              - CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles
+
           - id: PrintMark-Cli-LogProtected
             title: >-
               The Cli subsystem shall refuse a log file that is the same file as an input file, a project file, a theme
-              file, or the output file (also one that a project names), with an error and exit code 1, before the log
-              file is opened, and shall leave those files unchanged.
+              file or a file that a theme extends, or the output file (also one that a project names), with an error and
+              exit code 1, before the log file is opened, and shall leave those files unchanged.
             justification: |
               Opening the log file replaces whatever is at its path. Without the check, `--log input.md` erases the
               source, `--log printmark.yaml` the project, and `--log out.pdf` collides with the PDF file. The files that
-              a project lists are known only after it is loaded, so the log of a run with a project is opened after the
-              comparison. The same file identity as for the output file is used.
+              a project lists, and the files that a theme extends, are known only after they are loaded, so the log of a
+              run with a project or a theme is opened after the comparison. The same file identity as for the output
+              file is used.
             children:
               - PrintMark-Context-LogProtected
               - PrintMark-Context-LogProtectedProject

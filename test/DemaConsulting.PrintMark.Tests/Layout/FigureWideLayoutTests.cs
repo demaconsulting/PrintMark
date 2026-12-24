@@ -140,6 +140,31 @@ public class FigureWideLayoutTests
         Assert.All(images, image => Assert.True(image.Image!.Width <= 8192 && image.Image.Height <= 8192));
     }
 
+    /// <summary>
+    ///     Proves that a figure with an extreme shape (one unit across and 10000 high, and the same on its side, with a filter
+    ///     that the translator refuses) is placed as pixels within what a surface holds and is never dropped: no PM0025, an
+    ///     image for each figure, and a PM0038 warning for each at its own line.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_FigureWide_ExtremeShapes_PixelsWithinASurfaceAndNeverDropped()
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+        workspace.WriteText("tall.svg", ImageLibraryWidePictureTests.ThinSvg(1, 10000));
+        workspace.WriteText("flat.svg", ImageLibraryWidePictureTests.ThinSvg(10000, 1));
+
+        // Act
+        var layout = workspace.Layout("![Tall](tall.svg)\n\n![Flat](flat.svg)\n");
+
+        // Assert
+        var images = FigureWorkspace.Images(layout).Select(placed => placed.Image).ToList();
+        Assert.Equal(2, images.Count);
+        Assert.All(images, image => Assert.NotNull(image.Image));
+        Assert.All(images, image => Assert.True(image.Image!.Width is >= 1 and <= 8192 && image.Image.Height is >= 1 and <= 8192));
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Code is DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.ImageNotFound);
+        Assert.Equal([1, 3], layout.Diagnostics.Where(d => d.Code == DiagnosticCodes.VectorFallback).Select(d => d.Line!.Value).Order().ToArray());
+    }
+
     // ----- one diagnostic for each place -----
 
     /// <summary>

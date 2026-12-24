@@ -60,7 +60,10 @@ snippet [[#compile]] does both for the project [[#project]] and its file [[#note
   resource path, through the scope (or its own `Resources` resolver, for assets held in memory). It can extend only
   `default`. A bad theme is a `PM0012` error of the load, and one with no file is not attached with the project files.
   `FromHostFile(host, path)` is a theme that the invoker chose: read through a host scope, it may extend files and
-  reads its assets from its own folder only.
+  reads its assets from its own folder only; one it lacks is an error, never taken from the content.
+
+`ConfigurationFiles` of a loaded project lists the project, theme, and extended theme files that were read; never
+write the output over one.
 
 `CompileOptions` set what belongs to one compilation: page size, justification, heading numbers, the creation date,
 the PDF/A level, whether the sources are attached, and `UseSystemFonts` (installed fonts as the last resort for

@@ -102,7 +102,7 @@ fonts lack) stay warnings.
 
 **File access.** Links are followed by default; `--file-access` and `--allow-root` restrict them and the paths that the
 content may use, as [[files]] explains. The theme, project, output, log, and results files are not confined, and the
-last three never replace an input or each other.
+last three never replace an input, a theme, or each other.
 
 **Diagnostics.** Markdown that the tool cannot render (HTML, an image in a table cell) is replaced by readable text and
 reported as `Warning: file:line: PM0003: message` on stderr. A warning does not change the exit code; an `Error:` line

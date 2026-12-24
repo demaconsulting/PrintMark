@@ -181,15 +181,20 @@ sections:
         title: >-
           The library shall print an ordered list that is written the Pandoc way (with letters, roman numerals, or
           parentheses, or the automatic number) with the markers of its style counted from its first item, in the
-          structure of a list, and shall leave a line that only looks like such a marker as text.
+          structure of a list, and shall leave a line that only looks like such a marker as text, a paragraph that
+          starts with a marker that could start a sentence (`(a) is a sentence.`) included unless a second item of the
+          list follows it.
         tags: [system]
         justification: |
           Documents written for Pandoc number their lists as (a), b), iv., or #.. Printed as one merged paragraph they
           lose their structure, and numbers that are not the ones the author wrote can change what a reference such as
-          "see item (c)" points to.
+          "see item (c)" points to. Ordinary prose must never turn into a list: Pandoc itself reads "(a) is a sentence."
+          as a list, so a marker that could start a sentence needs a second item.
         children:
           - PrintMark-PandocPreprocessor-FancyLists
           - PrintMark-PandocPreprocessor-ListRules
+          - PrintMark-PandocPreprocessor-SolitaryMarkerIsText
+          - PrintMark-PandocPreprocessor-SecondItemMakesAList
           - PrintMark-PandocPreprocessor-SkippedRegions
           - PrintMark-PandocPreprocessor-SameWidth
           - PrintMark-PandocPreprocessor-OrdinaryUntouched
@@ -200,6 +205,7 @@ sections:
           - PrintMark-BlockLayouter-ListMarkers
         tests:
           - PrintMarkLibrary_FancyLists_PrintTheirMarkersInTheListStructure
+          - PrintMarkLibrary_FancyLists_SentenceThatStartsWithAMarker_IsAParagraph
           - PrintMarkLibrary_PandocConstructs_AreAccessibleAndDeterministic
 
       - id: PrintMark-Lib-HeadingAttributes
@@ -813,6 +819,7 @@ sections:
           - PrintMark-Project-OutputNameOutsideFolder
           - PrintMark-Project-OutputNameLateField
           - PrintMark-Project-OutputNameInputFile
+          - PrintMark-Project-ConfigurationFiles
           - PrintMark-Project-OutputNameCommandLine
           - PrintMark-Project-Diagnostics
           - PrintMark-Project-DiagnosticsUnknownKeys
@@ -1719,6 +1726,25 @@ sections:
           - PrintMarkLibrary_WideFigures_WideSvg_StrictFailsOnlyForWarnings
           - PrintMarkLibrary_WideFigures_PdfAAndPdfUaPass
           - PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice
+
+      - id: PrintMark-Lib-ExtremeFigures
+        title: >-
+          The library shall place a figure whose picture is one unit across and 10000 high (or the same on its side, or
+          more extreme) that cannot be drawn as vectors as pixels within what a surface holds, instead of dropping it or
+          refusing it for its shape, under every way of giving the compiler its files and in memory, with the same file
+          for the same input, a valid PDF/A file, an accessible structure, and, in a strict project, no error but the
+          warning that the picture is pixels.
+        tags: [system]
+        justification: |
+          A thin picture is legitimate content (a rule, a bar, a timeline), and a build that drops it, or fails on its
+          shape with advice that does not work, cannot publish the document that holds it; the review of the wide
+          figures found that a one unit wide picture with a filter was replaced by an error.
+        children:
+          - PrintMark-Layout-ExtremeFigures
+        tests:
+          - PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped
+          - PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_StrictFailsOnlyForThePixels
+          - PrintMarkLibrary_WideFigures_ExtremeShapes_PdfAAndPdfUaPassAndTheBytesAreTheSame
 
       - id: PrintMark-Lib-DiagnosticsPerPlace
         title: >-

@@ -322,6 +322,7 @@ sections:
             children:
               - PrintMark-ThemeLayers-HostThemeChain
               - PrintMark-ThemeLayers-HostThemeAssets
+              - PrintMark-ThemeLayers-HostThemeAssetMissing
 
           - id: PrintMark-Theming-LayerPrecedence
             title: >-

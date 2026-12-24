@@ -143,6 +143,26 @@ public sealed class PrintMarkProject
     public IReadOnlyList<string> InputFiles => _inputFiles;
 
     /// <summary>
+    ///     Gets the files that configure the document and that loading read besides the Markdown files, so that a host can
+    ///     refuse to write the output over one of them.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The paths as the load used them (paths of the file scope, relative to its base folder unless they are rooted):
+    ///         the project file (the root file that was loaded, and the native project file that a Pandoc defaults file
+    ///         names), every theme file of the project and of <see cref="ProjectOverrides.ThemeFiles"/>, every theme made
+    ///         with <see cref="ThemeSource.FromHostFile"/>, and each file that those themes extend (<c>extends</c>, however
+    ///         deep). A path is listed once under the spelling that was used first, and also when its file could not be read.
+    ///         A theme that was given as text, a font, an image, and a metadata file are not listed.
+    ///     </para>
+    ///     <para>
+    ///         Two spellings of one file (a link, a hard link, a letter-case variant) are not merged here; compare a path
+    ///         with the output through the file system, as <see cref="InputFiles"/> must be compared.
+    ///     </para>
+    /// </remarks>
+    public IReadOnlyList<string> ConfigurationFiles { get; init; } = [];
+
+    /// <summary>
     ///     Gets the document specification.
     /// </summary>
     internal DocumentSpec Spec { get; }

@@ -524,7 +524,9 @@ for being large: `![Design](design.svg)` scales it to the width of the page, `{w
 and `{width=100%}` places it at the full width, in each case with its proportions kept. When the picture can be drawn
 exactly it is a vector graphic at any size. When it cannot (it is in the list above), the pixels are drawn once, at the
 width it is placed at times the `dpi` of the figure style, and never at the natural size. They are also limited by
-`max-pixel-width`, by 8192 pixels on a side (a very tall picture is drawn narrower), and by 16 million pixels in all.
+`max-pixel-width`, by 8192 pixels on a side (a very tall picture is drawn narrower), and by 16 million pixels in all. A
+picture of extreme proportions, such as 1 unit across and 10000 high, is drawn one pixel across and 8192 high (a very
+flat one is one pixel high) and is never dropped for its shape.
 When one of these limits lowers the resolution below what `dpi` asks for, a note (`PM0026`, information) says so; a note
 does not fail a strict build, but the warning `PM0038` that the picture is pixels does. Only a picture that declares
 more than 8000000 units on a side is refused (`PM0025`): correct its `width`, `height`, or `viewBox`. Each figure that
@@ -664,10 +666,14 @@ counted on from there. The markers are printed as the first item wrote them: `(a
 go on as `aa`, `ab`, and a roman numeral above 3999 is printed with digits. A list of numbers followed by a period or a
 parenthesis (`1.`, `1)`) is the ordinary Markdown list and is printed as `1.`, `2.`.
 
-The rules of Pandoc keep ordinary text from becoming a list. The first item needs a blank line before it (or the start
-of the file, a heading, or the list item that holds it); an uppercase letter and a period need two spaces after them, so
-that `B. Russell` stays text; and a lone `i` or `I` is a roman numeral, while any other lone letter is a letter. Lists
-in block quotations, code, and front matter are not changed.
+The rules of Pandoc keep ordinary text from becoming a list, and PrintMark is stricter in one place. The first item
+needs a blank line before it (or the start of the file, a heading, or the list item that holds it); an uppercase letter
+and a period need two spaces after them, so that `B. Russell` stays text; and a lone `i` or `I` is a roman numeral,
+while any other lone letter is a letter. A marker that could start a sentence (`(a)`, `a)`, `A.`, `i.`, `(1)`, `(iv)`)
+starts a list only when a second item follows it at the same indent, with the same delimiter style and the next value
+(`(a)` then `(b)`, `i.` then `ii.`): a paragraph such as `(a) is a sentence.` stays text, although Pandoc itself would
+make it a list. The automatic marker `#.` is never the start of a sentence and is a list on its own. Lists in block
+quotations, code, and front matter are not changed.
 
 ### Heading Attributes
 

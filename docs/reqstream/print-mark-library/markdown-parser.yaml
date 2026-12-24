@@ -118,8 +118,9 @@ sections:
             title: >-
               The MarkdownParser shall give a numbered list that was written with Pandoc markers (letters, roman
               numerals, parentheses, or the automatic number) the numbering, the delimiter, and the start value of its
-              first item, keep its items and its nesting, leave an ordinary numbered list as it was, and leave a marker
-              that directly follows paragraph text as text.
+              first item, keep its items and its nesting, leave an ordinary numbered list as it was, leave a marker
+              that directly follows paragraph text as text, and leave a paragraph that starts with a marker that could
+              start a sentence (such as `(a) is a sentence.`) as a paragraph with its text.
             justification: |
               A list written for Pandoc must print the markers its author chose and count from the start the author
               chose, while a line that is only text must not become a list.
@@ -129,6 +130,7 @@ sections:
               - MarkdownParser_Parse_FancyListAfterParagraphText_StaysParagraph
               - MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle
               - MarkdownParser_Parse_AdjacentFancyLists_StayApart
+              - MarkdownParser_Parse_SolitaryFancyMarker_StaysAParagraph
 
           - id: PrintMark-MarkdownParser-HeadingAttributes
             title: >-

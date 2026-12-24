@@ -1242,6 +1242,38 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the log of a run with a theme file is deferred like the log of a run with a project file (the files that
+    ///     a theme extends are known only when it is loaded): nothing is created before the opening, a file that the load
+    ///     found is refused, and otherwise the log is opened with the entries written so far.
+    /// </summary>
+    [Fact]
+    public void Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend()
+    {
+        // Arrange: a run with a theme file and a log; an early entry is written
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("a.md", "text\n");
+        var theme = folder.WriteText("top.yaml", "printmark-theme: 1\nextends: base.yaml\n");
+        var parent = folder.WriteText("base.yaml", "printmark-theme: 1\n");
+        var log = folder.PathOf("run.log");
+        using var context = Context.Create(["--silent", input, "--theme", theme, "--log", log]);
+        context.WriteLine("early entry");
+        var createdBefore = File.Exists(log);
+
+        // Act: a log that is the parent of the theme is a collision once the load found it; the first log is not
+        using var other = Context.Create(["--silent", input, "--theme", theme, "--log", parent]);
+        var collision = other.OpenPendingLog([parent]);
+        var opened = context.OpenPendingLog([parent]);
+        context.Dispose();
+
+        // Assert
+        Assert.False(createdBefore);
+        Assert.Equal("the file is also a file of the project", collision);
+        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(parent));
+        Assert.Null(opened);
+        Assert.Equal("early entry", File.ReadAllText(log).Trim());
+    }
+
+    /// <summary>
     ///     Test that a deferred log that was never opened by the command is opened by Dispose, so that no entry is lost.
     /// </summary>
     [Fact]

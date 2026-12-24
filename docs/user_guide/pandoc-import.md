@@ -106,7 +106,8 @@ available as a field.
 ## Pandoc Markdown That Is Read
 
 The Markdown files of a Pandoc build are read as they are. Besides CommonMark, PrintMark reads these Pandoc constructs:
-lists with letters, roman numerals, and parentheses (`(a)`, `iv.`, `#.`), heading attributes (`{-}`, `{.unnumbered}`,
+lists with letters, roman numerals, and parentheses (`(a)`, `iv.`, `#.`; a marker that could start a sentence is a list
+only when a second item follows it), heading attributes (`{-}`, `{.unnumbered}`,
 `{.unlisted}`), page breaks (`\newpage`, `\pagebreak`, `<pagebreak/>`), line blocks (lines that start with a bar),
 simple, headerless, and multiline tables, and bracketed spans with attributes. See *Pandoc Syntax* in *Writing Markdown*
 for the rules. A Pandoc attribute that PrintMark does not use is reported as `PM0051`, which is information, so a build

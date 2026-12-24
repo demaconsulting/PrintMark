@@ -367,17 +367,20 @@ sections:
 
               - id: PrintMark-Context-LogProtectedProject
                 title: >-
-                  The Context class shall, for a run with a project file, open the log file only after the files of the
-                  project are known, refuse it (nothing created or replaced) when it is the project file, an input file
-                  that the project lists, or the output file, keep the entries written meanwhile as the first entries
-                  of the log, and open a pending log when it is disposed so that no entry is lost.
+                  The Context class shall, for a run with a project file or a theme file, open the log file only after
+                  the files of the project and of the themes are known, refuse it (nothing created or replaced) when it
+                  is the project file, an input file that the project lists, a file that the load found, or the output
+                  file, keep the entries written meanwhile as the first entries of the log, and open a pending log when
+                  it is disposed so that no entry is lost.
                 justification: |
-                  A project lists its inputs itself, so they are known only after it is loaded, and opening the log
-                  replaces whatever is at its path: `--log chapter.md` would erase a chapter that the project lists.
-                  The banner and the first messages of the run are written before the project is loaded, and an
-                  early failure (a missing project file) must still reach the log.
+                  A project lists its inputs itself, and a theme names the files it extends, so they are known only
+                  after they are loaded, and opening the log replaces whatever is at its path: `--log chapter.md` would
+                  erase a chapter that the project lists. The banner and the first messages of the run are written
+                  before the
+                  project is loaded, and an early failure (a missing project file) must still reach the log.
                 tests:
                   - Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries
+                  - Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend
                   - Context_Dispose_PendingLog_OpensLogWithEntries
 
               - id: PrintMark-Context-LogReplace

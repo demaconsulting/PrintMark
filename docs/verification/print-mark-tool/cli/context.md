@@ -421,6 +421,13 @@ pending log of a second context whose log path is an input that the project list
 log after the comparison and the file holds the early entry and then the late entry, in order. This scenario is tested
 by `Context_OpenPendingLog_ProjectRun_ComparesThenOpensWithEarlierEntries`.
 
+**Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend**: For a run with a theme file and a
+`--log` option the log is not created by `Context.Create`, and an entry written before the themes are loaded is kept.
+The pending log of a second context whose log path is the file that the theme extends is refused with the reason
+`the file is also a file of the project`, creates nothing, and that file keeps its content; the first context opens its
+log after the comparison and the file holds the early entry. This scenario is tested by
+`Context_OpenPendingLog_ThemeRun_DefersAndComparesWithTheFilesThatThemesExtend`.
+
 **Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory**: `Context.Create` is called without file
 access options; the scope follows links, has no roots, and has the working directory as its base. This scenario is
 tested by `Context_Create_NoFileAccessOptions_ScopeIsTrustedOverWorkingDirectory`.

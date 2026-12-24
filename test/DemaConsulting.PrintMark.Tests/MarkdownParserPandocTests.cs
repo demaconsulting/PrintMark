@@ -68,14 +68,39 @@ public class MarkdownParserPandocTests
     public void MarkdownParser_Parse_AdjacentFancyLists_StayApart()
     {
         // Act: both use a period, which Markdig would join if the rewriting did not keep them apart
-        var result = Parse("a. one\nb. two\n\n#. three\n\n(i) four\n\n(ii) five\n\nI.  six\n");
+        var result = Parse("a. one\nb. two\n\n#. three\n\n(i) four\n\n(ii) five\n\nI.  six\nII.  seven\n");
 
         // Assert: four lists, each with its own style and items
         var lists = result.Document.Blocks.OfType<ListBlock>().ToList();
         Assert.Equal(
             ["LowerAlpha", "Decimal", "LowerRoman", "UpperRoman"],
             lists.Select(list => list.Numbering.ToString()).ToArray());
-        Assert.Equal([2, 1, 2, 1], lists.Select(list => list.Items.Count).ToArray());
+        Assert.Equal([2, 1, 2, 2], lists.Select(list => list.Items.Count).ToArray());
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph that starts with a marker that could start a sentence stays a paragraph with its text (the
+    ///     sentence of the review: <c>(a) is a sentence.</c>), without a diagnostic, while the same marker with a second item
+    ///     is a list.
+    /// </summary>
+    /// <param name="text">The Markdown text of one paragraph.</param>
+    [Theory]
+    [InlineData("(a) is a sentence.\n")]
+    [InlineData("(1) is a sentence.\n")]
+    [InlineData("a) is a sentence.\n")]
+    [InlineData("i. is a sentence.\n")]
+    [InlineData("I.  is a sentence.\n")]
+    [InlineData("(i) is a sentence.\n")]
+    [InlineData("J.  Smith wrote it.\n")]
+    public void MarkdownParser_Parse_SolitaryFancyMarker_StaysAParagraph(string text)
+    {
+        // Act
+        var result = Parse(text);
+
+        // Assert: one paragraph with the text as written
+        var paragraph = Assert.IsType<Paragraph>(Assert.Single(result.Document.Blocks));
+        Assert.Equal(text.Trim(), InlineText.ToPlainText(paragraph.Content));
+        Assert.Empty(result.Diagnostics);
     }
 
     /// <summary>

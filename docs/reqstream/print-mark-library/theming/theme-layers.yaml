@@ -294,3 +294,19 @@ sections:
                   - ThemeAssets_TryOpen_ReferenceWithAField_MatchesOneNamePartOnly
                   - ThemeAssets_In_OverAContentScope_ReadsThemeReferencesAndLeavesTheRestToTheContentScope
                   - ThemeAssets_In_OverMemoryResources_ReadsThemeReferencesFromTheFolderAndTheRestFromMemory
+
+              - id: PrintMark-ThemeLayers-HostThemeAssetMissing
+                title: >-
+                  The ThemeLayers shall refuse a font or an image that a host theme names and that is not in the folder
+                  of the theme file that names it with a refusal (not a miss) that names the file and the folder, so
+                  that no file of the same name in the content is read in its place, while a reference that no host
+                  theme named is still left to the content resolver.
+                justification: |
+                  A miss is passed on to the content resolver, so a theme that names a font that its folder lacks would
+                  silently use a file of the same name from the document, which the invoker did not choose and the theme
+                  does not name; the build must instead say which asset of which theme is missing (PM0018 or PM0019).
+                tests:
+                  - ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss
+                  - ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent
+                  - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_IsNotTakenFromTheContent
+                  - PrintMarkCompiler_Compile_HostThemeSource_AssetMissingFromTheThemeFolder_ContentScopeFileIsNotUsed

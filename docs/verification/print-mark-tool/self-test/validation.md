@@ -93,6 +93,11 @@ log file, an input file that has the name of a results file, and that same path 
 the log contains `Error: Failed to write results file: the file is also an input file`, and the file keeps its content.
 This scenario is tested by `Validation_Run_ResultsFileIsInputFile_ReportsErrorAndKeepsInput`.
 
+**Validation_Run_ResultsFileIsThemeFile_ReportsErrorAndKeepsTheme**: `Validation.Run` is called with a silent context, a
+log file, a theme file that has the name of a results file (given with `--theme`), and that same path as `--results`;
+`context.ExitCode` is 1, the log contains `Error: Failed to write results file: the file is also a theme file`, and the
+file keeps its content. This scenario is tested by `Validation_Run_ResultsFileIsThemeFile_ReportsErrorAndKeepsTheme`.
+
 **Validation_Run_ResultsFileIsOutputFile_ReportsErrorAndKeepsOutput**: `Validation.Run` is called with a silent context,
 a log file, an existing file that is named both as the output file and as `--results`; `context.ExitCode` is 1, the log
 contains `Error: Failed to write results file: the file is also the output file`, and the file keeps its content. This

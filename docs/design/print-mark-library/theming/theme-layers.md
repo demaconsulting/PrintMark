@@ -115,13 +115,21 @@ compilation (it is safe for concurrent reads and is never shared between loads).
 (an exact match, or a match of a pattern), through the host scope that registered it, and only when the file that was
 opened (the real path of its handle) lies in the folder of the theme file that named it, so a `..` or a link that leaves
 the folder is refused with `PathFault.Denied` and the reason "lies outside the folder of the theme that names it"
-(reported as `PM0018` or `PM0019` by the stage that reads the font or the image). For a reference that no theme named it
-answers `PathFault.NotFound`, which a layered resolver passes on. `In(content)` layers it over the content resolver (it
+(reported as `PM0018` or `PM0019` by the stage that reads the font or the image). A registered reference whose file is
+not in the folder of any theme file that names it is refused too, with `PathFault.Denied` and a reason that names the
+file and the folder of the theme ("is not in the folder of the theme ('themes')"), not answered as a miss: a miss is
+passed on to the content resolver, which could then read a file of the same name from the document. For a reference that
+no theme named it answers `PathFault.NotFound`, which a layered resolver passes on. `In(content)` layers it over the
+content resolver (it
 is the content resolver itself when nothing was registered), and only the fonts and the layer images of the theme are
 read through the result: the pictures of the document and the files that they name never are (see the *ImageLibrary
 Design*), which keeps the folder of a theme out of reach of a document even when it lies inside the content roots. A
 reference that a document names with the same text as one of the theme is served the same file that the theme names, and
 nothing more.
+
+The files that were read (the theme file and every file of its chain, by the path used to read it) are reported through
+an optional collection that the caller passes to `LoadFile`, `FromSource`, and `FromSources` (`files`); the project
+loader keeps them as the configuration files of the project (see *ProjectLoader Design*).
 
 ##### ThemeLayers.ResolveResources(tree, resolver, folder, resourcePaths)
 

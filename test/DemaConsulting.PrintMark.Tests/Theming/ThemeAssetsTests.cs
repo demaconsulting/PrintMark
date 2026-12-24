@@ -79,9 +79,10 @@ public class ThemeAssetsTests
     }
 
     /// <summary>
-    ///     Proves that a registered reference is read from the folder of the theme through the host scope, a registered
-    ///     file that is not there is a miss, and a reference that no theme named is a miss even when the file is in the
-    ///     folder of the theme, so that it is the content resolver's to judge.
+    ///     Proves that a registered reference is read from the folder of the theme through the host scope, that a registered
+    ///     file that is not there is a refusal (not a miss) that names the file and the folder of the theme, and that a
+    ///     reference that no theme named is a miss even when the file is in the folder of the theme, so that it is the content
+    ///     resolver's to judge.
     /// </summary>
     [Fact]
     public void ThemeAssets_TryOpen_RegisteredReferenceInTheFolder_IsOpenedAndTheRestIsAMiss()
@@ -100,12 +101,71 @@ public class ThemeAssetsTests
         var missing = Read(assets, absent, out var missingDecision);
         var unregistered = Read(assets, "themes/other.ttf", out var unregisteredDecision);
 
-        // Assert
+        // Assert: the file that the theme names and lacks is a refusal that says which file and which folder
         Assert.Equal("font a", opened);
         Assert.Null(missing);
-        Assert.True(missingDecision.IsMissing());
+        Assert.False(missingDecision.IsMissing());
+        Assert.Equal(PathFault.Denied, missingDecision.Fault);
+        Assert.Contains("'themes/absent.ttf'", missingDecision.Message, StringComparison.Ordinal);
+        Assert.Contains("'themes'", missingDecision.Message, StringComparison.Ordinal);
         Assert.Null(unregistered);
         Assert.True(unregisteredDecision.IsMissing());
+    }
+
+    /// <summary>
+    ///     Proves that a file that a theme names and lacks is not supplied by a file of the same name in the content: through
+    ///     a layered resolver the content file is never read, for a reference at the base folder and one in a folder, for a
+    ///     content scope and for resources held in memory, while a reference that no theme named still reaches the content
+    ///     resolver.
+    /// </summary>
+    /// <param name="memory">Whether the content is held in memory rather than in a scope.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThemeAssets_In_RegisteredButMissingReference_IsNeverReadFromTheContent(bool memory)
+    {
+        // Arrange: the theme folder lacks fonts/x.otf, while the content holds the same relative path and the same name
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes"));
+        Write(scratch, "docs/themes/fonts/x.otf", "content font");
+        Write(scratch, "docs/fonts/x.otf", "content font at the root");
+        Write(scratch, "docs/other.otf", "content other");
+        using var host = Scope.Trusted(scratch.Path);
+        using var contentScope = Scope.Contained(Path.Join(scratch.Path, "docs"), [Path.Join(scratch.Path, "docs")], LinkMode.Within);
+        var recording = new MemoryResources()
+            .Add("themes/fonts/x.otf", "content font")
+            .Add("fonts/x.otf", "content font at the root")
+            .Add("other.otf", "content other")
+            .Recording();
+        IResourceResolver content = memory ? recording : contentScope;
+        var assets = new ThemeAssets();
+        var inFolder = assets.Add(host, "themes", "fonts/x.otf", templated: false);
+        var atBase = assets.Add(host, string.Empty, "fonts/x.otf", templated: false);
+        var layered = assets.In(content)!;
+
+        // Act
+        var folderText = Read(layered, inFolder, out var folderDecision);
+        var baseText = Read(layered, atBase, out var baseDecision);
+        var unnamed = Read(layered, "other.otf", out _);
+
+        // Assert: neither reference reads the content file, each is refused with the missing file named, and a reference
+        // that no theme named is the content's
+        Assert.Null(folderText);
+        Assert.Null(baseText);
+        foreach (var decision in new[] { folderDecision, baseDecision })
+        {
+            Assert.False(decision.IsMissing());
+            Assert.False(decision.IsAllowed);
+            Assert.Contains("fonts/x.otf", decision.Message, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("'themes'", folderDecision.Message, StringComparison.Ordinal);
+        Assert.Contains("the base folder", baseDecision.Message, StringComparison.Ordinal);
+        Assert.Equal("content other", unnamed);
+        if (memory)
+        {
+            Assert.DoesNotContain(recording.Accesses, access => access.Location is not null && access.Reference.Contains("fonts/x.otf", StringComparison.Ordinal));
+        }
     }
 
     /// <summary>

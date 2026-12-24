@@ -255,6 +255,10 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
 - `LayoutSubsystem_FigureWide_ThreeFiguresInTwoFiles_AreThreeDiagnostics` (`PrintMark-Layout-DiagnosticsPerPlace`, in
   the same file): three figures of two Markdown files that are pixels for the same reason (the same message) are three
   `PM0038` diagnostics with the files and lines `a.md` 1, `a.md` 5, and `b.md` 1, and three images.
+- `LayoutSubsystem_FigureWide_ExtremeShapes_PixelsWithinASurfaceAndNeverDropped` (`PrintMark-Layout-ExtremeFigures`, in
+  the same file): a picture one unit across and 10000 high and one 10000 across and one high, each with a filter that
+  the translator refuses, are two images of one to 8192 pixels on each side, with two `PM0038` warnings at lines 1 and 3
+  and no `PM0025` or `PM0024`.
 - `LayoutSubsystem_FigureFile_PictureNamingAFileOutsideTheScope_FileIsReadOnlyWhereTheScopeAllows`
   (`PrintMark-Layout-PictureFileAccess`, in `Layout/FigureLayoutTests.cs`): with the image library of a scope that
   confines file access and of a trusted scope, an SVG picture that links to a real, readable PNG outside the folder of

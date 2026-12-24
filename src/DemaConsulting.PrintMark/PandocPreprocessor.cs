@@ -48,6 +48,17 @@ internal sealed record PandocListStyle(ListNumbering Numbering, ListDelimiter De
 ///         item, and the converter reads them when it builds the list.
 ///     </para>
 ///     <para>
+///         Ordinary prose is never turned into a list. Pandoc itself reads a paragraph that starts with <c>(a) is a
+///         sentence.</c> as a list, and PrintMark is stricter: a marker that Markdown does not know and that can just as well
+///         start a sentence (<c>(a)</c>, <c>a)</c>, <c>A.</c>, <c>i.</c>, <c>(1)</c>, <c>(iv)</c>) starts a list only when a
+///         second item follows it at the same indent with the same delimiter style and the next value (<c>(a)</c> then
+///         <c>(b)</c>, <c>i.</c> then <c>ii.</c>). A solitary marker stays text, and so does an initial such as <c>J. Smith</c>
+///         (an uppercase letter and a period need two spaces after them, as in Pandoc). The automatic marker <c>#.</c> is
+///         never the start of a sentence and is a list on its own; a list of the ordinary kind (<c>1.</c>, <c>1)</c>) is
+///         Markdown and is not this unit's to rewrite. The work of a list that is not yet certain is kept back and dropped
+///         with the list when it ends without a second item.
+///     </para>
+///     <para>
 ///         The preprocessor leaves alone the YAML front matter, fenced code, indented code, HTML comments, and block
 ///         quotations (a list inside a quotation is a documented limit). A list of the ordinary kind (<c>1.</c>,
 ///         <c>1)</c>, bullets) is never rewritten, so a document without Pandoc lists comes out unchanged.
@@ -198,6 +209,17 @@ internal static partial class PandocPreprocessor
 
         /// <summary>Gets the delimiter of the markers that Markdig sees, which is a period or a parenthesis (0 for a bullet list).</summary>
         public char Delimiter { get; init; }
+
+        /// <summary>
+        ///     Gets or sets what the scan would do for the list (rewrite its markers, record its style), kept back until the list
+        ///     is confirmed, or <see langword="null"/> when the list is certain. A list whose first marker could just as well
+        ///     start a sentence (<c>(a) is a sentence.</c>) is tentative: it is a list only when a second item of the same kind
+        ///     with the next value follows, and the kept back work is dropped with the list when it ends without one.
+        /// </summary>
+        public List<Action>? Deferred { get; set; }
+
+        /// <summary>Gets or sets the value, in the numbering of the list, of the last item that was read (what a tentative list counts from).</summary>
+        public int LastValue { get; set; }
     }
 
     /// <summary>
@@ -514,9 +536,18 @@ internal static partial class PandocPreprocessor
             var sibling = top is not null && column >= top.MarkerColumn && column < top.ContentColumn;
             if (top is not null && sibling && Continues(top.First, marker))
             {
+                // A tentative list becomes a list when this item is the next one of it, at the same indent
+                var value = ValueIn(marker, top.First.Numbering);
+                if (top.Deferred is not null && column == top.MarkerColumn && value == top.LastValue + 1)
+                {
+                    Confirm(top);
+                }
+
+                top.LastValue = value;
                 if (marker.Flavor == Flavor.Fancy)
                 {
-                    Rewrite(marker, lineStart, top.Delimiter);
+                    var delimiterOfList = top.Delimiter;
+                    Apply(() => Rewrite(marker, lineStart, delimiterOfList));
                 }
 
                 top.ContentColumn = marker.Content;
@@ -540,24 +571,92 @@ internal static partial class PandocPreprocessor
             }
 
             // Markdig joins two lists that follow each other and use the same delimiter, so a Pandoc list that takes the place
-            // of a numbered list gets the other delimiter
+            // of a numbered list gets the other delimiter (a tentative list that was never rewritten needs no such care)
             var delimiter = marker.Delimiter == ListDelimiter.Period ? '.' : ')';
             if (marker.Flavor == Flavor.Bullet)
             {
                 delimiter = '\0';
             }
-            else if (marker.Flavor == Flavor.Fancy && replaced is not null && replaced.Delimiter == delimiter)
+            else if (marker.Flavor == Flavor.Fancy && replaced is not null && replaced.Deferred is null && replaced.Delimiter == delimiter)
             {
                 delimiter = delimiter == '.' ? ')' : '.';
             }
 
-            var list = new OpenList { MarkerColumn = column, ContentColumn = marker.Content, First = marker, Delimiter = delimiter };
+            // A marker that can start a sentence (a letter, a roman numeral, or a number in parentheses) is a list only with a
+            // second item, so that a paragraph that happens to start with one is never turned into a list; the automatic
+            // marker (#.) is never the start of a sentence and is a list at once
+            var list = new OpenList
+            {
+                MarkerColumn = column,
+                ContentColumn = marker.Content,
+                First = marker,
+                Delimiter = delimiter,
+                LastValue = marker.Value,
+                Deferred = marker.Flavor == Flavor.Fancy && !marker.Hash ? [] : null
+            };
             _open.Add(list);
             _previousItem = list;
             if (marker.Flavor == Flavor.Fancy)
             {
-                _lists[lineNumber] = new PandocListStyle(marker.Numbering, marker.Delimiter, marker.Value);
-                Rewrite(marker, lineStart, delimiter);
+                var style = new PandocListStyle(marker.Numbering, marker.Delimiter, marker.Value);
+                Apply(() => _lists[lineNumber] = style);
+                Apply(() => Rewrite(marker, lineStart, delimiter));
+            }
+        }
+
+        /// <summary>
+        ///     Does a piece of the work of a list: at once, or kept with the innermost tentative list that is open, which is done
+        ///     (or dropped) with that list.
+        /// </summary>
+        /// <param name="work">What to do: a rewrite of a marker or the record of a style.</param>
+        private void Apply(Action work)
+        {
+            for (var i = _open.Count - 1; i >= 0; i--)
+            {
+                if (_open[i].Deferred is { } kept)
+                {
+                    kept.Add(work);
+                    return;
+                }
+            }
+
+            work();
+        }
+
+        /// <summary>
+        ///     Makes a tentative list a list: its kept back work is done, or passed to the tentative list around it.
+        /// </summary>
+        /// <param name="list">The list that a second item has confirmed.</param>
+        private void Confirm(OpenList list)
+        {
+            var kept = list.Deferred!;
+            list.Deferred = null;
+            foreach (var work in kept)
+            {
+                Apply(work);
+            }
+        }
+
+        /// <summary>
+        ///     Gets the value of a marker in the numbering of a list: a lone letter is its place in the alphabet in an alphabetic
+        ///     list, and the numeral of the letters in a roman one (v is 5 there and 22 in an alphabetic list).
+        /// </summary>
+        /// <param name="marker">The marker.</param>
+        /// <param name="numbering">The numbering of the list the marker is an item of.</param>
+        /// <returns>The value, or 0 when the marker has none in that numbering.</returns>
+        private static int ValueIn(Marker marker, ListNumbering numbering)
+        {
+            var token = marker.Token.AsSpan();
+            switch (numbering)
+            {
+                case ListNumbering.LowerAlpha:
+                case ListNumbering.UpperAlpha:
+                    return token.Length == 1 ? char.ToLowerInvariant(token[0]) - 'a' + 1 : 0;
+                case ListNumbering.LowerRoman:
+                case ListNumbering.UpperRoman:
+                    return TryReadRoman(token, out var roman) ? roman : 0;
+                default:
+                    return marker.Value;
             }
         }
 

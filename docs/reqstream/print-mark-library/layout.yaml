@@ -1096,6 +1096,22 @@ sections:
             children:
               - PrintMark-ImageLibrary-WideVectorPictures
 
+          - id: PrintMark-Layout-ExtremeFigures
+            title: >-
+              The Layout subsystem shall place a figure whose picture has such extreme proportions that one side is
+              beyond what a surface of pixels holds while the other is a single unit (one unit across and 10000 high, or
+              the same on its side) as pixels within the size of a surface, and shall not drop such a figure or refuse
+              it for its shape.
+            justification: |
+              A rule, a bar, or a timeline is legitimately one unit thin; a figure that is lost because its shape is
+              extreme takes content out of a controlled document, and the size a surface holds is a limit of the pixels,
+              not of the figure.
+            tests:
+              - LayoutSubsystem_FigureWide_ExtremeShapes_PixelsWithinASurfaceAndNeverDropped
+            children:
+              - PrintMark-ImageLibrary-ExtremeProportions
+              - PrintMark-ImageLibrary-ThinNaturalSize
+
           - id: PrintMark-Layout-DiagnosticsPerPlace
             title: >-
               The Layout subsystem shall report a problem of the document at every place where it is found, with the

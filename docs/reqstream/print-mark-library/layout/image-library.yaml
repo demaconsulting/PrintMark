@@ -197,6 +197,41 @@ sections:
                   - ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce
                   - ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit
 
+              - id: PrintMark-ImageLibrary-ExtremeProportions
+                title: >-
+                  The ImageLibrary shall draw a vector picture whose proportions are so extreme that CanvasNet would
+                  refuse a side of the pixels at the width alone (one user unit across and 10000 high, or the same on
+                  its side, or far more extreme) as pixels in a box whose width and height are both given, each from 1
+                  to 8192 pixels, within the style and the 16 million pixels in all, so that the figure is never dropped
+                  or refused for its shape, under every way of giving the library its files.
+                justification: |
+                  A picture one unit across and 10000 high is legitimate (a rule, a bar, a timeline), and a surface has
+                  at most 8192 pixels on a side, so a width alone of one pixel would make CanvasNet refuse the height
+                  and the figure would be lost with advice that cannot help. Both sides are given instead, so the
+                  picture is one pixel across and 8192 high, never dropped for its shape.
+                tests:
+                  - ImageLibrary_TargetSize_ExtremeProportions_IsABoundedBox
+                  - ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox
+                  - ImageLibrary_TryGetPicture_ExtremeProportions_NoResolver_PixelsInABoundedBox
+                  - ImageLibrary_TryGetPicture_ExtremeTallSvg_RefusedByTheTranslator_ReportsTheLoweredResolution
+                  - ImageLibrary_TryGetPicture_ExtremeTallSvg_SamePixelsEveryTime
+                  - PictureRenderer_Options_WidthAndHeight_AreBothGivenAndTheSizingAttributesLeftOut
+
+              - id: PrintMark-ImageLibrary-ThinNaturalSize
+                title: >-
+                  The ImageLibrary shall learn the natural size of a very thin vector picture that CanvasNet gives only
+                  at a fraction of its size with its thin side kept (a drawing one unit across and 10000 high is one
+                  unit across), taking the thin side from the proportions of the `viewBox` only when they agree with the
+                  size that CanvasNet gave to within the rounding of that size.
+                justification: |
+                  The size of the picture that CanvasNet gives at half its size is rounded to whole pixels, which
+                  makes a
+                  one unit thin drawing twice as broad as it is, and the layout places the figure from that size; the
+                  proportions of the drawing are known exactly from its view box, and are used only where they cannot
+                  contradict the size that CanvasNet gave.
+                tests:
+                  - ImageLibrary_TryGetPicture_ExtremeTallSvg_NaturalSizeKeepsTheThinSide
+
               - id: PrintMark-ImageLibrary-Diagrams
                 title: >-
                   The ImageLibrary shall draw diagrams written as text (Mermaid, PlantUML, and Vega-Lite) from their

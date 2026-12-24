@@ -37,6 +37,34 @@ public class ImageLibraryWidePictureTests
     };
 
     /// <summary>
+    ///     Gets the extreme proportions: pictures one unit across and far more than 8192 high, and the same turned on their side.
+    /// </summary>
+    public static TheoryData<int, int> ExtremeSizes => new()
+    {
+        { 1, 10000 },
+        { 10000, 1 },
+        { 1, 1000000 },
+        { 1000000, 1 }
+    };
+
+    /// <summary>
+    ///     Gets every extreme proportion in every way of giving the library the file of the picture.
+    /// </summary>
+    public static TheoryData<string, int, int> ExtremeSizesInEveryMode()
+    {
+        var data = new TheoryData<string, int, int>();
+        foreach (var mode in new[] { "trusted", "within", "block", "memory", "memory-over-scope" })
+        {
+            foreach (var (width, height) in new[] { (1, 10000), (10000, 1), (1, 1000000), (1000000, 1) })
+            {
+                data.Add(mode, width, height);
+            }
+        }
+
+        return data;
+    }
+
+    /// <summary>
     ///     Gets every way of giving the library the file of the picture.
     /// </summary>
     public static TheoryData<string> Modes => new() { "trusted", "within", "block", "memory", "memory-over-scope" };
@@ -59,6 +87,23 @@ public class ImageLibraryWidePictureTests
             + $"<rect x=\"10\" y=\"10\" width=\"{width - 20}\" height=\"{height - 20}\" fill=\"#fff\" stroke=\"#036\"/>"
             + $"<line x1=\"100\" y1=\"{height / 2}\" x2=\"{width - 1000}\" y2=\"{height / 2}\" stroke=\"#000\" marker-end=\"url(#m)\"/>"
             + $"<text x=\"{width / 2}\" y=\"{(height / 2) - 20}\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"40\" filter=\"url(#bg)\">Wide diagram</text>"
+            + "</svg>";
+    }
+
+    /// <summary>
+    ///     Makes an SVG that is far taller or wider than it is broad, with a blur filter that the translator cannot draw as
+    ///     vectors (so the picture has to be pixels): the shape of the repro of the review (one unit by 10000).
+    /// </summary>
+    /// <param name="width">The width in user units.</param>
+    /// <param name="height">The height in user units.</param>
+    /// <returns>The SVG text.</returns>
+    internal static string ThinSvg(int width, int height)
+    {
+        var w = width.ToString(CultureInfo.InvariantCulture);
+        var h = height.ToString(CultureInfo.InvariantCulture);
+        return $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">"
+            + "<defs><filter id=\"blur\"><feGaussianBlur stdDeviation=\"0.2\"/></filter></defs>"
+            + $"<rect width=\"{w}\" height=\"{h}\" fill=\"#036\" filter=\"url(#blur)\"/>"
             + "</svg>";
     }
 
@@ -483,6 +528,164 @@ public class ImageLibraryWidePictureTests
         Assert.Equal((300, 200), (picture.PixelWidth, picture.PixelHeight));
     }
 
+    // ----- extreme proportions: never dropped for the shape -----
+
+    /// <summary>
+    ///     Proves that a picture one unit across and far more than 8192 high (or the same on its side) that the translator
+    ///     refuses is pixels in a bounded box, never dropped: one pixel across and 8192 high for a tall one, one pixel high for
+    ///     a wide one, with the natural size kept for the layout, under every way of giving the library its files.
+    /// </summary>
+    /// <param name="mode">The way of giving the library its files.</param>
+    /// <param name="width">The natural width.</param>
+    /// <param name="height">The natural height.</param>
+    [Theory]
+    [MemberData(nameof(ExtremeSizesInEveryMode))]
+    public void ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox(string mode, int width, int height)
+    {
+        // Arrange: placed 450 points wide (a tall one 20 points wide)
+        var placed = height > width ? 20.0 : 450.0;
+        var (library, owner) = Library(mode, "thin.svg", ThinSvg(width, height));
+        using (owner)
+        {
+            // Act
+            var found = Get(library, File("thin.svg"), placed, out var picture, out var problem);
+            var natural = Get(library, File("thin.svg"), null, out var unplaced, out var problem2);
+
+            // Assert: pixels within a surface, the figure is there, and the natural size is kept for the layout
+            Assert.True(found, problem?.Message);
+            Assert.True(natural, problem2?.Message);
+            Assert.NotNull(picture.Image);
+            Assert.Contains("filter", picture.FallbackReason, StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(picture.Image.Width, 1, 8192);
+            Assert.InRange(picture.Image.Height, 1, 8192);
+            Assert.True((long)picture.Image.Width * picture.Image.Height <= ImageLibrary.MaxVectorPixels);
+            if (height > width)
+            {
+                Assert.Equal((1, 8192), (picture.Image.Width, picture.Image.Height));
+            }
+            else
+            {
+                Assert.Equal(1, picture.Image.Height);
+                Assert.Equal((int)Math.Round(placed / 72 * 300), picture.Image.Width);
+            }
+
+            Assert.Equal((unplaced.PixelWidth, unplaced.PixelHeight), (picture.PixelWidth, picture.PixelHeight));
+            AssertSize(width, picture.PixelWidth, Math.Max(width, height));
+            AssertSize(height, picture.PixelHeight, Math.Max(width, height));
+        }
+    }
+
+    /// <summary>
+    ///     Proves that an extreme picture in an SVG written in the Markdown (the library has no resolver and reads no file) is
+    ///     pixels in a bounded box too.
+    /// </summary>
+    /// <param name="width">The natural width.</param>
+    /// <param name="height">The natural height.</param>
+    [Theory]
+    [MemberData(nameof(ExtremeSizes))]
+    public void ImageLibrary_TryGetPicture_ExtremeProportions_NoResolver_PixelsInABoundedBox(int width, int height)
+    {
+        // Arrange
+        var library = new ImageLibrary(null, []);
+
+        // Act
+        var found = Get(library, Inline(ThinSvg(width, height), ".svg"), height > width ? 20 : 450, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.NotNull(picture.Image);
+        Assert.InRange(picture.Image.Width, 1, 8192);
+        Assert.InRange(picture.Image.Height, 1, 8192);
+        if (height > width)
+        {
+            Assert.Equal((1, 8192), (picture.Image.Width, picture.Image.Height));
+        }
+        else
+        {
+            Assert.Equal(1, picture.Image.Height);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the note of a lowered resolution is reported for a tall picture that is placed wider than one pixel (the
+    ///     note of the limit of a side, because the picture is tall), and that the figure is still pixels.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_ExtremeTallSvg_RefusedByTheTranslator_ReportsTheLoweredResolution()
+    {
+        // Arrange: placed 40 points wide, which is 167 pixels at 300 dpi
+        var library = new ImageLibrary(null, []);
+
+        // Act
+        var found = Get(library, Inline(ThinSvg(1, 10000), ".svg"), 40, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal((1, 8192), (picture.Image!.Width, picture.Image.Height));
+        var note = Assert.Single(picture.Notes);
+        Assert.Contains("1 pixels across", note, StringComparison.Ordinal);
+        Assert.Contains("because the picture is tall", note, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the natural size of a very thin picture that CanvasNet refuses for its size is learned with the thin side
+    ///     taken from the <c>viewBox</c> (not twice as broad as it is, as rounding to whole pixels of the halved picture gives).
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_ExtremeTallSvg_NaturalSizeKeepsTheThinSide()
+    {
+        // Arrange
+        var library = new ImageLibrary(null, []);
+
+        // Act
+        var found = Get(library, Inline(ThinSvg(1, 10000), ".svg"), null, out var picture, out var problem);
+
+        // Assert
+        Assert.True(found, problem?.Message);
+        Assert.Equal((1, 10000), (picture.PixelWidth, picture.PixelHeight));
+    }
+
+    /// <summary>
+    ///     Proves that the same pixels are made every time for an extreme picture.
+    /// </summary>
+    [Fact]
+    public void ImageLibrary_TryGetPicture_ExtremeTallSvg_SamePixelsEveryTime()
+    {
+        // Arrange
+        var first = new ImageLibrary(null, []);
+        var second = new ImageLibrary(null, []);
+
+        // Act
+        Assert.True(Get(first, Inline(ThinSvg(1, 10000), ".svg"), 20, out var one, out _));
+        Assert.True(Get(second, Inline(ThinSvg(1, 10000), ".svg"), 20, out var two, out _));
+
+        // Assert
+        Assert.Equal(one.Image!.Width, two.Image!.Width);
+        Assert.Equal(one.Image.Height, two.Image.Height);
+    }
+
+    /// <summary>
+    ///     Proves that the options of a render carry both sides when the height is given with the width, and the height that
+    ///     keeps the proportions of a size attribute otherwise.
+    /// </summary>
+    [Fact]
+    public void PictureRenderer_Options_WidthAndHeight_AreBothGivenAndTheSizingAttributesLeftOut()
+    {
+        // Arrange
+        var request = new PictureRequest(NoResources.Instance, null, [new KeyValuePair<string, string>("scale", "2"), new KeyValuePair<string, string>("theme", "dark")]);
+
+        // Act
+        var both = PictureRenderer.Options(request, 1, 8192);
+        var widthOnly = PictureRenderer.Options(request, 300);
+
+        // Assert
+        Assert.Equal((1, 8192), (both.Width, both.Height));
+        Assert.Equal((300, null), (widthOnly.Width, widthOnly.Height));
+        Assert.Equal("theme", Assert.Single(both.Attributes!).Key);
+        Assert.Equal("theme", Assert.Single(widthOnly.Attributes!).Key);
+        Assert.Null(both.Scale);
+    }
+
     /// <summary>
     ///     Proves that the pixel width limit has the same value whichever side is the one that is limited, for a wide, a
     ///     square, and a tall picture, and is never more than 8192 or the area of 16 million pixels.
@@ -503,11 +706,43 @@ public class ImageLibraryWidePictureTests
         var style = Style with { MaxPixelWidth = 8192 };
 
         // Act
-        var target = ImageLibrary.TargetWidth(sample, 100 * 72, style);
+        var (target, targetHeight) = ImageLibrary.TargetSize(sample, 100 * 72, style);
+
+        // Assert: the width is the expected one, and the height is within a surface whatever the proportions (the picture
+        // that is more than 8192 pixels high at one pixel across is one pixel wide and 8192 pixels high, never taller)
+        Assert.Equal(expected, target);
+        Assert.InRange(targetHeight, 1, 8192);
+        Assert.Equal(target, ImageLibrary.TargetWidth(sample, 100 * 72, style));
+    }
+
+    /// <summary>
+    ///     Proves that the pixel size of a picture with extreme proportions (far beyond a surface on one side) is a bounded box:
+    ///     one pixel across and 8192 pixels high for a tall one, and one pixel high for a wide one, with the proportions kept
+    ///     where the limits allow.
+    /// </summary>
+    /// <param name="width">The natural width.</param>
+    /// <param name="height">The natural height.</param>
+    /// <param name="expectedWidth">The expected pixel width.</param>
+    /// <param name="expectedHeight">The expected pixel height.</param>
+    [Theory]
+    [InlineData(1, 10000, 1, 8192)]
+    [InlineData(1, 1000000, 1, 8192)]
+    [InlineData(1, 8000000, 1, 8192)]
+    [InlineData(10000, 1, 3600, 1)]
+    [InlineData(1000000, 1, 3600, 1)]
+    [InlineData(8000000, 1, 3600, 1)]
+    [InlineData(1, 8192, 1, 8192)]
+    [InlineData(2, 10000, 1, 5000)]
+    public void ImageLibrary_TargetSize_ExtremeProportions_IsABoundedBox(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        // Arrange
+        var sample = new Picture(null, width, height, true, []);
+
+        // Act
+        var (targetWidth, targetHeight) = ImageLibrary.TargetSize(sample, 100 * 72, Style);
 
         // Assert
-        Assert.Equal(expected, target);
-        var targetHeight = Math.Max(1, Math.Round((double)target * height / width));
-        Assert.True(targetHeight <= 8192 || target == 1);
+        Assert.Equal((expectedWidth, expectedHeight), (targetWidth, targetHeight));
+        Assert.True((long)targetWidth * targetHeight <= ImageLibrary.MaxVectorPixels);
     }
 }

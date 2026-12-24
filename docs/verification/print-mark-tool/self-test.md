@@ -75,3 +75,8 @@ scenario is tested by `SelfTestSubsystem_ValidationWorkflow_ResultsFolderBlocked
 input file that has the name of a results file, the same path as `--results`, and a log file; `context.ExitCode` is 1,
 the log says that the file is also an input file, and the file keeps its content. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_ResultsIsInputFile_EmitsErrorAndKeepsInput`.
+
+**SelfTestSubsystem_ValidationWorkflow_ResultsIsThemeFile_EmitsErrorAndKeepsTheme**: `Validation.Run` is called with a
+theme file that has the name of a results file, the same path as `--results`, and a log file; `context.ExitCode` is 1,
+the log says that the file is also a theme file, and the file keeps its content. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_ResultsIsThemeFile_EmitsErrorAndKeepsTheme`.

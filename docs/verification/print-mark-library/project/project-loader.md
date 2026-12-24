@@ -140,6 +140,10 @@ diagnostic is a failure.
   overrides has its font loaded and its layer image read from its own folder with a confined content scope, and the
   project file (a host input) and the theme file are embedded with names relative to the project; a theme whose font
   path leaves its folder is a PM0018 error of the load.
+- `ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains`: the root project file, the theme file
+  of the project and the file it extends, and a host theme source and its chain (one file that both chains extend counts
+  once) are listed in the order they were read; a project with no theme lists its project file only; a host theme that
+  cannot be read is listed and a theme given as text is not.
 - `ProjectLoader_Load_OverridesFontAndImagePaths_AreResolvedAgainstProjectFolderAndResourcePath` (bug B8): the font and
   image paths of the `overrides` are found beside the project file first, then on the resource path, a path that is
   built from a field keeps the project folder; the paths are read from the merged theme tree of the project.

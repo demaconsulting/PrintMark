@@ -20,22 +20,25 @@ No setup beyond the standard test runner: the tests use only in-memory strings.
 ### Acceptance Criteria
 
 All scenarios below pass on every target framework. A marker that is not rewritten, a line of text that is rewritten, a
-style, start, or delimiter that differs from the first item of the list, a rewritten text whose length, lines, or
-columns differ from the input, a list inside code, front matter, or a comment that is rewritten, an ordinary list that
-is touched, a table that is cut at another column than the middle of the gap, with another alignment or width than the
-rules give, or that moves a later line, a rule or a heading underline that is taken for a table or reported, a
+paragraph that starts with a marker that could start a sentence and is rewritten without a second item of the next
+value, a list that is not rewritten with its second item, kept back work of a list that was never confirmed that is
+done, a style, start, or delimiter that differs from the first item of the list, a rewritten text whose length, lines,
+or columns differ from the input, a list inside code, front matter, or a comment that is rewritten, an ordinary list
+that is touched, a table that is cut at another column than the middle of the gap, with another alignment or width than
+the rules give, or that moves a later line, a rule or a heading underline that is taken for a table or reported, a
 table-like text that is replaced or not reported, or a different result for the same input is a failure.
 
 ### Test Scenarios
 
 #### Markers and Styles
 
-- `PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits`: six lists of different styles that follow
-  each other are rewritten to digits of the same width, the text keeps its length and its lines, and lists that follow
-  each other get alternating delimiters.
+- `PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits`: six lists of different styles (each of two
+  items, because a marker that could start a sentence needs a second item) that follow each other are rewritten to
+  digits of the same width, the text keeps its length and its lines, and lists that follow each other get alternating
+  delimiters.
 - `PandocPreprocessor_Run_Marker_StyleStartAndDelimiter` (a theory over 14 markers): the numbering, the delimiter, and
-  the start value of the list on line 1 for letters, roman numerals, numbers in parentheses, and the automatic number,
-  in both cases.
+  the start value of the list on line 1 for letters, roman numerals, numbers in parentheses (each with a second item
+  with the next value), and the automatic number (alone), in both cases.
 - `PandocPreprocessor_Run_LoneI_IsRoman_LoneCIsAlpha`: a lone `i` starts a roman list and takes `ii` and `v`, a lone
   `c` starts an alphabetic list, and an alphabetic list takes `i` as a letter.
 - `PandocPreprocessor_Run_HashAfterPlainItem_ContinuesTheList`: the automatic number continues an ordinary numbered list
@@ -48,7 +51,20 @@ table-like text that is replaced or not reported, or a different result for the 
 #### Rules
 
 - `PandocPreprocessor_Run_FirstItemWithoutBlankLine_IsNotAList`: markers straight after a line of text are left alone.
-- `PandocPreprocessor_Run_UpperCaseLetterWithOneSpace_IsNotAList`: `B. Russell` is text and `B.  Russell` is a list.
+- `PandocPreprocessor_Run_UpperCaseLetterWithOneSpace_IsNotAList`: `B. Russell` is text, `B.  Russell` alone is text
+  too, and the same with a second item is a list.
+- `PandocPreprocessor_Run_SolitaryMarkerParagraph_IsNeverAList` (a theory over ten sentences that start with `(a)`,
+  `(1)`, `a)`, `A.`, `i.`, `I.`, `(i)`, `(iv)`, and the initials `J.  Smith` and `J. Smith`): at the start of the
+  text, after a blank line, straight under a heading, and between two paragraphs the text comes back as the same string
+  with no style, no table, and no problem.
+- `PandocPreprocessor_Run_SolitaryAutomaticMarker_IsAList`: the automatic number `#.` is a list on its own.
+- `PandocPreprocessor_Run_SecondItemWithTheNextValue_MakesAList`: `(a)` with lines of its own, `(b)` and, after a blank
+  line, `(c)` are one list, and all three markers are rewritten.
+- `PandocPreprocessor_Run_SecondMarkerThatIsNotTheNextItem_IsNotAList` (a theory): `(a)` then `(c)`, `(a)` then `a)`,
+  `(a)` then `(1)`, `(a)` then an indented `(b)`, and `i.` then `j.` leave the text unchanged with no style and no
+  problem.
+- `PandocPreprocessor_Run_ListInsideATentativeItem_FollowsTheList`: a list of two inside an item that is only a
+  sentence stays text, and the same list is rewritten once the list around it has a second item.
 - `PandocPreprocessor_Run_LooksLikeMarkerButIsNot_IsUntouched` (a theory): `e.g.`, `i.e.`, a word in parentheses, no
   white space after the marker, a letter and a period inside a word, zero, a sentence, and a hash tag are left alone.
 - `PandocPreprocessor_Run_NestedFancyList_UnderListItem_IsRecognized`: a lettered list directly under a bullet item and

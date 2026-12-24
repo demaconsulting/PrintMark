@@ -184,7 +184,7 @@ again (`IsVector`: a vector source drawn as pixels, a page, a slide, a model), t
 at the dots per inch of the figure style is chosen (limited by the maximum width of the style, by 8192 pixels, and by 16
 million pixels in all: the limit on the pixels is never raised for a minimum width, so a very tall or very wide picture,
 for instance 10 by 2 million pixels, is drawn narrower than the usual minimum of 64 pixels rather than larger than the
-limit; `TargetWidth`), and the picture is drawn again when that differs from the natural drawing by more than ten
+limit; `TargetSize`), and the picture is drawn again when that differs from the natural drawing by more than ten
 percent (a failed second drawing keeps the first). Raster files and vector drawings are never drawn again. The reason
 for a fallback is attached to the picture (`FallbackReason`) for the caller to report. Postcondition: `true` with the
 picture, or `false` with the problem; nothing is thrown for a bad picture.
@@ -204,6 +204,18 @@ that a style that allows what the others do not is not blamed). The picture that
 of the style asks for, the picture has a note (`ResolutionNote`) that gives the pixels across, the dpi that comes of it,
 the pixels the dpi asks for, and the limit; the block layouter reports it as an information diagnostic `PM0026`, which
 does not fail a strict build, together with the warning `PM0038` that the picture is pixels.
+
+The size is a box (`TargetSize`): the width above, and the height that keeps the proportions, from 1 to 8192 pixels, and
+both are given to CanvasNet (`PictureRenderer.Options(request, width, height)`), which draws a vector source at the box
+it is given. A width alone is not enough for an extreme shape: CanvasNet keeps the proportions of the width it is asked
+for, so a picture one unit across and 10000 high at one pixel across would be 10000 pixels high, a side that a surface
+does not hold, and CanvasNet refuses it (`PM0025`) and the figure is lost. The pixel width is never less than one pixel
+(a picture so tall that even one pixel across is higher than 8192 is one pixel across and 8192 high, and the picture is
+fitted into that box), and a picture so wide that its height rounds to nothing is one pixel high. The proportions that a
+width alone gives were also the ones that the natural size, known only to within the rounding of a reduced SVG, could
+contradict by a factor of two for a one unit thin picture (see *Natural size beyond a surface*); giving both sides makes
+the box independent of the error of CanvasNet's own natural size. The pictures are remembered by the key, the width, and
+the height.
 
 The cache key of a source is the folder of the Markdown file, the path, the fragment, and the normalized options (a file
 is looked for next to the Markdown file) or the folder, the extension, the normalized options, and a hash of the text
@@ -265,8 +277,12 @@ no pixels and the drawing has no such limit. The unit asks again for that source
 its size (the divisors 2, 4, 8, 16, 32, 64, 128, 256, 512, and 1000, the last being the smallest scale that CanvasNet
 takes), stopping at the first that CanvasNet gives. The SVG of that size keeps the `viewBox`, so the drawing is the
 same, and the natural size of the picture is the size of that SVG times the divisor, known to within half the divisor,
-which is one part in 8192 of the longer side (the shorter side of an extreme picture is known to the same number of
-units, which does not matter to the layout, which only scales the picture to the page). The `scale` and `size` options
+which is one part in 8192 of the longer side. That error is large for the shorter side of an extreme picture (a drawing
+one unit across and 10000 high is two units across after halving, because one half unit is rounded to one pixel), so the
+shorter side is taken from the proportions of the `viewBox` (`RefinedNaturalSize`) when they agree with the size that
+CanvasNet gave to within the rounding (a side of one pixel agrees with anything below it, because a surface has at least
+one pixel); a `viewBox` of another scale than the width and height, which says nothing about the size, is never used.
+The `scale` and `size` options
 of the picture are left out of these asks, because CanvasNet refuses a size together with a scale, and are applied to
 the natural size here. If no divisor is enough, or the natural size is beyond `MaxNaturalSize`, the picture is refused
 (`PM0025`). The seam of the renderer (`PictureRenderer.VectorRenderer`) is called for each ask, so a test can give it
@@ -274,20 +290,20 @@ any size.
 
 ##### PictureRenderer
 
-The one place that knows how CanvasNet is called: `Options(request, width)` (the `PictureRequest` of the resolver, the
-fragment, the attributes, and the raster scale, the width, the limit on decoded pixels, and never a folder or a policy),
-`Vector` (the SVG text of a vector source in memory, and the seam for tests), `Rasterize` (the pixels of any picture),
-`Split` (the notes of CanvasNet into notes, refused links, and the warnings about the options, which are `PM0044`), and
-the mapping of a failure into a problem: `CodeOf` first maps `image-fragment-invalid`, `usage-error` (a `size` together
-with a `scale`, a value that cannot be read), and `page-out-of-range` to `PM0025` for any kind (worded for a picture,
-not for a diagram; this comes before the next rule because `usage-error` also ends in `-error`), then a code ending in
-`-error` to `PM0026`, `input-not-found` to `PM0024`, `operation-failed` of a vector source to `PM0026`,
-`file-access-denied` to `PM0026` for a diagram or SVG (a picture of the Markdown that names a refused file) and to
-`PM0024` for another picture, and every other code to `PM0025`; `Describe` words the problem with the location and hint
-of CanvasNet, and for `file-access-denied` in the words of this library ("file access is confined ... Put the file
-inside an allowed root (--allow-root), use a link mode that follows it, or write the data of the diagram inline"),
-because the hint of CanvasNet speaks of a policy that the author of a document does not have. The messages carry no
-folder name, so the output is the same on every run and on every machine.
+The one place that knows how CanvasNet is called: `Options(request, width, height)` (the `PictureRequest` of the
+resolver, the fragment, the attributes, and the raster scale, the width and the optional height of a box, the limit on
+decoded pixels, and never a folder or a policy), `Vector` (the SVG text of a vector source in memory, and the seam for
+tests), `Rasterize` (the pixels of any picture), `Split` (the notes of CanvasNet into notes, refused links, and the
+warnings about the options, which are `PM0044`), and the mapping of a failure into a problem: `CodeOf` first maps
+`image-fragment-invalid`, `usage-error` (a `size` together with a `scale`, a value that cannot be read), and
+`page-out-of-range` to `PM0025` for any kind (worded for a picture, not for a diagram; this comes before the next rule
+because `usage-error` also ends in `-error`), then a code ending in `-error` to `PM0026`, `input-not-found` to `PM0024`,
+`operation-failed` of a vector source to `PM0026`, `file-access-denied` to `PM0026` for a diagram or SVG (a picture of
+the Markdown that names a refused file) and to `PM0024` for another picture, and every other code to `PM0025`;
+`Describe` words the problem with the location and hint of CanvasNet, and for `file-access-denied` in the words of this
+library ("file access is confined ... Put the file inside an allowed root (--allow-root), use a link mode that follows
+it, or write the data of the diagram inline"), because the hint of CanvasNet speaks of a policy that the author of a
+document does not have. The messages carry no folder name, so the output is the same on every run and on every machine.
 
 `NoResources` is the resolver of a library without a resolver: it refuses every reference with the reason that there is
 no file scope or resolver, so a picture that names a file is told why it cannot be read. `AnchoredResources` is

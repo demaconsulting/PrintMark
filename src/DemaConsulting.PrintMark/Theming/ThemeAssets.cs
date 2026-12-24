@@ -16,7 +16,9 @@ namespace DemaConsulting.PrintMark.Theming;
 ///         is read, every font, template image and background image it names is registered here with the folder of the
 ///         theme file that names it (<see cref="Add"/>), and this resolver opens exactly those references, and only if the
 ///         file that was opened lies in that folder (the real path of the opened handle decides, so a link or a
-///         <c>..</c> that leaves the folder is refused). A reference that no theme named is not this resolver's to judge:
+///         <c>..</c> that leaves the folder is refused). A file that a theme names and that is not in its folder is a
+///         refusal, not a miss: it is reported with the folder, and no file of the same name from the document may stand in
+///         for it. A reference that no theme named is not this resolver's to judge:
 ///         it answers "not found", so that a layered resolver (<see cref="In"/>) hands it to the content resolver and the
 ///         document's own files keep exactly their confinement.
 ///     </para>
@@ -114,12 +116,16 @@ internal sealed class ThemeAssets : IResourceResolver
 
         var key = FsPath.ToForwardSlashes(reference);
         PathDecision? outside = null;
+        List<string>? missingIn = null;
         foreach (var entry in entries.Where(entry => entry.Names(key)))
         {
             if (!TryOpenFrom(entry.Host, reference, referrer, out var opened, out var refusal))
             {
                 if (refusal.IsMissing())
                 {
+                    // A theme named the file and it is not there: remember where, and keep looking in the folder of any other
+                    // theme file that names the same reference
+                    (missingIn ??= []).Add(entry.Home);
                     continue;
                 }
 
@@ -147,9 +153,28 @@ internal sealed class ThemeAssets : IResourceResolver
         {
             decision = denied;
         }
+        else if (missingIn is not null)
+        {
+            // A file that a theme names and that is not in the folder of the theme is not found, and no other file may stand
+            // in for it: the answer is a refusal and not a miss, because a miss is passed on to the content resolver, which
+            // would read a file of the same name from the document
+            decision = new PathDecision(
+                false,
+                PathFault.Denied,
+                reference,
+                $"'{reference}', which a theme names, is not in the folder of the theme ({string.Join(", ", missingIn.Distinct(StringComparer.Ordinal).Select(Describe))})",
+                "Put the file in the folder of the theme file that names it, or correct the path in the theme; a theme reads its fonts and images only from there");
+        }
 
         return false;
     }
+
+    /// <summary>
+    ///     Names the folder of a theme file for a message.
+    /// </summary>
+    /// <param name="home">The folder as <see cref="HomeOf"/> gives it; empty for the base folder.</param>
+    /// <returns>The folder in quotes, or the words for the base folder.</returns>
+    private static string Describe(string home) => home.Length == 0 ? "the base folder" : $"'{home}'";
 
     /// <summary>
     ///     Opens a reference through the host scope. A fully qualified reference is opened by its path: the resolver of a

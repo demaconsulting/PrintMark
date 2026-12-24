@@ -69,9 +69,10 @@ internal static class ThemeLayers
     /// <param name="path">The path of the theme file.</param>
     /// <param name="resourcePaths">The resource folders of the project, searched for fonts after the folder of the file.</param>
     /// <param name="diagnostics">Receives problems.</param>
+    /// <param name="files">Receives the path of every theme file that was read, the files of the <c>extends</c> chain included, or <see langword="null"/> to record none.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the file unusable.</returns>
-    public static YamlMap? LoadFile(Scope scope, string path, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics) =>
-        Load(scope, path, resourcePaths, diagnostics, []);
+    public static YamlMap? LoadFile(Scope scope, string path, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ICollection<string>? files = null) =>
+        Load(scope, path, resourcePaths, diagnostics, [], null, null, files);
 
     /// <summary>
     ///     Reads a theme from text (for tests and callers that hold the text); <c>extends</c> may name only
@@ -119,9 +120,10 @@ internal static class ThemeLayers
     ///     Receives the references that the files of a host theme (<see cref="ThemeSource.FromHostFile"/>) name, or
     ///     <see langword="null"/> when no source is a host theme.
     /// </param>
+    /// <param name="files">Receives the path of every file of a host theme that was read, the files of the <c>extends</c> chain included, or <see langword="null"/> to record none.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the text unusable.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="source"/> or <paramref name="resourcePaths"/> is null.</exception>
-    public static YamlMap? FromSource(ThemeSource source, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null)
+    public static YamlMap? FromSource(ThemeSource source, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null, ICollection<string>? files = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(resourcePaths);
@@ -130,7 +132,7 @@ internal static class ThemeLayers
         // folders of the project and the content resolver are not consulted for it
         if (source.HostScope is { } host)
         {
-            return FromHostSource(source, host, resourcePaths, diagnostics, hostAssets ?? new ThemeAssets());
+            return FromHostSource(source, host, resourcePaths, diagnostics, hostAssets ?? new ThemeAssets(), files);
         }
 
         var before = diagnostics.Count;
@@ -164,12 +166,13 @@ internal static class ThemeLayers
     ///     Receives the references that host theme files name (see <see cref="ThemeAssets"/>), or <see langword="null"/> when
     ///     no source made by <see cref="ThemeSource.FromHostFile"/> is among the sources.
     /// </param>
+    /// <param name="files">Receives the path of every file of a host theme that was read, the files of the <c>extends</c> chain included, or <see langword="null"/> to record none.</param>
     /// <returns>One entry per source, in order; the entry of a source that is unusable is <see langword="null"/>.</returns>
-    public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null)
+    public static List<YamlMap?> FromSources(IReadOnlyList<ThemeSource> sources, IResourceResolver? scope, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets? hostAssets = null, ICollection<string>? files = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
 
-        return [.. sources.Select(source => FromSource(source, scope, resourcePaths, diagnostics, hostAssets))];
+        return [.. sources.Select(source => FromSource(source, scope, resourcePaths, diagnostics, hostAssets, files))];
     }
 
     /// <summary>
@@ -181,16 +184,18 @@ internal static class ThemeLayers
     /// <param name="resourcePaths">The resource folders of the project; a host theme does not use them.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="assets">Receives the references that the files of the chain name.</param>
+    /// <param name="files">Receives the path of every file of the chain that was read, or <see langword="null"/> to record none.</param>
     /// <returns>The tree, or <see langword="null"/> when a problem makes the theme unusable.</returns>
-    private static YamlMap? FromHostSource(ThemeSource source, Scope host, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets assets)
+    private static YamlMap? FromHostSource(ThemeSource source, Scope host, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, ThemeAssets assets, ICollection<string>? files)
     {
         if (source.HostProblems.Count > 0)
         {
+            files?.Add(source.Name);
             diagnostics.AddRange(source.HostProblems);
             return null;
         }
 
-        return Load(host, source.Name, resourcePaths, diagnostics, [], assets, source.Text);
+        return Load(host, source.Name, resourcePaths, diagnostics, [], assets, source.Text, files);
     }
 
     /// <summary>
@@ -356,8 +361,9 @@ internal static class ThemeLayers
     ///     assets confined to its own folder), or <see langword="null"/> for a theme file of the content.
     /// </param>
     /// <param name="knownText">The text of the file when it was read already, or <see langword="null"/> to read it.</param>
+    /// <param name="files">Receives the path of every file of the chain, this one first, or <see langword="null"/> to record none; a file is recorded when its path is known to be valid, whether or not it can be read, because a path that cannot be read now is still a file that the output must not replace.</param>
     /// <returns>The tree with the extended theme merged below it, or <see langword="null"/> after a problem.</returns>
-    private static YamlMap? Load(Scope scope, string path, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, List<string> chain, ThemeAssets? hostAssets = null, string? knownText = null)
+    private static YamlMap? Load(Scope scope, string path, IReadOnlyList<string> resourcePaths, List<Diagnostic> diagnostics, List<string> chain, ThemeAssets? hostAssets = null, string? knownText = null, ICollection<string>? files = null)
     {
         var name = FsPath.ToForwardSlashes(path);
         string full;
@@ -371,6 +377,7 @@ internal static class ThemeLayers
             return null;
         }
 
+        files?.Add(path);
         if (chain.Contains(full, StringComparer.OrdinalIgnoreCase) || chain.Count >= MaxExtendsDepth)
         {
             diagnostics.Add(Problem(
@@ -419,7 +426,7 @@ internal static class ThemeLayers
             }
             else
             {
-                parent = Load(scope, resolved, resourcePaths, diagnostics, [.. chain, full], hostAssets);
+                parent = Load(scope, resolved, resourcePaths, diagnostics, [.. chain, full], hostAssets, null, files);
                 if (parent is null)
                 {
                     return null;

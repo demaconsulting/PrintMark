@@ -245,6 +245,9 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_NestedFancyList_HasItsOwnStyle` and `MarkdownParser_Parse_AdjacentFancyLists_StayApart`: a
   lettered list inside an item of a numbered list has its own style; four lists that follow each other with different
   styles (also with the same delimiter) stay four lists with their items.
+- `MarkdownParser_Parse_SolitaryFancyMarker_StaysAParagraph` (a theory over seven sentences): a paragraph that starts
+  with `(a)`, `(1)`, `a)`, `i.`, `I.`, `(i)`, or the initial `J.  Smith` is one paragraph with the text as written and
+  no diagnostic.
 - `MarkdownParser_Parse_HeadingDash_NotInTextSlugOrAnchor`,
   `MarkdownParser_Parse_HeadingUnnumberedClassWithId_KeepsIdAndFlag`, `MarkdownParser_Parse_HeadingUnlisted_Flag`, and
   `MarkdownParser_Parse_HeadingBraceWordWithoutAttributes_StaysText` (`PrintMark-MarkdownParser-HeadingAttributes`):

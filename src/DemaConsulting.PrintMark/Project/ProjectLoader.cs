@@ -185,9 +185,10 @@ internal static class ProjectLoader
         }
 
         // The theme layers register the references that host theme files name, so the fonts and the layer images are read
-        // from the folders of those files and everything else through the content scope
+        // from the folders of those files and everything else through the content scope; the files they read are kept
         var themeAssets = new ThemeAssets();
-        var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, out var themeTree);
+        var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
+        var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
         var themeResolver = themeAssets.In(scope);
         var customFonts = CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics);
         var images = new ImageLibrary(scope, model.ResourcePath, null, null, themeAssets.IsEmpty ? null : themeResolver);
@@ -215,7 +216,8 @@ internal static class ProjectLoader
         var attachments = LoadAttachments(scope, hostScope, rootPath, model, themeFiles, overrides.Themes, diagnostics);
         return new PrintMarkProject(spec, model, sources, info, themeFiles, ApplyStrict(diagnostics, strict), themeTree, customFonts, images, scope)
         {
-            Attachments = attachments
+            Attachments = attachments,
+            ConfigurationFiles = configurationFiles.Distinct(StringComparer.Ordinal).ToList().AsReadOnly()
         };
     }
 
@@ -404,18 +406,19 @@ internal static class ProjectLoader
     /// <param name="overrides">The command-line overrides.</param>
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="assets">Receives the references that host theme files name.</param>
+    /// <param name="files">Receives the path of every theme file that was read, the files that they extend included.</param>
     /// <param name="tree">Receives the merged tree.</param>
     /// <returns>The theme typed from the merged tree.</returns>
-    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, ThemeAssets assets, out YamlMap tree)
+    private static Theme BuildTheme(Scope scope, ProjectFile model, ProjectOverrides overrides, List<Diagnostic> diagnostics, ThemeAssets assets, List<string> files, out YamlMap tree)
     {
         var layers = new List<YamlMap?> { ThemeLayers.BuiltIn() };
         foreach (var file in model.ThemeFiles.Concat(overrides.ThemeFiles))
         {
-            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics));
+            layers.Add(ThemeLayers.LoadFile(scope, file, model.ResourcePath, diagnostics, files));
         }
 
         // The themes that the caller supplied as text rank directly after the theme files, below the heading numbering and the overrides
-        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics, assets));
+        layers.AddRange(ThemeLayers.FromSources(overrides.Themes, scope, model.ResourcePath, diagnostics, assets, files));
         if (model.NumberHeadings)
         {
             layers.Add(ThemeLayers.HeadingNumbers(model.Path, model.HeadingDepth));

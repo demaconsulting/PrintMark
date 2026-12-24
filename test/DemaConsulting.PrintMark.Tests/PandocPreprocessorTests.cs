@@ -13,37 +13,38 @@ public class PandocPreprocessorTests
     public void PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits()
     {
         // Arrange: one list of each marker style, each after a blank line
-        const string text = "(a) one\n(b) two\n\na) one\nb) two\n\na. one\n\n#. one\n#. two\n\n(1) one\n\n(iv) one\n";
+        const string text = "(a) one\n(b) two\n\na) one\nb) two\n\na. one\nb. two\n\n#. one\n#. two\n\n(1) one\n(2) two\n\n(iv) one\n(v) two\n";
 
         // Act
         var result = PandocPreprocessor.Run(text);
 
         // Assert: markers are digits of the same width (adjacent lists alternate the delimiter so that Markdig keeps them apart)
-        Assert.Equal("1)  one\n1)  two\n\n1. one\n1. two\n\n1) one\n\n1. one\n1. two\n\n1)  one\n\n1.   one\n", result.Text);
+        Assert.Equal("1)  one\n1)  two\n\n1. one\n1. two\n\n1) one\n1) two\n\n1. one\n1. two\n\n1)  one\n1)  two\n\n1.   one\n1.  two\n", result.Text);
         Assert.Equal(text.Length, result.Text.Length);
         Assert.Equal(text.Count(c => c == '\n'), result.Text.Count(c => c == '\n'));
     }
 
     /// <summary>
-    ///     Proves the style, start, and delimiter that are recorded for each family and delimiter.
+    ///     Proves the style, start, and delimiter that are recorded for each family and delimiter. A marker that could start a
+    ///     sentence is a list only with a second item of the next value, so every case has two items.
     /// </summary>
     /// <param name="text">The source text.</param>
     /// <param name="numbering">The expected numbering.</param>
     /// <param name="delimiter">The expected delimiter.</param>
     /// <param name="start">The expected start.</param>
     [Theory]
-    [InlineData("(a) x\n", "LowerAlpha", "TwoParens", 1)]
-    [InlineData("c) x\n", "LowerAlpha", "OneParen", 3)]
-    [InlineData("b. x\n", "LowerAlpha", "Period", 2)]
-    [InlineData("(C) x\n", "UpperAlpha", "TwoParens", 3)]
-    [InlineData("C)  x\n", "UpperAlpha", "OneParen", 3)]
-    [InlineData("D.  x\n", "UpperAlpha", "Period", 4)]
-    [InlineData("(iv) x\n", "LowerRoman", "TwoParens", 4)]
-    [InlineData("i. x\n", "LowerRoman", "Period", 1)]
-    [InlineData("xii) x\n", "LowerRoman", "OneParen", 12)]
-    [InlineData("(IV) x\n", "UpperRoman", "TwoParens", 4)]
-    [InlineData("I.  x\n", "UpperRoman", "Period", 1)]
-    [InlineData("(3) x\n", "Decimal", "TwoParens", 3)]
+    [InlineData("(a) x\n(b) y\n", "LowerAlpha", "TwoParens", 1)]
+    [InlineData("c) x\nd) y\n", "LowerAlpha", "OneParen", 3)]
+    [InlineData("b. x\nc. y\n", "LowerAlpha", "Period", 2)]
+    [InlineData("(C) x\n(D) y\n", "UpperAlpha", "TwoParens", 3)]
+    [InlineData("C)  x\nD)  y\n", "UpperAlpha", "OneParen", 3)]
+    [InlineData("D.  x\nE.  y\n", "UpperAlpha", "Period", 4)]
+    [InlineData("(iv) x\n(v) y\n", "LowerRoman", "TwoParens", 4)]
+    [InlineData("i. x\nii. y\n", "LowerRoman", "Period", 1)]
+    [InlineData("xii) x\nxiii) y\n", "LowerRoman", "OneParen", 12)]
+    [InlineData("(IV) x\n(V) y\n", "UpperRoman", "TwoParens", 4)]
+    [InlineData("I.  x\nII.  y\n", "UpperRoman", "Period", 1)]
+    [InlineData("(3) x\n(4) y\n", "Decimal", "TwoParens", 3)]
     [InlineData("#. x\n", "Decimal", "Period", 1)]
     [InlineData("#) x\n", "Decimal", "OneParen", 1)]
     public void PandocPreprocessor_Run_Marker_StyleStartAndDelimiter(string text, string numbering, string delimiter, int start)
@@ -75,17 +76,21 @@ public class PandocPreprocessorTests
     }
 
     /// <summary>
-    ///     Proves that an initial with a period and one space ("B. Russell") is not a list.
+    ///     Proves that an initial with a period and one space ("B. Russell") is not a list, that the same with two spaces is a
+    ///     list only with a second item (a solitary one stays a sentence), and that the second item makes it a list.
     /// </summary>
     [Fact]
     public void PandocPreprocessor_Run_UpperCaseLetterWithOneSpace_IsNotAList()
     {
-        // Arrange: a name, then the same with two spaces
+        // Arrange: a name, the same with two spaces, and two items with two spaces
         const string name = "B. Russell wrote it\n";
-        const string list = "B.  Russell wrote it\n";
+        const string twoSpaces = "B.  Russell wrote it\n";
+        const string list = "B.  Russell wrote it\nC.  Next line\n";
 
-        // Act / Assert: one space keeps the text, two make a list
+        // Act / Assert: one space keeps the text, two spaces alone keep the text, two items make a list
         Assert.Empty(PandocPreprocessor.Run(name).Lists);
+        Assert.Same(twoSpaces, PandocPreprocessor.Run(twoSpaces).Text);
+        Assert.Empty(PandocPreprocessor.Run(twoSpaces).Lists);
         Assert.Single(PandocPreprocessor.Run(list).Lists);
     }
 
@@ -114,13 +119,13 @@ public class PandocPreprocessorTests
     public void PandocPreprocessor_Run_NestedFancyList_UnderListItem_IsRecognized()
     {
         // Arrange: a bullet with a nested list directly under it and one after a blank line, and a deeper indented one
-        const string text = "- top\n  (a) nested\n  (b) nested two\n\n- next\n\n    (i) deeper\n";
+        const string text = "- top\n  (a) nested\n  (b) nested two\n\n- next\n\n    (i) deeper\n    (ii) deeper two\n";
 
         // Act
         var result = PandocPreprocessor.Run(text);
 
         // Assert: both lists are rewritten, the second (indented four) because it is inside an item
-        Assert.Equal("- top\n  1)  nested\n  1)  nested two\n\n- next\n\n    1)  deeper\n", result.Text);
+        Assert.Equal("- top\n  1)  nested\n  1)  nested two\n\n- next\n\n    1)  deeper\n    1)   deeper two\n", result.Text);
         Assert.Equal([2, 7], result.Lists.Keys.Order());
     }
 
@@ -199,7 +204,7 @@ public class PandocPreprocessorTests
     public void PandocPreprocessor_Run_LineAndColumnCounts_AreUnchanged()
     {
         // Arrange: Windows line breaks and tabs
-        const string text = "# Title\r\n\r\n(a)\tone\r\n(b)  two\r\n\r\ntext\r\n\r\n  (i) three\r\n";
+        const string text = "# Title\r\n\r\n(a)\tone\r\n(b)  two\r\n\r\ntext\r\n\r\n  (i) three\r\n  (ii) four\r\n";
 
         // Act
         var result = PandocPreprocessor.Run(text);
@@ -230,7 +235,7 @@ public class PandocPreprocessorTests
     public void PandocPreprocessor_Run_DifferentMarkerKind_StartsAnotherList()
     {
         // Arrange: an alphabetic list, then a decimal one after a blank line
-        const string text = "a. one\nb. two\n\n(1) three\n";
+        const string text = "a. one\nb. two\n\n(1) three\n(2) four\n";
 
         // Act
         var result = PandocPreprocessor.Run(text);
@@ -315,5 +320,120 @@ public class PandocPreprocessorTests
         var result = PandocPreprocessor.Run(text);
         Assert.Same(text, result.Text);
         Assert.Empty(result.Lists);
+    }
+
+    /// <summary>
+    ///     Proves that a paragraph that starts with a marker that could start a sentence (<c>(a) is a sentence.</c>) is never a
+    ///     list on its own: at the start of the source, after a blank line, after a heading, and in the middle of a document the
+    ///     text comes back unchanged, with no style recorded and nothing reported.
+    /// </summary>
+    /// <param name="sentence">The paragraph.</param>
+    [Theory]
+    [InlineData("(a) is a sentence.")]
+    [InlineData("(1) is a sentence.")]
+    [InlineData("a) is a sentence.")]
+    [InlineData("A.  is a sentence.")]
+    [InlineData("i. is a sentence.")]
+    [InlineData("I.  is a sentence.")]
+    [InlineData("(i) is a sentence.")]
+    [InlineData("(iv) is a sentence.")]
+    [InlineData("J.  Smith wrote it.")]
+    [InlineData("J. Smith wrote it.")]
+    public void PandocPreprocessor_Run_SolitaryMarkerParagraph_IsNeverAList(string sentence)
+    {
+        // Arrange: at the start, after a blank line, straight under a heading, and between two paragraphs
+        string[] texts =
+        [
+            sentence + "\n",
+            "Intro.\n\n" + sentence + "\n",
+            "# Heading\n" + sentence + "\n",
+            "Intro.\n\n" + sentence + "\nIt goes on.\n\nOutro.\n"
+        ];
+
+        // Act / Assert: the text is the text that was written
+        foreach (var text in texts)
+        {
+            var result = PandocPreprocessor.Run(text);
+            Assert.Same(text, result.Text);
+            Assert.Empty(result.Lists);
+            Assert.Empty(result.Problems);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the automatic marker, which is never the start of a sentence, is a list on its own.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_SolitaryAutomaticMarker_IsAList()
+    {
+        // Act
+        var result = PandocPreprocessor.Run("Intro.\n\n#. only item\n");
+
+        // Assert
+        Assert.Equal("Intro.\n\n1. only item\n", result.Text);
+        Assert.Equal([3], result.Lists.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that the second item of the same kind, with the next value at the same indent, makes the first one a list too,
+    ///     whatever comes between the two (the lines of the item, a blank line), and that every item is rewritten.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_SecondItemWithTheNextValue_MakesAList()
+    {
+        // Arrange: a list of three with lines in the first item and a blank line before the third
+        const string text = "Intro.\n\n(a) is a sentence\n    that goes on.\n(b) two\n\n(c) three\n";
+
+        // Act
+        var result = PandocPreprocessor.Run(text);
+
+        // Assert: all three markers are rewritten (the list is one list recorded under its first line)
+        Assert.Equal("Intro.\n\n1)  is a sentence\n    that goes on.\n1)  two\n\n1)  three\n", result.Text);
+        Assert.Equal([3], result.Lists.Keys);
+    }
+
+    /// <summary>
+    ///     Proves that a second marker that is not the next item of the first (another value, another delimiter, another family,
+    ///     or another indent) does not make a list of either.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    [Theory]
+    [InlineData("(a) one\n(c) three\n")]
+    [InlineData("(a) one\na) two\n")]
+    [InlineData("(a) one\n(1) two\n")]
+    [InlineData("(a) one\n  (b) two\n")]
+    [InlineData("i. one\nj. two\n")]
+    public void PandocPreprocessor_Run_SecondMarkerThatIsNotTheNextItem_IsNotAList(string text)
+    {
+        // Act
+        var result = PandocPreprocessor.Run(text);
+
+        // Assert: nothing is rewritten, recorded, or reported
+        Assert.Same(text, result.Text);
+        Assert.Empty(result.Lists);
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.Tables);
+    }
+
+    /// <summary>
+    ///     Proves that a list inside an item that is only text is text too (the work of a list that is never confirmed is
+    ///     dropped with it), and that it is rewritten once the list around it is confirmed.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_ListInsideATentativeItem_FollowsTheList()
+    {
+        // Arrange: the same nested two-item list in a sentence and in a list of two
+        const string sentence = "(a) outer\n\n    (i) inner\n    (ii) inner two\n";
+        const string list = "(a) outer\n\n    (i) inner\n    (ii) inner two\n(b) outer two\n";
+
+        // Act
+        var kept = PandocPreprocessor.Run(sentence);
+        var rewritten = PandocPreprocessor.Run(list);
+
+        // Assert
+        Assert.Same(sentence, kept.Text);
+        Assert.Empty(kept.Lists);
+        Assert.Equal("1)  outer\n\n    1)  inner\n    1)   inner two\n1)  outer two\n", rewritten.Text);
+        Assert.Equal([1, 3], rewritten.Lists.Keys.Order());
     }
 }

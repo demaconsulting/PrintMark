@@ -425,6 +425,21 @@ sections:
             children:
               - PrintMark-ProjectLoader-OutputNameInputFile
 
+          - id: PrintMark-Project-ConfigurationFiles
+            title: >-
+              The Project subsystem shall list, for a loaded project, the files that configure it besides the Markdown
+              files (the project file, the theme files of the project and of the overrides, every theme made from a host
+              file, and each file that those themes extend), each once, so that a host can refuse to write over one of
+              them.
+            justification: |
+              A theme file, a file that it extends, and a project file are inputs that were read, and a host that writes
+              the output must not destroy them. The files that a theme extends are known only to the loader, which
+              reads them, so the loader reports them; a host cannot work them out without reading the themes again.
+            tests:
+              - ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains
+            children:
+              - PrintMark-ProjectLoader-ConfigurationFiles
+
           - id: PrintMark-Project-OutputNameCommandLine
             title: >-
               The Project subsystem shall use an output path given on the command line as it is.

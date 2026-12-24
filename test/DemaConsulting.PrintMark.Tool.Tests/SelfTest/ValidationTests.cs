@@ -309,6 +309,30 @@ public class ValidationTests
     }
 
     /// <summary>
+    ///     Test that Run refuses a results file that is a theme file of the run, and leaves that file unchanged.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileIsThemeFile_ReportsErrorAndKeepsTheme()
+    {
+        // Arrange: a theme file that has the name of a results file, and a log to capture errors
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        var theme = scratch.WriteText("results.xml", "printmark-theme: 1\n");
+        var logFile = scratch.PathOf("file.log");
+        using (var context = Context.Create(["--silent", "--log", logFile, "--theme", theme, "--results", theme]))
+        {
+            // Act: run validation with the theme file also named as the results file
+            Validation.Run(context);
+
+            // Assert: the error sets exit code 1
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the refusal is reported in the usual form, and the file is unchanged
+        Assert.Contains("Error: Failed to write results file: the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
+    }
+
+    /// <summary>
     ///     Test that Run refuses a results file that is the output file of the run, and leaves that file unchanged.
     /// </summary>
     [Fact]

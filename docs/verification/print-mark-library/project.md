@@ -105,6 +105,9 @@ of `YamlReader`, `ProjectFile`, and `ProjectLoader`, which are listed in their o
   root, read through a trusted host scope, loads and compiles the Markdown inside the root with its inline metadata; a
   project that names a Markdown file, a metadata file, and a theme file outside the root has each refused as an error
   that names it, with no source read and no metadata taken from the refused file.
+- `ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains`: through the public API, a project
+  with a theme that extends a theme and a host theme that extends another lists its project file, both themes, and both
+  parents in `ConfigurationFiles`, each once.
 - `ProjectSubsystem_Load_HostileYaml_IsRejectedWithDiagnostics`: an alias, a merge key, a duplicate key, a tag, an
   anchor, a null value, a null key, nesting beyond the limit, more nodes than the limit, a text over the size limit,
   and invalid syntax each give an error of the project file with a line and no exception.

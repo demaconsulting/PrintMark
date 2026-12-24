@@ -276,6 +276,19 @@ sections:
                   - ProjectLoader_Load_BadOutput_IsError
                   - ProjectLoader_Load_HardLinkToAnInput_IsTheSameFile
 
+              - id: PrintMark-ProjectLoader-ConfigurationFiles
+                title: >-
+                  The ProjectLoader shall record the path of the root project file (and of the native project file that
+                  a Pandoc defaults file names), of every theme file of the project and of the overrides, of every theme
+                  made from a host file, and of each file of their `extends` chains, each once, also for a file that
+                  cannot be read, and shall record no theme that was given as text.
+                justification: |
+                  The loader is the only reader of the chains, so it is the one that can say which files were read; a
+                  host uses the list to protect them from the output. A file that cannot be read is listed too, because
+                  the path was named and an output must not be created over it.
+                tests:
+                  - ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains
+
               - id: PrintMark-ProjectLoader-OutputNameMissingField
                 title: >-
                   The ProjectLoader shall report a field of the output name that the metadata does not have as a note

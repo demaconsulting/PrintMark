@@ -16,13 +16,14 @@ sections:
             title: >-
               The PandocPreprocessor shall recognize the ordered list markers that Pandoc writes (a letter, a roman
               numeral, or a number in parentheses, a letter or a roman numeral with a period or a closing parenthesis,
-              and the automatic number written as a number sign), replace each by an ordinary numbered marker, and
-              record the numbering, the delimiter, and the start value of every list under the line of its first item.
+              and the automatic number written as a number sign) as the items of a list, replace each by an ordinary
+              numbered marker, and record the numbering, the delimiter, and the start value of every list under the
+              line of its first item.
             justification: |
               Documents written for Pandoc number their lists as (a), b), iv., or #. and Markdown readers print such
               lines as one merged paragraph. The first item decides the style and the start of a list, as in Pandoc,
               and a later item of the same family continues it, so the converter can build a list that prints the
-              markers the author wrote.
+              markers the author wrote. Which markers start a list is decided by the requirements below.
             tests:
               - PandocPreprocessor_Run_FancyListMarkers_AreRewrittenToSameWidthDigits
               - PandocPreprocessor_Run_Marker_StyleStartAndDelimiter
@@ -30,6 +31,38 @@ sections:
               - PandocPreprocessor_Run_HashAfterPlainItem_ContinuesTheList
               - PandocPreprocessor_Run_DifferentMarkerKind_StartsAnotherList
               - PandocPreprocessor_TryReadRoman_Letters_ValueOrNothing
+
+          - id: PrintMark-PandocPreprocessor-SolitaryMarkerIsText
+            title: >-
+              The PandocPreprocessor shall leave a paragraph that starts with a marker that could start a sentence
+              (`(a)`, `a)`, `A.`, `i.`, `I.`, `(1)`, `(i)`, or an initial such as `J.  Smith`) unchanged, with no style
+              recorded and nothing reported, when no second item of the same list follows it, at the start of the text,
+              after a blank line, after a heading, and in the middle of a document.
+            justification: |
+              Ordinary prose must never turn into a list. Pandoc itself reads the paragraph "(a) is a sentence." as a
+              list, which silently rewrites the structure of a document that was written as prose; PrintMark keeps the
+              text and asks for a second item as the signal that a list was meant. The automatic number written as a
+              number sign is never the start of a sentence and is a list on its own.
+            tests:
+              - PandocPreprocessor_Run_SolitaryMarkerParagraph_IsNeverAList
+              - PandocPreprocessor_Run_UpperCaseLetterWithOneSpace_IsNotAList
+              - PandocPreprocessor_Run_SolitaryAutomaticMarker_IsAList
+
+          - id: PrintMark-PandocPreprocessor-SecondItemMakesAList
+            title: >-
+              The PandocPreprocessor shall treat a marker that could start a sentence as the first item of a list, and
+              rewrite and record every item of the list, when a second item of the same kind follows it at the same
+              indent with the same delimiter style and the next value, whatever lines or blank lines come between the
+              two, and shall not when the second marker has another value, delimiter, family, or indent.
+            justification: |
+              A second item of the same kind is the signal that a list was meant. Counting only the next value, at the
+              same indent and in the same style, keeps a sentence that merely starts with a marker, followed by another
+              line that starts with one of another kind, from becoming a list; the work of a list that is not confirmed
+              is dropped, nested lists included, so that no part of it is rewritten.
+            tests:
+              - PandocPreprocessor_Run_SecondItemWithTheNextValue_MakesAList
+              - PandocPreprocessor_Run_SecondMarkerThatIsNotTheNextItem_IsNotAList
+              - PandocPreprocessor_Run_ListInsideATentativeItem_FollowsTheList
 
           - id: PrintMark-PandocPreprocessor-ListRules
             title: >-

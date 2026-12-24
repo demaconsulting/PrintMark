@@ -268,6 +268,16 @@ file is passed to `--validate` and also named with `--results`; the self-tests r
 `Error: Failed to write results file: the file is also an input file`, the tool exits with code 1, and the file is
 unchanged. This scenario is tested by `PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput`.
 
+**PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme**: A theme file that has the name of a results
+file is passed to `--validate` with `--theme` and also named with `--results`; the combined output contains
+`the file is also a theme file`, the tool exits with code 1, and the theme file is unchanged. This scenario is tested by
+`PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme`.
+
+**PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes**: A Markdown file is compiled with `--theme` that
+names a theme which extends another theme, and the output is named as the first theme and then as the theme that it
+extends; both runs exit with code 1 with `is also a theme file or a project file`, and both theme files keep their text.
+This scenario is tested by `PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes`.
+
 **PrintMarkTool_FileAccessDefault_InputThroughLinkedFolder_WritesPdf**: A Markdown file is named through a link to its
 folder, with no file access option and with `--file-access follow`; both runs exit with code 0 and write the PDF file,
 because the default follows links as the tool always did. This scenario is tested by

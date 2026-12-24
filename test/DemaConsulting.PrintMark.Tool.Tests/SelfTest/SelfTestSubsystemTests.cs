@@ -320,4 +320,31 @@ public class SelfTestSubsystemTests
         Assert.Contains("the file is also an input file", File.ReadAllText(logFile));
         Assert.Equal("<keep/>", File.ReadAllText(input));
     }
+
+    /// <summary>
+    ///     Test that the validation workflow refuses a results file that is a theme file of the run, writes no
+    ///     results, and leaves that file unchanged.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_ResultsIsThemeFile_EmitsErrorAndKeepsTheme()
+    {
+        // Arrange: a theme file that has the name of a results file, and a log to capture errors
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var theme = folder.WriteText("results.trx", "printmark-theme: 1\n");
+        var logFile = folder.PathOf("validation.log");
+        var args = new[] { "--validate", "--silent", "--log", logFile, "--theme", theme, "--results", theme };
+
+        // Act: create context and run validation
+        int exitCode;
+        using (var context = Context.Create(args))
+        {
+            Validation.Run(context);
+            exitCode = context.ExitCode;
+        }
+
+        // Assert: exit code 1, the error is reported, and the theme is untouched
+        Assert.Equal(1, exitCode);
+        Assert.Contains("the file is also a theme file", File.ReadAllText(logFile));
+        Assert.Equal("printmark-theme: 1\n", File.ReadAllText(theme));
+    }
 }

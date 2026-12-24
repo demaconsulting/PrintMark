@@ -99,14 +99,20 @@ open.
 - *Returns*: `void`.
 
 First takes the output file from the context (taken literally) or else from the resolved `output` of the project, and
-opens the pending log with `Context.OpenPendingLog`, passing the project file, every input file of the project, and the
-output file: the log replaces the file at its path, so it is compared with every file that the project resolved before
+opens the pending log with `Context.OpenPendingLog`, passing the project file, every input file of the project, the
+output file, the files that configure the document (`PrintMarkProject.ConfigurationFiles`: the project files, the theme
+files, and every file that a theme extends) and the theme files of the command line: the log replaces the file at its
+path, so it is compared with every file that the project resolved before
 it is opened (bug B10; a collision is reported as `Error: The log file cannot be used: ...` and the run ends, with every
 file unchanged and nothing compiled). When the project has an error diagnostic (a missing input file, an unusable theme,
 or, under strict mode, a finding that strict mode makes an error), reports the diagnostics and
 `Error: The project '{name}' has errors and was not compiled`, and ends the run. Otherwise reports an error when no
-output file is named, when the output is the same file (`Context.IsSameFile`) as any input file of the project, and when
-it is the project file. Then compiles the project with a `PrintMarkCompiler` built from `CreateOptions`, reports the
+output file is named, when the output is the same file (`Context.IsSameFile`) as any input file of the project, when
+it is the project file, and when it is a theme file, a file that a theme extends, or a project file that the load read
+(`Error: The output file '{output}' is also a theme file or a project file ('{file}')`; the theme files of the command
+line and the files of `ConfigurationFiles` are compared, whatever the spelling of the path, through the host scope).
+These files are host inputs that the load has read; writing the PDF file over one would destroy the settings of the
+next run. Then compiles the project with a `PrintMarkCompiler` built from `CreateOptions`, reports the
 diagnostics, and writes the file as described under *Output writing*, only when the compilation has no error. An
 `ArgumentException` of the library is reported as in `Run`.
 

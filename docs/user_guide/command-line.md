@@ -35,9 +35,9 @@ printmark intro.md usage.md reference.md -o manual.pdf --title "User Manual" --p
 
 The folder of the output file is created when it does not exist. The PDF file is written only when the compilation has
 no error: it is written to a temporary file in the output folder and moved into place when complete, so a failed run
-leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file or the
-project file: an output path that names one of them is an error, also when the two paths differ only in case, or reach
-the same file through a link.
+leaves an existing output file as it was and leaves no partial file behind. The tool never replaces an input file, the
+project file, or a theme file (a file that a theme extends too): an output path that names one of them is an error,
+also when the two paths differ only in case, or reach the same file through a link.
 
 To compile a project instead, name its project file. The project lists its own files, so Markdown files cannot be
 listed next to it, and only one project file can be given:
@@ -331,10 +331,10 @@ stable name:
 ## Logging and Silent Mode
 
 `--silent` suppresses console output. `--log <file>` writes the output to a log file and creates its folder when needed.
-The log file must not be an input file, the project file, a file that the project names, or the output file: the tool
-then reports an error and exits with code 1 before it replaces the file. Opening a log file replaces it, so for a
-project the tool first loads the project, which tells it what the project names, and opens the log file after that;
-the messages of the loading are kept and written to the log file first. They combine:
+The log file must not be an input file, the project file, a theme file (a file that a theme extends too), a file that
+the project names, or the output file: the tool then reports an error and exits with code 1 before it replaces the file.
+Opening a log file replaces it, so for a project or a theme the tool first loads them, which tells it what they name,
+and opens the log file after that; the messages of the loading are kept and written to the log file first. They combine:
 
 ```bash
 printmark guide.md -o guide.pdf --silent --log artifacts/logs/printmark.log

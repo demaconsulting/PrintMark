@@ -1004,6 +1004,38 @@ public class ProjectSubsystemTests
     }
 
     /// <summary>
+    ///     Proves, through the public API, that a loaded project lists the files that configure it (the project file, the
+    ///     theme files of the project and of a host theme, and the files they extend) in <c>ConfigurationFiles</c>, each once.
+    /// </summary>
+    [Fact]
+    public void ProjectSubsystem_Load_ConfigurationFiles_ListsProjectAndThemeFilesWithTheirChains()
+    {
+        // Arrange: a project with a theme that extends a theme, and a host theme that extends another
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n\nHello.\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\ntheme: [../themes/own.yaml]\n");
+        Write(scratch, "themes/own.yaml", "printmark-theme: 1\nextends: parent.yaml\n");
+        Write(scratch, "themes/parent.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/host.yaml", "printmark-theme: 1\nextends: ../themes/host-parent.yaml\n");
+        Write(scratch, "themes/host-parent.yaml", "printmark-theme: 1\nextends: default\n");
+        using var host = Scope.Trusted(scratch.Path);
+        using var content = Scope.Contained(scratch.Path, ["docs", "themes"]);
+
+        // Act
+        var project = PrintMarkProject.Load(host, content, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(host, "themes/host.yaml")] });
+
+        // Assert: every file once, the chain files as the path that follows from the extends of the file that names them
+        Assert.Empty(project.Diagnostics);
+        var files = project.ConfigurationFiles.Select(file => file.Replace('\\', '/')).ToList();
+        Assert.Contains("build/printmark.yaml", files);
+        Assert.Contains("themes/own.yaml", files);
+        Assert.Contains("themes/parent.yaml", files);
+        Assert.Contains("themes/host.yaml", files);
+        Assert.Contains("themes/host-parent.yaml", files);
+        Assert.Equal(files.Count, files.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    /// <summary>
     ///     Proves that the <c>toc</c> key of a part is read for content, signatories, and revisions parts (also through
     ///     <c>each-file</c> expansion), defaults to listed, and is refused with the file and line on a part kind that has
     ///     no headings to leave out and on a value that is not true or false.

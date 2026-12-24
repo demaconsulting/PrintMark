@@ -273,3 +273,10 @@ file, as the input that the project lists, and as the output that the project na
 project file; each exits with 1 with an error that says project file or log file, and the project file, the input, and
 the output keep their content (the log of a project run is opened only after the comparison). This scenario is tested by
 `CliSubsystem_FileProtection_Main_LogIsProjectFileInputOrOutputOrOutputIsProjectFile_ReportsErrorAndKeepsFiles`.
+
+**CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles**:
+`Program.Main` is run with a Markdown file and a `--theme` that extends another theme, with the output named as the
+theme, as the theme that it extends, and with the `--log` file named as the theme that it extends; each exits with 1,
+the error for the output says `is also a theme file or a project file` and the one for the log says log file, no PDF
+file is written, and both theme files keep their text. This scenario is tested by
+`CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles`.

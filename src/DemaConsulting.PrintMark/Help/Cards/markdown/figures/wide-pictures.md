@@ -52,10 +52,11 @@ the width asked for, or to the width of the page, with its proportions kept.
 ## How it is drawn
 
 A picture that can be drawn exactly is a vector drawing, whatever its size. One that cannot (`PM0038`) is drawn as
-pixels once, at the placed width times the `dpi` of the figure style, and never at its natural size. The pixels
-are also limited by `max-pixel-width`, by 8192 pixels on a side (a very tall picture too), and by
-{{maxVectorPixels}} pixels in all, see [[theme/figures]]. When a limit lowers the resolution, a note (`PM0026`,
-information) says so; it never fails a strict build.
+pixels once, at the placed width times the `dpi` of the figure style, and never at its natural size. The pixels are also
+limited by `max-pixel-width`, by 8192 pixels on a side (a very tall picture too), and by {{maxVectorPixels}} pixels in
+all, see [[theme/figures]]. A picture of extreme proportions, for example 1 unit across and 10000 high, is drawn
+one pixel across and 8192 high (a very flat one is one pixel high), never dropped for its shape. When a limit lowers
+the resolution, a note (`PM0026`, information) says so; it never fails a strict build.
 
 ## Diagnostics
 

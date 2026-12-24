@@ -812,6 +812,8 @@ is a warning that names the file and the line, which `--strict` turns into an er
 
 A theme on the command line is your choice and not part of the document, so it may be anywhere, also outside the folders
 that `--allow-root` allows for the content, and so may the fonts and images that sit beside it, as *Paths and File
-Access* explains. Each theme, and each theme that it extends, reads its fonts and images from its own folder only. Keep
-them in or below the folder of the theme file: an image that a theme draws on every page needs no `resource-path` to be
-found.
+Access* explains. Each theme, and each theme that it extends, reads its fonts and images from its own folder only: a
+font or an image that a theme names and its folder lacks is reported (`PM0018` or `PM0019`, with the file and the
+folder), and a file of the same name in the content is never used in its place. Keep them in or below the folder of the
+theme file: an image that a theme draws on every page needs no `resource-path` to be found. The tool never writes the
+PDF file or the log over a theme file, or over a file that a theme extends.

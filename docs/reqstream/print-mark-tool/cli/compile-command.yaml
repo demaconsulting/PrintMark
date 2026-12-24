@@ -72,6 +72,30 @@ sections:
                   - CompileCommand_Run_OutputDiffersInCaseFromInput_RefusedOnlyOnCaseInsensitiveVolume
                   - CompileCommand_Run_OutputIsHardLinkToInput_ReportsError
 
+              - id: PrintMark-CompileCommand-OutputNotConfiguration
+                title: >-
+                  The CompileCommand class shall report an error, compile nothing, and leave the file unchanged when the
+                  output file is the same file as a theme file of the command line, a theme file of the project, a file
+                  that a theme extends, or a project file that the project loading read, comparing full paths through
+                  the host scope, so that another spelling of the path, a link, a hard link, and letter case where the
+                  file system ignores it are recognized, and shall do so before anything is written.
+                justification: |
+                  A theme file, the file that it extends, and a project file are host inputs that the load has read, and
+                  the output replaces whatever is at its path, so writing it over one would destroy the settings of the
+                  next run. The files that a theme extends are known only to the loader, which lists them, so the check
+                  follows the load. The tests of a symbolic link and of a linked folder are skipped where links are not
+                  allowed, so they are supplementary evidence and are not linked here; the hard link test runs
+                  everywhere.
+                tests:
+                  - CompileCommand_Run_OutputIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsThemeInTheExtendsChain_IsRefusedAndKeepsTheThemes
+                  - CompileCommand_Run_OutputIsThemeFileByAnotherSpelling_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsHardLinkToThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_OutputIsThemeFileOfTheProject_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_ProjectWithThemeOption_OutputIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_ThemeChain_OtherOutput_IsWritten
+
               - id: PrintMark-CompileCommand-Options
                 title: >-
                   The CompileCommand class shall pass the title, author, subject, keywords, and language of the
@@ -179,16 +203,20 @@ sections:
               - id: PrintMark-CompileCommand-LogNotProjectFile
                 title: >-
                   The CompileCommand class shall, once a project is loaded, refuse a log file that is an input file of
-                  the project or the output file of the run, with an error and exit code 1, before the log is opened,
-                  and shall leave those files unchanged.
+                  the project, the output file of the run, a theme file, or a file that a theme extends, with an error
+                  and exit code 1, before the log is opened, and shall leave those files unchanged.
                 justification: |
-                  The log replaces whatever is at its path, and the files of a project are known only after it is
-                  loaded, so `--log chapter.md` would erase a chapter that the project lists. The comparison with
-                  the project file itself is made by the context when the command line is read.
+                  The log replaces whatever is at its path, and the files of a project and the files that a theme
+                  extends are known only after they are loaded, so `--log chapter.md` would erase a chapter that the
+                  project lists and `--log base.yaml` the theme that another theme extends. The comparison with the
+                  project file itself
+                  is made by the context when the command line is read.
                 tests:
                   - CompileCommand_Run_LogIsInputOfProject_IsRefusedAndKeepsInput
                   - CompileCommand_Run_LogIsOutputOfProject_IsRefusedAndKeepsOutput
                   - CompileCommand_Run_LogIsProjectFile_IsRefusedAndKeepsProject
+                  - CompileCommand_Run_LogIsThemeFile_IsRefusedAndKeepsTheme
+                  - CompileCommand_Run_LogIsThemeInTheExtendsChain_IsRefusedAndKeepsTheme
                   - CompileCommand_Run_ProjectWithLog_LogHoldsEntriesFromTheStart
                   - CompileCommand_Run_ProjectWithLog_MissingProjectFile_ErrorReachesLog
 

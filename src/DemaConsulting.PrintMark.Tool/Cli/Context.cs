@@ -52,9 +52,9 @@ internal sealed class Context : IDisposable
     ///     <see langword="null"/> when no opening is pending.
     /// </summary>
     /// <remarks>
-    ///     Opening a log replaces whatever is at its path, and the files that a project lists are known only after
-    ///     the project is loaded, so a run with a project file defers the opening until
-    ///     <see cref="OpenPendingLog"/> has compared the log path with those files.
+    ///     Opening a log replaces whatever is at its path, and the files that a project lists, and the files that a theme
+    ///     file extends, are known only after the project or the themes are loaded, so a run with a project file or a
+    ///     theme file defers the opening until <see cref="OpenPendingLog"/> has compared the log path with those files.
     /// </remarks>
     private string? _pendingLogFile;
 
@@ -313,8 +313,9 @@ internal sealed class Context : IDisposable
             var opened = false;
             try
             {
-                // A project names its files itself, so the opening waits until they are known and compared
-                if (result.ProjectFiles.Count > 0)
+                // A project names its files itself, and a theme file names the files it extends, so the opening waits until
+                // they are known and compared
+                if (result.ProjectFiles.Count > 0 || result.ThemeFiles.Count > 0)
                 {
                     result.DeferLogFile(parser.LogFile);
                 }

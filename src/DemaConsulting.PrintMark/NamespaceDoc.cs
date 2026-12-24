@@ -166,7 +166,7 @@ namespace DemaConsulting.PrintMark;
 ///         a diagnostic. Check <c>HasErrors</c> before compiling, because compiling a
 ///         project that has errors throws <c>InvalidOperationException</c>. The loaded project is immutable and has read
 ///         everything, so it can be compiled any number of times, by compilers with different options, and its
-///         <c>Metadata</c>, <c>InputFiles</c>, and <c>ResolvedOutputPath</c> can be read before compiling. The help card
+///         <c>Metadata</c>, <c>InputFiles</c>, <c>ConfigurationFiles</c> (the project, theme, and extended theme files that were read, which a host must not overwrite), and <c>ResolvedOutputPath</c> can be read before compiling. The help card
 ///         <c>project</c> and its children describe the project file; <c>project/api</c> is the short form of this page.
 ///     </para>
 ///     <code language="csharp">

@@ -1336,4 +1336,34 @@ public class CliSubsystemTests
         Assert.Equal("previous result", File.ReadAllText(output));
         Assert.Equal("printmark: 1\nfiles: [guide.md]\noutput: kept.pdf\n", File.ReadAllText(project));
     }
+
+    /// <summary>
+    ///     Test that an output file or a log file that names a theme file, or a file that a theme extends, is refused through
+    ///     Program.Main, with exit code 1 and every file unchanged.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FileProtection_Main_OutputIsThemeFileOrFileThatAThemeExtends_ReportsErrorAndKeepsFiles()
+    {
+        // Arrange: a theme that extends a theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "# Guide\n");
+        const string topText = "printmark-theme: 1\nextends: base.yaml\n";
+        const string baseText = "printmark-theme: 1\nextends: default\n";
+        var top = folder.WriteText("top.yaml", topText);
+        var parent = folder.WriteText("base.yaml", baseText);
+
+        // Act
+        var outputTop = RunMainCapturingError(["--silent", input, "--theme", top, "-o", top], out var outputTopExit);
+        var outputParent = RunMainCapturingError([input, "--theme", top, "-o", parent], out var outputParentExit);
+        var logParent = RunMainCapturingError([input, "--theme", top, "-o", folder.PathOf("out.pdf"), "--log", parent], out var logParentExit);
+
+        // Assert: each is an error with exit code 1, no PDF file was written, and both themes are intact
+        Assert.Equal([1, 1, 1], [outputTopExit, outputParentExit, logParentExit]);
+        Assert.Contains("is also a theme file or a project file", outputParent);
+        Assert.Contains("log file", logParent);
+        Assert.False(File.Exists(folder.PathOf("out.pdf")));
+        Assert.DoesNotContain("Wrote", outputTop + outputParent + logParent);
+        Assert.Equal(topText, File.ReadAllText(top));
+        Assert.Equal(baseText, File.ReadAllText(parent));
+    }
 }

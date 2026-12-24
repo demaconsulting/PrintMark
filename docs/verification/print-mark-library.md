@@ -173,6 +173,10 @@ with an independent reader.
   of letters in parentheses, one of roman numerals that starts at four, and one of automatic numbers prints the markers
   `(a) (b) (c)`, `iv. v.`, and `1. 2.` in the label elements of three lists with seven items, keeps the words of the
   items, and has no accessibility finding.
+- `PrintMarkLibrary_FancyLists_SentenceThatStartsWithAMarker_IsAParagraph` (`PrintMark-Lib-FancyLists`): A document
+  whose paragraphs start with `(a) is a sentence.`, `J.  Smith wrote it.`, and `i. is a sentence too.` has no list
+  element, no label, and no diagnostic, and prints the sentences as written, while `(a)` and `(b)` on two lines print
+  the labels `(a)` and `(b)`.
 - `PrintMarkLibrary_HeadingAttributes_AreNotPrintedAndControlNumberAndContents` (`PrintMark-Lib-HeadingAttributes`):
   With numbered headings and a contents part, `{-}`, `{.unnumbered}`, and `{.unlisted}` are printed nowhere; the heading
   with `{-}` has no number and the numbers of the other headings are not moved; the unlisted heading is not in the
@@ -960,6 +964,18 @@ reads the PDF file back.
 - `PrintMarkLibrary_WideFigures_NaturalSizeBeyondTheBound_IsRefusedWithoutUselessAdvice` (`PrintMark-Lib-WideFigures`):
   A picture that declares 30 million units is the one `PM0025` of its line that names the file and the bound of 8000000
   and does not advise a smaller width, and the document is still written.
+- `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped` (`PrintMark-Lib-ExtremeFigures`):
+  The repro of the review (an SVG one unit across and 10000 high with a blur filter, which the translator refuses), the
+  same on its side, and the same at 1 million units are each one image of at most 8192 pixels on each side (one pixel
+  across for a tall one, one high for a wide one) with the one warning `PM0038` and no `PM0025`, `PM0024`, or `PM0026`,
+  with files from a trusted scope, a scope that confines file access (within and block), memory, memory over a scope,
+  and memory alone through the overload that returns the bytes.
+- `PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_StrictFailsOnlyForThePixels` (`PrintMark-Lib-ExtremeFigures`): In
+  a strict project the one by 10000 picture fails the build with errors that are all `PM0038` (no `PM0025`), and the
+  image is in the file.
+- `PrintMarkLibrary_WideFigures_ExtremeShapes_PdfAAndPdfUaPassAndTheBytesAreTheSame` (`PrintMark-Lib-ExtremeFigures`): A
+  document with a one by 10000 and a 10000 by one picture is a PDF/A-3a, -3b, and -3u file with no PDF/A or
+  accessibility finding and two images, and compiling it twice gives the same bytes.
 - `PrintMarkLibrary_WideFigures_ThreeFailingFigures_InTwoFiles_AreThreeDiagnostics`
   (`PrintMark-Lib-DiagnosticsPerPlace`): Three pictures that are not found in two Markdown sources are three `PM0024`
   diagnostics, `docs/a.md` lines 3 and 7 and `docs/b.md` line 3, not one.

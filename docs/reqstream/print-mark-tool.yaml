@@ -80,19 +80,36 @@ sections:
           - PrintMarkTool_OutputIsHardLinkToInput_Provided_ReportsErrorAndKeepsInput
           - PrintMarkTool_ProjectFiles_LogOrOutputIsAFileOfTheProject_ReportsErrorAndKeepsFiles
 
+      - id: PrintMark-Tool-ThemeProtected
+        title: >-
+          The tool shall refuse to write the output file when it is the same file as a theme file of the command line,
+          as a theme file of the project, or as a file that a theme extends (however deep), and as the project file,
+          also when a theme is given with a project, and shall leave that file unchanged.
+        tags: [system]
+        justification: |
+          A theme file, the file that it extends, and a project file are host inputs that the run has read: writing the
+          PDF file over one of them destroys the settings of the next run, and the reviewer of the pull request that
+          added themes found that nothing stopped it. The files that a theme extends are known only when the theme is
+          loaded, so the check is made after the load, before anything is written, and it asks the file system, through
+          FileScope, so that another spelling of the path, a link, or a hard link is the same file.
+        children:
+          - PrintMark-Cli-ThemeProtected
+        tests:
+          - PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes
+
       - id: PrintMark-Tool-LogProtected
         title: >-
           The tool shall refuse to use a log file that is the same file as an input file, the project file, a file of
-          the project, or the output file, with an `Error:` message and exit code 1, and shall leave those files
-          unchanged.
+          the project, a theme file or a file that a theme extends, or the output file, with an `Error:` message and
+          exit code 1, and shall leave those files unchanged.
         tags: [system]
         justification: |
           The log file is opened, which replaces whatever is at its path, before the inputs and the output are
           validated, so `--log input.md` would erase the source of the document and `--log out.pdf` would collide with
-          the PDF file. For a project the files are known only after the project is loaded, so the log file is opened
-          after that and compared with the project file, every file that the project names, and the output file. The
-          same comparison as for the output file applies: two names can reach one file through a link, a hard link, or a
-          letter-case variant.
+          the PDF file. For a project or a theme the files are known only after it is loaded, so the log file is
+          opened after that and compared with the project file, every file that the project names, the theme files and
+          the files they extend, and the output file. The same comparison as for the output file applies: two names
+          can reach one file through a link, a hard link, or a letter-case variant.
         children:
           - PrintMark-Cli-LogProtected
         tests:
@@ -102,18 +119,19 @@ sections:
 
       - id: PrintMark-Tool-ResultsProtected
         title: >-
-          The tool shall refuse to write a results file that is the same file as an input file, the output file, or the
-          log file, with an `Error:` message and exit code 1, and shall leave that file unchanged.
+          The tool shall refuse to write a results file that is the same file as an input file, a theme file, the output
+          file, or the log file, with an `Error:` message and exit code 1, and shall leave that file unchanged.
         tags: [system]
         justification: |
           A results file replaces whatever is at its path, so `--results input.xml` would erase the source of a run that
-          names it as an input. The same comparison as for the log file applies: two names can reach one file through a
-          link, a hard link, or a letter-case variant, so the system tests cover each of the three kinds of file and a
-          hard link, which needs no privilege.
+          names it as an input, and `--results theme.xml` the theme. The same comparison as for the log file applies:
+          two names can reach one file through a link, a hard link, or a letter-case variant, so the system tests cover
+          each of the kinds of file and a hard link, which needs no privilege.
         children:
           - PrintMark-SelfTest-ResultsProtected
         tests:
           - PrintMarkTool_ResultsIsInput_Provided_ReportsErrorAndKeepsInput
+          - PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme
           - PrintMarkTool_ResultsIsOutput_Provided_ReportsErrorAndKeepsOutput
           - PrintMarkTool_ResultsIsLog_Provided_ReportsErrorAndKeepsLog
           - PrintMarkTool_ResultsIsHardLinkToOutput_Provided_ReportsErrorAndKeepsOutput

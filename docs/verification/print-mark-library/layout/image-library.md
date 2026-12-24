@@ -58,13 +58,15 @@ drawn as pixels at a resolution that differs from the wanted one by more than te
 reason, a raster picture that is redrawn, a vector drawing whose natural size differs from the natural size that
 CanvasNet gives the same picture, a wide or tall vector picture that is dropped or refused for its natural size, a
 vector picture that cannot be a drawing and is drawn as pixels at its natural size (or in more pixels than 8192 on a
-side or 16 million in all, or than the style allows), a lowered resolution that is not noted, a note that fails a strict
-build, a refusal for size that advises a smaller width, a diagram that touches a file when the resolver is missing or
-confines file access, a message that holds a folder name, a picture that is drawn in part, a picture that is lost
-because it cannot be a drawing, a file that a picture names that is read when the resolver refuses it (outside the roots
-of a scope) or that is not read when the resolver allows it (inside the roots, or under a trusted scope), a search that
-goes on after a refusal, a file system access when the files are in memory, or a cache that a compilation of a loaded
-project shares with another is a failure.
+side or 16 million in all, or than the style allows), a picture of extreme proportions (one unit across and 10000 high,
+or the same on its side) that is dropped, refused for a side of the pixels, or given to CanvasNet with a width alone
+that makes a side beyond 8192, a lowered resolution that is not noted, a note that fails a strict build, a refusal for
+size that advises a smaller width, a diagram that touches a file when the resolver is missing or confines file access, a
+message that holds a folder name, a picture that is drawn in part, a picture that is lost because it cannot be a
+drawing, a file that a picture names that is read when the resolver refuses it (outside the roots of a scope) or that is
+not read when the resolver allows it (inside the roots, or under a trusted scope), a search that goes on after a
+refusal, a file system access when the files are in memory, or a cache that a compilation of a loaded project shares
+with another is a failure.
 
 #### Test Scenarios
 
@@ -130,7 +132,28 @@ project shares with another is a failure.
 - `ImageLibrary_TryGetPicture_OrdinarySize_IsAskedForOnce`: a picture of an ordinary size is asked of the renderer once.
 - `ImageLibrary_TargetWidth_WideAndTall_RespectsEveryLimit`: the width limit for a wide, a square, a tall, and an
   extreme picture is the smallest of the style, 8192 pixels, the width at which the height is 8192, and the width at
-  which the area is 16 million pixels.
+  which the area is 16 million pixels, and the height is from 1 to 8192 pixels whatever the proportions.
+- `ImageLibrary_TargetSize_ExtremeProportions_IsABoundedBox` (`PrintMark-ImageLibrary-ExtremeProportions`): the pixel
+  size of a picture one unit across and 10000, 1 million, or 8 million high is one pixel by 8192, of one 10000, 1
+  million, or 8 million across and one high is the width of the style by one, one 2 across and 10000 high is one pixel
+  by 5000, and the area never passes 16 million pixels.
+- `ImageLibrary_TryGetPicture_ExtremeProportions_RefusedByTheTranslator_EveryFileAccess_PixelsInABoundedBox`: the SVG
+  of the review (a blur filter, which the translator refuses, one unit across and 10000 high), the same on its side, and
+  the same at 1 million units, in a trusted scope, a contained scope with each link mode, memory alone, and memory over
+  a scope: pixels with each side from 1 to 8192 (one by 8192 for a tall picture, one high for a wide one), the
+  natural size kept, the reason given, and no problem.
+- `ImageLibrary_TryGetPicture_ExtremeProportions_NoResolver_PixelsInABoundedBox`: the same four shapes written in the
+  Markdown, in a library without a resolver.
+- `ImageLibrary_TryGetPicture_ExtremeTallSvg_RefusedByTheTranslator_ReportsTheLoweredResolution`: a one unit wide,
+  10000 high picture placed 40 points wide is one by 8192 pixels, with the one note of the limit of a side because the
+  picture is tall.
+- `ImageLibrary_TryGetPicture_ExtremeTallSvg_SamePixelsEveryTime`: the pixel size of the same extreme picture is the
+  same in two libraries.
+- `ImageLibrary_TryGetPicture_ExtremeTallSvg_NaturalSizeKeepsTheThinSide` (`PrintMark-ImageLibrary-ThinNaturalSize`):
+  the natural size of the one by 10000 picture, which CanvasNet gives only at half its size, is exactly one by 10000
+  (it was two by 10000, twice as broad as the picture is).
+- `PictureRenderer_Options_WidthAndHeight_AreBothGivenAndTheSizingAttributesLeftOut`: the options of a render carry the
+  width and the height that were given, and leave the `scale` out, and without a height they carry the width alone.
 - `ImageLibrary_TryGetPicture_Raster_NotRedrawn`: a raster picture is the same for every placed width.
 - `ImageLibrary_TryGetPicture_Diagram_DrawnWithoutScope`: Mermaid, PlantUML, and Vega-Lite sources are drawn as vector
   drawings without a file or resolver.

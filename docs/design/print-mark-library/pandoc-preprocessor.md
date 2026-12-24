@@ -37,7 +37,8 @@ line and the text of its cells (the lines of a multiline cell joined with one sp
 A private `Marker` record describes a list marker that was read from the start of a line (the kind of list, its
 position and length in the line, the numbering, the delimiter, the value, the letters or digits, and the column at which
 the text of the item starts). A private `OpenList` describes a list that is open while the lines are read: the column of
-its markers, the column of its text, the marker of its first item, and the delimiter that Markdig sees for its items.
+its markers, the column of its text, the marker of its first item, the delimiter that Markdig sees for its items, the
+value of the last item, and the kept back work of a tentative list (null once the list is certain).
 A private `Shape` (in the table file) holds what the analysis found out about the lines of one table: the indexes of its
 header lines and of the lines of every row, the dash groups that give the columns, whether it is a multiline table, and
 a problem when the text is table-like and fits no form.
@@ -71,20 +72,33 @@ The rules for lists follow Pandoc and CommonMark:
 
 - A Pandoc list starts at a marker that has a blank line (or the start of the text, or a heading) before it, or that
   stands directly under the line of the item that holds it. Otherwise the line is text.
+- **A list that could be a sentence is tentative.** Pandoc reads a paragraph that starts with `(a) is a sentence.` as a
+  list, and the owner of the library requires that ordinary prose is never turned into a list, so a marker that could
+  just as well start a sentence (a letter, a roman numeral, or a number in parentheses, with any delimiter) starts a
+  *tentative* list: the rewriting and the style record of it, and of every list nested in it, are kept back (`OpenList.
+  Deferred`, done through `Apply`). The list becomes a list (`Confirm`) when a second item of the same kind follows it
+  at the same indent (the column of the first marker) with the same delimiter and the next value (`ValueIn` tells the
+  value of a marker in the numbering of the list: `v` is 5 in a roman list and 22 in an alphabetic one); then the kept
+  work is done (or, inside another tentative list, handed to it). A tentative list that ends first (a blank line and
+  a line that is not part of it, another kind of marker at its place, another indent, a value that is not the next one,
+  or the end of the text) is dropped with its kept work, so the text is exactly as written, nothing is recorded, and
+  nothing is reported. A list written with the automatic marker `#.` or `#)` is never the start of a sentence and is a
+  list on its own. `1.` and `1)` are Markdown and are never rewritten.
 - Another item of the open list at the same place continues it when it has the same delimiter and family: the first
   item decides whether the list is numbers, lower or upper case letters, or lower or upper case roman numerals, and a
   later marker fits when it is the same numbering, or a single letter in an alphabetic list, or a roman numeral in a
   roman list (so `v` and `x` belong to a roman list, and `i` to an alphabetic one). The automatic `#` continues an
-  ordinary numbered list with the same delimiter, or a list that began with `#`.
+  ordinary numbered list with the same delimiter, or a list that began with `#`. Once a list is certain, later items
+  do not need to count on (as in Pandoc, only the first value counts).
 - A marker of another kind at the place of an item ends that list, and a new list starts when the rules above allow it.
 - Lists nest by the columns: a marker at or beyond the text column of an open item is a list inside that item.
 
 A rewritten marker is `1.` or `1)`, padded with spaces to the width of the marker it replaces, so that the text, the
 lines, and the column of everything after the marker are unchanged. The delimiter is the one of the style (a period for
 `.`, a parenthesis for `)` and for the parentheses of `(a)`), except that a Pandoc list that takes the place of a
-numbered list gets the other delimiter when both would be the same, because Markdig joins two lists that follow each
-other with the same delimiter. The style of a list is recorded under the line of its first item. `1.` and `1)` lists
-that are written the ordinary way are never rewritten.
+numbered list that was rewritten gets the other delimiter when both would be the same, because Markdig joins two lists
+that follow each other with the same delimiter. The style of a list is recorded under the line of its first item. `1.`
+and `1)` lists that are written the ordinary way are never rewritten.
 
 #### Tables (PandocPreprocessor.Tables.cs)
 

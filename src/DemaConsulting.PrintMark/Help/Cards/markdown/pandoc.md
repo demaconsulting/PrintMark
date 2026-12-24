@@ -63,12 +63,16 @@ and are counted on from there, whatever they are written as. The marker is print
 A list of numbers with a period or a parenthesis and no parentheses around them (`1.`, `1)`) is the ordinary Markdown
 list and is printed as `1.`, `2.`.
 
-The Pandoc rules apply, so that ordinary text is not turned into a list:
+The Pandoc rules apply, and PrintMark is stricter in one place, so that ordinary text is never turned into a list:
 
 - The first item needs a blank line before it (or the start of the file, a heading, or the item that holds the list).
 - An uppercase letter with a period needs two spaces after it, so that `B. Russell` stays text.
 - A lone `i` or `I` is a roman numeral, every other lone letter is a letter, and a longer word is a numeral only
   when it is one.
+- A marker that could start a sentence (`(a)`, `a)`, `A.`, `i.`, `(1)`, `(iv)`) starts a list only when a second item
+  follows with the next value, at the same indent and with the same delimiter style (`(a)` then `(b)`). Pandoc itself
+  turns the paragraph `(a) is a sentence.` into a list; PrintMark keeps it text. The automatic `#.` is a list on its
+  own.
 - Lists in block quotations, code blocks, and front matter are left alone.
 
 ## Heading attributes

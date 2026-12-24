@@ -86,7 +86,10 @@ before:
    field path keeps the project folder. Custom fonts are loaded through the scope (`CustomFonts.Load`, through
    `ThemeAssets.In(scope)`, so the fonts of a host theme come from the folder of its file), and the images that page
    layers name are read once (the `ImageLibrary` of the project is given the same layered resolver for the images of the
-   layers only) so that a problem is reported when the layer is used.
+   layers only) so that a problem is reported when the layer is used. The path of every theme file that was read, with
+   the files of its `extends` chain, is collected on the way (the project file and the native project file of a Pandoc
+   defaults file first) and becomes `PrintMarkProject.ConfigurationFiles`, each path once, so that a host can refuse to
+   write over one of them; a host theme that cannot be read is listed too, and a theme given as text is not.
 6. `ResolveOutput`: a command-line output is used as given. Otherwise the template must be relative without `..`; its
    static fields are expanded with `FieldTemplate.Expand` using the metadata (the title falls back to the first heading,
    then the first file name) and the constants of the theme built in step 5 (`{theme.name}`), and `SanitizeFileNamePart`

@@ -390,10 +390,12 @@ The constructs that Markdig does not know are read by the Pandoc part of the con
 main file only calls it where a construct can occur, so a document without them is converted exactly as before.
 
 - Fancy lists: before Markdig sees a source, `PandocPreprocessor.Run` rewrites the Pandoc list markers to ordinary ones
-  of the same width and returns the style of each list by the line of its first item. `ConvertList` reads the style
-  by the line of the Markdig list (`ApplyListStyle`) and sets the numbering, delimiter, and start value of the
-  `ListBlock`; an ordinary list is not in the table and keeps the decimal numbering with a period. Because no line or
-  column moves, `_text`, the line numbers of diagnostics, and the nested blocks of the items are those of the source.
+  of the same width and returns the style of each list by the line of its first item. `ConvertList` reads the style by
+  the line of the Markdig list (`ApplyListStyle`) and sets the numbering, delimiter, and start value of the `ListBlock`;
+  an ordinary list is not in the table and keeps the decimal numbering with a period. Because no line or column moves,
+  `_text`, the line numbers of diagnostics, and the nested blocks of the items are those of the source. A paragraph that
+  starts with a marker that could start a sentence (`(a) is a sentence.`) is not rewritten unless a second item follows,
+  so it reaches Markdig, and the document, as the paragraph it is.
 - Heading attributes: `AnchorTable.Add` splits the trailing attribute block from the plain text of the heading when the
   anchors are registered (`AnchorSlug.SplitAttributes`: `#id`, `.class`, `key=value` with an optionally quoted value,
   and a lone `-` as the class `unnumbered`; anything else, such as `{Placeholder}`, makes the braces text) and keeps the

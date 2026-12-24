@@ -238,6 +238,108 @@ public class PrintMarkLibraryWideFigureTests
         Assert.Contains(sizes, size => size.Height > size.Width);
     }
 
+    // ----- extreme proportions -----
+
+    /// <summary>
+    ///     Gets the ways of giving the compiler its files with the extreme shapes: one unit across and far more than 8192 high,
+    ///     and the same on its side, that the translator cannot draw (a blur filter).
+    /// </summary>
+    public static TheoryData<string, int, int> ExtremeShapes()
+    {
+        var data = new TheoryData<string, int, int>();
+        foreach (var mode in new[] { "trusted", "within", "block", "memory", "memory-over-scope", "resources-only" })
+        {
+            foreach (var (width, height) in new[] { (1, 10000), (10000, 1), (1, 1000000), (1000000, 1) })
+            {
+                data.Add(mode, width, height);
+            }
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    ///     Proves that a picture with an extreme shape that the translator refuses (the repro of the review: one unit across, 10000
+    ///     high, with a filter) is never dropped: it is an image within what a surface holds, with no PM0025 and no other
+    ///     problem than the warning that it is pixels, under every way of giving the compiler its files.
+    /// </summary>
+    /// <param name="mode">The way of giving the compiler its files.</param>
+    /// <param name="width">The natural width.</param>
+    /// <param name="height">The natural height.</param>
+    [Theory]
+    [MemberData(nameof(ExtremeShapes))]
+    public void PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_EveryFileAccess_IsNeverDropped(string mode, int width, int height)
+    {
+        // Act
+        var (pdf, result) = CompileMode(mode, ImageLibraryWidePictureTests.ThinSvg(width, height), "# Thin\n\n![Thin](img/wide.svg)\n");
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.ImageNotFound or DiagnosticCodes.DiagramRenderFailed);
+        Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.VectorFallback);
+        using var readback = PdfReadback.Open(pdf);
+        var size = Assert.Single(ImageSizes(readback));
+        Assert.InRange(size.Width, 1, 8192);
+        Assert.InRange(size.Height, 1, 8192);
+        Assert.True((long)size.Width * size.Height <= ImageLibrary.MaxVectorPixels, $"{size}");
+        Assert.Equal(1, height > width ? size.Width : size.Height);
+    }
+
+    /// <summary>
+    ///     Proves that a strict project fails for an extreme picture only because it is pixels (PM0038 as an error), never for a
+    ///     size that CanvasNet refuses (no PM0025), and that the figure is still in the file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_WideFigures_ExtremeShapeWithFilter_StrictFailsOnlyForThePixels()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("img/wide.svg", ImageLibraryWidePictureTests.ThinSvg(1, 10000));
+        folder.WriteText("a.md", "# Thin\n\n![Thin](img/wide.svg)\n");
+        using var scope = Scope.Trusted(folder.Path);
+
+        // Act
+        var pdf = new PrintMarkCompiler(Options(null)).Compile(PrintMarkProject.LoadFiles(scope, ["a.md"], new ProjectOverrides { Strict = true }), out var result);
+
+        // Assert
+        Assert.False(result.Success, Describe(result));
+        Assert.All(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error), d => Assert.Equal(DiagnosticCodes.VectorFallback, d.Code));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.ImageNotFound);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.Single(ImageSizes(readback));
+    }
+
+    /// <summary>
+    ///     Proves that a document with an extreme tall and an extreme wide picture is a valid PDF/A-3 file for every level and
+    ///     passes the accessibility check, and that the same bytes come out every time.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_WideFigures_ExtremeShapes_PdfAAndPdfUaPassAndTheBytesAreTheSame(PdfALevel level)
+    {
+        // Arrange
+        var markdown = "# Thin\n\n![Tall view](img/tall.svg)\n\n![Wide view](img/wide.svg)\n";
+        var resources = new MemoryResources()
+            .Add("docs/img/tall.svg", Encoding.UTF8.GetBytes(ImageLibraryWidePictureTests.ThinSvg(1, 10000)))
+            .Add("docs/img/wide.svg", Encoding.UTF8.GetBytes(ImageLibraryWidePictureTests.ThinSvg(10000, 1)));
+
+        // Act
+        var pdf = new PrintMarkCompiler(Options(resources, level)).Compile([new MarkdownSource("docs/a.md", markdown)], out var result);
+        var again = new PrintMarkCompiler(Options(resources, level)).Compile([new MarkdownSource("docs/a.md", markdown)], out _);
+
+        // Assert
+        Assert.True(result.Success, Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding or DiagnosticCodes.ImageNotDecodable);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.Empty(PdfAChecker.Check(readback.Document));
+        Assert.Empty(readback.AccessibilityIssues);
+        Assert.Equal(2, ImageSizes(readback).Count);
+        Assert.Equal(pdf, again);
+    }
+
     // ----- strict -----
 
     /// <summary>

@@ -1268,6 +1268,53 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that an output file that is a theme file, or a file that the theme extends, is refused and both are kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_OutputIsThemeFile_Provided_ReportsErrorAndKeepsThemes()
+    {
+        // Arrange: a theme that extends another theme
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        var input = folder.WriteText("guide.md", "Text.\n");
+        const string baseTheme = "printmark-theme: 1\nextends: default\npage-templates:\n  default:\n    size: a4\n";
+        const string topTheme = "printmark-theme: 1\nextends: base.yaml\n";
+        var top = folder.WriteText("top.yaml", topTheme);
+        var parent = folder.WriteText("base.yaml", baseTheme);
+
+        // Act: run the tool with each of the two files as the output
+        var onTop = Runner.Run(out var topConsole, "dotnet", _dllPath, input, "--theme", top, "-o", top);
+        var onParent = Runner.Run(out var parentConsole, "dotnet", _dllPath, input, "--theme", top, "-o", parent);
+
+        // Assert: both runs are refused with exit code 1, and both themes still hold their text
+        Assert.Equal(1, onTop);
+        Assert.Equal(1, onParent);
+        Assert.Contains("is also a theme file or a project file", topConsole);
+        Assert.Contains("is also a theme file or a project file", parentConsole);
+        Assert.Equal(topTheme, File.ReadAllText(top));
+        Assert.Equal(baseTheme, File.ReadAllText(parent));
+    }
+
+    /// <summary>
+    ///     Test that a results file that is a theme file is refused and the theme is kept.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_ResultsIsThemeFile_Provided_ReportsErrorAndKeepsTheme()
+    {
+        // Arrange: a theme file that has the name of a results file
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string theme = "printmark-theme: 1\nextends: default\n";
+        var path = folder.WriteText("results.xml", theme);
+
+        // Act: run the self-validation with the theme also named as the results file
+        var exitCode = Runner.Run(out var console, "dotnet", _dllPath, "--validate", "--theme", path, "--results", path);
+
+        // Assert: the write was refused with exit code 1, and the theme is unchanged
+        Assert.Equal(1, exitCode);
+        Assert.Contains("the file is also a theme file", console);
+        Assert.Equal(theme, File.ReadAllText(path));
+    }
+
+    /// <summary>
     ///     Test that the tool follows links by default, and with --file-access follow.
     /// </summary>
     [Fact]

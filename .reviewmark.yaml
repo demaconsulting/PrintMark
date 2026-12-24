@@ -1067,6 +1067,7 @@ reviews:
       - "src/DemaConsulting.PrintMark.Tool/Cli/CompileCommand.cs"           # unit source
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/ProjectCommandTests.cs"  # unit tests (project mode)
+      - "test/DemaConsulting.PrintMark.Tool.Tests/Cli/CompileCommandThemeProtectionTests.cs"  # unit tests (theme files)
 
   # PrintMarkTool-SelfTest Review (one per subsystem)
   - id: PrintMarkTool-SelfTest

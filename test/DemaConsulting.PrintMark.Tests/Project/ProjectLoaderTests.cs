@@ -1587,4 +1587,40 @@ public class ProjectLoaderTests
         // Assert: a path that leaves the folder of the theme is a font error of the load
         Assert.Contains(leaving.Diagnostics, d => d.Code == DiagnosticCodes.FontProblem && d.Severity == DiagnosticSeverity.Error && d.Message.Contains("outside the folder of the theme", StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Proves that a project lists the files that configure it besides the Markdown files: the root project file, the
+    ///     theme files of the project and their <c>extends</c> chain, and a host theme source of the overrides and its chain,
+    ///     each once; and that a project without any of them lists none.
+    /// </summary>
+    [Fact]
+    public void ProjectLoader_Load_ConfigurationFiles_ListProjectAndThemeFilesWithTheirChains()
+    {
+        // Arrange: a project whose theme extends a theme, and a host theme that extends a theme that extends the same one
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "docs/a.md", "# One\n");
+        Write(scratch, "build/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\ntheme: [../themes/own.yaml]\n");
+        Write(scratch, "themes/own.yaml", "printmark-theme: 1\nextends: shared.yaml\n");
+        Write(scratch, "themes/shared.yaml", "printmark-theme: 1\nextends: default\n");
+        Write(scratch, "themes/host.yaml", "printmark-theme: 1\nextends: host-base.yaml\n");
+        Write(scratch, "themes/host-base.yaml", "printmark-theme: 1\nextends: shared.yaml\n");
+        Write(scratch, "plain/printmark.yaml", "printmark: 1\nfiles: [../docs/a.md]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var project = PrintMarkProject.Load(scope, scope, "build/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/host.yaml")] });
+        var plain = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml");
+        var unreadable = PrintMarkProject.Load(scope, scope, "plain/printmark.yaml", new ProjectOverrides { Themes = [ThemeSource.FromHostFile(scope, "themes/missing.yaml"), new ThemeSource("themes/text.yaml", "printmark-theme: 1\n")] });
+
+        // Assert: every file once, in the order they were read (the file that both chains extend is listed where it was first read)
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(
+            ["build/printmark.yaml", "themes/own.yaml", "themes/shared.yaml", "themes/host.yaml", "themes/host-base.yaml"],
+            project.ConfigurationFiles.Select(file => file.Replace('\\', '/')));
+        Assert.Equal(["plain/printmark.yaml"], plain.ConfigurationFiles);
+
+        // Assert: a host theme that cannot be read is listed too, and a theme that was given as text is not
+        Assert.True(unreadable.HasErrors);
+        Assert.Equal(["plain/printmark.yaml", "themes/missing.yaml"], unreadable.ConfigurationFiles);
+    }
 }
