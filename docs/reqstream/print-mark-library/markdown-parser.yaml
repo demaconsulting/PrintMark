@@ -602,7 +602,8 @@ sections:
               a short line no relative widths.
             justification: |
               The author sets the widths of wide tables with the dashes of the separator on purpose (the rule of
-              Pandoc); short tables take their widths from the content.
+              Pandoc); short tables take their widths from the content, because Pandoc sizes a pipe table whose lines
+              fit the column width (72 characters) to its content and ignores the dashes there.
             tests:
               - MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong
               - MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe

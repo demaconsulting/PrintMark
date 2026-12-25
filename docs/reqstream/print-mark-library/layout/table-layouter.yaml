@@ -32,13 +32,15 @@ sections:
               - id: PrintMark-TableLayouter-FittingTables
                 title: >-
                   The TableLayouter shall give every column its widest width when the table fits at those widths,
-                  growing the columns in proportion when the table is to fill its width, and shall give a table without
+                  growing the columns in proportion when the table is to fill its width (in equal shares when no column
+                  has a widest width), and shall give a table without
                   columns no widths.
                 justification: |
                   A table that fits should not wrap needlessly, and a table meant to span the page should span it.
                 tests:
                   - TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched
                   - TableLayouter_AllocateWidths_NoColumns_Empty
+                  - TableLayouter_Fit_FullWidthWithZeroMaxima_FillsTheWidthInEqualShares
 
               - id: PrintMark-TableLayouter-WrappingTables
                 title: >-
@@ -105,14 +107,17 @@ sections:
                   The TableLayouter shall, when the whole words of a table fit but the table wraps, also try the natural
                   rungs of the break ladder (never between characters) and take the rung whose estimated tallest cell
                   (the widest width of a column over its width, at most over the columns) has the fewest lines, where a
-                  lower rung has to save at least one line and otherwise the whole words stay, also for a table whose
-                  relative widths gave every column its whole words.
+                  lower rung has to save at least one line (a saving of less than a line, which the estimate cannot tell
+                  from a tie because real lines are whole, is a tie) and on a tie the whole words stay, also for a table
+                  whose relative widths gave every column its whole words.
                 justification: |
                   Whole identifiers are kept for the reader, not at any price: a long ID column that leaves the title
                   column a third of the page makes every row several lines taller, and breaking the ID after its
-                  hyphens costs fewer lines. A tie or a saving of less than a line keeps the identifiers whole.
+                  hyphens costs fewer lines. Real lines are whole numbers, so an estimated saving under one line is a
+                  tie, and a tie keeps the identifiers whole.
                 tests:
                   - TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords
+                  - TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords
                   - TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung
                   - BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares
                   - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths

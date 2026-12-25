@@ -251,7 +251,9 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   is not supported (only column spans are promised): the cell stays in its own row and the fallback is reported once per
   table with `PM0001` (Info), naming the source and the line of the table. Relative
   column widths come from the separator row only when the longest line of the table is longer than 72 characters (the
-  Pandoc rule) and the dashes carry a ratio: Markdig turns every separator, `| --- | --- |` included, into percentages,
+  Pandoc rule: Pandoc sizes a pipe table whose lines fit the column width of 72 characters to its content and ignores
+  its dashes, so a short table with distinct dashes also follows its content) and the dashes carry a ratio: Markdig
+  turns every separator, `| --- | --- |` included, into percentages,
   so `SeparatorDashCounts` reads the dashes of every cell from the second line of the table in the source text (after a
   block quote or list indent, ignoring escaped pipes; a grid table, whose line starts with `+`, and a separator that has
   not one cell for every column give no counts and keep the percentages of Markdig). `SeparatorCarriesRatio` is false,

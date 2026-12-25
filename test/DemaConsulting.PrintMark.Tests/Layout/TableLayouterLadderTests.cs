@@ -259,6 +259,25 @@ public class TableLayouterLadderTests
     }
 
     /// <summary>
+    ///     Proves that an estimated saving of less than a line is a tie, because real lines are whole numbers, and that a tie
+    ///     keeps the whole words: whole words leave the text column 2.63 lines and the natural rung 1.93.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords()
+    {
+        // Arrange: an ID column (whole 240, 80 at its hyphens) and a text column of 600 points widest
+        var tiers = new TableLayouter.ColumnTiers([240, 600], [240, 40], [240, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: rung 1, the ID column whole, the rest to the text column
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(240, fit.Widths[0], 6);
+        Assert.Equal(228, fit.Widths[1], 6);
+    }
+
+    /// <summary>
     ///     Proves that a lower rung is taken when it saves lines: whole identifiers would leave the text column about four
     ///     lines, breaking them at their hyphens leaves it about three, and the identifiers are never cut between characters.
     /// </summary>

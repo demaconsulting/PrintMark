@@ -65,9 +65,9 @@ examples:
 ---
 A table is written as a pipe table or a grid table. The first row is the header, and the header repeats on every page
 that the table continues on. In the separator row of a pipe table, `:--` aligns a column left, `--:` right, and `:-:`
-in the middle. Columns are as wide as their content needs; in a line over 72 characters, unequal dashes (`|----|--|`)
-set the widths as in Pandoc. The document [[#tables]] has one table of each kind. The tables of Pandoc work
-too, see below.
+in the middle. Columns are as wide as their content needs; unequal dashes (`|----|--|`) set the widths only in a
+line over 72 characters, as Pandoc sizes shorter tables by content. The document [[#tables]] has one of each
+kind. The tables of Pandoc work too, see below.
 
 ## Captions
 
@@ -93,7 +93,7 @@ to the end of the line.
 - **Multiline table**: a line of dashes, the header lines, a line of dash groups, the rows, and a closing line of
   dashes. A row may span lines and the rows are separated by blank lines; the lines of a cell are joined with a space.
   With no blank lines, an empty first column continues the row above.
-  Without a header, the top line holds the dash groups, as in a headerless table.
+  Without a header, the top line holds the dash groups.
 
 The alignment follows the header text over the dashes: flush with both ends is the default, flush left or flush right
 aligns that way, and anything else is centered. A headerless table takes it from its first row. A multiline table

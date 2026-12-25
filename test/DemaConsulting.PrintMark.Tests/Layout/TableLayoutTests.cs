@@ -249,8 +249,14 @@ public class TableLayoutTests
         var first = rows.Where(row => !row.IsTableHeader && ReferenceEquals(row.RowGroup, rows.First(r => !r.IsTableHeader).RowGroup)).ToList();
         Assert.True(first.Count > 2);
         Assert.All(first.Take(first.Count - 1), row => Assert.True(row.KeepWithNext));
-        Assert.Equal(first.Count, first.Sum(row => row.Items.OfType<RowText>().Count(text => text.Line.Text.Length > 0 && text.X > 15)));
-        Assert.Single(Texts(first), text => text.Line.Text == "X1");
+
+        // The ID is on the first slice only, and the text column (every item to the right of the ID) holds one non-empty line on
+        // each slice, which together are the 80 words in order
+        var id = Assert.Single(Texts(first), text => text.Line.Text == "X1");
+        Assert.Equal(first[0], first.First(row => row.Items.Contains(id)));
+        var textLines = first.Select(row => Assert.Single(row.Items.OfType<RowText>(), text => text.X > id.X + 1 && text.Line.Text.Length > 0)).ToList();
+        Assert.Equal(first.Count, textLines.Count);
+        Assert.Equal(LayoutTestSupport.Words(80), string.Join(' ', textLines.Select(text => text.Line.Text.Trim())));
 
         // The last slice carries the body row index and count, which is how orphan and widow control sees rows
         Assert.Equal(0, first[^1].GroupLine);

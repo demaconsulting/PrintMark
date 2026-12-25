@@ -360,12 +360,18 @@ internal static class TableLayouter
         var sumMax = tiers.Max.Sum();
         if (sumMax <= width + Tolerance)
         {
-            // Everything fits unwrapped; a full-width table grows its columns in proportion
+            // Everything fits unwrapped; a full-width table grows its columns in proportion (in equal shares when no column
+            // has any width, so that it still fills the width)
             var scale = fullWidth && sumMax > 0 ? width / sumMax : 1;
             var widths = new double[count];
             for (var i = 0; i < count; i++)
             {
                 widths[i] = tiers.Max[i] * scale;
+            }
+
+            if (fullWidth && sumMax <= 0)
+            {
+                Array.Fill(widths, width / count);
             }
 
             return new TableFit(widths, 1, 1);

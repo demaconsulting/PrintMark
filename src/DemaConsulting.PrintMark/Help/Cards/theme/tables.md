@@ -118,8 +118,9 @@ whole at every separator while the table allows it and breaking it saves no line
 word wherever there is room, also when the dashes of a pipe table give it less, and the columns of long words give up
 width first (a wrapping table takes narrower ids when that saves a line). A word of more
 than 70 characters needs only its widest piece between natural points, so one very long name does not shrink the other
-columns. Without an explicit ratio in the separator the columns are as wide as their content needs (the longest word
-at least, the text on one line at most, the free width to the columns that wrap most). When even one
+columns. Dashes set a ratio only in a pipe table line over 72 characters (Pandoc sizes shorter ones by content);
+else columns follow their content (longest word at least, one line at most, the rest to the columns that wrap most).
+When even one
 character per line is too much, the widest columns are cut first. With `true` a longer hyphenated word stays whole
 while it fits a line. `false` skips the natural points and the id points, not the hints nor the standard Unicode
 (UAX #14) wrap after a hyphen: a hyphenated word of more than 20 characters wraps after its hyphens (never before a

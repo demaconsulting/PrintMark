@@ -39,6 +39,9 @@ that does not make the floors fit, or an exception for any of the inputs listed 
 - `TableLayouter_AllocateWidths_ContentFits_NaturalOrStretched`: columns get their widest width, or are stretched in
   proportion for a full-width table.
 - `TableLayouter_AllocateWidths_NoColumns_Empty`: a table without columns gets no widths.
+- `TableLayouter_Fit_FullWidthWithZeroMaxima_FillsTheWidthInEqualShares` (`PrintMark-TableLayouter-FittingTables`): two
+  columns without any widest width in a full-width table of 100 points get 50 and 50 at rung 1, and the same columns in
+  a table that is not full width get 0 and 0.
 - `TableLayouter_AllocateWidths_Redistributes_ByWantedExtra`: narrowest widths plus a share of the rest in proportion to
   the wanted extra.
 - `TableLayouter_AllocateWidths_ManyShapes_SumToWidthWhenWrapping`: for many shapes of tables the widths add up to the
@@ -103,6 +106,10 @@ that does not make the floors fit, or an exception for any of the inputs listed 
 - `TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
   200, hyphen width 80) and a text column (40 whole, 300 widest) in 468 points wrap once either way, so the whole words
   stay (rung 1, 200 for the ID column).
+- `TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords` (`PrintMark-TableLayouter-FewestLines`): an ID
+  column (whole 240, hyphen width 80) and a text column (40 whole, 600 widest) in 468 points: whole words leave the
+  text 2.63 lines and the natural rung 1.93, a saving of 0.70 line, which is a tie because real lines are whole, so the
+  whole words stay (rung 1, 240 for the ID column).
 - `TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
   240, hyphen width 80) and a text column of 1000 points widest in 468 points: whole words leave the text about four
   lines, the natural rung about three, so the table takes rung 3 (no character break), the ID column between 80 and
