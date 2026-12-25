@@ -814,7 +814,7 @@ public class MarkdownParserTests
     /// </summary>
     [Theory]
     [InlineData("x <span>y</span> z", "x y z", 2)]
-    [InlineData("a <u>b</u> <sup>c</sup> <SMALL>d</SMALL>", "a b c d", 6)]
+    [InlineData("a <u>b</u> <font>c</font> <SMALL>d</SMALL>", "a b c d", 6)]
     [InlineData("a <mark>b</mark> <a href=\"x\">c</a> <img src=\"p.png\">", "a b c ", 5)]
     public void MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings(string markdown, string expected, int tags)
     {
@@ -847,7 +847,106 @@ public class MarkdownParserTests
         var nested = Assert.IsType<Strong>(content[8]);
         Assert.Equal("x y", InlineText.ToPlainText(nested.Content));
         Assert.IsType<Emphasis>(nested.Content[1]);
-        Assert.Equal(12, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+
+        // Every paired tag is reported as before, except the two of <del>, which is drawn as strikethrough (#67)
+        Assert.Equal(10, result.Diagnostics.Count(d => d.Code == DiagnosticCodes.UnsupportedInlineHtml));
+    }
+
+    /// <summary>
+    ///     Proves the reproduction of #67: <c>&lt;sup&gt;</c> and <c>&lt;sub&gt;</c> in a paragraph and in table cells become
+    ///     superscript and subscript inlines, the text keeps its characters, and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_SupAndSub_AreDrawnLikeTheMarkdownForms()
+    {
+        // Act: the table of the issue, and the paragraph with both HTML and Pandoc forms
+        var result = Parse("| Quantity | Value |\n|---|---|\n| Rate | 10<sup>7</sup> s<sup>-1</sup> |\n| Water | H<sub>2</sub>O |\n\nAcceleration in mm/s<sup>2</sup>, CO<sub>2</sub>; Pandoc forms: mm/s^2^, CO~2~.\n");
+
+        // Assert: the cells hold the script inlines between the unchanged text, with no diagnostics
+        var table = Assert.IsType<TableBlock>(result.Document.Blocks[0]);
+        var rate = table.Body[0].Cells[1].Content;
+        Assert.Equal("10", Assert.IsType<TextRun>(rate[0]).Text);
+        Assert.Equal("7", InlineText.ToPlainText(Assert.IsType<Superscript>(rate[1]).Content));
+        Assert.Equal(" s", Assert.IsType<TextRun>(rate[2]).Text);
+        Assert.Equal("-1", InlineText.ToPlainText(Assert.IsType<Superscript>(rate[3]).Content));
+        var water = table.Body[1].Cells[1].Content;
+        Assert.Equal("H", Assert.IsType<TextRun>(water[0]).Text);
+        Assert.Equal("2", InlineText.ToPlainText(Assert.IsType<Subscript>(water[1]).Content));
+        Assert.Equal("O", Assert.IsType<TextRun>(water[2]).Text);
+
+        // The paragraph draws the HTML and the Pandoc forms the same way
+        var paragraph = Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content;
+        Assert.Equal(4, paragraph.Count(inline => inline is Superscript or Subscript));
+        Assert.Equal("Acceleration in mm/s2, CO2; Pandoc forms: mm/s2, CO2.", InlineText.ToPlainText(paragraph));
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that <c>&lt;sup&gt;</c> and <c>&lt;sub&gt;</c> hold nested inline content, which is kept, and that white
+    ///     space inside them is not a reason to drop the tags (unlike the caret and tilde forms).
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_SupAndSub_KeepNestedContent()
+    {
+        // Act
+        var result = Parse("a<sup>**x** y</sup> b<sub>c<sup>d</sup></sub> e<SUP>z</SUP>");
+
+        // Assert
+        var content = ParagraphContent(result);
+        var first = Assert.IsType<Superscript>(content[1]);
+        Assert.IsType<Strong>(first.Content[0]);
+        Assert.Equal("x y", InlineText.ToPlainText(first.Content));
+        var second = Assert.IsType<Subscript>(content[3]);
+        Assert.Equal("c", Assert.IsType<TextRun>(second.Content[0]).Text);
+        Assert.Equal("d", InlineText.ToPlainText(Assert.IsType<Superscript>(second.Content[1]).Content));
+        Assert.Equal("z", InlineText.ToPlainText(Assert.IsType<Superscript>(content[5]).Content));
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the HTML scripts work in a heading, in link text, in emphasis, and in a Pandoc pipe table cell.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_SupAndSub_WorkInHeadingLinkEmphasisAndCells()
+    {
+        // Act
+        var result = Parse("# Area in m<sup>2</sup>\n\nSee [CO<sub>2</sub> data](https://example.org) and *x<sup>2</sup>* and **H<sub>2</sub>O**.\n\n| a<sup>1</sup> |\n|---|\n| b<sub>2</sub> |\n");
+
+        // Assert
+        var heading = Assert.IsType<Heading>(result.Document.Blocks[0]);
+        Assert.IsType<Superscript>(heading.Content[1]);
+        var paragraph = Assert.IsType<Paragraph>(result.Document.Blocks[1]).Content;
+        var link = paragraph.OfType<Link>().Single();
+        Assert.Contains(link.Content, inline => inline is Subscript);
+        Assert.Contains(Assert.IsType<Emphasis>(paragraph[3]).Content, inline => inline is Superscript);
+        Assert.Contains(Assert.IsType<Strong>(paragraph[5]).Content, inline => inline is Subscript);
+        var table = Assert.IsType<TableBlock>(result.Document.Blocks[2]);
+        Assert.IsType<Superscript>(table.Header[0].Cells[0].Content[1]);
+        Assert.IsType<Subscript>(table.Body[0].Cells[0].Content[1]);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that <c>&lt;del&gt;</c>, <c>&lt;s&gt;</c>, and <c>&lt;strike&gt;</c> are drawn as strikethrough and not
+    ///     reported, while a tag of the same elements that is really dropped (no partner) is reported once and keeps the text.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired()
+    {
+        // Act
+        var drawn = Parse("<del>a</del> <s>b</s> <strike>c</strike>");
+        var unpaired = Parse("x <sup>y and z</sub> w</s>");
+
+        // Assert: three strikethrough runs and no diagnostics
+        Assert.Equal(3, ParagraphContent(drawn).Count(inline => inline is Strikethrough));
+        Assert.Empty(drawn.Diagnostics);
+
+        // The tags that nothing pairs are dropped, the text is kept, and each is reported with its own tag in the message
+        Assert.Equal("x y and z w", InlineText.ToPlainText(ParagraphContent(unpaired)));
+        Assert.Equal(3, unpaired.Diagnostics.Count);
+        Assert.All(unpaired.Diagnostics, d => Assert.Equal(DiagnosticCodes.UnsupportedInlineHtml, d.Code));
+        Assert.Contains(unpaired.Diagnostics, d => d.Message.Contains("'<sup>'", StringComparison.Ordinal) && d.Message.Contains("closing", StringComparison.Ordinal));
+        Assert.Contains(unpaired.Diagnostics, d => d.Message.Contains("'</sub>'", StringComparison.Ordinal) && d.Message.Contains("opening", StringComparison.Ordinal));
     }
 
     /// <summary>

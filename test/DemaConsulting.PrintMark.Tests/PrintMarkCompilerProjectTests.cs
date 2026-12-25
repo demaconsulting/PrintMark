@@ -966,6 +966,122 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves that the <c>pdf-title</c> template of a project sets the title of the PDF information and of the XMP
+    ///     metadata (the two agree, and the file stays valid PDF/A-3 and PDF/UA), that the page furniture still reads the
+    ///     plain <c>title</c>, and that the output is reproducible.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle()
+    {
+        // Arrange: the example of the issue, with the en dash group that appears when a subtitle is set
+        const string Yaml = "printmark: 1\nfiles: [a.md]\npdfa: a3u\nmetadata:\n  title: Product Requirements\n  subtitle: Draft\n  docnumber: TBD-1.0\n  date: 2026-11-30\n  pdf-title: \"{docnumber} {title}{? – {subtitle}}\"\n";
+        var options = new CompileOptions { CompressStreams = false };
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\ntext\n", out var result, options);
+        using var again = Build(Yaml, "# Intro\n\ntext\n", out _, options);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal("TBD-1.0 Product Requirements – Draft", pdf.Document.Info.Title);
+        Assert.Equal("TBD-1.0 Product Requirements – Draft", pdf.Document.GetXmpInfo()?.Title);
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Equal(pdf.Document.Info.Title, again.Document.Info.Title);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info && d.Code != DiagnosticCodes.NoDocumentDate);
+    }
+
+    /// <summary>
+    ///     Proves the edge cases of the <c>pdf-title</c> template: a missing optional field drops its group, the title
+    ///     falls back to the first heading inside the template, a template that expands to nothing leaves the title as the
+    ///     PDF title (with a note), a missing field is a note that is a warning when strict, a field that exists only while
+    ///     pages are laid out is an error, and white space is collapsed.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules()
+    {
+        // Act
+        using var dropped = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, docnumber: D-1, pdf-title: \"{docnumber} {title}{? - {subtitle}}\"}\n", "# Intro\n\ntext\n", out var droppedResult);
+        using var heading = Build("printmark: 1\nfiles: [a.md]\nmetadata: {pdf-title: \"X {title}\"}\n", "# Intro\n\ntext\n", out _);
+        using var empty = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{nothing}\"}\n", "# Intro\n\ntext\n", out var emptyResult);
+        using var missing = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber|} {title}\"}\n", "# Intro\n\ntext\n", out var missingResult);
+        using var spaced = Build("printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"  A   {title}\\n  B  \"}\n", "# Intro\n\ntext\n", out _);
+
+        // Assert
+        Assert.Equal("D-1 T", dropped.Document.Info.Title);
+        Assert.DoesNotContain(droppedResult.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal("X Intro", heading.Document.Info.Title);
+        Assert.Equal("T", empty.Document.Info.Title);
+        Assert.Contains(emptyResult.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("expands to nothing", StringComparison.Ordinal));
+        Assert.Equal("T", missing.Document.Info.Title);
+        Assert.DoesNotContain(missingResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("A T B", spaced.Document.Info.Title);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>pdf-title</c> with a missing field reports it like a header cell does (a note, a warning when
+    ///     strict), and that a late field is a PM0016 error and leaves the title as the PDF title.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "lenient.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber} {title}\"}\n");
+        Write(scratch, "strict.yaml", "printmark: 1\nstrict: true\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{docnumber} {title}\"}\n");
+        Write(scratch, "late.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"{title} {page}\"}\n");
+
+        // Act
+        var lenient = Load(scratch, "lenient.yaml");
+        var strict = Load(scratch, "strict.yaml");
+        var late = Load(scratch, "late.yaml");
+
+        // Assert
+        Assert.Contains(lenient.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Info } && d.Message.Contains("docnumber", StringComparison.Ordinal));
+        Assert.False(lenient.HasErrors);
+        Assert.Contains(strict.Diagnostics, d => d is { Code: DiagnosticCodes.MissingField, Severity: DiagnosticSeverity.Error });
+        Assert.True(strict.HasErrors);
+        Assert.Contains(late.Diagnostics, d => d is { Code: DiagnosticCodes.BadField, Severity: DiagnosticSeverity.Error });
+        Assert.True(late.HasErrors);
+        Assert.Null(late.Info.PdfTitle);
+    }
+
+    /// <summary>
+    ///     Proves the precedence of the PDF title: the title of the compiler options and the title of the overrides (the
+    ///     <c>--title</c> of the tool) win over <c>pdf-title</c>, which wins over <c>title</c>; and that a <c>pdf-title</c> in
+    ///     the front matter of plain sources works.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate()
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "a.md", "# Intro\n\ntext\n");
+        Write(scratch, "printmark.yaml", "printmark: 1\nfiles: [a.md]\nmetadata: {title: T, pdf-title: \"P {title}\"}\n");
+        var project = Load(scratch, "printmark.yaml");
+        var overridden = Load(scratch, "printmark.yaml", new ProjectOverrides { Title = "Override" });
+        MarkdownSource[] plainSources = [new("doc.md", "---\ntitle: T\npdf-title: \"P {title}\"\n---\n\n# Intro\n\ntext\n")];
+        var plainOptions = new CompileOptions { CompressStreams = false };
+
+        // Act
+        using var fromTemplate = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(project, out _));
+        using var fromOverrides = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(overridden, out _));
+        using var fromOptions = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Title = "Option" }).Compile(project, out _));
+        using var plain = PdfReadback.Open(new PrintMarkCompiler(plainOptions).Compile(plainSources, out var plainResult));
+        using var plainOption = PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false, Title = "Option" }).Compile(plainSources, out _));
+
+        // Assert
+        Assert.Equal("P T", fromTemplate.Document.Info.Title);
+        Assert.Equal("Override", fromOverrides.Document.Info.Title);
+        Assert.Equal("Option", fromOptions.Document.Info.Title);
+        Assert.Equal("P T", plain.Document.Info.Title);
+        Assert.Equal("P T", plain.Document.GetXmpInfo()?.Title);
+        Assert.True(plainResult.Success);
+        Assert.Equal("Option", plainOption.Document.Info.Title);
+    }
+
+    /// <summary>
     ///     Proves that the option to attach the sources embeds every source once, by name relative to the folder the sources
     ///     share (never to the working folder), as UTF-8 text with the media type of Markdown, and that without it nothing is
     ///     embedded.

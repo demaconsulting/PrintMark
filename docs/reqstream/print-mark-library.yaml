@@ -176,11 +176,16 @@ sections:
           - PrintMark-MarkdownParser-InlineFormatting
           - PrintMark-MarkdownParser-InlineBreaks
           - PrintMark-MarkdownParser-InlineEscapes
+          - PrintMark-MarkdownParser-HtmlScriptTags
+          - PrintMark-MarkdownParser-LiteralBrackets
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
           - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
+          - PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms
+          - PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine
+          - PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText
 
       - id: PrintMark-Lib-Lists
         title: >-
@@ -300,12 +305,14 @@ sections:
           keeps its reading order and its header cells for assistive technology.
         children:
           - PrintMark-PandocPreprocessor-Tables
+          - PrintMark-PandocPreprocessor-TableContinuation
           - PrintMark-PandocPreprocessor-TablePlaceholders
           - PrintMark-MarkdownParser-PandocTables
         tests:
           - PrintMarkLibrary_PandocTables_RenderAsRealTables
           - PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible
           - PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic
+          - PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow
 
       - id: PrintMark-Lib-PandocTablesReported
         title: >-
@@ -799,7 +806,8 @@ sections:
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
           creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
           deterministic output), in the PDF file, shall name itself and its version as the producer, and shall derive
-          a title when none is given.
+          a title when none is given, and shall set the title of the PDF information from a `pdf-title` template of the
+          metadata when the document has one.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
@@ -811,8 +819,10 @@ sections:
           - PrintMark-Rendering-MetadataCreationDate
           - PrintMark-Rendering-MetadataEscaping
           - PrintMark-Compiler-Title
+          - PrintMark-Compiler-PdfTitle
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+          - PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
@@ -1399,6 +1409,7 @@ sections:
           - PrintMark-MarkdownParser-Tables
           - PrintMark-MarkdownParser-TableColumnSpans
           - PrintMark-MarkdownParser-TableWidths
+          - PrintMark-MarkdownParser-TableWidthsAuto
           - PrintMark-MarkdownParser-TableCellContent
           - PrintMark-MarkdownParser-TableCaptions
           - PrintMark-DocumentModel-Tables
@@ -1407,10 +1418,12 @@ sections:
           - PrintMark-Layout-TableHeadersAndCaptions
           - PrintMark-Rendering-Tables
           - PrintMark-LineBreaker-NaturalWidths
+          - PrintMark-LineBreaker-WholeTokenLimit
           - PrintMark-Theming-ContentStyles
         tests:
           - PrintMarkLibrary_Tables_PipeTable_IsTaggedWithHeaderAndDataCells
           - PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure
+          - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
 
       - id: PrintMark-Lib-TableRowSpans
         title: >-
@@ -1453,11 +1466,11 @@ sections:
       - id: PrintMark-Lib-PictureOptions
         title: >-
           The library shall apply the options of a picture (the theme of a diagram, the parameters of a chart, a model,
-          or an equation, the scale, the size, and the background) that are written as attributes after an image or a
-          diagram fence, or as the fragment of the address of the image, to every kind of picture that uses them, so
-          that two pictures of one file that differ in an option are drawn differently and a scale or a size gives the
-          natural size that the layout uses, and shall give the same file for the same input, a valid PDF/A file, and an
-          accessible structure.
+          or an equation, the scale, the size, the background, and the resolution of a page) that are written as
+          attributes after an image or a diagram fence, or as the fragment of the address of the image, to every kind of
+          picture that uses them, so that two pictures of one file that differ in an option are drawn differently and a
+          scale or a size gives the natural size that the layout uses, and shall give the same file for the same input,
+          a valid PDF/A file, and an accessible structure.
         tags: [system]
         justification: |
           Documents that were written for another tool choose the theme of a diagram, the parameter of a chart, or the
@@ -1465,7 +1478,9 @@ sections:
           and the difference must not depend on the way the files are provided to the compiler.
         children:
           - PrintMark-MarkdownParser-PictureAttributes
+          - PrintMark-MarkdownParser-PictureDpi
           - PrintMark-ImageLibrary-PictureOptions
+          - PrintMark-ImageLibrary-PictureDpi
           - PrintMark-ImageLibrary-PictureOptionsSize
           - PrintMark-ImageLibrary-PictureOptionsFit
           - PrintMark-ImageLibrary-PictureOptionsPassThrough
@@ -1478,7 +1493,7 @@ sections:
           - PrintMark-BlockLayouter-PictureOptionsUnused
         tests:
           - PrintMarkLibrary_PictureOptions_ReproOfTheIssue_AppliedAndDeterministicInAStrictPdfAProject
-
+          - PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic
       - id: PrintMark-Lib-PictureOptionsReported
         title: >-
           The library shall report an option of a picture that does nothing (an attribute that neither PrintMark nor
@@ -1501,7 +1516,7 @@ sections:
         tests:
           - PrintMarkLibrary_PictureOptions_OptionThatDoesNothing_WarnsAndFailsAStrictProject
           - PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn
-
+          - PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject
       - id: PrintMark-Lib-TexMath
         title: >-
           The library shall draw TeX math as vector graphics wherever it lays text out (the text of a paragraph, a list
@@ -3675,14 +3690,33 @@ sections:
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant
 
+      - id: PrintMark-Lib-MathMlFences
+        title: >-
+          The library shall draw a `mathml` fence (plain, or `{.mathml caption="..."}`) as an equation figure with the
+          caption, the width, and the alternative text of a picture, as the same file that the picture of an `.mml` file
+          gives, report MathML that cannot be drawn as PM0026 (an error in a strict project) and show its source, and
+          give the same file for the same input, which stays PDF/A and accessible with the alternative text.
+        tags: [system]
+        justification: |
+          Documents written for the Pandoc pipeline write equations in a `mathml` fence; printing them as a code listing
+          without a report is silent wrong output.
+        children:
+          - PrintMark-MarkdownParser-MathMlFences
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant
+
       - id: PrintMark-Lib-DocumentWideLinks
         title: >-
           The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another
           input file that has the anchor (the Pandoc rule that the identifiers of all the files are one set), also for a
           Pandoc defaults file, as a link in the PDF file to the page of that heading, report an anchor that several
-          other files have as PM0043 (an error in a strict project) with the files named and keep the link text without
-          a link, turn the rule off with the project key `document-wide-links: false`, and give the same file for the
-          same input, which stays PDF/A and accessible.
+          other files have as PM0043 (an error in a strict project) with the files and the first of them in document
+          order (the one Pandoc would pick) named and keep the link text without a link, link to that first file with no
+          report when the Pandoc defaults file sets `x-printmark: {anchors: first}`, turn the rule off with the project
+          key `document-wide-links: false`, and give the same file for the same input, which stays PDF/A and accessible.
         tags: [system]
         justification: |
           In Pandoc, all input files form one document, so chapters of a multi-file document link to each other by the
@@ -3691,11 +3725,14 @@ sections:
           - PrintMark-MarkdownParser-DocumentWideLinks
           - PrintMark-ProjectFile-DocumentWideLinks
           - PrintMark-LinkTargets-DocumentWide
+          - PrintMark-LinkTargets-FirstAnchor
+          - PrintMark-PandocImport-FrameAnchors
         tests:
           - PrintMarkLibraryFenceAndLinkParity_LinkToHeadingOfOtherFile_GoesToThatHeading
           - PrintMarkLibraryFenceAndLinkParity_DocumentWideLinksOff_LinkToOtherFileIsPM0028
           - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
           - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
+          - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor
           - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant
 
       - id: PrintMark-Lib-SignatoryRowFields

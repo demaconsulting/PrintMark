@@ -566,6 +566,83 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and --strict, the reproduction of the HTML scripts: <c>&lt;sup&gt;</c> and
+    ///     <c>&lt;sub&gt;</c> in table cells and a paragraph give exit code 0 and no PM0004, and the file is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_HtmlSupAndSub_AreDrawnWithoutReport()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "| Quantity | Value |\n|---|---|\n| Rate | 10<sup>7</sup> s<sup>-1</sup> |\n| Water | H<sub>2</sub>O |\n\nAcceleration in mm/s<sup>2</sup>, CO<sub>2</sub>; Pandoc forms: mm/s^2^, CO~2~.\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--strict");
+
+        // Assert
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0004", error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and --strict, an imported Pandoc definition whose three files share an anchor:
+    ///     without the setting the build fails with PM0043 naming the first file (the one Pandoc would pick), and with
+    ///     <c>x-printmark: {anchors: first}</c> it exits 0 with no report, writing the same file twice.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_PandocDefaultsAmbiguousAnchor_NamesTheWinnerAndAnchorsFirstBuilds()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "# Alpha\n\nSee [the setup](#setup-steps).\n");
+        Write(folder, "z.md", "# Setup steps\n\nText.\n");
+        Write(folder, "b.md", "# Setup steps\n\nMore.\n");
+        Write(folder, "plain.yaml", "input-files: [a.md, z.md, b.md]\n");
+        Write(folder, "first.yaml", "input-files: [a.md, z.md, b.md]\nx-printmark:\n  anchors: first\n");
+        Write(folder, "bad.yaml", "input-files: [a.md, z.md, b.md]\nx-printmark:\n  anchors: all\n");
+
+        // Act
+        var plain = Runner.RunSeparately(out _, out var plainError, folder.Path, "dotnet", _dllPath, "plain.yaml", "-o", "plain.pdf", "--strict");
+        var first = Runner.RunSeparately(out _, out var firstError, folder.Path, "dotnet", _dllPath, "first.yaml", "-o", "first.pdf", "--strict");
+        var again = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "first.yaml", "-o", "again.pdf", "--strict");
+        var bad = Runner.RunSeparately(out _, out var badError, folder.Path, "dotnet", _dllPath, "bad.yaml", "-o", "bad.pdf", "--strict");
+
+        // Assert
+        Assert.Equal(1, plain);
+        Assert.Contains("PM0043", plainError, StringComparison.Ordinal);
+        Assert.Contains("Pandoc would link to the one in z.md.", plainError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "plain.pdf")));
+        Assert.Equal(0, first);
+        Assert.DoesNotContain("PM0043", firstError, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0028", firstError, StringComparison.Ordinal);
+        Assert.Equal(0, again);
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "first.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        Assert.Equal(1, bad);
+        Assert.Contains("'x-printmark.anchors' must be first or report, not 'all'.", badError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and --strict, the reproduction of the unmatched bracket: interval notation next
+    ///     to a link gives exit code 0 and no PM0007 on standard error, and the file is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_UnmatchedBracketBeforeLink_IsTextWithoutReport()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "b.md", "The half-open interval [0, 360) and the interval (0, 1] and a closed [0, 1] are fine.\n\nAnother half-open interval: [10, 20) next to a [link](https://example.com).\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "b.md", "-o", "o.pdf", "--strict");
+
+        // Assert
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0007", error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
     ///     Test that a theme file that is missing or is not valid YAML is an error that leaves no PDF file, and that an
     ///     unknown key in a theme is an error only with --strict (D9).
     /// </summary>

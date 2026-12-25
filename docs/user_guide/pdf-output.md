@@ -64,7 +64,10 @@ the signature fields.
 ## Document Properties
 
 The title, author, subject, keywords, and language come from the metadata, see *Metadata and Fields*, and are written to
-the document information of the file. The creation date is written only when it is known:
+The title, author, subject, keywords, and language come from the metadata, see *Metadata and Fields*, and are written to
+the document information of the file. The title of the information and of the XMP metadata is the `title`, or the
+`pdf-title` template when the metadata has one (such as a document number and a title); the two always agree.
+The creation date is written only when it is known:
 from `SOURCE_DATE_EPOCH`, from the library option `CreationDate`, or, with PDF/A or attachments, from the `date`
 metadata.
 

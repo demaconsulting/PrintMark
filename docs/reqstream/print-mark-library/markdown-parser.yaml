@@ -222,6 +222,7 @@ sections:
               - MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines
               - MarkdownParser_Parse_Alignment_ReachesTheColumns
               - MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow
+              - MarkdownParser_Parse_MultilineTableContinuationLine_IsOneCellOfOneRow
 
           - id: PrintMark-MarkdownParser-PandocTablesReported
             title: >-
@@ -279,6 +280,23 @@ sections:
               - MarkdownParser_Parse_EscapesAndEntities_AreResolvedIntoOneTextRun
             children:
               - PrintMark-OTS-Markdig-Entities
+
+          - id: PrintMark-MarkdownParser-LiteralBrackets
+            title: >-
+              The MarkdownParser shall read a square bracket (`[`, or `![`) that does not start a link or an image as a
+              literal bracket followed by the text after it, also when a real link follows in the same paragraph, in
+              every inline context, without a diagnostic, and shall keep reporting a link whose target cannot be used.
+            justification: |
+              Interval notation such as `[0, 360)` is plain text in CommonMark and Pandoc. Markdig leaves the bracket
+              open when a link follows, and dropping it changed the printed text (`[10, 20)` printed as `10, 20)`)
+              while the report said that the text was kept. The bracket is written as typed, and a link that is
+              really broken is still reported with its own diagnostic.
+            tests:
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_AreLiteralWithoutReport
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_KeepTheBracketAndWhatFollows
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_InEveryContainer_AreKept
+              - MarkdownParser_Brackets_BrokenLinkBesideLiteralBracket_IsStillDiagnosed
+              - MarkdownParser_Brackets_SpanBesideUnmatchedBracketAndLink_StillWorks
 
           - id: PrintMark-MarkdownParser-Spans
             title: >-
@@ -578,13 +596,32 @@ sections:
 
           - id: PrintMark-MarkdownParser-TableWidths
             title: >-
-              The MarkdownParser shall give the columns of a table relative widths taken from the separator when a line
-              of the table is long.
+              The MarkdownParser shall give the columns of a table relative widths taken from the dashes of the
+              separator row when a line of the table is long (more than 72 characters) and the dash counts of the
+              separator carry a ratio, that is, are not all equal and not all at most three, and shall give a table with
+              a short line no relative widths.
             justification: |
-              The author sets the widths of wide tables with the dashes of the separator (the rule of Pandoc); short
-              tables take their widths from the content.
+              The author sets the widths of wide tables with the dashes of the separator on purpose (the rule of
+              Pandoc); short tables take their widths from the content.
             tests:
               - MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong
+              - MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe
+
+          - id: PrintMark-MarkdownParser-TableWidthsAuto
+            title: >-
+              The MarkdownParser shall give a pipe table no relative widths, so that the content decides its column
+              widths, when the cells of its separator row all have the same number of dashes or all have at most three
+              dashes, however long the lines of the table are, and shall read the dash counts from the separator row of
+              the source (also inside a block quote or a list item, with escaped pipes ignored) and leave a grid table
+              and a separator that does not have one cell for every column unchanged.
+            justification: |
+              Markdig turns every separator, `| --- | --- |` included, into equal percentages, which is not a request of
+              the author: a table that gives its columns equal shares breaks identifiers inside a word while numeric
+              columns keep dead space. Only dashes that differ are a ratio that the author chose on purpose.
+            tests:
+              - MarkdownParser_Table_SeparatorDashes_CarryARatioOnlyWhenTheyDiffer
+              - MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe
+              - MarkdownParser_Table_SeparatorDashes_GridTableUnchanged
 
           - id: PrintMark-MarkdownParser-TableCellContent
             title: >-
@@ -711,6 +748,21 @@ sections:
               - MarkdownParser_Parse_ImageClassOnAnImage_IsUnknown
               - MarkdownParser_Parse_RemoteImageWithUnknownAttribute_IsReportedOnceAsTheLostPicture
 
+          - id: PrintMark-MarkdownParser-PictureDpi
+            title: >-
+              The MarkdownParser shall keep the dpi option of a PDF page, a slide, or a Visio page when it is a number
+              from 36 to 1200, and shall report a dpi that is not such a number or that is written on a picture of
+              another kind as PM0044, a warning that names the value and says that the dpi of the figure style is used,
+              and an error when the project is strict.
+            justification: |
+              A resolution that is silently dropped or wrongly honored changes the figure; the bounds are those of the
+              dpi of the figure style, and the message says what really happens.
+            tests:
+              - MarkdownParser_Parse_DpiOfAPagePicture_IsKeptAndReportsNothing
+              - MarkdownParser_Parse_DpiOutOfRangeOrNotANumber_IsPM0044
+              - MarkdownParser_Parse_DpiOnAPictureWithoutResolution_IsPM0044
+              - MarkdownParser_Parse_DpiWrittenTwice_ReportsTheBadOneAndKeepsTheGoodOne
+
           - id: PrintMark-MarkdownParser-PictureAttributesPandocOnly
             title: >-
               The MarkdownParser shall keep the attributes imageClass and format of a diagram fence as information
@@ -765,9 +817,9 @@ sections:
 
           - id: PrintMark-MarkdownParser-Diagrams
             title: >-
-              The MarkdownParser shall turn a fenced code block of a diagram language (Mermaid, PlantUML, or Vega-Lite)
-              into a figure whose picture is the diagram text, with a caption, alternative text, and size from the
-              attributes after the language (with or without braces).
+              The MarkdownParser shall turn a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, or
+              MathML) into a figure whose picture is the diagram text, with a caption, alternative text, and size from
+              the attributes after the language (with or without braces).
             justification: |
               Diagrams written as text keep documentation reviewable and reproducible.
             tests:
@@ -847,6 +899,23 @@ sections:
               - MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped
               - MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell
 
+          - id: PrintMark-MarkdownParser-HtmlScriptTags
+            title: >-
+              The MarkdownParser shall read the paired inline HTML tags sup and sub as superscript and subscript, and
+              del, s, and strike as strikethrough, exactly like ^x^, ~x~, and ~~x~~, in every inline context (a
+              paragraph, a heading, a table cell, emphasis, and link text), with the nested inline content kept and
+              without a diagnostic, and shall report a tag of these elements that has no partner as a dropped tag.
+            justification: |
+              Superscript and subscript are the most used inline HTML in real documents (units, exponents, chemical
+              formulas). Dropping the tags kept the characters but lost the position, so 10<sup>7</sup> printed as
+              107 while the build reported only a warning. The meaning is drawn like the Pandoc forms, so nothing is
+              left to report; only a tag that really is dropped (no partner) still is.
+            tests:
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_AreDrawnLikeTheMarkdownForms
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_KeepNestedContent
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_WorkInHeadingLinkEmphasisAndCells
+              - MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired
+
           - id: PrintMark-MarkdownParser-WbrHint
             title: >-
               The MarkdownParser shall turn the HTML tag `<wbr>` (also `<wbr/>`, `<wbr />`, and in any letter case) into
@@ -882,11 +951,12 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
             title: >-
-              The MarkdownParser shall report each HTML construct other than a comment and the break hint `<wbr>` with a
-              diagnostic.
+              The MarkdownParser shall report each HTML construct other than a comment, the break hint `<wbr>`, and the
+              paired tags of `sup`, `sub`, `del`, `s`, and `strike` with a diagnostic.
             justification: |
-              The author may have expected the HTML to be rendered and must be told that it is not. `<wbr>` is rendered
-              (as a break opportunity), so there is nothing to tell.
+              The author may have expected the HTML to be rendered and must be told that it is not. `<wbr>` and the
+              paired script and strikethrough tags are drawn (see `PrintMark-MarkdownParser-HtmlScriptTags`), so
+              there is nothing to tell.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings
@@ -1105,20 +1175,44 @@ sections:
               - MarkdownParser_Parse_BraceFenceOfCode_StaysCode
               - MarkdownParser_Parse_DiagramInFootnote_IsPM0026
 
+          - id: PrintMark-MarkdownParser-MathMlFences
+            title: >-
+              The MarkdownParser shall read a fence whose language is `mathml` or `mml` (plain, or as the class of a
+              brace fence, in any case) as a figure whose picture is the MathML text with the extension `.mml`, with the
+              caption, the width, the alternative text (the `alt` attribute, else the caption, else "MathML equation"),
+              the label, and the picture options (such as `display`) of the attributes, keep the code block as the
+              fallback, name "a MathML equation" for an attribute that nothing reads (PM0044), and read an empty fence
+              and a fence in a list item or a block quotation as a figure as well.
+            justification: |
+              A MathML fence that is printed as a code listing without a report is silent wrong output, where the
+              equation file form draws the equation.
+            tests:
+              - MarkdownParser_Parse_MathMlFence_IsAnEquationFigure
+              - MarkdownParser_Parse_MathMlFence_ReadsTheAttributes
+              - MarkdownParser_Parse_MathMlFence_CaptionIsTheAltAndExtraClassesAreIgnored
+              - MarkdownParser_Parse_MathMlFence_UnknownAttribute_NamesTheEquation
+              - MarkdownParser_Parse_MathMlFence_EmptyAndNested
+
           - id: PrintMark-MarkdownParser-DocumentWideLinks
             title: >-
               The MarkdownParser shall resolve a link `#anchor` that is not a heading of its own file to the one heading
               of another file of the document that has the anchor (by exact anchor, custom identifier, or the automatic
               anchor of a heading with one), prefer a heading of its own file, report an anchor that several other files
-              have as PM0043 naming the files, besides PM0028 and with no link, never look in other files for a link
+              have as PM0043 naming the files and the first of them in document order (the file Pandoc would pick),
+              besides PM0028 and with no link, resolve such an anchor to that first file with no report when the
+              first-anchor setting is on, never look in other files for a link
               that names a file, and leave the behavior as it was when the setting is off.
             justification: |
-              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed.
+              Pandoc's identifiers are one set for all input files; an ambiguous anchor must never be guessed unless the
+              author asked for Pandoc's choice.
             tests:
               - MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading
               - MarkdownParser_Parse_CustomIdOfOtherFile_Resolves
               - MarkdownParser_Parse_AnchorInOwnFile_WinsOverOtherFiles
               - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_IsReportedWithTheCandidates
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_NamesTheFirstInDocumentOrder
+              - MarkdownParser_Parse_AnchorOfSeveralOtherFiles_FirstAnchorSetting_ResolvesToTheFirst
+              - MarkdownParser_Parse_FirstAnchorSetting_LeavesTheOtherRulesAlone
               - MarkdownParser_Parse_AnchorOfNoFile_IsOnlyPM0028
               - MarkdownParser_Parse_DocumentWideOff_AnchorOfOtherFileIsPM0028
               - MarkdownParser_Parse_LinkWithFileName_IsNotResolvedDocumentWide

@@ -296,6 +296,13 @@ The title option (trimmed); otherwise the `title` of the metadata (of the projec
 sources); otherwise the plain text of the first top-level level-1 heading with white space folded;
 otherwise the name of the first source without folder and extension; otherwise `Untitled`.
 
+The title of the PDF information (the Info `/Title` and the XMP `dc:title`, which `PdfRenderer` writes from one
+`RenderSettings.Title`, so that they agree as PDF/A requires) is, in this order: the title option; the `pdf-title`
+template of the metadata, expanded by `DocumentMetadata.ExpandPdfTitle` (a project expanded it when it was loaded;
+plain sources are expanded in stage 2 after the theme is bound, because the template may read theme constants), unless
+`ProjectOverrides.Title` was given; otherwise the title above. The title above, not the template, is still what the
+fields of headers and footers read as `{title}`.
+
 #### Plain sources and front matter
 
 Without a project the compiler reads the front matter of the sources itself, so that a Markdown file gives the same

@@ -36,7 +36,8 @@ internal sealed class LinkTargets
     /// <param name="rootFolder">The folder that the paths appended to the base address are relative to.</param>
     /// <param name="strict">Whether a link whose target is missing is an error.</param>
     /// <param name="documentWide">Whether a link to a heading that is not in its own file may resolve to the one heading of another file that has the anchor.</param>
-    private LinkTargets(Dictionary<string, string> sourcesByKey, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
+    /// <param name="firstAnchorWins">Whether such a link resolves to the first of several files (in document order) that have the anchor, like Pandoc, instead of being reported as ambiguous.</param>
+    private LinkTargets(Dictionary<string, string> sourcesByKey, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide = true, bool firstAnchorWins = false)
     {
         _sourcesByKey = sourcesByKey;
         _keyOf = keyOf;
@@ -44,6 +45,7 @@ internal sealed class LinkTargets
         RootFolder = rootFolder;
         Strict = strict;
         DocumentWide = documentWide;
+        FirstAnchorWins = firstAnchorWins;
     }
 
     /// <summary>
@@ -75,6 +77,13 @@ internal sealed class LinkTargets
     public bool DocumentWide { get; }
 
     /// <summary>
+    ///     Gets a value indicating whether a document-wide link to an anchor that several other files have resolves to the
+    ///     first of them in document order (what Pandoc does) instead of being reported as ambiguous (PM0043). It has no
+    ///     effect unless <see cref="DocumentWide"/> is on.
+    /// </summary>
+    public bool FirstAnchorWins { get; }
+
+    /// <summary>
     ///     Tests whether a text is a usable base address: an absolute <c>http</c> or <c>https</c> address without a
     ///     query or a fragment, because a path is appended to it.
     /// </summary>
@@ -95,8 +104,9 @@ internal sealed class LinkTargets
     /// <param name="rootFolder">The folder of the project, or empty.</param>
     /// <param name="strict">Whether a missing target is an error.</param>
     /// <param name="documentWide">Whether a link to an anchor that is not in its own file may resolve to the one file that has it.</param>
+    /// <param name="firstAnchorWins">Whether an anchor that several files have resolves to the first of them in document order.</param>
     /// <returns>The targets.</returns>
-    public static LinkTargets ForScope(IReadOnlyList<MarkdownSource> sources, Scope scope, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
+    public static LinkTargets ForScope(IReadOnlyList<MarkdownSource> sources, Scope scope, string? baseUrl, string rootFolder, bool strict, bool documentWide = true, bool firstAnchorWins = false)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(scope);
@@ -119,7 +129,7 @@ internal sealed class LinkTargets
             }
         }
 
-        return Create(sources, KeyOf, baseUrl, rootFolder, strict, documentWide);
+        return Create(sources, KeyOf, baseUrl, rootFolder, strict, documentWide, firstAnchorWins);
     }
 
     /// <summary>
@@ -130,11 +140,12 @@ internal sealed class LinkTargets
     /// <param name="rootFolder">The folder of the project, or empty.</param>
     /// <param name="strict">Whether a missing target is an error.</param>
     /// <param name="documentWide">Whether a link to an anchor that is not in its own file may resolve to the one file that has it.</param>
+    /// <param name="firstAnchorWins">Whether an anchor that several files have resolves to the first of them in document order.</param>
     /// <returns>The targets.</returns>
-    public static LinkTargets ForNames(IReadOnlyList<MarkdownSource> sources, string? baseUrl, string rootFolder, bool strict, bool documentWide = true)
+    public static LinkTargets ForNames(IReadOnlyList<MarkdownSource> sources, string? baseUrl, string rootFolder, bool strict, bool documentWide = true, bool firstAnchorWins = false)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        return Create(sources, NormalizedName, baseUrl, rootFolder, strict, documentWide);
+        return Create(sources, NormalizedName, baseUrl, rootFolder, strict, documentWide, firstAnchorWins);
     }
 
     /// <summary>
@@ -244,7 +255,7 @@ internal sealed class LinkTargets
     /// <summary>
     ///     Creates the targets from the sources and a key function.
     /// </summary>
-    private static LinkTargets Create(IReadOnlyList<MarkdownSource> sources, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide)
+    private static LinkTargets Create(IReadOnlyList<MarkdownSource> sources, Func<string, string?> keyOf, string? baseUrl, string rootFolder, bool strict, bool documentWide, bool firstAnchorWins)
     {
         var byKey = new Dictionary<string, string>(PathIdentity.Comparer);
         foreach (var name in sources.Select(source => source.Name))
@@ -255,6 +266,6 @@ internal sealed class LinkTargets
             }
         }
 
-        return new LinkTargets(byKey, keyOf, baseUrl, rootFolder, strict, documentWide);
+        return new LinkTargets(byKey, keyOf, baseUrl, rootFolder, strict, documentWide, firstAnchorWins);
     }
 }

@@ -86,7 +86,8 @@ Most keys are yours to choose. These are read by PrintMark itself:
 
 | Key | Used for |
 | ------------------------------ | ------------------------------------------------------------------------------ |
-| `title` | The PDF title, the header text, and the `{title}` field |
+| `title` | The PDF title (unless `pdf-title` is set), the header text, and the `{title}` field |
+| `pdf-title` | A field template for the PDF title (Info and XMP), such as `"{docnumber} {title}{? - {subtitle}}"` |
 | `author` | The PDF author: a text, a list of texts, or a list of maps with `name`, joined with ", " |
 | `subject`, else `description` | The PDF subject |
 | `keywords` | The PDF keywords: a list, or one comma-separated text |
@@ -99,6 +100,26 @@ Most keys are yours to choose. These are read by PrintMark itself:
 Without a `title`, the title is the text of the first level-1 heading (math in it stays the TeX as typed, such as
 `The $x^2$ law`, because a title is plain text), then the name of the first input file without its
 folder and extension, then `Untitled`.
+
+`pdf-title` sets the title in the PDF information and the XMP metadata (what a PDF reader shows in its title bar and
+what archives index) separately from `title`, which keeps printing in headers. It is a field template with the syntax of
+the header cells, including conditional groups:
+
+```yaml
+metadata:
+  title: Product Requirements
+  docnumber: EX-100
+  subtitle: Draft
+  pdf-title: "{docnumber} {title}{? - {subtitle}}"
+```
+
+The PDF title above is `EX-100 Product Requirements - Draft`; without the `subtitle` it is
+`EX-100 Product Requirements`. White space in the result is collapsed. `{title}` is the title of the metadata (or the
+first heading, as above). A missing field is reported like in a header cell (`PM0015`, a warning with `--strict`), a
+field that exists only while pages are laid out (`{page}`) is a `PM0016` error, and a template that expands to nothing
+is a `PM0015` note and leaves `title` as the PDF title. A title given with `--title` (or `Title` in the library options
+or overrides) wins over `pdf-title`. Both the Info title and the XMP `dc:title` carry the same text, so PDF/A and PDF/UA
+checks stay valid.
 
 `canvasnet-math` is a switch and is read like any other key: in the front matter, in the project `metadata`, or with
 `--meta canvasnet-math=false`. The highest priority wins, so the option turns math off for a project that has it on.

@@ -384,9 +384,10 @@ public sealed class PrintMarkCompiler
         var rootFolder = project?.Model?.LinkRootFolder ?? string.Empty;
         var strictLinks = project?.Spec.Strict ?? false;
         var documentWide = project?.Model?.DocumentWideLinks ?? true;
+        var firstAnchor = project?.Model?.AnchorsFirst ?? false;
         var links = linkScope is null
-            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide)
-            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide);
+            ? LinkTargets.ForNames(sources, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor)
+            : LinkTargets.ForScope(sources, linkScope, baseUrl, rootFolder, strictLinks, documentWide, firstAnchor);
         var parsed = MarkdownParser.Parse(sources, links);
 
         // The metadata key canvasnet-math: false turns TeX math off, which is only known once the front matter is read: a
@@ -437,6 +438,16 @@ public sealed class PrintMarkCompiler
             diagnostics.AddRange(themeDiagnostics);
         }
 
+        // The title of the PDF information: the title of the options, else the pdf-title template of the metadata (a project
+        // expanded it when it was loaded), else the title that the metadata and the fields use
+        var pdfTitle = title;
+        if (_options.Title is null)
+        {
+            pdfTitle = (project is null
+                ? DocumentMetadata.ExpandPdfTitle(plainMetadata, title, theme.Constants, false, diagnostics, null)
+                : project.Info.PdfTitle) ?? title;
+        }
+
         // A plain compilation reads the fonts of its theme sources here (a project loaded its fonts), and the images of the
         // layers through the library below. A theme source with a resolver of its own has its assets read through it when
         // the content resolver does not have them; the assets that host theme files name are read from the folder of the
@@ -465,7 +476,7 @@ public sealed class PrintMarkCompiler
         }
 
         var settings = new RenderSettings(
-            title,
+            pdfTitle,
             options.Author,
             options.Subject,
             options.Keywords,

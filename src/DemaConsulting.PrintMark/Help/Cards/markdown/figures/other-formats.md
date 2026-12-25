@@ -63,6 +63,12 @@ A fence with the class `draw` is drawn: ```` ```{.openscad .draw view=top} ````,
 form. Without it the block stays highlighted code. The attributes `caption=`, `alt=`, `width=`, and `height=`
 work as for other diagrams.
 
+## Equations in a fence
+
+A fence with the language `mathml` (or `mml`) draws its MathML as an equation figure, like `![Caption](x.mml)`:
+```` ```{.mathml caption="An equation" width=50%} ````, with `display=block` if wanted. Without `alt=` the text
+is the caption, or "MathML equation". MathML that cannot be drawn is shown as code with `PM0026`.
+
 ## Vector or pixels
 
 A page, a slide, a Visio page, a model, and a raster file are pixels by nature, so nothing is lost and no `PM0038` is

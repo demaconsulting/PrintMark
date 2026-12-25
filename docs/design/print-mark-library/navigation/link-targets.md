@@ -20,7 +20,9 @@ the normalized name with forward slashes. Keys are compared by the path identity
 scope uses. The static `None` is the set for a document without file knowledge: no inputs, no base address, not strict.
 A fourth setting, `DocumentWide` (on by default), tells the parser whether a link `#anchor` that names no heading of its
 own file may resolve to the one heading of another file that has the anchor (the Pandoc rule); the factories take it as
-an optional last argument.
+an optional last argument. A fifth setting, `FirstAnchorWins` (off by default), lets such a link resolve to the first of
+several other files in document order, as Pandoc does, instead of being reported; the factories take it after
+`documentWide`, and it has no effect when `DocumentWide` is off.
 
 #### Key Methods
 

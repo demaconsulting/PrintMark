@@ -36,7 +36,7 @@ PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
   character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists,
-  superscript and subscript, and the Pandoc constructs that older
+  superscript and subscript (also as HTML `<sup>` and `<sub>`), and the Pandoc constructs that older
   documents use: lists with letters and roman numerals, `{-}` and `{.unnumbered}` headings, page breaks, line blocks,
   simple, headerless, and multiline tables, and pictures inside a sentence; a `<br>` or a line ending in a metadata
   value breaks the line
@@ -49,16 +49,17 @@ PrintMark provides:
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
-  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be
-  vector, such as one with a pattern, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error;
-  letter and word spacing, font size keywords, and stretched view boxes stay vector, and a filter on a shape draws only
-  that element as pixels, with a note);
-  every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
-  Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link
-  to them; the options `theme`, `scale`, `size`, `background`, and `param-NAME` (`{scale=0.5}`, `flow.mmd#theme=dark`)
-  change how a picture is drawn, and an option that does nothing is reported (`PM0044`, an error with `--strict`); a
-  picture is judged by the size it is placed at, so an SVG that is tens of thousands of units wide is drawn, never
-  dropped, and every figure that has a problem is reported at its own line
+  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a `mathml` fence draws an
+  equation like an `.mml` file; a picture that cannot be vector, such as one with a pattern, falls back to pixels with a
+  warning, `PM0038`, which `--strict` makes an error; letter and word spacing, font size keywords, and stretched view
+  boxes stay vector, and a filter on a shape draws only that element as pixels, with a note); every other picture that
+  CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides, Visio pages (`.vsdx`,
+  `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link to them; the options
+  `theme`, `scale`, `size`, `background`, and `param-NAME` (`{scale=0.5}`, `flow.mmd#theme=dark`) change how a picture
+  is drawn (`{page=1 dpi=96}` sets the resolution of a PDF, slide, or Visio page, 36 to 1200, not its size), and an
+  option that does nothing is reported (`PM0044`, an error with `--strict`); a picture is judged by the size it is
+  placed at, so an SVG that is tens of thousands of units wide is drawn, never dropped, and every figure that has a
+  problem is reported at its own line
 - 💻 **Code Highlighting**: C#, PowerShell, JSON and JSON Lines, YAML, XML, shell (bash, sh, zsh), TOML, INI, Markdown,
   Python, JavaScript, TypeScript, SQL, Dockerfile, diff, Groovy, and nginx, with line numbers, highlighted lines, and
   captions
@@ -104,7 +105,9 @@ PrintMark provides:
   between a hyphen and a digit), then, only when the table is crowded, all natural points of a short id such as
   `SYS_REQ-001` (it stays whole at every separator until then), and last between characters (`PM0027`; the widest
   columns are cut first); text is never clipped, extracted text keeps the original token (no hint character,
-  no drawn hyphen), and a table with too many columns for the page scales its text down as a last resort
+  no drawn hyphen), and a table with too many columns for the page scales its text down as a last resort; the column
+  widths follow the content (the longest word of up to 70 characters at least, the text on one line at most) unless
+  the dashes of the separator row of a pipe table differ and ask for a ratio
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)

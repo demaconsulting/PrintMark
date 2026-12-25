@@ -89,6 +89,10 @@ footer, the project [[#project]] supplies them, and [[#text]] is the document.
 The groups work in every place that reads fields: header and footer cells, layer text, `when`, and `src`, the title and
 rows of signatories, and the `output` of a project.
 
+## The PDF title
+
+`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a title the host gives beats it.
+
 ## Line breaks in values
 
 A value may run over several lines where it is printed. Write `<br>` (also `<br/>` or `<br />`, in any case) in it, or

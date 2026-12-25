@@ -944,6 +944,8 @@ sections:
               - PrintMark-TableLayouter-FittingTables
               - PrintMark-TableLayouter-WrappingTables
               - PrintMark-TableLayouter-RelativeWidths
+              - PrintMark-TableLayouter-RatioYields
+              - PrintMark-TableLayouter-ContentWidths
               - PrintMark-TableLayouter-NarrowTables
               - PrintMark-BlockLayouter-TableRows
               - PrintMark-BlockLayouter-TableColumns
@@ -1216,6 +1218,8 @@ sections:
             tests:
               - LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption
               - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode
+              - LayoutSubsystem_FigureDiagram_MathMlDrawnAsEquation
+              - LayoutSubsystem_FigureFallback_InvalidMathMl_SourceShownAsCode
             children:
               - PrintMark-ImageLibrary-Diagrams
 

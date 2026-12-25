@@ -121,7 +121,11 @@ The forms are told apart as follows:
    rows of a **headerless table** (a **multiline** one when blank lines separate them, with every blank line starting
    a new row). Otherwise the lines in between are the header, the line of dashes under them must give the columns, and
    the rows run to the next line of dashes, which must exist: a **multiline table with a header**. The rows are
-   separated by blank lines; when there is no blank line between them every line is a row.
+   separated by blank lines; when there is no blank line between them every line is a row, except in a multiline table
+   with a header, where a line whose first column is empty and that has text in another column continues the row above
+   (`AddRows`, `ContinuesRow`). Pandoc itself reads all the lines between two blank lines as one row, so this is a
+   deliberate superset that matches the way such a table is written; blank lines still decide when there are any, and a
+   headerless or simple table keeps one row for every line.
 3. A top line of dash groups that fits neither (no closing line, no row, a header that is not followed by dash groups)
    is a problem. A top line that is a single group of dashes and fits no form is nothing: it is a rule, or the line
    under a heading.

@@ -756,6 +756,23 @@ sections:
                   - PictureOptions_Read_ReadsTheThreeOptionsAndMarksInvalidValues
                   - PrintMarkCompiler_Compile_UnusableOptionValue_IsPM0025
 
+              - id: PrintMark-ImageLibrary-PictureDpi
+                title: >-
+                  The ImageLibrary shall draw the pixels of a PDF page, a slide, or a Visio page at the resolution that
+                  the dpi option of the picture gives (36 to 1200) in place of the dots per inch of the figure style,
+                  without changing the size the picture is placed at, shall not give the option to CanvasNet, and shall
+                  remember two pictures of one file that differ in it as two pictures.
+                justification: |
+                  Documents written for another tool choose the sharpness of a page with dpi; honoring it as a
+                  resolution and never as a size keeps the layout of the document the same as without it, and
+                  keeping the option from CanvasNet avoids its refusal of the option together with the width that
+                  the picture is drawn at.
+                tests:
+                  - ImageLibrary_TryGetPicture_PdfPageDpi_SetsThePixelsAndNotThePlacedSize
+                  - ImageLibrary_TryGetPicture_PdfPageDpi_SameAsStyleChangesNothingAndLastWins
+                  - ImageLibrary_TryGetPicture_SlideDpi_SetsThePixelsAndIsDeterministic
+                  - PictureOptions_Read_ReadsDpiWithinBoundsAndNeverGivesItToCanvasNet
+                  - PictureRef_TryReadDpi_AcceptsOnlyNumbersFrom36To1200
               - id: PrintMark-ImageLibrary-PixelKinds
                 title: >-
                   The ImageLibrary shall draw a page of a PDF file, a slide, a page of a Visio drawing, and an OpenSCAD

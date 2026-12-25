@@ -364,6 +364,22 @@ sections:
                 tests:
                   - LineBreaker_NaturalWidths_ChunksAndForcedBreaks_GiveNarrowestAndWidest
 
+              - id: PrintMark-LineBreaker-WholeTokenLimit
+                title: >-
+                  The LineBreaker shall, for the widths that table layout reads, count a token of more than 70
+                  characters at its widest stretch between natural points (not at its whole width) as the width at which
+                  every word stays whole, keep a token of up to 70 characters, a token without natural points, and a
+                  picture as they were, and shall measure the narrowest and widest width of the signatory layout without
+                  that limit.
+                justification: |
+                  A table of generated test names keeps the names of up to 70 characters whole where the table has
+                  room, but one name of 100 characters must not push every other column down the break ladder: it
+                  breaks at its natural points instead. The signatory layout measures its own columns and must not
+                  change.
+                tests:
+                  - LineBreaker_NaturalWidthsLadder_TokenOverTheLimit_CountsItsWidestStretchAtRungOne
+                  - BlockLayouter_Layout_SeventyCharacterTokenAndOneGlyphFloor_KeepTheLadder
+
               - id: PrintMark-LineBreaker-StyledPreformattedWrap
                 title: >-
                   The LineBreaker shall wrap a line of preformatted text that is made of pieces in different styles

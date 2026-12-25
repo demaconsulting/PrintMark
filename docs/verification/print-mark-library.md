@@ -200,6 +200,10 @@ with an independent reader.
   of the first because the dashes give it its width.
 - `PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic` (`PrintMark-Lib-PandocTables`): The document with every
   table form has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow` (`PrintMark-Lib-PandocTables`): The
+  multiline table of the issue, whose last cell wraps over two source lines, is a PDF/A-3u table of a header row and two
+  body rows (three rows, three header cells, six body cells), the text of both lines is in the one cell, nothing is
+  reported, the structure is accessible, and the same bytes come out twice.
 - `PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict` (`PrintMark-Lib-PandocTablesReported`): A header
   with a line of dash groups and no row gives the diagnostic `PM0050` as a warning and a successful compilation, and as
   an error and a failed compilation in a strict project; in both the text is printed and is no table and no heading.
@@ -250,6 +254,15 @@ with an independent reader.
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
   different lines, and has seven `PM0004` warnings and nothing else.
+- `PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms` (`PrintMark-Lib-InlineFormatting`): The table
+  and paragraph of #67 with `<sup>` and `<sub>` give no diagnostic, extract as `107 s-1`, `H2O`, and `mm/s2, CO2` with
+  the same glyph sizes and baseline shifts as the `^..^` and `~..~` forms, are identical in a second build, and pass the
+  PDF/A (`A3a`, `A3u`) and accessibility checks.
+- `PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine` (`PrintMark-Lib-InlineFormatting`): `<del>`,
+  `<s>`, and `<strike>` each add the painted line of a strikethrough and report nothing.
+- `PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText` (`PrintMark-Lib-InlineFormatting`): The two
+  paragraphs of #68 give no diagnostic, extract with every interval bracket (`[10, 20) next to a link.`), are identical
+  in a second build, and pass the PDF/A (`A3a`, `A3u`) and accessibility checks.
 - `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
   reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.
@@ -357,6 +370,9 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
+- `PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle` (`PrintMark-Lib-Metadata`): A `pdf-title`
+  template in the front matter is the title of the information dictionary and of the XMP metadata, the outline keeps
+  the heading, the file is valid PDF/A-3 and PDF/UA, and a title option wins.
 - `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal
@@ -1051,6 +1067,11 @@ reads the PDF file back.
   repeated on the next page as decoration, and the accessibility checker reports nothing.
 - `PrintMarkLibrary_Tables_GridTableColumnSpan_IsOneCellInTheStructure` (`PrintMark-Lib-Tables`): A grid table with a
   cell that spans two columns has that cell once among its data cells, next to its header cells, and no diagnostic.
+- `PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths` (`PrintMark-Lib-Tables`,
+  `PrintMark-TableLayouter-ContentWidths`): The two tables of the issue with separator rows of equal dashes compile with
+  no diagnostic, the identifiers are on one line each, "Failed" starts less than 15 % of the text width after "Passed"
+  (the numeric columns are narrow), the output is the same on a second run, and the accessibility checker reports
+  nothing.
 - `PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo` (`PrintMark-Lib-TableRowSpans`): A grid table
   whose first cell spans two rows has every cell once, and exactly one information (`PM0001`) names the source and the
   line.
@@ -1078,6 +1099,15 @@ reads the PDF file back.
   the build in a strict project.
 - `PrintMarkLibrary_PictureOptions_SizeWithScale_IsAPictureThatCannotBeDrawn` (`PrintMark-Lib-PictureOptionsReported`):
   A size together with a scale is the warning `PM0025`, no image is drawn, and the line that names the image is written.
+- `PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic`
+  (`PrintMark-Lib-PictureOptions`): A strict PDF/A-3u project with `![Page](spec.pdf){page=1 dpi=96 width=2in}` gives no
+  diagnostic, no PDF/A or accessibility finding, one figure, an image 192 pixels wide (384 at `dpi=192`, and the 600 of
+  the figure style without it, or with `dpi=300`, which is the same file), the same placed size for all of them, and
+  the same bytes when compiled again.
+- `PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject`
+  (`PrintMark-Lib-PictureOptionsReported`): A `dpi` of 35, 1201, or `abc` on a PDF page, and a `dpi` on a PNG file or a
+  diagram, are one `PM0044` warning that names the value in a project that is not strict (the document is written), and
+  an error that fails the build in a strict project.
 - `PrintMarkLibrary_WideFigures_WideSvg_EveryFileAccess_IsDrawnAsVectors` (`PrintMark-Lib-WideFigures`, in
   `PrintMarkLibraryWideFigureTests.cs`): The three figures of the issue (a 12000 by 600 SVG with a marker and a label
   filter, with no width, with a width of 600 pixels, and with the full width) are drawn as vectors with no diagnostic,
@@ -1620,10 +1650,28 @@ The brace form of diagram fences and the links to headings of other files are in
   `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile`: with the key off the same links are
   PM0028 errors; an anchor of two other files is PM0043 and PM0028, with the files named; a Pandoc defaults file gets
   the links.
+- `PrintMarkLibraryFenceAndLinkParity_PandocDefaults_AnchorsFirst_LinksToTheFirstFileWithTheAnchor`: a Pandoc defaults
+  file with three files that share an anchor is a PM0043 error in a strict build, whose message names the first file in
+  document order; with `x-printmark: {anchors: first}` the strict build succeeds with no PM0043 or PM0028, the link
+  annotation goes to the heading of that first file, and two compiles give the same bytes.
 - `PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant` and
   `PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant`: two compiles give the same
   bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
   accessibility finding.
+
+The `mathml` fence is in the same file (`PrintMark-Lib-MathMlFences`):
+
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings`: the two fences of the issue, compiled
+  as a strict project, are two Figure elements (alternative texts "MathML equation" and "An equation") with one numbered
+  caption, no listing, no MathML text, no report, and no accessibility finding.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture`: the fence with a caption and a width gives
+  the same bytes as `![An equation](x.mml){width=40%}`, and `alt=` is the alternative text of the figure.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026`: text that is not MathML, unfinished MathML,
+  and an empty fence are one PM0026 error in a strict project, on the line of the fence, with the source shown as code
+  and no Figure element.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant`: two compiles give the same bytes,
+  at the PDF/A levels a3a, a3b, and a3u, with the alternative text on both Figure elements and no PDF/A or accessibility
+  finding.
 
 #### TeX math
 

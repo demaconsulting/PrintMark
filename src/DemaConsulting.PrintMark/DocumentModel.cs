@@ -734,6 +734,37 @@ internal sealed record PictureRef(
     IReadOnlyList<KeyValuePair<string, string>>? Options = null)
 {
     /// <summary>
+    ///     The lowest resolution in pixels per inch that <c>dpi</c> may ask for (the same as the <c>dpi</c> of a figure style).
+    /// </summary>
+    public const double MinDpi = 36;
+
+    /// <summary>
+    ///     The highest resolution in pixels per inch that <c>dpi</c> may ask for (the same as the <c>dpi</c> of a figure style).
+    /// </summary>
+    public const double MaxDpi = 1200;
+
+    /// <summary>
+    ///     Tells whether a picture of a kind is drawn from a page that has a resolution: a PDF page, a PowerPoint slide, or a
+    ///     Visio page (the only kinds whose pixels <c>dpi</c> sets).
+    /// </summary>
+    /// <param name="extension">The kind of the picture as a file extension with the dot, in any case.</param>
+    /// <returns><see langword="true"/> for the kinds that take <c>dpi</c>.</returns>
+    public static bool TakesDpi(string extension) =>
+        extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+        || extension.Equals(".pptx", StringComparison.OrdinalIgnoreCase)
+        || extension.Equals(".vsdx", StringComparison.OrdinalIgnoreCase)
+        || extension.Equals(".vsdm", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Reads the value of <c>dpi</c>: a number from 36 to 1200 written with a point as the decimal separator.
+    /// </summary>
+    /// <param name="text">The value as written.</param>
+    /// <param name="dpi">Receives the resolution.</param>
+    /// <returns><see langword="true"/> when the text is a number in range.</returns>
+    public static bool TryReadDpi(string text, out double dpi) =>
+        double.TryParse(text.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dpi) && dpi >= MinDpi && dpi <= MaxDpi;
+
+    /// <summary>
     ///     Gets the address of the picture as the author wrote it (the path and its fragment), for messages; <see langword="null"/>
     ///     for a diagram written inline.
     /// </summary>

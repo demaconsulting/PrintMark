@@ -177,6 +177,14 @@ internal sealed record ProjectFile(
     public bool DocumentWideLinks { get; init; } = true;
 
     /// <summary>
+    ///     Gets a value indicating whether a document-wide link to an anchor that several other files have resolves to the
+    ///     first of them in document order, as Pandoc does, instead of being reported as ambiguous (<c>PM0043</c>). It is
+    ///     read from <c>anchors: first</c> in the <c>x-printmark</c> key of a Pandoc defaults file; a native project file
+    ///     has no such key, so it is <see langword="false"/>.
+    /// </summary>
+    public bool AnchorsFirst { get; init; }
+
+    /// <summary>
     ///     Gets the PDF/A level from <c>pdfa</c>, or <see langword="null"/> when the project does not set one.
     /// </summary>
     public PdfALevel? PdfA { get; init; }

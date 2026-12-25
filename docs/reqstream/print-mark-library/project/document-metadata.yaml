@@ -244,3 +244,22 @@ sections:
                   - DocumentMetadata_ToPdfInfo_ScalarKeywordsAndNothingElse_MapsKeywordsOnly
                   - DocumentMetadata_ToPdfInfo_BlankAndPrecedence_FallBackInOrder
                   - DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames
+
+              - id: PrintMark-DocumentMetadata-PdfTitle
+                title: >-
+                  The DocumentMetadata shall expand the `pdf-title` template of the metadata, a field template with the
+                  syntax and the diagnostics of the cells of a page header (`title` falling back to the first heading,
+                  then the first file name; a missing field reported with the code PM0015, a warning when strict; a
+                  field that is only known while pages are laid out reported with the code PM0016 as an error), to the
+                  title of the PDF information, collapsing white space, and shall give no title, so that `title` stays
+                  the title of the PDF information, when there is no template, when the expansion reported an error, or
+                  when it came out empty (which it reports).
+                justification: |
+                  A controlled document is found by its number and its title together; the header already builds such a
+                  line from fields, so the title of the PDF information must be able to use the same template instead of
+                  a second, hand-written copy that drifts away from the metadata.
+                tests:
+                  - DocumentMetadata_ExpandPdfTitle_NoTemplate_GivesNothing
+                  - DocumentMetadata_ExpandPdfTitle_Template_ExpandsLikeAHeaderCell
+                  - PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules
+                  - PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells

@@ -433,7 +433,8 @@ cell (Table, THead, TBody, TR, TH, TD), the flat inline content of the cells, an
 short row does not reach, so that the structure is regular. Second it measures every cell with
 `LineBreaker.NaturalWidthsLadder` (plus the padding) and asks `TableLayouter` for the widths of every column at the five
 rungs of the break ladder (`MeasureColumnTiers`) and for the widths that fit the frame (`Fit`: the relative widths of
-the source when they cover every column; a full-width style fills the frame). The cell text has the `table.break-tokens`
+the source when they cover every column and the table can keep its whole words in them, otherwise the content; a
+full-width style fills the frame). The cell text has the `table.break-tokens`
 flag. When the fit is at the character rung (some word has to be broken between characters) a warning (`PM0027`) is
 reported with the message that words are broken between characters. When even one character per line does not fit in
 every column (rung 6) the layout scales the text of the table by the scale of the fit (the size of the text and of the

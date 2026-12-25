@@ -155,6 +155,17 @@ sections:
                 tests:
                   - LinkTargets_ForNames_DocumentWide_DefaultsOnAndCanBeTurnedOff
 
+              - id: PrintMark-LinkTargets-FirstAnchor
+                title: >-
+                  The LinkTargets shall carry a setting that lets a link to an anchor that several other files have
+                  resolve to the first of them in document order, which is off by default and for targets without file
+                  knowledge.
+                justification: |
+                  Pandoc picks the first heading in document order when several files have an identifier; a document
+                  built that way must be able to keep its links, while everything else keeps the report.
+                tests:
+                  - LinkTargets_ForNames_FirstAnchorWins_DefaultsOffAndIsKept
+
               - id: PrintMark-LinkTargets-Arguments
                 title: >-
                   The LinkTargets shall reject a missing list of input files when it is created.

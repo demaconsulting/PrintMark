@@ -235,6 +235,12 @@ others, or a diagnostic out of the order of the stages is a failure.
 - `PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject`: a front matter block whose root
   is a list is a warning at its file and line and the heading is still the title; a language that is not a language tag
   is an error and the result is not successful.
+- `PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle`: a project with a `pdf-title` template (a document
+  number, the title, and an optional subtitle group) gives the expanded text as the Info title and as the XMP
+  `dc:title`, the file is valid PDF/A-3 and PDF/UA, and a second compilation gives the same title.
+- `PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate`: the title of the compiler options and
+  the title of the project overrides win over the template, the template wins over `title`, and the front matter of
+  plain sources works the same way.
 - `PrintMarkProject_Load_InvalidArguments_ThrowArgumentExceptions`: a null scope, a null or white-space path, and a null
   or empty list of files are rejected; a missing project file is an error of the project, not an exception.
 - `PrintMarkProject_LoadFiles_MarkdownFilesOnly_AreOneDocumentWithTheOverrides`: a list of files compiles with the title

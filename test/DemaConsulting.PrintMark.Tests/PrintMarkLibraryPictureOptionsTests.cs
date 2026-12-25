@@ -90,6 +90,84 @@ public class PrintMarkLibraryPictureOptionsTests
     }
 
     /// <summary>
+    ///     Proves the issue's <c>{page=1 dpi=96}</c> as a user runs it: no PM0044 even in a strict project, a valid PDF/A-3
+    ///     file with an accessible structure, the same bytes every time; <c>dpi</c> sets the pixels of the page (the image
+    ///     is twice as wide at 192 as at 96) and not its placed size, the default is unchanged by a <c>dpi</c> equal to the
+    ///     one of the figure style, and a different <c>dpi</c> gives a different file.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PictureOptions_DpiOnAPdfPage_SetsThePixelsNotTheSizeAndIsDeterministic()
+    {
+        // Act
+        var (low, result) = Build("![Page](spec.pdf){page=1 dpi=96 width=2in}\n", true, PdfALevel.A3u);
+        var (again, _) = Build("![Page](spec.pdf){page=1 dpi=96 width=2in}\n", true, PdfALevel.A3u);
+        var (high, _) = Build("![Page](spec.pdf){page=1 dpi=192 width=2in}\n", true, PdfALevel.A3u);
+        var (plain, _) = Build("![Page](spec.pdf){page=1 width=2in}\n", true, PdfALevel.A3u);
+        var (styleDpi, _) = Build("![Page](spec.pdf){page=1 dpi=300 width=2in}\n", true, PdfALevel.A3u);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => $"{d.Severity} {d.Code} {d.Message}")));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity >= DiagnosticSeverity.Warning);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
+        Assert.Equal(low, again);
+        Assert.NotEqual(low, high);
+        Assert.NotEqual(low, plain);
+        Assert.Equal(plain, styleDpi);
+        using var readback = PdfReadback.Open(low);
+        Assert.Equal(1, readback.Elements.Count(element => element.Type == "Figure"));
+        Assert.Empty(readback.AccessibilityIssues);
+        Assert.Equal(192, ImageWidth(low));
+        Assert.Equal(384, ImageWidth(high));
+        Assert.Equal(600, ImageWidth(plain));
+        Assert.Equal(PlacedSize(low), PlacedSize(high));
+        Assert.Equal(PlacedSize(low), PlacedSize(plain));
+        Assert.Equal(144, PlacedSize(low).Width, 0.5);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>dpi</c> that cannot be used (out of range, not a number, or on a picture that has no resolution)
+    ///     is a PM0044 warning with the document written at the dpi of the figure style, and an error in a strict project.
+    /// </summary>
+    /// <param name="markdown">The Markdown.</param>
+    [Theory]
+    [InlineData("![x](spec.pdf){page=1 dpi=35}\n")]
+    [InlineData("![x](spec.pdf){page=1 dpi=1201}\n")]
+    [InlineData("![x](spec.pdf){page=1 dpi=abc}\n")]
+    [InlineData("![x](photo.png){dpi=96}\n")]
+    [InlineData("![x](d.mmd){dpi=96}\n")]
+    public void PrintMarkLibrary_PictureOptions_DpiThatCannotBeUsed_WarnsAndFailsAStrictProject(string markdown)
+    {
+        // Act
+        var (pdf, lax) = Build(markdown, false);
+        var (_, strict) = Build(markdown, true);
+
+        // Assert
+        Assert.True(lax.Success);
+        Assert.NotEmpty(pdf);
+        var warning = Assert.Single(lax.Diagnostics, d => d.Code == DiagnosticCodes.PictureOptionIgnored);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("'dpi=", warning.Message, StringComparison.Ordinal);
+        Assert.False(strict.Success);
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.PictureOptionIgnored && d.Severity == DiagnosticSeverity.Error);
+    }
+
+    private static int ImageWidth(byte[] pdf)
+    {
+        var raw = System.Text.Encoding.Latin1.GetString(pdf);
+        var match = System.Text.RegularExpressions.Regex.Match(raw, @"/Subtype\s*/Image\b[^>]*?/Width\s+(\d+)|/Width\s+(\d+)[^>]*?/Subtype\s*/Image", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.True(match.Success, "no image object");
+        return int.Parse(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static (double Width, double Height) PlacedSize(byte[] pdf)
+    {
+        var raw = System.Text.Encoding.Latin1.GetString(pdf);
+        var match = System.Text.RegularExpressions.Regex.Match(raw, @"q\s+([\d.]+)\s+0\s+0\s+([\d.]+)\s+[\d.-]+\s+[\d.-]+\s+cm\s*/\w+\s+Do", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.True(match.Success, "no placed image");
+        return (double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), double.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
     ///     Proves that a value that cannot be used (a size together with a scale) is a picture that cannot be drawn, reported
     ///     as PM0025, and not as an option that does nothing, and that the line of text that names the image is written.
     /// </summary>

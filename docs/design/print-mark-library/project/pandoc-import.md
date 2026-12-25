@@ -48,18 +48,19 @@ case. `root`, `path`, and `diagnostics` are not null.
    key that is neither mapped nor steering is an unknown key (`PM0013`) with the nearest key. Each report has the line
    of the key. The key `x-printmark` is free-form by its prefix and is read in steps 2 and 6.
 2. Chooses the base folder: the host choice if given, else `x-printmark.base` (`working` or `defaults-file`; any other
-   value is an error), else the working folder.
+   value is an error), else the working folder. Reads `x-printmark.anchors` (`first` or `report`, the default; any other
+   value is an error) the same way, for the model (`ProjectFile.AnchorsFirst`).
 3. Resolves `input-files` and `input-file`, `metadata-files` and `metadata-file`, and `resource-path` relative to that
    base (the working folder is the base
    folder of the scope, so Pandoc paths stay as written), with `${.}` for the folder of the defaults file.
 4. Reads `variables` and `metadata` as metadata and layers them, variables first, so that metadata wins.
 5. `number-sections: true` turns heading numbers on.
 6. Checks both `table-of-contents` and `toc` (each must be `true` or `false`, whichever order they are written in, and
-   an error for one is reported even when the other is true). When `x-printmark` holds more than `base`, it is a frame
-   (see "Base Folder and Frame" below) and the result is the merge of the frame with what steps 3 to 6 read. Otherwise,
-   when either key is true, adds one table of contents part (`toc`) with its depth from `toc-depth` (1 to 6), then one
-   content part `body` with the input files; no input files is an error at the line where the map of the defaults
-   starts.
+   an error for one is reported even when the other is true). When `x-printmark` holds more than `base` and `anchors`,
+   it is a frame (see "Base Folder and Frame" below) and the result is the merge of the frame with what steps 3 to 6
+   read. Otherwise, when either key is true, adds one table of contents part (`toc`) with its depth from `toc-depth` (1
+   to 6), then one content part `body` with the input files; no input files is an error at the line where the map of the
+   defaults starts.
 
 Postconditions: the result is null after an error (any error reported during this call); otherwise a model with the
 implicit run `main`, no theme files, and no overrides, whose parts are an optional `toc` part followed by the `body`
@@ -76,12 +77,15 @@ and otherwise it is not chosen. It applies to `input-files`, `metadata-files`, a
 means the folder of the defaults file. The loader adds a hint to the missing-file error of a Pandoc input that exists
 beside the defaults file; nothing is guessed or switched silently.
 
-**Frame.** The keys of `x-printmark` other than `base` and `project` are keys of a native project file. They are read by
-`ProjectFile.Parse` from a synthetic root map (`printmark: 1` plus those entries), so the schema, the errors, the line
-numbers, and the unknown-key hints are those of a project file; their paths are relative to the folder of the defaults
-file, which is the folder of the model. `x-printmark.project` names a native project file instead (a path relative to
-the defaults file, read by the loader through the scope and handed in as `loadProject`); the two forms cannot be
-combined. The model of that file keeps its own path and folder.
+**Frame.** The keys of `x-printmark` other than `base`, `anchors`, and `project` are keys of a native project file. They
+are read by `ProjectFile.Parse` from a synthetic root map (`printmark: 1` plus those entries), so the schema, the
+errors, the line numbers, and the unknown-key hints are those of a project file; their paths are relative to the folder
+of the defaults file, which is the folder of the model. `x-printmark.project` names a native project file instead (a
+path relative to the defaults file, read by the loader through the scope and handed in as `loadProject`); the two forms
+cannot be combined. The model of that file keeps its own path and folder. `anchors` is a setting of the defaults file,
+not a key of a native project (a project file reports it as an unknown key); it is set on the model of the frame, also
+when `project` names the native file, and also when `x-printmark` holds only `base` and `anchors` (which is not a
+frame).
 
 **Input.** The text `${input-files}` as an entry of the `files` of one content part stands for the `input-files`, in the
 order written, among any other entries. A frame with neither `files` nor `parts` gets one `body` part with the token.

@@ -82,6 +82,13 @@ and never lets a bad picture stop the document.
   instead of them (`PictureOptions.ForRedraw`): a `size` becomes the width and the height in the proportions of the box
   (so the box keeps its margins), within 8192 pixels, and a `scale` is dropped (the proportions are those of the natural
   drawing). The `background` stays.
+- **The resolution of a page** (`dpi`, `PrintMark-ImageLibrary-PictureDpi`). A PDF page, a slide, and a Visio page take
+  `dpi` (36 to 1200; `PictureRef.TakesDpi` and `PictureRef.TryReadDpi`, which the parser uses as well). It is
+  PrintMark's own: `Source.Request` takes it out of the attributes before CanvasNet is given them (CanvasNet reads it
+  too, but refuses a width with it), `PictureOptions.Read` reads it (`Dpi`), and `TryGetPicture` replaces the `Dpi` of
+  the figure style with it for that picture, so the render key, the width of the pixels (`TargetSize`), and the note
+  about a lowered resolution use it. It never changes the natural size or the size the picture is placed at. The parser
+  keeps it only for those kinds and only in range, so the library does not see another.
 - **The cache key of a source** includes the options, written once in a normal form (`PictureOptions.KeyOf`: the fixed
   names in lower case, a repeated name counted once with its last value, the options sorted by name, and the case of
   the name of a model variable or chart parameter kept), so two sets of options of one file are two pictures and one set

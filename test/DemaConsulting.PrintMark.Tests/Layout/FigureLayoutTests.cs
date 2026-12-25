@@ -487,6 +487,52 @@ public class FigureLayoutTests
     // ----- fallbacks -----
 
     /// <summary>
+    ///     Proves that a MathML fence is drawn as an equation figure: the width, the caption, and the alternative text
+    ///     (the default and <c>alt=</c>) are those of a picture, nothing is reported, and the source is not shown as code.
+    /// </summary>
+    [Theory]
+    [InlineData("```mathml {caption=\"An equation\" width=50%}\n", "An equation")]
+    [InlineData("```{.mathml caption=\"An equation\" width=50% alt=\"x equals one\"}\n", "x equals one")]
+    [InlineData("```mathml {width=50%}\n", "MathML equation")]
+    public void LayoutSubsystem_FigureDiagram_MathMlDrawnAsEquation(string opening, string alt)
+    {
+        // Arrange
+        using var workspace = new FigureWorkspace();
+
+        // Act
+        var layout = workspace.Layout(opening + "<math><mi>x</mi><mo>=</mo><mn>1</mn></math>\n```\n");
+        var image = Assert.Single(FigureWorkspace.Images(layout)).Image;
+
+        // Assert
+        Assert.Empty(layout.Diagnostics);
+        Assert.Equal(ContentWidth * 0.5, image.Bounds.Width, 0.001);
+        Assert.Equal(alt, image.Node!.Alt);
+        Assert.DoesNotContain(FigureWorkspace.Lines(layout), entry => entry.Line.Text.Contains("<math>", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that a MathML fence with an error or with nothing in it is reported (PM0026) and its source is shown as
+    ///     code instead, naming the equation.
+    /// </summary>
+    [Theory]
+    [InlineData("<math><mi>x</mi>")]
+    [InlineData("this is not MathML")]
+    [InlineData("")]
+    public void LayoutSubsystem_FigureFallback_InvalidMathMl_SourceShownAsCode(string source)
+    {
+        // Act
+        using var workspace = new FigureWorkspace();
+        var layout = workspace.Layout("```mathml\n" + source + "\n```\n");
+
+        // Assert
+        Assert.Empty(FigureWorkspace.Images(layout));
+        var diagnostic = Assert.Single(layout.Diagnostics);
+        Assert.Equal(DiagnosticCodes.DiagramRenderFailed, diagnostic.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(1, diagnostic.Line);
+    }
+
+    /// <summary>
     ///     Proves that a missing image is reported (PM0024 with the line) and replaced by a line of text naming it.
     /// </summary>
     [Fact]

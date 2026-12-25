@@ -33,7 +33,7 @@ readable text and is reported with a diagnostic, so a build never fails because 
 | Simple, headerless, and multiline tables | A real table as well, see *Pandoc Syntax* |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
 | An image inside a sentence | A picture drawn on the line, see *Pictures Inside a Sentence* |
-| A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
+| A fenced `mermaid`, `plantuml`, `vega-lite`, or `mathml` block | A drawn diagram or equation, see *Diagrams* |
 | A fenced div, `::: warning` | An admonition box, see *Admonitions* |
 | Links, autolinks, and bare addresses | Clickable links in the link color, see *Links, Contents, and Bookmarks* |
 
@@ -81,6 +81,9 @@ raised or lowered from the line, without changing the height of the line, the wo
 finds, or the structure. White space is not allowed between the markers: to put a space in, escape it with a backslash
 (`P~a\ cat~`), which makes it a no-break space, and a pair of markers around text that has a blank is written as typed.
 The size, the rise, and the drop are the `script-scale`, `superscript-rise`, and `subscript-drop` keys of `typography`.
+The HTML tags `<sup>7</sup>` and `<sub>2</sub>` draw exactly the same way (`10<sup>7</sup>`, `H<sub>2</sub>O`), also in
+table cells, headings, link text, and emphasis, with nested content kept and no diagnostic; white space inside the tags
+is allowed, because they leave no doubt where the script ends.
 
 Strikethrough is written with two tildes (`~~old~~`) and is unchanged. A single tilde is a subscript, as in Pandoc, so a
 document that used `~old~` for strikethrough must change it to `~~old~~`.
@@ -244,10 +247,15 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | An equation that cannot be drawn | The TeX source is written, in any place | `PM0045` |
 
 A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition. In running text the tag
-of a known HTML element (`<span>`, `<sup>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break,
-also in a table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), strikethrough (`<s>`, `<del>`),
-and code (`<code>`, `<kbd>`) apply that style. A tag of any other name, such as `<file>` or `<path>` written as a
-placeholder, is written as typed, so it stays visible.
+of a known HTML element (`<span>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break, also in a
+table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), strikethrough (`<s>`, `<del>`,
+`<strike>`), superscript (`<sup>`), subscript (`<sub>`), and code (`<code>`, `<kbd>`) apply that style. `<sup>`,
+`<sub>`, `<del>`, `<s>`, and `<strike>` are not reported when their tags pair; a tag of them without its partner is
+dropped and reported with `PM0004`. A tag of any other name, such as `<file>` or `<path>` written as a placeholder, is
+written as typed, so it stays visible.
+
+A square bracket that does not start a link is an ordinary character, as in CommonMark and Pandoc: interval notation
+such as `[0, 360)` or `[10, 20)` is printed as typed, also in a paragraph that holds a real link, and is not reported.
 
 ## Headings
 
@@ -292,36 +300,45 @@ A trailing `{#tbl:id}` in a caption is removed. The theme decides the colors, bo
 caption goes above or below, see *Themes*. A colon line is a caption only next to a table (below a pipe table, or above
 a pipe or grid table, with a blank line before it); under a line of text it is a definition, see *Lists and Scripts*.
 
-Column widths follow the content: every column gets at least the room its longest word needs, and the rest is shared in
-proportion to how much wider each column would like to be. The `width` key of the table style decides whether a table
+Column widths follow the content, as in an automatic table of CSS: a column is at least as wide as its longest
+unbreakable word (a word of up to 70 characters is kept whole while the table has the room) and at most as wide as its
+text on one line. A table whose columns all fit on a line uses those widths; otherwise every column starts at its
+narrowest width and the room that is left goes to the columns that wrap most, so a short column of numbers stays narrow
+and a column of prose or test names gets the free width. The `width` key of the table style decides whether a table
 always fills the content width (`full`, the default), is only as wide as its content needs (`auto`), or is a share of
 the content width (`80%`, any percentage above 0 and up to 100; `100%` is the same as `full`), see *Themes* for the
-table style. When the longest source line of a pipe table is more than 72 characters, the widths follow the number of
-dashes in the separator row, as in Pandoc. Keep the source lines short, or set the dashes on purpose. The header row
-repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell that spans
-columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written as plain
-text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path, an id) goes
-down a fixed ladder, each word only as far as it needs: it keeps its spaces, then breaks after `_`, `.`, `/`, `\`, `-`,
-or `:` and at a camelCase boundary (never between a hyphen and the digit after it), then, only when the table is still
-too narrow, a short id such as `SYS_REQ-001` breaks at all its natural points (every one of `_ . / \ - :` and camelCase
-boundaries, also a hyphen before a digit), and last a piece that is still too wide breaks anywhere. No hyphen is drawn,
-and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as the
-requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any separator while the table allows it: the column is at
-least as wide as the whole id wherever the table has room, even when the dashes of the separator row give the column
-less, and the columns of long words give up their width first. The column widths take the breaks of long words into
-account, so one column that holds a very long word (a hash) does not break the ids in the other columns. The ladder is
-strict: a word breaks at its spaces first, then at the break hints that you wrote (`<wbr>`, a zero-width space, `&shy;`,
-see *Break Hints*), then at the natural points of a long word, then at all natural points of a short id, and last
-between characters. When the table is too narrow for the whole words, the columns give up width rung by rung, and when
-even that is not enough for one character per line the widest columns are cut first (a column whose words still fit is
-not cut because another column holds a hash). When words must be broken between characters the table is reported
-(`PM0027`, a warning); when the table has so many columns that not even one character per line fits in each, the text of
-the table is made smaller until it fits and `PM0027` says so (use a landscape part or fewer columns). The
-`break-tokens` key of the table style decides what a long word does: `true` (the default) keeps a word whole while it
-fits a line and uses the ladder when it does not; `false` skips the natural points and the ids' points (a word that is
-too wide for its column breaks between characters, so text never overflows) but keeps the standard Unicode (UAX #14)
-wrapping after a hyphen: a hyphenated word of more than 20 characters wraps after each of its hyphens, as ordinary text
-does, never before a digit. The setting switches off the extra rules of PrintMark, not the standard line breaking.
+table style. The separator row of a pipe table gives the widths only on purpose, as in Pandoc: when the longest source
+line of a table is more than 72 characters and the dashes of the separator row differ (`|----|------------|---|`), the
+widths follow the number of dashes. A separator row whose cells all have the same number of dashes (`| --- | --- |`,
+`|------|------|`), or no more than three dashes each (`|-|--|---|`), carries no ratio and the content decides. A column
+is never given less than its longest word by the dashes while the table has room; when the dashes would break whole
+words that the content layout can keep without breaking between characters, the dashes are dropped for that table. The
+header row repeats on every page that continues a table, unless the theme turns that off. Cells hold inline text. A cell
+that spans columns works in a grid table. A row span is not supported, and a list or a code block in a cell is written
+as plain text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path, an
+id) goes down a fixed ladder, each word only as far as it needs: it keeps its spaces, then breaks after `_`, `.`, `/`,
+`\`, `-`, or `:` and at a camelCase boundary (never between a hyphen and the digit after it), then, only when the table
+is still too narrow, a short id such as `SYS_REQ-001` breaks at all its natural points (every one of `_ . / \ - :` and
+camelCase boundaries, also a hyphen before a digit), and last a piece that is still too wide breaks anywhere. No hyphen
+is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as
+the requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any separator while the table allows it: the column is
+at least as wide as the whole id wherever the table has room, even when the dashes of the separator row give the column
+less, and the columns of long words give up their width first. A word of more than 70 characters does not ask the table
+for its whole width: it needs only its widest piece between natural points, so one very long name does not break the ids
+in the other columns. The column widths take the breaks of long words into account, so one column that holds a very long
+word (a hash) does not break the ids in the other columns. The ladder is strict: a word breaks at its spaces first, then
+at the break hints that you wrote (`<wbr>`, a zero-width space, `&shy;`, see *Break Hints*), then at the natural points
+of a long word, then at all natural points of a short id, and last between characters. When the table is too narrow for
+the whole words, the columns give up width rung by rung, and when even that is not enough for one character per line the
+widest columns are cut first (a column whose words still fit is not cut because another column holds a hash). When words
+must be broken between characters the table is reported (`PM0027`, a warning); when the table has so many columns that
+not even one character per line fits in each, the text of the table is made smaller until it fits and `PM0027` says so
+(use a landscape part or fewer columns). The `break-tokens` key of the table style decides what a long word does: `true`
+(the default) keeps a word whole while it fits a line and uses the ladder when it does not; `false` skips the natural
+points and the ids' points (a word that is too wide for its column breaks between characters, so text never overflows)
+but keeps the standard Unicode (UAX #14) wrapping after a hyphen: a hyphenated word of more than 20 characters wraps
+after each of its hyphens, as ordinary text does, never before a digit. The setting switches off the extra rules of
+PrintMark, not the standard line breaking.
 
 ## Figures
 
@@ -406,9 +423,9 @@ vector graphic yet.
 
 ### Picture Options
 
-The attributes `theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, and `display` choose how CanvasNet
-draws a picture, in addition to the `page`, `slide`, and `view` parameters above. They follow the image in braces, or
-follow the language of a diagram fence, and the same names work as parameters of the fragment of the address
+The attributes `theme`, `scale`, `size`, `background`, `dpi`, `param-NAME`, `define-NAME`, and `display` choose how
+CanvasNet draws a picture, in addition to the `page`, `slide`, and `view` parameters above. They follow the image in
+braces, or follow the language of a diagram fence, and the same names work as parameters of the fragment of the address
 (`![Dark](flow.mmd#theme=dark)`, `![One bar](bars.vl.json#param.cutoff=4)`):
 
 ```markdown
@@ -432,6 +449,13 @@ follow the language of a diagram fence, and the same names work as parameters of
 | `scale=0.5` | The natural size times a factor, from 0.001 to 8192, for every kind of picture |
 | `size=400x200` | The natural size in pixels, for every kind: the picture is fitted into that box, centered |
 | `background=#fff4d6` | A CSS color painted behind the picture (`transparent` for none) |
+| `dpi=150` | The resolution of the pixels of a PDF page, a slide, or a Visio page, from 36 to 1200 |
+
+`dpi` sets how many pixels per inch a page is drawn with, in place of the `dpi` of the figure style (300 by default); it
+never changes the size the picture is placed at (use `width=` for that), only how sharp it is. A page that is
+`![Page](report.pdf){page=1 dpi=96 width=50%}` is drawn at 96 pixels per inch, which makes a smaller file than the
+default. A `dpi` that is not a number from 36 to 1200, or that follows a picture that has no pixels of its own to set
+(an SVG file, a diagram, a PNG file), is `PM0044` and the figure style is used.
 
 `scale` and `size` change the natural size of the picture, which the layout starts from, so a figure is placed at the
 scaled size unless `width` or `height` asks for another; a picture inside a sentence, which is otherwise as high as a
@@ -474,9 +498,10 @@ also holds a bracketed span are dropped.
 
 ## Diagrams
 
-A fenced block whose language is `mermaid`, `plantuml` (or `puml`), or `vega-lite` (or `vegalite`, `vl`) is drawn as a
-figure, and so is one whose language is `openscad` and that has the class `draw`. The attributes after the language are
-the same as for images, with or without braces, and `caption` replaces the alternative text as the caption:
+A fenced block whose language is `mermaid`, `plantuml` (or `puml`), `vega-lite` (or `vegalite`, `vl`), or `mathml` (or
+`mml`, an equation) is drawn as a figure, and so is one whose language is `openscad` and that has the class `draw`. The
+attributes after the language are the same as for images, with or without braces, and `caption` replaces the alternative
+text as the caption:
 
 ````markdown
 ```mermaid {caption="Build flow" width=70%}
@@ -500,6 +525,16 @@ The attributes that only a Pandoc filter reads, `imageClass` and `format`, have 
 are reported as information (`PM0014`) that never fails a strict build; `theme`, `scale`, `size`, `background`, and
 `param-NAME` are applied, see *Picture Options*. An attribute that nothing reads is `PM0044`. A diagram in a footnote
 cannot be drawn, because a footnote holds no figure: that is `PM0026` too.
+
+A `mathml` fence draws an equation, the same as `![An equation](x.mml)` with the MathML in the file. The `caption`,
+`width`, `alt`, and `display` attributes work as above, and without `alt` the alternative text is the caption, or
+"MathML equation" when there is no caption. `{.mathml}` and `{.mml}` work in the Pandoc form:
+
+````markdown
+```{.mathml caption="An equation" width=50%}
+<math><mi>y</mi><mo>=</mo><mn>2</mn></math>
+```
+````
 
 A diagram with an error in its source, or a chart whose data file (or a diagram whose include) is missing or refused by
 the file access mode, cannot
@@ -754,8 +789,9 @@ Pears      3   green
 
 A headerless table has no header line. It starts with the line of dash groups and ends with a closing line of dashes,
 and the first row decides the alignment. A multiline table lets a row span lines: the rows are separated by blank
-lines, the lines of a cell are joined with a space, and the lengths of the dashes always give the relative widths of
-the columns:
+lines, the lines of a cell are joined with a space (when a row has no blank line below it, a line with an empty first
+column continues the row above, so the wrapped lines of a cell stay one cell), and the lengths of the dashes always
+give the relative widths of the columns:
 
 ```markdown
 -------------------------------

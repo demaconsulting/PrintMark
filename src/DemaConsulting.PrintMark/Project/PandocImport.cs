@@ -18,7 +18,9 @@ namespace DemaConsulting.PrintMark.Project;
 ///         As in Pandoc, relative paths are relative to the working folder (the base folder of the scope), not to the
 ///         defaults file; <c>${.}</c> is the folder of the defaults file. The importer reads no input file. The host, or the
 ///         <c>base</c> key of the <c>x-printmark</c> key, can choose the folder of the defaults file instead (see
-///         <see cref="ProjectOverrides.DefaultsFileBase"/>). The remaining keys of <c>x-printmark</c> are a frame, a native
+///         <see cref="ProjectOverrides.DefaultsFileBase"/>). The <c>anchors</c> key of <c>x-printmark</c> (<c>first</c>) makes
+///         a link to an anchor that several files have go to the first of them, as in Pandoc. The remaining keys of
+///         <c>x-printmark</c> are a frame, a native
 ///         project that the Pandoc content is merged into (see <c>PandocImport.Frame.cs</c>).
 ///     </para>
 /// </remarks>
@@ -96,6 +98,7 @@ internal static partial class PandocImport
         // host or the 'base' key of the frame may choose the folder of the defaults file instead
         var frameMap = root.Find(FrameKey) is { } frameEntry ? binder.AsMap(frameEntry.Value, $"'{FrameKey}'") : null;
         var useDefaultsFolder = defaultsFileBase ?? ReadBase(frameMap, binder);
+        var anchorsFirst = ReadAnchors(frameMap, binder);
         var baseFolder = useDefaultsFolder ? fileFolder : string.Empty;
 
         // The singular spellings (input-file, metadata-file) are one entry of the same list
@@ -140,7 +143,7 @@ internal static partial class PandocImport
             var frame = ReadFrame(frameMap, path, fileFolder, baseFolder, diagnostics, binder, loadProject);
             return frame is null || diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore
                 ? null
-                : Merge(frame, pandoc, hintFolder, binder, frameMap);
+                : Merge(frame, pandoc, hintFolder, binder, frameMap, anchorsFirst);
         }
 
         var parts = new List<PartSpec>();
@@ -173,7 +176,8 @@ internal static partial class PandocImport
         {
             LinkRootFolder = baseFolder,
             PandocInputFiles = inputs,
-            PandocHintFolder = hintFolder
+            PandocHintFolder = hintFolder,
+            AnchorsFirst = anchorsFirst
         };
     }
 

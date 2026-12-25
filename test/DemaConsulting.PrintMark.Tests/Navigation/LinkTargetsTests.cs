@@ -367,6 +367,24 @@ public class LinkTargetsTests
     }
 
     /// <summary>
+    ///     Proves that the first-anchor setting is off by default, is kept when it is set, and is off for the targets
+    ///     without file knowledge.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_ForNames_FirstAnchorWins_DefaultsOffAndIsKept()
+    {
+        // Act
+        var defaults = LinkTargets.ForNames([], null, string.Empty, false);
+        var first = LinkTargets.ForNames([], null, string.Empty, false, firstAnchorWins: true);
+
+        // Assert
+        Assert.False(defaults.FirstAnchorWins);
+        Assert.True(first.FirstAnchorWins);
+        Assert.True(first.DocumentWide);
+        Assert.False(LinkTargets.None.FirstAnchorWins);
+    }
+
+    /// <summary>
     ///     Proves that a path segment of an address is escaped, that a path that climbs out of the folder is the folder
     ///     above the base address, and that an empty path gets no address.
     /// </summary>

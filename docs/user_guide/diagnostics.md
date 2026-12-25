@@ -102,10 +102,11 @@ used). See *Command-Line Reference*.
 - `PM0003` and `PM0004` mean that HTML is not interpreted. Replace the HTML with Markdown. The text of an HTML block is
   written without its tags. The tag of a known HTML element in a sentence (`<br>`, `<b>`, `<span>`, and the like) is
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
-  style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
-  the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
-  comment is dropped without a report. `<wbr>` is not reported either: it is a break hint (see *Break Hints* in the
-  Markdown chapter), and only a stray closing tag `</wbr>` is.
+  style. The paired tags `<sup>`, `<sub>`, `<del>`, `<s>`, and `<strike>` are drawn like `^x^`, `~x~`, and `~~x~~` and
+  are not reported; one without its partner is dropped and reported. A tag of any other name, such as `<file>` used as a
+  placeholder, is written as typed, so it stays visible in the PDF file. The warning names the tag. They are warnings
+  that a strict build does not turn into errors. An HTML comment is dropped without a report. `<wbr>` is not reported
+  either: it is a break hint (see *Break Hints* in the Markdown chapter), and only a stray closing tag `</wbr>` is.
 - `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
   definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
@@ -115,7 +116,9 @@ used). See *Command-Line Reference*.
   when it is already set (the target is then one that has no address: empty, rooted, a drive letter, another scheme, or
   the project folder itself); see *Links, Contents, and Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
-  levels deep.
+  levels deep. Its message says what was kept: the text inside the construct, not the construct itself. A square
+  bracket that starts no link (`[0, 360)`, also in a paragraph that holds a link) is not one of them: it is written as
+  a bracket, as CommonMark and Pandoc do.
 - `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
   with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
   The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with
@@ -253,10 +256,11 @@ used). See *Command-Line Reference*.
   note never fails a strict build.
 - `PM0044` means that an option of a picture did nothing, and the picture is drawn without it. Either an attribute
   after an image or a fence is neither PrintMark's (`width`, `height`, `alt`, `caption`, `#label`, `.class`) nor an
-  option of the picture (`theme`, `scale`, `size`, `background`, `param-NAME`, `define-NAME`, `display`, `page`,
+  option of the picture (`theme`, `scale`, `size`, `background`, `dpi`, `param-NAME`, `define-NAME`, `display`, `page`,
   `slide`, `view`, `azimuth`, `elevation`, `projection`), or the kind of picture does not use an option or a parameter
   of the fragment (`theme=dark` on a PDF page, `part.scad#bogus=1`, a chart parameter that the chart does not declare),
-  or an option is given twice with different values. The message names the option and the picture. It is an error in a
+  or a `dpi` is not a number from 36 to 1200 or is on a picture that is not a PDF page, slide, or Visio page, or an
+  option is given twice with different values. The message names the option and the picture. It is an error in a
   strict build, so a picture that differs from what was asked for is not published. See *Picture Options* in *Writing
   Markdown*.
 - `PM0045` means that a TeX equation is shown as its source, with the dollar signs as typed, instead of being drawn. The
@@ -284,10 +288,11 @@ used). See *Command-Line Reference*.
   numbered (heading numbers are off, or the part has `numbered: false`), so there are no letters to print. Turn the
   numbers on with `heading-numbers: {enabled: true}`, or remove the marker.
 - `PM0043` means that a link `#anchor` names no heading of its own file and that the headings of two or more other files
-  have the anchor, so PrintMark cannot tell which one is meant; the message names the files. The link text is written
-  without a link (with `PM0028` too). It is an error in a strict build. Write the link with the file
-  (`b.md#anchor`) to choose, or rename a heading. A link that exactly one other file can answer needs no report, see
-  *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
+  have the anchor, so PrintMark cannot tell which one is meant; the message names the files and the first one in
+  document order, the file that Pandoc would link to. The link text is written without a link (with `PM0028` too). It is
+  an error in a strict build. Write the link with the file (`b.md#anchor`) to choose, rename a heading, or, in an
+  imported Pandoc definition, set `x-printmark: {anchors: first}` to link to the first file with no report. A link that
+  exactly one other file can answer needs no report, see *Anchors in Other Files* in *Links, Contents, and Bookmarks*.
 - `PM0014` is also reported, as information, for an attribute of a diagram fence that only a Pandoc filter reads
   (`imageClass` and `format` in a brace fence such as `{.mermaid ...}`); the diagram is drawn as usual.
 - `PM0039` means that a numbered cross-reference names a label that no figure, table, section, equation, or listing has:

@@ -135,6 +135,76 @@ public class MarkdownParserTableTests
     }
 
     /// <summary>
+    ///     Proves that a separator row whose dashes carry no ratio (equal dash counts, or every count at most three) gives no
+    ///     relative widths even when a line of the table is long, so that the content decides the columns, while distinct
+    ///     dash counts stay explicit ratios (the Pandoc rule).
+    /// </summary>
+    [Theory]
+    [InlineData("| --- | --- | ---: | --- |", false)]
+    [InlineData("|---|---|---:|---|", false)]
+    [InlineData("|:-|:-|-:|:-:|", false)]
+    [InlineData("|-|--|---|--|", false)]
+    [InlineData("| ------ | ------ | ------ | ------ |", false)]
+    [InlineData("|----|------------|----|---|", true)]
+    [InlineData("| - | ---------- | - | - |", true)]
+    public void MarkdownParser_Table_SeparatorDashes_CarryARatioOnlyWhenTheyDiffer(string separator, bool ratio)
+    {
+        // Arrange: a line longer than the plain-table limit, so that only the dashes can decide
+        var markdown = $"| Review ID | Title | Files | Fingerprint |\n{separator}\n| Example-App-Host-Conversation-Lifecycle-Restore | Review that the Host is Correct | 14 | abcd |\n";
+
+        // Act
+        var table = TableTestSupport.Table(markdown);
+
+        // Assert
+        Assert.Equal(4, table.Columns.Count);
+        Assert.Equal(ratio, table.Columns.All(column => column.RelativeWidth is > 0));
+        Assert.Equal(ratio, table.Columns.Any(column => column.RelativeWidth is not null));
+    }
+
+    /// <summary>
+    ///     Proves that the distinct dash counts of a long table become the ratios of the columns in proportion, also in a
+    ///     block quote and in a list item, and that an escaped pipe does not add a cell to the separator.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe()
+    {
+        // Arrange
+        const string Row = "| a very long cell text that makes the line much longer than the plain table limit | b |";
+        var plain = TableTestSupport.Table("| Name | Value |\n|-----------|---|\n" + Row + "\n");
+        var quoted = Assert.IsType<TableBlock>(Assert.IsType<BlockQuote>(TableTestSupport.Parse("> | Name | Value |\n> |-----------|---|\n> " + Row + "\n").Document.Blocks.Single()).Blocks.Single());
+        var listed = Assert.IsType<TableBlock>(Assert.IsType<ListBlock>(TableTestSupport.Parse("- item\n\n  | Name | Value |\n  |-----------|---|\n  " + Row + "\n").Document.Blocks.Single()).Items[0].Blocks[^1]);
+        var equalInQuote = Assert.IsType<TableBlock>(Assert.IsType<BlockQuote>(TableTestSupport.Parse("> | Name | Value |\n> |---|---|\n> " + Row + "\n").Document.Blocks.Single()).Blocks.Single());
+        var escaped = TableTestSupport.Table("| Name | Value |\n|-----------|---|\n| a \\| b | very long cell text that makes the line much longer than the plain table limit |\n");
+
+        // Assert
+        foreach (var table in new[] { plain, quoted, listed, escaped })
+        {
+            Assert.Equal(11.0 / 14, table.Columns[0].RelativeWidth!.Value, 2);
+            Assert.Equal(3.0 / 14, table.Columns[1].RelativeWidth!.Value, 2);
+        }
+
+        Assert.All(equalInQuote.Columns, column => Assert.Null(column.RelativeWidth));
+    }
+
+    /// <summary>
+    ///     Proves that a grid table keeps its behavior: its ruler is not read as a pipe-table separator, so the rule for
+    ///     separator dashes leaves it alone.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Table_SeparatorDashes_GridTableUnchanged()
+    {
+        // Arrange
+        const string Grid = "+----------------------------------------------+------+\n| Name of a long grid table column heading     | Qty  |\n+==============================================+======+\n| apple                                        | 3    |\n+----------------------------------------------+------+\n";
+
+        // Act
+        var table = TableTestSupport.Table(Grid);
+
+        // Assert: the widths of a grid table come from its ruler as before
+        Assert.Equal(2, table.Columns.Count);
+        Assert.Equal(table.Columns[0].RelativeWidth is null, table.Columns[1].RelativeWidth is null);
+    }
+
+    /// <summary>
     ///     Proves that a span in a table cell, a table caption, and a header cell is kept as a span inline.
     /// </summary>
     [Fact]

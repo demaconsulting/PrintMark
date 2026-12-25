@@ -606,7 +606,9 @@ ordinary text does, never before a digit; the setting switches off the extra rul
 breaking. A word that wraps at a hyphen, an en dash, or an em dash is still one word when the text is extracted or
 copied: no space is added at the break. A word of 20 characters or fewer, such as the requirement id `REQ-001` or
 `SYS_REQ-001`, is not broken at any separator while the table allows it, and its column is at least as wide as the word
-wherever the table allows it, also when the dashes of a pipe table give the column less. When the table cannot give
+wherever the table allows it, also when the dashes of a pipe table give the column less. A word of more than 70
+characters needs only its widest piece between natural points, and a separator row without distinct dash counts asks
+for no ratio, so the content decides the column widths. When the table cannot give
 every column even that, the columns give up width rung by rung, and below the width of one character per line the widest
 columns are cut first. A table with so many columns that not even one character per line fits in each is laid out with
 smaller text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The same switch of the
@@ -669,6 +671,9 @@ a table caption is left aligned. The `figure` style takes:
 | `space-before`, `space-after` | The space around the figure | 8 and 12 |
 | `dpi` | The resolution of a picture drawn as pixels (a diagram or SVG that cannot be vector), 36 to 1200 | 300 |
 | `max-pixel-width` | The most pixels across for such a picture, 64 to 8192 | 3600 |
+
+A PDF page, a slide, or a Visio page can set its own resolution with `dpi=` after the picture, see *Picture Options* in
+*Writing Markdown*; the `dpi` of the style is used for the others.
 
 The place of the caption is a key of the style of each kind, so a table and a figure can differ. The figure shows one
 table and one picture with their captions on the two sides:

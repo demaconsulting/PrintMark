@@ -301,6 +301,16 @@ memory, and memory over a contained scope.
   the case of the name of a variable is kept.
 - `PictureOptions_Read_ReadsTheThreeOptionsAndMarksInvalidValues`: the factor, the size, and the color are read, a later
   option wins, and a value that cannot be read is marked.
+- `ImageLibrary_TryGetPicture_PdfPageDpi_SetsThePixelsAndNotThePlacedSize`,
+  `ImageLibrary_TryGetPicture_PdfPageDpi_SameAsStyleChangesNothingAndLastWins`, and
+  `ImageLibrary_TryGetPicture_SlideDpi_SetsThePixelsAndIsDeterministic` (`PrintMark-ImageLibrary-PictureDpi`): `dpi` of
+  36, 96, 150.5, 192, and 1200 gives 2 times the dpi pixels across a page placed 2 inches wide, with the natural size
+  of the picture without it, a `dpi` equal to the one of the style draws what none draws, the last of two wins, and a
+  slide takes it and is drawn the same by two libraries.
+- `PictureOptions_Read_ReadsDpiWithinBoundsAndNeverGivesItToCanvasNet` and
+  `PictureRef_TryReadDpi_AcceptsOnlyNumbersFrom36To1200`: `dpi` is read as written (a point is the decimal separator),
+  35, 1201, 0, a negative value, a word, NaN, Infinity, and a comma are not accepted, it is taken out of the attributes
+  that CanvasNet is given for a PDF, slide, or Visio page, and two dpi values are two pictures.
 - `ImageLibrary_TryGetPicture_InlineDiagram_OptionsAppliedWithoutAnyFile`: a diagram written in the Markdown takes the
   options with no resolver.
 

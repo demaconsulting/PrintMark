@@ -269,6 +269,42 @@ public class PrintMarkLibraryPandocParityTests
     }
 
     /// <summary>
+    ///     Proves the multiline table of the issue as a user compiles it: a cell that wraps over two source lines is one cell
+    ///     of one row (the table has the header row and two body rows, not three), the text of both lines is in that cell, the
+    ///     file is accessible, nothing is reported even in a strict build, and the same input gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow()
+    {
+        // Arrange
+        const string markdown =
+            "# Requirements\n\n"
+            + "-----------------------------------\n"
+            + " Id   Name      Description\n"
+            + "---- --------- -------------------\n"
+            + " 1    Alpha     First line of\n"
+            + "                the description\n"
+            + " 2    Beta      Short\n"
+            + "-----------------------------------\n";
+        var options = new CompileOptions { CreationDate = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), PdfA = PdfALevel.A3u };
+
+        // Act
+        using var pdf = Compile(markdown, options, out var result);
+        using var again = Compile(markdown, options, out _);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(3, pdf.Elements.Count(element => element.Type == "TR"));
+        Assert.Equal(3, pdf.Elements.Count(element => element.Type == "TH"));
+        Assert.Equal(6, pdf.Elements.Count(element => element.Type == "TD"));
+        Assert.Contains("First line of the description", PdfReadback.Fold(pdf.AllText), StringComparison.Ordinal);
+        Assert.DoesNotContain("---", pdf.AllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(pdf.Bytes, again.Bytes);
+    }
+
+    /// <summary>
     ///     Proves that the alignment that the header text states and the widths that the dashes of a multiline table give can
     ///     be seen in the positions of the text.
     /// </summary>

@@ -363,7 +363,7 @@ public class PrintMarkLibraryLongTokenTests
     ///     A table with a 200-character hash that no column can hold, next to a short ID and prose.
     /// </summary>
     private static readonly string HashTable =
-        "| ID | Hash | Remarks |\n|---|---|---|\n| REQ-001 | " + string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567 | The pump shall stop quickly. |\n";
+        "| ID | Hash | Remarks |\n|--|-----|---|\n| REQ-001 | " + string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567 | The pump shall stop quickly. |\n";
 
     /// <summary>
     ///     Proves rung 1 of the break ladder: when the table has room, the IDs and the names stay whole on one line each and

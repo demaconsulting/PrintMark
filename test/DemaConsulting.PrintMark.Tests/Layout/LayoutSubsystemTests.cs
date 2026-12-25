@@ -2330,7 +2330,7 @@ public partial class LayoutSubsystemTests
         var four = TableTestSupport.Layout(markdown, Themed("padding: [1, 2, 3, 4]"));
 
         // Assert: the short cell is at the top, in the middle, or at the bottom of the lines of the tall one
-        var notes = top.Pages[0].Items.OfType<PlacedText>().Where(item => item.Bounds.X > 150 && item.Bounds.Y < Line(top, "Maple").Bounds.Y - 1 && item.Bounds.Y > Line(top, "Notes").Bounds.Bottom).ToList();
+        var notes = top.Pages[0].Items.OfType<PlacedText>().Where(item => item.Bounds.X > 100 && item.Bounds.Y < Line(top, "Maple").Bounds.Y - 1 && item.Bounds.Y > Line(top, "Notes").Bounds.Bottom).ToList();
         Assert.True(notes.Count >= 3, $"{notes.Count} lines of notes");
         Assert.Equal(notes[0].Bounds.Y, Line(top, "Cedar").Bounds.Y, 0.5);
         Assert.Equal((notes[0].Bounds.Y + notes[^1].Bounds.Y) / 2, Line(middle, "Cedar").Bounds.Y, 6.2);

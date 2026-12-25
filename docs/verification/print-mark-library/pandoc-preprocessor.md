@@ -96,6 +96,17 @@ table-like text that is replaced or not reported, or a different result for the 
 - `PandocPreprocessor_Run_MultilineTable_JoinsLinesAndKeepsRelativeWidths`: a multiline table with a header joins the
   lines of a cell with a space, separates rows at blank lines, and gives the widths 4/22 and 18/22 from its dashes.
 - `PandocPreprocessor_Run_MultilineTableWithoutHeader`: a multiline table without a header has rows that span lines.
+- The continuation of a row in a multiline table with a header and no blank line in its body
+  (`PrintMark-PandocPreprocessor-TableContinuation`):
+  `PandocPreprocessor_Run_MultilineTableWithoutBlankLines_ContinuationLineJoinsTheCell` (the report of the issue: a last
+  cell that wraps over two lines is one cell of one row, with the same header, widths, row lines, and line count),
+  `..._SeveralContinuationLinesAndEmptyCells` (four lines of a cell, cells that continue on different lines, an empty
+  cell), `..._AlignmentAndHeaderLinesAreUnchanged` (the header decides the alignment and joins its lines),
+  `..._EmptyFirstColumnOnTheFirstLineIsARow` (no row above to continue), `..._FirstColumnTextStartsARow`,
+  `PandocPreprocessor_Run_MultilineTableWithBlankLines_RowsAreUnchanged` (the blank lines decide, even for a row that
+  starts with an empty first column),
+  `PandocPreprocessor_Run_HeaderlessAndSimpleTables_EveryLineIsARowEvenWithAnEmptyFirstColumn`, and
+  `..._IsDeterministic`.
 - `PandocPreprocessor_Run_EmptyCell_IsEmpty_AndLastColumnLongerThanDashes_IsKept`: a missing cell is empty and the text
   of the last column past its dashes is kept.
 - `PandocPreprocessor_Run_SingleDashGroupAndRules_AreNotATable` (a theory over six texts): the underline of a heading, a

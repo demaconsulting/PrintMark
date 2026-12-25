@@ -83,9 +83,16 @@ internal static partial class MarkdownParser
 
     /// <summary>
     ///     The longest line of a table in characters for which the column widths follow the content; a table with a
-    ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule).
+    ///     longer line takes the widths from the dashes of its separator row (the Pandoc rule) when the dashes carry a
+    ///     ratio (see <see cref="MaxNeutralDashes"/>), and follows the content otherwise.
     /// </summary>
     private const int MaxPlainTableLine = 72;
+
+    /// <summary>
+    ///     The most dashes of a separator cell that are only the minimum syntax (<c>---</c>, <c>:-:</c>): when every cell of a
+    ///     separator row has at most this many dashes, or all cells have the same number, the row asks for no ratio.
+    /// </summary>
+    private const int MaxNeutralDashes = 3;
 
     /// <summary>
     ///     The shared Markdig configuration; built once because building is costly and the result is immutable.
@@ -196,6 +203,12 @@ internal static partial class MarkdownParser
         ///     The anchors of the headings of every source, by source name.
         /// </summary>
         private readonly Dictionary<string, AnchorTable> _anchors = new(StringComparer.Ordinal);
+
+        /// <summary>
+        ///     The names of the sources in document order, the order in which their anchors were registered, so that "the
+        ///     first file that has an anchor" does not depend on the order of a dictionary.
+        /// </summary>
+        private readonly List<string> _anchorOrder = [];
 
         /// <summary>
         ///     The anchor of every heading block, found before the conversion because links may point forward.
@@ -326,7 +339,14 @@ internal static partial class MarkdownParser
         public void RegisterHeadings(string source, int index, Md.MarkdownDocument? syntax)
         {
             var table = new AnchorTable("s" + (index + 1).ToString(CultureInfo.InvariantCulture));
-            _anchors[source] = table;
+            if (_anchors.TryAdd(source, table))
+            {
+                _anchorOrder.Add(source);
+            }
+            else
+            {
+                _anchors[source] = table;
+            }
             if (syntax is null)
             {
                 return;
@@ -435,6 +455,11 @@ internal static partial class MarkdownParser
                     builder.Append(math.Source);
                     break;
                 case MdInlines.HtmlInline:
+                    break;
+                case MdInlines.LinkDelimiterInline delimiter:
+                    // A bracket that starts no link is text, followed by what comes after it
+                    builder.Append(delimiter.ToLiteral());
+                    AppendPlainText(delimiter, builder);
                     break;
                 case MdInlines.ContainerInline nested:
                     AppendPlainText(nested, builder);
@@ -710,12 +735,12 @@ internal static partial class MarkdownParser
 
                 case Md.ContainerBlock container:
                     // A container the parser does not know: keep its children's text so nothing silently vanishes
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", line);
                     ConvertChildren(container, output, depth + 1);
                     break;
 
                 case Md.LeafBlock leaf:
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", line);
                     var text = ConvertInlines(leaf.Inline);
                     if (text.Count > 0)
                     {
@@ -983,15 +1008,16 @@ internal static partial class MarkdownParser
             }
 
             // Whatever is neither PrintMark's nor CanvasNet's is reported, so that an option that does nothing is never silent
-            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Url}'", line, fence: false);
-            var picture = new PictureRef(url, null, ExtensionOf(url), title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText));
+            var extension = ExtensionOf(url);
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Url}'", line, fence: false, extension);
+            var picture = new PictureRef(url, null, extension, title, ReadSize(attributes, "width"), ReadSize(attributes, "height"), fragment, ReadPictureOptions(attributeText, extension));
             output.Add(new FigureBlock(picture, alt, caption, null, _source, line) { Label = attributes.GetValueOrDefault("#") });
             return true;
         }
 
         /// <summary>
-        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, or OpenSCAD with the class
-        ///     <c>draw</c>) as a figure.
+        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, MathML, or OpenSCAD with the
+        ///     class <c>draw</c>) as a figure.
         /// </summary>
         /// <remarks>
         ///     The first word of the info string names the language; the rest is read as attributes, with or without
@@ -1052,14 +1078,15 @@ internal static partial class MarkdownParser
             // that its format does not use; anything else is not an option of a picture at all
             ReportUnknownPictureAttributes(
                 attributeText,
-                extension == ".scad" ? "an OpenSCAD model" : $"a {name} diagram",
+                extension switch { ".scad" => "an OpenSCAD model", ".mml" => "a MathML equation", _ => $"a {name} diagram" },
                 line,
-                fence: true);
+                fence: true,
+                extension);
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
                 : [];
-            var alt = $"{name} {(extension == ".scad" ? "model" : "diagram")}";
+            var alt = $"{name} {extension switch { ".scad" => "model", ".mml" => "equation", _ => "diagram" }}";
             if (captionText is { Length: > 0 })
             {
                 alt = captionText;
@@ -1069,7 +1096,7 @@ internal static partial class MarkdownParser
             {
                 alt = altText;
             }
-            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"), null, ReadPictureOptions(attributeText));
+            var picture = new PictureRef(null, fallback.Text, extension, null, ReadSize(attributes, "width"), ReadSize(attributes, "height"), null, ReadPictureOptions(attributeText, extension));
             return new FigureBlock(picture, alt, caption, fallback, _source, line) { Label = attributes.GetValueOrDefault("#") };
         }
 
@@ -1084,6 +1111,7 @@ internal static partial class MarkdownParser
             "plantuml" or "puml" => (".puml", "PlantUML"),
             "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
             "openscad" or "scad" => (".scad", "OpenSCAD"),
+            "mathml" or "mml" => (".mml", "MathML"),
             _ => (string.Empty, string.Empty)
         };
 
@@ -1191,12 +1219,13 @@ internal static partial class MarkdownParser
         ///     Tells whether an attribute names a parameter of the picture that CanvasNet reads: <c>page</c> (a PDF or Visio
         ///     page), <c>slide</c>, <c>view</c>, <c>azimuth</c>, <c>elevation</c>, <c>projection</c> (a model), <c>theme</c>
         ///     (a Mermaid diagram), <c>display</c> (an equation), <c>define-NAME</c> (a model variable), <c>param-NAME</c> (a
-        ///     chart parameter), and <c>scale</c>, <c>size</c>, and <c>background</c> (the size and the surface of any picture).
+        ///     chart parameter), <c>scale</c>, <c>size</c>, and <c>background</c> (the size and the surface of any picture), and
+        ///     <c>dpi</c> (the resolution of the pixels of a PDF, slide, or Visio page, which PrintMark reads itself).
         /// </summary>
         /// <param name="key">The attribute name, in any case.</param>
         /// <returns><see langword="true"/> for a parameter of the picture.</returns>
         private static bool IsPictureOption(string key) =>
-            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display" or "scale" or "size" or "background"
+            key.ToLowerInvariant() is "page" or "slide" or "view" or "azimuth" or "elevation" or "projection" or "theme" or "display" or "scale" or "size" or "background" or "dpi"
             || (key.Length > 7 && key.StartsWith("define-", StringComparison.OrdinalIgnoreCase))
             || (key.Length > 6 && key.StartsWith("param-", StringComparison.OrdinalIgnoreCase));
 
@@ -1216,11 +1245,12 @@ internal static partial class MarkdownParser
         /// <param name="subject">What the attributes belong to, for the message (<c>the image 'a.png'</c>, <c>a Mermaid diagram</c>).</param>
         /// <param name="line">One-based line of the picture.</param>
         /// <param name="fence">Whether the picture is a diagram fence, where <c>draw</c>, <c>imageClass</c>, and <c>format</c> are known words.</param>
-        private void ReportUnknownPictureAttributes(string attributeText, string subject, int line, bool fence)
+        /// <param name="extension">The kind of the picture as a file extension with the dot, which tells whether it takes <c>dpi</c>.</param>
+        private void ReportUnknownPictureAttributes(string attributeText, string subject, int line, bool fence, string extension)
         {
             var unknown = new List<string>();
             var pandocOnly = new List<string>();
-            foreach (var (key, _, _) in ScanAttributes(attributeText))
+            foreach (var (key, value, _) in ScanAttributes(attributeText))
             {
                 // A class (.draw) and an id (#fig:x) are PrintMark's, as are the words that it reads itself
                 if (key.Length == 0 || key[0] is '.' or '#')
@@ -1229,6 +1259,12 @@ internal static partial class MarkdownParser
                 }
 
                 var lower = key.ToLowerInvariant();
+                if (lower == "dpi")
+                {
+                    ReportBadDpi(value, subject, line, extension);
+                    continue;
+                }
+
                 if (lower is "width" or "height" or "alt" or "caption" || IsPictureOption(key) || (fence && lower == "draw"))
                 {
                     continue;
@@ -1256,10 +1292,42 @@ internal static partial class MarkdownParser
                 Report(
                     DiagnosticCodes.PictureOptionIgnored,
                     $"The attribute{(unknown.Count > 1 ? "s" : string.Empty)} {string.Join(", ", unknown.Select(key => $"'{key}'"))} of {subject} {(unknown.Count > 1 ? "are not picture options and are" : "is not a picture option and is")} ignored. "
-                    + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, define-NAME, and param-NAME.",
+                    + "A picture takes width, height, alt, caption, an #id, and the options page, slide, view, azimuth, elevation, projection, theme, display, scale, size, background, dpi (a PDF, slide, or Visio page), define-NAME, and param-NAME.",
                     line,
                     _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
             }
+        }
+
+        /// <summary>
+        ///     Reports a <c>dpi</c> that is not used: one that is not a number from 36 to 1200, or one written on a picture that
+        ///     is not a PDF, slide, or Visio page. The picture is drawn at the resolution of the figure style
+        ///     (<see cref="DiagnosticCodes.PictureOptionIgnored"/>, a warning, and an error in a strict project).
+        /// </summary>
+        /// <param name="value">The value as written.</param>
+        /// <param name="subject">What the attribute belongs to, for the message.</param>
+        /// <param name="line">One-based line of the picture.</param>
+        /// <param name="extension">The kind of the picture as a file extension with the dot.</param>
+        private void ReportBadDpi(string value, string subject, int line, string extension)
+        {
+            string reason;
+            if (!PictureRef.TakesDpi(extension))
+            {
+                reason = $"is not used by a '{extension.TrimStart('.')}' picture (only the pages of a PDF file, a PowerPoint slide, and a Visio page have a resolution)";
+            }
+            else if (!PictureRef.TryReadDpi(value, out _))
+            {
+                reason = $"is not a number from {PictureRef.MinDpi:0} to {PictureRef.MaxDpi:0}";
+            }
+            else
+            {
+                return;
+            }
+
+            Report(
+                DiagnosticCodes.PictureOptionIgnored,
+                $"The attribute 'dpi={value}' of {subject} {reason} and is ignored; the picture is drawn at the dpi of the figure style.",
+                line,
+                _links.Strict ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
         }
 
         /// <summary>
@@ -1267,11 +1335,13 @@ internal static partial class MarkdownParser
         ///     order written and with the names as written, which CanvasNet reads (the name of a model variable keeps its case).
         /// </summary>
         /// <param name="attributeText">The attribute text, with or without braces.</param>
+        /// <param name="extension">The kind of the picture as a file extension with the dot; a <c>dpi</c> is kept only for a PDF, slide, or Visio page and only when it is a number from 36 to 1200 (<see cref="ReportUnknownPictureAttributes"/> reports the others).</param>
         /// <returns>The parameters, or <see langword="null"/> when there are none.</returns>
-        private static List<KeyValuePair<string, string>>? ReadPictureOptions(string attributeText)
+        private static List<KeyValuePair<string, string>>? ReadPictureOptions(string attributeText, string extension)
         {
             var options = ScanAttributes(attributeText)
-                .Where(pair => pair.HasValue && IsPictureOption(pair.Key))
+                .Where(pair => pair.HasValue && IsPictureOption(pair.Key)
+                    && (!pair.Key.Equals("dpi", StringComparison.OrdinalIgnoreCase) || (PictureRef.TakesDpi(extension) && PictureRef.TryReadDpi(pair.Value, out _))))
                 .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value))
                 .ToList();
             return options.Count == 0 ? null : options;
@@ -1606,7 +1676,7 @@ internal static partial class MarkdownParser
             var columnCount = Math.Max(
                 table.ColumnDefinitions?.Count ?? 0,
                 header.Concat(body).Select(row => row.Cells.Sum(cell => cell.ColumnSpan)).DefaultIfEmpty(0).Max());
-            var useWidths = LongestLine(table) > MaxPlainTableLine;
+            var useWidths = LongestLine(table) > MaxPlainTableLine && SeparatorCarriesRatio(table);
             var columns = new List<TableColumnInfo>(columnCount);
             for (var i = 0; i < columnCount; i++)
             {
@@ -1684,6 +1754,85 @@ internal static partial class MarkdownParser
                 default:
                     return string.Empty;
             }
+        }
+
+        /// <summary>
+        ///     Determines whether the separator row of a table carries column width ratios: its dash counts are neither all equal
+        ///     nor all at most <see cref="MaxNeutralDashes"/>, so the author chose the proportions on purpose (the Pandoc rule).
+        /// </summary>
+        /// <remarks>
+        ///     A table whose separator carries no ratio (<c>| --- | --- |</c>, the shortest separator <c>|-|-|</c>) is laid out by
+        ///     its content, like an automatic table of CSS. Markdig reports a percentage for every column, equal ones included,
+        ///     so the dash counts are read from the second line of the table in the source text. A table whose separator cannot
+        ///     be read (a grid table, a different number of cells than columns) keeps the percentages of Markdig.
+        /// </remarks>
+        /// <param name="table">The Markdig table.</param>
+        /// <returns><see langword="false"/> when the dashes carry no ratio; otherwise <see langword="true"/>.</returns>
+        private bool SeparatorCarriesRatio(Table table)
+        {
+            var counts = SeparatorDashCounts(table);
+            return counts is null || (counts.Any(count => count != counts[0]) && counts.Any(count => count > MaxNeutralDashes));
+        }
+
+        /// <summary>
+        ///     Counts the dashes in every cell of the separator row (the second line) of a pipe table in the source text.
+        /// </summary>
+        /// <param name="table">The Markdig table.</param>
+        /// <returns>The dash count of each column; <see langword="null"/> when the line is not a pipe-table separator with one cell for every column.</returns>
+        private int[]? SeparatorDashCounts(Table table)
+        {
+            var start = table.Span.Start;
+            var end = Math.Min(table.Span.End + 1, _text.Length);
+            if (start < 0 || start >= end || table.ColumnDefinitions is not { Count: > 0 } definitions)
+            {
+                return null;
+            }
+
+            var lines = _text[start..end].Split('\n', 3);
+            if (lines.Length < 2)
+            {
+                return null;
+            }
+
+            // The text of the line after a block quote or list indent; a grid table (+---+) is not a pipe table
+            var separator = lines[1].TrimEnd('\r').TrimStart(' ', '\t', '>');
+            if (separator.StartsWith('+'))
+            {
+                return null;
+            }
+
+            var counts = new List<int>();
+            var dashes = 0;
+            var escaped = false;
+            foreach (var character in separator)
+            {
+                if (character == '|' && !escaped)
+                {
+                    counts.Add(dashes);
+                    dashes = 0;
+                }
+                else
+                {
+                    dashes += character == '-' ? 1 : 0;
+                }
+
+                escaped = character == '\\' && !escaped;
+            }
+
+            counts.Add(dashes);
+
+            // A separator that does not start or end with a pipe has no empty cell there
+            if (separator.TrimEnd().EndsWith('|') || counts[^1] == 0)
+            {
+                counts.RemoveAt(counts.Count - 1);
+            }
+
+            if (separator.StartsWith('|') && counts.Count > 0)
+            {
+                counts.RemoveAt(0);
+            }
+
+            return counts.Count == definitions.Count ? [.. counts] : null;
         }
 
         /// <summary>
@@ -2276,9 +2425,20 @@ internal static partial class MarkdownParser
                     output.Add(new InlineMath(math.Tex, math.Display, math.Source) { Label = math.Label, Line = _line });
                     break;
 
+                case MdInlines.LinkDelimiterInline delimiter:
+                    // A bracket that did not start a link (Markdig keeps it open when a real link follows in the paragraph) is
+                    // an ordinary character, as in CommonMark and Pandoc: write it, `[` or `![`, and then what follows it
+                    AddText(output, delimiter.ToLiteral());
+                    foreach (var child in delimiter)
+                    {
+                        ConvertInline(child, output);
+                    }
+
+                    break;
+
                 case MdInlines.ContainerInline container:
-                    // An unknown wrapper: keep what is inside it
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; its text was kept.", _line);
+                    // An unknown wrapper: keep what is inside it, but not the construct itself
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", _line);
                     foreach (var child in container)
                     {
                         ConvertInline(child, output);
@@ -2468,13 +2628,13 @@ internal static partial class MarkdownParser
             }
 
             // Whatever is neither PrintMark's nor CanvasNet's is reported, as it is for a figure
-            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Picture.DisplayPath ?? image.Picture.Path}'", _line, fence: false);
+            ReportUnknownPictureAttributes(attributeText, $"the image '{image.Picture.DisplayPath ?? image.Picture.Path}'", _line, fence: false, image.Picture.Extension);
             var attributes = ParseAttributes(attributeText);
             var picture = image.Picture with
             {
                 Width = ReadSize(attributes, "width") ?? image.Picture.Width,
                 Height = ReadSize(attributes, "height") ?? image.Picture.Height,
-                Options = ReadPictureOptions(attributeText) ?? image.Picture.Options
+                Options = ReadPictureOptions(attributeText, image.Picture.Extension) ?? image.Picture.Options
             };
             inlines[^1] = image with
             {
@@ -2629,19 +2789,20 @@ internal static partial class MarkdownParser
             }
 
             // Pandoc makes one document of all the input files, so the identifiers of their headings are one set: a link
-            // that names no heading of its own file may name the one heading of another file that has the anchor
+            // that names no heading of its own file may name the one heading of another file that has the anchor. The
+            // candidates are in document order, the order in which Pandoc would pick the first
             if (path.Length == 0 && _links.DocumentWide)
             {
                 var candidates = new List<(string Source, string Destination)>();
-                foreach (var (name, other) in _anchors)
+                foreach (var name in _anchorOrder)
                 {
-                    if (!string.Equals(name, _source, StringComparison.Ordinal) && other.TryFind(fragment, out var elsewhere))
+                    if (!string.Equals(name, _source, StringComparison.Ordinal) && _anchors[name].TryFind(fragment, out var elsewhere))
                     {
                         candidates.Add((name, elsewhere));
                     }
                 }
 
-                if (candidates.Count == 1)
+                if (candidates.Count == 1 || candidates.Count > 1 && _links.FirstAnchorWins)
                 {
                     destination = candidates[0].Destination;
                     return null;
@@ -2651,7 +2812,7 @@ internal static partial class MarkdownParser
                 {
                     Report(
                         DiagnosticCodes.AmbiguousLinkTarget,
-                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; write the link as '<file>{address}' to choose one.",
+                        $"The link target '{address}' is not a heading of {targetSource} and is the anchor of headings in {candidates.Count} other files ({string.Join(", ", candidates.Select(candidate => candidate.Source))}), so it is not resolved; Pandoc would link to the one in {candidates[0].Source}. Write the link as '<file>{address}' to choose one or, for an imported Pandoc definition, set 'x-printmark: {{anchors: first}}'.",
                         _line,
                         severity);
                 }
@@ -2696,7 +2857,11 @@ internal static partial class MarkdownParser
         /// </summary>
         /// <param name="Name">The lower case element name.</param>
         /// <param name="Closing">Whether it is a closing tag.</param>
-        private sealed record HtmlTagMarker(string Name, bool Closing) : IInline
+        /// <param name="Tag">The tag as written, for the message when it is dropped.</param>
+        /// <param name="Line">The source line of the tag.</param>
+        /// <param name="Reported">Whether the tag was already reported when it was read (it is not for the elements of
+        /// <see cref="DrawnHtmlElements"/>, which are reported only when pairing fails and the tag is dropped).</param>
+        private sealed record HtmlTagMarker(string Name, bool Closing, string Tag, int Line, bool Reported) : IInline
         {
             /// <inheritdoc/>
             public string PlainText => string.Empty;
@@ -2705,8 +2870,9 @@ internal static partial class MarkdownParser
         /// <summary>
         ///     Converts an inline HTML tag: <c>&lt;wbr&gt;</c> becomes a break hint (a zero-width space, not reported), the
         ///     tag of any other known element is dropped (a line break becomes a hard break, and the tags of bold, italic,
-        ///     strikethrough, and code are paired later), and any other tag is written as literal text. Both of the last
-        ///     two are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>.
+        ///     strikethrough, superscript, subscript, and code are paired later), and any other tag is written as literal
+        ///     text. Both of the last two are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>, except the tags
+        ///     of <see cref="DrawnHtmlElements"/>, which are drawn and reported only if the pairing drops them.
         /// </summary>
         /// <param name="tag">The tag as written, such as <c>&lt;b&gt;</c> or <c>&lt;br/&gt;</c>.</param>
         /// <param name="output">Receives the converted inline.</param>
@@ -2729,7 +2895,14 @@ internal static partial class MarkdownParser
                 return;
             }
 
-            Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not interpreted; its meaning was applied where PrintMark has an equivalent (line break, bold, italic, strikethrough, code), otherwise the tag was dropped and its text kept.", _line);
+            // The elements that are drawn (superscript, subscript, strikethrough) are not reported here: the pairing reports
+            // only the tag that it really drops. Every other known tag keeps its report
+            var drawn = DrawnHtmlElements.Contains(name);
+            if (!drawn)
+            {
+                Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not interpreted; its meaning was applied where PrintMark has an equivalent (line break, bold, italic, strikethrough, code), otherwise the tag was dropped and its text kept.", _line);
+            }
+
             if (name == "br")
             {
                 if (!closing)
@@ -2740,8 +2913,18 @@ internal static partial class MarkdownParser
                 return;
             }
 
-            output.Add(new HtmlTagMarker(name, closing));
+            output.Add(new HtmlTagMarker(name, closing, tag, _line, !drawn));
         }
+
+        /// <summary>
+        ///     The HTML elements that PrintMark draws (superscript, subscript, and strikethrough) and therefore does not
+        ///     report with <see cref="DiagnosticCodes.UnsupportedInlineHtml"/> when their tags pair; an unpaired tag of one of
+        ///     them is dropped and is reported.
+        /// </summary>
+        private static readonly HashSet<string> DrawnHtmlElements = new(StringComparer.Ordinal)
+        {
+            "sup", "sub", "del", "s", "strike"
+        };
 
         /// <summary>
         ///     Reads the element name of an inline HTML tag.
@@ -2784,12 +2967,14 @@ internal static partial class MarkdownParser
         /// <summary>
         ///     Pairs the tags of known HTML elements in a converted inline list: <c>b</c> and <c>strong</c> become bold,
         ///     <c>i</c>, <c>em</c>, <c>cite</c>, <c>dfn</c>, and <c>var</c> italic, <c>s</c>, <c>strike</c>, and <c>del</c>
-        ///     strikethrough, and <c>code</c>, <c>kbd</c>, <c>samp</c>, and <c>tt</c> code; every other tag, and a tag without
-        ///     its partner, is dropped and the content kept.
+        ///     strikethrough, <c>sup</c> superscript, <c>sub</c> subscript (nothing in a script is read as white space or
+        ///     changed, unlike <c>^x^</c>), and <c>code</c>, <c>kbd</c>, <c>samp</c>, and <c>tt</c> code; every other tag, and a
+        ///     tag without its partner, is dropped and the content kept. A dropped tag that was not reported when it was read
+        ///     (see <see cref="DrawnHtmlElements"/>) is reported here.
         /// </summary>
         /// <param name="items">The converted inlines of one container.</param>
         /// <returns>The list without tag markers; the same list when it had none.</returns>
-        private static List<IInline> ResolveHtmlTags(List<IInline> items)
+        private List<IInline> ResolveHtmlTags(List<IInline> items)
         {
             if (!items.Exists(item => item is HtmlTagMarker))
             {
@@ -2808,7 +2993,7 @@ internal static partial class MarkdownParser
         /// <param name="from">The index of the first item.</param>
         /// <param name="to">The index after the last item.</param>
         /// <param name="output">Receives the inlines without markers.</param>
-        private static void ResolveHtmlRange(List<IInline> items, int from, int to, List<IInline> output)
+        private void ResolveHtmlRange(List<IInline> items, int from, int to, List<IInline> output)
         {
             var i = from;
             while (i < to)
@@ -2833,6 +3018,12 @@ internal static partial class MarkdownParser
                 if (close < 0)
                 {
                     // Dropped: a tag without formatting, a closing tag, or an opening tag that nothing closes
+                    if (!marker.Reported)
+                    {
+                        var missing = marker.Closing ? "opening" : "closing";
+                        Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{marker.Tag}' has no matching {missing} tag, so it was dropped and its text kept.", marker.Line);
+                    }
+
                     i++;
                     continue;
                 }
@@ -2852,9 +3043,9 @@ internal static partial class MarkdownParser
         ///     Tells whether PrintMark has a style for the tags of an element.
         /// </summary>
         /// <param name="name">The lower case element name.</param>
-        /// <returns><see langword="true"/> for bold, italic, strikethrough, and code elements.</returns>
+        /// <returns><see langword="true"/> for bold, italic, strikethrough, superscript, subscript, and code elements.</returns>
         private static bool IsStyleElement(string name) =>
-            name is "b" or "strong" or "i" or "em" or "cite" or "dfn" or "var" or "s" or "strike" or "del" or "code" or "kbd" or "samp" or "tt";
+            name is "b" or "strong" or "i" or "em" or "cite" or "dfn" or "var" or "s" or "strike" or "del" or "sup" or "sub" or "code" or "kbd" or "samp" or "tt";
 
         /// <summary>
         ///     Finds the closing tag that belongs to an opening tag, skipping the pairs of the same element inside it.
@@ -2896,12 +3087,14 @@ internal static partial class MarkdownParser
         /// </summary>
         /// <param name="name">The lower case element name; one for which <see cref="IsStyleElement"/> is true.</param>
         /// <param name="content">The content between the tags.</param>
-        /// <returns>The bold, italic, strikethrough, or code inline.</returns>
+        /// <returns>The bold, italic, strikethrough, superscript, subscript, or code inline.</returns>
         private static IInline Style(string name, List<IInline> content) => name switch
         {
             "b" or "strong" => new Strong(content),
             "i" or "em" or "cite" or "dfn" or "var" => new Emphasis(content),
             "s" or "strike" or "del" => new Strikethrough(content),
+            "sup" => new Superscript(content),
+            "sub" => new Subscript(content),
             _ => new CodeSpan(InlineText.ToPlainText(content))
         };
 

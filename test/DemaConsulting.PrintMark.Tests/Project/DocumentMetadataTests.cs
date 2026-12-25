@@ -519,4 +519,50 @@ public class DocumentMetadataTests
         // Assert
         Assert.Equal(expected, info.Author);
     }
+
+    /// <summary>
+    ///     Proves that <c>pdf-title</c> is not part of the information that <c>ToPdfInfo</c> maps (it is expanded
+    ///     separately), and that the expansion gives nothing without a template.
+    /// </summary>
+    [Fact]
+    public void DocumentMetadata_ExpandPdfTitle_NoTemplate_GivesNothing()
+    {
+        // Arrange
+        var meta = Meta("title: Guide\n");
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var title = DocumentMetadata.ExpandPdfTitle(meta, "Heading", null, false, diagnostics, null);
+
+        // Assert
+        Assert.Null(title);
+        Assert.Empty(diagnostics);
+        Assert.Equal("Guide", DocumentMetadata.ToPdfInfo(meta).Title);
+        Assert.Null(DocumentMetadata.ToPdfInfo(meta).PdfTitle);
+    }
+
+    /// <summary>
+    ///     Proves the expansion of the template: fields of the metadata, a group that disappears with its field, the
+    ///     title falling back to the heading, theme constants, and white space collapsed.
+    /// </summary>
+    [Fact]
+    public void DocumentMetadata_ExpandPdfTitle_Template_ExpandsLikeAHeaderCell()
+    {
+        // Arrange
+        var constants = new Dictionary<string, string> { ["company"] = "Example Corp" };
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var full = DocumentMetadata.ExpandPdfTitle(Meta("docnumber: D-1\ntitle: T\nsubtitle: S\npdf-title: \"{docnumber} {title}{? - {subtitle}}\"\n"), "Heading", null, false, diagnostics, null);
+        var group = DocumentMetadata.ExpandPdfTitle(Meta("docnumber: D-1\ntitle: T\npdf-title: \"{docnumber} {title}{? - {subtitle}}\"\n"), "Heading", null, false, diagnostics, null);
+        var heading = DocumentMetadata.ExpandPdfTitle(Meta("pdf-title: \"{title}\"\n"), "Heading", null, false, diagnostics, null);
+        var constant = DocumentMetadata.ExpandPdfTitle(Meta("title: T\npdf-title: \"{theme.company}   {title}\"\n"), "Heading", constants, false, diagnostics, null);
+
+        // Assert
+        Assert.Equal("D-1 T - S", full);
+        Assert.Equal("D-1 T", group);
+        Assert.Equal("Heading", heading);
+        Assert.Equal("Example Corp T", constant);
+        Assert.Empty(diagnostics);
+    }
 }

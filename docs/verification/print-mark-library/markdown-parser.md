@@ -96,6 +96,16 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Table_HeaderOnly_HasNoBody`: a table without body rows.
 - `MarkdownParser_Table_RelativeWidths_OnlyWhenALineIsLong`: widths from the separator dashes only when a line is longer
   than the limit.
+- `MarkdownParser_Table_SeparatorDashes_CarryARatioOnlyWhenTheyDiffer` (`PrintMark-MarkdownParser-TableWidthsAuto`): a
+  table with a line over 72 characters and a separator of equal dashes (`| --- | --- | ---: | --- |`, `|---|---|`,
+  `|:-|:-|-:|:-:|`, six dashes each) or of at most three dashes each (`|-|--|---|--|`) gets no relative widths, and one
+  with distinct counts (`|----|------------|----|---|`, `| - | ---------- | - | - |`) gets them for every column.
+- `MarkdownParser_Table_SeparatorDashes_RatiosInQuoteListAndWithEscapedPipe` (`PrintMark-MarkdownParser-TableWidths`,
+  `PrintMark-MarkdownParser-TableWidthsAuto`): the 11:3 dashes of a table in a block quote, in a list item, and with an
+  escaped pipe in a cell give the widths 11/14 and 3/14 as a plain table does, and equal dashes in a block quote give
+  none.
+- `MarkdownParser_Table_SeparatorDashes_GridTableUnchanged` (`PrintMark-MarkdownParser-TableWidthsAuto`): the ruler of a
+  grid table is not read as a separator row.
 - `MarkdownParser_Table_BlockContentInCell_PlainTextWithInfo`: block content in a cell is plain text with one `PM0001`
   Info.
 - `MarkdownParser_Table_RowSpan_FallsBackToOneRowAndReportsInfo`: a grid table whose first cell covers two rows gives
@@ -147,6 +157,14 @@ strict mode, or a missing or extra diagnostic is a failure.
   reported once as the lost picture, not for its attributes), and
   `MarkdownParser_Parse_FragmentParameters_AreLeftToCanvasNet` (the fragment of the address is not an attribute: the
   parser reports nothing for it).
+- The `dpi` of a page picture (`PrintMark-MarkdownParser-PictureDpi`, in `MarkdownParserPictureAttributesTests.cs`):
+  `MarkdownParser_Parse_DpiOfAPagePicture_IsKeptAndReportsNothing` (`{page=1 dpi=96}` of the issue, 36, 1200, a
+  fraction, capitals, a slide, a Visio page, an image in a line of text, and a fragment, kept with nothing reported even
+  in a strict project), `MarkdownParser_Parse_DpiOutOfRangeOrNotANumber_IsPM0044` (35, 35.9, 1201, 0, a negative value,
+  and a word are PM0044 that names the value, says what is wrong and that the figure style is used, with the line, a
+  warning, and an error when strict, and are not kept), `MarkdownParser_Parse_DpiOnAPictureWithoutResolution_IsPM0044`
+  (a PNG file, an SVG file, a diagram, a fence, and an equation say which kinds take it), and
+  `MarkdownParser_Parse_DpiWrittenTwice_ReportsTheBadOneAndKeepsTheGoodOne`.
 - `MarkdownParser_Parse_OpenScadFenceWithDraw_IsAModelFigure`,
   `MarkdownParser_Parse_OpenScadFenceWithoutDraw_StaysCode`,
   `MarkdownParser_Parse_DiagramFenceParameters_ArePictureOptionsNotIgnored`, and
@@ -296,6 +314,9 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_Alignment_ReachesTheColumns`: right, left, default, and center reach the columns.
 - `MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow`: a remote image in a cell is reported as `PM0002` on the
   line of its row.
+- `MarkdownParser_Parse_MultilineTableContinuationLine_IsOneCellOfOneRow`: the cell of a multiline table that wraps over
+  two source lines is one cell of one body row, the widths of the dashes and the alignment of the header are kept, and
+  nothing is reported.
 - `MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict` (a theory,
   `PrintMark-MarkdownParser-PandocTablesReported`): a header and dashes without a row stay text and give one `PM0050` on
   the first line, a warning normally and an error in strict mode, with a message that names the help card
@@ -311,13 +332,38 @@ strict mode, or a missing or extra diagnostic is a failure.
   and `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`: the text of an HTML block kept without its
   tags, block and inline comments silent, `PM0003` and `PM0004` as warnings (none for a comment next to a tag).
 - `MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings`: the tags of `span`, `u`,
-  `sup`, `small` (also in capitals), `mark`, `a`, and `img` are dropped, the words stay as one run, and each tag gives
+  `font`, `small` (also in capitals), `mark`, `a`, and `img` are dropped, the words stay as one run, and each tag gives
   a `PM0004` warning.
 - `MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles`: `b`/`strong`, `i`/`em`, `del`, and `code` pairs become
   bold, italic, strikethrough, and code (the entity inside code is resolved), a nested pair is nested, and every tag is
   reported.
 - `MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped`: an opening tag with no closing tag and a closing tag
   with no opening tag lose only the tag.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_AreDrawnLikeTheMarkdownForms` (`PrintMark-MarkdownParser-HtmlScriptTags`):
+  the reproduction of #67 (`10<sup>7</sup> s<sup>-1</sup>` and `H<sub>2</sub>O` in table cells, a paragraph with the
+  HTML and the Pandoc forms) gives `Superscript` and `Subscript` inlines around unchanged text and no diagnostic.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_KeepNestedContent` (`PrintMark-MarkdownParser-HtmlScriptTags`): Markdown
+  strong inside a `sup`, white space inside it, a `sup` inside a `sub`, and capital letters give the nested inlines.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_WorkInHeadingLinkEmphasisAndCells`
+  (`PrintMark-MarkdownParser-HtmlScriptTags`): scripts in a heading, link text, emphasis, strong text, and pipe-table
+  header and body cells, with no diagnostic.
+- `MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired` (`PrintMark-MarkdownParser-HtmlScriptTags`):
+  `del`, `s`, and `strike` pairs are `Strikethrough` with no diagnostic; an unpaired `<sup>` and a stray `</sub>` or
+  `</s>` are dropped, keep the text, and give one `PM0004` each that names the tag and the missing partner.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_AreLiteralWithoutReport` (`PrintMark-MarkdownParser-LiteralBrackets`):
+  the reproduction of #68: the interval brackets of both paragraphs are text, the link of the second is a `Link`, and
+  nothing is reported.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_KeepTheBracketAndWhatFollows`
+  (`PrintMark-MarkdownParser-LiteralBrackets`): two unmatched brackets, an image opener, an undefined reference, an
+  escaped bracket, and brackets around emphasis give the plain text as typed with the link kept and no diagnostic.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_InEveryContainer_AreKept` (`PrintMark-MarkdownParser-LiteralBrackets`):
+  the bracket is kept in a heading, table cells, a list item, a quotation, and a footnote, with emphasis and `<sup>`
+  after it still read.
+- `MarkdownParser_Brackets_BrokenLinkBesideLiteralBracket_IsStillDiagnosed`
+  (`PrintMark-MarkdownParser-LiteralBrackets`): a link to a missing file beside an interval bracket is written as text
+  with the report of its target, and never with `PM0007`.
+- `MarkdownParser_Brackets_SpanBesideUnmatchedBracketAndLink_StillWorks` (`PrintMark-MarkdownParser-LiteralBrackets`): a
+  span (`[text]{.class}`), an unmatched bracket, and a link in one paragraph are all read.
 - `MarkdownParser_Parse_Wbr_IsABreakHintAndNotReported` (`PrintMark-MarkdownParser-WbrHint`): `<wbr>`, `<wbr/>`,
   `<wbr />`, `<WBR>`, and `<Wbr/>` in a paragraph become U+200B inside one text run and nothing is reported.
 - `MarkdownParser_Parse_Wbr_WorksInEveryInlineContext` (`PrintMark-MarkdownParser-WbrHint`): the hint is in a heading, a
@@ -454,6 +500,14 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
 - `MarkdownParser_Parse_BraceFenceOfCode_StaysCode` and `MarkdownParser_Parse_DiagramInFootnote_IsPM0026`
   (`PrintMark-MarkdownParser-BraceDiagrams`): `{.cs}` is code with its language and no report; a diagram in a footnote
   is PM0026, a warning, and an error with the strict targets.
+- `MarkdownParser_Parse_MathMlFence_IsAnEquationFigure`, `MarkdownParser_Parse_MathMlFence_ReadsTheAttributes`,
+  `MarkdownParser_Parse_MathMlFence_CaptionIsTheAltAndExtraClassesAreIgnored`,
+  `MarkdownParser_Parse_MathMlFence_UnknownAttribute_NamesTheEquation`, and
+  `MarkdownParser_Parse_MathMlFence_EmptyAndNested` (`PrintMark-MarkdownParser-MathMlFences`): `mathml`, `MathML`,
+  `mml`, and the brace classes (after other classes too) are a figure with the extension `.mml`, the text, and the
+  default alt "MathML equation"; `caption`, `width`, `alt`, `#label`, and `display` are read and nothing is reported;
+  the caption is the alt without `alt=`; an unknown attribute is PM0044 naming "a MathML equation"; an empty fence and a
+  fence in a list item and a block quotation are figures.
 - `MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading` and
   `MarkdownParser_Parse_CustomIdOfOtherFile_Resolves` (`PrintMark-MarkdownParser-DocumentWideLinks`): the heading of
   another file that comes before or after, by anchor, custom identifier, or automatic anchor, is the destination, with
@@ -467,6 +521,15 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
   other files with the anchor give no link, PM0028 and PM0043 (a warning, an error when strict) with the file and line
   and the names of the files; no file with the anchor gives only PM0028; with the setting off an anchor of another file
   is PM0028 only.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_NamesTheFirstInDocumentOrder`
+  (`PrintMark-MarkdownParser-DocumentWideLinks`): with three other files that have the anchor, in an order that differs
+  from the order of their names, the PM0043 message names all three and says that Pandoc would link to the first in
+  document order.
+- `MarkdownParser_Parse_AnchorOfSeveralOtherFiles_FirstAnchorSetting_ResolvesToTheFirst` and
+  `MarkdownParser_Parse_FirstAnchorSetting_LeavesTheOtherRulesAlone` (`PrintMark-MarkdownParser-DocumentWideLinks`):
+  with the setting the link goes to the first file in document order with no diagnostic, also in strict mode; a heading
+  of the file itself still wins, one other file resolves as before, no file is PM0028, and the document-wide rule turned
+  off wins over the setting.
 
 #### TeX Math
 

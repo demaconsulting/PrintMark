@@ -202,6 +202,24 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
 - `BlockLayouter_Layout_TableWidth_ShortColumnsStayShortLongColumnGetsTheRest`: short columns keep their width and the
   long cell gets the rest.
 - `BlockLayouter_Layout_TableWidth_RelativeWidthsHonored`: the relative widths of the source are followed.
+- `BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares`
+  (`PrintMark-TableLayouter-ContentWidths`, in `TableLayoutTests.cs`): a 40-row table like a generated test matrix (test
+  names of 31 or 76 to 100 characters, requirement ids of up to 28, two numeric columns, zero-width spaces after the
+  separators) with a separator of equal dashes has no relative widths, is not reported as too narrow, is laid out the
+  same on a second run, has at most 70 % of the lines that equal shares of a quarter of the frame give, has a numeric
+  column narrower than 15 % of the frame, keeps every id and every name of up to 70 characters on one line, and breaks
+  the longer names only after an underscore or a hyphen.
+- `BlockLayouter_Layout_TwoHundredCharacterHashWithoutRatio_ContentGivesTheHashTheRoom`
+  (`PrintMark-TableLayouter-ContentWidths`, in `TableLayouterLadderTests.cs`): the table of the 200-character hash with
+  a separator of equal dashes is reported once, the hash breaks into two or three pieces that join back, no prose word
+  breaks, and the short ID breaks at most at its hyphen (`REQ-` and `001`), where the same table with a ratio keeps the
+  ID whole and breaks the hash into more pieces
+  (`BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole`).
+- `BlockLayouter_Layout_DistinctDashes_KeepTheRatioAndTheLongestWord` (`PrintMark-TableLayouter-RelativeWidths`): dashes
+  of 5 and 20 give the 20/80 split, and a column given 2 % keeps its 43-character hyphenated word on one line.
+- `BlockLayouter_Layout_SeventyCharacterTokenAndOneGlyphFloor_KeepTheLadder` (`PrintMark-LineBreaker-WholeTokenLimit`):
+  a 70-character token stays on one line in an automatic table with a short column and no report, and fourteen
+  40-character words in one table still break between characters with the report (`PM0027`).
 - `BlockLayouter_Layout_TableTooNarrow_ReportsAndFillsFrame`: squeezed columns are reported and the table fills the
   frame.
 - `BlockLayouter_Layout_TableColumnSpan_NoLineAcrossSpanningCell`: a spanning cell starts at its column and has no
