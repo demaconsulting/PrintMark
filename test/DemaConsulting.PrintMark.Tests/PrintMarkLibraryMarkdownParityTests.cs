@@ -194,6 +194,34 @@ public class PrintMarkLibraryMarkdownParityTests
     }
 
     /// <summary>
+    ///     Proves the reproduction of #68: an interval bracket that starts no link is printed as a bracket also when a real
+    ///     link follows in the paragraph, nothing is reported, and the PDF/A and accessibility checks pass.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText(PdfALevel level)
+    {
+        // Arrange
+        var options = new CompileOptions { PdfA = level, AttachSources = false, CreationDate = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero) };
+        const string markdown = "The half-open interval [0, 360) and the interval (0, 1] and a closed [0, 1] are fine.\n\nAnother half-open interval: [10, 20) next to a [link](https://example.com).\n";
+
+        // Act
+        using var pdf = Compile(markdown, options, out var result);
+
+        // Assert: no report of any kind, every bracket printed, a link annotation, and clean checks
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("[0, 360) and the interval (0, 1] and a closed [0, 1] are fine.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Contains("[10, 20) next to a link.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+        Assert.Equal(level == PdfALevel.A3a ? "A" : "U", pdf.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Equal(
+            new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _),
+            new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", markdown)], out _));
+    }
+
+    /// <summary>
     ///     Proves that <c>&lt;del&gt;</c> is drawn as the line through the text that <c>~~x~~</c> draws, with no report.
     /// </summary>
     [Fact]

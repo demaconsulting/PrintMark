@@ -172,6 +172,8 @@ by binding them as a theme and are meant to be adapted, not compiled alone.
   option that does nothing (`PM0044`: `{theme=dark}` on a PDF page, `{foo=1}`), so a picture never differs silently from
   what was asked for. A TeX equation that cannot be drawn is shown as its source and fails it too (`PM0045`); write a
   literal dollar amount as `\$5`, or set `canvasnet-math: false` in the metadata of a document that is full of them.
+- **Brackets and HTML scripts.** A `[` that starts no link (`[0, 360)`) is printed as typed with no diagnostic, and
+  `<sup>`/`<sub>`/`<del>` draw like `^x^`/`~x~`/`~~x~~`; `PM0004` still names a tag that is dropped.
 - **Files stay together.** Keep themes, images, and attachments next to the project or below it,
   so that the document moves with its folder and still builds when file access is restricted
   (`help files`).

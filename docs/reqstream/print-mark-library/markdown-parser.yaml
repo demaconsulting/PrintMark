@@ -280,6 +280,23 @@ sections:
             children:
               - PrintMark-OTS-Markdig-Entities
 
+          - id: PrintMark-MarkdownParser-LiteralBrackets
+            title: >-
+              The MarkdownParser shall read a square bracket (`[`, or `![`) that does not start a link or an image as a
+              literal bracket followed by the text after it, also when a real link follows in the same paragraph, in
+              every inline context, without a diagnostic, and shall keep reporting a link whose target cannot be used.
+            justification: |
+              Interval notation such as `[0, 360)` is plain text in CommonMark and Pandoc. Markdig leaves the bracket
+              open when a link follows, and dropping it changed the printed text (`[10, 20)` printed as `10, 20)`)
+              while the report said that the text was kept. The bracket is written as typed, and a link that is
+              really broken is still reported with its own diagnostic.
+            tests:
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_AreLiteralWithoutReport
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_KeepTheBracketAndWhatFollows
+              - MarkdownParser_Brackets_UnmatchedBeforeLink_InEveryContainer_AreKept
+              - MarkdownParser_Brackets_BrokenLinkBesideLiteralBracket_IsStillDiagnosed
+              - MarkdownParser_Brackets_SpanBesideUnmatchedBracketAndLink_StillWorks
+
           - id: PrintMark-MarkdownParser-Spans
             title: >-
               The MarkdownParser shall read bracketed text followed by a class in braces as a span with that class (a

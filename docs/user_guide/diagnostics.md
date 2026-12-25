@@ -115,7 +115,9 @@ used). See *Command-Line Reference*.
   document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
   Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
-  levels deep.
+  levels deep. Its message says what was kept: the text inside the construct, not the construct itself. A square
+  bracket that starts no link (`[0, 360)`, also in a paragraph that holds a link) is not one of them: it is written as
+  a bracket, as CommonMark and Pandoc do.
 - `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header
   with no row, a multiline table without its closing line of dashes, or a word that crosses the boundary of two columns.
   The text is printed as ordinary text, and it is an error in a strict build. Complete the table and align its text with

@@ -586,6 +586,26 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and --strict, the reproduction of the unmatched bracket: interval notation next
+    ///     to a link gives exit code 0 and no PM0007 on standard error, and the file is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_UnmatchedBracketBeforeLink_IsTextWithoutReport()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "b.md", "The half-open interval [0, 360) and the interval (0, 1] and a closed [0, 1] are fine.\n\nAnother half-open interval: [10, 20) next to a [link](https://example.com).\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "b.md", "-o", "o.pdf", "--strict");
+
+        // Assert
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0007", error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
     ///     Test that a theme file that is missing or is not valid YAML is an error that leaves no PDF file, and that an
     ///     unknown key in a theme is an error only with --strict (D9).
     /// </summary>

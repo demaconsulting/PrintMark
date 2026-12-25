@@ -254,6 +254,9 @@ table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), st
 dropped and reported with `PM0004`. A tag of any other name, such as `<file>` or `<path>` written as a placeholder, is
 written as typed, so it stays visible.
 
+A square bracket that does not start a link is an ordinary character, as in CommonMark and Pandoc: interval notation
+such as `[0, 360)` or `[10, 20)` is printed as typed, also in a paragraph that holds a real link, and is not reported.
+
 ## Headings
 
 Heading levels 1 to 6 take the styles `h1` to `h6`. The tags of the PDF file never skip a level and always start at

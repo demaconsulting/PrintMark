@@ -177,6 +177,7 @@ sections:
           - PrintMark-MarkdownParser-InlineBreaks
           - PrintMark-MarkdownParser-InlineEscapes
           - PrintMark-MarkdownParser-HtmlScriptTags
+          - PrintMark-MarkdownParser-LiteralBrackets
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
           - PrintMark-Rendering-Decorations
@@ -184,6 +185,7 @@ sections:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
           - PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms
           - PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine
+          - PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText
 
       - id: PrintMark-Lib-Lists
         title: >-

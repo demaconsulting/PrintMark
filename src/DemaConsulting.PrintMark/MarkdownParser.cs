@@ -443,6 +443,11 @@ internal static partial class MarkdownParser
                     break;
                 case MdInlines.HtmlInline:
                     break;
+                case MdInlines.LinkDelimiterInline delimiter:
+                    // A bracket that starts no link is text, followed by what comes after it
+                    builder.Append(delimiter.ToLiteral());
+                    AppendPlainText(delimiter, builder);
+                    break;
                 case MdInlines.ContainerInline nested:
                     AppendPlainText(nested, builder);
                     break;
@@ -717,12 +722,12 @@ internal static partial class MarkdownParser
 
                 case Md.ContainerBlock container:
                     // A container the parser does not know: keep its children's text so nothing silently vanishes
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", line);
                     ConvertChildren(container, output, depth + 1);
                     break;
 
                 case Md.LeafBlock leaf:
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; its text was kept.", line);
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The construct '{block.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", line);
                     var text = ConvertInlines(leaf.Inline);
                     if (text.Count > 0)
                     {
@@ -2362,9 +2367,20 @@ internal static partial class MarkdownParser
                     output.Add(new InlineMath(math.Tex, math.Display, math.Source) { Label = math.Label, Line = _line });
                     break;
 
+                case MdInlines.LinkDelimiterInline delimiter:
+                    // A bracket that did not start a link (Markdig keeps it open when a real link follows in the paragraph) is
+                    // an ordinary character, as in CommonMark and Pandoc: write it, `[` or `![`, and then what follows it
+                    AddText(output, delimiter.ToLiteral());
+                    foreach (var child in delimiter)
+                    {
+                        ConvertInline(child, output);
+                    }
+
+                    break;
+
                 case MdInlines.ContainerInline container:
-                    // An unknown wrapper: keep what is inside it
-                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; its text was kept.", _line);
+                    // An unknown wrapper: keep what is inside it, but not the construct itself
+                    Report(DiagnosticCodes.UnsupportedConstruct, $"The inline construct '{inline.GetType().Name}' is not supported; the text inside it was kept, the construct itself was not.", _line);
                     foreach (var child in container)
                     {
                         ConvertInline(child, output);

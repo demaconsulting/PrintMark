@@ -331,6 +331,20 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired` (`PrintMark-MarkdownParser-HtmlScriptTags`):
   `del`, `s`, and `strike` pairs are `Strikethrough` with no diagnostic; an unpaired `<sup>` and a stray `</sub>` or
   `</s>` are dropped, keep the text, and give one `PM0004` each that names the tag and the missing partner.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_AreLiteralWithoutReport` (`PrintMark-MarkdownParser-LiteralBrackets`):
+  the reproduction of #68: the interval brackets of both paragraphs are text, the link of the second is a `Link`, and
+  nothing is reported.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_KeepTheBracketAndWhatFollows`
+  (`PrintMark-MarkdownParser-LiteralBrackets`): two unmatched brackets, an image opener, an undefined reference, an
+  escaped bracket, and brackets around emphasis give the plain text as typed with the link kept and no diagnostic.
+- `MarkdownParser_Brackets_UnmatchedBeforeLink_InEveryContainer_AreKept` (`PrintMark-MarkdownParser-LiteralBrackets`):
+  the bracket is kept in a heading, table cells, a list item, a quotation, and a footnote, with emphasis and `<sup>`
+  after it still read.
+- `MarkdownParser_Brackets_BrokenLinkBesideLiteralBracket_IsStillDiagnosed`
+  (`PrintMark-MarkdownParser-LiteralBrackets`): a link to a missing file beside an interval bracket is written as text
+  with the report of its target, and never with `PM0007`.
+- `MarkdownParser_Brackets_SpanBesideUnmatchedBracketAndLink_StillWorks` (`PrintMark-MarkdownParser-LiteralBrackets`): a
+  span (`[text]{.class}`), an unmatched bracket, and a link in one paragraph are all read.
 - `MarkdownParser_Parse_Wbr_IsABreakHintAndNotReported` (`PrintMark-MarkdownParser-WbrHint`): `<wbr>`, `<wbr/>`,
   `<wbr />`, `<WBR>`, and `<Wbr/>` in a paragraph become U+200B inside one text run and nothing is reported.
 - `MarkdownParser_Parse_Wbr_WorksInEveryInlineContext` (`PrintMark-MarkdownParser-WbrHint`): the hint is in a heading, a

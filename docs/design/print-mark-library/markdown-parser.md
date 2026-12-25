@@ -84,6 +84,7 @@ Constructs and their treatment:
 | `$$...$$`, with an optional `{#eq:name}` | `MathBlock`; the paragraph is split around it | none (`PM0045` at layout) |
 | `$` that opens no math (`costs $5 and $6`) | its text | none |
 | Footnote that cannot be placed | see *Footnotes* below | `PM0005` |
+| Bracket that starts no link | a literal `[` or `![` and the text after it | none |
 | Unknown construct, nesting too deep | its text, or dropped | `PM0007` |
 
 The severity of a diagnostic is a warning unless stated: `PM0001` and `PM0051` are Info. Strict mode (the `Strict` flag
@@ -134,6 +135,12 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   the content), so no word is lost.
 - Table captions and definitions: see *Caption-aware definition lists* below.
 - Text runs: adjacent text is merged, so layout sees whole runs and an escape or entity does not split a word.
+- Brackets that start no link: when a real link follows in the same paragraph, Markdig keeps an earlier `[` (or `![`)
+  that opened nothing as a `LinkDelimiterInline` that holds everything after it. CommonMark and Pandoc read it as an
+  ordinary character, so the converter writes its literal (`ToLiteral()`) and then converts the inlines inside it into
+  the same list (so an HTML tag marker inside still pairs with its partner), with no diagnostic; the plain text used for
+  heading anchors does the same. The generic report of `PM0007` for an unknown inline container remains for a construct
+  that is really dropped, and its message says what is true: the text inside was kept and the construct itself was not.
 - Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
   as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
   names each tag (the line is that of the tag).

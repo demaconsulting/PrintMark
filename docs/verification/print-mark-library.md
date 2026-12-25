@@ -256,6 +256,9 @@ with an independent reader.
   PDF/A (`A3a`, `A3u`) and accessibility checks.
 - `PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine` (`PrintMark-Lib-InlineFormatting`): `<del>`,
   `<s>`, and `<strike>` each add the painted line of a strikethrough and report nothing.
+- `PrintMarkLibrary_Brackets_UnmatchedBeforeLink_ArePrintedAsText` (`PrintMark-Lib-InlineFormatting`): The two
+  paragraphs of #68 give no diagnostic, extract with every interval bracket (`[10, 20) next to a link.`), are identical
+  in a second build, and pass the PDF/A (`A3a`, `A3u`) and accessibility checks.
 - `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
   reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.

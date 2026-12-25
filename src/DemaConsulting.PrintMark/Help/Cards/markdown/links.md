@@ -49,8 +49,8 @@ examples:
 
       Back to [Alpha](alpha.markdown#setup-steps).
 ---
-A link is `[text](target)`; autolinks and bare addresses are links too. The project [[#project]] shows each
-kind with the files [[#alpha]] and [[#beta]].
+A link is `[text](target)`; autolinks and bare addresses are links too. A `[` that starts no link (`[0, 360)`) is plain
+text. The project [[#project]] shows each kind with the files [[#alpha]] and [[#beta]].
 
 ## Targets
 
