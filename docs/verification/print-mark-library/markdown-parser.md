@@ -306,6 +306,9 @@ strict mode, or a missing or extra diagnostic is a failure.
 - `MarkdownParser_Parse_Alignment_ReachesTheColumns`: right, left, default, and center reach the columns.
 - `MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow`: a remote image in a cell is reported as `PM0002` on the
   line of its row.
+- `MarkdownParser_Parse_MultilineTableContinuationLine_IsOneCellOfOneRow`: the cell of a multiline table that wraps over
+  two source lines is one cell of one body row, the widths of the dashes and the alignment of the header are kept, and
+  nothing is reported.
 - `MarkdownParser_Parse_IncompleteTable_PM0050_WarningAndErrorInStrict` (a theory,
   `PrintMark-MarkdownParser-PandocTablesReported`): a header and dashes without a row stay text and give one `PM0050` on
   the first line, a warning normally and an error in strict mode, with a message that names the help card

@@ -200,6 +200,10 @@ with an independent reader.
   of the first because the dashes give it its width.
 - `PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic` (`PrintMark-Lib-PandocTables`): The document with every
   table form has no accessibility finding and compiles to the same bytes twice.
+- `PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow` (`PrintMark-Lib-PandocTables`): The
+  multiline table of the issue, whose last cell wraps over two source lines, is a PDF/A-3u table of a header row and two
+  body rows (three rows, three header cells, six body cells), the text of both lines is in the one cell, nothing is
+  reported, the structure is accessible, and the same bytes come out twice.
 - `PrintMarkLibrary_PandocTablesNotRecognized_AreReportedAndFailStrict` (`PrintMark-Lib-PandocTablesReported`): A header
   with a line of dash groups and no row gives the diagnostic `PM0050` as a warning and a successful compilation, and as
   an error and a failed compilation in a strict project; in both the text is printed and is no table and no heading.

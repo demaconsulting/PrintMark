@@ -305,12 +305,14 @@ sections:
           keeps its reading order and its header cells for assistive technology.
         children:
           - PrintMark-PandocPreprocessor-Tables
+          - PrintMark-PandocPreprocessor-TableContinuation
           - PrintMark-PandocPreprocessor-TablePlaceholders
           - PrintMark-MarkdownParser-PandocTables
         tests:
           - PrintMarkLibrary_PandocTables_RenderAsRealTables
           - PrintMarkLibrary_PandocTables_AlignmentAndWidthsAreVisible
           - PrintMarkLibrary_PandocTables_AreAccessibleAndDeterministic
+          - PrintMarkLibrary_PandocTables_MultilineContinuationLine_IsOneCellOfOneRow
 
       - id: PrintMark-Lib-PandocTablesReported
         title: >-

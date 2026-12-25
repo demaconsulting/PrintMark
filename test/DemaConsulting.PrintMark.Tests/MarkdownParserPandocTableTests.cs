@@ -238,4 +238,37 @@ public class MarkdownParserPandocTableTests
         Assert.Contains(result.Document.Blocks, block => block is ThematicBreak);
         Assert.Empty(result.Diagnostics);
     }
+
+    /// <summary>
+    ///     Proves the report of the issue as the parser sees it: the cell of a multiline table that wraps over two source
+    ///     lines is one cell of one body row (never an extra row with empty first cells), the table is still a multiline
+    ///     table with the relative widths of its dashes and the alignment of its header, and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MultilineTableContinuationLine_IsOneCellOfOneRow()
+    {
+        // Arrange: the second column is right aligned; the last cell of the first row wraps over two lines
+        var text =
+            new string('-', 30) + "\n"
+            + " Id".PadRight(5) + "Count".PadLeft(8) + " Description\n"
+            + "---- -------- --------------\n"
+            + " 1        12   First line of\n"
+            + "               the description\n"
+            + " 2         3   Short\n"
+            + new string('-', 30) + "\n";
+
+        // Act
+        var result = Parse(text);
+
+        // Assert
+        var table = Assert.IsType<TableBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Equal(["Id", "Count", "Description"], CellTexts(Assert.Single(table.Header)));
+        Assert.Equal(2, table.Body.Count);
+        Assert.Equal(["1", "12", "First line of the description"], CellTexts(table.Body[0]));
+        Assert.Equal(["2", "3", "Short"], CellTexts(table.Body[1]));
+        Assert.Equal(4.0 / 26, table.Columns[0].RelativeWidth!.Value, 6);
+        Assert.Equal(8.0 / 26, table.Columns[1].RelativeWidth!.Value, 6);
+        Assert.Equal(ColumnAlign.Right, table.Columns[1].Align);
+        Assert.Empty(result.Diagnostics);
+    }
 }

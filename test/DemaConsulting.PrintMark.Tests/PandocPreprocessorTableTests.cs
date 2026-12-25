@@ -331,4 +331,219 @@ public class PandocPreprocessorTableTests
         Assert.Equal(expected, PandocPreprocessor.TryReadTablePlaceholder(text, out var number));
         Assert.Equal(expected ? 12 : 0, number);
     }
+
+    /// <summary>
+    ///     A multiline table with a header whose body has no blank line: the last cell of the first row wraps over two lines
+    ///     (the report of the issue). The dash groups are 4, 9, and 19 wide.
+    /// </summary>
+    private const string WrappedLastCell =
+        "-----------------------------------\n"
+        + " Id   Name      Description\n"
+        + "---- --------- -------------------\n"
+        + " 1    Alpha     First line of\n"
+        + "                the description\n"
+        + " 2    Beta      Short\n"
+        + "-----------------------------------\n";
+
+    /// <summary>
+    ///     Proves the report of the issue: the continuation line of a cell that wraps over two source lines is part of that
+    ///     cell, so the table has two rows (not three) and the cell holds both lines as one text; the header, the widths, and
+    ///     the lines of the rows are as before.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_ContinuationLineJoinsTheCell()
+    {
+        // Act
+        const string input = "Intro\n\n" + WrappedLastCell + "\nAfter\n";
+        var result = PandocPreprocessor.Run(input);
+
+        // Assert
+        var table = Assert.Single(result.Tables).Value;
+        Assert.True(table.Multiline);
+        Assert.Equal(["Id", "Name", "Description"], table.Header!.Cells);
+        Assert.Equal(2, table.Rows.Count);
+        Assert.Equal(["1", "Alpha", "First line of the description"], table.Rows[0].Cells);
+        Assert.Equal(["2", "Beta", "Short"], table.Rows[1].Cells);
+        Assert.Equal(6, table.Rows[0].Line);
+        Assert.Equal(8, table.Rows[1].Line);
+        Assert.Equal(4.0 / 32, table.Widths[0], 6);
+        Assert.Equal(9.0 / 32, table.Widths[1], 6);
+        Assert.Equal(19.0 / 32, table.Widths[2], 6);
+        Assert.Empty(result.Problems);
+        Assert.Equal(input.Split('\n').Length, result.Text.Split('\n').Length);
+    }
+
+    /// <summary>
+    ///     Proves that several continuation lines are all joined, in the order written, that different cells of one row may
+    ///     continue on different lines, that an empty cell stays empty, and that a following row starts a new row.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_SeveralContinuationLinesAndEmptyCells()
+    {
+        // Arrange: the first row wraps over four lines (the Name cell on the second one only, the Description cell on all);
+        // the second row has an empty Name cell and wraps once; the third row is a single line
+        const string text =
+            "-----------------------------------\n"
+            + " Id   Name      Description\n"
+            + "---- --------- -------------------\n"
+            + " 1    Alpha     one\n"
+            + "      Alpha2    two\n"
+            + "                three\n"
+            + "                four\n"
+            + " 2              five\n"
+            + "                six\n"
+            + " 3    Gamma     seven\n"
+            + "-----------------------------------\n";
+
+        // Act
+        var table = Assert.Single(PandocPreprocessor.Run(text).Tables).Value;
+
+        // Assert
+        Assert.Equal(3, table.Rows.Count);
+        Assert.Equal(["1", "Alpha Alpha2", "one two three four"], table.Rows[0].Cells);
+        Assert.Equal(["2", string.Empty, "five six"], table.Rows[1].Cells);
+        Assert.Equal(["3", "Gamma", "seven"], table.Rows[2].Cells);
+    }
+
+    /// <summary>
+    ///     Proves that the alignment of the columns still comes from the header, and that a header of several lines still
+    ///     joins, when the body has continuation lines.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_AlignmentAndHeaderLinesAreUnchanged()
+    {
+        // Arrange: a two-line header, the first column flush left, the second flush right, and the third in the middle
+        var text =
+            new string('-', 34) + "\n"
+            + "Item".PadRight(13) + "Count" + new string(' ', 5) + "Notes\n"
+            + "name".PadRight(23) + "here\n"
+            + "------- ---------- ---------------\n"
+            + "apple".PadRight(16) + "12" + new string(' ', 5) + "red fruit\n"
+            + new string(' ', 23) + "that grows\n"
+            + "fig".PadRight(17) + "3" + new string(' ', 5) + "purple\n"
+            + new string('-', 34) + "\n";
+
+        // Act
+        var table = Assert.Single(PandocPreprocessor.Run(text).Tables).Value;
+
+        // Assert
+        Assert.Equal(["Item name", "Count", "Notes here"], table.Header!.Cells);
+        Assert.Equal([ColumnAlign.Left, ColumnAlign.Right, ColumnAlign.Center], table.Alignments);
+        Assert.Equal(["apple", "12", "red fruit that grows"], table.Rows[0].Cells);
+        Assert.Equal(["fig", "3", "purple"], table.Rows[1].Cells);
+    }
+
+    /// <summary>
+    ///     Proves that a first line of the body with an empty first column is a row of its own (there is no row above to
+    ///     continue), and that the next such line continues it.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_EmptyFirstColumnOnTheFirstLineIsARow()
+    {
+        // Arrange
+        const string text =
+            "---------------------------\n"
+            + " Id   Description\n"
+            + "---- ----------------\n"
+            + "      starts the table\n"
+            + "      and continues\n"
+            + " 2    next\n"
+            + "---------------------------\n";
+
+        // Act
+        var table = Assert.Single(PandocPreprocessor.Run(text).Tables).Value;
+
+        // Assert
+        Assert.Equal(2, table.Rows.Count);
+        Assert.Equal([string.Empty, "starts the table and continues"], table.Rows[0].Cells);
+        Assert.Equal(["2", "next"], table.Rows[1].Cells);
+    }
+
+    /// <summary>
+    ///     Proves that a line whose cells are all empty is blank and not a continuation, and that a line with text in the
+    ///     first column is a new row even when the cell above it is wider than the line.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_FirstColumnTextStartsARow()
+    {
+        // Arrange
+        const string text =
+            "---------------------------\n"
+            + " Id   Description\n"
+            + "---- ----------------\n"
+            + " 1    one\n"
+            + " 2    two\n"
+            + "      two more\n"
+            + " 3    three\n"
+            + "---------------------------\n";
+
+        // Act
+        var table = Assert.Single(PandocPreprocessor.Run(text).Tables).Value;
+
+        // Assert
+        Assert.Equal([["1", "one"], ["2", "two two more"], ["3", "three"]], table.Rows.Select(row => row.Cells));
+    }
+
+    /// <summary>
+    ///     Proves that the blank lines decide when there are any: rows separated by blank lines are not merged by the
+    ///     continuation rule, even when a row starts with an empty first column.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithBlankLines_RowsAreUnchanged()
+    {
+        // Arrange: the second row starts with an empty first column and follows a blank line
+        const string text =
+            "---------------------------\n"
+            + " Id   Description\n"
+            + "---- ----------------\n"
+            + " 1    one\n"
+            + "      continues\n"
+            + "\n"
+            + "      no id\n"
+            + "\n"
+            + " 3    three\n"
+            + "---------------------------\n";
+
+        // Act
+        var table = Assert.Single(PandocPreprocessor.Run(text).Tables).Value;
+
+        // Assert
+        Assert.Equal([["1", "one continues"], [string.Empty, "no id"], ["3", "three"]], table.Rows.Select(row => row.Cells));
+    }
+
+    /// <summary>
+    ///     Proves that a headerless table and a simple table keep one row for every line, even when a line has an empty
+    ///     first column.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_HeaderlessAndSimpleTables_EveryLineIsARowEvenWithAnEmptyFirstColumn()
+    {
+        // Arrange
+        const string headerless = "---- ----------\n 1   one\n     two\n 3   three\n---- ----------\n";
+        const string simple = "  Id   Text\n----- ------\n 1     one\n       two\n 3     three\n";
+
+        // Act
+        var headerlessTable = Assert.Single(PandocPreprocessor.Run(headerless).Tables).Value;
+        var simpleTable = Assert.Single(PandocPreprocessor.Run(simple).Tables).Value;
+
+        // Assert
+        Assert.Equal([["1", "one"], [string.Empty, "two"], ["3", "three"]], headerlessTable.Rows.Select(row => row.Cells));
+        Assert.False(headerlessTable.Multiline);
+        Assert.Equal([["1", "one"], [string.Empty, "two"], ["3", "three"]], simpleTable.Rows.Select(row => row.Cells));
+    }
+
+    /// <summary>
+    ///     Proves that the same text gives the same table every time.
+    /// </summary>
+    [Fact]
+    public void PandocPreprocessor_Run_MultilineTableWithoutBlankLines_IsDeterministic()
+    {
+        // Act
+        var first = PandocPreprocessor.Run(WrappedLastCell);
+        var second = PandocPreprocessor.Run(WrappedLastCell);
+
+        // Assert
+        Assert.Equal(first.Text, second.Text);
+        Assert.Equal(first.Tables[1].Rows.Select(row => row.Cells), second.Tables[1].Rows.Select(row => row.Cells));
+    }
 }

@@ -222,6 +222,7 @@ sections:
               - MarkdownParser_Parse_Widths_OnlyForMultilineOrLongLines
               - MarkdownParser_Parse_Alignment_ReachesTheColumns
               - MarkdownParser_Parse_CellDiagnostic_NamesTheLineOfTheRow
+              - MarkdownParser_Parse_MultilineTableContinuationLine_IsOneCellOfOneRow
 
           - id: PrintMark-MarkdownParser-PandocTablesReported
             title: >-

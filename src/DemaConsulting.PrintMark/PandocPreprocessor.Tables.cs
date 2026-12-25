@@ -45,7 +45,8 @@ internal sealed record PandocTableProblem(int Line, string Reason);
 ///     <para>
 ///         The forms are the simple table with a header (a header line, a line of dash groups, one line for every row), the
 ///         headerless table (a line of dash groups, the rows, a closing line of dashes), and the multiline table (a line of
-///         dashes, header lines, a line of dash groups, rows that may span lines and are separated by blank lines, a closing
+///         dashes, header lines, a line of dash groups, rows that may span lines and are separated by blank lines (without a
+///         blank line, a line with an empty first column continues the row above), a closing
 ///         line of dashes). A table starts after a blank line or at the start of the text, and its text is cut into columns at
 ///         the middle of the gaps between the dash groups; the last column runs to the end of the line.
 ///     </para>
@@ -444,26 +445,41 @@ internal static partial class PandocPreprocessor
                 return Failure("the table is not closed by a line of dashes");
             }
 
-            AddRows(shape, second + 1, closing);
+            AddRows(shape, second + 1, closing, continuation: true);
             shape.Last = closing;
             return shape.Rows.Count == 0 ? Failure("the header is not followed by a row") : shape;
         }
 
         /// <summary>
-        ///     Collects the rows between two lines: the blank lines separate them, and without a blank line every line is a row.
+        ///     Collects the rows between two lines: the blank lines separate them, and without a blank line every line is a row,
+        ///     except that in a multiline table with a header a line whose first column is empty (and that has text in another
+        ///     column) continues the row above, so that the lines of one wrapped cell are one cell.
         /// </summary>
+        /// <remarks>
+        ///     Pandoc itself reads every line between two blank lines as one row, so a body without blank lines is one row
+        ///     there; the continuation rule is a deliberate superset that matches how such a table is written, and it never
+        ///     applies when the body has a blank line (the blank lines decide) or when the table has no header.
+        /// </remarks>
         /// <param name="shape">Receives the rows.</param>
         /// <param name="from">The first line of the rows.</param>
         /// <param name="to">The index after the last line of the rows.</param>
-        private void AddRows(Shape shape, int from, int to)
+        /// <param name="continuation">Whether a line with an empty first column continues the row above (a multiline table with a header).</param>
+        private void AddRows(Shape shape, int from, int to, bool continuation = false)
         {
             var current = new List<int>();
             var separated = Enumerable.Range(from, to - from).Any(k => LineText(k).Length == 0);
+            var cuts = continuation ? Cuts(shape.Groups) : [];
             for (var k = from; k < to; k++)
             {
                 if (LineText(k).Length == 0)
                 {
                     FlushRow(shape, current);
+                    continue;
+                }
+
+                if (!separated && continuation && shape.Rows.Count > 0 && ContinuesRow(LineText(k), cuts))
+                {
+                    shape.Rows[^1].Add(k);
                     continue;
                 }
 
@@ -475,6 +491,19 @@ internal static partial class PandocPreprocessor
             }
 
             FlushRow(shape, current);
+        }
+
+        /// <summary>
+        ///     Tells whether a line of a multiline table continues the row above: the first column is empty and another
+        ///     column has text.
+        /// </summary>
+        /// <param name="line">The text of the line.</param>
+        /// <param name="cuts">The cut positions.</param>
+        /// <returns><see langword="true"/> for a continuation line.</returns>
+        private static bool ContinuesRow(string line, int[] cuts)
+        {
+            var cells = Cells(line, cuts);
+            return cells[0].Length == 0 && cells.Skip(1).Any(cell => cell.Length > 0);
         }
 
         /// <summary>

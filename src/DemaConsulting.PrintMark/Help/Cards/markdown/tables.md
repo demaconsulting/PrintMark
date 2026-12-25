@@ -89,21 +89,21 @@ to the end of the line.
 
 - **Simple table**: a header line, a line of dash groups (at least two), and one line for each row. The table ends at
   a blank line, or at a closing line of dashes.
-- **Headerless table**: a line of dash groups, the rows, and a closing line of dashes. It has no header row.
+- **Headerless table**: a line of dash groups, the rows, and a closing line of dashes.
 - **Multiline table**: a line of dashes, the header lines, a line of dash groups, the rows, and a closing line of
   dashes. A row may span lines and the rows are separated by blank lines; the lines of a cell are joined with a space.
+  With no blank lines, an empty first column continues the row above.
   Without a header, the top line holds the dash groups, as in a headerless table.
 
 The alignment follows the header text over the dashes: flush with both ends is the default, flush left or flush right
 aligns that way, and anything else is centered. A headerless table takes it from its first row. A multiline table
 always takes the widths of its columns from the length of its dashes, and a simple table only when a line is longer
 than 72 characters. The cells are Markdown, so emphasis, links, code, spans, and `<br>` work in them. A caption is
-written as for a pipe table. A table inside a list item, indented by the text of the item, works as well; tables in
+written as for a pipe table. A table inside a list item, indented as the item is, works as well; tables in
 block quotations and in code are not read.
 
 A line of dashes alone is not a table: a single group under a line is a heading (`Title` and `-----`), and `- - -` is a
-horizontal rule. Text that looks like a table but fits none of the forms is never turned into a heading or lost: it is
-written as it is and reported as `PM0050`.
+horizontal rule. Text that looks like a table but fits no form is written as it is and reported as `PM0050`.
 
 ## Styling
 

@@ -778,8 +778,9 @@ Pears      3   green
 
 A headerless table has no header line. It starts with the line of dash groups and ends with a closing line of dashes,
 and the first row decides the alignment. A multiline table lets a row span lines: the rows are separated by blank
-lines, the lines of a cell are joined with a space, and the lengths of the dashes always give the relative widths of
-the columns:
+lines, the lines of a cell are joined with a space (when a row has no blank line below it, a line with an empty first
+column continues the row above, so the wrapped lines of a cell stay one cell), and the lengths of the dashes always
+give the relative widths of the columns:
 
 ```markdown
 -------------------------------
