@@ -66,12 +66,11 @@ $checks = [ordered]@{
     yamllint    = @{ Title = 'YAML';             Skip = 'no YAML files changed' }
     textlint    = @{ Title = 'spelling';         Skip = 'no spell-checked files changed' }
     lintmark    = @{ Title = 'markdown';         Skip = 'no Markdown files changed' }
+    'doc-sets'  = @{ Title = 'document sets';    Skip = 'no documentation chapters or printmark.yaml files changed' }
     reqstream   = @{ Title = 'reqstream';        Skip = 'no requirements files changed' }
     versionmark = @{ Title = 'versionmark';      Skip = '.versionmark.yaml not changed' }
     reviewmark  = @{ Title = 'reviewmark';       Skip = 'no reviewed files changed' }
     sysml2tools = @{ Title = 'sysml2tools';      Skip = 'no SysML2 model files changed' }
-    # [PROJECT-SPECIFIC] Repository-specific checks (each is described at its run step below)
-    'doc-sets'  = @{ Title = 'document-set completeness'; Skip = 'no documentation files changed' }
     format      = @{ Title = 'dotnet format';    Skip = 'no C# or project files changed' }
 }
 
@@ -143,6 +142,9 @@ if ($Changed) {
         # LintMark: Markdown files, .lintmark.yaml, and .editorconfig (LintMark reads both)
         $inputsChanged.lintmark = $toolManifest -or (Test-AnyMatch $files '\.md$|(^|/)\.lintmark\.yaml$|(^|/)\.editorconfig$')
 
+        # Document sets: the Markdown chapters under docs/ and the printmark.yaml project files that list them
+        $inputsChanged['doc-sets'] = Test-AnyMatch $files '^docs/(.*\.md|(.*/)?printmark\.yaml)$'
+
         # ReqStream: the requirements tree
         $inputsChanged.reqstream = $toolManifest -or (Test-AnyMatch $files '^requirements\.yaml$|^docs/reqstream/')
 
@@ -161,8 +163,6 @@ if ($Changed) {
         $formatInclude = $formatScope.Include
 
         # [PROJECT-SPECIFIC] Add input filters for repository-specific checks here.
-        # doc-sets: the documentation tree (chapter files and printmark.yaml project files)
-        $inputsChanged['doc-sets'] = Test-AnyMatch $files '^docs/'
 
         # A change to this script or the shared module changes the selection logic itself, so every selected
         # check runs over the whole repository (no input filter could say what it affects)
@@ -249,6 +249,40 @@ if ($run.lintmark) {
     Write-Skipped 'lintmark'
 }
 
+# --- DOCUMENT-SET SECTION ---
+# PrintMark compiles only the files that a collection's printmark.yaml lists, so a chapter added to the folder but not
+# listed is silently missing from the PDF. Every .md file below a project that declares 'printmark: 1' (outside
+# generated/ folders and nested projects) must occur in the project text as a whole path token, or match one of its
+# glob tokens. Other files named printmark.yaml (such as ReqStream OTS requirements) are not projects.
+if ($run['doc-sets']) {
+    Write-Host "Linting: document sets..."
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    $projects = @(Get-ChildItem docs -Recurse -File -Filter printmark.yaml -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -notmatch '[\\/]generated[\\/]' -and
+            (Get-Content -LiteralPath $_.FullName -Raw) -match '(?m)^printmark:\s*["'']?1["'']?\s*(#.*)?$' })
+    $bound = '[\s"''\[\],{}:]'
+    foreach ($project in $projects) {
+        $folder = "$($project.DirectoryName)$sep"
+        $text = (Get-Content -LiteralPath $project.FullName | Where-Object { $_ -notmatch '^\s*#' } |
+                ForEach-Object { $_ -replace '\s+#.*$', '' }) -join "`n"
+        $globs = @([regex]::Matches($text, '[^\s"''\[\],{}:]*[*?][^\s"''\[\],{}:]*') |
+                ForEach-Object { Convert-GlobToRegex ($_.Value -replace '^(\./|\$\{\.\}/)', '') })
+        $nested = @($projects.DirectoryName | ForEach-Object { "$_$sep" } | Where-Object { $_ -ne $folder -and $_.StartsWith($folder) })
+        foreach ($chapter in Get-ChildItem -LiteralPath $folder -Recurse -File -Filter *.md) {
+            $relative = $chapter.FullName.Substring($folder.Length) -replace '\\', '/'
+            if ("/$relative" -match '/generated/' -or @($nested | Where-Object { $chapter.FullName.StartsWith($_) })) { continue }
+            $token = "(^|$bound)(\./|\`$\{\.\}/)?$([regex]::Escape($relative))($|$bound)"
+            if ($text -notmatch $token -and -not @($globs | Where-Object { $relative -match $_ })) {
+                $paths = @($chapter, $project) | ForEach-Object { [System.IO.Path]::GetRelativePath($PWD, $_.FullName) -replace '\\', '/' }
+                Write-Host "document-set: $($paths[0]) is not listed in $($paths[1]), so PrintMark leaves it out of the PDF"
+                $lintError = $true
+            }
+        }
+    }
+} else {
+    Write-Skipped 'doc-sets'
+}
+
 # [PROJECT-SPECIFIC] Add additional lint checks here.
 
 # --- DOTNET LINTING SECTION ---
@@ -299,46 +333,6 @@ if ($run.sysml2tools) {
 #       dotnet custom-tool --lint
 #       if ($LASTEXITCODE -ne 0) { $lintError = $true }
 #   }
-
-# [PROJECT-SPECIFIC] Document-set completeness.
-#
-# PrintMark builds each document from the ordered 'files' list of its printmark.yaml (paths relative to the
-# project file) and, unless run with --strict, reports nothing about a chapter the list omits: the omitted
-# chapter is simply absent from the PDF. ReviewMark, ReqStream and 'sysml2tools lint' all read the chapter
-# files directly and so pass while the shipped document is missing them (that is how math-renderer.md,
-# svg-translator.md and vector-painter.md were left out of the Design and Verification documents).
-#
-# Every printmark.yaml under docs/ that declares 'printmark: 1' is a document set; every .md file under its
-# folder, except generated/ (produced by earlier CI steps), must be listed in it. A file counts as listed when
-# its path relative to the project file appears as a whole token in the project file outside comment lines,
-# which covers both block-style and flow-style 'files' lists.
-if ($run['doc-sets']) {
-    Write-Host "Linting: document-set completeness..."
-
-    foreach ($definition in Get-ChildItem docs -Recurse -Filter printmark.yaml -ErrorAction SilentlyContinue) {
-        $definitionText = Get-Content $definition.FullName -Raw
-        # Only real PrintMark projects (they declare 'printmark: 1'); other files named printmark.yaml, such as
-        # the PrintMark OTS requirements under docs/reqstream, are not document sets.
-        if ($definitionText -notmatch '(?m)^printmark:\s*1\s*$') { continue }
-
-        $setRoot = $definition.Directory.FullName
-        $setName = (Resolve-Path -Relative $definition.FullName) -replace '\\', '/' -replace '^\./', ''
-        $uncommented = ($definitionText -split "\r?\n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
-
-        $chapters = Get-ChildItem $setRoot -Recurse -Filter *.md -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName.Substring($setRoot.Length + 1) -notmatch '^generated[\\/]' } |
-            ForEach-Object { $_.FullName.Substring($setRoot.Length + 1) -replace '\\', '/' }
-
-        foreach ($chapter in $chapters) {
-            if ($uncommented -notmatch "(?<![\w./-])$([regex]::Escape($chapter))(?![\w./-])") {
-                Write-Host "document-set: $(Split-Path $setName -Parent)/$chapter exists but is not listed in $setName"
-                $lintError = $true
-            }
-        }
-    }
-} else {
-    Write-Skipped 'doc-sets'
-}
 
 # --- DOTNET FORMATTING SECTION ---
 # Verifies C# code formatting matches .editorconfig rules.
