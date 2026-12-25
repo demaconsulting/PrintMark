@@ -141,7 +141,8 @@ shown as it is saved.
 
 The evidence for a build is kept on one sheet, shown in @fig:evidence. The sheet is a small SVG file that has its own
 style sheet and gradients, and it links the build-time chart and the data-sheet page above. PrintMark draws the sheet as
-vector graphics with real text, and it draws the linked chart and page as images inside it.
+vector graphics with real text, and it draws the linked chart and page as images inside it. The soft shadow under the
+blue bar is an SVG filter, so PrintMark draws that one bar as an image with a transparent background.
 
 ![Build evidence sheet: the data-sheet page and the build-time chart](images/build-evidence.svg){#fig:evidence width=90%}
 

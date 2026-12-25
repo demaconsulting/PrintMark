@@ -121,5 +121,5 @@ different operator lists for one drawing is a failure.
 - `VectorPainter_Draw_Spacing_BothFallbackFaceAndOpacity_DoNotLeak` and
   `VectorPainter_Draw_SpacingAndTransformedStrokes_AreDeterministic`: both spacings with a no-break space and a symbol
   from a fallback face inside a translucent run do not leak into the next run, the save and restore are balanced, and
-  the same drawing gives the same operators.
+  the same drawing, built twice from scratch and painted into two separate PDF files, gives byte-identical files.
 - `VectorPainter_Draw_NullArguments_Throw`: a missing content builder or drawing is refused.

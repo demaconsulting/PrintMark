@@ -1230,7 +1230,10 @@ reads the PDF file back.
   information note that names the element; `PrintMarkLibrary_SvgVectors_FilterOnAShape_TextAndPathsAroundItStayVector`
   keeps the label text extractable and the frame a path; `PrintMarkLibrary_SvgVectors_IssueFilterFile_SameBytesEveryRun`
   gives the same bytes; `PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass` has no PDF/A or accessibility
-  finding at the three levels (the soft mask is allowed); and
+  finding at the three levels (the soft mask is allowed), and its image and soft mask follow the PDF/A-3 image and
+  transparency rules (an 8-bit `DeviceGray` soft mask of the size of the image with no mask of its own, no
+  interpolation or alternates, no soft mask in a graphics state, only standard blend modes, and the PDF/A output
+  intent), with the label beside the shadow still text; and
   `PrintMarkLibrary_SvgVectors_SeventeenFilteredElements_WholePictureIsPixels` shows that 16 filtered elements are a
   drawing and 17 are pixels as a whole with `PM0038` and the reason.
 - `PrintMarkLibrary_FigureTableNumbering_Captions_AreNumberedAndListed` (`PrintMark-Lib-FigureTableNumbering`): Two

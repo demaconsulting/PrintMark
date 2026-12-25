@@ -16,6 +16,9 @@
       <stop offset="0" stop-color="#2060c0"/>
       <stop offset="1" stop-color="#6fa0e8"/>
     </linearGradient>
+    <filter id="lift">
+      <feDropShadow dx="1" dy="1.5" stdDeviation="1"/>
+    </filter>
     <clipPath id="page-slot">
       <rect x="14" y="40" width="150" height="130" rx="4"/>
     </clipPath>
@@ -24,7 +27,7 @@
     </clipPath>
   </defs>
   <rect class="sheet" x="0.5" y="0.5" width="519" height="209" rx="6"/>
-  <rect id="accent" x="14" y="14" width="492" height="4" rx="2"/>
+  <rect id="accent" x="14" y="14" width="492" height="4" rx="2" filter="url(#lift)"/>
   <text class="heading" x="14" y="34">Build evidence</text>
   <rect class="slot" x="14" y="40" width="150" height="130" rx="4"/>
   <image href="ocu-sheet.pdf#page=2" x="14" y="40" width="150" height="130" clip-path="url(#page-slot)"/>

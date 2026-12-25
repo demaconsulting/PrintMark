@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 using DemaConsulting.PrintMark.Layout;
@@ -13,7 +15,7 @@ namespace DemaConsulting.PrintMark.Tests;
 ///     compiles strict-clean with no image object in the PDF, the same input gives the same bytes, and the PDF/A and PDF/UA
 ///     checks pass.
 /// </summary>
-public class PrintMarkLibrarySvgVectorTests
+public partial class PrintMarkLibrarySvgVectorTests
 {
     private const string Letter = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"240\" height=\"60\" viewBox=\"0 0 240 60\"><rect x=\"2\" y=\"2\" width=\"236\" height=\"56\" fill=\"#eef\" stroke=\"#336\"/><text x=\"12\" y=\"36\" font-family=\"sans-serif\" font-size=\"18\" letter-spacing=\"3\">SPACED LABEL</text></svg>";
 
@@ -318,7 +320,11 @@ public class PrintMarkLibrarySvgVectorTests
 
     /// <summary>
     ///     Proves that a document with the image of a filtered element (which has an alpha channel) is a valid PDF/A-3 file for
-    ///     every level that the library writes and passes the accessibility check.
+    ///     every level that the library writes and passes the accessibility check, and that the image and its soft mask
+    ///     follow the PDF/A-3 rules for images and transparency (ISO 19005-3, 6.2.8 and 6.2.10): the soft mask is an 8-bit
+    ///     <c>DeviceGray</c> image of the size of the image with no mask of its own, neither image interpolates or has
+    ///     alternates, no graphics state carries a soft mask, every blend mode is a standard one, and the file has the PDF/A
+    ///     output intent that sets the color space of the transparency; the label next to the shadow stays text.
     /// </summary>
     /// <param name="level">The PDF/A level.</param>
     [Theory]
@@ -327,17 +333,135 @@ public class PrintMarkLibrarySvgVectorTests
     [InlineData(PdfALevel.A3u)]
     public void PrintMarkLibrary_SvgVectors_IssueFilterFile_PdfAAndPdfUaPass(PdfALevel level)
     {
-        // Act
-        var (pdf, result) = CompileStrict(new Dictionary<string, string> { ["flt.svg"] = Filtered }, "# Figure\n\n![A figure](flt.svg)\n", level);
+        // Arrange: the file of the issue with a label beside the shadowed shape
+        var svg = Filtered.Replace("</svg>", "<text x=\"20\" y=\"75\" font-size=\"10\">Label after the shadow</text></svg>", StringComparison.Ordinal);
 
-        // Assert
+        // Act
+        var (pdf, result) = CompileStrict(new Dictionary<string, string> { ["flt.svg"] = svg }, "# Figure\n\n![A figure](flt.svg)\n", level);
+
+        // Assert: the compiler, the PDF/A checker, and the accessibility checker find nothing
         Assert.True(result.Success, Describe(result));
         Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding);
         using var readback = PdfReadback.Open(pdf);
         Assert.Empty(PdfAChecker.Check(readback.Document));
         Assert.Empty(readback.AccessibilityIssues);
-        Assert.Contains("/SMask", readback.Raw, StringComparison.Ordinal);
+        Assert.Contains("Label after the shadow", readback.FoldedAllText, StringComparison.Ordinal);
+
+        // Assert: one color image refers to its soft mask, and the soft mask is an 8-bit gray image of the same size with no
+        // mask of its own
+        var raw = readback.Raw;
+        var image = Assert.Single(ImageDictionaries(raw), dictionary => SMaskReference().IsMatch(dictionary));
+        var mask = ObjectDictionary(raw, int.Parse(SMaskReference().Match(image).Groups["n"].Value, CultureInfo.InvariantCulture));
+        Assert.Matches(@"/Subtype\s*/Image", mask);
+        Assert.Matches(@"/ColorSpace\s*/DeviceGray", mask);
+        Assert.Matches(@"/BitsPerComponent\s*8\b", mask);
+        Assert.DoesNotContain("/SMask", mask, StringComparison.Ordinal);
+        Assert.Equal(Number(image, "Width"), Number(mask, "Width"));
+        Assert.Equal(Number(image, "Height"), Number(mask, "Height"));
+        Assert.Matches(@"/BitsPerComponent\s*8\b", image);
+
+        // Assert: no image interpolates or has alternates, OPI, or alpha in its data
+        Assert.All(ImageDictionaries(raw), dictionary =>
+        {
+            Assert.DoesNotMatch(@"/Interpolate\s*true", dictionary);
+            Assert.DoesNotContain("/Alternates", dictionary, StringComparison.Ordinal);
+            Assert.DoesNotContain("/OPI", dictionary, StringComparison.Ordinal);
+            Assert.DoesNotContain("/SMaskInData", dictionary, StringComparison.Ordinal);
+        });
+
+        // Assert: no graphics state carries a soft mask other than None, every blend mode is a standard one, and the PDF/A
+        // output intent is present
+        Assert.DoesNotMatch(@"/SMask\s*<<", raw);
+        Assert.DoesNotMatch(@"/SMask\s*/(?!None\b)", raw);
+        Assert.All(
+            Regex.Matches(raw, @"/BM\s*/(?<mode>\w+)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(match => match.Groups["mode"].Value),
+            mode => Assert.Contains(mode, StandardBlendModes));
+        Assert.Matches(@"/OutputIntents", raw);
+        Assert.Matches(@"/S\s*/GTS_PDFA1", raw);
     }
+
+    /// <summary>
+    ///     The blend modes that PDF/A-3 allows (ISO 32000-1, tables 136 and 137).
+    /// </summary>
+    private static readonly string[] StandardBlendModes =
+    [
+        "Normal", "Compatible", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight",
+        "SoftLight", "Difference", "Exclusion", "Hue", "Saturation", "Color", "Luminosity"
+    ];
+
+    /// <summary>
+    ///     Matches the reference of an image to its soft mask, with the object number as <c>n</c>.
+    /// </summary>
+    [GeneratedRegex(@"/SMask\s+(?<n>\d+)\s+0\s+R", RegexOptions.CultureInvariant, 5000)]
+    private static partial Regex SMaskReference();
+
+    /// <summary>
+    ///     Gets the dictionaries of the image objects of an uncompressed PDF file.
+    /// </summary>
+    /// <param name="raw">The PDF file as Latin-1 text.</param>
+    /// <returns>The text of each object dictionary that has the subtype Image.</returns>
+    private static List<string> ImageDictionaries(string raw) =>
+        [.. ObjectNumbers(raw)
+            .Select(number => ObjectDictionary(raw, number))
+            .Where(dictionary => Regex.IsMatch(dictionary, @"/Subtype\s*/Image\b", RegexOptions.None, TimeSpan.FromSeconds(5)))];
+
+    /// <summary>
+    ///     Gets the numbers of the objects of an uncompressed PDF file that start with a dictionary.
+    /// </summary>
+    /// <param name="raw">The PDF file as Latin-1 text.</param>
+    /// <returns>The object numbers in file order.</returns>
+    private static IEnumerable<int> ObjectNumbers(string raw) =>
+        Regex.Matches(raw, @"(?<![\d.])(?<n>\d+)\s+0\s+obj\s*<<", RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(match => int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture));
+
+    /// <summary>
+    ///     Gets the top-level dictionary of an object of an uncompressed PDF file by its number, with its nested dictionaries.
+    /// </summary>
+    /// <param name="raw">The PDF file as Latin-1 text.</param>
+    /// <param name="number">The object number.</param>
+    /// <returns>The text of the dictionary from its opening <c>&lt;&lt;</c> to the matching <c>&gt;&gt;</c>.</returns>
+    private static string ObjectDictionary(string raw, int number)
+    {
+        // Find the start of the object, then read to the end of its balanced dictionary
+        var match = Regex.Match(raw, $@"(?<![\d.]){number}\s+0\s+obj\s*<<", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.True(match.Success, $"Object {number} is not a dictionary in the file.");
+        var start = match.Index + match.Length - 2;
+        var depth = 0;
+        var i = start;
+        while (i < raw.Length - 1)
+        {
+            if (raw[i] == '<' && raw[i + 1] == '<')
+            {
+                depth++;
+                i += 2;
+            }
+            else if (raw[i] == '>' && raw[i + 1] == '>')
+            {
+                depth--;
+                i += 2;
+                if (depth == 0)
+                {
+                    return raw[start..i];
+                }
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        Assert.Fail($"The dictionary of object {number} is not closed.");
+        return string.Empty;
+    }
+
+    /// <summary>
+    ///     Reads a whole number entry of a dictionary.
+    /// </summary>
+    /// <param name="dictionary">The text of the dictionary.</param>
+    /// <param name="key">The key without the slash.</param>
+    /// <returns>The number.</returns>
+    private static int Number(string dictionary, string key) =>
+        int.Parse(Regex.Match(dictionary, $@"/{key}\s+(?<n>\d+)", RegexOptions.None, TimeSpan.FromSeconds(5)).Groups["n"].Value, CultureInfo.InvariantCulture);
 
     /// <summary>
     ///     Proves that a picture with more elements that have a filter than the limit of 16 is pixels as a whole with PM0038 and the
