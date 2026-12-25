@@ -282,12 +282,20 @@ package PrintMarkLibrary_PageTemplate {
     }
 
     attribute def FontSpec {
-        doc /* The font files of a custom family, as scope paths. */
+        doc /* The font files of a custom family, as scope paths: the four basic faces and a file for every other weight and slant (the other faces carry the weight and slant of their key). */
         attribute family : String;
         attribute regular : String;
         attribute bold : String [0..1];
         attribute italic : String [0..1];
         attribute boldItalic : String [0..1];
+        attribute otherFaces : FontFileSpec [0..*];
+    }
+
+    attribute def FontFileSpec {
+        doc /* One font file of a custom family beyond its four basic faces, with the weight and slant of its slot. */
+        attribute path : String;
+        attribute weight : Integer;
+        attribute italic : Boolean;
     }
 
     attribute def ThemeDefaults {

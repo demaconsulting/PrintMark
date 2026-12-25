@@ -199,6 +199,25 @@ loaded through `CustomFonts.Load` as the family "Cjk" of a theme, and with the s
 and as installed fonts. The font files are real fonts, so the width, the embedding, and the text mapping are proved with
 a real CJK outline, not with a stub.
 
+- `FontLibraryWeightTests.cs` (`PrintMark-FontLibrary-FaceWeights`):
+  `FontLibrary_Resolve_MontserratWeightItHas_ReturnsThatFace` (300, 400, 700, and 800 give the face of that weight and
+  keep the request), `_MontserratWeightItLacks_ReturnsNearestFace` (100, 200, and 350 give Light, 500 Regular, 600 Bold,
+  750 and 900 ExtraBold, the weight that was asked for is kept), `_FamilyWithRegularAndBold_ReturnsTheNearerOfTheTwo`
+  (Liberation and Noto Sans give the regular face below 600 and the bold face from 600),
+  `_MontserratItalicWeights_ReturnsItalicFaces`, `_BoldFlagAndWeight_ReturnSameInstance` (the bold flag and 700, and the
+  regular flag and 400, for a family and for a list, give the same instance), `FontFace_Bold_FollowsTheRequestedWeight`
+  (599 is not bold, 600 is), `FontLibrary_ResolveList_WeightInFamilyList_PicksTheFaceOfTheFirstKnownFamily`, and
+  `FontLibrary_Resolve_WeightOutsideTheScale_Throws` (0, -5, and 1001 for `Resolve` and `ResolveList`).
+- `FontLibraryCustomWeightTests.cs` (`PrintMark-FontLibrary-CustomFontWeights`; the files are the real Montserrat faces
+  written to a scratch folder): `FontLibrary_Resolve_CustomFamilyWithWeightSlots_GivesTheFaceOfTheNearestSlot` (a family
+  with regular, light, semi-bold, and extra-bold slots: 300 and 100 give light, 400 and 500 regular, 600 the semi-bold
+  slot, 700, 800, and 900 the extra-bold slot, the font of the slot by identity),
+  `CustomFonts_Load_WeightSlot_DecidesTheWeightWhateverTheFileSays` (a light file in the `black` slot is the face of the
+  weight 900), `FontLibrary_Resolve_CustomFamilyWithItalicWeightSlots_GivesItalicFacesFirst`,
+  `CustomFonts_FacesOf_WeightSlots_AreInWeightOrderUprightFirst` (a repeated family counts once),
+  `CustomFonts_Load_BadWeightSlotFile_IsReportedAndTheFamilyStaysUsable` (a junk light file is one error, the other
+  faces of the family load, and a family with a junk regular file is not defined), and
+  `FontSpec_Equality_ComparesTheFilesOfTheOtherWeightsByValue`.
 - `FontLibrary_ThemeFallback_Runs_LatinKeepsTheStyleFontAndCjkUsesTheThemeFont`
   (`PrintMark-FontLibrary-ThemeFallbackFonts`): A sentence of Latin words and five ideographs (Japanese U+65E5 U+672C
   U+8A9E and Chinese U+4E2D U+6587) splits into five stretches, the

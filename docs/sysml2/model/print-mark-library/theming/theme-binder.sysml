@@ -11,6 +11,7 @@ package PrintMarkLibrary_ThemeBinder {
                 "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderFallbackFontsTests.cs",

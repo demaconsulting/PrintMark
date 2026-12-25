@@ -225,6 +225,7 @@ src/DemaConsulting.PrintMark/
 │   └── LinkTargets.cs          — Link targets between files, strict mode (LinkTargets unit)
 ├── Theming/
 │   ├── Theme.cs                — Typed theme model (Theme unit)
+│   ├── FontWeight.cs           — Font weight keywords, strong and class rules, font file keys (Theme unit)
 │   ├── Length.cs               — Length values and units (Theme unit)
 │   ├── TableStyle.cs           — Table style values (Theme unit)
 │   ├── FigureStyle.cs          — Figure style values (Theme unit)

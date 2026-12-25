@@ -30,7 +30,9 @@ Markdown constructs beyond the basic blocks), and `Admonitions`. Its parts, by s
 | File | Types and what they describe |
 | --- | --- |
 | `Theme.cs` | `PageSetup` (`Width`, `Height`, `Margins`; derived `ContentWidth`, `ContentHeight`) and `Insets` |
-| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Bold`, `Italic`, `Color`, `LineHeight`, `Transform`, `LetterSpacing`) |
+| `Theme.cs` | `TextStyle` (`Family`, `Size`, `Weight`, `Italic`, `Color`, `LineHeight`, `Transform`, `LetterSpacing`) |
+| `Theme.cs` | `TextStyle.Bold` (true from the weight 600) |
+| `FontWeight.cs` | `FontWeight`: keywords, `TryParse`, `NameOf`, `Strong`, `Class`, and the font file keys |
 | `Theme.cs` | `TextStyle.SmallCaps` and `TextStyle.SmallCapsSize` (small capitals, 0.8 of the size by default) |
 | `Theme.cs` | `BlockStyle` (`Text`, spacing, `Alignment`, heading page rules, `Indent` for the `toc-N` styles) |
 | `Theme.cs` | `BlockStyle.KeepSpaceAtTop` (keeps the space before a block at the top of a page) |
@@ -88,12 +90,13 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   the vertical padding, `PadLeft` and `PadRight` with the horizontal one), and the table takes the whole width
   (`WidthFraction` is null).
 - **Figure**: centered, at most 80 percent of the content height, caption below, "Figure {n}: ", drawn at 300 dpi.
-- **Markdown styles** (`Theme.Markdown`): the terms of a definition list are the body text in bold (`Definitions.Term`
-  is null, and `GetDefinitionTerm` answers with the body text in bold, so the terms follow the body style), the
-  definitions are indented 24 points, 2 points separate a term from its definition, 8 points separate the entries, and
-  an outermost list has no space above and 8 points below. A task item shows `☐` or `☑` (the ballot boxes, drawn from
-  the fallback fonts) in the color of the text (`ListStyle.TaskColor` is null). Superscripts and subscripts are 0.7 of
-  the size of the text around them, raised by 0.35 of it and lowered by 0.15 of it (`Typography`).
+- **Markdown styles** (`Theme.Markdown`): the terms of a definition list are the body text at least in bold
+  (`Definitions.Term` is null, and `GetDefinitionTerm` answers with the body text at `FontWeight.Strong` of the body
+  weight, so the terms follow the body style), the definitions are indented 24 points, 2 points separate a term from its
+  definition, 8 points separate the entries, and an outermost list has no space above and 8 points below. A task item
+  shows `☐` or `☑` (the ballot boxes, drawn from the fallback fonts) in the color of the text (`ListStyle.TaskColor` is
+  null). Superscripts and subscripts are 0.7 of the size of the text around them, raised by 0.35 of it and lowered by
+  0.15 of it (`Typography`).
 - **Footnote style** (`Theme.Markdown.Footnotes`): one run of numbers for the document (`FootnoteNumbering.Document`);
   the number in the text is a link in the link color at 0.7 of the size of the text around it, raised by 0.35 of that
   size; the notes are the body text at 85 percent of its size (`Text` is null and `Theme.GetFootnoteText` answers with

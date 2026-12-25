@@ -44,7 +44,8 @@ with `PM0038` (warning; error in strict mode), see [[markdown/figures]].
 - Style sheets (type, class, and id selectors), clip paths, `use`, linear and radial gradients, embedded PNG and JPEG
   images, and the files that an SVG links to (read through the content resolver).
 - Text with `letter-spacing` and `word-spacing` (a number, `px`, `pt`, or `em`, also negative), and font sizes written
-  as `initial`, a keyword (`small`, `x-large`), `larger`, `smaller`, an `em`, or a percentage.
+  as `initial`, a keyword (`small`, `x-large`), `larger`, `smaller`, an `em`, or a percentage. A `font-weight` (1 to
+  1000, `bold`, `bolder`, or `lighter`) picks the nearest face of the family: 300 is Montserrat Light.
 - Any `preserveAspectRatio`: `none`, and every alignment with `meet` or `slice`. A transform that scales the axes
   unevenly or skews stretches the strokes too, as a browser draws them.
 - The natural size of the picture is the `width` and `height` of the root element when both are absolute (a number,

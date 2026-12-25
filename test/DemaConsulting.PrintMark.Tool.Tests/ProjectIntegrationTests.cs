@@ -65,6 +65,43 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a project whose theme sets a Montserrat ExtraBold title and Light body
+    ///     and subtitle (<c>weight: extra-bold</c> and <c>weight: light</c>, with no font file and no <c>fonts</c> entry)
+    ///     compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported, embeds the
+    ///     Light and ExtraBold faces as subsets, and gives the same bytes on a second build.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly()
+    {
+        // Arrange: a cover whose title is ExtraBold and whose subtitle is Light, and a Light body
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\npdfa: a3u\nmetadata: {title: Northlight, subtitle: Servicing, date: 2026-01-01}\ntheme: [w.theme.yaml]\nparts:\n  - {id: cover, kind: cover, template: splash}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(
+            folder,
+            "docs/w.theme.yaml",
+            "printmark-theme: 1\nstyles:\n  body: {font: Montserrat, weight: light}\n  cover-title: {font: Montserrat, size: 34, weight: extra-bold, color: \"#FFFFFF\"}\n  cover-sub: {font: Montserrat, size: 15, weight: light, color: \"#E6E9EE\"}\n"
+            + "page-templates:\n  splash:\n    size: a4\n    margins: 0\n    header: none\n    footer: none\n    layers:\n      - {id: backdrop, kind: rect, fill: \"#0B1020\", box: {inset: 0}}\n"
+            + "      - id: title\n        kind: text\n        box: {left: 70, right: 70, top: 235}\n        text:\n          - {style: cover-title, text: \"{title}\", align: left}\n          - {style: cover-sub, text: \"{subtitle}\", align: left}\n");
+        Write(folder, "docs/body.md", "Light body text with **strong** words.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, the same bytes, and the faces of the weights embedded as subsets
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        var raw = System.Text.Encoding.Latin1.GetString(bytes);
+        foreach (var face in new[] { "Montserrat-ExtraBold", "Montserrat-Light", "Montserrat-Bold" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", raw);
+        }
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that a project whose theme names the bundled family Montserrat (and defines no
     ///     font) compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported and the
     ///     text of the four styles drawn with the four Montserrat faces, and that a second build gives the same bytes.

@@ -28,7 +28,10 @@ The keys that are honored are listed per section of the theme file:
   `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`, `page-templates`, `footnotes`, and
   `cross-references`.
 - **`palette` and `fonts`**: named colors written `#RRGGBB`; a font family with the font files `regular`, `bold`,
-  `italic`, and `bold-italic`.
+  `italic`, and `bold-italic` and a file for every other weight (`thin`, `extra-light`, `light`, `medium`, `semi-bold`,
+  `extra-bold`, and `black`, each also with `-italic`), 18 keys in all (the keys come from `FontWeight.FaceSlots`; the
+  four basic files are the members of `FontSpec` and the others are its `Others` list with the weight and slant of
+  each).
 - **`constants`**: a map of names to fixed texts that field templates read as `{theme.name}`. A scalar is the text of
   the constant as written (numbers and words stay text; the word `none` is a deliberately empty constant); a nested map
   or a list is flattened to dotted names, the way metadata paths are written (`template: {pn: X}` is `template.pn`,
@@ -62,12 +65,16 @@ The keys that are honored are listed per section of the theme file:
   `right`, and the `rule` of a header, footer, or cell has `style`, `color`, `thickness`, `gap`, and `offset` (the rule
   of a header or footer also has `content-gap`).
 
-Text style keys are `font`, `size`, `color`, `line-height`, `bold`, and `italic`; block styles add `space-before`,
+Text style keys are `font`, `size`, `color`, `line-height`, `weight`, `bold`, and `italic`. `weight` is read by
+`FontWeight.TryParse` (a keyword, or a whole number from 100 to 900 that is not quoted; anything else is a `PM0012`
+error that names the style and the allowed values, and the other key or the inherited weight stays), `bold` is 700 or
+400, and when a style states both, `weight` wins and a disagreement (`bold: true` with a weight below 600, `bold: false`
+with 600 or more) is a `PM0012` warning at the weight. Block styles add `space-before`,
 `space-after`, `align`, `keep-with-next`, `start` (`any`, `next`, `recto`, or `verso`), `text-transform` (`none`,
 `uppercase`, or `lowercase`), `letter-spacing`, `font-variant` (`normal` or `small-caps`), `small-caps-size`, and
 `keep-space-at-top` (a boolean; not on `caption`); the styles `toc-1` to `toc-6` also take `indent`, and the `table`
 style takes `text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size` too. A character style
-(`styles.spans.<class>`) takes `font`, `size`, `bold`, `italic`, `color`, `background`, `text-transform`,
+(`styles.spans.<class>`) takes `font`, `size`, `weight`, `bold`, `italic`, `color`, `background`, `text-transform`,
 `letter-spacing`, `font-variant`, and `small-caps-size`. The page template keys are bound into
 the values that *PageTemplate Design* describes.
 

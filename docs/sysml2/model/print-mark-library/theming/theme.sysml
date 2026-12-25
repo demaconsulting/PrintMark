@@ -92,7 +92,7 @@ package PrintMarkLibrary_Theme {
         doc /* How a run of text looks: typeface, size, weight, slant, color, and line spacing. */
         attribute family : String;
         attribute size : Real;
-        attribute bold : Boolean;
+        attribute weight : Integer;
         attribute italic : Boolean;
         attribute color : Rgb;
         attribute lineHeight : Real;
@@ -175,7 +175,7 @@ package PrintMarkLibrary_Theme {
         doc /* A character style: what a span changes of the text it covers; every value is optional and inherited from the text around it when it is not stated. */
         attribute family : String [0..1];
         attribute size : SizeSpec [0..1];
-        attribute bold : Boolean [0..1];
+        attribute weight : Integer [0..1];
         attribute italic : Boolean [0..1];
         attribute color : Rgb [0..1];
         attribute background : Rgb [0..1];
@@ -491,6 +491,7 @@ package PrintMarkLibrary_Theme {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.PrintMark/Theming/Theme.cs",
+                "src/DemaConsulting.PrintMark/Theming/FontWeight.cs",
                 "src/DemaConsulting.PrintMark/Theming/Length.cs",
                 "src/DemaConsulting.PrintMark/Theming/TableStyle.cs",
                 "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs",
@@ -500,6 +501,7 @@ package PrintMarkLibrary_Theme {
                 "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Theming/FontWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs",

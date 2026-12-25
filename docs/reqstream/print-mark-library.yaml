@@ -586,6 +586,62 @@ sections:
           - PrintMarkLibrary_MontserratInPdfA_EmbedsTheFacesAndPasses
           - PrintMarkLibrary_MontserratTwice_IsByteIdentical
 
+      - id: PrintMark-Lib-FontWeights
+        title: >-
+          The library shall let a theme state the weight of a text style (the keywords thin to black or a whole number
+          from 100 to 900, and `bold` as 700), draw each text in the face of its family that is nearest to that weight
+          (a title in Montserrat ExtraBold over a subtitle in Montserrat Light, in the body, a heading, and a text layer
+          of a cover), keep the weight where text is strong, emphasized, or code (strong text never lighter than the
+          text around it), use `weight` over `bold` and warn when they disagree in one style, report a value that is not
+          a weight, and do all of this with a scope that confines file access and in strict mode with nothing reported,
+          embedded as subsets in the PDF file and in PDF/A-3 output, and with the same bytes every time.
+        tags: [system]
+        justification: |
+          Organizations set their titles and subtitles in more weights than regular and bold; the built-in Montserrat
+          has Light and ExtraBold, so a cover in those weights needs no font file, and the document must stay valid and
+          reproducible.
+        children:
+          - PrintMark-Theming-FontWeights
+          - PrintMark-Layout-FontWeights
+        tests:
+          - PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules
+          - PrintMarkLibrary_BoldAndWeightDisagree_WeightIsDrawnAndWarned
+          - PrintMarkLibrary_MontserratCover_ExtraBoldTitleAndLightSubtitleUnderRestrictedAccessAndStrict
+          - PrintMarkLibrary_NewFacesInPdfA_AreEmbeddedAndPass
+          - PrintMarkLibrary_WeightTheFamilyLacks_DrawsTheNearestFace
+          - PrintMarkLibrary_WeightsTwice_IsByteIdentical
+
+      - id: PrintMark-Lib-CustomFontWeights
+        title: >-
+          The library shall let a theme state a font file for each weight and slant of a family it defines (thin to
+          black, each upright and italic), draw a style of that family at the weight that it states in the face of the
+          nearest file, and read those files through the file scope, so that with a scope that confines file access and
+          in strict mode the document is complete with nothing reported, also as PDF/A-3.
+        tags: [system]
+        justification: |
+          A brand typeface has many weights, and an organization that licenses it must be able to ship the files for the
+          weights it uses.
+        children:
+          - PrintMark-Theming-FontWeights
+          - PrintMark-Layout-FontWeights
+        tests:
+          - PrintMarkLibrary_CustomFontWeightSlots_DrawTheFaceOfTheSlot
+
+      - id: PrintMark-Lib-SvgFontWeight
+        title: >-
+          The library shall draw the text of an SVG picture in the face that its `font-weight` (a number from 1 to 1000,
+          or a keyword) chooses, so that a label in Montserrat at 300, 800, and bold is drawn in the Light, ExtraBold,
+          and Bold faces, embedded in the PDF file, with a scope that confines file access and in strict mode with
+          nothing reported.
+        tags: [system]
+        justification: |
+          The diagrams of a document belong to its design; a label that the picture sets in a Light or extra-bold weight
+          must not turn regular or bold in the PDF file.
+        children:
+          - PrintMark-Layout-FontWeights
+        tests:
+          - PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode
+
       - id: PrintMark-Lib-TextWrapping
         title: >-
           The library shall wrap running text at spaces (and after hyphens inside words) so that every line fits

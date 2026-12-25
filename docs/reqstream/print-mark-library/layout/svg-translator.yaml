@@ -181,6 +181,27 @@ sections:
                   - SvgTranslator_Text_ThemeFontWithoutSpace_WinsAndKeepsTheSpaceAdvance
                   - SvgTranslator_TryTranslate_Text_CharacterOutsideTheBundledFonts_ReasonNamesIt
 
+              - id: PrintMark-SvgTranslator-FontWeightFace
+                title: >-
+                  The SvgTranslator shall choose the face of the text of an SVG picture by its `font-weight` (a number
+                  from 1 through 1000, normal, bold, or a relative bolder or lighter) as the face of the family whose
+                  weight is nearest to it, so that 300 draws Montserrat Light, 800 ExtraBold, and a family with a
+                  regular and a bold face gives the nearer of the two (the weight 550 and up the bold face), also when
+                  the weight is inherited from a group or stated by a style attribute or a style sheet, in italic text,
+                  and for a family chosen from a list.
+                justification: |
+                  A diagram that sets its labels in a light or extra-bold weight must show them so; choosing only
+                  between regular and bold would draw a Light label in the regular face and an ExtraBold label in bold.
+                tests:
+                  - SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace
+                  - SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight
+                  - SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold
+                  - SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight
+                  - SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace
+                  - SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace
+                  - SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound
+                  - SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason
+
               - id: PrintMark-SvgTranslator-Markers
                 title: >-
                   The SvgTranslator shall draw the markers that a line, path, polyline, or polygon names at its start,

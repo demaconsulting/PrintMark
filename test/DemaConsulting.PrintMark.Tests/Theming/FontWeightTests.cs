@@ -167,6 +167,27 @@ public class FontWeightTests
     }
 
     /// <summary>
+    ///     Proves that the face slots name the file key of every weight and slant: the four basic keys first, then the
+    ///     keywords of the other weights with their italic twins, 18 keys in all, each with its weight and slant.
+    /// </summary>
+    [Fact]
+    public void FontWeight_FaceSlots_NameTheFileKeyOfEachWeightAndSlant()
+    {
+        // Act
+        var slots = FontWeight.FaceSlots;
+
+        // Assert
+        Assert.Equal(["regular", "bold", "italic", "bold-italic"], slots.Take(4).Select(slot => slot.Key));
+        Assert.Equal(18, slots.Count);
+        Assert.Equal(18, slots.Select(slot => slot.Key).Distinct().Count());
+        Assert.Equal((300, false), slots.Where(slot => slot.Key == "light").Select(slot => (slot.Weight, slot.Italic)).Single());
+        Assert.Equal((800, true), slots.Where(slot => slot.Key == "extra-bold-italic").Select(slot => (slot.Weight, slot.Italic)).Single());
+        Assert.Equal((400, true), slots.Where(slot => slot.Key == "italic").Select(slot => (slot.Weight, slot.Italic)).Single());
+        Assert.Equal(9, slots.Select(slot => slot.Weight).Distinct().Count());
+        Assert.Equal(9, slots.Count(slot => !slot.Italic));
+    }
+
+    /// <summary>
     ///     Proves that the bold flag stands for 700 and the absence of it for 400.
     /// </summary>
     [Fact]

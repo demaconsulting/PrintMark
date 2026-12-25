@@ -638,6 +638,25 @@ sections:
               - PrintMark-FontLibrary-Coverage
               - PrintMark-FontLibrary-GlyphFallback
 
+          - id: PrintMark-Layout-FontWeights
+            title: >-
+              The Layout subsystem shall draw text in the face of the weight that its style, its character style, or the
+              SVG picture that holds it states (the face of the family nearest to the weight, such as Montserrat Light
+              or ExtraBold, or the files that a custom family states for each weight), and shall derive the weight of
+              strong text, emphasis, inline code, and table headers from the text around them without making any text
+              lighter.
+            justification: |
+              Text set in a chosen weight must be drawn in it everywhere: in the body, the headings, the page furniture,
+              the tables, and the labels of diagrams, and the text that is derived from it must keep the look of the
+              design.
+            tests:
+              - LayoutSubsystem_Paginate_FontWeights_DrawTheFaceOfTheStyleAndDerivedText
+            children:
+              - PrintMark-FontLibrary-FaceWeights
+              - PrintMark-FontLibrary-CustomFontWeights
+              - PrintMark-BlockLayouter-StrongWeight
+              - PrintMark-SvgTranslator-FontWeightFace
+
           - id: PrintMark-Layout-UnencodableCharacters
             title: >-
               The Layout subsystem shall replace each character that no font face can show (neither the face of the text

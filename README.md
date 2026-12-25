@@ -44,7 +44,8 @@ PrintMark provides:
   figures, a revision history, and signatories
 - 🎨 **YAML Themes**: Page templates with headers and footers (rule offset, content gap, inset, cell alignment, and
   furniture on covers), fields, theme constants, covers, background layers, margins, a contents without page numbers
-  (or with a drawn hairline connector and a solid dot leader), `text-transform`, small capitals, `letter-spacing`, a
+  (or with a drawn hairline connector and a solid dot leader), `text-transform`, small capitals, `letter-spacing`, font
+  weights (`weight: light` to `black`, and SVG `font-weight`, with a file per weight for your own fonts), a
   column for heading and contents numbers, inline code and list typography, space kept above a heading at the top of a
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
@@ -67,7 +68,8 @@ PrintMark provides:
   file, as in Pandoc), clickable contents, and a PDF outline; lettered
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation, Noto, and Montserrat, a bundled family
-  that a theme names with no font file, with a fallback chain that
+  that a theme names with no font file and sets in Light, Regular, Bold, or ExtraBold with `weight:`, with a fallback
+  chain that
   draws symbols and emoji), so the output does not depend on
   installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,
   Hangul) with `typography.fallback-fonts`, drawn only for those characters and the same on every machine, and

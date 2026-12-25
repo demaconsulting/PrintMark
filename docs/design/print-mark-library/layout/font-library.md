@@ -21,7 +21,8 @@ makes a PDF file inaccessible, so it is replaced by a question mark before the t
 
 #### Data Model
 
-`FontFace` is an immutable class holding the family name, the bold and italic flags, the loaded `PdfEmbeddedFont`, the
+`FontFace` is an immutable class holding the family name, the weight that was asked for (on the CSS scale; `Bold` is a
+weight of 600 or more) and the italic flag, the loaded `PdfEmbeddedFont`, the
 face of the font package that it was loaded from (`Source`), and whether the face kerns. A face that the library hands
 out for a request is a *primary* face: text in it can hold characters that it lacks. `FontFace.Runs(text)` splits a text
 with `GlyphFallback.SplitRuns` into `FaceRun` values (a face and the text of one stretch), the primary face where it has
@@ -52,9 +53,12 @@ set. `FontLibrary.Default` is a process-wide instance without kerning. One `PdfE
 face (the equality of a Fonts face is by data, family, and style), so the renderer embeds a face once however many
 styles and sizes use it.
 
-`CustomFonts` is an immutable set of families by name (compared ignoring case), each with up to four faces (regular,
-bold, italic, bold italic). Each face is a Fonts face made from the bytes of the file (`FontFace.FromBytes`) under the
-family name and the style slot that the theme gave it (`WithFamily`, `WithStyle`), whatever the font file says about
+`CustomFonts` is an immutable set of families by name (compared ignoring case), each with a face for every weight and
+slant slot that the theme states: the four basic slots (regular, bold, italic, bold italic) and the other weights (thin,
+extra-light, light, medium, semi-bold, extra-bold, and black, each upright and italic, see `FontSpec.Others`), keyed by
+weight and slant. Each face is a Fonts face made from the bytes of the file (`FontFace.FromBytes`) under the
+family name and the weight and slant of the slot that the theme gave it (`WithFamily`, `WithStyle(weight, italic)`),
+whatever the font file says about
 itself, with the `PdfEmbeddedFont` loaded from the same bytes. A family exists only when its regular face loaded; a
 family that the theme defines but of which no regular face could be loaded is remembered as *unusable* (`IsUnusable`),
 so that the library can tell it from a name that nothing defines. `CustomFonts.None` is the empty set. The loaded faces
@@ -83,23 +87,23 @@ missing character.
 *Theme fallback fonts* (`typography.fallback-fonts`) extend the chain of one library. The constructor takes the names of
 the families (`fallbackFamilies`, optional and trailing, so every existing caller is unchanged); `CustomFonts.FacesOf`
 returns the loaded faces of the named usable families in the order given (a repeated name counts once, and for a family
-the regular, bold, italic, and bold italic face that it has), and a family that is not defined or whose fonts failed to
-load (`IsUnusable`, already reported as `PM0018`) contributes nothing. When faces result, the library builds its own
-chain as `StandardChain.Append(faces)` and uses it in place of the static chain in `Split`, `MakeShowable`, and the
-white-space lookup (`SpaceFace`); the resolver and `BundledFamilies` keep the standard chain, because a family is still
-found by name only. `FontFallbackChain.Append` makes each family of the added faces one stage after the standard stages,
-and the chain is immutable, so the order is: the face of the text, the bundled stages, the theme fonts in the order of
-the list, and then (unchanged, in `ChooseSystemFace`) an installed face when the caller chose installed fonts, and
-finally the question mark. A character that a bundled face has is never drawn with a theme font (the bundled stages come
-first), so Latin text keeps the font of its style, and a bold or italic request with a family that has only a regular
-face draws with the regular face (the chain gives the face of the family that fits the request best). The faces are the
-ones `CustomFonts` loaded from the theme through the resolver of the theme, and `PdfFontOf` already maps them to their
-`PdfEmbeddedFont`, so a font is read and embedded once however it is used. `HasThemeFallbackFonts` tells the compiler's
-layout whether any fallback face exists, for the wording of the message about a missing character. One `FontLibrary`
-serves the body, tables, headings, the running header and footer, mathematics, and the text of pictures (the same
-instance goes to the paginator and to the image library), so this one chain covers every place that draws text. The
-result is deterministic: the chain depends only on the theme, and no installed font is consulted unless the caller chose
-them (and then only for what the theme fonts also lack).
+the upright faces by weight, then the italic faces by weight, of the family), and a family that is not defined or whose
+fonts failed to load (`IsUnusable`, already reported as `PM0018`) contributes nothing. When faces result, the library
+builds its own chain as `StandardChain.Append(faces)` and uses it in place of the static chain in `Split`,
+`MakeShowable`, and the white-space lookup (`SpaceFace`); the resolver and `BundledFamilies` keep the standard chain,
+because a family is still found by name only. `FontFallbackChain.Append` makes each family of the added faces one stage
+after the standard stages, and the chain is immutable, so the order is: the face of the text, the bundled stages, the
+theme fonts in the order of the list, and then (unchanged, in `ChooseSystemFace`) an installed face when the caller
+chose installed fonts, and finally the question mark. A character that a bundled face has is never drawn with a theme
+font (the bundled stages come first), so Latin text keeps the font of its style, and a bold or italic request with a
+family that has only a regular face draws with the regular face (the chain gives the face of the family that fits the
+request best). The faces are the ones `CustomFonts` loaded from the theme through the resolver of the theme, and
+`PdfFontOf` already maps them to their `PdfEmbeddedFont`, so a font is read and embedded once however it is used.
+`HasThemeFallbackFonts` tells the compiler's layout whether any fallback face exists, for the wording of the message
+about a missing character. One `FontLibrary` serves the body, tables, headings, the running header and footer,
+mathematics, and the text of pictures (the same instance goes to the paginator and to the image library), so this one
+chain covers every place that draws text. The result is deterministic: the chain depends only on the theme, and no
+installed font is consulted unless the caller chose them (and then only for what the theme fonts also lack).
 
 The design does not append the installed faces to the fallback chain (`FontFallbackChain.Append`, which the Fonts
 documentation names as the route for glyph fallback from installed fonts, and which the theme fonts above do use) and
@@ -113,15 +117,21 @@ chain leaves uncovered.
 
 #### Key Methods
 
-##### FontLibrary.Resolve(family, bold, italic) and ResolveList(familyList, bold, italic)
+##### FontLibrary.Resolve(family, weight, italic) and ResolveList(familyList, weight, italic)
 
-`Resolve` returns the shared primary face for one family name. The request goes to the `FontResolver` as a one-family
+`Resolve` returns the shared primary face for one family name and a weight (1 to 1000 on the CSS scale; the overloads
+with the bold flag are the weights 700 and 400 and return the same instance as the weight request). A weight outside the
+scale is refused by the resolver (`ArgumentOutOfRangeException`). The request goes to the `FontResolver` as a one-family
 list (quoted when the name holds a character that the list syntax uses). A custom family of the theme wins over a
 bundled family of the same name; of a custom family the face that was asked for is returned, and a missing face is
 chosen by the matching of CSS Fonts Level 4 that the resolver applies to every family: the slant that was asked for
 first (an upright request is never met by an italic face while the family has an upright face, and an italic request is
-never met by an upright face while the family has an italic face), then the nearest weight (the bold flag is the weight
-700 and the regular flag is the weight 400; Montserrat and Noto Sans therefore give their real bold and italic faces).
+never met by an upright face while the family has an italic face), then the nearest weight (400 and 500 look at each
+other first, below 400 the lighter faces come first, and from 600 up the heavier ones; Montserrat and Noto Sans
+therefore give their real faces, and Light for 300 and ExtraBold for 800 in Montserrat). The face that the library wraps
+keeps the weight that was asked for (`FontFace.Weight`), whichever face of the family answers it, because the layout
+derives the weight of strong text from it. The cache of wrapped faces and the cache of the installed face chosen for a
+character are keyed by weight, and the installed face is chosen by the same bold-then-slant order as before.
 Otherwise the family is matched ignoring case against the families of the chain, or as a common name that maps to one. A
 family that the theme defines but whose fonts could not be loaded (the problem was reported as `PM0018` when the fonts
 were loaded, and the diagnostic is kept) is drawn with the bundled sans-serif face of the weight and slant that were

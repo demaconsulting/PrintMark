@@ -192,6 +192,11 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   no header, footer, or rules, and the second page has both rules and both rows.
 - `LayoutSubsystem_Paginate_OverfullHeaderRow_CellsStayInsideTheFrame`: three header cells wider than the frame stay
   inside it and keep a gap of 12 points.
+- `LayoutSubsystem_Paginate_FontWeights_DrawTheFaceOfTheStyleAndDerivedText` (`PrintMark-Layout-FontWeights`, in
+  `LayoutSubsystemTests.Weights.cs`): a theme with a Light Montserrat body, running header, and table and an ExtraBold
+  heading gives no diagnostic; the body and header words are in the Light face, the heading and a strong word in it in
+  ExtraBold, an emphasized word in the italic face, a strong word in the body in Bold, inline code in Liberation Mono
+  Regular, the bold header of the table in Bold, and its cells in Light.
 - `LayoutSubsystem_Paginate_KerningAndCustomFonts_AreUsedForMeasuringAndDrawing`: kerned text is narrower than plain
   text and each of its runs is as wide as its face measures it, and text in a theme that names a custom family is set in
   that family.

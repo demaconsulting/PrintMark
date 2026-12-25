@@ -543,6 +543,14 @@ second build writes the same bytes; and the file embeds the four faces `Montserr
 `Montserrat-Italic`, and `Montserrat-BoldItalic` as subsets. This scenario is tested by
 `PrintMarkTool_BundledMontserrat_WithinAndStrict_CompilesCleanlyAndReproducibly`.
 
+**PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly**: A project of a cover part and a
+content part whose theme sets the body and the subtitle of the cover in `weight: light` and the title in
+`weight: extra-bold` of Montserrat (no `fonts` entry and no font file) and sets `pdfa: a3u`, built with
+`--file-access within --allow-root docs --strict`, gives exit code 0 and no warning or error on the standard error; a
+second build writes the same bytes; and the file embeds `Montserrat-ExtraBold`, `Montserrat-Light`, and
+`Montserrat-Bold` (the strong word) as subsets. This scenario is tested by
+`PrintMarkTool_MontserratWeights_WithinAndStrict_CompileCleanlyAndReproducibly`.
+
 **PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
 `<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
 with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the

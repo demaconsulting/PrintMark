@@ -206,6 +206,28 @@ overrides:
       - prst
       - rels
       - xfrm
+  # The tests of font weights mark each kind of text (a title, strong text, a table cell, and so on) with a made-up word
+  # of its own and read the font that draws the word back from the PDF file; the document title is the sample one
+  - filename: "{test/**/*Weight*.cs,test/**/ProjectIntegrationTests.cs,.textlint.yaml}"
+    words:
+      - Blackheading
+      - Blackword
+      - Boldlabel
+      - Bothword
+      - Cellword
+      - Heavylabel
+      - Innerstrong
+      - Lightheading
+      - Lightlabel
+      - Lightword
+      - Mediumword
+      - Northlight
+      - Semibodyword
+      - Slantword
+      - Strongword
+      - Tabhead
+      - Thinword
+      - Titleword
   # The names of TeX commands in the math samples and tests are written as TeX spells them
   - filename: "{samples/technical-build-notes/build-notes.md,test/**/*Math*Tests.cs,.textlint.yaml}"
     words:

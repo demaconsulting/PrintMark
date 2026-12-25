@@ -355,6 +355,21 @@ baseline check that does not report a doctored set, is a failure too.
 - `ThemeBinder_Bind_RuleContentGap_InheritedTemplate_AbsentZeroAndInvalid` (`PrintMark-ThemeBinder-RuleContentGap`,
   `-Invalid`): a template that inherits a header rule with a gap of 8 and writes none has 8, one that writes 0 has zero,
   and one that writes `wide` is one `PM0012` error at its own line and has no gap, while the parent keeps its 8.
+- `ThemeBinderWeightTests.cs` (`PrintMark-ThemeBinder-FontWeights`, `PrintMark-ThemeBinder-FontWeightConflict`, and
+  `PrintMark-ThemeBinder-FontWeightSlots`): `ThemeBinder_Bind_NoWeightKey_KeepsTheBuiltInWeights` (400 for the body and
+  700 for the headings), `_WeightKeyword_SetsTheWeight` (the ten keywords) and `_WeightNumber_SetsTheWeight` (100, 350,
+  900, and a quoted keyword), `_WeightInEveryKindOfStyle_IsRead` (headings, the furniture style, a custom style, the
+  table, and the character styles), `_WeightNotStated_IsInherited`, `_BoldKey_Is700OrFalseIs400`,
+  `_BoldAndWeightAgree_WeightIsUsedSilently` (five cases without a diagnostic),
+  `_BoldAndWeightDisagree_WeightWinsWithAWarning` (four cases: one `PM0012` warning with the exact message, the file and
+  the line of the weight, and the weight of the `weight` key), `_BoldAndWeightDisagreeInASpan_WarnsAndNamesTheClass`,
+  `_InvalidWeight_IsAnErrorAndTheInheritedWeightStays` (nine wrong values, each one `PM0012` error for the body, a
+  heading, and a span, and no change of weight), `_InvalidWeightWithBold_BoldStillCounts`,
+  `_MisspelledWeightKey_IsAnUnknownKey` (`PM0013`), `_WeightKeyAtEveryTextPlace_IsKnown`,
+  `_FontWeightSlots_AreReadWithTheirWeightAndSlant` (all 18 keys bound without a diagnostic, the four basic files in
+  their members and the 14 others in slot order with their weight and slant), `_FontWithoutWeightSlots_HasNoOtherFaces`,
+  and `_FontWeightSlotProblems_AreReported` (an unknown slot name is `PM0013`, a list as a file is a `PM0012` error and
+  the other slots stay, and a family with only a light slot is not defined).
 - `ThemeBinder_Bind_Spans_ReadKeysSizeAndSpacing` (`PrintMark-ThemeBinder-SpanStyles`,
   `PrintMark-ThemeBinder-SpanStyles-Background`): six classes bind with their keys: a bold label, a tinted italic class
   with a panel (written as a map), capitals with `0.08em` of spacing, `85%` of the size and a family, a class with `9pt`

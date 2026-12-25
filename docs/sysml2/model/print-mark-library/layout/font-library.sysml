@@ -3,9 +3,9 @@ package PrintMarkLibrary_FontLibrary {
     private import ScalarValues::*;
 
     attribute def FontFace {
-        doc /* One face of a bundled or custom family: the family name, weight, slant, and whether the pair adjustments of the font (kerning) apply. The face is a primary face: text in it can hold characters that it lacks, which another face of the fallback chain draws. The embedded font data of the face belongs to PdfKit and the Fonts package and is not modeled. */
+        doc /* One face of a bundled or custom family: the family name, the weight that was asked for (on the CSS scale; the face drawn is the one of the family nearest to it), slant, and whether the pair adjustments of the font (kerning) apply. The face is a primary face: text in it can hold characters that it lacks, which another face of the fallback chain draws. The embedded font data of the face belongs to PdfKit and the Fonts package and is not modeled. */
         attribute family : String;
-        attribute bold : Boolean;
+        attribute weight : Integer;
         attribute italic : Boolean;
         attribute kerning : Boolean;
     }
@@ -26,6 +26,8 @@ package PrintMarkLibrary_FontLibrary {
                 "src/DemaConsulting.PrintMark/Layout/SystemFonts.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryWeightTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryCustomWeightTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/font-library.md");

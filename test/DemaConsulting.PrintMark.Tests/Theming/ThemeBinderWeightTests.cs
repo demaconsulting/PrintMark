@@ -289,7 +289,7 @@ public class ThemeBinderWeightTests
     {
         // Act
         var diagnostics = new List<Diagnostic>();
-        var theme = Bind("styles:\n  body: {wieght: light}\n", diagnostics);
+        var theme = Bind("styles:\n  body: {weights: light}\n", diagnostics);
 
         // Assert
         var warning = Assert.Single(diagnostics);

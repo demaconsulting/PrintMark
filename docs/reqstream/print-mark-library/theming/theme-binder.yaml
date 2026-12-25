@@ -60,6 +60,61 @@ sections:
                   - ThemeBinder_Bind_Styles_NameMontserratWithoutAFontsEntry_AreBoundAndNotReported
                   - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
 
+              - id: PrintMark-ThemeBinder-FontWeights
+                title: >-
+                  The ThemeBinder shall bind the weight of a text style and of a character style from its `weight` key
+                  (a keyword from thin to black, or a whole number from 100 to 900), bind `bold: true` as the weight 700
+                  and `bold: false` as 400, let a style that states no weight inherit it like its other values (a custom
+                  style from the furniture style, a contents level from the body, a heading from the built-in heading),
+                  accept `weight` at every place that accepts the other text keys, and report a value that is not a
+                  weight (a word that is not a keyword, a number outside 100 to 900 or with a fraction or a sign, a
+                  quoted number, or a list) as an error with its file and line that names the style and the allowed
+                  values, leaving the inherited weight in place.
+                justification: |
+                  Authors choose the weight of every kind of text, and a value that cannot be a weight must be named
+                  rather than guessed; the older `bold` key keeps its meaning so that existing themes look the same.
+                tests:
+                  - ThemeBinder_Bind_NoWeightKey_KeepsTheBuiltInWeights
+                  - ThemeBinder_Bind_WeightKeyword_SetsTheWeight
+                  - ThemeBinder_Bind_WeightNumber_SetsTheWeight
+                  - ThemeBinder_Bind_WeightInEveryKindOfStyle_IsRead
+                  - ThemeBinder_Bind_WeightNotStated_IsInherited
+                  - ThemeBinder_Bind_BoldKey_Is700OrFalseIs400
+                  - ThemeBinder_Bind_InvalidWeight_IsAnErrorAndTheInheritedWeightStays
+                  - ThemeBinder_Bind_MisspelledWeightKey_IsAnUnknownKey
+                  - ThemeBinder_Bind_WeightKeyAtEveryTextPlace_IsKnown
+
+              - id: PrintMark-ThemeBinder-FontWeightConflict
+                title: >-
+                  The ThemeBinder shall use the weight of the `weight` key when a style states both `bold` and `weight`,
+                  report it silently when they agree (`bold: true` with a weight of 600 or more, `bold: false` with a
+                  weight below 600) and as a warning with the file and line when they disagree (naming both keys and the
+                  style), and keep the `bold` key in effect when the `weight` of the same style is not valid.
+                justification: |
+                  A style that says both bold and light contradicts itself; the author must be told, and the outcome
+                  must be fixed (the weight wins) so that the result does not depend on the order of the keys.
+                tests:
+                  - ThemeBinder_Bind_BoldAndWeightAgree_WeightIsUsedSilently
+                  - ThemeBinder_Bind_BoldAndWeightDisagree_WeightWinsWithAWarning
+                  - ThemeBinder_Bind_BoldAndWeightDisagreeInASpan_WarnsAndNamesTheClass
+                  - ThemeBinder_Bind_InvalidWeightWithBold_BoldStillCounts
+
+              - id: PrintMark-ThemeBinder-FontWeightSlots
+                title: >-
+                  The ThemeBinder shall bind, for a font family of the theme, a file for each weight and slant under the
+                  keys regular, bold, italic, bold-italic, and the keyword of each other weight (thin, extra-light,
+                  light, medium, semi-bold, extra-bold, black) with or without `-italic`, 18 keys in all, in a fixed
+                  order with the weight and slant of each key, keep the four basic files as they were, report a key that
+                  is not one of these as an unknown key and a value that is not a file path as an error, and keep
+                  requiring a regular face.
+                justification: |
+                  A typeface with Light and ExtraBold files must be usable at those weights; naming each file by its
+                  weight keyword is the same pattern that bold and italic already follow.
+                tests:
+                  - ThemeBinder_Bind_FontWeightSlots_AreReadWithTheirWeightAndSlant
+                  - ThemeBinder_Bind_FontWithoutWeightSlots_HasNoOtherFaces
+                  - ThemeBinder_Bind_FontWeightSlotProblems_AreReported
+
               - id: PrintMark-ThemeBinder-FallbackFonts
                 title: >-
                   The ThemeBinder shall bind `fallback-fonts` of the typography section as the names of the fonts that

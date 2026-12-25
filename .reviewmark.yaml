@@ -105,6 +105,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLayoutTests.cs"    # integration tests (themed projects)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMontserratTests.cs"  # integration (bundled Montserrat)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFontWeightTests.cs"  # integration (font weights)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
@@ -455,6 +456,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Appendices.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.CrossReferences.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.FallbackFonts.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemingSubsystemTests.Weights.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeFileTests.cs"               # subsystem tests
 
   # PrintMarkLibrary-Theming-Theme Review (one per unit)
@@ -470,6 +472,7 @@ reviews:
       - "docs/design/print-mark-library/theming/theme.md"                             # unit design
       - "docs/verification/print-mark-library/theming/theme.md"                       # unit verification
       - "src/DemaConsulting.PrintMark/Theming/Theme.cs"                               # unit source
+      - "src/DemaConsulting.PrintMark/Theming/FontWeight.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/Theming/Length.cs"                              # unit source
       - "src/DemaConsulting.PrintMark/Theming/TableStyle.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/Theming/FigureStyle.cs"                         # unit source
@@ -478,6 +481,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/MarkdownStyle.cs"                       # unit source
       - "src/DemaConsulting.PrintMark/Theming/AppendixNumbering.cs"                   # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeTests.cs"                   # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/FontWeightTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/AppendixNumberingTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/CrossReferenceStyleTests.cs"     # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
@@ -515,6 +519,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs"                         # unit source
       - "src/DemaConsulting.PrintMark/Theming/ThemeAssets.cs"                         # unit source (host theme assets)
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersWeightTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeAssetsTests.cs"             # unit tests (host theme assets)
 
   # PrintMarkLibrary-Theming-ThemeBinder Review (one per unit)
@@ -533,6 +538,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Theming/ThemeBinder.Markdown.cs"                # unit source
       - "src/DemaConsulting.PrintMark/Theming/ThemeKeys.cs"                           # unit source
       - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderTests.cs"             # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Theming/ThemeBinderWeightTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/MarkdownStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/FootnoteStyleTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Theming/BreakTokensThemeTests.cs"        # unit tests
@@ -594,6 +600,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.CrossReferences.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Signatories.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.FallbackFonts.cs"  # subsystem tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemTests.Weights.cs"  # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutSubsystemContentTests.cs"   # subsystem tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LayoutTestSupport.cs"             # test support
       - "test/DemaConsulting.PrintMark.Tests/Layout/TablePaginationTests.cs"          # subsystem tests
@@ -617,6 +624,8 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/CustomFonts.cs"                          # unit source
       - "src/DemaConsulting.PrintMark/Layout/SystemFonts.cs"                          # unit source (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"              # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryWeightTests.cs"        # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryCustomWeightTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures
@@ -668,6 +677,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/BlockLayouter.Toc.cs"                    # unit source
       - "src/DemaConsulting.PrintMark/Layout/FlowRow.cs"                              # unit source
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterWeightTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterAppendixTests.cs"    # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/CrossReferenceTests.cs"           # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterFigureTests.cs"      # unit tests
@@ -781,6 +791,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/Layout/VectorDrawing.cs"                        # unit source (the drawing)
       - "src/DemaConsulting.PrintMark/Layout/PictureOptions.cs"                       # unit source (placement)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorTests.cs"            # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFontWeightTests.cs"  # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorPlacementTests.cs"   # unit tests (size and background)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorMarkerTests.cs"      # unit tests (markers)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SvgTranslatorFilterTests.cs"      # unit tests (label background)

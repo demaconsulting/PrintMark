@@ -1028,6 +1028,26 @@ sections:
                   - BlockLayouter_ApplySpan_StatedValuesReplaceAndOthersAreKept
                   - BlockLayouter_Layout_Span_NextToFieldLikeBraces_KeepsTheBraces
 
+              - id: PrintMark-BlockLayouter-StrongWeight
+                title: >-
+                  The BlockLayouter shall draw each line of a block in the face of the weight of its style, and derive
+                  the weight of other text from the text around it: strong text, a bold table header, a bold caption
+                  label, a bold footnote number, and a definition term at a weight of at least 700 and never lighter
+                  than the text around them, emphasis at the weight of the text around it (with the slant turned),
+                  inline code at the weight class of the text around it (400 below 600, else 700), and a character style
+                  that states a weight at that weight.
+                justification: |
+                  A document set in a Light body or an ExtraBold heading must keep its weight where it emphasizes: a
+                  strong word in an ExtraBold heading must not turn lighter, a strong word in a Light paragraph must be
+                  visibly bold, and the code font, which has two weights, must not be asked for one that it lacks.
+                tests:
+                  - BlockLayouter_Layout_StyleWeight_IsTheWeightOfTheFace
+                  - BlockLayouter_Layout_StrongText_IsAtLeastBoldAndNeverLighter
+                  - BlockLayouter_Layout_Emphasis_KeepsTheWeight
+                  - BlockLayouter_Layout_InlineCode_TakesTheWeightClassOfTheText
+                  - BlockLayouter_Layout_SpanWeight_ReplacesTheSurroundingWeight
+                  - BlockLayouter_Layout_HeadingWithRegularWeight_IsNotBold
+
               - id: PrintMark-BlockLayouter-SpanUnknownClass
                 title: >-
                   The BlockLayouter shall lay out the content of a span whose class the theme does not define as the

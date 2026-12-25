@@ -272,6 +272,59 @@ sections:
                   - FontLibrary_Resolve_FamilyWhoseFontsFailedToLoad_FallsBackToTheBundledSansFace
                   - FontLibrary_Resolve_UnknownOrNullFamily_ThrowsArgumentException
 
+              - id: PrintMark-FontLibrary-FaceWeights
+                title: >-
+                  The FontLibrary shall give the face of a family for a weight from 1 to 1000 and a slant, choosing the
+                  face of the family whose weight is nearest to the weight asked for by the matching of CSS Fonts Level
+                  4 (the slant first; for 400 and 500 each other first, below 400 the lighter faces first, and from 600
+                  up the heavier faces first), so that Montserrat gives Light for 300, Regular for 400, Bold for 700,
+                  and ExtraBold for 800 and a family with a regular and a bold face gives the regular face below 600 and
+                  the bold face from 600 up, shall give for a request by the bold flag the same face instance as for the
+                  weight 700 (bold) or 400, for a family and for a list of families, shall keep the weight that was
+                  asked for in the face, and shall refuse a weight outside 1 to 1000.
+                justification: |
+                  Themes and SVG pictures ask for a weight such as 300 or 800, not only for bold; a design set in
+                  Montserrat Light and ExtraBold is drawn in those faces, and a weight that a family has no face for
+                  still gives text, in the nearest face, as a browser does. A request by the older bold flag must keep
+                  giving the face that it always gave, and a weight that means nothing is a defect of the caller.
+                tests:
+                  - FontLibrary_Resolve_MontserratWeightItHas_ReturnsThatFace
+                  - FontLibrary_Resolve_MontserratWeightItLacks_ReturnsNearestFace
+                  - FontLibrary_Resolve_FamilyWithRegularAndBold_ReturnsTheNearerOfTheTwo
+                  - FontLibrary_Resolve_MontserratItalicWeights_ReturnsItalicFaces
+                  - FontLibrary_Resolve_BoldFlagAndWeight_ReturnSameInstance
+                  - FontFace_Bold_FollowsTheRequestedWeight
+                  - FontLibrary_ResolveList_WeightInFamilyList_PicksTheFaceOfTheFirstKnownFamily
+                  - FontLibrary_Resolve_WeightOutsideTheScale_Throws
+                children:
+                  - PrintMark-Shared-Fonts-WeightResolution
+                  - PrintMark-Shared-Fonts-FamilyResolution
+
+              - id: PrintMark-FontLibrary-CustomFontWeights
+                title: >-
+                  The FontLibrary shall load the font files that a theme states for the weights and slants of a custom
+                  family (the four basic faces and a face for each other weight, upright and italic), give each face the
+                  weight and slant of its slot whatever the file says about itself, give for a weight that the family
+                  has no face for the nearest face by the matching of CSS Fonts Level 4, offer the faces of a family to
+                  the fallback chain in weight order (the upright faces, then the italic ones), report a file that
+                  cannot be used while the other faces of the family keep working, and treat a family that has no usable
+                  regular face as not defined.
+                justification: |
+                  An organization that owns a typeface with several weights must be able to set its documents in all of
+                  them; the author states which weight a file is, so that a file whose internal weight class is wrong or
+                  missing still works, and a family that has only the weights it needs must still produce text for every
+                  other weight.
+                tests:
+                  - FontLibrary_Resolve_CustomFamilyWithWeightSlots_GivesTheFaceOfTheNearestSlot
+                  - CustomFonts_Load_WeightSlot_DecidesTheWeightWhateverTheFileSays
+                  - FontLibrary_Resolve_CustomFamilyWithItalicWeightSlots_GivesItalicFacesFirst
+                  - CustomFonts_FacesOf_WeightSlots_AreInWeightOrderUprightFirst
+                  - CustomFonts_Load_BadWeightSlotFile_IsReportedAndTheFamilyStaysUsable
+                  - FontSpec_Equality_ComparesTheFilesOfTheOtherWeightsByValue
+                children:
+                  - PrintMark-Shared-Fonts-AdditionalFaces
+                  - PrintMark-Shared-Fonts-FacesFromBytes
+
               - id: PrintMark-FontLibrary-SystemFonts
                 title: >-
                   The FontLibrary shall, when it is given installed fonts, draw a character that neither the face of the

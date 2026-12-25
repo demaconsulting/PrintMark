@@ -6,7 +6,7 @@ package PrintMarkLibrary_ThemeLayers {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Theming/ThemeLayers.cs", "src/DemaConsulting.PrintMark/Theming/ThemeAssets.cs");
-            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs", "test/DemaConsulting.PrintMark.Tests/Theming/ThemeAssetsTests.cs");
+            testFiles = ("test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersTests.cs", "test/DemaConsulting.PrintMark.Tests/Theming/ThemeLayersWeightTests.cs", "test/DemaConsulting.PrintMark.Tests/Theming/ThemeAssetsTests.cs");
             designFiles = ("docs/design/print-mark-library/theming/theme-layers.md");
             verificationFiles = ("docs/verification/print-mark-library/theming/theme-layers.md");
             requirementFiles = ("docs/reqstream/print-mark-library/theming/theme-layers.yaml");

@@ -146,7 +146,8 @@ finds (a bundled family, a custom family of the theme, or a common name such as 
 Courier New, or a generic keyword, that stands for a Liberation family; sans-serif names, including the names of the
 sans families that CanvasNet writes, give Liberation Sans, serif names give Liberation Serif, and monospace names give
 Liberation Mono), else Liberation Sans, as CanvasNet itself falls back; PrintMark keeps no alias table of its own. The
-weight is bold from a weight of 600 or more (a relative weight, `bolder` or `lighter`, is worked out from the weight of
+weight is the number of `font-weight` (1 through 1000), and the face is the one of the family nearest to it through the
+weight overload of `FontLibrary.ResolveList` (a relative weight, `bolder` or `lighter`, is worked out from the weight of
 the parent by the table of CSS, so the unit keeps the weight and not only whether it is bold), and italic from the style
 `italic` or `oblique`. The faces are the ones of the `FontLibrary` of the compile, which are embedded as subsets, so
 PDF/UA and PDF/A are satisfied and the text is extractable through the ToUnicode map of PdfKit. A character that the

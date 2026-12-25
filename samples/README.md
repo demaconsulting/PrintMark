@@ -46,9 +46,11 @@ works from any working folder. The tool prints one line, `Wrote <file> (<n> page
 
 A cover part built only from page layers: a picture that covers the whole page (`image`, `fit: cover`), a
 translucent dark `rect` over it (`opacity`), an accent bar, and a `text` layer that takes the title, the subtitle and
-the document number from the project metadata. The cover template has no margins, header or footer. The pages behind it
+the document number from the project metadata. The cover text is set in Montserrat, which is built in: the title in
+ExtraBold (`weight: extra-bold`), the subtitle in Light (`weight: light`), and the document number in Bold. The cover
+template has no margins, header or footer. The pages behind it
 use an ordinary template with a running title and a footer rule. Features: `kind: cover` parts, `image`, `rect`,
-`text` layers, opacity, per-template margins, `start: next`.
+`text` layers, opacity, per-template margins, `start: next`, font weights.
 
 ### divider-pages
 

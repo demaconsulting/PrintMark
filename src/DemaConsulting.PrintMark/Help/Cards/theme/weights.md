@@ -1,6 +1,6 @@
 ---
 title: Font weights
-summary: The weight key, Montserrat weights, and font files for each weight.
+summary: The weight key and weight font files.
 tags:
   - design
   - theme
@@ -49,7 +49,7 @@ examples:
       printmark: 1
       strict: true
       theme: [weights.theme.yaml]
-      metadata: {title: Northlight Gateway, subtitle: Servicing the field gateway}
+      metadata: {title: Orchard Gateway, subtitle: Servicing the field gateway}
       parts:
         - {id: cover, kind: cover, template: splash}
         - {id: chapter, files: [weights.markdown], start: next}

@@ -204,6 +204,20 @@ exclamation mark (`!imp`, a doubled `!important`) gives a reason that names the 
 parent made `bolder` stays regular, a heavy parent made `lighter` stays bold) and, in the unsupported scenario, a weight
 of 0 and of 1001 give a reason.
 
+**Font weight face** (`PrintMark-SvgTranslator-FontWeightFace`): in `SvgTranslatorFontWeightTests.cs`.
+`SvgTranslator_TryTranslate_FontWeightNumber_DrawsTheNearestMontserratFace` (twelve cases: the weights 1, 100, and 200
+and 350.4 draw Light, 400 and 500 Regular, 600 and 700 Bold, and 800, 900, and 1000 ExtraBold),
+`SvgTranslator_TryTranslate_FontWeightKeyword_DrawsTheFaceOfItsWeight` (`normal`, `bold`, and no weight),
+`SvgTranslator_TryTranslate_FontWeightInATwoFaceFamily_DrawsTheNearerOfRegularAndBold` (Liberation Sans gives the
+regular face up to 500 and the bold face from 550), `SvgTranslator_TryTranslate_BolderAndLighter_FollowTheParentWeight`
+(a group with the parent weight: the face of the weight that the table of CSS gives),
+`SvgTranslator_TryTranslate_FontWeightInheritedAndInStyle_DrawsTheFace` (a weight inherited from a group, from a style
+attribute, and from a style sheet class), `SvgTranslator_TryTranslate_ItalicWithWeight_DrawsTheNearestItalicFace`
+(italic 300 gives the italic face, 700 and 800 the bold italic face),
+`SvgTranslator_TryTranslate_FontWeightWithFamilyList_UsesTheFirstFamilyThatIsFound`, and
+`SvgTranslator_TryTranslate_UnusableFontWeight_IsRefusedWithTheReason` (0, 1001, and a word give a reason that names the
+property).
+
 **Hidden picture** (`PrintMark-SvgTranslator-HiddenPicture`):
 `SvgTranslator_TryTranslate_Root_DisplayNoneOrHidden_DrawsNothing` (a root with `display` as an attribute or in the
 style, and with `visibility` hidden, has no operation but keeps its size, and a root with `display="inline"` is drawn)

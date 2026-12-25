@@ -144,7 +144,8 @@ styles:
 ```
 
 The name under `fonts` is the family name for `font`, and it is not case-sensitive. A family needs a `regular` face; the
-other faces are optional. When a style asks for a face that the family lacks, PrintMark uses the face that CSS font
+other faces are optional, and a family may also state a file for every other weight (`light`, `extra-bold-italic`, and
+so on; see *Font Weights*). When a style asks for a face that the family lacks, PrintMark uses the face that CSS font
 matching gives: the slant that the style asks for first, then the nearest weight (so bold italic text in a family
 without a bold italic face uses the italic face, and a family with only a regular face uses it for every style). A
 custom family replaces a bundled family with the same
@@ -177,6 +178,103 @@ subset, so the PDF file embeds only the glyphs that the document shows. A few ca
 The `fonts` of the `overrides` key of a project work the same way, with the folder of the project file in place of the
 folder of the theme file: a face path is looked for next to the project file, then in the `resource-path`. Even so, keep
 the `fonts` of a design in a theme file, and use `overrides` for the few values that a build changes.
+
+### Font Weights
+
+A text style states how heavy its text is with `weight`, on the scale of the CSS `font-weight` property: a keyword or a
+whole number from 100 to 900.
+
+| Weight | Keyword | Key of `fonts` (upright, italic) |
+| ------ | ------------- | ---------------------------------- |
+| 100 | `thin` | `thin`, `thin-italic` |
+| 200 | `extra-light` | `extra-light`, `extra-light-italic` |
+| 300 | `light` | `light`, `light-italic` |
+| 400 | `regular` (or `normal`) | `regular`, `italic` |
+| 500 | `medium` | `medium`, `medium-italic` |
+| 600 | `semi-bold` | `semi-bold`, `semi-bold-italic` |
+| 700 | `bold` | `bold`, `bold-italic` |
+| 800 | `extra-bold` | `extra-bold`, `extra-bold-italic` |
+| 900 | `black` | `black`, `black-italic` |
+
+Any whole number from 100 to 900 is valid, so `350` is a weight between Light and Regular. Anything else (`heavy`,
+`950`, `400.5`, a quoted number, a list) is an error (`PM0012`) with the file and the line, and the style keeps the
+weight that it inherits. A style that states no weight inherits it like its other keys: a custom style from the page
+furniture, the contents levels from the body, and a heading from the built-in heading style (bold).
+
+`bold: true` is the weight 700 and `bold: false` is 400; both keys keep working. A style that states both `bold` and
+`weight` uses `weight`; if they disagree (`bold: true` with `weight: light`, or `bold: false` with `weight: bold`) that
+is a warning (`PM0012`, an error with `--strict`) that names both keys. A theme layer that states `bold` or `weight`
+replaces what a lower layer said with either key, so combining themes never creates that warning:
+
+```yaml
+# base.theme.yaml
+styles:
+  h1: {weight: light}
+# report.theme.yaml, extends base.theme.yaml: the heading is bold, not light and bold
+styles:
+  h1: {bold: true}
+```
+
+A family has faces of some weights only, and PrintMark draws the face that is nearest to the weight, by the matching of
+CSS: 400 and 500 look at each other first, below 400 the lighter faces come first, and from 600 up the heavier ones.
+Montserrat has Light (300), Regular (400), Bold (700), and ExtraBold (800), and an italic and a bold italic. The weight
+200 therefore draws Light, 500 Regular, 600 Bold, and 900 ExtraBold. Liberation Sans, Serif, and Mono and Noto Sans have
+a regular and a bold face (and the italics): a weight below 600 draws the regular face and one from 600 the bold face.
+This is how this cover sets a title in Montserrat ExtraBold and its subtitle in Montserrat Light, with no font file and
+no `fonts` entry:
+
+```yaml
+styles:
+  cover-title: {font: Montserrat, size: 34, weight: extra-bold, color: "#FFFFFF", line-height: 1.15}
+  cover-sub: {font: Montserrat, size: 15, weight: light, color: "#E6E9EE", line-height: 1.3}
+page-templates:
+  cover:
+    margins: 0
+    header: none
+    footer: none
+    layers:
+      - {id: backdrop, kind: rect, fill: "#0B1020", box: {inset: 0}}
+      - id: title
+        kind: text
+        box: {left: 70, right: 70, top: 235}
+        text:
+          - {style: cover-title, text: "{title}", align: left}
+          - {style: cover-sub, text: "{subtitle}", align: left}
+```
+
+The `splash-cover` sample in the `samples` folder is a full cover of this kind over a picture.
+
+The text that is derived from another keeps the weight in these ways:
+
+- Strong text (`**text**`), a bold table header (`header-bold`), a caption label (`label-bold`), the number of a
+  footnote (`bold` of `footnotes.reference`), a definition term, and a level 1 entry of the contents use at least 700
+  and never a lighter weight than the text around them: the strong word of a Light paragraph is Bold, and one in an
+  ExtraBold heading stays ExtraBold.
+- Emphasis keeps the weight and turns the text italic.
+- Inline code takes the class of the weight of the text around it, 400 below 600 and 700 from 600, so that the code
+  font is never asked for a weight that it lacks.
+- A table and a caption have a regular weight of their own unless they state a `weight`, and the markers of a list
+  follow the weight of the body.
+
+A `fonts` family gets a file for every weight that you have, with the keys of the table above:
+
+```yaml
+fonts:
+  Brand:
+    regular: fonts/Brand-Regular.otf
+    light: fonts/Brand-Light.otf
+    light-italic: fonts/Brand-LightItalic.otf
+    extra-bold: fonts/Brand-ExtraBold.otf
+styles:
+  body: {font: Brand, weight: light}
+  h1: {font: Brand, weight: extra-bold}
+```
+
+The key decides the weight and slant of its file, whatever the font file says about itself, and a request is met by the
+nearest face of the family, so a family needs files only for the weights that it uses. The paths are read like those of
+the four basic faces. In the text of SVG pictures that PrintMark draws as vector graphics, `font-weight` (a number from
+1 to 1000, or `normal`, `bold`, `bolder`, and `lighter`) chooses the face in the same way, so a `font-weight="300"` in
+Montserrat text is drawn in Light.
 
 ### Fallback Fonts
 
@@ -342,7 +440,8 @@ Every style that sets text accepts these keys:
 | `size` | The size in points, 1 to 400 |
 | `color` | `#RRGGBB` or `$name` |
 | `line-height` | The distance between baselines as a multiple of the size, 0.5 to 5 |
-| `bold`, `italic` | `true` or `false` |
+| `weight` | A weight keyword (`thin` to `black`) or a whole number from 100 to 900, see *Font Weights* |
+| `bold`, `italic` | `true` or `false`; `bold: true` is the weight 700 and `bold: false` is 400 |
 
 A style for a block of text, which is the body, the headings `h1` to `h6`, the table of contents styles, and any named
 style, adds:
@@ -720,6 +819,7 @@ changes, and everything it does not state comes from the text around the span:
 | ---------------- | ------------------------------------------------------------------------------------------- |
 | `font` | A bundled family or a family of `fonts` |
 | `size` | Points (1 to 400), or a multiple of the size of the text around it: `85%` or `0.85em` (10% to 1000%) |
+| `weight` | A weight keyword or a number from 100 to 900 that replaces the weight of the text around it |
 | `bold`, `italic` | `true` or `false`; `false` makes the regular face, also inside bold or italic text |
 | `color` | `#RRGGBB` or `$name` |
 | `background` | A panel color behind the text, as for inline code; `none` clears the panel around the span |

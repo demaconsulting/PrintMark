@@ -215,9 +215,9 @@ are read by the same code.
 `styles.spans` holds the character styles: one map for each class, the class being a letter followed by letters, digits,
 underscores, and hyphens, and a value of `none` removing a class. A character style states any of `font` (a bundled or
 declared family), `size` (points from 1 to 400, or a multiple of the size of the text around it written as `em` or a
-percentage, from 10 to 1000 percent), `bold` and `italic` (`false` forces the regular face), `color`, `background`,
-`text-transform`, `letter-spacing`, `font-variant`, and `small-caps-size`, and every value it does not state is
-inherited from the text around it.
+percentage, from 10 to 1000 percent), `weight` (a keyword or 100 to 900, replacing the weight around the span), `bold`
+and `italic` (`false` forces the regular face), `color`, `background`, `text-transform`, `letter-spacing`,
+`font-variant`, and `small-caps-size`, and every value it does not state is inherited from the text around it.
 `background` has three states: a color is a panel behind the text of the span, `none` clears the panel of the text
 around it (a span inside a panel that states `background: none` has no panel), and a class that does not state it keeps
 the panel of the text around it. They are three different values of the style (`SpanStyle.Background` and

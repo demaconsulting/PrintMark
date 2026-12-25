@@ -44,10 +44,12 @@ scenarios of the help cards of the library (what the catalog teaches, how a host
 compile through the public compiler) are in `PrintMarkLibraryHelpTests.cs`. The scenarios of the Pandoc constructs
 (fancy lists, heading attributes, page breaks, line blocks, and span attributes) are in
 `PrintMarkLibraryPandocParityTests.cs`. The scenarios of the bundled Montserrat family (no `fonts` entry, restricted
-file access, strict mode, PDF/A-3 output, and identical bytes) are in `PrintMarkLibraryMontserratTests.cs`. A system
-requirement cites only tests with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the
-page-flow and the PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they
-are named in the verification documents of the subsystem and the unit.
+file access, strict mode, PDF/A-3 output, and identical bytes) are in `PrintMarkLibraryMontserratTests.cs`. The
+scenarios of the font weights (the `weight` key, the derived text, the weight slots of a custom family, the SVG
+`font-weight`, and the new faces in PDF/A-3 output) are in `PrintMarkLibraryFontWeightTests.cs`. A system requirement
+cites only tests with the prefix `PrintMarkLibrary_`; the tests of a subsystem or a unit (for example the page-flow and
+the PDF/A-and-attachment scenarios of the Layout and Rendering areas) are never cited from here, and they are named in
+the verification documents of the subsystem and the unit.
 
 ## Test Environment
 
@@ -295,6 +297,35 @@ with an independent reader.
   nothing, the four faces are embedded as subsets with their own names, and the file is far smaller than the fonts.
 - `PrintMarkLibrary_MontserratTwice_IsByteIdentical` (same requirement): The same project compiled twice
   gives the same bytes.
+- `PrintMarkLibrary_WeightsInTheTheme_ChooseTheFacesAndTheDerivedTextFollowsTheRules` (`PrintMark-Lib-FontWeights`, in
+  `PrintMarkLibraryFontWeightTests.cs`): A theme with a Light Montserrat body and table, an ExtraBold heading, a `900`
+  heading, and a span class of weight `medium` compiles with no diagnostic; the body is drawn in Light, the heading and
+  the strong word in it in ExtraBold, emphasis in the italic face, the strong word of the body in Bold, bold italic in
+  Bold Italic, the code in Liberation Mono Regular, the span in Regular (the nearest face), the table header in Bold,
+  and the cell in Light.
+- `PrintMarkLibrary_BoldAndWeightDisagree_WeightIsDrawnAndWarned` (same requirement, strict and not): A span class that
+  states `bold: true` and `weight: thin` gives one `PM0012` warning that names the conflict (an error in strict mode,
+  which refuses the project), and the text is drawn in the face of the weight (Light for 100).
+- `PrintMarkLibrary_MontserratCover_ExtraBoldTitleAndLightSubtitleUnderRestrictedAccessAndStrict` (same requirement,
+  four cases: within, block, and trusted scopes): A cover whose text layer has a title in `weight: extra-bold` and a
+  subtitle in `weight: light` compiles with no diagnostic, strict or not, the title is drawn in Montserrat ExtraBold and
+  the subtitle in Montserrat Light, and both faces are embedded as subsets.
+- `PrintMarkLibrary_NewFacesInPdfA_AreEmbeddedAndPass` (same requirement, one case for each of the PDF/A levels `A3a`,
+  `A3b`, and `A3u`): The strict project with the cover and a Noto Sans body in italic, bold, and bold italic compiles
+  with no diagnostic, the accessibility checks find nothing, and Montserrat ExtraBold and Light and Noto Sans Bold,
+  Italic, and Bold Italic are embedded as subsets with their own names.
+- `PrintMarkLibrary_WeightTheFamilyLacks_DrawsTheNearestFace` (same requirement): Light and Black headings and a weight
+  600 body in Liberation Sans compile with no diagnostic and are drawn in the regular, the bold, and the bold face.
+- `PrintMarkLibrary_WeightsTwice_IsByteIdentical` (same requirement): The same project compiled twice as PDF/A-3u gives
+  the same bytes.
+- `PrintMarkLibrary_CustomFontWeightSlots_DrawTheFaceOfTheSlot` (`PrintMark-Lib-CustomFontWeights`, three cases: within
+  and block scopes, and PDF/A-3u): A theme that defines the family Brand from three Montserrat files as `regular`,
+  `light`, and `extra-bold` (relative to the project folder) and sets the body in `light`, the heading in `extra-bold`,
+  and a second heading in `black` compiles in strict mode with no diagnostic; the body and an italic word are drawn with
+  the light file, and both headings with the extra-bold file.
+- `PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode` (`PrintMark-Lib-SvgFontWeight`): An SVG file
+  with Montserrat text of `font-weight` 300, 800, and `bold`, shown as a figure, compiles in strict mode with a confined
+  scope and no diagnostic, and the PDF file embeds Montserrat Light, ExtraBold, and Bold.
 - `PrintMarkLibrary_TextWrapping_LongParagraph_WrapsInsideMargins` (`PrintMark-Lib-TextWrapping`): A long paragraph
   wraps so that every line lies between the margins and no word is lost, and a two-space hard break starts a new line.
 - `PrintMarkLibrary_TextWrapping_HyphenatedWords_BreakAfterHyphenWithoutLosingCharacters`

@@ -76,14 +76,14 @@ example [[#theme]] is applied by [[#project]] to [[#plan]].
 
 The file starts with `printmark-theme: 1` (else `PM0012`). The other root keys are `extends`, `name`, `palette`,
 `fonts`, `constants`, `typography`, `heading-numbers`, `navigation`, `signatories`, `revisions`, `styles`, `defaults`,
-`page-templates`, `footnotes`, and `cross-references`. An unknown key is `PM0013`, a wrong value `PM0012`
-([[errors/codes]]); `x-` keys are free.
+`page-templates`, `footnotes`, and `cross-references`. An unknown key is `PM0013`, a wrong value `PM0012`; `x-` keys
+are free.
 
 ## Layers
 
 `extends` is `default` or a path relative to the theme file; a cycle or a chain deeper than {{maxExtendsDepth}} is
-`PM0020`. Maps merge by key, and a scalar, a list, or `none` replaces the lower value; the `layers` of a page
-template merge by `id`; see [[project/schema]].
+`PM0020`. Maps merge by key; a scalar, a list, or `none` replaces the lower value, and the `layers` of a page
+template merge by `id`.
 
 ## Values
 
