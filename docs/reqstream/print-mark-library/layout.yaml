@@ -1940,3 +1940,16 @@ sections:
             children:
               - PrintMark-PageLayerPainter-SignatoriesNoRoom
               - PrintMark-PageLayerPainter-ContinuationEdges
+
+          - id: PrintMark-Layout-SignatoryGroupHeadings
+            title: >-
+              The Layout subsystem shall draw no heading block for a group whose heading is hidden, in the stacked
+              layout and in the table (which keeps its column header), with or without signers, also for the group of a
+              page that continues it: no heading row, no heading repeated with the signers on a following page, and no
+              "(continued)" heading; shall leave the text of the heading to the `{group}` field of the rows; and shall
+              continue every signer once and in order after any cut.
+            justification: |
+              The label that stands in each row must not be repeated above the group, and a page that continues the
+              group must not bring the heading back.
+            children:
+              - PrintMark-BlockLayouter-SignatoryGroupHeadings

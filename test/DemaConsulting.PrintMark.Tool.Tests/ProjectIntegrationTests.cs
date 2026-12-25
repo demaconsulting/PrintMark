@@ -1121,6 +1121,51 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of issue 64 (--file-access within --allow-root docs --strict), that
+    ///     a theme that turns the group headings off builds strict clean with the label of each group in its rows only
+    ///     (Author once, Approver for each approver), that two runs give the same bytes, and that a heading switch that is not
+    ///     a boolean fails the build with PM0012.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce()
+    {
+        // Arrange: the project and the theme of the issue, with the headings off
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}], rows: [\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}{?, {company}}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Jane Doe, role: Lead Engineer, company: ACME}]\n"
+            + "  approver: [{name: John Smith, role: Program Manager, company: ACME}, {name: Mary Major, role: Quality Manager, company: ACME}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: false, " + groups + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, group-headings: sometimes, " + groups + "}\n");
+        var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
+
+        // Assert: success without a report and identical rebuilds
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the label is in the rows only
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Single(Regex.Matches(text, "Author", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Matches(text, "Approver", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
+
+        // Assert: a value that is not a boolean is an error with the code of the theme keys
+        Assert.NotEqual(0, failing);
+        Assert.Contains("PM0012", failingError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
     ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
     ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that

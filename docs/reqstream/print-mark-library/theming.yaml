@@ -1343,3 +1343,16 @@ sections:
               - ThemingSubsystem_LayerBox_BadReferences_AreRefusedAtTheLineOfTheEdge
             children:
               - PrintMark-ThemeBinder-LayerEdgeReferences
+
+          - id: PrintMark-Theming-SignatoryGroupHeadings
+            title: >-
+              The Theming subsystem shall let a theme turn the group headings of the signatories off
+              (`signatories.group-headings`, on by default) and let a group choose for itself (`groups[].show-heading`,
+              the choice of the theme when it is not written), the choice of a group winning, and report a value that is
+              not a boolean with its file and line as an error (PM0012), using the default then.
+            justification: |
+              Whether the heading is printed is a design decision of the form; a misspelled value must not change it
+              silently.
+            children:
+              - PrintMark-ThemeBinder-SignatoryGroupHeadings
+              - PrintMark-Theme-SignatoryGroupHeadings

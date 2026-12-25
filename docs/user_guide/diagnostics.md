@@ -180,7 +180,8 @@ used). See *Command-Line Reference*.
   holds an empty text, a line token with a length that is not a whole number of characters from 1 to 200 or an absolute
   length from 1 to 2000 points, a `signer-gap`, `line.length`, `line.drop`, or `empty-text.inset` that is relative or
   out of its range, a `line.style` other than `rule` or `underscore`, an `empty-text.align` other than `left`, `center`,
-  or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
+  or `right`, or `empty-text.columns` that is not two names, a `group-headings` or a group `show-heading` that is not
+  `true` or `false`), and a `header: inherit` or `footer: inherit` on a template
   that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
 - `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a

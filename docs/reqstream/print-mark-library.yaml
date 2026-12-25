@@ -3698,3 +3698,27 @@ sections:
           carry the rest of them, is a defect that an author cannot find in a long document.
         children:
           - PrintMark-Layout-SignatoryLayerNoLoss
+
+      - id: PrintMark-Lib-SignatoryGroupHeadings
+        title: >-
+          The library shall let a theme turn off the group heading of the signatory blocks (`signatories.group-headings:
+          false`) and a group choose for itself (`show-heading`), so that a stacked row can show the label of its group
+          (`{group}`) without the same label above the group; draw no heading of any kind for a hidden heading (no
+          heading text, no repeated heading, and no "(continued)" heading on a page that continues the group, with
+          `repeat-headings` too) and no invisible text in its place; keep the text of the heading for `{group}`; never
+          drop a signer; report a value that is not a boolean as PM0012; and give a file that stays PDF/A and accessible
+          and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document form that starts each row with its role shows that role twice when the heading above the
+          group cannot be turned off, and the only workaround, a heading nobody can see, leaves invisible text in the
+          file.
+        children:
+          - PrintMark-Layout-SignatoryGroupHeadings
+          - PrintMark-Theming-SignatoryGroupHeadings
+        tests:
+          - PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels
+          - PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup
+          - PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages
+          - PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA
+          - PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce

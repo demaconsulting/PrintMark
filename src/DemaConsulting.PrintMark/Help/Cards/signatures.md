@@ -79,7 +79,7 @@ is the `{n}` of the anchors and the fields.
 
 A part that has many signers rolls over to the next pages like a table: the heading of a group that continues, and its
 column header, repeat on the next page as page decoration with the continued marker (`Approvers (continued)`), and a
-signer is never split between pages.
+signer is never split between pages. A hidden group heading (`group-headings: false`) is not repeated either.
 
 The signatories layer of a cover continues the same way, so every signer always appears. The `height` of its box is
 the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not
@@ -96,7 +96,7 @@ anchors and tags move with their signer. Settings: [[theme/signatories]].
 ## Theme keys
 
 `signatories` in the theme has `title`, `groups`, `columns`, `layout`, `rows`, `line`, `empty-text`, and more; they
-are described in [[theme/signatories]] (the groups, the rows, and the page layer of the same kind) and
+are described in [[theme/signatories]] and
 [[theme/signatories-details]] (the columns, the empty text, and the lines). In
 stacked rows
 a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or `{date-line:120pt}`, and
@@ -104,10 +104,10 @@ a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line
 
 ## Row fields
 
-A stacked row has `{group}` (the group heading, on the row of every signer), `{index}` (the place in the group, from
-1), and `{n}` (the number over all groups), besides the keys of the signer, which win. The table layout has them as
+A stacked row has `{group}` (the group heading, on the row of every signer), `{index}` (the place in the group, from 1),
+and `{n}` (the number over all groups), besides the keys of the signer, which win. The table layout has them as
 columns. A field that nothing defines is reported with `PM0015` (a warning, an error with `strict`); write `{x|}` for a
-field that may be missing.
+field that may be missing. `{group}` prints the heading even when a theme hides the heading block.
 
 ## DocuSign anchors and signature fields
 

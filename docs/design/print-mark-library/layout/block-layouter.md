@@ -644,11 +644,23 @@ padding unless the style has four sides) and the color of its frame, so that the
 same, while `valign`, `stripe-start`, and a percentage `width` apply to the tables of the text only (a signer table
 always fills its width and has no stripes).
 
-When `SignatoryRequest.PageHeight` is set (the part, and the continuation pages of a layer), each chain of rows that
-must stay together (a heading, a column header, and the first signer of a table; the heading and the rows of the first
-stacked signer; the rows of any other stacked signer) that is taller than the page is reported once as
-`PM0022` (Warning) with the name of its signer (or the group), and still laid out: a block that no page can hold is
-split where it stops fitting and never dropped.
+A group whose heading is hidden (`SignatoryStyle.ShowsHeading` is false: `signatories.group-headings: false`, or the
+`show-heading` of the group) has no heading block at all: `BuildSignatoryLayout` adds no heading row, makes no repeated
+heading (so the `TableFlow` repeats nothing in the stacked layout and only the column header in a table, also for a
+group in `ContinuedGroups`), and never applies the continued marker, so no text of any kind stands in the place of the
+heading. `SignatoryGroupSpan.FirstRow` is then the first row of the first signer (or the column header). The first row
+of the group takes the space that the heading would have left: the space after the heading style when the heading is
+shown, else the space the caller (or the title) leaves for the first group, the signer gap or the space left by the
+group before it, whichever is greater, for a later group of the stacked layout (so two groups are as far apart as two
+signers), and the space after the table for a later table (`HiddenHeadingLead`). The same space is used for the empty
+text of a group without signers, which is printed without its heading (a group can choose `show-heading: true` to keep
+it). The `{group}` field reads `Signer.GroupHeading`, the heading text of the definition, and so is the same whether the
+heading is drawn or not. The cut that `RestAfter` makes and the layer cut (`PlanSignatories`) work on the rows and the
+signer rows as before, so a cut anywhere continues every signer once. When `SignatoryRequest.PageHeight` is set (the
+part, and the continuation pages of a layer), each chain of rows that must stay together (a heading, a column header,
+and the first signer of a table; the heading and the rows of the first stacked signer; the rows of any other stacked
+signer) that is taller than the page is reported once as `PM0022` (Warning) with the name of its signer (or the group),
+and still laid out: a block that no page can hold is split where it stops fitting and never dropped.
 
 ###### Stacked signatory blocks
 

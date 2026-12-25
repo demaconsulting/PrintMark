@@ -29,8 +29,9 @@ examples:
         layout: stacked
         groups:
           - {id: authors, key: author, heading: Written by, empty: None, show-empty: true}
-          - {id: approvers, heading: Approved by, empty: Pending, show-empty: true}
+          - {id: approvers, heading: Approved by, empty: Pending, show-empty: true, show-heading: true}
         group-heading-style: sig-head
+        group-headings: false
         empty-style: sig-empty
         repeat-headings: true
         continued-marker: "(cont.)"
@@ -105,9 +106,11 @@ signing line are in [[theme/signatories-details]].
   name is `PM0023`.
 - `group-heading-style` (default `h3`), `empty-style` (default `body`), and `row-style` (default `body`): names of
   styles under `styles`.
+- `group-headings`: `false` hides every group heading, also the repeated one; `{group}` still prints it.
 - `groups`: entries with `id` (required, once each), `key` (the metadata key, default the `id`), `heading` (default
-  the `id` with a capital first letter), `empty` (the text for no signer, default `N/A`), and `show-empty` (default
-  `true`). The built-in groups are `authors`, `reviewers` (`show-empty: false`), and `approvers`.
+  the `id` with a capital first letter), `empty` (the text for no signer, default `N/A`), `show-empty` (default
+  `true`), and `show-heading` (over `group-headings`). The built-in groups are `authors`, `reviewers`
+  (`show-empty: false`), and `approvers`.
 
 ## Empty groups
 
@@ -136,10 +139,9 @@ lines, the empty text, the spacing, and the styles of headings and rows) comes f
 section of the theme, which a layer cannot change. It writes no signature fields.
 
 Every signer appears: the signers that do not fit the box continue, whole, on the pages that follow, see
-[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area
-(fixed at its `top` it stops at the bottom of the area, fixed at its `bottom` it grows up to the top of the area and
-ends at its `bottom`). `min-height` and `max-height` bound it, and `top` or `bottom` may be placed against another
-layer; see [[theme/layers]].
+[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area (a box
+fixed at its `bottom` grows up to the top of the area). `min-height` and `max-height` bound it, and `top` or `bottom`
+may be placed against another layer; see [[theme/layers]].
 
 - `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
   theme, with `show-empty`.

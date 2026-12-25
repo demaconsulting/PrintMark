@@ -763,6 +763,29 @@ reads the PDF file back.
   The requirement `PrintMark-Lib-SignatoryLayerNoLoss` is proved by its children: the tests of
   `PrintMark-PageLayerPainter-SignatoriesNoRoom` and `PrintMark-PageLayerPainter-ContinuationEdges` (see the
   verification of the Layout subsystem and of the PageLayerPainter unit).
+- `PrintMarkLibrary_Signatories_Issue64Repro_HidesGroupHeadingsAndKeepsRowLabels`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the project of issue 64 (one author and two approvers, a stacked theme with
+  the rows `{group}  {signature-line:200pt} Date {date-line:80pt}` and `{name}{?, {role}}{?, {company}}`, built with
+  strict) with `group-headings: false` has no diagnostic; the text has `Author` once and `Approver` twice (outside the
+  names), no element of the tag tree has the text of a heading, the three lines that start with a label are drawn at a
+  readable size (no invisible text), and there is no accessibility finding; with the headings on the labels are there
+  twice for the first signer of each group.
+- `PrintMarkLibrary_Signatories_GroupShowHeading_OverridesTheThemeForOneGroup` (`PrintMark-Lib-SignatoryGroupHeadings`):
+  with the headings off and `show-heading: true` on the approvers, and with the headings on and `show-heading: false` on
+  the authors, the build has no diagnostic and the label is printed once for the author and twice for the approvers.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): sixty approvers with `repeat-headings: true` and hidden headings need at
+  least three pages, no page holds "continued", every approver is there once and in order with the label in its row, and
+  there is no diagnostic and no accessibility finding; the same document with the headings on does print
+  `Approver (continued)`.
+- `PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryGroupHeadings`, a
+  theory of the three PDF/A levels): the hidden headings with strict and a PDF/A level give a valid file with no PDF/A
+  or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce`
+  (`PrintMark-Lib-SignatoryGroupHeadings`): the tool run with the command of issue 64
+  (`--file-access within --allow-root docs --strict`) and `group-headings: false` exits with 0 and reports nothing,
+  writes the same bytes twice, and has `Author` once and `Approver` twice with the anchors and `Date` of the signing
+  lines after the label; a `group-headings: sometimes` exits with a non-zero code and reports `PM0012`.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

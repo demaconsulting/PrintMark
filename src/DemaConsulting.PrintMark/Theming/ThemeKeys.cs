@@ -250,7 +250,7 @@ internal static class ThemeKeys
     public static readonly ThemeKeySet Signatories = new(
         "signatories",
         [
-            "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "empty-style", "line", "repeat-headings", "anchors",
+            "title", "groups", "columns", "column-headers", "row-height", "group-heading-style", "group-headings", "empty-style", "line", "repeat-headings", "anchors",
             "signature-fields", "layout", "rows", "row-style", "signer-gap", "row-gap", "empty-text", "continued-marker", "continuation-template"
         ]);
 
@@ -267,7 +267,7 @@ internal static class ThemeKeys
     /// <summary>
     ///     The keys of one signatory group.
     /// </summary>
-    public static readonly ThemeKeySet SignatoryGroup = new("signatories.groups[]", ["id", "key", "heading", "empty", "show-empty"]);
+    public static readonly ThemeKeySet SignatoryGroup = new("signatories.groups[]", ["id", "key", "heading", "empty", "show-empty", "show-heading"]);
 
     /// <summary>
     ///     The keys of one column of the signatories or of the revisions.

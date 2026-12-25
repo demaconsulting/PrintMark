@@ -618,3 +618,15 @@ sections:
                   - CrossReferenceStyle_Defaults_AreTheDocumentedValues
                   - CrossReferenceStyle_PrefixOf_ChoosesByKind
                   - CrossReferenceStyle_Equality_DiffersInEveryValueAndHashesTheSame
+
+              - id: PrintMark-Theme-SignatoryGroupHeadings
+                title: >-
+                  The Theme shall describe in its signatory style whether the group headings are printed (yes unless the
+                  theme says otherwise) and in each group whether it prints its own (no choice unless the group says
+                  so), the choice of the group winning over the theme, and compare and hash styles by both.
+                justification: |
+                  Layout reads the choice from the theme, and two styles that differ in it must not be taken for the
+                  same style.
+                tests:
+                  - Theme_SignatoryStyle_GroupHeadings_DefaultToShownAndTheChoiceOfAGroupWins
+                  - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash

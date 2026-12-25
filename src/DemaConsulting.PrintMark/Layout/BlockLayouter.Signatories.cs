@@ -66,7 +66,7 @@ internal sealed record SignatoryRequest(
 ///     each of its signers, so that a cut between two rows can be turned into the signers that remain.
 /// </summary>
 /// <param name="Group">The group, with all its signers.</param>
-/// <param name="FirstRow">The index of the first row of the group (the first row of its heading).</param>
+/// <param name="FirstRow">The index of the first row of the group (the first row of its heading, or of its first signer when the heading is hidden).</param>
 /// <param name="SignerRows">The index of the first row of each signer of the group, in order.</param>
 internal sealed record SignatoryGroupSpan(SignerGroup Group, int FirstRow, IReadOnlyList<int> SignerRows);
 
@@ -126,6 +126,9 @@ internal sealed partial class BlockLayouter
     ///     (a group in <see cref="SignatoryRequest.ContinuedGroups"/>, and the heading that a following page repeats as an
     ///     artifact) ends with the continued marker of the theme. A block that cannot fit on a page of
     ///     <see cref="SignatoryRequest.PageHeight"/> even when it is alone on it is reported once, and still laid out.
+    ///     A group whose heading is hidden (<see cref="SignatoryStyle.GroupHeadings"/>, <see cref="SignatoryGroup.ShowHeading"/>)
+    ///     has no heading rows at all, so there is nothing to repeat and no continued marker on any page; its first row is
+    ///     then the first signer row (or the column header) and takes the space that the heading would leave.
     /// </remarks>
     /// <param name="request">What to draw. Must not be null.</param>
     /// <param name="gapBefore">The space above the first row in points.</param>
@@ -181,22 +184,32 @@ internal sealed partial class BlockLayouter
             var signerRows = new List<int>();
             spans.Add(new SignatoryGroupSpan(group, firstRow, signerRows));
 
+            // A hidden heading is no block at all (no text of any kind is drawn), so there is nothing to repeat on a following
+            // page, no continued marker to print, and the first row of the group takes the space that the heading would leave
+            var showHeading = style.ShowsHeading(definition);
+            var firstGroup = spans.Count == 1;
+            var lead = showHeading ? headingStyle.SpaceAfter : HiddenHeadingLead(pending, firstGroup, stacked, style);
+
             // The heading of a group that an earlier page started ends with the marker; the heading that a later page
             // repeats always does
             var marker = style.ContinuedMarker;
             var continuedText = marker.Length == 0 ? definition.Heading : definition.Heading + " " + marker;
             var alreadyContinued = request.ContinuedGroups?.Contains(definition.Id) == true;
-            var headingNode = new StructureNode(StructureKind.Paragraph, null);
-            var heading = TextRows(alreadyContinued ? continuedText : definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
-            rows.AddRange(heading);
-            var repeatHeading = alreadyContinued || marker.Length == 0
-                ? heading
-                : TextRows(continuedText, headingStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, 0, true, flow);
+            List<FlowRow> repeatHeading = [];
+            if (showHeading)
+            {
+                var headingNode = new StructureNode(StructureKind.Paragraph, null);
+                var heading = TextRows(alreadyContinued ? continuedText : definition.Heading, headingStyle, headingNode, request.Width, Math.Max(pending, headingStyle.SpaceBefore), true, flow);
+                rows.AddRange(heading);
+                repeatHeading = alreadyContinued || marker.Length == 0
+                    ? heading
+                    : TextRows(continuedText, headingStyle, new StructureNode(StructureKind.Paragraph, null), request.Width, 0, true, flow);
+            }
 
             if (group.Signers.Count == 0)
             {
                 var emptyNode = new StructureNode(StructureKind.Paragraph, null);
-                var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, headingStyle.SpaceAfter);
+                var empty = EmptyTextRows(definition.Empty, emptyStyle, emptyNode, request, columns, columnX, stacked, table, lead);
                 rows.AddRange(empty);
                 pending = emptyStyle.SpaceAfter;
                 continue;
@@ -213,7 +226,7 @@ internal sealed partial class BlockLayouter
                 for (var i = 0; i < group.Signers.Count; i++)
                 {
                     signerRows.Add(rows.Count);
-                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? headingStyle.SpaceAfter : style.SignerGap)
+                    rows.AddRange(BuildStackedSigner(group.Signers[i], templates, rowStyle, request, i == 0 ? lead : style.SignerGap)
                         .Select(row => row with { Table = flow }));
                 }
 
@@ -226,12 +239,12 @@ internal sealed partial class BlockLayouter
             if (style.ColumnHeaders)
             {
                 var headNode = new StructureNode(StructureKind.TableHead, tableNode);
-                var header = BuildHeaderRow(columns, columnX, table, headNode, headingStyle.SpaceAfter, flow);
+                var header = BuildHeaderRow(columns, columnX, table, headNode, lead, flow);
                 rows.Add(header);
                 if (style.RepeatHeadings && table.RepeatHeader)
                 {
                     repeat.AddRange(repeatHeading.Select(row => row with { GapBefore = 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null }));
-                    repeat.Add(header with { GapBefore = headingStyle.SpaceAfter, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null });
+                    repeat.Add(header with { GapBefore = showHeading ? headingStyle.SpaceAfter : 0, Artifact = true, RowGroup = null, KeepWithNext = true, Table = null });
                 }
             }
             else if (style.RepeatHeadings && table.RepeatHeader)
@@ -256,7 +269,7 @@ internal sealed partial class BlockLayouter
                     request.SignatureFields,
                     first && !style.ColumnHeaders,
                     last,
-                    first && !style.ColumnHeaders ? headingStyle.SpaceAfter : 0,
+                    first && !style.ColumnHeaders ? lead : 0,
                     flow));
             }
 
@@ -270,6 +283,20 @@ internal sealed partial class BlockLayouter
 
         return new SignatoryRowSet(rows, spans);
     }
+
+    /// <summary>
+    ///     Works out the space above the first row of a group whose heading is not printed: the space that the caller or the
+    ///     title leaves for the first group, and, for a later group, the space that already follows the group before it, but
+    ///     in the stacked layout never less than the gap between two signers, so that two groups are as far apart as two
+    ///     signers are.
+    /// </summary>
+    /// <param name="pending">The space that follows what was laid out before, in points.</param>
+    /// <param name="firstGroup">Whether no group was laid out before this one.</param>
+    /// <param name="stacked">Whether the signers are stacked blocks of rows.</param>
+    /// <param name="style">The signatory style of the theme.</param>
+    /// <returns>The space above the first row of the group in points.</returns>
+    private static double HiddenHeadingLead(double pending, bool firstGroup, bool stacked, SignatoryStyle style) =>
+        !firstGroup && stacked ? Math.Max(pending, style.SignerGap) : pending;
 
     /// <summary>
     ///     Reports each stretch of rows that must stay together (a heading, a column header, and the first signer of a table,

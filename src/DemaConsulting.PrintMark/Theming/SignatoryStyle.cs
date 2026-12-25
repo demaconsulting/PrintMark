@@ -9,7 +9,12 @@ namespace DemaConsulting.PrintMark.Theming;
 /// <param name="Heading">The heading printed above the group.</param>
 /// <param name="Empty">The text printed when the group has no signer; a field template such as <c>N/A - {justification|none required}</c>.</param>
 /// <param name="ShowEmpty">Whether a group without signers is printed (with the empty text) at all.</param>
-internal sealed record SignatoryGroup(string Id, string Key, string Heading, string Empty, bool ShowEmpty);
+/// <param name="ShowHeading">
+///     Whether the heading of the group is printed above it: <see langword="true"/> or <see langword="false"/> overrides
+///     <see cref="SignatoryStyle.GroupHeadings"/> for this group, and <see langword="null"/> follows the theme. The text of the
+///     heading is still the <c>{group}</c> field of the rows when the heading is not printed.
+/// </param>
+internal sealed record SignatoryGroup(string Id, string Key, string Heading, string Empty, bool ShowEmpty, bool? ShowHeading = null);
 
 /// <summary>
 ///     One column of the signer table.
@@ -324,6 +329,26 @@ internal sealed record SignatoryStyle
     public string GroupHeadingStyle { get; init; } = "h3";
 
     /// <summary>
+    ///     Gets a value indicating whether the heading of each group is printed above it (and repeated, with the continued
+    ///     marker, where the group continues on a following page). A group can override it with
+    ///     <see cref="SignatoryGroup.ShowHeading"/>. Turning it off hides only the heading block: the <c>{group}</c> field of
+    ///     a stacked row still prints the heading text.
+    /// </summary>
+    public bool GroupHeadings { get; init; } = true;
+
+    /// <summary>
+    ///     Tells whether the heading of a group is printed: the choice of the group, else the choice of the theme.
+    /// </summary>
+    /// <param name="group">The group. Must not be null.</param>
+    /// <returns><see langword="true"/> when the heading block of the group is drawn.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="group"/> is null.</exception>
+    public bool ShowsHeading(SignatoryGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        return group.ShowHeading ?? GroupHeadings;
+    }
+
+    /// <summary>
     ///     Gets the name of the style of the empty text of a group.
     /// </summary>
     public string EmptyStyle { get; init; } = "body";
@@ -449,6 +474,7 @@ internal sealed record SignatoryStyle
         && ColumnHeaders == other.ColumnHeaders
         && ThemeCollections.Normalize(RowHeight) == ThemeCollections.Normalize(other.RowHeight)
         && GroupHeadingStyle == other.GroupHeadingStyle
+        && GroupHeadings == other.GroupHeadings
         && EmptyStyle == other.EmptyStyle
         && Line == other.Line
         && RepeatHeadings == other.RepeatHeadings
@@ -485,6 +511,7 @@ internal sealed record SignatoryStyle
         hash.Add(ColumnHeaders);
         hash.Add(ThemeCollections.Normalize(RowHeight));
         hash.Add(GroupHeadingStyle);
+        hash.Add(GroupHeadings);
         hash.Add(EmptyStyle);
         hash.Add(Line);
         hash.Add(RepeatHeadings);

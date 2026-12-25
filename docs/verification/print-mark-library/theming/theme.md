@@ -207,6 +207,12 @@ failure.
 - `Theme_SignatoryStyle_Continuation_DefaultsToTheMarkerAndNoTemplate` (`PrintMark-Theme-SignatoryContinuation`): the
   default style has the marker `(continued)` and no continuation template, and a style can have an empty marker and a
   template; `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` also covers both members.
+- `Theme_SignatoryStyle_GroupHeadings_DefaultToShownAndTheChoiceOfAGroupWins`
+  (`PrintMark-Theme-SignatoryGroupHeadings`): the default style prints the group headings and a group without a choice
+  (the five-argument form) has none and follows the theme; with the headings off a group that chooses `true` prints its
+  heading, and with them on a group that chooses `false` does not; a null group is rejected; the two switches make two
+  styles unequal with different hash codes. `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` also covers
+  the theme switch and the choice of a group.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

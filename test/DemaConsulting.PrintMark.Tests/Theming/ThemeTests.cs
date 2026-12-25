@@ -867,6 +867,8 @@ public class ThemeTests
             ("column headers", () => plain with { ColumnHeaders = !plain.ColumnHeaders }),
             ("row height", () => plain with { RowHeight = 50 }),
             ("group heading style", () => plain with { GroupHeadingStyle = "h2" }),
+            ("group headings", () => plain with { GroupHeadings = !plain.GroupHeadings }),
+            ("group show heading", () => plain with { Groups = [group with { ShowHeading = false }, .. plain.Groups.Skip(1)] }),
             ("empty style", () => plain with { EmptyStyle = "furn" }),
             ("line", () => plain with { Line = plain.Line with { Width = 2 } }),
             ("repeat headings", () => plain with { RepeatHeadings = !plain.RepeatHeadings }),
@@ -896,6 +898,35 @@ public class ThemeTests
         // Assert: a list of the same length with other content is another style
         Assert.False((plain with { Rows = ["{name}", "{a}", "{b}", "{c}"] }).Equals(plain with { Rows = ["{name}", "{a}", "{b}", "{d}"] }));
         Assert.False(new SignatoryEmptyText(Columns: ["name", "role"]).Equals(new SignatoryEmptyText(Columns: ["name", "date"])));
+    }
+
+    /// <summary>
+    ///     Proves that a signatory style prints the group headings unless a theme turns them off, that a group that makes no
+    ///     choice (the five-argument form of a group) follows the theme while a group with a choice wins over the theme in both
+    ///     directions, and that the two switches take part in equality and in the hash code.
+    /// </summary>
+    [Fact]
+    public void Theme_SignatoryStyle_GroupHeadings_DefaultToShownAndTheChoiceOfAGroupWins()
+    {
+        // Arrange
+        var plain = SignatoryStyle.Default;
+        var group = new SignatoryGroup("g", "g", "G", "N/A", true);
+        var off = plain with { GroupHeadings = false };
+
+        // Assert: the default and the choice of a group
+        Assert.True(plain.GroupHeadings);
+        Assert.Null(group.ShowHeading);
+        Assert.True(plain.ShowsHeading(group));
+        Assert.False(off.ShowsHeading(group));
+        Assert.True(off.ShowsHeading(group with { ShowHeading = true }));
+        Assert.False(plain.ShowsHeading(group with { ShowHeading = false }));
+        Assert.Throws<ArgumentNullException>(() => plain.ShowsHeading(null!));
+
+        // Assert: the switches are part of the value of the style
+        Assert.NotEqual(plain, off);
+        Assert.NotEqual(plain.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, plain with { GroupHeadings = false });
+        Assert.NotEqual(plain with { Groups = [group] }, plain with { Groups = [group with { ShowHeading = false }] });
     }
 
     /// <summary>

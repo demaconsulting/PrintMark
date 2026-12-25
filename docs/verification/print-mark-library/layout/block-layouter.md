@@ -549,6 +549,33 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   strict context. (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a
   misspelled field that two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports
   nothing, and the table layout reports nothing.
+- `BlockLayouter_BuildSignatoryLayout_Stacked_GroupHeadingsOff_PrintsNoHeadingAndKeepsGroupField`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with the rows `{group}  {signature-line:100pt}` and `{name}`, one
+  author, and two approvers, the headings off give six rows (two for each signer, none for a heading) whose texts are
+  `Author`, the name, `Approver`, the name, `Approver`, and the name, with no decoration text, no artifact row, and the
+  first row of each group as its first signer row; with the headings on the same layout has the heading above each
+  group, so the label is there twice for the first signer of each.
+- `BlockLayouter_BuildSignatoryLayout_Table_GroupHeadingsOff_KeepsColumnHeaderAndDropsHeading`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): in the table layout with the headings off the first row of each
+  group is its column header and no text is a heading; the repeated header of the flow is the column header alone with
+  no space above it; with column headers off the rows are the three signers and the flow repeats nothing.
+- `BlockLayouter_BuildSignatoryLayout_PerGroupShowHeading_OverridesTheThemeBothWays`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with the theme off and `show-heading: true` on the first group,
+  and with the theme on and `show-heading: false` on the second, only the first group has its heading.
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_RepeatHeaderHasNoHeadingOrContinuedMarker`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): with both groups marked as continued by the request, the stacked
+  flow repeats nothing, the table flow repeats the column header alone, and no text of either layout holds
+  "continued".
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_EmptyGroupPrintsEmptyTextWithoutHeading`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): a group without a signer prints only its empty text when the
+  headings are off, and the heading and the empty text when the group chooses `show-heading: true`.
+- `BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_GapBetweenGroupsEqualsSignerGap`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): the first row has the space that the caller gives (0 and 7
+  points), the first row of the second group of the stacked layout has the signer gap (20 points), the rows inside a
+  signer have none, and the first row of the second table is the space after the table.
+- `BlockLayouter_RestAfter_GroupHeadingsOff_ContinuesEverySignerOnce`
+  (`PrintMark-BlockLayouter-SignatoryGroupHeadings`): for a cut after each row count from none to all, the signers shown
+  and the signers that remain add up to the three signers, with numbers that stay in order.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group

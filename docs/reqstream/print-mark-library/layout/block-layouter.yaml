@@ -1673,3 +1673,25 @@ sections:
                   - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
                   - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
                   - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows
+
+              - id: PrintMark-BlockLayouter-SignatoryGroupHeadings
+                title: >-
+                  The BlockLayouter shall lay out a group whose heading is hidden (the theme switch or the choice of the
+                  group) with no heading row, no repeated heading, and no continued marker, in a stacked flow and in a
+                  table with or without column headers (which keep the column header), also with groups that an earlier
+                  page started; leave the heading text to the `{group}` field; print the empty text of an empty group
+                  without the heading unless the group chooses to show it; give the first row of the group the space of
+                  the caller or the title (the first group), the gap between two signers (a later stacked group), or
+                  the space after the table (a later table); and, after a cut anywhere, leave every signer shown or
+                  remaining exactly once.
+                justification: |
+                  A heading that is not drawn must not leave a gap, a marker, or an invisible line behind, and no signer
+                  may be lost where a page breaks.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GroupHeadingsOff_PrintsNoHeadingAndKeepsGroupField
+                  - BlockLayouter_BuildSignatoryLayout_Table_GroupHeadingsOff_KeepsColumnHeaderAndDropsHeading
+                  - BlockLayouter_BuildSignatoryLayout_PerGroupShowHeading_OverridesTheThemeBothWays
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_RepeatHeaderHasNoHeadingOrContinuedMarker
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_EmptyGroupPrintsEmptyTextWithoutHeading
+                  - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_GapBetweenGroupsEqualsSignerGap
+                  - BlockLayouter_RestAfter_GroupHeadingsOff_ContinuesEverySignerOnce

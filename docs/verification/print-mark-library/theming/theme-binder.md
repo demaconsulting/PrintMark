@@ -482,6 +482,14 @@ baseline check that does not report a doctored set, is a failure too.
   (`PrintMark-ThemeBinder-SignatoryEmptyTextColumns`): no columns by default, `[name, role]` and `[role, company]`
   bound, one name, three names, an empty list, and a list with an empty name each one `PM0012` error with no columns in
   effect.
+- `ThemeBinder_Bind_SignatoryGroupHeadings_BooleanDefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `group-headings` is true by default; `false` and `true` are bound;
+  a higher layer wins over a lower one while a layer that does not write it keeps the lower value; a list, a map,
+  `maybe`, and `5` are each one `PM0012` error with the file and line of the value, and true is in effect.
+- `ThemeBinder_Bind_SignatoryGroupShowHeading_BooleanDefaultLayersAndInvalid`
+  (`PrintMark-ThemeBinder-SignatoryGroupHeadings`): `show-heading` of a group makes no choice by default; `false` and
+  `true` are bound; layers behave as for the theme switch; a list, a map, `maybe`, and `5` are each one `PM0012` error
+  at the line of the value and leave the group without a choice.
 - `ThemeBinder_Bind_SignatoryLineAndEmptyText_UnknownKey_IsWarningPm0013WithFileAndLine`
   (`PrintMark-ThemeBinder-SignatoryLineAndEmptyText`): a `weight` under `line` and a `gap` under `empty-text` are two
   `PM0013` warnings with the file and line, no error, and the length and the alignment next to them are bound.

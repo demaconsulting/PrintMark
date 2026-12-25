@@ -15,7 +15,9 @@ the same signers in a part and on a cover, and because the numbering lives here 
   of the group, `Number` the one-based number over all groups of the document, `Index` the one-based place in the
   group, `Fields` the values by key (`name`, `role`, `company`, and any other key the author uses), held as a read-only
   copy of the dictionary it was made from, and `GroupHeading` the heading of the group (the value of the row field
-  `group`; `Resolve` fills it from the definition, and it is empty for a signer made without one).
+  `group`; `Resolve` fills it from the definition, and it is empty for a signer made without one). It does not depend on
+  whether the heading of the group is printed (`SignatoryGroup.ShowHeading`, `SignatoryStyle.GroupHeadings`): a hidden
+  heading is a matter of the layout only, and the rows still read the heading text.
 - **`SignerGroup`** (`Definition`, `Signers`): a group with its definition from the theme (`SignatoryGroup`) and its
   signers, empty when the metadata lists none, held as a read-only snapshot of the list it was made from.
 - The metadata entry of a group is a list or a single entry; an entry is a text (the name) or a map of values; a value

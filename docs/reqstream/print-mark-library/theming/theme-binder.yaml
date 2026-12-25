@@ -1151,3 +1151,16 @@ sections:
                 tests:
                   - ThemeBinder_Bind_BadLayerReference_IsAnErrorWithTheLine
                   - ThemeBinder_Bind_InheritedLayers_AreCheckedAsMerged
+
+              - id: PrintMark-ThemeBinder-SignatoryGroupHeadings
+                title: >-
+                  The ThemeBinder shall read `group-headings` of the signatories (true when it is not written) and
+                  `show-heading` of a group (no choice when it is not written) as booleans, and report any other value
+                  as an error (PM0012) with the file and line of the value, discard it, and use the default; a higher
+                  layer wins over a lower one.
+                justification: |
+                  Whether a heading is printed is a design decision; a word that is not a boolean must not change it
+                  silently.
+                tests:
+                  - ThemeBinder_Bind_SignatoryGroupHeadings_BooleanDefaultLayersAndInvalid
+                  - ThemeBinder_Bind_SignatoryGroupShowHeading_BooleanDefaultLayersAndInvalid

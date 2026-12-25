@@ -141,7 +141,9 @@ Defaults. A theme that says nothing has the style that every theme starts from:
   and no gap between the row templates of one signer (`RowGap` is 0); rule lines with the length 160 and the drop 1.5
   points; an empty text that fills the width with the alignment of the empty style (`SignatoryEmptyText.Default`); the
   marker `(continued)` for a heading that continues (`ContinuedMarker`, empty turns it off); and no continuation
-  template (`ContinuationTemplate`, so the continuation pages of a layer use the content template).
+  template (`ContinuationTemplate`, so the continuation pages of a layer use the content template). The group headings
+  are printed (`GroupHeadings` is true) and no group makes a choice of its own (`SignatoryGroup.ShowHeading` is null);
+  `SignatoryStyle.ShowsHeading` gives the choice of the group, else of the theme, and is the one reader of it.
   `SignatoryLineToken.TryParse` is the one reader of a line token such as `signature-line:44ch`: the name, and an
   optional length that is a whole number of characters (1 to 200, with `ch`) or an absolute length (1 to 2000 points,
   with `pt`, `mm`, `cm`, `in`, or no unit); it tells a name that is not a line (not a token) from a wrong length (a

@@ -89,6 +89,7 @@ signatories:
 | `column-headers` | Whether the table has a header row | `true` |
 | `row-height` | The least height of a signer row in points, 1 to 400; the row grows with its text | 34 |
 | `group-heading-style` | The style of the heading of a group | `h3` |
+| `group-headings` | `false` prints no group heading (see *Hiding the Group Headings*) | `true` |
 | `empty-style` | The style of the text of an empty group | `body` |
 | `line` | The line to write on: `color`, `width`, `inset`, `bottom-gap` | `#333333`, 0.75, 4, 7 |
 | `repeat-headings` | Whether the heading (marked as continued) and column header repeat on a continued page | `true` |
@@ -108,6 +109,7 @@ A group has an `id`, which parts and layers use to select it, and these optional
 | `heading` | The heading of the group; the default is the `id` with a capital letter |
 | `empty` | The text when nobody is listed, a field text; the default is `N/A` |
 | `show-empty` | `false` leaves an empty group out unless a part or layer names it; the default is `true` |
+| `show-heading` | `true` or `false` for the heading of this group, over `group-headings` |
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
 write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
@@ -118,6 +120,29 @@ a warning says that words are broken between characters (`PM0027`).
 
 A name of a style under `group-heading-style` or `empty-style` that the theme does not define is reported once as a
 warning (`PM0032`), and the body style is used.
+
+#### Hiding the Group Headings
+
+A form whose rows start with their group (`{group}` in a stacked `rows` template, see *Row Fields*) shows the label
+twice when the heading above the group is printed too. `group-headings: false` in `signatories` turns every group
+heading off, and `show-heading` on a group decides for that group (`true` or `false`, over the theme):
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups:
+    - {id: authors, key: author, heading: Author}
+    - {id: approvers, key: approver, heading: Approver}
+  rows: ["{group}  {signature-line:200pt}  Date {date-line:80pt}", "{name}{?, {role}}{?, {company}}"]
+```
+
+A hidden heading is not drawn at all: no heading text, no invisible text in its place, no space for it (the first row
+of the group takes the space of the title or the page for the first group, and `signer-gap` for a later group of the
+stacked layout), and no heading that repeats with the "(continued)" marker on a page that continues the group, also with
+`repeat-headings: true`. The table layout keeps its column header. `{group}` still prints the `heading` of the group in
+every row, and a group without signers prints its `empty` text without a heading unless it has `show-heading: true`. A
+value that is not `true` or `false` is an error (`PM0012`).
 
 Character styles, written `[text]` with a class in braces after it (see *Character Styles* in *Themes*), work in these
 texts of the signatories: the title of a `kind: signatories` part (the `title` of the part in the project, or
@@ -275,7 +300,9 @@ The space in a stacked block comes from a few places, and some settings of the t
   named), and the `space-before` and `space-after` of that style are used for the title as for any block.
 - A group with `heading: ""` has no heading row, but the signer below it still has the `space-after` of the heading
   style above it (and the `space-before` of the heading style is not used). To remove that space, name a
-  `group-heading-style` whose `space-after` is 0.
+  `group-heading-style` whose `space-after` is 0. A group with `show-heading: false` (or a theme with
+  `group-headings: false`) has no heading at all, so there is no heading style to take space from: see *Hiding the
+  Group Headings*, and `{group}` keeps the text of the `heading`, which `heading: ""` would remove.
 - A row has no tab stops: a tab character is white space like a space. The white space of a row without a line token
   collapses to single spaces and its leading spaces are dropped, as in any paragraph. To place text use the `align` of
   the row style, separate rows, or the lines of a row with a line token, whose texts, spaces, and lines are placed from
