@@ -12,6 +12,7 @@ see-also:
   - theme/tables
   - markdown/spans
   - theme/fonts
+  - theme/weights
   - errors/codes
 examples:
   - name: theme
@@ -103,7 +104,7 @@ have their own switch.
   `font-variant` (`normal`, `small-caps`), and `small-caps-size`. The styles `toc-1` to `toc-6` add `indent`.
 - `code`, `quote`, `list`, `rule`, `link`, `inline-code`, `figure`, `table`, and `caption` have key sets of their own
   and do not take these two sets as they are: a key that a style lacks is an unknown key (`PM0013`), so follow the
-  card of the style (the links below the table name it).
+  card of the style.
 - `letter-spacing` is a number of points or a length such as `0.08em`, from -5 to 50 points; a percentage is an
   error. `small-caps-size` is 50% to 100% (or 0.5em to 1em), default 80%.
 - A color is `#RRGGBB` or `$name` from the palette, see [[theme]].
@@ -128,16 +129,15 @@ and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [
 
 ## Fonts
 
-A `font` can name a built-in family: Liberation Sans, Liberation Serif,
-Liberation Mono, Noto Sans, Montserrat, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
-`fonts` maps a family name to the files of its `regular`, `bold`, `italic`, and `bold-italic` faces, as in
-[[#fonts]]; `regular` is required, and paths are relative to the theme file, then to
-`resource-path`. A family that the theme defines wins over a built-in
-family of the same name. A `font` that is neither built in nor defined is `PM0018`, and the previous font stays.
-The font files must exist when the project is compiled, so [[#fonts]] is checked as a theme but not compiled.
+A `font` can name a built-in family: Liberation Sans, Serif, or Mono, Noto Sans, Montserrat, Noto Sans Math,
+Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji. `fonts` maps a family name to the files of its faces, as in
+[[#fonts]]; `regular` is required, the weights have keys too (see [[theme/weights]]), and paths are
+relative to the theme file, then to `resource-path`. A family that the theme defines wins over a built-in one of the
+same name. A `font` that is neither built in nor defined is `PM0018`. The font files must exist when the project is
+compiled, so [[#fonts]] is checked as a theme but not compiled.
 
-Characters that the font lacks come from a fixed fallback chain (check marks, arrows, and emoji render), and
-installed fonts only on request; see [[theme/fonts]].
+Characters that the font lacks come from a fixed fallback chain, and installed fonts only on request; see
+[[theme/fonts]].
 
 ## Diagnostics
 

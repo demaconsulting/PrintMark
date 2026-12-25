@@ -1,3 +1,4 @@
+using DemaConsulting.FileScope;
 using DemaConsulting.PrintMark.Project;
 using DemaConsulting.PrintMark.Theming;
 
@@ -98,6 +99,42 @@ public class ThemeLayersWeightTests
         // Assert
         Assert.Equal(["bold"], KeysAt(merged, "styles", "spans", "label"));
         Assert.Equal(["bold"], KeysAt(merged, "page-templates", "wide", "styles", "body"));
+    }
+
+    /// <summary>
+    ///     Proves that the font paths of the slots of the other weights (<c>light</c>, <c>extra-bold-italic</c>, and the
+    ///     rest) are rewritten like those of the four basic faces: beside the theme file first, then in the resource
+    ///     folders, and the path beside the theme file when there is none.
+    /// </summary>
+    [Fact]
+    public void ThemeLayers_LoadFile_FontPathsOfWeightSlots_AreRewrittenLikeTheBasicFaces()
+    {
+        // Arrange: a family whose weight slots are beside the theme file, in a resource folder, and nowhere
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes"));
+        Directory.CreateDirectory(Path.Join(scratch.Path, "res"));
+        File.WriteAllText(
+            Path.Join(scratch.Path, "themes", "t.yaml"),
+            "printmark-theme: 1\nfonts:\n  Brand: {regular: r.ttf, light: light.ttf, extra-bold: res-bold.ttf, black-italic: nowhere.ttf, semi-bold: bold/sb.ttf}\n");
+        File.WriteAllText(Path.Join(scratch.Path, "themes", "r.ttf"), "font");
+        File.WriteAllText(Path.Join(scratch.Path, "themes", "light.ttf"), "font");
+        Directory.CreateDirectory(Path.Join(scratch.Path, "themes", "bold"));
+        File.WriteAllText(Path.Join(scratch.Path, "themes", "bold", "sb.ttf"), "font");
+        File.WriteAllText(Path.Join(scratch.Path, "res", "res-bold.ttf"), "font");
+        using var scope = Scope.Trusted(scratch.Path);
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var tree = ThemeLayers.LoadFile(scope, "themes/t.yaml", ["res"], diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var fonts = (YamlMap)tree!.Find("fonts")!.Value;
+        var brand = (YamlMap)fonts.Find("Brand")!.Value;
+        Assert.Equal("themes/light.ttf", ((YamlScalar)brand.Find("light")!.Value).Value);
+        Assert.Equal("themes/bold/sb.ttf", ((YamlScalar)brand.Find("semi-bold")!.Value).Value);
+        Assert.Equal("res/res-bold.ttf", ((YamlScalar)brand.Find("extra-bold")!.Value).Value);
+        Assert.Equal("themes/nowhere.ttf", ((YamlScalar)brand.Find("black-italic")!.Value).Value);
     }
 
     /// <summary>

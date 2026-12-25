@@ -49,7 +49,7 @@ internal static class ThemeLayers
     /// <summary>
     ///     The keys of a font family that name a font file.
     /// </summary>
-    private static readonly string[] FaceKeys = ["regular", "bold", "italic", "bold-italic"];
+    private static readonly string[] FaceKeys = [.. ThemeKeys.Fonts.Keys];
 
     /// <summary>
     ///     Reads the built-in theme as a tree.

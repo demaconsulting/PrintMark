@@ -298,6 +298,86 @@ public class ThemeBinderWeightTests
     }
 
     /// <summary>
+    ///     Proves that the weight slots of a font family are read: every one of the 18 keys is known, the files of the
+    ///     slots other than the four basic ones come in the order of the slots with the weight and slant of their key, and
+    ///     the four basic files keep their own members.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_FontWeightSlots_AreReadWithTheirWeightAndSlant()
+    {
+        // Arrange: a family with all 18 slots
+        var keys = FontWeight.FaceSlots.Select(slot => slot.Key).ToList();
+        var yaml = "fonts:\n  Brand:\n" + string.Concat(keys.Select(key => $"    {key}: fonts/{key}.ttf\n"));
+
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind(yaml, diagnostics);
+
+        // Assert
+        Assert.Equal(18, keys.Count);
+        Assert.Empty(diagnostics);
+        var spec = theme.Fonts["Brand"];
+        Assert.Equal(("fonts/regular.ttf", "fonts/bold.ttf", "fonts/italic.ttf", "fonts/bold-italic.ttf"), (spec.Regular, spec.Bold!, spec.Italic!, spec.BoldItalic!));
+        Assert.Equal(14, spec.OtherFaces.Count);
+        Assert.Equal(
+            [
+                ("fonts/thin.ttf", 100, false), ("fonts/thin-italic.ttf", 100, true),
+                ("fonts/extra-light.ttf", 200, false), ("fonts/extra-light-italic.ttf", 200, true),
+                ("fonts/light.ttf", 300, false), ("fonts/light-italic.ttf", 300, true),
+                ("fonts/medium.ttf", 500, false), ("fonts/medium-italic.ttf", 500, true),
+                ("fonts/semi-bold.ttf", 600, false), ("fonts/semi-bold-italic.ttf", 600, true),
+                ("fonts/extra-bold.ttf", 800, false), ("fonts/extra-bold-italic.ttf", 800, true),
+                ("fonts/black.ttf", 900, false), ("fonts/black-italic.ttf", 900, true)
+            ],
+            spec.OtherFaces.Select(face => (face.Path, face.Weight, face.Italic)));
+    }
+
+    /// <summary>
+    ///     Proves that a family with only the four basic files has no other faces, equal to one built by hand, and that a
+    ///     family may state a slot of another weight without a basic one except the required regular.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_FontWithoutWeightSlots_HasNoOtherFaces()
+    {
+        // Act
+        var diagnostics = new List<Diagnostic>();
+        var theme = Bind("fonts:\n  Plain: {regular: p.ttf, bold: pb.ttf}\n  Light: {regular: r.ttf, light: l.ttf}\n", diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(new FontSpec("Plain", "p.ttf", "pb.ttf", null, null), theme.Fonts["Plain"]);
+        Assert.Empty(theme.Fonts["Plain"].OtherFaces);
+        Assert.Equal(new FontSpec("Light", "r.ttf", null, null, null, [new FontFileSpec("l.ttf", 300, false)]), theme.Fonts["Light"]);
+    }
+
+    /// <summary>
+    ///     Proves that a slot name that does not exist is still an unknown key (PM0013), that a slot with a value that is
+    ///     not a file path is a PM0012 error that leaves the slot out, and that the regular face is still required.
+    /// </summary>
+    [Fact]
+    public void ThemeBinder_Bind_FontWeightSlotProblems_AreReported()
+    {
+        // Act
+        var unknown = new List<Diagnostic>();
+        var unknownTheme = Bind("fonts:\n  Brand: {regular: r.ttf, semi-light: s.ttf, light: l.ttf}\n", unknown);
+        var notText = new List<Diagnostic>();
+        var notTextTheme = Bind("fonts:\n  Brand: {regular: r.ttf, extra-bold: [a.ttf], light: l.ttf}\n", notText);
+        var noRegular = new List<Diagnostic>();
+        var noRegularTheme = Bind("fonts:\n  Brand: {light: l.ttf}\n", noRegular);
+
+        // Assert
+        var warning = Assert.Single(unknown);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.UnknownKey), (warning.Severity, warning.Code));
+        Assert.Contains("semi-light", warning.Message, StringComparison.Ordinal);
+        Assert.Equal([300], unknownTheme.Fonts["Brand"].OtherFaces.Select(face => face.Weight));
+        var error = Assert.Single(notText);
+        Assert.Equal((DiagnosticSeverity.Error, DiagnosticCodes.ProjectFileProblem), (error.Severity, error.Code));
+        Assert.Equal([300], notTextTheme.Fonts["Brand"].OtherFaces.Select(face => face.Weight));
+        Assert.Contains(noRegular, d => d.Message.Contains("needs a 'regular' face", StringComparison.Ordinal));
+        Assert.False(noRegularTheme.Fonts.ContainsKey("Brand"));
+    }
+
+    /// <summary>
     ///     Proves that the weight key is accepted at every place that accepts the other text keys (a block style, a table,
     ///     code, a table of contents level, and a span), so that no place reports it as unknown.
     /// </summary>

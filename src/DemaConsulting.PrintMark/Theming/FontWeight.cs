@@ -105,6 +105,20 @@ internal static class FontWeight
     }
 
     /// <summary>
+    ///     The face slots of a custom font family under <c>fonts</c>: for each of the nine weights a key named like the
+    ///     weight keyword for the upright face and with <c>-italic</c> added for the italic one, except that the regular
+    ///     weight is <c>regular</c> and <c>italic</c>. The four slots that a family always could have (<c>regular</c>,
+    ///     <c>bold</c>, <c>italic</c>, <c>bold-italic</c>) come first.
+    /// </summary>
+    public static IReadOnlyList<(string Key, int Weight, bool Italic)> FaceSlots { get; } =
+    [
+        ("regular", Regular, false), ("bold", Bold, false), ("italic", Regular, true), ("bold-italic", Bold, true),
+        .. Names
+            .Where(name => name.Weight is not (Regular or Bold))
+            .SelectMany(name => new[] { (name.Name, name.Weight, false), ($"{name.Name}-italic", name.Weight, true) })
+    ];
+
+    /// <summary>
     ///     Gets the weight that a switch to "bold" (strong text, a bold table header, a bold label) gives to text of a
     ///     weight: at least bold, and never lighter than the text already is.
     /// </summary>

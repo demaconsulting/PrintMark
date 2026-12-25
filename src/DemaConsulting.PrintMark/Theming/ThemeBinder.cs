@@ -213,7 +213,17 @@ internal sealed partial class ThemeBinder
                 continue;
             }
 
-            _fonts[family.Key] = new FontSpec(family.Key, regular, Face("bold"), Face("italic"), Face("bold-italic"));
+            // The files of the other weights (light, extra-bold-italic, and so on), in the order of the slots
+            var others = new List<FontFileSpec>();
+            foreach (var (key, weight, italic) in FontWeight.FaceSlots.Where(slot => slot.Key is not ("regular" or "bold" or "italic" or "bold-italic")))
+            {
+                if (Face(key) is { } path)
+                {
+                    others.Add(new FontFileSpec(path, weight, italic));
+                }
+            }
+
+            _fonts[family.Key] = new FontSpec(family.Key, regular, Face("bold"), Face("italic"), Face("bold-italic"), others.Count == 0 ? null : others);
         }
     }
 

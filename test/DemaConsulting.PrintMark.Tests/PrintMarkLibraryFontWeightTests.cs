@@ -1,4 +1,5 @@
 using DemaConsulting.FileScope;
+using DemaConsulting.Fonts.Montserrat;
 
 namespace DemaConsulting.PrintMark.Tests;
 
@@ -286,6 +287,61 @@ public class PrintMarkLibraryFontWeightTests
         Assert.EndsWith("+LiberationSans", FontOfWord(readback, 0, "Lightheading"), StringComparison.Ordinal);
         Assert.EndsWith("+LiberationSans-Bold", FontOfWord(readback, 0, "Blackheading"), StringComparison.Ordinal);
         Assert.EndsWith("+LiberationSans-Bold", FontOfWord(readback, 0, "Semibodyword"), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a theme's custom family with weight slots (a regular face, a light face, and an extra-bold face, as
+    ///     font files in the project folder) draws a Light subtitle and an ExtraBold title with the files of those slots,
+    ///     with a scope that confines file access and in strict mode with nothing reported, the nearest slot for a weight
+    ///     that has none, and the fonts embedded in PDF/A-3.
+    /// </summary>
+    /// <param name="kind">The kind of scope.</param>
+    /// <param name="pdfa">Whether PDF/A-3 output is requested.</param>
+    [Theory]
+    [InlineData("within", false)]
+    [InlineData("block", false)]
+    [InlineData("within", true)]
+    public void PrintMarkLibrary_CustomFontWeightSlots_DrawTheFaceOfTheSlot(string kind, bool pdfa)
+    {
+        // Arrange: the faces of Montserrat as the files of a family named Brand, under the folder of the project
+        const string theme = """
+            printmark-theme: 1
+            name: Custom weights
+            fonts:
+              Brand:
+                regular: fonts/regular.ttf
+                light: fonts/light.ttf
+                extra-bold: fonts/extra-bold.ttf
+            styles:
+              body: {font: Brand, weight: light}
+              h1: {font: Brand, weight: extra-bold}
+              h2: {font: Brand, weight: black}
+            """;
+        const string markdown = "# Titleword\n\n## Blackword\n\nLightword and *Slantword*.\n";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Directory.CreateDirectory(Path.Join(folder.Path, "fonts"));
+        File.WriteAllBytes(Path.Join(folder.Path, "fonts", "regular.ttf"), MontserratFonts.Regular.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(folder.Path, "fonts", "light.ttf"), MontserratFonts.Light.ReadAllBytes());
+        File.WriteAllBytes(Path.Join(folder.Path, "fonts", "extra-bold.ttf"), MontserratFonts.ExtraBold.ReadAllBytes());
+        folder.WriteText("theme.yaml", theme);
+        folder.WriteText("a.md", markdown);
+        folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Custom weights, date: 2026-01-01}\ntheme: [theme.yaml]\nfiles: [a.md]\n");
+        using var scope = OpenScope(kind, folder.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+
+        // Act
+        var pdf = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date, PdfA = pdfa ? PdfALevel.A3u : null }).Compile(project, out var result);
+
+        // Assert: the body is the light file, the title the extra-bold file, weight 900 has only extra-bold to take, and an
+        // italic request is drawn with the nearest face of the family (the family has no italic: the regular file)
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Lightword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Titleword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Blackword"), StringComparison.Ordinal);
+        Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Slantword"), StringComparison.Ordinal);
     }
 
     /// <summary>

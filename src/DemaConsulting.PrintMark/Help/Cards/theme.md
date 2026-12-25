@@ -10,6 +10,7 @@ children:
   - layers
   - backgrounds
   - typography
+  - weights
   - headings
   - inline
   - blocks

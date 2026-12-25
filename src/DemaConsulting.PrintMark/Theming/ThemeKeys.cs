@@ -196,9 +196,9 @@ internal static class ThemeKeys
         ["printmark-theme", "extends", "name", "palette", "fonts", "constants", "typography", "heading-numbers", "navigation", "signatories", "revisions", "styles", "defaults", "page-templates", "footnotes", "cross-references"]);
 
     /// <summary>
-    ///     The keys of one font family: its four faces.
+    ///     The keys of one font family: the faces, one key for each weight and slant (see <see cref="FontWeight.FaceSlots"/>).
     /// </summary>
-    public static readonly ThemeKeySet Fonts = new("fonts.*", ["regular", "bold", "italic", "bold-italic"]);
+    public static readonly ThemeKeySet Fonts = new("fonts.*", [.. FontWeight.FaceSlots.Select(slot => slot.Key)]);
 
     /// <summary>
     ///     The keys of the <c>typography</c> section.

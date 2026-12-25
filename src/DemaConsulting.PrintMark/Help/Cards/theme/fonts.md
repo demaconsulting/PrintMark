@@ -6,6 +6,7 @@ tags:
   - theme
 see-also:
   - theme/typography
+  - theme/weights
   - errors/codes
   - files
   - pdfa
