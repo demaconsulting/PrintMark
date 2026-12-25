@@ -104,7 +104,8 @@ used). See *Command-Line Reference*.
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
   style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
   the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
-  comment is dropped without a report.
+  comment is dropped without a report. `<wbr>` is not reported either: it is a break hint (see *Break Hints* in the
+  Markdown chapter), and only a stray closing tag `</wbr>` is.
 - `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
   definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
@@ -303,11 +304,11 @@ used). See *Command-Line Reference*.
 - `PM0009` is a note that the sources have no content.
 - `PM0027` is a warning about the width of a table (or of a signatory table). Its message says one of two things. "Some
   words are broken between characters" means that the columns cannot all have the width of their longest piece even
-  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at
-  their hyphens; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table cannot fit
-  one character per line in every column; text is scaled" means that there are too many columns for the page, so the
-  text and padding of the table were made smaller until one character per line fits in each; use a landscape part or
-  fewer columns.
+  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at all
+  their natural points; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table
+  cannot fit one character per line in every column; text is scaled" means that there are too many columns for the page,
+  so the text and padding of the table were made smaller until one character per line fits in each; use a landscape part
+  or fewer columns.
 - `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
   pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
   part after it.

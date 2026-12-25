@@ -16,15 +16,16 @@ package PrintMarkLibrary_LineBreaker {
         attribute smallCaps : Boolean;
         attribute smallCapsSize : Real;
         // Whether a word wider than a line may break down the break ladder: at its natural points (after _ . / \ - : and
-        // at camelCase boundaries, never between a hyphen and a digit), then at the hyphens of short tokens, then anywhere
-        // when nothing else fits; on for table cells and inline code by default. A token of 20 characters or fewer
-        // (REQ-001) is not broken at a hyphen at once under either value; a longer token still wraps at its hyphens when
-        // the flag is off (not before a digit) and stays whole until it is wider than a line when it is on
+        // at camelCase boundaries, never between a hyphen and a digit), then, for a token of 20 characters or fewer, at
+        // all its natural points, then anywhere when nothing else fits; on for table cells and inline code by default. A
+        // token of 20 characters or fewer (REQ-001, SYS_REQ-001) is not broken at any separator at once under either
+        // value; a longer token still wraps at its hyphens when the flag is off (the standard UAX #14 wrap, not before a
+        // digit) and stays whole until it is wider than a line when it is on
         attribute breakTokens : Boolean;
     }
 
     attribute def WidthLadder {
-        doc /* The widths that one text can take, in points: the widest width and five narrower widths, one for each rung of the break ladder (every word whole, the pieces between author hints, natural points of long tokens, the hyphens of short tokens and before digits, and the floor of one glyph per line); each is never above the one before. */
+        doc /* The widths that one text can take, in points: the widest width and five narrower widths, one for each rung of the break ladder (every word whole with the author hints ignored, the pieces between author hints with the hyphen of a soft hyphen counted, natural points of long tokens, all natural points of short tokens and the hyphens before digits, and the floor of one glyph per line); each is never above the one before. */
         attribute max : Real;
         attribute whole : Real;
         attribute hint : Real;
@@ -79,14 +80,15 @@ package PrintMarkLibrary_LineBreaker {
     }
 
     part def LineBreaker {
-        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after the hyphens of long tokens that are not before a digit and after dashes, and at zero-width spaces, keeping short tokens such as IDs whole while they fit and splitting words that are too long down a strict ladder of natural points, hyphens of short tokens, and characters, each part only as far as it needs), optionally justifies them, measures the widest width that text can take and the five widths of the break ladder down to the floor of one glyph per line, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The input, run style, and line types are part of this unit. */
+        doc /* Breaks styled inline text into lines that fit a width (greedily, at spaces, after the hyphens of long tokens that are not before a digit and after dashes, and at the break hints of the author, keeping short tokens such as IDs whole while they fit and splitting words that are too long down a strict ladder of author hints, natural points, all natural points of short tokens, and characters, each part only as far as it needs), optionally justifies them, measures the widest width that text can take and the five widths of the break ladder down to the floor of one glyph per line, and wraps lines of preformatted and highlighted text; a picture or an equation inside a line is a word that is never split and that stands on the baseline, with the height above it and the depth below it. The break hints are the zero-width space (which the HTML tag wbr becomes), an invisible break opportunity, and the soft hyphen, an optional hyphen that is drawn, in the font of its run, only at the end of a line that breaks there; a token that a hint broke keeps its whole text for text extraction without the hint characters or the drawn hyphen. The input, run style, and line types are part of this unit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/LineBreaker.cs");
             testFiles = (
                 "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs",
                 "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTokenTests.cs",
-                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerLadderTests.cs");
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerLadderTests.cs",
+                "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerHintTests.cs");
             designFiles = ("docs/design/print-mark-library/layout/line-breaker.md");
             verificationFiles = ("docs/verification/print-mark-library/layout/line-breaker.md");
             requirementFiles = ("docs/reqstream/print-mark-library/layout/line-breaker.yaml");

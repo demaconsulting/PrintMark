@@ -685,6 +685,21 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   the same file): forty columns of ten capitals are laid out through the paginator with one `PM0027` whose message holds
   "one character per line in every column; text is scaled", no run past the right margin, runs smaller than those of a
   table that has room, all 400 capitals present, and no report for the table that has room.
+- `LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole`
+  (`PrintMark-Layout-BreakHints`, in the same file): a paragraph with `<wbr>`, a table cell with `&shy;`, and inline
+  code with a zero-width space, each with a token wider than a line, are laid out through the paginator with no report,
+  no run past the margin, no hint character in a run, three tokens broken with the whole token as the fragment of each
+  piece (three first pieces and three last pieces), hyphens only at the end of runs that break at a soft hyphen, a short
+  token with hints that fits a line as plain text, and the same layout when paginated twice.
+- `LayoutSubsystem_BreakHints_Heading_BreaksAtTheHintsAndTheOutlineHasNone` (`PrintMark-Layout-BreakHints`, in the same
+  file): a level 1 heading of eight pieces with soft hyphens is broken over several lines, every run a fragment of the
+  whole word (one first, one last), each line but the last ends with a whole piece and a drawn hyphen, no run holds a
+  hint character, no run is past the margin, and the outline entry is the plain word.
+- `LayoutSubsystem_ShortTokensWithSeparators_StayWholeInATableWithNarrowColumns` (`PrintMark-Layout-BreakTokens`, in the
+  same file): a table whose delimiter row makes five columns far narrower than their short tokens (`SYS_REQ-001`,
+  `pump.driver`, `src/main`, `key:value`, `camelCaseId`) and a paragraph with two of them are laid out with no
+  diagnostic, no run past the right margin, each token as one run without a fragment, and the same runs and bounds when
+  paginated twice.
 
 #### Appendices
 

@@ -50,6 +50,59 @@ public class TableLayouterLadderTests
         + "| " + string.Join(" | ", Enumerable.Repeat(cell, columns)) + " |\n";
 
     /// <summary>
+    ///     Proves that a fenced code block does not interpret the hints (decision D4): its text is made showable as before,
+    ///     is not broken at a hint (it fits one line), and nothing is reported.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_CodeBlock_DoesNotInterpretHints()
+    {
+        // Arrange
+        var markdown = "```\nab" + "\u200B" + "cd" + "\u00AD" + "ef\n```\n";
+
+        // Act
+        var rows = LayOut(markdown, null, out var layouter);
+        var lines = Texts(rows).Select(text => text.Line).ToList();
+
+        // Assert: one line, whole (no fragment, no hyphen added), and the hint is no break opportunity
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var line = Assert.Single(lines);
+        Assert.All(line.Segments, segment => Assert.Null(segment.Fragment));
+        Assert.DoesNotContain("-", line.Text, StringComparison.Ordinal);
+        Assert.StartsWith("ab", line.Text, StringComparison.Ordinal);
+        Assert.EndsWith("ef", line.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the author's hints set the minimum of a column: a table whose cells hold camelCase tokens with a
+    ///     hint between the pieces breaks every token at its hints before any natural point (the camelCase points come at a
+    ///     lower rung), and with a soft hyphen the column also holds the width of the hyphen, so no report is made and no line is
+    ///     wider than its cell.
+    /// </summary>
+    /// <param name="hint">The hint between the pieces.</param>
+    [Theory]
+    [InlineData("<wbr>")]
+    [InlineData("\u200B")]
+    [InlineData("&shy;")]
+    public void BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints(string hint)
+    {
+        // Arrange: four columns; the whole token does not fit a column, a piece does
+        string[] pieces = ["AlphaServiceXray", "BravoServiceYankee", "CharlieServiceZulu"];
+        var token = string.Join(hint, pieces);
+
+        // Act
+        var rows = LayOut(Table(4, token), null, out var layouter);
+
+        // Assert: no report; every piece of a broken token is a whole piece (with the hyphen of a soft hyphen at its end)
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var segments = Segments(rows).Where(segment => segment.Fragment is not null).ToList();
+        Assert.NotEmpty(segments);
+        Assert.All(segments, segment => Assert.Equal(string.Concat(pieces), segment.Fragment!.Whole));
+        Assert.All(segments, segment => Assert.Contains(segment.Text.TrimEnd('-'), pieces));
+        Assert.Equal(hint == "&shy;", segments.Any(segment => segment.Text.EndsWith('-')));
+        Assert.DoesNotContain(Segments(rows), segment => segment.Text.Contains('\u200B', StringComparison.Ordinal) || segment.Text.Contains('\u00AD', StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the step to the floors shrinks the widest column first: a column whose words fit at the hyphen rung
     ///     keeps that width while a column that holds a word far wider than the table takes the loss, so a word descends only
     ///     as far as it needs.

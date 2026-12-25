@@ -644,7 +644,7 @@ sections:
               nor any face of the fallback chain) by a question mark before measuring and drawing it, in the text of the
               document and in the text of the running header and footer and of the page layers, and shall report each
               distinct such character once as a warning (PM0035); a character that only controls where a line may break
-              (a zero-width space) is not an unsupported character and is not reported.
+              (a zero-width space, a soft hyphen) is not an unsupported character and is not reported.
             justification: |
               A missing glyph is drawn as an empty box and makes the document inaccessible; replacing it and telling the
               author lets the document be completed without hiding the loss. The running text and the layers are filled
@@ -1758,24 +1758,27 @@ sections:
               cell or in inline code break down a strict ladder, each word only as far as it needs: spaces first, then
               the break hints of the author, then its natural points (after an underscore, dot, slash, backslash,
               hyphen, or colon and at camelCase boundaries, never between a hyphen and a digit), then, only when the
-              table still does not fit, the hyphens of short tokens (20 characters or fewer, such as REQ-001), and last
+              table still does not fit, all natural points of short tokens (20 characters or fewer, such as REQ-001 or
+              SYS_REQ-001) and the hyphens before digits, and last
               between characters, without a hyphen and keeping the whole token for extraction; never break a short
-              token at its hyphen while the table fits, and size the columns of a table so that such a token is whole
+              token at any separator while the table fits, and size the columns of a table so that such a token is whole
               wherever the width allows, each column follows the lowest rung that its words need, and long tokens give
               up width first; report a table (PM0027) only when words had to be broken between characters, and when
               even one character per line does not fit in every column, scale the text of the table down until it does
               (never letting glyphs overflow into the next cell) and report that with a distinct message; make the
               break-tokens switches of the typography and of the table style decide the hyphens of tokens longer than
-              20 characters and skip the natural and hyphen rungs; leave the layout of text that does not overflow as it
-              was; and give the same layout for the same input.
+              20 characters and skip the natural and hyphen rungs, keeping the standard Unicode (UAX #14) wrap after a
+              hyphen of a token longer than 20 characters (never before a digit); leave the layout of text that does
+              not overflow as it was; and give the same layout for the same input.
             justification: |
               Generated reports and trace matrices print long names without spaces. A layout that runs them past the
               margin, or squeezes a table that would fit with broken names, cannot replace the pipeline that wrapped
-              them; a requirement ID that is split at its hyphen is hard to read, but nothing may be clipped or dropped,
-              so the protection is a preference that gives way before a character break.
+              them; a requirement ID that is split at its hyphen or underscore is hard to read, but nothing may be
+              clipped or dropped, so the protection is a preference that gives way before a character break.
             tests:
               - LayoutSubsystem_LongTokens_TraceMatrixFitsWithBrokenNamesAndRoomyTablesAreUnchanged
               - LayoutSubsystem_ShortIds_StayWholeInATableWithANarrowIdColumn
+              - LayoutSubsystem_ShortTokensWithSeparators_StayWholeInATableWithNarrowColumns
               - LayoutSubsystem_BreakLadder_WordDescendsAloneAndOtherColumnsStayWhole
               - LayoutSubsystem_BreakLadder_FloorScalesTheTableTextAndRoomyTablesKeepTheirSize
             children:
@@ -1785,6 +1788,7 @@ sections:
               - PrintMark-LineBreaker-BreakTokensNarrowest
               - PrintMark-LineBreaker-BreakTokensOff
               - PrintMark-LineBreaker-ShortTokensWhole
+              - PrintMark-LineBreaker-ShortTokensEverySeparator
               - PrintMark-LineBreaker-BreakTokensOffHyphen
               - PrintMark-LineBreaker-TokenTiers
               - PrintMark-LineBreaker-BreakLadder
@@ -1798,6 +1802,30 @@ sections:
               - PrintMark-TableLayouter-GlyphFloorScale
               - PrintMark-BlockLayouter-BreakTokens
               - PrintMark-BlockLayouter-TextScaleFloor
+
+          - id: PrintMark-Layout-BreakHints
+            title: >-
+              The Layout subsystem shall let the author control where a long token breaks with break hints: the HTML tag
+              `<wbr>` and the zero-width space (an invisible break opportunity) and the soft hyphen `&shy;` (an optional
+              hyphen that is drawn, in the font of its run, only when a line breaks there), in paragraphs, table cells,
+              and inline code alike; try the hints before the natural points of a token; size a table column by the
+              widest piece between the hints (the hyphen of a soft hyphen included); keep the whole token for text
+              extraction, without the hint characters and without the hyphen that was drawn; break a heading at its
+              hints like any text, and never let a hint reach a name (the outline entry, the contents entry, and the
+              description of a link); never let a line be wider
+              than its width because of a hyphen; and give the same layout for the same input.
+            justification: |
+              Generated names and identifiers have places where the author knows that a break reads well. Layout that
+              ignores them, or draws a hyphen that a reader then copies, or lets the hyphen overflow the cell, cannot be
+              trusted for controlled documents.
+            tests:
+              - LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole
+              - LayoutSubsystem_BreakHints_Heading_BreaksAtTheHintsAndTheOutlineHasNone
+              - BlockLayouter_Layout_CodeBlock_DoesNotInterpretHints
+            children:
+              - PrintMark-LineBreaker-SoftHyphen
+              - PrintMark-LineBreaker-HintOrder
+              - PrintMark-LineBreaker-HintMinimum
 
           - id: PrintMark-Layout-Appendices
             title: >-

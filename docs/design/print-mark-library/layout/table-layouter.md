@@ -15,8 +15,9 @@ cells and passes the numbers in.
   `Column` is the zero-based index of its first column, `Span` the number of columns (at least 1), `Min` the narrowest
   width including padding when every word is whole (rung 1), `Max` the widest (the whole text on one line), and the four
   optional minimums the narrowest width when the pieces between author hints are the units (`HintMin`, rung 2), when
-  long tokens break at their natural points (`NaturalMin`, rung 3), when the hyphens of short tokens (`REQ-001`) and
-  before digits break too (`HyphenMin`, rung 4), and at one glyph per line (`GlyphMin`, rung 5, the floor). A minimum
+  long tokens break at their natural points (`NaturalMin`, rung 3), when all natural points of short tokens (`REQ-001`,
+  `SYS_REQ-001`) and the hyphens before digits break too (`HyphenMin`, rung 4), and at one glyph per line (`GlyphMin`,
+  rung 5, the floor). A minimum
   that is absent is the one before it.
 - **`ColumnTiers`** (`Max`, `Whole`, `Hint`, `Natural`, `Hyphen`, `Glyph`): the widths of every column, in parallel
   arrays. In every column each of the five minimums is never above the one before it, and `Max` is never below `Whole`.
@@ -71,7 +72,8 @@ Chooses the widths in the first case that applies, going down the break ladder o
    whose widths are equal at rungs 1 to 3, does not shrink before rung 4, and the columns of long tokens take the loss.
    The last step, from the hyphen rung down to one glyph per line (rung 5), is a *water fill* (`WaterFill`): every
    column gets a width between its floor and its hyphen width so that no column is wider than a common level unless its
-   floor is, the widest columns being cut first. A column whose words fit at the hyphen rung is not cut because another
+   floor is, the widest columns being cut first, not in proportion to their widths. A column whose words fit at the
+   hyphen rung is not cut because another
    column holds a word that is far wider than the page, so a word descends only as far as it needs.
 5. **Not even the floors fit**: rung 6, with `Scale = width / sum(floors)` and the floors scaled by it (`Scaled`); they
    add up to the width of the table. The caller shrinks the text and the padding by the scale and fits again.

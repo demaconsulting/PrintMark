@@ -14,8 +14,8 @@ package PrintMarkLibrary_TableLayouter {
         attribute hintMin : Real [0..1];
         // The narrowest width when long tokens break at their natural points (rung 3)
         attribute naturalMin : Real [0..1];
-        // The narrowest width when the hyphens of short tokens such as REQ-001, and hyphens before digits, break too
-        // (rung 4)
+        // The narrowest width when all natural points of short tokens such as REQ-001 and SYS_REQ-001, and hyphens before
+        // digits, break too (rung 4)
         attribute hyphenMin : Real [0..1];
         // The narrowest width at one glyph per line (the floor, rung 5)
         attribute glyphMin : Real [0..1];
@@ -39,7 +39,7 @@ package PrintMarkLibrary_TableLayouter {
     }
 
     part def TableLayouter {
-        doc /* Decides how wide the columns of a table are, as pure arithmetic: the widths of every column at each rung of the break ladder from its cells, and the widths that fit the table, going down the ladder only as far as the table needs and from the relative widths the source gave, so that columns of short tokens keep their whole width, the columns of long tokens give up width first, the widest columns are cut first at the character rung, and the text is scaled only when even the floors do not fit. */
+        doc /* Decides how wide the columns of a table are, as pure arithmetic: the widths of every column at each rung of the break ladder from its cells, and the widths that fit the table, going down the ladder only as far as the table needs and from the relative widths the source gave, so that columns of short tokens keep their whole width, the columns of long tokens give up width first, the widest columns are cut first at the character rung (not in proportion to their widths), and the text is scaled only when even the floors do not fit. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Layout/TableLayouter.cs");

@@ -373,6 +373,19 @@ sections:
           - PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly
           - PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly
 
+      - id: PrintMark-Tool-BreakHints
+        title: >-
+          The tool shall compile a project whose paragraph, table cell, and inline code hold long words with `<wbr>`,
+          the zero-width space, and `&shy;` between their pieces with `--strict` and exit with code 0 and no diagnostic
+          (no PM0004 for `<wbr>`), writing a PDF file whose extracted text holds each word whole, with no hint character
+          and no hyphen that a soft hyphen drew, and the same bytes for the same input.
+        tags: [system]
+        justification: |
+          A documentation build runs with `--strict`, so a break hint that was reported would fail the build of a
+          document that uses a feature that works; the file must also be what a reader copies from.
+        tests:
+          - PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole
+
       - id: PrintMark-Tool-Theme
         title: >-
           The tool shall style the document with the theme files given with `--theme` (more than once to layer them, the

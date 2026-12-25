@@ -1107,7 +1107,7 @@ internal sealed class PdfRenderer
             bounds = new Area(first.X, line.Bounds.Y, last.X + last.Width - first.X, line.Bounds.Height);
         }
 
-        AddLinkArea(pdfPage, link, bounds, string.Concat(line.Runs.Skip(start).Take(end - start).Select(run => run.Text)));
+        AddLinkArea(pdfPage, link, bounds, LinkText(line.Runs, start, end));
     }
 
     /// <summary>
@@ -1160,6 +1160,39 @@ internal sealed class PdfRenderer
         }
 
         _tagger.AddLinkArea(pdfPage, link, area, target.AbsoluteUri, description);
+    }
+
+    /// <summary>
+    ///     Gets the text that describes a stretch of linked text: the text of its runs, with a word that a line broke inside
+    ///     given once as the original word.
+    /// </summary>
+    /// <remarks>
+    ///     A piece of a broken word is not text of its own (it may end with the hyphen that a soft hyphen drew, which belongs
+    ///     to the drawing and not to the word), so the description holds the whole word, as text extraction does (see
+    ///     <c>/ActualText</c> of <see cref="DrawRun"/>), and the pieces of one word in several runs count once.
+    /// </remarks>
+    /// <param name="runs">The runs of the line.</param>
+    /// <param name="start">The index of the first run of the stretch.</param>
+    /// <param name="end">The index after the last run of the stretch.</param>
+    /// <returns>The text of the stretch.</returns>
+    private static string LinkText(IReadOnlyList<PlacedRun> runs, int start, int end)
+    {
+        var text = new System.Text.StringBuilder();
+        for (var i = start; i < end; i++)
+        {
+            var fragment = runs[i].Fragment;
+            if (fragment is null)
+            {
+                text.Append(runs[i].Text);
+            }
+            else if (i == start || runs[i - 1].Fragment is not { IsLast: false })
+            {
+                // The first run of a word in the stretch gives the whole word; the runs that continue it add nothing
+                text.Append(fragment.Whole);
+            }
+        }
+
+        return text.ToString();
     }
 
     /// <summary>

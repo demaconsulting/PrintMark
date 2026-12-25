@@ -82,6 +82,10 @@ failure.
   whole.
 - `PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine`: two areas with the address, each described by the text
   of its line, one link element that holds both, and an area that is derived when the layout gave none.
+- `PdfRenderer_Render_LinkOfABrokenWord_DescribesTheWholeWordWithoutTheDrawnHyphen` (in `PdfRendererTokenTests.cs`): a
+  link whose word a line broke inside (the first piece ends with a drawn hyphen, the rest is in two runs) has on each
+  line an area described by the whole word once ("see Foo_BarBaz" and "Foo_BarBaz end"), never by the piece or the
+  hyphen; no diagnostic and no accessibility finding.
 - `PdfRenderer_Render_UnwritableLinkTarget_ReportsWarningAndKeepsText`: two warnings `PM0010` (an address that is not
   valid and a link without address), no annotation, and the text is still there.
 - `PdfRenderer_Render_ParagraphOverPageBreak_IsOneElementOnTwoPages`: one paragraph element for a line on each of two

@@ -98,6 +98,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFidelityPolishTests.cs"  # integration tests (polish)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMarkdownParityTests.cs"  # integration tests (Markdown)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryLongTokenTests.cs"      # integration tests (long tokens)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHintTests.cs"           # integration tests (break hints)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryAppendixTests.cs"       # integration tests (appendices)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryCrossReferenceTests.cs"  # integration (cross-references)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFenceAndLinkParityTests.cs"  # integration
@@ -198,6 +199,7 @@ reviews:
       - "src/DemaConsulting.PrintMark/PandocSyntax.cs"                                # unit source
       - "src/DemaConsulting.PrintMark/TexMathSyntax.cs"                               # unit source (TeX math)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTests.cs"                  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/MarkdownParserHintTests.cs"              # unit tests (break hints)
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTests.cs"            # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserPandocTableTests.cs"       # unit tests
       - "test/DemaConsulting.PrintMark.Tests/MarkdownParserTableTests.cs"             # unit tests
@@ -627,6 +629,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerTokenTests.cs"          # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerLadderTests.cs"         # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/LineBreakerHintTests.cs"           # unit tests (break hints)
 
   # PrintMarkLibrary-Layout-BlockLayouter Review (one per unit)
   - id: PrintMarkLibrary-Layout-BlockLayouter

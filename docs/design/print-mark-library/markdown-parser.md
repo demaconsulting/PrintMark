@@ -75,7 +75,7 @@ Constructs and their treatment:
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
-| Inline HTML tag | known element: tag dropped (see below); other name: literal text | `PM0004` |
+| Inline HTML tag | `<wbr>`: hint; known element: tag dropped (see below); other: text | `PM0004` (not `<wbr>`) |
 | Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
 | `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
@@ -137,6 +137,17 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
 - Inline HTML: Markdig reports every tag of the inline syntax (`<b>`, `</b>`, `<file>`, `<br/>`, a tag with attributes)
   as an HTML inline that holds the tag as typed. The converter splits them by the name of the element, and `PM0004`
   names each tag (the line is that of the tag).
+  - **`wbr`** is a **break hint**, not an unsupported construct: `<wbr>`, `<wbr/>`, `<wbr />` in any letter case becomes
+    the text U+200B (merged into the surrounding text run, so layout sees one word with a hint inside) and is not
+    reported. It works in every context that converts inlines (a paragraph, a heading, a pipe-table or grid-table cell,
+    a Pandoc table cell, emphasis, link text), and inside the element form `<code>` (and `kbd`, `samp`, `tt`), whose
+    content becomes the code text with the hint in it. In a backtick code span CommonMark makes `<wbr>` and `&shy;`
+    literal text, so they stay as typed there (decision D4: it keeps a way to document the tags); U+200B and U+00AD
+    typed in a backtick span work, and a fenced code block does not interpret hints. A closing tag `</wbr>` is no hint:
+    it is reported and dropped like any other tag without a meaning. `&shy;` (and `&#173;`) arrives as U+00AD from
+    Markdig (`HtmlEntityInline`); the layout turns it into the optional hyphen. The names of things (a document title
+    taken from the first heading, an image's alternative text) are made with `InlineText.ToTitleText`, which removes
+    both characters.
   - A **known element** (`KnownHtmlElements`: the formatting, grouping, list, table, heading, and sectioning elements of
     HTML, with the obsolete formatting ones such as `font`, `center`, and `tt`) keeps the behavior of 0.1.0: the tag is
     dropped and the content kept. `br` becomes a `HardBreak`, the model's own hard break, so it also works in a table

@@ -102,6 +102,50 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and --strict, the break hints of the author: <c>&lt;wbr&gt;</c>, the zero-width space,
+    ///     and <c>&amp;shy;</c> in a paragraph, a table cell, and inline code give exit code 0 and nothing on standard error (no
+    ///     PM0004 for <c>&lt;wbr&gt;</c>), the extracted text has the tokens whole with no hint character and no drawn hyphen, and
+    ///     a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole()
+    {
+        // Arrange: eight pieces that together are wider than the page; one token per kind of hint
+        string[] pieces = ["ConfigurationManager", "RepositoryFactory", "ControllerService", "ProviderBuilder", "ValidationHandler", "SerializationContext", "DispatcherRegistry", "ResolverStrategy"];
+        var whole = string.Concat(pieces);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: body, files: [body.md]}\n");
+        Write(
+            folder,
+            "docs/body.md",
+            "# Hints\n\n"
+            + $"One {string.Join("<wbr>", pieces)} two.\n\n"
+            + $"| ID | Name |\n| --- | --- |\n| REQ-001 | {string.Join("&shy;", pieces)} |\n\n"
+            + $"Code `{string.Join("\u200B", pieces)}` and `<wbr>` as typed.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, identical bytes
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM0004", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: every token whole in the extracted text, no hint character, no drawn hyphen
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains($"One {whole} two.", text, StringComparison.Ordinal);
+        Assert.Contains($"REQ-001 {whole}", text, StringComparison.Ordinal);
+        Assert.Contains($"Code {whole} and <wbr> as typed.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u200B", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u00AD", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(pieces[0] + "-", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and --strict, the break ladder at the extremes: a crowded table of IDs breaks at the
     ///     hyphens without any report, a table with a 200-character hash and a table of forty columns are reported with
     ///     PM0027 (the second with the message that text is scaled), PM0027 stays a warning (exit code 0), and a second build

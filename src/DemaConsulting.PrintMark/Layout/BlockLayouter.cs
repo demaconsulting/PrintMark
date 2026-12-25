@@ -881,8 +881,44 @@ internal sealed partial class BlockLayouter
         {
             // The letters change first, so that the width of what is drawn is what the line breaker measures
             var changed = TextTransforms.Apply(text, style.Transform);
-            items.Add(new TextItem(MakeShowable(style.Face, changed, source, line), style));
+            items.Add(new TextItem(MakeShowableKeepingHints(style.Face, changed, source, line), style));
         }
+    }
+
+    /// <summary>
+    ///     Makes text showable like <see cref="MakeShowable"/> and keeps the break hints of the author (the zero-width space
+    ///     and the soft hyphen) in it, whatever the face covers.
+    /// </summary>
+    /// <remarks>
+    ///     The line breaker consumes the hints, so they are never measured or drawn as characters, but a face without a glyph
+    ///     for one (Liberation Mono has none for the zero-width space) would drop it, and the hint would be lost in code. Only
+    ///     the text that goes to the line breaker keeps them; code blocks and the text of headers, footers, and layers are made
+    ///     showable as before.
+    /// </remarks>
+    /// <param name="face">The face the text is drawn with.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="source">The source the text came from, or <see langword="null"/>.</param>
+    /// <param name="line">The line the text came from, or <see langword="null"/>.</param>
+    /// <returns>The text that can be drawn, with its break hints.</returns>
+    private string MakeShowableKeepingHints(FontFace face, string text, string? source, int? line)
+    {
+        if (LineBreaker.RemoveBreakHints(text).Length == text.Length)
+        {
+            return MakeShowable(face, text, source, line);
+        }
+
+        var result = new StringBuilder(text.Length);
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is '\u200B' or '\u00AD')
+            {
+                result.Append(MakeShowable(face, text[start..i], source, line)).Append(text[i]);
+                start = i + 1;
+            }
+        }
+
+        return result.Append(MakeShowable(face, text[start..], source, line)).ToString();
     }
 
     /// <summary>

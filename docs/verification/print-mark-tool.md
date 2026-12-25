@@ -528,6 +528,13 @@ characters" and "text is scaled"; a second build writes the same bytes; and the 
 the row of the hash table. This scenario is tested by
 `PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly`.
 
+**PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
+`<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
+with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the
+same bytes; and the extracted text has each word whole, the text of a backtick code span `<wbr>` as typed, no hint
+character, and no hyphen after a piece. This scenario is tested by
+`PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole`.
+
 **PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
 `--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
 prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document

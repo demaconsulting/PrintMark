@@ -346,7 +346,7 @@ internal sealed partial class BlockLayouter
     /// <param name="inlines">The inline content.</param>
     /// <returns>The plain text.</returns>
     private string PlainOf(IReadOnlyList<IInline> inlines) =>
-        string.Concat(inlines.Select(inline => inline switch
+        LineBreaker.RemoveBreakHints(string.Concat(inlines.Select(inline => inline switch
         {
             CrossReference reference => CrossReferenceFormatter.ToText(WriteReference(reference, null)),
             Emphasis emphasis => PlainOf(emphasis.Content),
@@ -357,5 +357,5 @@ internal sealed partial class BlockLayouter
             Span span => PlainOf(span.Content),
             Link link => PlainOf(link.Content),
             _ => inline.PlainText
-        }));
+        })));
 }

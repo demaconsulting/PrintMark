@@ -233,7 +233,7 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | Markdown | Fallback | Code |
 | ----------------------------------- | ------------------------------------------------------------- | -------- |
 | HTML blocks | Only the text content is written | `PM0003` |
-| Inline HTML | A known tag is dropped and its text kept; an unknown tag is written as typed | `PM0004` |
+| Inline HTML | Known tag dropped, text kept; unknown tag as typed; `<wbr>` is a break hint | `PM0004` |
 | A footnote that cannot be placed | A note inside a note is written as text; see *Footnotes* | `PM0005` |
 | An image in running text | The alternative text is written; put the image on a line of its own | `PM0002` |
 | Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
@@ -303,18 +303,25 @@ columns works in a grid table. A row span is not supported, and a list or a code
 text, both with a note (`PM0001`). A word that is wider than its column (a test name, a namespace, a path, an id) goes
 down a fixed ladder, each word only as far as it needs: it keeps its spaces, then breaks after `_`, `.`, `/`, `\`, `-`,
 or `:` and at a camelCase boundary (never between a hyphen and the digit after it), then, only when the table is still
-too narrow, a short id such as `REQ-001` breaks at its hyphen, and last a piece that is still too wide breaks anywhere.
-No hyphen is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or
-fewer, such as the requirement id `REQ-001`, is not broken at its hyphen while the table allows it: the column is at
+too narrow, a short id such as `SYS_REQ-001` breaks at all its natural points (every one of `_ . / \ - :` and camelCase
+boundaries, also a hyphen before a digit), and last a piece that is still too wide breaks anywhere. No hyphen is drawn,
+and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as the
+requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any separator while the table allows it: the column is at
 least as wide as the whole id wherever the table has room, even when the dashes of the separator row give the column
 less, and the columns of long words give up their width first. The column widths take the breaks of long words into
-account, so one column that holds a very long word (a hash) does not break the ids in the other columns. When words must
-be broken between characters the table is reported (`PM0027`, a warning); when the table has so many columns that not
-even one character per line fits in each, the text of the table is made smaller until it fits and `PM0027` says so (use
-a landscape part or fewer columns). The `break-tokens` key of the table style decides what a long word does: `true` (the
-default) keeps a word whole while it fits a line and uses the ladder when it does not; `false` skips the natural points
-and the ids' hyphens (a word that is too wide for its column breaks between characters, so text never overflows) and
-lets a hyphenated word of more than 20 characters wrap after each of its hyphens, as ordinary text does.
+account, so one column that holds a very long word (a hash) does not break the ids in the other columns. The ladder is
+strict: a word breaks at its spaces first, then at the break hints that you wrote (`<wbr>`, a zero-width space, `&shy;`,
+see *Break Hints*), then at the natural points of a long word, then at all natural points of a short id, and last
+between characters. When the table is too narrow for the whole words, the columns give up width rung by rung, and when
+even that is not enough for one character per line the widest columns are cut first (a column whose words still fit is
+not cut because another column holds a hash). When words must be broken between characters the table is reported
+(`PM0027`, a warning); when the table has so many columns that not even one character per line fits in each, the text of
+the table is made smaller until it fits and `PM0027` says so (use a landscape part or fewer columns). The
+`break-tokens` key of the table style decides what a long word does: `true` (the default) keeps a word whole while it
+fits a line and uses the ladder when it does not; `false` skips the natural points and the ids' points (a word that is
+too wide for its column breaks between characters, so text never overflows) but keeps the standard Unicode (UAX #14)
+wrapping after a hyphen: a hyphenated word of more than 20 characters wraps after each of its hyphens, as ordinary text
+does, never before a digit. The setting switches off the extra rules of PrintMark, not the standard line breaking.
 
 ## Figures
 
@@ -783,8 +790,37 @@ Sans Symbols 2, and Noto Emoji. So the status symbols that tools write in report
 the chain has, such as a private-use code point or Japanese text, is replaced by a question mark and reported once
 (`PM0035`, a warning, and an error in a strict build).
 
-The zero-width space (U+200B) is a place where a long word may break, which is useful for long file names and
-identifiers. Kerning is on by default, and justification is off.
+The zero-width space (U+200B), `<wbr>`, and the soft hyphen (`&shy;`) tell a long word where it may break, see *Break
+Hints*. Kerning is on by default, and justification is off.
+
+### Break Hints
+
+A long file name, an identifier, or a generated test name can say where it may break. Three hints work, in running
+text, headings, table cells, and inline code, and they are tried before the automatic break points:
+
+- `<wbr>` or the zero-width space (U+200B): an invisible place to break. Nothing is drawn, and `<wbr>` is not reported
+  (no `PM0004`).
+- `&shy;` or the soft hyphen (U+00AD): an optional hyphen. Nothing is drawn unless the line breaks there; then a hyphen
+  is drawn at the end of the line, in the font of the text before it.
+
+```markdown
+The class `ConfigurationManager<wbr>RepositoryFactory` and the word break&shy;able can break in the middle.
+```
+
+The example is in a fenced code block, which prints everything as typed; in running text the first hint is invisible and
+the second shows a hyphen only if the line ends there. Inside a backtick code span CommonMark also takes `<wbr>` and
+`&shy;` literally, so they print as typed; that is how this guide can show them. To break inside inline code write the
+HTML element form, `<code>ConfigurationManager<wbr>RepositoryFactory</code>` (it also takes `&shy;`), or type the
+characters U+200B and U+00AD in the backticks. A fenced code block does not use hints.
+
+The order is: spaces, then your hints, then the automatic points of long words (`_ . / \ - :` and camelCase boundaries),
+then all the natural points of short ids, and last between characters. A word breaks at its hints when the pieces
+between them fit a line, and the automatic points are used only inside a piece that is still too wide. In a table, a
+column needs only the width of its widest piece between hints (with the hyphen for a soft hyphen). A hint at the start
+or end of a word, or next to another hint, does nothing; a soft hyphen next to a zero-width space is only a zero-width
+space. The text that a reader copies or a screen reader or search tool extracts is the word as you wrote it, without the
+hint characters and without the hyphen that was drawn. A hint is never part of a heading anchor, a bookmark, or the
+title of the document.
 
 ### Character Styles
 
