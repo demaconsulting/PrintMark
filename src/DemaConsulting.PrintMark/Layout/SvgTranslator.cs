@@ -347,12 +347,6 @@ internal sealed partial class SvgTranslator
         public static Style Initial { get; } = new(
             new Rgb(0, 0, 0), 1, 1, null, 1, 1, 1, VectorCap.Butt, VectorJoin.Miter, 4, [], 0, false,
             "sans-serif", 16, 400, false, "start", "auto", false, true, null, null, null, new Rgb(0, 0, 0), 1, false, false);
-
-        /// <summary>
-        ///     Gets a value indicating whether the weight is one that the bold face stands for (600 and heavier, which is the
-        ///     choice of the bold face where only the regular and the bold face exist).
-        /// </summary>
-        public bool Bold => FontWeight >= 600;
     }
 
     /// <summary>

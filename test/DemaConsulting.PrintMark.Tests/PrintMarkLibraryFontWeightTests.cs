@@ -345,6 +345,45 @@ public class PrintMarkLibraryFontWeightTests
     }
 
     /// <summary>
+    ///     Proves that the <c>font-weight</c> of the text of an SVG picture selects the real face of the family in a
+    ///     document: numbers and keywords draw Montserrat Light, ExtraBold, and Bold, with a scope that confines file access
+    ///     and in strict mode with nothing reported (the picture is drawn as vector graphics).
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_SvgFontWeight_DrawsTheRealFacesInStrictConfinedMode()
+    {
+        // Arrange: a picture with text of the weights 300, 800, and bold, and a document that shows it
+        const string svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="240" height="90" viewBox="0 0 240 90">
+              <g font-family="Montserrat" font-size="16">
+                <text x="5" y="20" font-weight="300">Lightlabel</text>
+                <text x="5" y="45" font-weight="800">Heavylabel</text>
+                <text x="5" y="70" font-weight="bold">Boldlabel</text>
+              </g>
+            </svg>
+            """;
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        folder.WriteText("weights.svg", svg);
+        folder.WriteText("a.md", "A picture.\n\n![Weights](weights.svg)\n");
+        folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Svg weights, date: 2026-01-01}\nfiles: [a.md]\n");
+        using var scope = OpenScope("within", folder.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+
+        // Act
+        var pdf = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date }).Compile(project, out var result);
+
+        // Assert: nothing reported, and the three faces are embedded
+        Assert.True(result.Success, Describe(result));
+        Assert.Empty(result.Diagnostics);
+        using var readback = PdfReadback.Open(pdf);
+        foreach (var face in new[] { "Montserrat-Light", "Montserrat-ExtraBold", "Montserrat-Bold" })
+        {
+            Assert.Matches($"/BaseFont\\s*/[A-Z]{{6}}\\+{face}\\b", readback.Raw);
+        }
+    }
+
+    /// <summary>
     ///     Proves that the same input gives the same bytes every time with weights.
     /// </summary>
     [Fact]
