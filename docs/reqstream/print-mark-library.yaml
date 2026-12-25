@@ -176,11 +176,14 @@ sections:
           - PrintMark-MarkdownParser-InlineFormatting
           - PrintMark-MarkdownParser-InlineBreaks
           - PrintMark-MarkdownParser-InlineEscapes
+          - PrintMark-MarkdownParser-HtmlScriptTags
           - PrintMark-DocumentModel-Inlines
           - PrintMark-Layout-InlineFormatting
           - PrintMark-Rendering-Decorations
         tests:
           - PrintMarkLibrary_InlineFormatting_EmphasisStrongStrikeCode_TextPreserved
+          - PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms
+          - PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine
 
       - id: PrintMark-Lib-Lists
         title: >-

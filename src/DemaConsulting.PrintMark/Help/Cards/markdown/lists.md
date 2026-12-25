@@ -73,5 +73,9 @@ number. The boxes are drawn with the fallback fonts, and the `list` style of the
 Between the markers there must be no white space; to put a space in, escape it with a backslash (`P~a\ cat~`),
 which makes it a no-break space. A pair of markers that holds a blank is written as typed.
 
+The HTML tags `<sup>x</sup>` and `<sub>x</sub>` draw exactly the same way, also in table cells, headings, link text, and
+emphasis, with nested content kept and no diagnostic; white space inside them is fine. `<del>`, `<s>`, and `<strike>`
+draw as strikethrough, also without a diagnostic. An unpaired tag of these is dropped and reported (`PM0004`).
+
 A single tilde is a subscript, as in Pandoc; strikethrough is two tildes (`~~old~~`). A document written for an
 earlier release that used a single tilde for strikethrough must change those to two.

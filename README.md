@@ -36,7 +36,7 @@ PrintMark provides:
 
 - 📄 **Markdown to PDF**: Turns Markdown into paginated, print-ready PDF files on US Letter or A4 pages, with named
   character styles for spans of text (`[text]` followed by a class in braces), definition lists, task lists,
-  superscript and subscript, and the Pandoc constructs that older
+  superscript and subscript (also as HTML `<sup>` and `<sub>`), and the Pandoc constructs that older
   documents use: lists with letters and roman numerals, `{-}` and `{.unnumbered}` headings, page breaks, line blocks,
   simple, headerless, and multiline tables, and pictures inside a sentence; a `<br>` or a line ending in a metadata
   value breaks the line

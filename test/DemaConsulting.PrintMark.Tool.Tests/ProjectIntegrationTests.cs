@@ -566,6 +566,26 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and --strict, the reproduction of the HTML scripts: <c>&lt;sup&gt;</c> and
+    ///     <c>&lt;sub&gt;</c> in table cells and a paragraph give exit code 0 and no PM0004, and the file is written.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_Strict_HtmlSupAndSub_AreDrawnWithoutReport()
+    {
+        // Arrange
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "a.md", "| Quantity | Value |\n|---|---|\n| Rate | 10<sup>7</sup> s<sup>-1</sup> |\n| Water | H<sub>2</sub>O |\n\nAcceleration in mm/s<sup>2</sup>, CO<sub>2</sub>; Pandoc forms: mm/s^2^, CO~2~.\n");
+
+        // Act
+        var exit = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "a.md", "-o", "o.pdf", "--strict");
+
+        // Assert
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("PM0004", error, StringComparison.Ordinal);
+        Assert.True(PdfFile.HasPdfSignature(Path.Join(folder.Path, "o.pdf")));
+    }
+
+    /// <summary>
     ///     Test that a theme file that is missing or is not valid YAML is an error that leaves no PDF file, and that an
     ///     unknown key in a theme is an error only with --strict (D9).
     /// </summary>

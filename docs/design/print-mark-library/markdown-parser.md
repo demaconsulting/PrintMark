@@ -75,7 +75,7 @@ Constructs and their treatment:
 | Any other link target | its text (the target if no text) | `PM0006` (error if strict) |
 | Front matter, definitions, comments | dropped (front matter goes to the caller) | none |
 | HTML block | a paragraph with the text content | `PM0003` |
-| Inline HTML tag | `<wbr>`: hint; known element: tag dropped (see below); other: text | `PM0004` (not `<wbr>`) |
+| Inline HTML tag | `<wbr>`: hint; drawn pairs (below); known element: dropped; other: text | `PM0004` (not hint) |
 | Footnote reference (`[^label]`) | `FootnoteRef` with the blocks of the definition, one for each reference | none |
 | Inline note `^[text]` | `FootnoteRef` with one paragraph | none |
 | `@fig:id`, `[@tbl:a; @tbl:b]` | `CrossReference` (typed text inside a link) | `PM0039` to `PM0041` in layout |
@@ -151,18 +151,25 @@ Converts blocks recursively and inlines by a flat switch on the Markdig type. No
   - A **known element** (`KnownHtmlElements`: the formatting, grouping, list, table, heading, and sectioning elements of
     HTML, with the obsolete formatting ones such as `font`, `center`, and `tt`) keeps the behavior of 0.1.0: the tag is
     dropped and the content kept. `br` becomes a `HardBreak`, the model's own hard break, so it also works in a table
-    cell. The tags of bold (`b`, `strong`), italic (`i`, `em`, `cite`, `dfn`, `var`), strikethrough (`s`,
-    `strike`, `del`), and code (`code`, `kbd`, `samp`, `tt`) are kept as markers while the inlines of a container are
-    converted, and `ResolveHtmlTags` pairs each opening tag with its closing tag among the siblings (nested pairs of the
-    same element are counted) and wraps the content in `Strong`, `Emphasis`, `Strikethrough`, or `CodeSpan` (the plain
-    text of the content). A tag without its partner is dropped. The pairing is per container, so a pair cannot reach
-    across a Markdown emphasis or a link boundary; such a pair loses only its tags.
+    cell. The tags of bold (`b`, `strong`), italic (`i`, `em`, `cite`, `dfn`, `var`), strikethrough (`s`, `strike`,
+    `del`), superscript (`sup`), subscript (`sub`), and code (`code`, `kbd`, `samp`, `tt`) are kept as markers while the
+    inlines of a container are converted, and `ResolveHtmlTags` pairs each opening tag with its closing tag among the
+    siblings (nested pairs of the same element are counted) and wraps the content in `Strong`, `Emphasis`,
+    `Strikethrough`, `Superscript`, `Subscript`, or `CodeSpan` (the plain text of the content). The content of a `sup`
+    or `sub` is kept as it is, nested inline content included; unlike the caret and tilde forms, white space inside it
+    does not turn the tags back into text, because the tags leave no doubt about where the script ends. A tag without
+    its partner is dropped. The pairing is per container, so a pair cannot reach across a Markdown emphasis or a link
+    boundary; such a pair loses only its tags.
   - **Any other name** (`<file>`, `<name>`, `<path>`, `<my-element/>`, a declaration or CDATA) is written as literal
     text, as typed, merged with its neighbors. It is almost always a placeholder that the author meant to show, and
     dropping it silently changed the sentence while the PDF file looked complete (the defect of 0.1.0). The list of
     known elements deliberately leaves out HTML elements that are everyday placeholder words (`input`, `output`,
     `source`, `title`, `data`, `label`, `link`, `form`, `option`, `select`): they show as typed, like `<file>`, and a
     document that really means the HTML element writes it in Markdown instead.
+  - The elements that are drawn (`DrawnHtmlElements`: `sup`, `sub`, `del`, `s`, `strike`) are not reported when their
+    tags pair, because nothing is lost; the marker carries its tag and line, and `ResolveHtmlTags` reports a tag of them
+    that it drops (no partner) with `PM0004` and a message that says which partner is missing. Every other known element
+    keeps its report as released, also `b`, `i`, `code`, and `br`, which are drawn too (a deliberately narrow change).
   - The severity stays Warning for both, as released: strict mode escalates only the findings of loading, the unresolved
     links, and the image problems, so a Warning here does not fail a strict build, and an Info would hide the report
     from the tools that list warnings. Dropping the tag of a known element loses no text of the author (its markup is

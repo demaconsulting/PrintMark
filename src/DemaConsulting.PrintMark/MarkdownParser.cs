@@ -2775,7 +2775,11 @@ internal static partial class MarkdownParser
         /// </summary>
         /// <param name="Name">The lower case element name.</param>
         /// <param name="Closing">Whether it is a closing tag.</param>
-        private sealed record HtmlTagMarker(string Name, bool Closing) : IInline
+        /// <param name="Tag">The tag as written, for the message when it is dropped.</param>
+        /// <param name="Line">The source line of the tag.</param>
+        /// <param name="Reported">Whether the tag was already reported when it was read (it is not for the elements of
+        /// <see cref="DrawnHtmlElements"/>, which are reported only when pairing fails and the tag is dropped).</param>
+        private sealed record HtmlTagMarker(string Name, bool Closing, string Tag, int Line, bool Reported) : IInline
         {
             /// <inheritdoc/>
             public string PlainText => string.Empty;
@@ -2784,8 +2788,9 @@ internal static partial class MarkdownParser
         /// <summary>
         ///     Converts an inline HTML tag: <c>&lt;wbr&gt;</c> becomes a break hint (a zero-width space, not reported), the
         ///     tag of any other known element is dropped (a line break becomes a hard break, and the tags of bold, italic,
-        ///     strikethrough, and code are paired later), and any other tag is written as literal text. Both of the last
-        ///     two are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>.
+        ///     strikethrough, superscript, subscript, and code are paired later), and any other tag is written as literal
+        ///     text. Both of the last two are reported as <see cref="DiagnosticCodes.UnsupportedInlineHtml"/>, except the tags
+        ///     of <see cref="DrawnHtmlElements"/>, which are drawn and reported only if the pairing drops them.
         /// </summary>
         /// <param name="tag">The tag as written, such as <c>&lt;b&gt;</c> or <c>&lt;br/&gt;</c>.</param>
         /// <param name="output">Receives the converted inline.</param>
@@ -2808,7 +2813,14 @@ internal static partial class MarkdownParser
                 return;
             }
 
-            Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not interpreted; its meaning was applied where PrintMark has an equivalent (line break, bold, italic, strikethrough, code), otherwise the tag was dropped and its text kept.", _line);
+            // The elements that are drawn (superscript, subscript, strikethrough) are not reported here: the pairing reports
+            // only the tag that it really drops. Every other known tag keeps its report
+            var drawn = DrawnHtmlElements.Contains(name);
+            if (!drawn)
+            {
+                Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{tag}' is not interpreted; its meaning was applied where PrintMark has an equivalent (line break, bold, italic, strikethrough, code), otherwise the tag was dropped and its text kept.", _line);
+            }
+
             if (name == "br")
             {
                 if (!closing)
@@ -2819,8 +2831,18 @@ internal static partial class MarkdownParser
                 return;
             }
 
-            output.Add(new HtmlTagMarker(name, closing));
+            output.Add(new HtmlTagMarker(name, closing, tag, _line, !drawn));
         }
+
+        /// <summary>
+        ///     The HTML elements that PrintMark draws (superscript, subscript, and strikethrough) and therefore does not
+        ///     report with <see cref="DiagnosticCodes.UnsupportedInlineHtml"/> when their tags pair; an unpaired tag of one of
+        ///     them is dropped and is reported.
+        /// </summary>
+        private static readonly HashSet<string> DrawnHtmlElements = new(StringComparer.Ordinal)
+        {
+            "sup", "sub", "del", "s", "strike"
+        };
 
         /// <summary>
         ///     Reads the element name of an inline HTML tag.
@@ -2863,12 +2885,14 @@ internal static partial class MarkdownParser
         /// <summary>
         ///     Pairs the tags of known HTML elements in a converted inline list: <c>b</c> and <c>strong</c> become bold,
         ///     <c>i</c>, <c>em</c>, <c>cite</c>, <c>dfn</c>, and <c>var</c> italic, <c>s</c>, <c>strike</c>, and <c>del</c>
-        ///     strikethrough, and <c>code</c>, <c>kbd</c>, <c>samp</c>, and <c>tt</c> code; every other tag, and a tag without
-        ///     its partner, is dropped and the content kept.
+        ///     strikethrough, <c>sup</c> superscript, <c>sub</c> subscript (nothing in a script is read as white space or
+        ///     changed, unlike <c>^x^</c>), and <c>code</c>, <c>kbd</c>, <c>samp</c>, and <c>tt</c> code; every other tag, and a
+        ///     tag without its partner, is dropped and the content kept. A dropped tag that was not reported when it was read
+        ///     (see <see cref="DrawnHtmlElements"/>) is reported here.
         /// </summary>
         /// <param name="items">The converted inlines of one container.</param>
         /// <returns>The list without tag markers; the same list when it had none.</returns>
-        private static List<IInline> ResolveHtmlTags(List<IInline> items)
+        private List<IInline> ResolveHtmlTags(List<IInline> items)
         {
             if (!items.Exists(item => item is HtmlTagMarker))
             {
@@ -2887,7 +2911,7 @@ internal static partial class MarkdownParser
         /// <param name="from">The index of the first item.</param>
         /// <param name="to">The index after the last item.</param>
         /// <param name="output">Receives the inlines without markers.</param>
-        private static void ResolveHtmlRange(List<IInline> items, int from, int to, List<IInline> output)
+        private void ResolveHtmlRange(List<IInline> items, int from, int to, List<IInline> output)
         {
             var i = from;
             while (i < to)
@@ -2912,6 +2936,12 @@ internal static partial class MarkdownParser
                 if (close < 0)
                 {
                     // Dropped: a tag without formatting, a closing tag, or an opening tag that nothing closes
+                    if (!marker.Reported)
+                    {
+                        var missing = marker.Closing ? "opening" : "closing";
+                        Report(DiagnosticCodes.UnsupportedInlineHtml, $"The inline HTML '{marker.Tag}' has no matching {missing} tag, so it was dropped and its text kept.", marker.Line);
+                    }
+
                     i++;
                     continue;
                 }
@@ -2931,9 +2961,9 @@ internal static partial class MarkdownParser
         ///     Tells whether PrintMark has a style for the tags of an element.
         /// </summary>
         /// <param name="name">The lower case element name.</param>
-        /// <returns><see langword="true"/> for bold, italic, strikethrough, and code elements.</returns>
+        /// <returns><see langword="true"/> for bold, italic, strikethrough, superscript, subscript, and code elements.</returns>
         private static bool IsStyleElement(string name) =>
-            name is "b" or "strong" or "i" or "em" or "cite" or "dfn" or "var" or "s" or "strike" or "del" or "code" or "kbd" or "samp" or "tt";
+            name is "b" or "strong" or "i" or "em" or "cite" or "dfn" or "var" or "s" or "strike" or "del" or "sup" or "sub" or "code" or "kbd" or "samp" or "tt";
 
         /// <summary>
         ///     Finds the closing tag that belongs to an opening tag, skipping the pairs of the same element inside it.
@@ -2975,12 +3005,14 @@ internal static partial class MarkdownParser
         /// </summary>
         /// <param name="name">The lower case element name; one for which <see cref="IsStyleElement"/> is true.</param>
         /// <param name="content">The content between the tags.</param>
-        /// <returns>The bold, italic, strikethrough, or code inline.</returns>
+        /// <returns>The bold, italic, strikethrough, superscript, subscript, or code inline.</returns>
         private static IInline Style(string name, List<IInline> content) => name switch
         {
             "b" or "strong" => new Strong(content),
             "i" or "em" or "cite" or "dfn" or "var" => new Emphasis(content),
             "s" or "strike" or "del" => new Strikethrough(content),
+            "sup" => new Superscript(content),
+            "sub" => new Subscript(content),
             _ => new CodeSpan(InlineText.ToPlainText(content))
         };
 

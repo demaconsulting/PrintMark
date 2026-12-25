@@ -81,6 +81,9 @@ raised or lowered from the line, without changing the height of the line, the wo
 finds, or the structure. White space is not allowed between the markers: to put a space in, escape it with a backslash
 (`P~a\ cat~`), which makes it a no-break space, and a pair of markers around text that has a blank is written as typed.
 The size, the rise, and the drop are the `script-scale`, `superscript-rise`, and `subscript-drop` keys of `typography`.
+The HTML tags `<sup>7</sup>` and `<sub>2</sub>` draw exactly the same way (`10<sup>7</sup>`, `H<sub>2</sub>O`), also in
+table cells, headings, link text, and emphasis, with nested content kept and no diagnostic; white space inside the tags
+is allowed, because they leave no doubt where the script ends.
 
 Strikethrough is written with two tildes (`~~old~~`) and is unchanged. A single tilde is a subscript, as in Pandoc, so a
 document that used `~old~` for strikethrough must change it to `~~old~~`.
@@ -244,10 +247,12 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | An equation that cannot be drawn | The TeX source is written, in any place | `PM0045` |
 
 A comment in HTML (`<!-- ... -->`) is dropped silently, because it is invisible by definition. In running text the tag
-of a known HTML element (`<span>`, `<sup>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break,
-also in a table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), strikethrough (`<s>`, `<del>`),
-and code (`<code>`, `<kbd>`) apply that style. A tag of any other name, such as `<file>` or `<path>` written as a
-placeholder, is written as typed, so it stays visible.
+of a known HTML element (`<span>`, `<u>`, and the like) is dropped and its text kept. `<br>` is a line break, also in a
+table cell, and the tags of bold (`<b>`, `<strong>`), italic (`<i>`, `<em>`), strikethrough (`<s>`, `<del>`,
+`<strike>`), superscript (`<sup>`), subscript (`<sub>`), and code (`<code>`, `<kbd>`) apply that style. `<sup>`,
+`<sub>`, `<del>`, `<s>`, and `<strike>` are not reported when their tags pair; a tag of them without its partner is
+dropped and reported with `PM0004`. A tag of any other name, such as `<file>` or `<path>` written as a placeholder, is
+written as typed, so it stays visible.
 
 ## Headings
 

@@ -152,6 +152,69 @@ public class PrintMarkLibraryMarkdownParityTests
     }
 
     /// <summary>
+    ///     Proves the reproduction of #67: the HTML scripts of a table cell and a paragraph are drawn exactly like the Pandoc
+    ///     forms (the same size and rise), nothing is reported, the text reads without the tags, the output is
+    ///     deterministic, and the PDF/A and accessibility checks pass.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms(PdfALevel level)
+    {
+        // Arrange
+        var options = new CompileOptions { PdfA = level, AttachSources = false, CreationDate = new DateTimeOffset(2026, 12, 24, 0, 0, 0, TimeSpan.Zero) };
+        const string html = "| Quantity | Value |\n|---|---|\n| Rate | 10<sup>7</sup> s<sup>-1</sup> |\n| Water | H<sub>2</sub>O |\n\nAcceleration in mm/s<sup>2</sup>, CO<sub>2</sub>.\n";
+        const string pandoc = "| Quantity | Value |\n|---|---|\n| Rate | 10^7^ s^-1^ |\n| Water | H~2~O |\n\nAcceleration in mm/s^2^, CO~2~.\n";
+
+        // Act
+        using var fromHtml = Compile(html, options, out var result);
+        using var fromPandoc = Compile(pandoc, options, out _);
+        using var again = Compile(html, options, out _);
+
+        // Assert: no report of any kind, the text without tags, and the same glyph sizes and rises as the Pandoc forms
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains("107 s-1", fromHtml.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("<", fromHtml.AllText, StringComparison.Ordinal);
+        var htmlLetters = fromHtml.Letters(0).Select(l => (l.Text, Math.Round(l.FontSize, 3), Math.Round(l.Bounds.Bottom, 3))).ToList();
+        var pandocLetters = fromPandoc.Letters(0).Select(l => (l.Text, Math.Round(l.FontSize, 3), Math.Round(l.Bounds.Bottom, 3))).ToList();
+        Assert.Equal(pandocLetters, htmlLetters);
+        var (raised, beforeRaised) = Glyph(fromHtml, "0", "7");
+        var (lowered, beforeLowered) = Glyph(fromHtml, "H", "2");
+        Assert.True(raised.FontSize < beforeRaised.FontSize * 0.8);
+        Assert.True(raised.Bounds.Bottom > beforeRaised.Bounds.Bottom + 2);
+        Assert.True(lowered.FontSize < beforeLowered.FontSize * 0.8);
+        Assert.True(lowered.Bounds.Bottom < beforeLowered.Bounds.Bottom - 0.5);
+        Assert.Empty(fromHtml.AccessibilityIssues);
+        Assert.Equal(level == PdfALevel.A3a ? "A" : "U", fromHtml.Document.GetXmpInfo()?.PdfA?.Conformance);
+        Assert.Empty(PrintMarkCompiler.CheckPdfA(new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", html)], out _), true));
+        Assert.Equal(
+            new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", html)], out _),
+            new PrintMarkCompiler(options).Compile([new MarkdownSource("doc.md", html)], out _));
+    }
+
+    /// <summary>
+    ///     Proves that <c>&lt;del&gt;</c> is drawn as the line through the text that <c>~~x~~</c> draws, with no report.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine()
+    {
+        // Arrange
+        var options = new CompileOptions { CompressStreams = false };
+
+        // Act
+        using var plain = Compile("an old text here\n", options, out _);
+        using var del = Compile("an <del>old</del> text here\n", options, out var delResult);
+        using var strike = Compile("an <s>old</s> and <strike>new</strike> text\n", options, out var strikeResult);
+
+        // Assert: one more painted line for each struck word, and nothing reported
+        Assert.Equal(plain.Rectangles(0).Count + 1, del.Rectangles(0).Count);
+        Assert.Equal(plain.Rectangles(0).Count + 2, strike.Rectangles(0).Count);
+        Assert.DoesNotContain(delResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(strikeResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+    }
+
+    /// <summary>
     ///     Proves that two tildes are still strikethrough (a line is drawn through the text) and one tilde is not: it
     ///     lowers its text and draws no line.
     /// </summary>

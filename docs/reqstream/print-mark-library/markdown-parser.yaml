@@ -858,6 +858,23 @@ sections:
               - MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped
               - MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell
 
+          - id: PrintMark-MarkdownParser-HtmlScriptTags
+            title: >-
+              The MarkdownParser shall read the paired inline HTML tags sup and sub as superscript and subscript, and
+              del, s, and strike as strikethrough, exactly like ^x^, ~x~, and ~~x~~, in every inline context (a
+              paragraph, a heading, a table cell, emphasis, and link text), with the nested inline content kept and
+              without a diagnostic, and shall report a tag of these elements that has no partner as a dropped tag.
+            justification: |
+              Superscript and subscript are the most used inline HTML in real documents (units, exponents, chemical
+              formulas). Dropping the tags kept the characters but lost the position, so 10<sup>7</sup> printed as
+              107 while the build reported only a warning. The meaning is drawn like the Pandoc forms, so nothing is
+              left to report; only a tag that really is dropped (no partner) still is.
+            tests:
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_AreDrawnLikeTheMarkdownForms
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_KeepNestedContent
+              - MarkdownParser_Parse_InlineHtml_SupAndSub_WorkInHeadingLinkEmphasisAndCells
+              - MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired
+
           - id: PrintMark-MarkdownParser-WbrHint
             title: >-
               The MarkdownParser shall turn the HTML tag `<wbr>` (also `<wbr/>`, `<wbr />`, and in any letter case) into
@@ -893,11 +910,12 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
             title: >-
-              The MarkdownParser shall report each HTML construct other than a comment and the break hint `<wbr>` with a
-              diagnostic.
+              The MarkdownParser shall report each HTML construct other than a comment, the break hint `<wbr>`, and the
+              paired tags of `sup`, `sub`, `del`, `s`, and `strike` with a diagnostic.
             justification: |
-              The author may have expected the HTML to be rendered and must be told that it is not. `<wbr>` is rendered
-              (as a break opportunity), so there is nothing to tell.
+              The author may have expected the HTML to be rendered and must be told that it is not. `<wbr>` and the
+              paired script and strikethrough tags are drawn (see `PrintMark-MarkdownParser-HtmlScriptTags`), so
+              there is nothing to tell.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings

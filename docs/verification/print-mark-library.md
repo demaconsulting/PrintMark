@@ -250,6 +250,12 @@ with an independent reader.
   (`PrintMark-Lib-UnsupportedConstructs`): A table cell `first<br>second` and a sentence with bold, code, and span tags
   compile successfully; the PDF file has no `<`, reads `It is bold, code, and plain.`, shows `first` and `second` on
   different lines, and has seven `PM0004` warnings and nothing else.
+- `PrintMarkLibrary_Scripts_HtmlSupAndSub_AreDrawnLikeTheMarkdownForms` (`PrintMark-Lib-InlineFormatting`): The table
+  and paragraph of #67 with `<sup>` and `<sub>` give no diagnostic, extract as `107 s-1`, `H2O`, and `mm/s2, CO2` with
+  the same glyph sizes and baseline shifts as the `^..^` and `~..~` forms, are identical in a second build, and pass the
+  PDF/A (`A3a`, `A3u`) and accessibility checks.
+- `PrintMarkLibrary_Scripts_HtmlDelSAndStrike_DrawTheStrikethroughLine` (`PrintMark-Lib-InlineFormatting`): `<del>`,
+  `<s>`, and `<strike>` each add the painted line of a strikethrough and report nothing.
 - `PrintMarkLibrary_UnsupportedConstructs_UnknownInlineTag_StaysVisibleInThePdf`
   (`PrintMark-Lib-UnsupportedConstructs`): A sentence with the placeholder `<file>` compiles successfully, the PDF file
   reads `Copy the result to <file> and then close it.`, and one `PM0004` warning that names the tag is reported.

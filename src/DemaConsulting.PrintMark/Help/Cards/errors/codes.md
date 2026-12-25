@@ -18,7 +18,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0001 | Info | A row span or block in a table cell is written as plain text. |
 | PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
-| PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks; `<wbr>` is a hint, no report); others show. |
+| PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks; `<wbr>` is a hint); others show. |
 | PM0005 | Warning | A footnote that cannot be placed: a note in a note, an unused definition. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
 | PM0007 | Warning | An unknown construct or too deep nesting: text is kept. Simplify. |

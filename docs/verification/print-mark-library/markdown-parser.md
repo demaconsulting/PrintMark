@@ -313,13 +313,24 @@ strict mode, or a missing or extra diagnostic is a failure.
   and `MarkdownParser_Parse_InlineHtmlComment_IsDroppedWithoutWarning`: the text of an HTML block kept without its
   tags, block and inline comments silent, `PM0003` and `PM0004` as warnings (none for a comment next to a tag).
 - `MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings`: the tags of `span`, `u`,
-  `sup`, `small` (also in capitals), `mark`, `a`, and `img` are dropped, the words stay as one run, and each tag gives
+  `font`, `small` (also in capitals), `mark`, `a`, and `img` are dropped, the words stay as one run, and each tag gives
   a `PM0004` warning.
 - `MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles`: `b`/`strong`, `i`/`em`, `del`, and `code` pairs become
   bold, italic, strikethrough, and code (the entity inside code is resolved), a nested pair is nested, and every tag is
   reported.
 - `MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped`: an opening tag with no closing tag and a closing tag
   with no opening tag lose only the tag.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_AreDrawnLikeTheMarkdownForms` (`PrintMark-MarkdownParser-HtmlScriptTags`):
+  the reproduction of #67 (`10<sup>7</sup> s<sup>-1</sup>` and `H<sub>2</sub>O` in table cells, a paragraph with the
+  HTML and the Pandoc forms) gives `Superscript` and `Subscript` inlines around unchanged text and no diagnostic.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_KeepNestedContent` (`PrintMark-MarkdownParser-HtmlScriptTags`): Markdown
+  strong inside a `sup`, white space inside it, a `sup` inside a `sub`, and capital letters give the nested inlines.
+- `MarkdownParser_Parse_InlineHtml_SupAndSub_WorkInHeadingLinkEmphasisAndCells`
+  (`PrintMark-MarkdownParser-HtmlScriptTags`): scripts in a heading, link text, emphasis, strong text, and pipe-table
+  header and body cells, with no diagnostic.
+- `MarkdownParser_Parse_InlineHtml_DrawnElements_AreSilentUnlessUnpaired` (`PrintMark-MarkdownParser-HtmlScriptTags`):
+  `del`, `s`, and `strike` pairs are `Strikethrough` with no diagnostic; an unpaired `<sup>` and a stray `</sub>` or
+  `</s>` are dropped, keep the text, and give one `PM0004` each that names the tag and the missing partner.
 - `MarkdownParser_Parse_Wbr_IsABreakHintAndNotReported` (`PrintMark-MarkdownParser-WbrHint`): `<wbr>`, `<wbr/>`,
   `<wbr />`, `<WBR>`, and `<Wbr/>` in a paragraph become U+200B inside one text run and nothing is reported.
 - `MarkdownParser_Parse_Wbr_WorksInEveryInlineContext` (`PrintMark-MarkdownParser-WbrHint`): the hint is in a heading, a
