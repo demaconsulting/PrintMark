@@ -74,6 +74,13 @@ internal sealed partial class ThemeBinder
     private readonly List<(YamlNode Node, string Text)> _pendingSpanTexts = [];
 
     /// <summary>
+    ///     The nodes of the layer-relative edges (<c>top: {below: id}</c>, <c>bottom: {above: id}</c>) of the boxes that were
+    ///     read, by box (compared by reference), so that the references can be checked with their line once the layers of a
+    ///     template are known.
+    /// </summary>
+    private readonly Dictionary<Box, (YamlNode? Top, YamlNode? Bottom)> _edgeNodes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="ThemeBinder"/> class.
     /// </summary>
     /// <param name="diagnostics">Receives the problems.</param>
@@ -2746,6 +2753,119 @@ internal sealed partial class ThemeBinder
                 layers.Add(layer);
             }
         }
+
+        CheckLayerEdges(templateName, layers);
+    }
+
+    /// <summary>
+    ///     Checks the layer-relative edges of the layers of a template: every layer that is named must exist exactly once
+    ///     (a layer that is disabled does not), no layer may be placed against itself, and the references must not form a
+    ///     cycle. Each problem is an error at the edge that was written.
+    /// </summary>
+    /// <param name="templateName">The name of the template, for the message.</param>
+    /// <param name="layers">The effective layers of the template, after inheritance.</param>
+    private void CheckLayerEdges(string templateName, List<Layer> layers)
+    {
+        // The references of each layer: the id it names, and the node of the edge that names it
+        var references = new List<(Layer Layer, string Target, YamlNode Node)>();
+        foreach (var layer in layers)
+        {
+            if (layer.Box is not EdgeBox box || !_edgeNodes.TryGetValue(box, out var nodes))
+            {
+                continue;
+            }
+
+            if (box.TopEdge is { } top && nodes.Top is { } topNode)
+            {
+                references.Add((layer, top.Layer, topNode));
+            }
+
+            if (box.BottomEdge is { } bottom && nodes.Bottom is { } bottomNode)
+            {
+                references.Add((layer, bottom.Layer, bottomNode));
+            }
+        }
+
+        if (references.Count == 0)
+        {
+            return;
+        }
+
+        var ids = layers.Where(layer => layer.Id is not null).GroupBy(layer => layer.Id!, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+        var known = string.Join(", ", ids.Keys.Order(StringComparer.Ordinal));
+        var graph = new Dictionary<Layer, List<(Layer Target, YamlNode Node)>>(ReferenceEqualityComparer.Instance);
+        foreach (var (layer, target, node) in references)
+        {
+            var name = layer.Id is null ? "A layer" : $"The layer '{layer.Id}'";
+            if (!ids.TryGetValue(target, out var found))
+            {
+                _binder.Error(node, $"{name} of the page template '{templateName}' is placed against the layer '{target}', which is not a layer of the template (or it is disabled); the layers with an id are {(known.Length == 0 ? "none" : known)}.");
+            }
+            else if (found.Count > 1)
+            {
+                _binder.Error(node, $"{name} of the page template '{templateName}' is placed against the layer '{target}', but {found.Count} layers have that id; give each layer its own id.");
+            }
+            else if (ReferenceEquals(found[0], layer))
+            {
+                _binder.Error(node, $"{name} of the page template '{templateName}' is placed against itself.");
+            }
+            else
+            {
+                if (!graph.TryGetValue(layer, out var edges))
+                {
+                    edges = [];
+                    graph[layer] = edges;
+                }
+
+                edges.Add((found[0], node));
+            }
+        }
+
+        // A cycle: depth-first, in the order of the layers, so that the message is the same every time
+        var state = new Dictionary<Layer, int>(ReferenceEqualityComparer.Instance);
+        var path = new List<Layer>();
+        foreach (var layer in layers)
+        {
+            FindLayerCycle(layer, graph, state, path, templateName);
+        }
+    }
+
+    /// <summary>
+    ///     Visits a layer and the layers it is placed against, and reports the first cycle that is found from it.
+    /// </summary>
+    /// <param name="layer">The layer to visit.</param>
+    /// <param name="graph">What each layer is placed against.</param>
+    /// <param name="state">The visit state of each layer: 1 while it is on the path, 2 when it is done.</param>
+    /// <param name="path">The layers on the path from the start.</param>
+    /// <param name="templateName">The name of the template, for the message.</param>
+    private void FindLayerCycle(Layer layer, Dictionary<Layer, List<(Layer Target, YamlNode Node)>> graph, Dictionary<Layer, int> state, List<Layer> path, string templateName)
+    {
+        if (state.ContainsKey(layer) || !graph.TryGetValue(layer, out var targets))
+        {
+            return;
+        }
+
+        state[layer] = 1;
+        path.Add(layer);
+        foreach (var (target, node) in targets)
+        {
+            if (state.TryGetValue(target, out var targetState))
+            {
+                if (targetState == 1)
+                {
+                    var from = path.FindIndex(item => ReferenceEquals(item, target));
+                    var names = path.Skip(from).Select(item => item.Id).Append(target.Id);
+                    _binder.Error(node, $"The layers of the page template '{templateName}' are placed against each other in a circle: {string.Join(" -> ", names)}.");
+                }
+
+                continue;
+            }
+
+            FindLayerCycle(target, graph, state, path, templateName);
+        }
+
+        path.RemoveAt(path.Count - 1);
+        state[layer] = 2;
     }
 
     /// <summary>
@@ -3145,10 +3265,19 @@ internal sealed partial class ThemeBinder
             : OtherThanScalar(map, key);
         Length? Offset(string key) => map.Find(key) is { Value: YamlScalar scalar } && TryLength(scalar, $"'{key}'", out var length)
             ? length
-            : OtherThanScalar(map, key);
+            : OtherThanScalar(map, key, key is "top" or "bottom");
 
+        // 'height: auto' is no height; with both a top and a bottom it makes the box fit its content (see EdgeBox.FitHeight)
+        var fitHeight = map.Find("height") is { Value: YamlScalar { Value: "auto" } };
         var width = Size("width");
-        var height = Size("height");
+        var height = fitHeight ? null : Size("height");
+        var minHeight = Size("min-height");
+        var maxHeight = Size("max-height");
+        if (minHeight is { } least && maxHeight is { } most && SameMeasure(least, most) && least.Value > most.Value)
+        {
+            _binder.Error(map.Find("min-height")!.Value, "'min-height' must not be larger than 'max-height'.");
+        }
+
         if (map.Find("anchor") is { } anchorEntry)
         {
             if (new[] { "left", "right", "top", "bottom", "inset" }.Any(key => map.Find(key) is not null))
@@ -3164,7 +3293,7 @@ internal sealed partial class ThemeBinder
                 index = 0;
             }
 
-            return new AnchorBox(of, (Anchor)index, Offset("x") ?? Length.Zero, Offset("y") ?? Length.Zero, width, height);
+            return new AnchorBox(of, (Anchor)index, Offset("x") ?? Length.Zero, Offset("y") ?? Length.Zero, width, height) { MinHeight = minHeight, MaxHeight = maxHeight };
         }
 
         if (map.Find("x") is not null || map.Find("y") is not null)
@@ -3172,6 +3301,8 @@ internal sealed partial class ThemeBinder
             _binder.Error(map, "'x' and 'y' belong to a box with an 'anchor'.");
         }
 
+        var topEdge = Edge(map, "top", "below", ThemeKeys.LayerBoxTop, "above");
+        var bottomEdge = Edge(map, "bottom", "above", ThemeKeys.LayerBoxBottom, "below");
         Length? left = Offset("left"), right = Offset("right"), top = Offset("top"), bottom = Offset("bottom");
         if (map.Find("inset") is { } insetEntry)
         {
@@ -3186,8 +3317,8 @@ internal sealed partial class ThemeBinder
                 };
                 left ??= l;
                 right ??= r;
-                top ??= t;
-                bottom ??= b;
+                top ??= topEdge.Edge is null ? t : null;
+                bottom ??= bottomEdge.Edge is null ? b : null;
             }
             else
             {
@@ -3200,12 +3331,80 @@ internal sealed partial class ThemeBinder
             _binder.Error(map, "A box takes at most two of left, right, and width.");
         }
 
-        if (new[] { top, bottom, height }.Count(v => v is not null) == 3)
+        var verticals = new[] { top is not null || topEdge.Edge is not null, bottom is not null || bottomEdge.Edge is not null, height is not null };
+        if (verticals.Count(v => v) == 3)
         {
             _binder.Error(map, "A box takes at most two of top, bottom, and height.");
         }
 
-        return new EdgeBox(of, left, right, top, bottom, width, height);
+        var box = new EdgeBox(of, left, right, top, bottom, width, height)
+        {
+            MinHeight = minHeight,
+            MaxHeight = maxHeight,
+            TopEdge = topEdge.Edge,
+            BottomEdge = bottomEdge.Edge,
+            FitHeight = fitHeight && verticals[0] && verticals[1]
+        };
+        if (topEdge.Node is not null || bottomEdge.Node is not null)
+        {
+            _edgeNodes[box] = (topEdge.Node, bottomEdge.Node);
+        }
+
+        return box;
+    }
+
+    /// <summary>
+    ///     Tells whether two lengths can be compared without a reference (the same unit, or both absolute).
+    /// </summary>
+    /// <param name="a">The first length.</param>
+    /// <param name="b">The second length.</param>
+    /// <returns><see langword="true"/> when the lengths are comparable by value in points.</returns>
+    private static bool SameMeasure(Length a, Length b) =>
+        a.Unit == b.Unit || (a.Unit is not (LengthUnit.Percent or LengthUnit.Em) && b.Unit is not (LengthUnit.Percent or LengthUnit.Em));
+
+    /// <summary>
+    ///     Reads the <c>top</c> or <c>bottom</c> of a box when it is written as a map that places the edge against another
+    ///     layer (<c>{below: id, gap: 6pt}</c> or <c>{above: id, gap: 6pt}</c>).
+    /// </summary>
+    /// <param name="box">The map of the box.</param>
+    /// <param name="key">The key of the edge: <c>top</c> or <c>bottom</c>.</param>
+    /// <param name="relation">The key that names the other layer: <c>below</c> for a top, <c>above</c> for a bottom.</param>
+    /// <param name="keys">The keys of the map.</param>
+    /// <param name="wrong">The relation of the other edge, which is a mistake here.</param>
+    /// <returns>The edge and the node that was read, or nothing when the edge is not written as a map or is unusable.</returns>
+    private (LayerEdge? Edge, YamlNode? Node) Edge(YamlMap box, string key, string relation, ThemeKeySet keys, string wrong)
+    {
+        if (box.Find(key) is not { Value: YamlMap map })
+        {
+            return (null, null);
+        }
+
+        if (map.Find(wrong) is not null)
+        {
+            _binder.Error(map, $"The '{key}' of a box is placed {relation} another layer: write '{relation}', not '{wrong}'.");
+            return (null, null);
+        }
+
+        CheckKeys(map, keys, $"'{key}'");
+        if (map.Find(relation) is not { } target || _binder.AsText(target.Value, $"'{relation}'") is not { Length: > 0 } layer)
+        {
+            if (map.Find(relation) is null)
+            {
+                _binder.Error(map, $"The '{key}' of a box that is written as a map needs '{relation}', the id of the layer it is placed {relation}.");
+            }
+
+            return (null, null);
+        }
+
+        var gap = Length.Zero;
+        if (map.Find("gap") is { } gapEntry)
+        {
+            gap = gapEntry.Value is YamlScalar gapScalar && TryLength(gapScalar, "'gap'", out var length)
+                ? NotNegative(gapScalar, "gap", length) ?? Length.Zero
+                : OtherThanScalar(map, "gap") ?? Length.Zero;
+        }
+
+        return (new LayerEdge(layer, gap), map);
     }
 
     /// <summary>
@@ -3231,10 +3430,11 @@ internal sealed partial class ThemeBinder
     /// </summary>
     /// <param name="map">The map that holds the settings.</param>
     /// <param name="key">The key to read.</param>
+    /// <param name="mapAllowed">Whether a map is a valid value (it is read elsewhere), so that it is not reported here.</param>
     /// <returns>The length, or <see langword="null"/> after a problem was reported.</returns>
-    private Length? OtherThanScalar(YamlMap map, string key)
+    private Length? OtherThanScalar(YamlMap map, string key, bool mapAllowed = false)
     {
-        if (map.Find(key) is { } entry && entry.Value is not YamlScalar)
+        if (map.Find(key) is { } entry && entry.Value is not YamlScalar && !(mapAllowed && entry.Value is YamlMap))
         {
             _binder.Error(entry.Value, $"'{key}' must be a length such as 12pt, 0.5in, 10mm, or 5%.");
         }

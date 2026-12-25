@@ -814,10 +814,11 @@ sections:
             title: >-
               The MarkdownParser shall keep only the visible text of other HTML blocks, so that a greater-than sign
               inside a quoted attribute value does not end a tag, and shall drop the tag of a known inline HTML element
-              and keep the text between its tags.
+              (other than `wbr`, which is a break hint) and keep the text between its tags.
             justification: |
               HTML is not interpreted, but its words must not be lost, and the markup of a tag must not show in the
-              text: `<br>` in a table cell and `<span>` in generated reports are common and must render cleanly.
+              text: `<br>` in a table cell and `<span>` in generated reports are common and must render cleanly. The
+              tag `<wbr>` is not dropped: it is the break hint of `PrintMark-MarkdownParser-WbrHint`.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings
@@ -826,16 +827,37 @@ sections:
           - id: PrintMark-MarkdownParser-HtmlStyleTags
             title: >-
               The MarkdownParser shall apply the meaning of the inline HTML tags that PrintMark has an equivalent for: a
-              line break (`br`) as a hard break, also in a table cell, and the paired tags of bold, italic,
-              strikethrough, and code as those styles, also nested, and shall drop a tag without its partner.
+              line break (`br`) as a hard break, also in a table cell, the paired tags of bold, italic,
+              strikethrough, and code as those styles, also nested, and the break opportunity `wbr` as a break hint
+              (see `PrintMark-MarkdownParser-WbrHint`), and shall drop a tag without its partner.
             justification: |
               Documents and generated reports use `<br>` in table cells and `<b>` or `<code>` in running text. Dropping
               them joins words or loses the emphasis, and printing them is noise, so the tags are mapped where the
-              model already has the style.
+              model already has the style; `<wbr>` is mapped to the break opportunity that the layout already has.
             tests:
               - MarkdownParser_Parse_InlineHtml_StyleElements_BecomeStyles
               - MarkdownParser_Parse_InlineHtml_UnpairedStyleTags_AreDropped
               - MarkdownParser_Parse_InlineHtmlBreak_IsAHardBreakInParagraphAndTableCell
+
+          - id: PrintMark-MarkdownParser-WbrHint
+            title: >-
+              The MarkdownParser shall turn the HTML tag `<wbr>` (also `<wbr/>`, `<wbr />`, and in any letter case) into
+              the zero-width space, a break opportunity, without a diagnostic, in every inline context (a paragraph, a
+              heading, a pipe-table cell, a grid-table cell, a Pandoc table cell, emphasis, link text, and the HTML
+              element `<code>`), shall decode `&shy;` to the soft hyphen, shall leave `<wbr>` and `&shy;` as typed in a
+              backtick code span (CommonMark), and shall report a closing tag `</wbr>` like any other tag that is not
+              interpreted.
+            justification: |
+              `<wbr>` is legitimate markup that says where a long word may break; reporting it would teach authors to
+              avoid a feature that works, and dropping it silently (as before) lost the author's break. A backtick code
+              span is literal by the CommonMark rule, so the tag can still be documented there; the typed characters
+              work in it, and the element form `<code>` takes the tags.
+            tests:
+              - MarkdownParser_Parse_Wbr_IsABreakHintAndNotReported
+              - MarkdownParser_Parse_Wbr_WorksInEveryInlineContext
+              - MarkdownParser_Parse_Wbr_InCodeElementIsAHintAndInBackticksStaysLiteral
+              - MarkdownParser_Parse_ClosingWbr_IsReportedAndDropped
+              - MarkdownParser_Parse_SoftHyphenEntity_BecomesTheCharacterAndAnchorIgnoresHints
 
           - id: PrintMark-MarkdownParser-UnsupportedInlineTagVisible
             title: >-
@@ -852,9 +874,11 @@ sections:
 
           - id: PrintMark-MarkdownParser-UnsupportedHtmlReport
             title: >-
-              The MarkdownParser shall report each HTML construct other than a comment with a diagnostic.
+              The MarkdownParser shall report each HTML construct other than a comment and the break hint `<wbr>` with a
+              diagnostic.
             justification: |
-              The author may have expected the HTML to be rendered and must be told that it is not.
+              The author may have expected the HTML to be rendered and must be told that it is not. `<wbr>` is rendered
+              (as a break opportunity), so there is nothing to tell.
             tests:
               - MarkdownParser_Parse_HtmlBlock_KeepsTextWithWarning
               - MarkdownParser_Parse_InlineHtml_KnownElementsWithoutStyle_DropTagsKeepTextWithWarnings

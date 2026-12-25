@@ -445,7 +445,8 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   (`PrintMark-BlockLayouter-StackedRowOmission`): of eight row templates, a signer without a role keeps the literal row,
   the row of a name and an empty role, the two rows with a line (one of them with an empty field), and `{{x}}`, and
   loses the row of literal text and an empty role, the row of a missing and an empty field, and the row whose only field
-  is white space; the signer with a role keeps all the rows with a value; no diagnostic is made.
+  is white space; the signer with a role keeps all the rows with a value; the one report is the `MissingField` warning
+  for the field `{ghost}` that nothing defines, and an omitted row adds none.
 - `BlockLayouter_BuildSignatoryRows_Stacked_RuleVsUnderscore_Artifact` (`PrintMark-BlockLayouter-StackedLines`): a rule
   is a box of the thickness and color of the line, 20 underscore widths or 50 points wide, at the baseline plus the drop
   of the row, after the text; with the underscore style the same row has no box but two decoration texts in the color of
@@ -519,7 +520,35 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   a group with a styled span and a field no signer has, and `x{? {signature-line:10ch}}`, a signer with a role and a
   company shows the name, a comma, and the role and a row with the company, a signer with neither shows only the name,
   the row with only a group that is left out is not there, the line token in a group is a line for each signer, and
-  nothing is reported.
+  the only report is the `MissingField` warning for `{docnumber}`, which nothing defines (a group that is left out
+  does not hide a name that nothing defines).
+- `BlockLayouter_BuildSignatoryRows_Stacked_GroupField_StartsEverySigningLineWithTheHeading`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the issue 60 rows `{group}  {signature-line:200pt}  Date
+  {date-line:80pt}` and `{name}{?, {role}}` give three signing lines for one author and two approvers, beginning with
+  `Author`, `Approver`, and `Approver`, each holding `Date`, with no report.
+- `BlockLayouter_BuildSignatoryRows_Stacked_IndexAndNumber_RestartPerGroupAndInGroups`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the row `{group} {index}/{n}{? [{note}]}` gives `Author 1/1 [x]`,
+  `Approver 1/2`, and `Approver own/3` (the third signer has a key `index` of its own, which wins), although the
+  metadata of the document has a `group` key and an `n` key (the built-in fields win over them), and the group with a
+  field of a signer works in a conditional group.
+- `BlockLayouter_BuildSignatoryRows_Table_BuiltInFieldColumns_ShowGroupIndexAndNumber`
+  (`PrintMark-BlockLayouter-SignatoryRowFields`): the columns `group`, `index`, `n`, and `name` of the table layout show
+  `Author 1 1 Ann`, `Approver 1 2 Bob`, and `Approver own 3 Cy`.
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError`
+  (`PrintMark-BlockLayouter-SignatoryUnknownField`): of the fields `{group.heading}`, `{heading}` (twice),
+  `{nickname}` in a group left out for every signer, `{x|}`, `{role}`, `{badge}` (only the second signer has it),
+  `{title}`, `{part.p|}`, `{theme.t|}`, `{page}`, `{n}`, and `{author.0.name}`, exactly `{group.heading}`, `{heading}`,
+  and `{nickname}` are reported, once each, as `MissingField` warnings, and as errors when the context is strict; each
+  message names `{group}`.
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError` and
+  `BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported`
+  (`PrintMark-BlockLayouter-SignatoryUnknownField`): of `{part.approver}`, `{part.approvers}`, `{theme.company}`, and
+  `{theme.companies}` with a part that has `approver` and a theme that has `company`, exactly the two misspelled names
+  are reported, once each, as `MissingField` warnings, and as errors when the context is strict; `{part.approver}`,
+  `{part.blank}` (a value that exists and is empty), `{theme.company}`, and `{theme.legal.line}` report nothing in a
+  strict context. (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a
+  misspelled field that two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports
+  nothing, and the table layout reports nothing.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group
@@ -585,6 +614,44 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
   fragment starts the whole name), and with `break-tokens: false` on the table style it is reported once and has no
   fragment; the flag of the text style is off for plain text and on for inline code, table cells, and the header by
   default, and the other way round with the three switches set the other way.
+- `BlockLayouter_Layout_TableWithShortIds_KeepsEveryIdOnOneLine` (`PrintMark-BlockLayouter-BreakTokens`): the table of
+  issue 59 (the delimiter row gives the ID column 3 of 72 parts of the width) and a table sized by its content, each
+  with `REQ-001` and `SYS-1042`, give every ID as one text segment and none as `REQ-`, `SYS-`, or its digits, with no
+  report, under the default theme, `break-tokens: false` on the table style, and either value on the typography.
+- `BlockLayouter_Layout_TableWhereAllMinimumsExceedTheWidth_BreaksTheIdsLastAndReportsOnlyWhenNothingFits`
+  (`PrintMark-BlockLayouter-BreakTokens`): eight columns of an ID of 17 characters, whose whole widths do not fit the
+  text area, are laid out with the IDs broken at their hyphens (fragments) and no `PM0027`; sixty such columns do not
+  fit even one character per line and are reported (the scaled text, see below).
+- `BlockLayouter_Layout_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak`
+  (`PrintMark-BlockLayouter-BreakTokens`, in `Layout/TableLayouterLadderTests.cs`): six columns of the ID
+  `SYS-REQ-0001234` are laid out with every piece one of `SYS-`, `REQ-`, `SYS-REQ-`, and `0001234`, each a fragment of
+  the whole ID, and no `PM0027`; three such columns keep the whole ID and have no fragment.
+- `BlockLayouter_Layout_LongTestNames_BreakAtNaturalPointsNeverBeforeADigit` (`PrintMark-BlockLayouter-BreakTokens`):
+  four columns of a 63-character test name with `-001` in it are laid out with no report, no piece that ends at a
+  hyphen, and `Ladder-001` in one piece.
+- `BlockLayouter_Layout_TwoHundredCharacterHash_CharacterBreaksWithPm0027AndOthersStayWhole`
+  (`PrintMark-BlockLayouter-BreakTokens`): a table with `REQ-001`, a hash of 200 characters, and a sentence has exactly
+  one `PM0027` warning (the message names breaking between characters, not one character per line), the hash in pieces
+  that join to it, the ID whole without a fragment, and the words of the sentence whole.
+- `BlockLayouter_Layout_BreakTokensFalse_SkipsNaturalAndHyphenRungsButNeverOverflows`
+  (`PrintMark-BlockLayouter-BreakTokens`): the crowded table of IDs breaks at the hyphens without a report by default,
+  and with `break-tokens: false` it has no fragment, is reported once, and every character of every cell is still there.
+- `BlockLayouter_Layout_FortyColumns_ScalesTheTextAndReportsTheFloorMessage` (`PrintMark-BlockLayouter-TextScaleFloor`):
+  forty columns of ten capitals have exactly one `PM0027` warning whose message holds "the table cannot fit one
+  character per line in every column; text is scaled", "landscape", and "fewer columns"; every run is smaller than the
+  table text of the theme; every character is still there; and in every line of cells a run ends before the run of the
+  next cell starts and the last run before the right edge of the frame.
+- `BlockLayouter_Layout_TableWhoseFloorsFit_KeepsTheThemeTextSize` (`PrintMark-BlockLayouter-TextScaleFloor`): a table
+  with a hash that is reported for breaking characters has the text size of the theme (nothing is scaled when the floors
+  fit).
+- `BlockLayouter_Layout_FortyColumns_IsDeterministic` (`PrintMark-BlockLayouter-TextScaleFloor`): the same table twice
+  gives the same positions, texts, and widths.
+- `BlockLayouter_Layout_TypographyBreakTokens_DecidesTheHyphensOfLongTokensInProse`
+  (`PrintMark-BlockLayouter-BreakTokens`): 30 variants of a paragraph with an ID and a 38-character hyphenated token at
+  different places of the lines: the ID is whole in every variant under both values; with
+  `typography: {break-tokens: true}` the long token is whole in every variant, and with `false` it wraps at its hyphens
+  (the standard Unicode UAX #14 wrap, which the switch does not disable) in at least one variant, and the pieces always
+  join to the token.
 
 The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
 

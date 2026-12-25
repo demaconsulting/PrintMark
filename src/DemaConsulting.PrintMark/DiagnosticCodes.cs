@@ -119,6 +119,8 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A field in a template names a value that does not exist; it expands to nothing (Info; Warning in strict mode).
+    ///     A field of a stacked signatory row that no signer, no built-in row field (<c>group</c>, <c>index</c>, <c>n</c>), and
+    ///     no metadata defines is reported too (Warning; Error in strict mode).
     /// </summary>
     public const string MissingField = "PM0015";
 
@@ -160,9 +162,10 @@ internal static class DiagnosticCodes
     public const string DiagramRenderFailed = "PM0026";
 
     /// <summary>
-    ///     The columns of a table cannot all be given the width their longest word needs even when long words break at
-    ///     their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), so the columns were squeezed
-    ///     (Warning); words that do not fit a column are broken between characters.
+    ///     The columns of a table cannot all be given the width that their words need (Warning). Two cases share the code:
+    ///     the words of some column are broken between characters because the width is not enough even where long tokens break
+    ///     at their natural points and at hyphens (the fifth rung of the break ladder), or the table cannot fit one character
+    ///     per line in every column, so its text and padding are scaled down.
     /// </summary>
     public const string TableTooNarrow = "PM0027";
 
@@ -222,7 +225,8 @@ internal static class DiagnosticCodes
     ///     The data of a signatory block, the revision history, or the attachments has a problem: an entry that is neither
     ///     text nor a map, an unknown style name, a duplicate signature field name, or a duplicate attachment name (Warning);
     ///     a PDF/A level together with visible empty signature fields is an Error, because the file cannot conform and
-    ///     carries no PDF/A claim.
+    ///     carries no PDF/A claim; so is a signatories layer whose box has no room for a signer (no width, or padding as wide
+    ///     as the box), in any mode, because every signer would be left out.
     /// </summary>
     public const string SignatoryProblem = "PM0032";
 

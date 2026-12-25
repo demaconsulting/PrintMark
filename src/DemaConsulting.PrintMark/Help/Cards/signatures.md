@@ -41,7 +41,7 @@ examples:
       signatories:
         title: Approvals
         layout: stacked
-        rows: ["{signature-line:44ch} {date-line:120pt}", "{name}", "{role}"]
+        rows: ["{group}  {signature-line:36ch}  {date-line:120pt}", "{name}", "{role}"]
         signer-gap: 18
         anchors: {enabled: true, signature: '\s{n}\', date: '\d{n}\', color: "#FFFFFF", size: 3, offset-x: 0, offset-y: 0}
         signature-fields: {enabled: true, name: "Sign{n}", height: 24}
@@ -85,9 +85,10 @@ The signatories layer of a cover continues the same way, so every signer always 
 the room on the page of the layer: the signer blocks that fit are drawn there, whole, and the signers that do not
 fit continue on the pages that follow, with the same layout, columns, and order. A group that was started in the box
 has its heading marked as continued on the next page, and so has the title (`Approvals (continued)`). A box without a
-`height` is limited by what is left of the page below its top, and a layer that is not shown on a page adds no page.
-The continuation pages belong to the same part and page run as the page of the layer, so they count in `{page}`,
-`{pages}`, the contents, the bookmarks, and the PDF page labels, and the page runs after them are not disturbed.
+`height` is limited by the content area (see [[theme/layers]]), and a layer that is not shown on a page adds
+no page. The continuation pages belong to the same part and page run as the page of the layer, so they count
+in `{page}`, `{pages}`, the contents, the bookmarks, and the PDF page labels, and the page runs after them are
+not disturbed.
 They use the page template `continuation-template` (the key of the layer, else that of the `signatories` of the
 theme, else the content template) without its signatories layers, so a continuation page never continues again. The
 anchors and tags move with their signer. Settings: [[theme/signatories]].
@@ -100,6 +101,13 @@ are described in [[theme/signatories]] (the groups, the rows, and the page layer
 stacked rows
 a row may hold `{signature-line}`, `{date-line}`, a width as in `{signature-line:44ch}` or `{date-line:120pt}`, and
 `{name}`, `{role}`, and `{company}`. The page layer of the same kind has no fields.
+
+## Row fields
+
+A stacked row has `{group}` (the group heading, on the row of every signer), `{index}` (the place in the group, from
+1), and `{n}` (the number over all groups), besides the keys of the signer, which win. The table layout has them as
+columns. A field that nothing defines is reported with `PM0015` (a warning, an error with `strict`); write `{x|}` for a
+field that may be missing.
 
 ## DocuSign anchors and signature fields
 

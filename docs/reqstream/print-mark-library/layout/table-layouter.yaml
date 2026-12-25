@@ -77,28 +77,92 @@ sections:
                 title: >-
                   The TableLayouter shall, when the whole words of a table do not fit but the pieces of its long tokens
                   broken at their natural points do, give every column at least the width of its pieces and share the
-                  rest of the width in proportion to what the columns want, without reporting the table as squeezed, and
-                  lift columns of relative width to the pieces before reporting.
+                  rest of the width in proportion to what the columns want, without breaking any word between
+                  characters, and lift columns of relative width to the pieces before going further down the ladder.
                 justification: |
                   A table of long identifiers should be readable with broken names, not reported as too narrow.
                 tests:
-                  - TableLayouter_MeasureColumnsWithBreaks_HardMinimum_FollowsTheCellsAndNeverExceedsTheNarrowest
-                  - TableLayouter_AllocateWidths_HardMinimumFits_SharesTheWidthAndIsNotSqueezed
-                  - TableLayouter_AllocateWidths_RelativeWidths_LiftToTheHardMinimumBeforeSqueezing
+                  - TableLayouter_MeasureColumnTiers_Rungs_FollowTheCellsAndNeverExceedTheOneBefore
+                  - TableLayouter_Fit_NaturalPointsFit_SharesTheWidthAtRungThreeAndNoCharacterBreaks
+                  - TableLayouter_Fit_RelativeWidths_LiftToTheLowestRungThatFits
+
+              - id: PrintMark-TableLayouter-WholeTokenMinimum
+                title: >-
+                  The TableLayouter shall, when the whole tokens of a table do not fit, shrink the columns rung by rung
+                  down the break ladder (from whole words toward the break hints, the natural points of long tokens,
+                  all natural points of short tokens, and last one character per line); each step up to the hyphen
+                  rung in proportion to what each column can give, and the last step, below the hyphen rung and down
+                  to one character per line, taking the room from the widest columns first, so that a column of short
+                  tokens such as REQ-001 or SYS_REQ-001 keeps its whole width while a column of long names takes the
+                  loss, lift columns of relative width through the same steps, always
+                  add up to the width of the table, and take the first rung whose widths fit.
+                justification: |
+                  Requirement and trace tables are keyed on IDs; the ID column must never be narrower than its longest
+                  ID where the page allows it, and the width that a table lacks must come from the columns whose tokens
+                  are long names and paths, which survive being broken. A column follows the lowest rung that its words
+                  need, so the minimum of one column never depends on the words of another.
+                tests:
+                  - TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast
+                  - TableLayouter_Fit_RungBoundaries_FillTheTableExactly
+                  - TableLayouter_Fit_BelowTheHyphenRung_BreaksCharactersThenScales
+                  - TableLayouter_Fit_WholeTokensFitOrNothingToGive_AreUnchangedOrWaterFilled
+                  - TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade
+
+              - id: PrintMark-TableLayouter-Ladder
+                title: >-
+                  The TableLayouter shall measure for every column the widths at the five rungs of the break ladder (the
+                  widest cell at each rung, so that the second rung is the widest piece between the break hints of the
+                  author with the hyphen of a soft hyphen counted, a spanning cell widening the columns it covers evenly
+                  and only by what they lack, each rung never wider than the one before), and shall tell the caller
+                  which rung the table needs; the step from the hyphen rung (the natural points of short tokens and the
+                  hyphens before digits) down to one glyph per line shall take the
+                  room from the widest columns first, not in proportion to the widths, so that a column whose words fit
+                  at the hyphen rung is not cut
+                  because another column holds a word that is far wider than the page.
+                justification: |
+                  A word descends only as far as it needs: a hash that fits nowhere must not break the IDs that fit.
+                  The rung is what lets the caller report character breaks and nothing else. The hints of the author are
+                  the second rung, so a column that holds a token with hints needs only its widest piece before any
+                  natural point is used. The step below the hyphen rung is the widest-columns-first cut of the owner's
+                  decision, not a proportional one: a proportional cut would shorten the column of IDs because one
+                  other column holds a hash.
+                tests:
+                  - TableLayouter_MeasureColumnTiers_Rungs_FollowTheCellsAndNeverExceedTheOneBefore
+                  - TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst
+                  - TableLayouter_Fit_Rungs_ShortTokenColumnsAreShrunkLast
+                  - TableLayouter_Fit_RungBoundaries_FillTheTableExactly
+                  - BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints
+
+              - id: PrintMark-TableLayouter-GlyphFloorScale
+                title: >-
+                  The TableLayouter shall never give a column less than its floor, one glyph per line; when the floors
+                  of all columns do not fit the width of the table, it shall tell the caller that the text must be
+                  scaled and by which factor (the width of the table divided by the sum of the floors), and shall
+                  return the floors scaled by that factor, which add up to the width of the table.
+                justification: |
+                  Glyphs must never overflow into the neighboring cell; when the columns cannot hold even one glyph
+                  each, the only way to keep every character inside its cell is to make the text smaller.
+                tests:
+                  - TableLayouter_Fit_FloorsDoNotFit_IsScaledAndReportsTheScale
+                  - TableLayouter_Fit_BelowTheHyphenRung_BreaksCharactersThenScales
+                  - TableLayouter_Fit_RelativeWidths_LiftThroughTheCascade
 
               - id: PrintMark-TableLayouter-BreakTokensSqueezed
                 title: >-
-                  The TableLayouter shall report a table as squeezed only when even the widths of the pieces of its
-                  tokens do not fit.
+                  The TableLayouter shall tell the caller that words are broken between characters only when even the
+                  widths of the pieces at the hyphens of its tokens do not fit, and that the text must be scaled only
+                  when even the floors do not.
                 justification: |
                   A table that cannot be made to fit must still be reported, so that the author can change it.
                 tests:
-                  - TableLayouter_AllocateWidths_HardMinimumDoesNotFit_IsSqueezed
+                  - TableLayouter_Fit_BelowTheHyphenRung_BreaksCharactersThenScales
+                  - TableLayouter_Fit_FloorsDoNotFit_IsScaledAndReportsTheScale
 
               - id: PrintMark-TableLayouter-BreakTokensUnchanged
                 title: >-
-                  The TableLayouter shall lay out a table that fits with whole words, or has no hard minimum, as it did.
+                  The TableLayouter shall lay out a table that fits with whole words as it did, and give a table of
+                  narrowest and widest widths alone (the signatory tables) the same widths as before.
                 justification: |
                   Tables without long tokens must not change.
                 tests:
-                  - TableLayouter_AllocateWidths_WholeWordsFit_AreUnchangedByTheHardMinimum
+                  - TableLayouter_Fit_WholeWordsFit_AreUnchangedByTheLowerRungs

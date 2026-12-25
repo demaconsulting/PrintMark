@@ -183,8 +183,10 @@ A line of running text ends with a blank space glyph (code lines do not), drawn 
 in any width. Text extraction sees only glyphs in drawing order, so without it the last word of a line and the first
 word of the next would read as one word, and a list marker would be joined to its text. The space is drawn inside the
 element of the last stretch, so it is part of the element's text. No space is drawn after a run that does not end its
-word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a zero-width space inside a
-word (`WordContinues`), so that the word reads unbroken.
+word: a piece of a broken token that is not the last, or a piece that ends at a hyphen or a break hint (a zero-width
+space or a soft hyphen) inside a word (`WordContinues`), so that the word reads unbroken. The hyphen that a line draws
+at a soft hyphen is part of a broken token: it is a segment (or part of a segment) with a `Fragment`, so it is inside
+the replacement text, which is empty for every piece but the first, and extraction never sees it.
 
 ##### Replacement text of broken tokens
 
@@ -219,7 +221,11 @@ For each stretch of linked text the renderer takes the clickable area that layou
 left edge of the stretch), or derives the same rectangle from the runs when there is none. The address is made absolute
 and ASCII (`Uri.AbsoluteUri`); an address that is not valid gives the warning `PM0010` and the text stays without an
 area. Otherwise the area is added to the page as a link annotation with the text of the stretch as description (the
-address when the text is empty) and to the link element through the tagger, so it is part of the structure. A link that
+address when the text is empty) and to the link element through the tagger, so it is part of the structure. The text of
+a stretch (`LinkText`) is the text of its runs, except that a word that a line broke inside (a run with a
+`TokenFragment`) is given once as the whole word of the fragment, as text extraction gives it: a piece of a broken word
+may end with the hyphen that a soft hyphen drew, which belongs to the drawing and not to the text, so neither the piece
+nor the hyphen reaches the description. A link that
 wraps over lines has one area per line and stays one element, because the tagger keeps the element open while
 consecutive lines continue it.
 

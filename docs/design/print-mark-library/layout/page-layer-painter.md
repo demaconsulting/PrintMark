@@ -83,19 +83,49 @@ its own styles). Per kind:
   placement of the paginator, as content of the document. The one place that decides which rows are drawn on the page of
   the layer is `PlanSignatories`; both `PaintSignatories` (pass 2) and `PlanRollover` (pass 1, called by the paginator
   for each page it makes) call it, so the two passes cannot disagree. The room is the inner height of the box when the
-  box has a height; a box without a height is limited by what is left of its reference (the page or the content frame)
-  below the top of an edge box, and has no limit when it is anchored. The rows that fit are kept and the others are
-  handed on, except that a signer block is whole or not at all: a row that stays with the next row (the rows of one
-  stacked signer, the heading of a group, the header of a table group) and a line of a paragraph that is cut in the
-  middle are not kept without the row they go with. A stacked layer therefore keeps the signer blocks that fit
-  completely (with the heading of its group before the first block) and draws nothing when not even the first block
-  fits. Nothing is left out and nothing is reported here: `PlanRollover` returns, for every signatories layer that is
-  shown on the page (the same `on` and `when` gate as `Paint`), the request that draws the signers that remain
-  (`BlockLayouter.RestAfter`), and the paginator puts them on pages that follow (see *Paginator Design*). A layer with
-  no signers left adds nothing. An optional border is drawn around the blocks that are kept, and not at all when nothing
-  is kept. The layer hands its own layout (table or stacked) and row templates, when it has them, to the block layouter
-  in the request, so that a cover can stack its signers while the part stays a table (or the reverse); the signer
-  numbers, the anchors, and the signature fields are those of the part.
+  box has a height; a box without a height is limited by `BoxMath.AutoHeightLimit`: the content frame below the top of a
+  box that is fixed at its top (or has no vertical edge), the content frame above the bottom of a box that is fixed at
+  its bottom (the edge itself is not moved), the space between the edges for a box with a top, a bottom, and
+  `height: auto`, or its `max-height` in place of the frame. The rows that fit are kept and the others are handed on,
+  except that a signer block is whole or not at all: a row that stays with the next row (the rows of one stacked signer,
+  the heading of a group, the header of a table group) and a line of a paragraph that is cut in the middle are not kept
+  without the row they go with. A stacked layer therefore keeps the signer blocks that fit completely (with the heading
+  of its group before the first block) and draws nothing when not even the first block fits. Nothing is left out and
+  nothing is reported here: `PlanRollover` returns, for every signatories layer that is shown on the page (the same `on`
+  and `when` gate as `Paint`), the request that draws the signers that remain (`BlockLayouter.RestAfter`), and the
+  paginator puts them on pages that follow (see *Paginator Design*). A layer with no signers left adds nothing. The box
+  of a layer without a height is found after the cut, from the rows that are kept (raised to `min-height`, never beyond
+  the limit), and resolved with the automatic height, so a box that is fixed at its bottom ends there however many rows
+  it keeps. An optional border is drawn around that whole box, and not at all when nothing is kept. The layer hands its
+  own layout (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a
+  cover can stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the
+  signature fields are those of the part. A layer whose box has signers but no inner width (a zero width, or padding as
+  wide as the box) has no plan: `PlanSignatories` adds one `PM0032` Error (any mode; the layer and the template are
+  named), because the signers cannot be placed and would be left out without a word; a layer without signers has none.
+  A box that is lower than one signer keeps no row, and `PlanRollover` hands on every signer.
+
+##### Layer-relative edges (`PageLayerPainter.Edges.cs`)
+
+The `top` of an edge box may be placed `below` another layer of the template and its `bottom` `above` one (`LayerEdge`:
+the id and a gap). `Paint` and `PlanRollover` both call `ResolveEdges` first, with the same arguments, so that the plan
+of the signers that continue and the painting of the page place the layers alike. A template without such an edge is
+returned unchanged. Otherwise an `EdgeResolver` visits the layers in the order of the template, and before a layer it
+visits (depth first) the layer that it is placed against; a layer that is visited again while it is being resolved is a
+circle. The actual rectangle of a visited layer is measured, with its own edges resolved: a signatories layer is the box
+of its plan (`PlanSignatories`, after the cut), a text layer the box of `MeasureText` (the height of its text), a line
+or any other layer its resolved box, and a layer that is not drawn on the page (`on`, `when`) or has nothing to show a
+box without height at its anchor edge (the bottom edge for a box fixed at its bottom, the top edge otherwise). The
+measuring runs on a scratch copy of the context, so that its problems are not reported twice; the layer reports them
+when it is painted or planned itself. The edge becomes a distance in points from the reference of the dependent box (the
+edge of the other layer plus or minus the gap, less the edge of the reference), and the layer is replaced by a copy with
+that distance and no `LayerEdge`. A signatories rollover keeps the original layer, so the paginator compares what
+continues. An unknown id, a layer placed against itself, and a circle (which the binder already refuses in a theme file)
+are reported as `PM0012` (Error) and the edge is left out. The result is deterministic: the order is that of the
+template and ids are compared by ordinal comparison. `ForContinuation` makes the template of the continuation pages of a
+signatories layer from the chosen one: it removes the signatories layers (a continuation page never rolls over again)
+and clears every `LayerEdge` of the other layers that names a removed layer, so that the edge resolves as if it was not
+written (the edge of the box itself; a box with no other vertical edge stands at the top of its reference) and the
+absence is not an unknown id, which is reported at bind time. Nothing is reported for it.
 
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 

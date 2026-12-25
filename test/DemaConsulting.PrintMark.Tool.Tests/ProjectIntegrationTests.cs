@@ -52,6 +52,137 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of the issue (--file-access within --allow-root docs --strict),
+    ///     that the IDs of a table with a narrow ID column stay whole: the exit code is 0, nothing is reported on standard
+    ///     error, the extracted text has <c>REQ-001</c> and <c>REQ-002</c> and no <c>REQ-</c> that is cut off, both rows are
+    ///     complete, and a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly()
+    {
+        // Arrange: the project and the document of the issue (delimiter dashes 3, 3, and 66)
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: body, files: [body.md]}\n");
+        Write(
+            folder,
+            "docs/body.md",
+            "# Requirements\n\n| ID | Subsystem | Requirement |\n| :--- | :--- | :-------------------------------------------------------------- |\n"
+            + "| REQ-001 | pump_driver | The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it. |\n"
+            + "| REQ-002 | pump_driver | The pump driver shall limit the commanded current to 12 A at all times during operation. |\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var firstBytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        Assert.Equal(firstBytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: each ID is whole in the extracted text and drawn on one baseline (a split ID has "REQ-" and its digits on two
+        // baselines); the rows are complete
+        using var document = PdfDocument.Open(firstBytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("REQ-001 pump_driver", text, StringComparison.Ordinal);
+        Assert.Contains("REQ-002 pump_driver", text, StringComparison.Ordinal);
+        var letters = PdfTextExtractor.Extract(document.Pages[0], null, TestContext.Current.CancellationToken).Letters
+            .Where(letter => !string.IsNullOrWhiteSpace(letter.Text))
+            .ToList();
+        var joined = string.Concat(letters.Select(letter => letter.Text));
+        foreach (var id in new[] { "REQ-001", "REQ-002" })
+        {
+            var start = joined.IndexOf(id, StringComparison.Ordinal);
+            Assert.True(start >= 0, id);
+            var idLetters = letters.Skip(start).Take(id.Length).ToList();
+            Assert.All(idLetters, letter => Assert.Equal(idLetters[0].Bounds.Bottom, letter.Bounds.Bottom, 0.5));
+        }
+        Assert.Contains("REQ-001 pump_driver The pump driver shall report a stall fault to the supervisor within 100 ms of detecting it.", text, StringComparison.Ordinal);
+        Assert.Contains("REQ-002 pump_driver The pump driver shall limit the commanded current to 12 A at all times during operation.", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and --strict, the break hints of the author: <c>&lt;wbr&gt;</c>, the zero-width space,
+    ///     and <c>&amp;shy;</c> in a paragraph, a table cell, and inline code give exit code 0 and nothing on standard error (no
+    ///     PM0004 for <c>&lt;wbr&gt;</c>), the extracted text has the tokens whole with no hint character and no drawn hyphen, and
+    ///     a second build gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole()
+    {
+        // Arrange: eight pieces that together are wider than the page; one token per kind of hint
+        string[] pieces = ["ConfigurationManager", "RepositoryFactory", "ControllerService", "ProviderBuilder", "ValidationHandler", "SerializationContext", "DispatcherRegistry", "ResolverStrategy"];
+        var whole = string.Concat(pieces);
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: body, files: [body.md]}\n");
+        Write(
+            folder,
+            "docs/body.md",
+            "# Hints\n\n"
+            + $"One {string.Join("<wbr>", pieces)} two.\n\n"
+            + $"| ID | Name |\n| --- | --- |\n| REQ-001 | {string.Join("&shy;", pieces)} |\n\n"
+            + $"Code `{string.Join("\u200B", pieces)}` and `<wbr>` as typed.\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success without a report, identical bytes
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM0004", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Warning", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: every token whole in the extracted text, no hint character, no drawn hyphen
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains($"One {whole} two.", text, StringComparison.Ordinal);
+        Assert.Contains($"REQ-001 {whole}", text, StringComparison.Ordinal);
+        Assert.Contains($"Code {whole} and <wbr> as typed.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u200B", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u00AD", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(pieces[0] + "-", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and --strict, the break ladder at the extremes: a crowded table of IDs breaks at the
+    ///     hyphens without any report, a table with a 200-character hash and a table of forty columns are reported with
+    ///     PM0027 (the second with the message that text is scaled), PM0027 stays a warning (exit code 0), and a second build
+    ///     gives the same bytes.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly()
+    {
+        // Arrange
+        static string Grid(int columns, string cell) =>
+            "| " + string.Join(" | ", Enumerable.Range(1, columns).Select(i => "C" + i)) + " |\n|" + string.Concat(Enumerable.Repeat("---|", columns)) + "\n| " + string.Join(" | ", Enumerable.Repeat(cell, columns)) + " |\n";
+        var hash = string.Concat(Enumerable.Repeat("0123456789abcdef", 12)) + "01234567";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "docs/printmark.yaml", "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: crowded, files: [crowded.md]}\n  - {id: hash, files: [hash.md]}\n  - {id: wide, files: [wide.md]}\n");
+        Write(folder, "docs/crowded.md", "# Crowded\n\n" + Grid(6, "SYS-REQ-0001234"));
+        Write(folder, "docs/hash.md", "# Hash\n\n| ID | Hash |\n|---|---|\n| REQ-001 | " + hash + " |\n");
+        Write(folder, "docs/wide.md", "# Wide\n\n" + Grid(40, "WWWWWWWWWW"));
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+
+        // Assert: success, two warnings (the hash and the forty columns), none for the crowded IDs
+        Assert.Equal([0, 0], [first, second]);
+        Assert.Equal(2, Regex.Matches(error, "PM0027", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Contains("text is scaled", error, StringComparison.Ordinal);
+        Assert.Contains("between characters", error, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf")), File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+
+        // Assert: the IDs of the crowded table are whole in the extracted text
+        using var document = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "out.pdf")));
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat("SYS-REQ-0001234", 6)), text, StringComparison.Ordinal);
+        Assert.Contains("REQ-001 " + hash, text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that --meta paths with a list index work for a project given by --project and
     ///     as the argument: an item is appended to the revisions shown in the file, an index that cannot be applied is a
     ///     PM0037 warning with the project file as its source, and with --strict the same index exits 1 and writes nothing.
@@ -127,8 +258,8 @@ public class ProjectIntegrationTests
     {
         // Arrange: the layout of this repository's documentation sets (paths relative to the repository root)
         using var folder = ScratchDirectory.Create("printmark_test_");
-        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
-        Write(folder, "docs/guide/bad.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: standard_doc_template.html\nmystery-key: 1\n");
+        Write(folder, "docs/guide/definition.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: document_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters:\n  - docs/filters/x.lua\n");
+        Write(folder, "docs/guide/bad.yaml", "input-files:\n  - docs/guide/title.txt\n  - docs/guide/intro.md\ntemplate: document_template.html\nmystery-key: 1\n");
         Write(folder, "docs/guide/title.txt", "---\ntitle: Guide\nauthor: DEMA Consulting\nlang: en-US\n---\n");
         Write(folder, "docs/guide/intro.md", "# Intro\n\nHello.\n");
 
@@ -339,6 +470,48 @@ public class ProjectIntegrationTests
         Assert.Equal(1, strict);
         Assert.Contains("Error: a.md:3: PM0028", strictError, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the exact command line of issue 58, that a revisions part with
+    ///     <c>show-empty: false</c> in a document without revisions leaves the part out (one page under --strict, with no
+    ///     diagnostic), that without the key the same document has two pages, and that the key stays an error on another
+    ///     kind of part.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict()
+    {
+        // Arrange: the project of the issue, with and without the key, and a project that puts the key on a content part
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        const string Project = "printmark: 1\nmetadata: {title: Demo}\nparts:\n  - {id: revisions, kind: revisions, start: next KEY}\n  - {id: body, files: [body.md], start: next}\n";
+        Write(folder, "docs/body.md", "# Introduction\n\nThis document has no revisions metadata.\n");
+        Write(folder, "docs/printmark.yaml", Project.Replace(" KEY", string.Empty, StringComparison.Ordinal));
+        Write(folder, "docs/omit.yaml", Project.Replace("KEY", ", show-empty: false", StringComparison.Ordinal));
+        Write(folder, "docs/wrong.yaml", "printmark: 1\nparts:\n  - {id: body, files: [body.md], show-empty: false}\n");
+
+        // Act
+        var kept = Runner.RunSeparately(out _, out var keptError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "kept.pdf");
+        var omitted = Runner.RunSeparately(out _, out var omittedError, folder.Path, "dotnet", _dllPath, "docs/omit.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "omitted.pdf");
+        var wrong = Runner.RunSeparately(out _, out var wrongError, folder.Path, "dotnet", _dllPath, "docs/wrong.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "wrong.pdf");
+
+        // Assert: two pages without the key, one page with it and nothing reported, and an error for the other kind of part
+        Assert.Equal(0, kept);
+        Assert.DoesNotContain("PM00", keptError, StringComparison.Ordinal);
+        using var keptDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "kept.pdf")));
+        Assert.Equal(2, keptDocument.PageCount);
+        Assert.Contains("No revisions recorded.", PdfFile.AllText(keptDocument), StringComparison.Ordinal);
+        Assert.Equal(0, omitted);
+        Assert.DoesNotContain("PM00", omittedError, StringComparison.Ordinal);
+        using var omittedDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "omitted.pdf")));
+        Assert.Equal(1, omittedDocument.PageCount);
+        var text = PdfFile.AllText(omittedDocument);
+        Assert.Contains("This document has no revisions metadata.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("No revisions recorded.", text, StringComparison.Ordinal);
+        Assert.Equal(1, wrong);
+        Assert.Contains("PM0012", wrongError, StringComparison.Ordinal);
+        Assert.Contains("'show-empty'", wrongError, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "wrong.pdf")));
     }
 
     /// <summary>
@@ -898,5 +1071,105 @@ public class ProjectIntegrationTests
         Assert.True(text.IndexOf("The claim.", StringComparison.Ordinal) < text.IndexOf("The proof.", StringComparison.Ordinal));
         Assert.Equal(0, unused);
         Assert.Contains("Warning: unused.md:5: PM0005", unusedError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 60 (--file-access within --allow-root docs --strict), that
+    ///     every signing line of a stacked signatory row starts with the group of its signer (Author, Approver), that the build
+    ///     is clean and reproducible, and that a row with a field nothing defines fails the strict build with PM0015 and
+    ///     is only a warning without --strict.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField()
+    {
+        // Arrange: the project and the theme of the issue, and a theme with the misspelled field of the issue
+        const string signatories = "signatories: {layout: stacked, groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}], rows: [";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Ada Quill, role: Lead Engineer, company: Quill Ltd}]\n"
+            + "  approver: [{name: Sam Reed, role: Program Manager, company: Quill Ltd}, {name: Pat Nair, role: Quality Manager, company: Quill Ltd}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}{?, {company}}\"]}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\n" + signatories + "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\"]}\n");
+        var failing = Runner.RunSeparately(out _, out var failingError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "bad.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "warn.pdf");
+
+        // Assert: success without a report, identical rebuilds, and the group at the start of each of the three signing lines
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM0015", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Equal(3, Regex.Matches(text, "Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+        Assert.Single(Regex.Matches(text, @"Author \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Equal(2, Regex.Matches(text, @"Approver \\s\d+\\Date", RegexOptions.None, TimeSpan.FromSeconds(5)).Count);
+
+        // Assert: the unknown field fails the strict build and is a warning otherwise
+        Assert.NotEqual(0, failing);
+        Assert.Contains("PM0015", failingError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0015", lenientError, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
+    ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
+    ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that
+    ///     layers that are placed against each other in a circle fail the build with PM0012 and the line of the theme.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle()
+    {
+        // Arrange: the project and the theme of the issue, with the box stopped by the title and a Date line above it
+        const string layers = "      - {id: title, kind: text, box: {left: 72, right: 72, top: 150, height: 60}, align: center, text: [\"{title}\"]}\n";
+        const string approvals = "      - {id: approvals, kind: signatories, box: {left: 1.25in, right: 1.25in, top: {below: title, gap: 12pt}, bottom: 66, height: auto}, title: \"Approvals:\", border: {color: \"#333333\", width: 0.75}}\n";
+        const string date = "      - {id: date, kind: text, box: {left: 1.25in, right: 1.25in, bottom: {above: approvals, gap: 6pt}}, text: [\"Date of approval\"]}\n";
+        const string head = "printmark-theme: 1\nname: cover-test\npage-templates:\n  default: {footer: {all: {center: \"Footer: page {page} of {pages}\"}}}\n  cover:\n    inherits: default\n    footer: inherit\n    layers:\n";
+        const string tail = "defaults: {parts: {cover: cover}}\nsignatories: {layout: stacked}\n";
+        var names = new[] { "Ada Quill" }.Concat(Enumerable.Range(1, 12).Select(i => $"Approver {i:00}")).ToList();
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [cover.theme.yaml]\nmetadata:\n  title: Demo Cover Title\n  author: [Ada Quill]\n  approver:\n" + string.Concat(names.Skip(1).Select(name => $"    - {name}\n"))
+            + "parts:\n  - {id: cover, kind: cover}\n  - {id: body, files: [body.md], start: next}\n");
+        Write(folder, "docs/body.md", "# Body\n\nText.\n");
+        Write(folder, "docs/cover.theme.yaml", head + layers + approvals + date + tail);
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(
+            folder,
+            "docs/cover.theme.yaml",
+            head + layers + "      - {id: a, kind: text, text: [A], box: {left: 72, right: 72, bottom: {above: b}}}\n      - {id: b, kind: text, text: [B], box: {left: 72, right: 72, top: {below: a}}}\n" + tail);
+        var circle = Runner.RunSeparately(out _, out var circleError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "circle.pdf");
+
+        // Assert: success without a report, identical rebuilds, a continuation page, and every name once in order
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        Assert.True(document.PageCount >= 3);
+        var text = PdfFile.AllText(document);
+        Assert.All(names, name => Assert.Single(Regex.Matches(text, Regex.Escape(name) + @"(?!\d)", RegexOptions.None, TimeSpan.FromSeconds(5))));
+        var order = names.Select(name => text.IndexOf(name, StringComparison.Ordinal)).ToList();
+        Assert.Equal(order.Order(), order);
+
+        // Assert: the circle fails the strict build with PM0012, naming the layers and the file and line
+        Assert.NotEqual(0, circle);
+        Assert.Contains("PM0012", circleError, StringComparison.Ordinal);
+        Assert.Contains("a -> b -> a", circleError, StringComparison.Ordinal);
+        Assert.Contains("cover.theme.yaml:", circleError, StringComparison.Ordinal);
     }
 }

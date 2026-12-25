@@ -155,6 +155,11 @@ internal enum BlankPolicy
 ///     Whether the headings of the part are appendices (<c>appendix: true</c>): numbered A, B, C with sub-levels A.1 when
 ///     heading numbering is on.
 /// </param>
+/// <param name="ShowEmpty">
+///     The <c>show-empty</c> key of a revisions part: <see langword="false"/> leaves the part out entirely (no page, heading,
+///     contents entry, or bookmark) when the document has no revisions; <see langword="true"/> (the default) keeps the page
+///     with the text for no revisions.
+/// </param>
 internal sealed record PartSpec(
     string Id,
     PartKind Kind,
@@ -172,7 +177,8 @@ internal sealed record PartSpec(
     bool? Anchors = null,
     bool? SignatureFields = null,
     bool InToc = true,
-    bool Appendix = false);
+    bool Appendix = false,
+    bool ShowEmpty = true);
 
 /// <summary>
 ///     A page run: a sequence of pages that are numbered together.

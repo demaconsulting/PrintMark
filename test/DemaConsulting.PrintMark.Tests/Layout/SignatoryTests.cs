@@ -341,4 +341,116 @@ public class SignatoryTests
         Assert.Contains(project.Diagnostics, d => d.Message.Contains("'groups' is not valid for a part of kind 'revisions'", StringComparison.Ordinal));
         Assert.Contains(project.Diagnostics, d => d.Message.Contains("'depth' is not valid for a part of kind 'signatories'", StringComparison.Ordinal));
     }
+
+    private const string IssueRows = "\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}{?, {company}}\"";
+
+    private static readonly DateTimeOffset FixedDate = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+    /// <summary>
+    ///     Writes the project of issue 60 (a body and a signatories part, a theme with a stacked layout and the given row
+    ///     templates) and compiles it as the command of the issue does, with --strict.
+    /// </summary>
+    private static byte[] BuildIssue60(string rows, int approvers, out CompileResult result, bool strict = true, PdfALevel? pdfa = null)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(
+            scratch,
+            "sign.theme.yaml",
+            "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}], rows: [" + rows + "]}\n");
+        Write(
+            scratch,
+            "printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Ada Quill, role: Lead Engineer, company: Quill Ltd}]\n"
+            + (approvers == 0 ? string.Empty : "  approver:\n" + People("Approver Person", approvers, "    "))
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = FixedDate, PdfA = pdfa }).Compile(project, out result);
+    }
+
+    private static List<string> SigningLines(PdfReadback pdf) =>
+        [.. Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Lines(page)).Select(line => line.Text).Where(text => text.Contains("Date", StringComparison.Ordinal))];
+
+    /// <summary>
+    ///     Proves the reproduction of issue 60, with 0, 1, and 25 approvers besides the one author: the build is strict clean, every
+    ///     signing line of the stacked rows begins with the heading of the group of its signer (Author or Approver) and not
+    ///     once per group, the signers keep their order, and the file is accessible.
+    /// </summary>
+    /// <param name="approvers">The number of approvers.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(25)]
+    public void PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup(int approvers)
+    {
+        // Arrange / Act
+        var bytes = BuildIssue60(IssueRows, approvers, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var lines = SigningLines(pdf);
+        Assert.Equal(1 + approvers, lines.Count);
+        Assert.StartsWith("Author", lines[0], StringComparison.Ordinal);
+        Assert.All(lines.Skip(1), line => Assert.StartsWith("Approver", line, StringComparison.Ordinal));
+        Assert.Equal(approvers, Count(string.Join('\n', Enumerable.Range(0, pdf.PageCount).Select(pdf.Text)), "Approver Person"));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the rows with <c>{group}</c>, <c>{index}</c>, and <c>{n}</c> give valid PDF/A-3 files at every level, that
+    ///     the report of PDF/A and accessibility findings stays empty, that the numbers restart per group, and that two builds
+    ///     give the same bytes.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic(PdfALevel level)
+    {
+        // Arrange
+        const string rows = "\"{group} {index} (no. {n})  {signature-line:150pt}\", \"{name}\"";
+
+        // Act
+        var first = BuildIssue60(rows, 2, out var result, pdfa: level);
+        var second = BuildIssue60(rows, 2, out _, pdfa: level);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding || d.Severity >= DiagnosticSeverity.Warning);
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        var text = string.Join(' ', Enumerable.Range(0, pdf.PageCount).Select(pdf.FoldedText));
+        Assert.Contains("Author 1 (no. 1)", text, StringComparison.Ordinal);
+        Assert.Contains("Approver 1 (no. 2)", text, StringComparison.Ordinal);
+        Assert.Contains("Approver 2 (no. 3)", text, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a field no signer or metadata defines (the <c>{group.heading}</c> of the issue) is reported with PM0015:
+    ///     a warning that leaves the build successful, and an error with --strict that fails it.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode()
+    {
+        // Arrange
+        const string rows = "\"{group.heading}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}\"";
+
+        // Act
+        _ = BuildIssue60(rows, 1, out var lenient, strict: false);
+        _ = BuildIssue60(rows, 1, out var strict, strict: true);
+
+        // Assert
+        Assert.True(lenient.Success);
+        var warning = Assert.Single(lenient.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("{group.heading}", warning.Message, StringComparison.Ordinal);
+        Assert.False(strict.Success);
+        Assert.Contains(strict.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity == DiagnosticSeverity.Error);
+    }
 }

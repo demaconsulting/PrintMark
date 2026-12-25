@@ -349,3 +349,15 @@ sections:
                 tests:
                   - FieldTemplate_SplitSpans_SpanInsideGroup_IsFound
                   - FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup
+
+              - id: PrintMark-FieldTemplate-FieldNames
+                title: >-
+                  The FieldTemplate shall list the fields of a template in order, each with its name (before the bar,
+                  trimmed) and whether a default follows, without expanding anything, with the fields of a conditional
+                  group, and without literal braces, the opener and end of a group, character style markers, and the
+                  expressions that a caller accepts as not being fields, and shall stop at a brace that is never closed.
+                justification: |
+                  A check of the names of a template needs every field, and the brace rules of the expansion, so that
+                  it never reports text that the expansion does not read as a field.
+                tests:
+                  - FieldTemplate_FieldNames_FieldsGroupsAndMarkers_ListsOnlyFields

@@ -67,8 +67,9 @@ applies it to [[#plan]]. The groups, the rows of the stacked layout, and the pag
 
 `columns` is a list of entries (the table layout; the revision history takes the same keys, see [[revisions]]):
 
-- `field`: the field of the signer to show (`name`, `role`, `company`, `signature`, `date`, or any key of the
-  signer). Required.
+- `field`: the field of the signer to show (`name`, `role`, `company`, `signature`, `date`, `group` for the heading of
+  the group, `index` for the place in the group, `n` for the number over all groups, or any key of the
+  signer; a key of the signer wins over these). Required.
 - `header`: the header text; the default is the field with a capital first letter.
 - `width`: a relative weight, 0.1 to 1000 (a number, or a number with `%`), default 1. The columns share the width
   of the block in proportion to their weights.

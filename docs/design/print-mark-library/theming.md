@@ -269,6 +269,12 @@ value, and a wrong value replaces the value of the lower layer so that the defau
 of its own, with the same rules; a class that a row names is checked against the classes of its template, and a layer
 that states none takes the layout and the rows of the theme.
 
+The box of a layer can carry `min-height` and `max-height`, `height: auto` (with a top and a bottom), and a `top` or
+`bottom` that is placed `below` or `above` another layer of the same template by its id with a gap. The binder reads
+them into the box and checks the references on the layers that a template ends up with, so that an unknown id, a layer
+placed against itself, and a circle are `PM0012` errors at the line of the edge; the painter resolves them (see *Layout
+Subsystem Design*).
+
 The table style has six more options, all of which leave a table exactly as before when they are not written.
 `borders: vertical` is a mode that draws the frame, the lines between the columns, the line under the header, and the
 top and bottom lines, but no line between body rows (`box` stays the mode with the frame alone). `outer-border-color` (a

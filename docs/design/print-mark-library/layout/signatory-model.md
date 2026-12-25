@@ -11,10 +11,11 @@ the same signers in a part and on a cover, and because the numbering lives here 
 
 #### Data Model
 
-- **`Signer`** (`Group`, `Number`, `Index`, `Fields`): one person who signs. `Group` is the identifier of the group,
-  `Number` the one-based number over all groups of the document, `Index` the one-based place in the group, and `Fields`
-  the values by key (`name`, `role`, `company`, and any other key the author uses), held as a read-only copy of the
-  dictionary it was made from.
+- **`Signer`** (`Group`, `Number`, `Index`, `Fields`, `GroupHeading`): one person who signs. `Group` is the identifier
+  of the group, `Number` the one-based number over all groups of the document, `Index` the one-based place in the
+  group, `Fields` the values by key (`name`, `role`, `company`, and any other key the author uses), held as a read-only
+  copy of the dictionary it was made from, and `GroupHeading` the heading of the group (the value of the row field
+  `group`; `Resolve` fills it from the definition, and it is empty for a signer made without one).
 - **`SignerGroup`** (`Definition`, `Signers`): a group with its definition from the theme (`SignatoryGroup`) and its
   signers, empty when the metadata lists none, held as a read-only snapshot of the list it was made from.
 - The metadata entry of a group is a list or a single entry; an entry is a text (the name) or a map of values; a value
@@ -43,7 +44,23 @@ Precondition: `groups` is not null.
 ##### SignatoryModel.Expand(pattern, signer)
 
 Replaces `{n}` (the number of the signer), `{group}` (the group identifier), and `{index}` (the place in the group) and
-nothing else, so that the backslashes of an anchor such as `\s{n}\` are literal in the result.
+nothing else, so that the backslashes of an anchor such as `\s{n}\` are literal in the result. Here `{group}` is the
+identifier, which is what an e-signature service matches; the row field of the same name is the heading (see
+`FieldValue`).
+
+##### SignatoryModel.FieldValue(signer, field)
+
+Gives the value of a field of a signer for a stacked row or a table column: the value of a key of the signer when the
+signer has it (a key of the signer wins), otherwise `GroupHeading` for `group`, the place in the group for `index`, and
+the number over all groups for `n` (invariant culture, no padding), otherwise `null`. `BuiltInFields` lists the three
+names, so that the row context of the block layouter is built from the same list and the same values. Preconditions:
+neither argument is null.
+
+##### SignatoryModel.KnownKeys(style, metadata)
+
+Collects the keys that any signer of any group of the style has (read from the metadata with the same rules as
+`Resolve`, without reporting anything), together with `name`, `role`, and `company`. The block layouter uses it to tell
+a field of a row that a signer may lack from one that nothing defines. Preconditions: neither argument is null.
 
 #### Error Handling
 

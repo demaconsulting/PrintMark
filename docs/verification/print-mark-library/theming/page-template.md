@@ -110,3 +110,6 @@ documented one is a failure.
 - `PageTemplate_SignatoriesLayer_Continuation_DefaultsToNullAndTakesPartInEquality`
   (`PrintMark-PageTemplate-SignatoriesLayerContinuation`): a signatories layer has no continuation template and title
   unless given, a `with` expression sets them, and two layers that differ in either are not equal.
+- `PageTemplate_Box_LimitsAndLayerEdges_AreValues` (`PrintMark-PageTemplate-BoxLimitsAndLayerEdges`): a box has no
+  limit, no edge, and no fit unless given, two boxes with the same limits and edge are equal, a box with another gap,
+  another greatest height, or the fit is not equal to it, and an anchored box carries a greatest height too.

@@ -241,3 +241,36 @@ of the last segment kept, and a layer line that is wider than its box are failur
   and a `when` group with a set field draws it.
 - `Render_NestedConditionalGroupInHeader_IsReportedAsBadField` (`PrintMark-PageLayerPainter-ConditionalGroups`): a
   header cell with a group inside a group is reported as a bad-field error.
+- `PageLayerPainter_SignatoriesLayerBox_MinHeight_RaisesTheBoxButNotBeyondTheLimit`,
+  `PageLayerPainter_SignatoriesLayerBox_HeightAutoWithBothEdges_FitsAtTheBottomEdge`,
+  `PageLayerPainter_SignatoriesLayerBox_BothEdgesWithoutAuto_IsAFixedBox`, and
+  `PageLayerPainter_SignatoriesLayerBox_HiddenTarget_IsAZeroHeightBoxAtItsAnchor`
+  (`PrintMark-PageLayerPainter-SignatoryBoxAfterTheCut`, in `Layout/SignatoriesLayerBoxTests.cs`, which compiles whole
+  projects): a box with `bottom: 66` and `min-height: 200` is 200 points high and ends at y 726 (the line is drawn
+  inside the box, so the stroked rectangle is 0.75 points shorter), and with a `min-height` of 900 it is as high as the
+  content area allows (654 points); `height: auto` with a top of 200 and a bottom of 66 and one signer is as tall as the
+  signer and ends at y 726, while the same two edges without `auto` are the fixed box from 200 to 726; a layer whose
+  `when` is empty adds no signer and no page, and a layer placed above it stands 6 points above y 726.
+- `PageLayerPainter_Paint_LayerRelativeEdges_FollowTheActualEdgeOfTheOtherLayer`,
+  `PageLayerPainter_Paint_LayerRelativeEdges_HiddenTargetIsAZeroHeightBoxAtItsAnchor`, and
+  `PageLayerPainter_Paint_HandBuiltBadReferences_AreReportedAndIgnored`
+  (`PrintMark-PageLayerPainter-LayerRelativeEdges`): a rectangle written before the layers it is placed against is
+  placed 10 points below a text layer (as tall as its text, from y 100) and a rectangle 4 points above that one, in the
+  order of the layers; a text layer that is restricted to the other side counts as a box without height at its top (y
+  100), for a box of the page and of the content alike; layers of a hand-built template that are placed against each
+  other in a circle, against themselves, and against an unknown id give errors that name `a -> b -> a`,
+  `against itself`, and `'ghost'`, and every layer is still painted.
+- `PageLayerPainter_SignatoriesLayerBox_NoRoomForASigner_IsAnErrorInEveryMode` and
+  `PageLayerPainter_SignatoriesLayerBox_LowerThanOneSigner_ContinuesEverySignerOnce`
+  (`PrintMark-PageLayerPainter-SignatoriesNoRoom`, in `Layout/SignatoriesLayerBoxTests.cs`): a box with `left: 100%`
+  and `right: 0`, one with a `width` of 0, and one whose padding is wider than the box (400 points, and exactly the
+  432 points of the box) each give one `PM0032` error that names the layer `approvals` and the template `cover`, in a
+  strict and in a normal project, fail the result, and print no signer, while the same box without signers reports
+  nothing; a `max-height` of 20 or a `height` of 10, for the stacked layout and the table, keeps no signer on the cover
+  and shows the eight signers once and in order on the continuation pages, with nothing reported in a strict build.
+- `PageLayerPainter_SignatoriesLayerBox_RelativeLayerOnAContinuationPage_FallsBackAndReportsNothing` and
+  `PageLayerPainter_SignatoriesLayerBox_UnknownIdOnACoverWithContinuation_IsStillRefused`
+  (`PrintMark-PageLayerPainter-ContinuationEdges`): with `continuation-template: cover`, a Date layer placed `above` or
+  `below` the approvals layer compiles in a strict project with no report on the continuation pages, which are made from
+  the cover, shows all twelve approvers once and in order, and has the Date text on the cover and on a continuation
+  page; a layer placed above an id that does not exist is still the `PM0012` error that names `'ghost'`.

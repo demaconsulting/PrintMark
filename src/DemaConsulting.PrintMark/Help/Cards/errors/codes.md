@@ -18,10 +18,10 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0001 | Info | A row span or block in a table cell is written as plain text. |
 | PM0002 | Warning, Error in strict | An image is not drawn: its alt text is written (cell, heading, link, remote). |
 | PM0003 | Warning | An HTML block: only its text is kept. Use Markdown. |
-| PM0004 | Warning | Inline HTML: known tags are dropped (`<br>` breaks a line); others, like `<file>`, show. |
+| PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks; `<wbr>` is a hint, no report); others show. |
 | PM0005 | Warning | A footnote that cannot be placed: a note in a note, an unused definition. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
-| PM0007 | Warning | An unknown construct or too deep nesting: its text is kept. Simplify. |
+| PM0007 | Warning | An unknown construct or too deep nesting: text is kept. Simplify. |
 | PM0050 | Warning, Error in strict | Dash-group text is no Pandoc table: it is written as text. |
 | PM0051 | Info | A heading or span attribute is unsupported and dropped; the text stays. |
 | PM0009 | Info | The sources have no content: one blank page. Add content. |
@@ -35,7 +35,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0012 | Error, some Warning | A project, metadata, or theme problem; the message names the file and line. |
 | PM0013 | Warning, Error in strict | An unknown key, with a hint. `x-` keys are free. |
 | PM0014 | Info | A Pandoc defaults key has no equivalent (such as `template`) and is ignored. |
-| PM0015 | Info, Warning in strict | A field has no value and expands to nothing. Add a value or default. |
+| PM0015 | Info, Warning in strict | A field has no value (or is unknown in a signatory row). Add a default. |
 | PM0016 | Error, some Warning | A bad field or group, or a page field where none exists; a Warning for a hidden key. |
 | PM0017 | Warning | A theme key of a later release is ignored. Remove it. |
 | PM0018 | Error, Info | A font file cannot be used (Error), or is embedded whole, not subset (Info). |
@@ -54,7 +54,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0024 | Warning, Error in strict | A figure image is missing or refused; the message says why. |
 | PM0025 | Warning, Error in strict | An image is damaged, unsupported, or over 8000000 units; or a page is missing. |
 | PM0026 | Warning, Error in strict, Info | A diagram cannot be drawn (Warning); a note such as low resolution (Info). |
-| PM0027 | Warning | Table columns are too narrow even with long words broken. |
+| PM0027 | Warning | A table breaks words between characters, or scales its text. |
 | PM0029 | Warning | The contents or page references did not settle in {{maxTocPasses}} passes. Shorten them. |
 | PM0030 | Info | A contents page or list is empty: no matching headings, figures, or tables. |
 | PM0031 | Warning | A `wrap=false` code block is too wide even at the smallest size, so it wraps. |
@@ -68,14 +68,14 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 | PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
 | PM0045 | Warning, Error in strict | An equation cannot be drawn and is shown as TeX. |
-| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); the output depends on this machine. |
+| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); output depends on this machine. |
 
 ## Output, accessibility, and signatures
 
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0011 | Warning | An accessibility check found an issue. Fix what the message names. |
-| PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error with PDF/A and empty fields. |
+| PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error: PDF/A empty fields, no box room. |
 | PM0033 | Info | PDF/A or attachments need a date; none is set, so 1970-01-01 is used. Set one. |
 | PM0034 | Warning, Error in strict | The PDF/A check found an issue. Fix what the message names. |
 

@@ -754,4 +754,30 @@ public class PageTemplateTests
         Assert.Equal("back-cover", defaults.BackCoverTemplate);
         Assert.Null(defaults.BlankTemplate);
     }
+
+    /// <summary>
+    ///     Proves that a layer box carries the limits and the layer-relative edges as values: a box without them has none,
+    ///     boxes that give the same limits and edges are equal, and a box with another gap, limit, or fit is not.
+    /// </summary>
+    [Fact]
+    public void PageTemplate_Box_LimitsAndLayerEdges_AreValues()
+    {
+        // Arrange
+        var plain = new EdgeBox(BoxReference.Page, null, null, null, Length.Points(66), null, null);
+        var limited = plain with { MinHeight = Length.Points(20), MaxHeight = Length.Points(200), BottomEdge = new LayerEdge("title", Length.Points(6)) };
+        var same = plain with { MinHeight = Length.Points(20), MaxHeight = Length.Points(200), BottomEdge = new LayerEdge("title", Length.Points(6)) };
+
+        // Act / Assert
+        Assert.Null(plain.MinHeight);
+        Assert.Null(plain.MaxHeight);
+        Assert.Null(plain.TopEdge);
+        Assert.Null(plain.BottomEdge);
+        Assert.False(plain.FitHeight);
+        Assert.Equal(limited, same);
+        Assert.NotEqual(plain, limited);
+        Assert.NotEqual(limited, limited with { BottomEdge = new LayerEdge("title", Length.Points(7)) });
+        Assert.NotEqual(limited, limited with { MaxHeight = Length.Points(201) });
+        Assert.NotEqual(limited, limited with { FitHeight = true });
+        Assert.Equal(Length.Points(150), (new AnchorBox(BoxReference.Page, Anchor.Top, Length.Zero, Length.Zero, null, null) { MaxHeight = Length.Points(150) }).MaxHeight);
+    }
 }

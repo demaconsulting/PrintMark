@@ -94,8 +94,13 @@ PrintMark provides:
   with `{#eq:name}` is numbered "(1)" and `@eq:name` prints "Equation 1"; an equation that cannot be drawn is shown as
   its TeX and reported (`PM0045`, an error with `--strict`), the bookmarks and the title keep the TeX as plain text,
   and `canvasnet-math: false` leaves the dollar signs as text
-- ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths break at `_ . / \ - :` and at camelCase
-  boundaries in table cells and inline code, without a hyphen, and extracted text keeps the original token
+- ✂️ **Long Tokens**: Test names, requirement ids, namespaces, and paths in table cells and inline code go down a fixed
+  ladder, each word only as far as it needs: spaces, then your own break hints (`<wbr>`, a zero-width space, or a soft
+  hyphen `&shy;` that draws a hyphen only where the line breaks), then `_ . / \ - :` and camelCase boundaries (never
+  between a hyphen and a digit), then, only when the table is crowded, all natural points of a short id such as
+  `SYS_REQ-001` (it stays whole at every separator until then), and last between characters (`PM0027`; the widest
+  columns are cut first); text is never clipped, extracted text keeps the original token (no hint character,
+  no drawn hyphen), and a table with too many columns for the page scales its text down as a last resort
 - 🖥️ **Tool and Library**: `printmark book.md -o book.pdf`, a documented API, and built-in help cards (`printmark help`,
   and `PrintMarkHelp` in the library) that teach people and AI agents how to write projects, Markdown, and themes and
   how to read every diagnostic, and an AI agent skill (`.github/skills/printmark/`)

@@ -72,7 +72,13 @@ Layers: `Layer` is an abstract record whose cases are added to and never changed
 overriding it in a derived template), `Z` (under or over the content), `On` (recto or verso only, or both), `When` (a
 field that must be non-empty for the layer to be drawn), `Opacity`, and a `Box`. A `Box` is either an `EdgeBox` (any two
 of left, right, width and of top, bottom, height) or an `AnchorBox` (one of nine anchor points and offsets inward), in
-the page or in the content frame (`BoxReference`). The cases are:
+the page or in the content frame (`BoxReference`). Every box can carry a least and a greatest height (`MinHeight`,
+`MaxHeight`, lengths or null), and an `EdgeBox` can carry its `TopEdge` and `BottomEdge` as `LayerEdge` values (the `Id`
+of another layer of the template and a `Gap`) in place of a distance, and `FitHeight` (`height: auto` with a top and a
+bottom). They are init-only members that are null or false unless a theme gives them, so every box that is written
+without them is the box it was; they take part in the equality of the record. The binder leaves the `Top` or `Bottom` of
+an edge that is a `LayerEdge` null, and the painter replaces the edge by a distance (see *PageLayerPainter Design*). The
+cases are:
 
 | Layer | What it paints |
 | --- | --- |

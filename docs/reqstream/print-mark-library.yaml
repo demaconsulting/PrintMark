@@ -650,13 +650,15 @@ sections:
           The library shall replace each character that no font face of the document can show (neither the face of the
           text nor any face of the fallback chain) by a question mark, and shall report each distinct such character
           once as a warning (PM0035), which a strict build escalates to an error, except the zero-width characters that
-          only allow or forbid a line break, which are not reported.
+          only allow or forbid a line break and the soft hyphen, which are break hints and are not reported.
         tags: [system]
         justification: |
           A character without a glyph would be drawn as an empty box and make the document inaccessible; replacing it
           and warning the author completes the document without hiding the loss, and a build that publishes controlled
-          documents can refuse it in strict mode. A zero-width space or word joiner has no glyph by design, so reporting
-          it would only be noise.
+          documents can refuse it in strict mode. A zero-width space or word joiner has no glyph by design, and the
+          zero-width space and the soft hyphen are the break hints of the author that the line breaker consumes (kept
+          whatever the font covers, so a code font without the glyph still breaks there), so reporting them would only
+          be noise.
         children:
           - PrintMark-Layout-UnencodableCharacters
           - PrintMark-Compiler-StrictModeCharacters
@@ -2189,19 +2191,27 @@ sections:
       - id: PrintMark-Lib-RevisionHistory
         title: >-
           The library shall generate a revision history table from the revisions in the metadata, repeat its header on
-          every page, and show a text when there are no revisions.
+          every page, show a text when there are no revisions, and leave the part out of the document when there are
+          none and the project says show-empty: false.
         tags: [system]
         justification: |
           A controlled document states how it changed. Generating the table from the metadata keeps it equal to the
-          version recorded in the headers and the file properties.
+          version recorded in the headers and the file properties. A document that has no revisions yet must be able to
+          leave out a page that only says so, without a second project file.
         children:
           - PrintMark-Compiler-GeneratedParts
+          - PrintMark-Compiler-OmitEmptyRevisions
+          - PrintMark-ProjectFile-RevisionsShowEmpty
           - PrintMark-Layout-Tables
           - PrintMark-Theming-ContentStyles
           - PrintMark-Theming-RevisionStyles
         tests:
           - PrintMarkLibrary_Revisions_Part_PrintsTheTableAndTheHeading
           - PrintMarkLibrary_Revisions_ManyAndNone_RepeatHeaderAndShowEmptyText
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_IssueReproduction_OneNotTwoPages
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_Omitted_LeavesNoContentsEntryAndMovesPageNumbers
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_Output_IsDeterministicAndPdfAAndPdfUaValid
+          - PrintMarkLibrary_Revisions_ShowEmptyFalse_MetaOverrideCreatesTheFirstRevision_KeepsThePart
 
       - id: PrintMark-Lib-Attachments
         title: >-
@@ -3353,16 +3363,29 @@ sections:
       - id: PrintMark-Lib-LongTokens
         title: >-
           The library shall break a long unbroken token (an identifier, a test name, a requirement id, a namespace, a
-          path) in a table cell or in inline code at its natural points, after an underscore, dot, slash, backslash,
-          hyphen, or colon and at camelCase boundaries, and anywhere when nothing else fits, without a hyphen, so that
-          the text stays inside the margins, extracted and copied text keeps the original token, a table is reported as
-          too narrow (PM0027) only when its content truly cannot fit, a theme switch controls it (on by default for
-          tables and inline code), and the same input gives the same file, which stays PDF/A and accessible.
+          path) in a table cell or in inline code down a strict ladder, each word only as far as it needs: at the
+          author's spaces, then at its natural points (after an underscore, dot, slash, backslash, hyphen, or colon
+          and at camelCase boundaries, never between a hyphen and a digit), then, only when the table still does not
+          fit, at all natural points of short tokens and at the hyphens before digits, and last between characters,
+          without a hyphen, so that the text stays
+          inside the margins, nothing is clipped or dropped, extracted and copied text keeps the original token, a
+          table is reported as too narrow (PM0027) only when words had to be broken between characters (and, when even
+          one character per line does not fit in every column, the text of the table is scaled down and the report
+          says so), a theme switch controls it (on by default for tables and inline code), and the same input gives
+          the same file, which stays PDF/A and accessible; and shall not break a short token of 20 characters or fewer,
+          such as the id REQ-001 or SYS_REQ-001, at a hyphen or at any other separator (an underscore, dot, slash,
+          backslash, colon, or camelCase boundary) while the table fits, in a table or in text, give the column of such
+          ids at least their whole width wherever the table allows it, and let the break-tokens switches of the
+          typography and of the table style decide the hyphens of longer tokens, while the standard Unicode (UAX #14)
+          wrap after a hyphen of a token longer than 20 characters (never before a digit) stays when a switch is off.
         tags: [system]
         justification: |
           Generated trace matrices and reports print long names without spaces, and the Pandoc and WeasyPrint pipeline
           wrapped them. A document that ran them past the margin or reported its tables as too narrow could not replace
-          that pipeline, and a reader who copies a name must get the name that was written.
+          that pipeline, and a reader who copies a name must get the name that was written. The same pipeline kept
+          requirement ids such as REQ-001 whole; an id split over two lines ("REQ-" over "001") is hard to scan and to
+          search in a controlled document, but the protection is a preference that gives way, in a crowded table, before
+          a character break, because no text may be lost.
         children:
           - PrintMark-Layout-BreakTokens
           - PrintMark-Rendering-BreakTokens
@@ -3375,6 +3398,78 @@ sections:
           - PrintMarkLibrary_LongTokens_TruncatedByColumns_StillReportsWhenNothingCanFit
           - PrintMarkLibrary_LongTokens_ThemeSwitches_ControlTableCellsInlineCodeAndText
           - PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant
+          - PrintMarkLibrary_LongTokens_IssueReproduction_RequirementIdsStayWhole
+          - PrintMarkLibrary_LongTokens_ShortIdsAndLongNamesInOneTable_IdsWholeNamesBroken
+          - PrintMarkLibrary_LongTokens_IssueDocument_IsDeterministicAndPdfAAndPdfUaValid
+
+      - id: PrintMark-Lib-BreakLadder
+        title: >-
+          The library shall lay out a table in this order of fallbacks and report it truthfully: every word whole where
+          the table has room (the requirement id REQ-001 beside its row); a long test name broken at its natural points,
+          never before a digit that follows a hyphen; a crowded table with the short ids (also those with an underscore,
+          dot, slash, backslash, colon, or camelCase boundary) broken at their separators before
+          any character is broken, with no report; a 200-character hash broken between characters with one PM0027
+          warning, the other columns unchanged; no natural or hyphen breaks when the table's `break-tokens` switch is
+          off (text is still never clipped); and a table with so many columns that not even one character per line fits
+          in each, laid out with the text scaled down so that every glyph stays inside its cell, valid for PDF/UA, with
+          the distinct PM0027 message that suggests a landscape part or fewer columns; and the same file for the same
+          input, valid PDF/A and PDF/UA.
+        tags: [system]
+        justification: |
+          The owner of a controlled document needs a single, predictable order in which a table gives up whole words,
+          and needs to be told when it had to break characters or shrink text, so that a reader never meets a clipped
+          or overlapping cell and a requirement id is split only when nothing else fits.
+        children:
+          - PrintMark-Layout-BreakTokens
+        tests:
+          - PrintMarkLibrary_Ladder_RoomForEverything_IdsAndNamesWhole
+          - PrintMarkLibrary_Ladder_LongTestName_BreaksAtNaturalPointsNeverBeforeADigit
+          - PrintMarkLibrary_Ladder_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak
+          - PrintMarkLibrary_Ladder_ShortIdsWithAnySeparator_WholeWithRoomAndBrokenAtSeparatorsWhenCrowded
+          - PrintMarkLibrary_Ladder_TwoHundredCharacterHash_CharacterBreaksWithPm0027
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse
+          - PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInATableCell
+          - PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInProse
+          - PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage
+          - PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid
+
+      - id: PrintMark-Lib-BreakHints
+        title: >-
+          The library shall let the author control where a long word breaks: the HTML tag `<wbr>` and the zero-width
+          space U+200B are invisible break opportunities, and the soft hyphen `&shy;` (U+00AD) is an optional hyphen
+          that is drawn, in the font of its run, only when a line breaks there; in paragraphs, headings, table cells,
+          and inline code (the typed characters in a backtick code span, and `<wbr>` and `&shy;` inside the element
+          `<code>`; inside a backtick code span the markup stays literal, as CommonMark says); `<wbr>` is not reported;
+          the hints are tried before the automatic natural break points, a table column needs only its widest piece
+          between hints (the hyphen included); extracted and copied text has the original word, without hint
+          characters and without the drawn hyphen; nothing is clipped or dropped; a hint never reaches a title, an
+          outline entry, an entry of the contents or of a list, a caption, an alternative text, an anchor, or the
+          description of a link (the description of a link whose text a line broke at a hint is the original text, not
+          its pieces and not the hyphen that was drawn); and the same input gives the same file, valid PDF/A and PDF/UA.
+        tags: [system]
+        justification: |
+          A generated name or a long identifier has places where a break reads well, and only the author knows them.
+          The same tags work in HTML and in the Pandoc and WeasyPrint pipeline that this tool replaces, so a document
+          that uses them must keep its breaks, and a reader must be able to copy the word that was written. The
+          hint wording of the names is extended after a review found that the description of a link leaked the drawn
+          hyphen of a soft hyphen; nothing that was required before is weakened.
+        children:
+          - PrintMark-Layout-BreakHints
+          - PrintMark-MarkdownParser-WbrHint
+        tests:
+          - PrintMarkLibrary_BreakHints_Paragraph_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_TableCell_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_InlineCode_BreakAtTheHintsAndExtractWhole
+          - PrintMarkLibrary_BreakHints_BacktickCodeSpan_KeepsTheMarkupLiteral
+          - PrintMarkLibrary_BreakHints_CrowdedTable_ColumnsNeedOnlyTheWidestPiece
+          - PrintMarkLibrary_BreakHints_TableCell_HintComesBeforeNaturalPoints
+          - PrintMarkLibrary_BreakHints_Heading_TitleAndAnchorHaveNoHints
+          - PrintMarkLibrary_BreakHints_Names_TitleOutlineContentsCaptionsAndAltTextHaveNoHints
+          - PrintMarkLibrary_BreakHints_LinkText_DescriptionIsTheOriginalTextWithoutAHyphen
+          - PrintMarkLibrary_BreakHints_Output_IsDeterministicAndPdfAAndPdfUaValid
 
       - id: PrintMark-Lib-Appendices
         title: >-
@@ -3540,3 +3635,66 @@ sections:
           - PrintMarkLibraryFenceAndLinkParity_AnchorOfTwoOtherFiles_IsReportedWithTheFiles
           - PrintMarkLibraryFenceAndLinkParity_PandocDefaults_LinkToHeadingOfOtherFile
           - PrintMarkLibraryFenceAndLinkParity_LinksToOtherFiles_AreDeterministicAndPdfACompliant
+
+      - id: PrintMark-Lib-SignatoryRowFields
+        title: >-
+          The library shall let a row of the stacked signatory layout write the heading of the group of its signer
+          (`{group}`), the place of the signer in its group counted from one (`{index}`), and the number of the signer
+          over the document (`{n}`), also in a conditional group and as a column of the table layout, so that every
+          signing line can begin with its group; let a key of the signer win over these fields and these fields win over
+          a key of the document; and report a field of a row that no signer, no row field, and no metadata defines, and
+          that has no default, as PM0015, a warning that is an error in a strict build; and give a file that stays
+          PDF/A and accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled document shows the group (Author, Approver) beside every signing line; without a field for it
+          the label could be written once per group only, and a misspelled field silently printed nothing, even in a
+          strict build, which is easy to miss in an approval block.
+        children:
+          - PrintMark-Layout-SignatoryRowFields
+          - PrintMark-Theming-FieldNames
+        tests:
+          - PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup
+          - PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic
+          - PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode
+          - PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField
+
+      - id: PrintMark-Lib-SignatoryLayerLimits
+        title: >-
+          The library shall let the signatories layer of a page template take the height of its signers inside the
+          content area (a box fixed at its bottom ending there and growing up only to the top of the content area, a box
+          fixed at its top stopping at the bottom of the area), be bounded by `min-height`, `max-height`, and, with a
+          top, a bottom, and `height: auto`, by its top, let other layers be placed against its edges
+          (`bottom: {above: id}`, `top: {below: id}`) and follow it, continue the signers that do not fit on the pages
+          that follow so that none is dropped, refuse a reference to a layer that is not there, to itself, or in a
+          circle, and give a file that stays PDF/A and accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          The cover of a controlled document has its approvals block at the foot with a Date line above it; a block
+          that grew over the title, or a Date line that did not follow it, could not be used for such a document.
+        children:
+          - PrintMark-Layout-SignatoryLayerBounds
+          - PrintMark-Layout-LayerRelativeEdges
+          - PrintMark-Theming-LayerBoxLimits
+          - PrintMark-Theming-LayerRelativeEdges
+        tests:
+          - PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues
+          - PrintMarkLibrary_SignatoriesLayerBox_MaxHeight_LimitsTheBoxAndContinues
+          - PrintMarkLibrary_SignatoriesLayerBox_IssueCover_IsDeterministicPdfAAndAccessible
+          - PrintMarkLibrary_SignatoriesLayerBox_BadLayerReferences_AreRefusedWithPM0012
+          - PrintMarkLibrary_SignatoriesLayerBox_DisabledTarget_IsRefused
+          - PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle
+
+      - id: PrintMark-Lib-SignatoryLayerNoLoss
+        title: >-
+          The library shall never leave a signer out of the signatories layer of a page template without a word: a box
+          with signers but no room for a signer column (a zero width, or padding as wide as the box) is an error in
+          every mode, a box that is lower than one signer continues every signer, once and in order, on the pages that
+          follow, and a layer that was placed against the signatories layer is placed on the continuation pages, which
+          do not have that layer, as if the edge was not written, so that a strict build still succeeds.
+        tags: [system]
+        justification: |
+          A controlled document with a signer missing from its approvals block, or a build that fails on the pages that
+          carry the rest of them, is a defect that an author cannot find in a long document.
+        children:
+          - PrintMark-Layout-SignatoryLayerNoLoss

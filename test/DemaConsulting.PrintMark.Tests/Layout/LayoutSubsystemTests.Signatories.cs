@@ -142,7 +142,46 @@ public partial class LayoutSubsystemTests
             ["Signatures", "Signers", "Fixed text", "Ann Author", "{x}", "Fixed text", "Role: Writer", "Writer", "Bob BossWriter", "{x}"],
             ContentLines(layout));
         Assert.Equal(2, SignRules(layout).Count);
+
+        // Assert: the only report is the one for the field that nothing defines (issue 60), and the omitted rows add none
+        var reported = Assert.Single(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(DiagnosticCodes.MissingField, reported.Code);
+        Assert.Contains("'{ghost}'", reported.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that the rows of the stacked layout have the group heading, the place in the group (starting again in each
+    ///     group), and the document-wide number on the row of every signer (issue 60), also with the signers of a group that
+    ///     rolls over to a second page, with no report, while a field that nothing defines is reported once.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_StackedSignatories_RowFields_GroupIndexAndNumber_AreOnEverySignersRow()
+    {
+        // Arrange: one author and thirty approvers, so that the approvers need two pages
+        const string keys = "signatories:\n  layout: stacked\n  groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]\n";
+        static MetaList People(string prefix, int count) =>
+            new(Enumerable.Range(1, count).Select(i => (MetaValue)new MetaMap([new KeyValuePair<string, MetaValue>("name", new MetaScalar(prefix + " " + i))])));
+        var metadata = MetaMap.Empty.With("title", new MetaScalar("Sign")).With("author", People("Ann", 1)).With("approver", People("Bob", 30));
+        var theme = TemplateTheme(keys + "  rows: [\"{group} {index}/{n}  {signature-line:60pt}\", \"{name}\"]\n");
+        var unknown = TemplateTheme(keys + "  rows: [\"{group.heading} {signature-line:60pt}\", \"{name}\"]\n");
+
+        // Act
+        var layout = LaySigners(theme, metadata);
+        var reported = LaySigners(unknown, metadata);
+
+        // Assert: every signing line starts with its own group, the numbers restart per group and count over the document
+        var lines = ContentLines(layout).Select(line => line.Trim()).ToList();
+        var signing = lines.Where(line => line.StartsWith("Author ", StringComparison.Ordinal) && line.Contains('/', StringComparison.Ordinal)
+            || line.StartsWith("Approver ", StringComparison.Ordinal) && line.Contains('/', StringComparison.Ordinal)).ToList();
+        Assert.Equal(31, signing.Count);
+        Assert.Equal("Author 1/1", signing[0]);
+        Assert.Equal(Enumerable.Range(1, 30).Select(i => $"Approver {i}/{i + 1}"), signing.Skip(1));
+        Assert.True(layout.PageCount >= 3);
         Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+
+        // Assert: the unknown field is reported once, whatever the number of signers
+        var report = Assert.Single(reported.Diagnostics, d => d.Code == DiagnosticCodes.MissingField && d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(DiagnosticSeverity.Warning, report.Severity);
     }
 
     /// <summary>

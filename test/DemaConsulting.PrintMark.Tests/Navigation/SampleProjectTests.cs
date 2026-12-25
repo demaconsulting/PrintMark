@@ -366,6 +366,12 @@ public class SampleProjectTests
         Assert.Contains(", Head of field service", cover, StringComparison.Ordinal);
         Assert.Contains("Approvals (continued)", pdf.FoldedText(1), StringComparison.Ordinal);
         Assert.Contains("E. Brandt", pdf.FoldedText(1), StringComparison.Ordinal);
+
+        // Assert: the box ends 0.4 inch above the foot of the content area and the Issued line stands above its top
+        var box = pdf.Rectangles(0).Where(r => r.Width > 400 && r.Height > 40).OrderByDescending(r => r.Height).First();
+        Assert.Equal(792 - (0.9 * 72) - (0.4 * 72), box.Top + box.Height + 0.375, 0.5);
+        var issued = pdf.Lines(0).First(l => l.Text.StartsWith("Issued:", StringComparison.Ordinal));
+        Assert.InRange(box.Top - issued.Bottom, 0, 12);
         var last = pdf.PageCount - 1;
         var part = System.Text.RegularExpressions.Regex.Replace(pdf.FoldedText(last - 1) + " " + pdf.FoldedText(last), @"\\[sd]\d+\\|_+", string.Empty);
         Assert.Contains("Prepared by:", part, StringComparison.Ordinal);

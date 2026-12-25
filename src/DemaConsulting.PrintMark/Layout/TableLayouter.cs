@@ -6,14 +6,18 @@ namespace DemaConsulting.PrintMark.Layout;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Every column has a narrowest width (its longest unbreakable word, plus padding) and a widest width (its
-///         longest cell on a single line, plus padding). A table that fits at the widest widths uses them; a table
-///         that does not fit gives each column its narrowest width and shares what is left in proportion to how much
-///         wider the column would like to be, so that long text wraps and short columns stay short. When even the narrowest widths
-///         do not fit, the columns are scaled down and words are broken between characters. Where the tokens of the cells may
-///         break at their natural points (after <c>_ . / \ - :</c> and at camelCase boundaries), a table whose whole words do
-///         not fit shares the width between the narrowest widths of the broken tokens instead (the hard minimum), and the
-///         columns are squeezed only when even those do not fit.
+///         Every column has a widest width (its longest cell on a single line, plus padding) and five narrower widths, one
+///         for each rung of the break ladder (see <see cref="ColumnTiers"/>): the width at which every word stays whole, the
+///         width at which the author's break hints are used, the width at which long tokens break at their natural points,
+///         the width at which all natural points of short tokens and the hyphens before digits also break, and the floor,
+///         one character per line. A table that
+///         fits at the widest widths uses them. Otherwise the table takes the first rung whose narrow widths fit and shares
+///         the width between the widths of the rung before and the rung itself, so each column gives up width only in
+///         proportion to what it can give at that rung: a column of short IDs gives last, and a column of long test names
+///         gives first. The one exception is the last step, below the hyphen rung and down to one character per line
+///         (rung 5): it takes the room from the widest columns first, not in proportion, so that a column whose words fit
+///         at the hyphen rung is not cut because another column holds a word far wider than the page. When even the floors
+///         do not fit, the result says that the text of the table has to be scaled down.
 ///     </para>
 ///     <para>
 ///         All members are pure functions of their arguments and safe for concurrent use.
@@ -22,17 +26,83 @@ namespace DemaConsulting.PrintMark.Layout;
 internal static class TableLayouter
 {
     /// <summary>
+    ///     The rung of <see cref="TableFit"/> at which the columns break between characters (the fifth rung of the break
+    ///     ladder).
+    /// </summary>
+    internal const int CharacterRung = 5;
+
+    /// <summary>
+    ///     The rung of <see cref="TableFit"/> at which even one character per line does not fit and the text is scaled down.
+    /// </summary>
+    internal const int ScaledRung = 6;
+
+    /// <summary>
     ///     A measured cell: where it starts, how many columns it spans, and how narrow and how wide it can be.
     /// </summary>
     /// <param name="Column">The zero-based index of the first column of the cell.</param>
     /// <param name="Span">The number of columns of the cell, at least 1.</param>
-    /// <param name="Min">The narrowest width of the cell including padding.</param>
+    /// <param name="Min">The narrowest width of the cell including padding when every word stays whole.</param>
     /// <param name="Max">The widest width of the cell including padding.</param>
-    /// <param name="HardMin">
-    ///     The narrowest width of the cell including padding when its long tokens break at their natural points, or
-    ///     <see langword="null"/> when it is the same as <paramref name="Min"/>.
+    /// <param name="HintMin">The narrowest width including padding when the pieces between break hints are the units, or <see langword="null"/> when it is the same as <paramref name="Min"/>.</param>
+    /// <param name="NaturalMin">The narrowest width including padding when long tokens break at their natural points, or <see langword="null"/> when it is the same as <paramref name="HintMin"/>.</param>
+    /// <param name="HyphenMin">The narrowest width including padding when the natural points of short tokens and the hyphens before digits break too, or <see langword="null"/> when it is the same as <paramref name="NaturalMin"/>.</param>
+    /// <param name="GlyphMin">The narrowest width including padding when the text breaks between characters (one glyph per line), or <see langword="null"/> when it is the same as <paramref name="HyphenMin"/>.</param>
+    internal readonly record struct CellMeasure(
+        int Column,
+        int Span,
+        double Min,
+        double Max,
+        double? HintMin = null,
+        double? NaturalMin = null,
+        double? HyphenMin = null,
+        double? GlyphMin = null);
+
+    /// <summary>
+    ///     The widths of every column of a table at each rung of the break ladder, in points including padding.
+    /// </summary>
+    /// <remarks>
+    ///     In every column each width is never above the one before it: <see cref="Whole"/>, <see cref="Hint"/>,
+    ///     <see cref="Natural"/>, <see cref="Hyphen"/>, <see cref="Glyph"/>; and <see cref="Max"/> is never below
+    ///     <see cref="Whole"/>. A column's width at a rung is the widest that any of its cells needs at that rung, so a
+    ///     column follows the lowest rung that its words really need.
+    /// </remarks>
+    /// <param name="Max">The widest width of each column.</param>
+    /// <param name="Whole">The narrowest width of each column when every word stays whole (rung 1).</param>
+    /// <param name="Hint">The narrowest width of each column when the pieces between break hints are the units (rung 2).</param>
+    /// <param name="Natural">The narrowest width of each column when long tokens break at their natural points (rung 3).</param>
+    /// <param name="Hyphen">The narrowest width of each column when the natural points of short tokens and the hyphens before digits break too (rung 4).</param>
+    /// <param name="Glyph">The narrowest width of each column at one glyph per line, the floor (rung 5).</param>
+    internal sealed record ColumnTiers(double[] Max, double[] Whole, double[] Hint, double[] Natural, double[] Hyphen, double[] Glyph)
+    {
+        /// <summary>
+        ///     Gets the five minimums in the order of the rungs.
+        /// </summary>
+        internal IReadOnlyList<double[]> Minimums => [Whole, Hint, Natural, Hyphen, Glyph];
+    }
+
+    /// <summary>
+    ///     The outcome of fitting the columns of a table into its width.
+    /// </summary>
+    /// <param name="Widths">The width of each column; they add up to the table width, or to less when the content is narrower and the table is not full width.</param>
+    /// <param name="Rung">
+    ///     The rung of the break ladder that the table needs: 1 when every word fits whole (or the table is wide enough for the
+    ///     widest widths), 2 for break hints, 3 for natural points, 4 for the natural points of short tokens, 5 when words have to be
+    ///     broken between characters, and 6 when even one character per line does not fit.
     /// </param>
-    internal readonly record struct CellMeasure(int Column, int Span, double Min, double Max, double? HardMin = null);
+    /// <param name="Scale">The factor by which the text (and the padding) must shrink for the floors to fit; 1 unless <paramref name="Rung"/> is 6.</param>
+    internal readonly record struct TableFit(double[] Widths, int Rung, double Scale)
+    {
+        /// <summary>
+        ///     Gets a value indicating whether some word is broken between characters (rung 5 or 6): a column is narrower
+        ///     than the widest stretch that the rungs before leave in it.
+        /// </summary>
+        public bool BreaksCharacters => Rung >= CharacterRung;
+
+        /// <summary>
+        ///     Gets a value indicating whether the text has to be scaled down because even one character per line does not fit.
+        /// </summary>
+        public bool NeedsScaling => Rung >= ScaledRung;
+    }
 
     /// <summary>
     ///     Tolerance in points below which a width difference is not worth reporting.
@@ -40,7 +110,8 @@ internal static class TableLayouter
     private const double Tolerance = 0.01;
 
     /// <summary>
-    ///     Computes the narrowest and widest width of every column from the cells.
+    ///     Computes the narrowest and widest width of every column from the cells (the narrowest width is the one at which
+    ///     every word stays whole).
     /// </summary>
     /// <remarks>
     ///     Cells of one column decide it; a cell that spans several columns only widens them (evenly) when the columns
@@ -53,41 +124,47 @@ internal static class TableLayouter
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="cells"/> is null.</exception>
     public static (double[] Min, double[] Max) MeasureColumns(int columns, IEnumerable<CellMeasure> cells, double floor)
     {
-        var (min, max, _) = MeasureColumnsWithBreaks(columns, cells, floor);
-        return (min, max);
+        var tiers = MeasureColumnTiers(columns, cells, floor);
+        return (tiers.Whole, tiers.Max);
     }
 
     /// <summary>
-    ///     Computes the narrowest and widest width of every column from the cells, and the narrowest width when the long
-    ///     tokens of the cells break at their natural points.
+    ///     Computes the widest width of every column from the cells, and its narrow width at each of the five rungs of the
+    ///     break ladder.
     /// </summary>
     /// <remarks>
-    ///     Cells of one column decide it; a cell that spans several columns only widens them (evenly) when the columns
-    ///     together are narrower than the cell needs. The hard minimum of a column is never above its narrowest width.
+    ///     Cells of one column decide it; a cell that spans several columns only widens them (evenly) by what they lack, at
+    ///     every rung. In every column each rung is never wider than the one before.
     /// </remarks>
     /// <param name="columns">The number of columns.</param>
     /// <param name="cells">The measured cells of all rows.</param>
     /// <param name="floor">The smallest width of any column (the padding of a cell).</param>
-    /// <returns>The narrowest width, the widest width, and the hard minimum of each column.</returns>
+    /// <returns>The widths of each column.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="cells"/> is null.</exception>
-    public static (double[] Min, double[] Max, double[] HardMin) MeasureColumnsWithBreaks(int columns, IEnumerable<CellMeasure> cells, double floor)
+    public static ColumnTiers MeasureColumnTiers(int columns, IEnumerable<CellMeasure> cells, double floor)
     {
         ArgumentNullException.ThrowIfNull(cells);
 
-        var min = new double[columns];
         var max = new double[columns];
-        var hard = new double[columns];
-        Array.Fill(min, floor);
+        var minimums = new double[5][];
+        for (var k = 0; k < minimums.Length; k++)
+        {
+            minimums[k] = new double[columns];
+            Array.Fill(minimums[k], floor);
+        }
+
         Array.Fill(max, floor);
-        Array.Fill(hard, floor);
         var list = cells.Where(cell => cell.Column >= 0 && cell.Column < columns).ToList();
 
         // Cells of one column first, because they alone decide it
         foreach (var cell in list.Where(cell => cell.Span <= 1))
         {
-            min[cell.Column] = Math.Max(min[cell.Column], cell.Min);
             max[cell.Column] = Math.Max(max[cell.Column], cell.Max);
-            hard[cell.Column] = Math.Max(hard[cell.Column], Math.Min(cell.HardMin ?? cell.Min, cell.Min));
+            var cellTiers = CellTiers(cell);
+            for (var k = 0; k < minimums.Length; k++)
+            {
+                minimums[k][cell.Column] = Math.Max(minimums[k][cell.Column], cellTiers[k]);
+            }
         }
 
         // A spanning cell widens its columns evenly by what they lack
@@ -95,23 +172,200 @@ internal static class TableLayouter
         {
             var last = Math.Min(cell.Column + cell.Span, columns);
             var span = last - cell.Column;
-            Spread(min, cell.Column, span, cell.Min);
             Spread(max, cell.Column, span, cell.Max);
-            Spread(hard, cell.Column, span, Math.Min(cell.HardMin ?? cell.Min, cell.Min));
+            var cellTiers = CellTiers(cell);
+            for (var k = 0; k < minimums.Length; k++)
+            {
+                Spread(minimums[k], cell.Column, span, cellTiers[k]);
+            }
         }
 
-        // The widest width is never below the narrowest, and the hard minimum never above it
+        // The widest width is never below the narrowest, and every rung is never above the one before it
         for (var i = 0; i < columns; i++)
         {
-            max[i] = Math.Max(max[i], min[i]);
-            hard[i] = Math.Min(hard[i], min[i]);
+            max[i] = Math.Max(max[i], minimums[0][i]);
+            for (var k = 1; k < minimums.Length; k++)
+            {
+                minimums[k][i] = Math.Min(minimums[k][i], minimums[k - 1][i]);
+            }
         }
 
-        return (min, max, hard);
+        return new ColumnTiers(max, minimums[0], minimums[1], minimums[2], minimums[3], minimums[4]);
     }
 
     /// <summary>
-    ///     Allocates the width of the table to its columns.
+    ///     Gets the five narrow widths of a cell, each never above the one before it and a missing one taken from the one
+    ///     before.
+    /// </summary>
+    private static double[] CellTiers(CellMeasure cell)
+    {
+        var whole = cell.Min;
+        var hint = Math.Min(cell.HintMin ?? whole, whole);
+        var natural = Math.Min(cell.NaturalMin ?? hint, hint);
+        var hyphen = Math.Min(cell.HyphenMin ?? natural, natural);
+        var glyph = Math.Min(cell.GlyphMin ?? hyphen, hyphen);
+        return [whole, hint, natural, hyphen, glyph];
+    }
+
+    /// <summary>
+    ///     Fits the columns of a table into its width, going down the break ladder only as far as the table needs.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A table that fits at the widest widths keeps them (a full-width table grows them in proportion). Otherwise
+    ///         the table takes the first rung whose narrow widths add up to no more than the width, and shares the width
+    ///         between the narrow widths of the rung before (what a column would like) and the narrow widths of that rung
+    ///         (what it needs), so each column gives up width only in proportion to what it can give at that rung. The last
+    ///         step, from the hyphen rung down to one glyph per line, belongs to breaking between characters: it shrinks the
+    ///         widest columns first (see <c>WaterFill</c>), so a column whose words fit at the hyphen rung is not cut because
+    ///         another column holds a word far wider than the page; no column is ever narrower than its floor. When even the
+    ///         floors do not fit, the result has the rung 6, a scale that makes them fit, and the floors scaled by it.
+    ///     </para>
+    ///     <para>
+    ///         When the source gave relative widths they are honored: a column that is too narrow for a rung takes what it
+    ///         needs from the columns that have more, rung by rung, and the table takes the first rung at which that works.
+    ///     </para>
+    /// </remarks>
+    /// <param name="tiers">The widths of the columns at the rungs.</param>
+    /// <param name="relative">
+    ///     The width of each column as a fraction of the table when the source gave them, or <see langword="null"/>
+    ///     to size the columns by their content.
+    /// </param>
+    /// <param name="width">The width available to the table.</param>
+    /// <param name="fullWidth">Whether the table fills <paramref name="width"/> even when its content needs less.</param>
+    /// <returns>The widths, the rung, and the scale.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    public static TableFit Fit(ColumnTiers tiers, IReadOnlyList<double?>? relative, double width, bool fullWidth)
+    {
+        ArgumentNullException.ThrowIfNull(tiers);
+
+        var count = tiers.Whole.Length;
+        if (count == 0)
+        {
+            return new TableFit([], 1, 1);
+        }
+
+        var minimums = tiers.Minimums;
+
+        // The source gave the widths: honor them (renormalized when they do not add up to the whole); a column that would
+        // be too narrow for a rung takes what it needs from the columns that have more than they need
+        if (relative is not null && relative.Count == count && relative.All(value => value is > 0))
+        {
+            var total = relative.Sum(value => value!.Value);
+            for (var k = 0; k < minimums.Count; k++)
+            {
+                var lifted = LiftNarrowColumns(Relative(relative, total, width), minimums[k], out var squeezed);
+                if (!squeezed)
+                {
+                    return new TableFit(lifted, k + 1, 1);
+                }
+            }
+
+            return Scaled(minimums[^1], width);
+        }
+
+        var sumMax = tiers.Max.Sum();
+        if (sumMax <= width + Tolerance)
+        {
+            // Everything fits unwrapped; a full-width table grows its columns in proportion
+            var scale = fullWidth && sumMax > 0 ? width / sumMax : 1;
+            var widths = new double[count];
+            for (var i = 0; i < count; i++)
+            {
+                widths[i] = tiers.Max[i] * scale;
+            }
+
+            return new TableFit(widths, 1, 1);
+        }
+
+        // The first rung whose narrow widths fit
+        for (var k = 0; k < minimums.Count; k++)
+        {
+            var sum = minimums[k].Sum();
+            if (sum > width + Tolerance)
+            {
+                continue;
+            }
+
+            if (k == 0)
+            {
+                if (sum < width)
+                {
+                    // In between: every column gets its narrowest width and the rest goes to the columns that want more
+                    return new TableFit(Share(minimums[0], tiers.Max, width), 1, 1);
+                }
+
+                // The words fit exactly (within the tolerance)
+                var exact = new double[count];
+                for (var i = 0; i < count; i++)
+                {
+                    exact[i] = minimums[0][i] * width / sum;
+                }
+
+                return new TableFit(exact, 1, 1);
+            }
+
+            return new TableFit(k == minimums.Count - 1 ? WaterFill(minimums[k - 1], minimums[k], width) : Interpolate(minimums[k - 1], minimums[k], width), k + 1, 1);
+        }
+
+        return Scaled(minimums[^1], width);
+    }
+
+    /// <summary>
+    ///     Gives every column a width between its floor and its upper width so that the widths add up to the table, taking the
+    ///     room from the widest columns first: no column is wider than a common level unless its floor is, and a column that
+    ///     is not above the level keeps its whole upper width.
+    /// </summary>
+    /// <remarks>
+    ///     This is the step from the hyphen rung down to the floors (breaking between characters): a word descends only as
+    ///     far as it needs, so a column whose words fit at the hyphen rung is not cut because another column holds a word
+    ///     that is far wider than the page.
+    /// </remarks>
+    /// <param name="upper">The width each column has at most (its hyphen rung).</param>
+    /// <param name="floor">The width each column has at least (one glyph); their sum must not exceed <paramref name="width"/>.</param>
+    /// <param name="width">The width of the table; it lies between the sums of <paramref name="floor"/> and <paramref name="upper"/>.</param>
+    /// <returns>The widths, which add up to <paramref name="width"/> (to the sum of <paramref name="floor"/> when the table is narrower, and to that of <paramref name="upper"/> when it is wider).</returns>
+    private static double[] WaterFill(IReadOnlyList<double> upper, IReadOnlyList<double> floor, double width)
+    {
+        var count = upper.Count;
+        double SumAt(double level)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < count; i++)
+            {
+                sum += Math.Clamp(level, floor[i], Math.Max(upper[i], floor[i]));
+            }
+
+            return sum;
+        }
+
+        // The level is where the sum of the clamped widths reaches the table; the sum is piecewise linear in the level, so
+        // look for the piece between two neighboring breakpoints and solve it exactly
+        var points = floor.Concat(upper).Distinct().Order().ToArray();
+        var level = points.Length > 0 ? points[^1] : 0;
+        for (var j = 0; j + 1 < points.Length; j++)
+        {
+            var low = SumAt(points[j]);
+            var high = SumAt(points[j + 1]);
+            if (width <= high)
+            {
+                level = high > low ? points[j] + ((points[j + 1] - points[j]) * (width - low) / (high - low)) : points[j];
+                break;
+            }
+        }
+
+        var widths = new double[count];
+        for (var i = 0; i < count; i++)
+        {
+            widths[i] = Math.Clamp(level, floor[i], Math.Max(upper[i], floor[i]));
+        }
+
+        return widths;
+    }
+
+    /// <summary>
+    ///     Allocates the width of the table to its columns for the narrowest and widest widths alone (no break ladder): a
+    ///     table that does not fit at the narrowest widths is squeezed.
     /// </summary>
     /// <param name="min">The narrowest width of each column.</param>
     /// <param name="max">The widest width of each column.</param>
@@ -122,14 +376,7 @@ internal static class TableLayouter
     /// <param name="width">The width available to the table.</param>
     /// <param name="fullWidth">Whether the table fills <paramref name="width"/> even when its content needs less.</param>
     /// <param name="squeezed">
-    ///     Receives <see langword="true"/> when a column is narrower than its narrowest width, so that words have to be broken;
-    ///     when <paramref name="hardMin"/> is given, only when a column is narrower than its hard minimum.
-    /// </param>
-    /// <param name="hardMin">
-    ///     The narrowest width of each column when long tokens break at their natural points, or <see langword="null"/> when
-    ///     tokens are not broken that way. A table whose columns fit at their narrowest widths is laid out as if this were
-    ///     null; a table that does not fit shares the width between the hard minimums, so that long tokens break at their
-    ///     natural points and the table is not reported as squeezed.
+    ///     Receives <see langword="true"/> when a column is narrower than its narrowest width, so that words have to be broken.
     /// </param>
     /// <returns>The width of each column; they add up to <paramref name="width"/>, or to less when the content is narrower and the table is not full width.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
@@ -139,72 +386,57 @@ internal static class TableLayouter
         IReadOnlyList<double?>? relative,
         double width,
         bool fullWidth,
-        out bool squeezed,
-        IReadOnlyList<double>? hardMin = null)
+        out bool squeezed)
     {
         ArgumentNullException.ThrowIfNull(min);
         ArgumentNullException.ThrowIfNull(max);
 
-        var count = min.Count;
-        var widths = new double[count];
-        squeezed = false;
-        if (count == 0)
+        // The same arithmetic as Fit with a single rung: the floor is the narrowest width
+        var narrow = min.ToArray();
+        var fit = Fit(new ColumnTiers(max.ToArray(), narrow, narrow, narrow, narrow, narrow), relative, width, fullWidth);
+        squeezed = fit.NeedsScaling;
+        return fit.Widths;
+    }
+
+    /// <summary>
+    ///     Makes the result for a table whose floors do not fit: the floors scaled down to the table width.
+    /// </summary>
+    /// <param name="floors">The narrowest width of each column.</param>
+    /// <param name="width">The width of the table.</param>
+    /// <returns>The scaled floors, the rung 6, and the scale.</returns>
+    private static TableFit Scaled(IReadOnlyList<double> floors, double width)
+    {
+        var sum = floors.Sum();
+        var scale = sum > 0 ? Math.Max(width, 0) / sum : 1;
+        var widths = new double[floors.Count];
+        for (var i = 0; i < widths.Length; i++)
         {
-            return widths;
+            widths[i] = floors[i] * scale;
         }
 
-        // The source gave the widths: honor them (renormalized when they do not add up to the whole); a column that
-        // would be too narrow for its longest word takes what it needs from the columns that have more than they need
-        if (relative is not null && relative.Count == count && relative.All(value => value is > 0))
-        {
-            var total = relative.Sum(value => value!.Value);
-            widths = Relative(relative, total, width);
-            widths = LiftNarrowColumns(widths, min, width, out squeezed);
-            if (squeezed && hardMin is not null)
-            {
-                // The whole words do not fit: lift the columns only to what their tokens need when broken
-                widths = LiftNarrowColumns(Relative(relative, total, width), hardMin, width, out squeezed);
-            }
+        return new TableFit(widths, ScaledRung, scale);
+    }
 
-            return widths;
+    /// <summary>
+    ///     Gives every column a width between a lower and an upper width so that the widths add up to the table: each
+    ///     column falls below its upper width in proportion to how much room it has between the two.
+    /// </summary>
+    /// <param name="upper">The width each column has when the table is wide enough.</param>
+    /// <param name="lower">The width each column has at least; their sum must not exceed <paramref name="width"/>.</param>
+    /// <param name="width">The width of the table; it lies between the sums of <paramref name="lower"/> and <paramref name="upper"/>.</param>
+    /// <returns>The widths, which add up to <paramref name="width"/> (to the sum of <paramref name="lower"/> when the table is narrower, and to that of <paramref name="upper"/> when it is wider).</returns>
+    private static double[] Interpolate(IReadOnlyList<double> upper, IReadOnlyList<double> lower, double width)
+    {
+        var widths = new double[upper.Count];
+        var sumLower = lower.Sum();
+        var room = upper.Sum() - sumLower;
+        var share = room > 0 ? Math.Clamp((width - sumLower) / room, 0, 1) : 0;
+        for (var i = 0; i < widths.Length; i++)
+        {
+            widths[i] = lower[i] + ((upper[i] - lower[i]) * share);
         }
 
-        var sumMin = min.Sum();
-        var sumMax = max.Sum();
-        if (sumMax <= width + Tolerance)
-        {
-            // Everything fits unwrapped; a full-width table grows its columns in proportion
-            var scale = fullWidth && sumMax > 0 ? width / sumMax : 1;
-            for (var i = 0; i < count; i++)
-            {
-                widths[i] = max[i] * scale;
-            }
-
-            return widths;
-        }
-
-        if (sumMin >= width)
-        {
-            // The words do not fit; when the tokens can break at natural points and then fit, every column keeps what its
-            // tokens need broken and the rest goes to the columns that want more
-            if (hardMin is not null && sumMin > width + Tolerance && hardMin.Sum() <= width + Tolerance)
-            {
-                return Share(hardMin, max, width);
-            }
-
-            // Not even the words fit: scale the narrowest widths down to the table
-            squeezed = sumMin > width + Tolerance;
-            var scale = width / sumMin;
-            for (var i = 0; i < count; i++)
-            {
-                widths[i] = min[i] * scale;
-            }
-
-            return widths;
-        }
-
-        // In between: every column gets its narrowest width and the rest goes to the columns that want more
-        return Share(min, max, width);
+        return widths;
     }
 
     /// <summary>
@@ -252,10 +484,9 @@ internal static class TableLayouter
     /// </summary>
     /// <param name="widths">The wanted widths; changed in place.</param>
     /// <param name="min">The narrowest widths.</param>
-    /// <param name="width">The width of the table.</param>
-    /// <param name="squeezed">Receives <see langword="true"/> when the narrowest widths together exceed the table width.</param>
-    /// <returns>The widths, which add up to <paramref name="width"/>.</returns>
-    private static double[] LiftNarrowColumns(double[] widths, IReadOnlyList<double> min, double width, out bool squeezed)
+    /// <param name="squeezed">Receives <see langword="true"/> when the narrowest widths together exceed the table width (the widths are then not changed).</param>
+    /// <returns>The widths, which add up to the table width.</returns>
+    private static double[] LiftNarrowColumns(double[] widths, IReadOnlyList<double> min, out bool squeezed)
     {
         squeezed = false;
         var deficit = 0.0;
@@ -279,14 +510,8 @@ internal static class TableLayouter
 
         if (deficit > spare)
         {
-            // Not even the narrowest widths fit: scale them down to the table
+            // Not even these narrowest widths fit: the caller goes down to the next rung
             squeezed = true;
-            var scale = width / min.Sum();
-            for (var i = 0; i < widths.Length; i++)
-            {
-                widths[i] = min[i] * scale;
-            }
-
             return widths;
         }
 

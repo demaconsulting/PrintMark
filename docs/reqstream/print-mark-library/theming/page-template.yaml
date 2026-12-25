@@ -302,3 +302,14 @@ sections:
                   must be able to tell its own choice from the one of the theme.
                 tests:
                   - PageTemplate_SignatoriesLayer_LayoutAndRows_DefaultToNullAndAreCopied
+
+              - id: PrintMark-PageTemplate-BoxLimitsAndLayerEdges
+                title: >-
+                  The PageTemplate shall let a layer box carry a least and a greatest height, and an edge box carry a
+                  top and a bottom that are placed against another layer (with a gap) and the fit of its height to its
+                  content, all unset unless a theme gives them and all part of the equality of the box.
+                justification: |
+                  A box that has no limits must be told from one that has, and two boxes that differ in a limit or an
+                  edge must not be taken for one.
+                tests:
+                  - PageTemplate_Box_LimitsAndLayerEdges_AreValues

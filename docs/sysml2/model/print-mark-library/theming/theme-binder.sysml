@@ -2,7 +2,7 @@ package PrintMarkLibrary_ThemeBinder {
     private import SoftwareItemMetadata::*;
 
     part def ThemeBinder {
-        doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place. */
+        doc /* Types a merged theme tree into a complete theme: it binds every key that a theme file can use, keeps the built-in value for every key that is missing or wrong, and reports unknown keys, keys of later releases, and wrong values as diagnostics with their place, including a layer that is placed against a layer that is not there, against itself, or in a circle. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

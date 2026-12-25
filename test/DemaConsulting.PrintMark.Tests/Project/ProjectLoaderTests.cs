@@ -977,7 +977,7 @@ public class ProjectLoaderTests
     {
         // Arrange
         using var scratch = ScratchDirectory.Create("printmark_test_");
-        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: standard_doc_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters: [x.lua]\npdf-engine-opts: [--shell-escape]\nlist-of-figures: true\nsyntax-highlighting: kate\n");
+        Write(scratch, "defaults.yaml", "input-files: [a.md]\ntemplate: document_template.html\ntable-of-contents: true\ntoc-depth: 3\nnumber-sections: true\nfilters: [x.lua]\npdf-engine-opts: [--shell-escape]\nlist-of-figures: true\nsyntax-highlighting: kate\n");
         Write(scratch, "unknown.yaml", "input-files: [a.md]\ntemplate: t.html\nmystery: 1\n");
         Write(scratch, "a.md", "x\n");
 

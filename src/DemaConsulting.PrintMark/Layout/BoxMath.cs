@@ -51,6 +51,61 @@ internal static class BoxMath
     }
 
     /// <summary>
+    ///     Computes the greatest height of a box that takes the height of its content: what the content may grow to before
+    ///     it is cut and continued.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         A box that is fixed at its top (or that has no vertical edge) is limited by the bottom of the content frame
+    ///         and a box that is fixed at its bottom by the top of the content frame, so that the content stays out of the
+    ///         margins and, for a bottom edge, out of what is above the frame. A box with both edges and
+    ///         <c>height: auto</c> is limited by the space between its edges. An explicit <c>max-height</c> replaces the
+    ///         content frame as the limit (the author may let a box leave the frame) but never the space between the edges.
+    ///     </para>
+    ///     <para>
+    ///         The edge that the box is fixed at is not moved: a box whose bottom is in the margin keeps its bottom there
+    ///         and grows up from it.
+    ///     </para>
+    /// </remarks>
+    /// <param name="box">The box.</param>
+    /// <param name="page">The rectangle of the page.</param>
+    /// <param name="content">The content frame.</param>
+    /// <param name="fontSize">The font size in points that an <c>em</c> is of.</param>
+    /// <returns>The limit in points; never negative (zero when the edge that the box is fixed at is already outside the limit).</returns>
+    public static double AutoHeightLimit(Box box, Area page, Area content, double fontSize = DefaultFontSize)
+    {
+        var reference = box.Of == BoxReference.Content ? content : page;
+        double? explicitMax = box.MaxHeight?.ToPoints(reference.Height, fontSize);
+        double limit;
+        switch (box)
+        {
+            case EdgeBox { FitHeight: true, Top: { } top, Bottom: { } bottom }:
+                var between = Math.Max(0, reference.Height - Math.Max(0, top.ToPoints(reference.Height, fontSize)) - Math.Max(0, bottom.ToPoints(reference.Height, fontSize)));
+                return explicitMax is { } cap ? Math.Max(0, Math.Min(between, cap)) : between;
+            case EdgeBox { Bottom: { } bottomOnly, Top: null }:
+                limit = reference.Bottom - Math.Max(0, bottomOnly.ToPoints(reference.Height, fontSize)) - content.Y;
+                break;
+            case EdgeBox edges:
+                limit = content.Bottom - (reference.Y + Math.Max(0, edges.Top?.ToPoints(reference.Height, fontSize) ?? 0));
+                break;
+            case AnchorBox anchored:
+                var offset = Math.Max(0, anchored.Y.ToPoints(reference.Height, fontSize));
+                limit = anchored.Anchor switch
+                {
+                    Anchor.TopLeft or Anchor.Top or Anchor.TopRight => content.Bottom - (reference.Y + offset),
+                    Anchor.BottomLeft or Anchor.Bottom or Anchor.BottomRight => reference.Bottom - offset - content.Y,
+                    _ => content.Height
+                };
+                break;
+            default:
+                limit = content.Height;
+                break;
+        }
+
+        return Math.Max(0, explicitMax ?? limit);
+    }
+
+    /// <summary>
     ///     Computes where an image is drawn in its box.
     /// </summary>
     /// <param name="box">The box.</param>
@@ -95,7 +150,7 @@ internal static class BoxMath
     private static Area ResolveEdges(EdgeBox box, Area reference, double? autoWidth, double? autoHeight, double fontSize)
     {
         var (x, width) = Axis(box.Left, box.Right, box.Width, reference.Width, autoWidth, fontSize);
-        var (y, height) = Axis(box.Top, box.Bottom, box.Height, reference.Height, autoHeight, fontSize);
+        var (y, height) = Axis(box.Top, box.Bottom, box.Height, reference.Height, autoHeight, fontSize, box.MinHeight, box.MaxHeight, box.FitHeight);
         return new Area(reference.X + x, reference.Y + y, width, height);
     }
 
@@ -108,33 +163,56 @@ internal static class BoxMath
     /// <param name="extent">The size of the reference on this axis in points.</param>
     /// <param name="auto">The size to use when none is given, or <see langword="null"/> for what is left.</param>
     /// <param name="fontSize">The font size in points that an <c>em</c> is of.</param>
+    /// <param name="least">The least size, or <see langword="null"/>.</param>
+    /// <param name="most">The greatest size, or <see langword="null"/>; it wins when it is smaller than the least size.</param>
+    /// <param name="fit">Whether a box with both a start and an end takes the automatic size, anchored at its end, within the space between the edges.</param>
     /// <returns>The position from the start of the reference and the size; the size is never negative and the offsets are never negative.</returns>
-    private static (double Start, double Size) Axis(Length? start, Length? end, Length? size, double extent, double? auto, double fontSize)
+    private static (double Start, double Size) Axis(Length? start, Length? end, Length? size, double extent, double? auto, double fontSize, Length? least = null, Length? most = null, bool fit = false)
     {
         // An offset moves inward from its edge: a negative one would put the box outside the reference
         double? s = start is { } startLength ? Math.Max(0, startLength.ToPoints(extent, fontSize)) : null;
         double? e = end is { } endLength ? Math.Max(0, endLength.ToPoints(extent, fontSize)) : null;
         double? z = size?.ToPoints(extent, fontSize);
+        double? lo = least?.ToPoints(extent, fontSize);
+        double? hi = most?.ToPoints(extent, fontSize);
+
+        // The least size raises a size and the greatest size lowers it; the greatest wins when they disagree
+        double Clamp(double value)
+        {
+            var raised = lo is { } floor ? Math.Max(value, floor) : value;
+            return hi is { } ceiling ? Math.Min(raised, ceiling) : raised;
+        }
+
         double position;
         double length;
         if (s is not null && e is not null)
         {
-            position = s.Value;
-            length = extent - s.Value - e.Value;
+            var between = Math.Max(0, extent - s.Value - e.Value);
+            if (fit)
+            {
+                // The edges are the limit: the box takes the size of its content, at its end edge
+                length = Math.Min(Clamp(auto ?? between), between);
+                position = extent - e.Value - length;
+            }
+            else
+            {
+                position = s.Value;
+                length = Clamp(extent - s.Value - e.Value);
+            }
         }
         else if (s is not null)
         {
             position = s.Value;
-            length = z ?? auto ?? (extent - s.Value);
+            length = Clamp(z ?? auto ?? (extent - s.Value));
         }
         else if (e is not null)
         {
-            length = z ?? auto ?? (extent - e.Value);
+            length = Clamp(z ?? auto ?? (extent - e.Value));
             position = extent - e.Value - length;
         }
         else
         {
-            length = z ?? auto ?? extent;
+            length = Clamp(z ?? auto ?? extent);
             position = 0;
         }
 
@@ -154,6 +232,15 @@ internal static class BoxMath
     {
         var width = Math.Max(0, box.Width?.ToPoints(reference.Width, fontSize) ?? autoWidth ?? reference.Width);
         var height = Math.Max(0, box.Height?.ToPoints(reference.Height, fontSize) ?? autoHeight ?? reference.Height);
+        if (box.MinHeight is { } least)
+        {
+            height = Math.Max(height, least.ToPoints(reference.Height, fontSize));
+        }
+
+        if (box.MaxHeight is { } most)
+        {
+            height = Math.Max(0, Math.Min(height, most.ToPoints(reference.Height, fontSize)));
+        }
 
         // Offsets move inward from the anchor; a negative offset would leave the reference and counts as zero
         var dx = Math.Max(0, box.X.ToPoints(reference.Width, fontSize));

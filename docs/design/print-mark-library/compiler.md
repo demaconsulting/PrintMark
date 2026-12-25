@@ -95,36 +95,36 @@ stays in its own row, or block content in a cell is written as plain text), `PM0
 text, Warning, Error in a strict project: in a table cell, a heading, a caption, a line block or a link, or with an
 empty or remote address, which is never fetched), `PM0003` (HTML block), `PM0004` (inline HTML, a warning: the tag of a
 known element is dropped and its text kept, with a line break and bold, italic, strikethrough, and code applied; any
-other tag is written as literal text), `PM0005` (a footnote that cannot be placed: a note in a note, an unused
-definition, or a block that a note cannot hold; a warning), `PM0006` (link target that cannot be linked; a warning, an
-error in strict mode), `PM0007` (unknown construct or nesting beyond the limit), `PM0028` (link to a heading or file
-that is not found; an error in strict mode), `PM0050` (text that looks like a Pandoc table and is none; a warning, an
-error in strict mode), `PM0051` (a Pandoc attribute of a heading or a span that is dropped; information); project and
-theme loading `PM0012` (a problem of a file), `PM0013` (unknown key), `PM0014` (Pandoc key ignored), `PM0017` (later
-feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a part has another content width than the
-template of the part, Error), `PM0023` (unknown template), `PM0037` (a metadata override of the command line with a list
-index that cannot be applied, a warning, ignored); layout `PM0015` and `PM0016` (fields), `PM0018` (fonts), `PM0019` (an
-image of a page layer, such as a cover logo, that is missing, cannot be read, or cannot be decoded or embedded; the
-layer is left out; a warning, an error in strict mode) and `PM0022` (text of a page layer that does not fit its box, or
-a signatory block that is taller than a page; a warning, an error in strict mode), `PM0024` and `PM0025` (the picture of
-a figure that is not found, cannot be read, or is damaged; the line `[Image: ...]` takes its place; a warning, an error
-in strict mode), `PM0026` and `PM0027` (diagrams and table width; `PM0026`, a diagram or chart that cannot be drawn, is
-a warning, an error in strict mode), `PM0044` (an option of a picture that does nothing: an attribute that nothing
-reads, from the parser, or an option or fragment parameter that the kind of picture does not use, from the block
-layouter; a warning, an error in strict mode), `PM0038` (a diagram or an SVG picture drawn as pixels instead of as
-vector graphics, with the reason; a warning, an error in strict mode), `PM0029` and `PM0030` (table of contents),
-`PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments), `PM0035` (a character that no font face
-can show, replaced by a question mark; a warning, an error in strict mode; with installed fonts off, the message for a
-character of a script that installed fonts commonly cover suggests the option), `PM0046` (an installed font drew
-characters, a note that never fails a strict build; from the font library, added by the compiler after rendering),
-`PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix marker that has no effect, a
-warning that stays a warning in strict mode; it comes from the parser and the block layouter), `PM0039`, `PM0040`, and
-`PM0041` (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target that
-has no number; found by the block layouter, warnings that are errors in strict mode), `PM0045` (TeX math that is shown
-as its TeX source: a syntax error, a command or environment that CanvasNet does not support, a character that no font
-has, or an equation that is too large, in any place where math is laid out; found by the block layouter, a warning that
-is an error in strict mode; math in a place that cannot carry a picture, such as the bookmarks or the title of the
-document, is plain text and is not reported); the compiler and renderer `PM0009` (no
+other tag is written as literal text; `<wbr>` is the exception, it is a break hint and is not reported), `PM0005` (a
+footnote that cannot be placed: a note in a note, an unused definition, or a block that a note cannot hold; a warning),
+`PM0006` (link target that cannot be linked; a warning, an error in strict mode), `PM0007` (unknown construct or nesting
+beyond the limit), `PM0028` (link to a heading or file that is not found; an error in strict mode), `PM0050` (text that
+looks like a Pandoc table and is none; a warning, an error in strict mode), `PM0051` (a Pandoc attribute of a heading or
+a span that is dropped; information); project and theme loading `PM0012` (a problem of a file), `PM0013` (unknown key),
+`PM0014` (Pandoc key ignored), `PM0017` (later feature), `PM0020` (theme cycle), `PM0021` (the first-page template of a
+part has another content width than the template of the part, Error), `PM0023` (unknown template), `PM0037` (a metadata
+override of the command line with a list index that cannot be applied, a warning, ignored); layout `PM0015` and `PM0016`
+(fields), `PM0018` (fonts), `PM0019` (an image of a page layer, such as a cover logo, that is missing, cannot be read,
+or cannot be decoded or embedded; the layer is left out; a warning, an error in strict mode) and `PM0022` (text of a
+page layer that does not fit its box, or a signatory block that is taller than a page; a warning, an error in strict
+mode), `PM0024` and `PM0025` (the picture of a figure that is not found, cannot be read, or is damaged; the line
+`[Image: ...]` takes its place; a warning, an error in strict mode), `PM0026` and `PM0027` (diagrams and table width;
+`PM0026`, a diagram or chart that cannot be drawn, is a warning, an error in strict mode), `PM0044` (an option of a
+picture that does nothing: an attribute that nothing reads, from the parser, or an option or fragment parameter that the
+kind of picture does not use, from the block layouter; a warning, an error in strict mode), `PM0038` (a diagram or an
+SVG picture drawn as pixels instead of as vector graphics, with the reason; a warning, an error in strict mode),
+`PM0029` and `PM0030` (table of contents), `PM0031` (code too wide), `PM0032` (signatories, revisions, and attachments),
+`PM0035` (a character that no font face can show, replaced by a question mark; a warning, an error in strict mode; with
+installed fonts off, the message for a character of a script that installed fonts commonly cover suggests the option),
+`PM0046` (an installed font drew characters, a note that never fails a strict build; from the font library, added by the
+compiler after rendering), `PM0036` (a span class that the theme does not define, a warning), `PM0042` (an appendix
+marker that has no effect, a warning that stays a warning in strict mode; it comes from the parser and the block
+layouter), `PM0039`, `PM0040`, and `PM0041` (a numbered cross-reference to a label that does not exist, a label that two
+targets have, and a target that has no number; found by the block layouter, warnings that are errors in strict mode),
+`PM0045` (TeX math that is shown as its TeX source: a syntax error, a command or environment that CanvasNet does not
+support, a character that no font has, or an equation that is too large, in any place where math is laid out; found by
+the block layouter, a warning that is an error in strict mode; math in a place that cannot carry a picture, such as the
+bookmarks or the title of the document, is plain text and is not reported); the compiler and renderer `PM0009` (no
 content, a note), `PM0010` (a link address that could not be written, a warning), `PM0011` (finding of the accessibility
 check, a warning), `PM0033` (no document date for PDF/A or attachments, a note), and `PM0034` (finding of the PDF/A
 check). Codes are never reused or renumbered; `PM0008` (a character replaced by a question mark) is retired and no
@@ -445,7 +445,15 @@ the theme does not define as one warning `PM0036` that names the part (`part:<id
 plain (see the Layout subsystem). `GeneratedParts.Revisions(part, theme, metadata)` reads the list at the metadata path
 of the revision style (default `revisions`; each entry a map or a text), reverses it when the style says newest first,
 and gives the heading and a table with the columns of the style (weights become relative widths), or a paragraph with
-the empty text when there is no revision.
+the empty text when there is no revision. `GeneratedParts.HasRevisions(theme, metadata)` tells whether the same list has
+at least one entry (a missing key and an empty list have none; a single value is one entry). `CreateParts` uses it for a
+revisions part whose `PartSpec.ShowEmpty` is `false`: when there is no revision the part is skipped before a
+`PartInput` is made, so the paginator never sees it. It has no page, heading, contents entry, bookmark, or `part:`
+destination, and the page count, `{pages}`, page runs, page labels, the contents, and the PDF/A page count follow the
+pages that remain; the part index (`{part.index}`) of the later parts closes the gap, and a `restart` or `run` of the
+omitted part is omitted with it. With `ShowEmpty` true (the default), or with at least one revision, nothing changes.
+The metadata that the check reads is the metadata of the document after the host's overrides (`--meta` and
+`ProjectOverrides.Meta`), the same that the table is built from.
 
 #### PrintMarkCompiler.CheckAccessibility(pdf)
 

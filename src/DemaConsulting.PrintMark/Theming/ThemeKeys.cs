@@ -554,7 +554,17 @@ internal static class ThemeKeys
     /// </summary>
     public static readonly ThemeKeySet LayerBox = new(
         LayerPlace + ".box",
-        ["of", "left", "right", "top", "bottom", "width", "height", "inset", "anchor", "x", "y"]);
+        ["of", "left", "right", "top", "bottom", "width", "height", "min-height", "max-height", "inset", "anchor", "x", "y"]);
+
+    /// <summary>
+    ///     The keys of a <c>top</c> of a layer box that is placed below another layer.
+    /// </summary>
+    public static readonly ThemeKeySet LayerBoxTop = new(LayerPlace + ".box.top", ["below", "gap"]);
+
+    /// <summary>
+    ///     The keys of a <c>bottom</c> of a layer box that is placed above another layer.
+    /// </summary>
+    public static readonly ThemeKeySet LayerBoxBottom = new(LayerPlace + ".box.bottom", ["above", "gap"]);
 
     /// <summary>
     ///     The keys of the outline of a rect layer.
@@ -626,7 +636,7 @@ internal static class ThemeKeys
         Defaults, DefaultsParts,
         Template, Size, Margins, Content, Background, BackgroundFocus,
         Slot, SlotInset, Row, Cell, CellBox, CellRule, SlotRule,
-        LayerBox, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
+        LayerBox, LayerBoxTop, LayerBoxBottom, LayerStroke, LayerBorder, LayerFocus, LayerTextEntry,
         LayerRect, LayerImage, LayerText, LayerRule, LayerWatermark, LayerSignatories,
         Footnotes, FootnoteReference, FootnoteText, FootnoteLabel, FootnoteRule, HeadingNumbersAppendix,
         CrossReferences, CrossReferencePrefixes, CrossReferencePrefix

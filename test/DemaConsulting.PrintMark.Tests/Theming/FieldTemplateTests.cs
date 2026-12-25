@@ -1018,4 +1018,29 @@ public class FieldTemplateTests
         Assert.Equal(string.Empty, dropped);
         Assert.Empty(diagnostics);
     }
+
+    /// <summary>
+    ///     Proves that the field names of a template are listed with their defaults, that literal braces, the opener and the
+    ///     end of a conditional group, character style markers, and line tokens are not fields, that a field inside a group
+    ///     is listed, and that a template with no field (or only an unclosed brace) lists nothing.
+    /// </summary>
+    [Fact]
+    public void FieldTemplate_FieldNames_FieldsGroupsAndMarkers_ListsOnlyFields()
+    {
+        // Act
+        var plain = FieldTemplate.FieldNames("{title} and {edition|} and {a.b | x } {{literal}} }}");
+        var grouped = FieldTemplate.FieldNames("{name}{?, {role}}{?Company: {company|none}}[{page}]{.num} {{?} {line:10}", expression => expression.StartsWith("line", StringComparison.Ordinal));
+        var none = FieldTemplate.FieldNames("no fields {{ here }} {unclosed");
+
+        // Assert
+        Assert.Equal(
+            [new TemplateField("title", false), new TemplateField("edition", true), new TemplateField("a.b", true)],
+            plain);
+        Assert.Equal(
+            [new TemplateField("name", false), new TemplateField("role", false), new TemplateField("company", true), new TemplateField("page", false)],
+            grouped);
+        Assert.Empty(none);
+        Assert.Empty(FieldTemplate.FieldNames(string.Empty));
+        Assert.Throws<ArgumentNullException>(() => FieldTemplate.FieldNames(null!));
+    }
 }

@@ -308,6 +308,19 @@ where the empty text and the keyword `none` turn the marker off; the default is 
 `continuation-template` (a name; the default is none, which means the content template). A value that is not text is
 `PM0012`, and each leaves the default. A key under `line` or `empty-text` that is not known is `PM0013`.
 
+The box of a layer (`ReadBox`) also reads `min-height` and `max-height` (not negative, as the sizes are; a least height
+above the greatest, compared when both are in the same unit or both absolute, is `PM0012`), `height: auto` (no height;
+with both a `top` and a `bottom` it is `EdgeBox.FitHeight`), and a `top` or `bottom` that is a map instead of a length
+(`ReadEdge`): `top: {below: id, gap}` and `bottom: {above: id, gap}`, where `gap` is a length that is not negative and
+defaults to 0. The other direction (`above` under `top`), a map without its target, a gap that is wrong, an edge map in
+a box with an anchor, and three of top, bottom, and height (counting an edge map as one) are `PM0012`; a key of the map
+that is not known is `PM0013` like any other. The nodes of the edges are kept by box (compared by reference), so that
+`CheckLayerEdges`, which `ReadLayers` calls on the effective layers of a template (after inheritance has merged them by
+`id`), can report at the line of the edge: an id that no layer has (the message lists the ids and says that the layer
+may be disabled, because a disabled layer is not read), an id that several layers have, a layer placed against itself,
+and a cycle (a depth-first walk in the order of the layers, so the message, `a -> b -> a`, is the same every time), each
+as `PM0012`.
+
 The table options are read by `ReadTable`, which keeps the value of the baseline style for every key that is not written
 or is wrong. `borders` accepts `horizontal` (the default), `grid`, `box`, `vertical`, and `none` (the message names all
 five). `outer-border-color` is read like every color and is stored as an optional color; the style answers with the

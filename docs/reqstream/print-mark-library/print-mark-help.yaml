@@ -225,3 +225,4 @@ sections:
               - PrintMarkHelpThemeFacts_CodeNumber_NumbersTheCaptionAndNotTheLines
               - PrintMarkHelpThemeFacts_ShowEmpty_AppliesToThemeGroupsAndNotToNamedGroups
               - PrintMarkHelpThemeFacts_TypographyKeys_AreNotSharedByEveryStyle
+              - PrintMarkHelpThemeFacts_TypographyBreakTokens_TrueBreaksAndFalseIsTheDefault

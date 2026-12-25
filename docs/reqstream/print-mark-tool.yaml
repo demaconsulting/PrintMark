@@ -336,6 +336,56 @@ sections:
           - PrintMarkTool_PandocDefaults_WorkingFolderPathsAndStrict_NotesBuildAndUnknownKeyFails
           - PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce
 
+      - id: PrintMark-Tool-RevisionsShowEmpty
+        title: >-
+          The tool shall, for a project whose revisions part says `show-empty: false` and whose metadata has no
+          revisions, write a PDF file without that part (no page, heading, contents entry, or bookmark, so one page for
+          a one-page body) and exit with code 0 with no diagnostic under `--strict`, shall keep the page of the part
+          when the key is not written, and shall report the key on a part of any other kind as an error (PM0012) with
+          exit code 1.
+        tags: [system]
+        justification: |
+          A document that has no revision table yet must not print an empty page, and the build that checks the
+          document with `--strict` must accept the key instead of failing on an unknown key, so that the page count and
+          the numbering of the printed document match the documents that other tools produce.
+        children:
+          - PrintMark-Cli-Project
+        tests:
+          - PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict
+
+      - id: PrintMark-Tool-ShortIds
+        title: >-
+          The tool shall compile a project whose pipe table has a narrow ID column and a column of long text (the
+          delimiter row gives the ID column a width far below the ID) with `--strict` and exit with code 0 and no
+          diagnostic, writing a PDF file in which each short ID such as REQ-001 is one piece of text on one line beside
+          its row, never split at its hyphen ("REQ-" over "001"), with both rows complete in the extracted text, and
+          the same bytes for the same input; and shall compile a project with a crowded table of ids, a table with a
+          200-character hash, and a table of forty columns with `--strict` and exit with code 0, reporting PM0027 as a
+          warning only for the hash and for the forty columns (the latter saying that text is scaled), never for the ids
+          that break at their hyphens, with the same bytes for the same input.
+        tags: [system]
+        justification: |
+          Requirement and trace tables of controlled documents key on IDs such as REQ-001 and SYS-1042; a split ID is
+          hard to scan and to search, and the pipeline that the tool replaces kept them whole. The command of the
+          issue (a project, confined file access, strict) is the one that a documentation build runs, and a table that
+          has to break characters or scale its text must warn without failing the build.
+        tests:
+          - PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly
+          - PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly
+
+      - id: PrintMark-Tool-BreakHints
+        title: >-
+          The tool shall compile a project whose paragraph, table cell, and inline code hold long words with `<wbr>`,
+          the zero-width space, and `&shy;` between their pieces with `--strict` and exit with code 0 and no diagnostic
+          (no PM0004 for `<wbr>`), writing a PDF file whose extracted text holds each word whole, with no hint character
+          and no hyphen that a soft hyphen drew, and the same bytes for the same input.
+        tags: [system]
+        justification: |
+          A documentation build runs with `--strict`, so a break hint that was reported would fail the build of a
+          document that uses a feature that works; the file must also be what a reader copies from.
+        tests:
+          - PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole
+
       - id: PrintMark-Tool-Theme
         title: >-
           The tool shall style the document with the theme files given with `--theme` (more than once to layer them, the

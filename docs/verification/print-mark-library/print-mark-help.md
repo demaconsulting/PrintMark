@@ -186,6 +186,10 @@ control of the key check or of the fact check that does not fail are failures.
   styles that the card says share the text and block keys accept them; `code`, `table`, and `caption` accept the text
   keys, and none of the styles with key sets of their own accepts the block keys; `quote`, `list`, `rule`, `link`, and
   `figure` report `font` as unknown; the styles of the contents levels accept `indent` and the body does not.
+- `PrintMarkHelpThemeFacts_TypographyBreakTokens_TrueBreaksAndFalseIsTheDefault`
+  (`PrintMark-PrintMarkHelp-ThemeKeyFacts`): the card says that `break-tokens: true` lets a word wider than a line break
+  and that `false` is the default (and not the reverse), the built-in theme has it off, and a theme sets it both ways
+  without a report.
 
 #### System tests through the public API
 

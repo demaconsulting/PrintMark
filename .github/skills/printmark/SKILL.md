@@ -83,18 +83,20 @@ examples before writing a key.
 | Footnotes and inline notes | `markdown/footnotes` |
 | Numbered references such as "Figure 3" (`@fig:id`) | `markdown/references`, `theme/references` |
 | TeX math (`$x^2$`, `$$...$$ {#eq:id}`, `@eq:id`, `canvasnet-math`) | `markdown/math` |
-| Long names and paths in tables and code (`break-tokens`) | `markdown/tables`, `theme/tables`, `theme/inline` |
+| Long names, IDs like SYS_REQ-001 (`break-tokens`, PM0027) | `markdown/tables`, `theme/tables`, `theme/inline` |
+| Breaking long words (`<wbr>`, `&shy;`, the 5-rung ladder) | `markdown/spans`, `markdown/tables`, `theme/inline` |
 | Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |
 | Page size, margins, cover and other page templates | `theme/page-templates`, `theme/layers` |
+| Layer box limits and layers placed against layers | `theme/layers` |
 | Styles of text, headings, and tables | `theme/typography`, `theme/headings`, `theme/tables` |
 | Styles of code, figures, quotes, and lists | `theme/code`, `theme/figures`, `theme/blocks`, `theme/inline` |
 | Style of footnotes (numbers, notes, rule) | `theme/footnotes` |
 | Table of contents, lists, bookmarks, heading numbers, appendices | `navigation`, `theme/toc`, `theme/headings` |
-| Signature page and signatories | `signatures`, `theme/signatories` |
-| Revision history | `revisions` |
+| Signature page and signatories (row fields `{group}`, `{index}`, `{n}`) | `signatures`, `theme/signatories` |
+| Revision history (and leaving the part out when it is empty, `show-empty: false`) | `revisions`, `project/parts` |
 | Embedded files (sources, data) | `attachments` |
 | PDF/A claim | `pdfa` |
 | Diagnostics (`PM` codes) and strict mode | `errors`, `errors/codes`, `errors/strict` |

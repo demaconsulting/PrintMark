@@ -117,15 +117,20 @@ page-templates:
         groups: [approvers]
         title: Approvals
         title-style: h3
-        # The cover shows a shorter block than the signatories part: the rows are written for this layer. The box has a
-        # fixed height, so the approvers that do not fit continue, whole, on the page after the cover, under
-        # "Approvals (continued)"
+        # The cover shows a shorter block than the signatories part: the rows are written for this layer. The box has no
+        # height: it takes the height of the approvers, ends 0.4in above the foot of the content area, and grows upward
+        # only to its max-height. The approvers that do not fit continue, whole, on the page after the cover, under
+        # "Approvals (continued)", and the "Issued" line above the box follows the top of the box
         rows:
           - "{label} {signature-line:30ch} [Date]{.label} {date-line:12ch}"
           - "{name}, {role}"
-        box: {of: content, left: 0, right: 0, bottom: 0.4in, height: 3.4in}
+        box: {of: content, left: 0, right: 0, bottom: 0.4in, max-height: 3.4in}
         padding: [10pt, 14pt]
         border: {color: "#B8C4CF", width: 0.75}
+      - id: issued
+        kind: text
+        text: "[Issued:]{.label} {date}"
+        box: {of: content, left: 0, right: 0, bottom: {above: approvals, gap: 6pt}}
   toc:
     inherits: default
     header: inherit

@@ -367,3 +367,16 @@ sections:
                 tests:
                   - ProjectFile_Parse_AppendixKey_IsReadForContentParts
                   - ProjectFile_Parse_AppendixKey_WrongValueAndWrongKind_AreReported
+
+              - id: PrintMark-ProjectFile-RevisionsShowEmpty
+                title: >-
+                  The ProjectFile shall read show-empty (true or false) in a revisions part as whether the part is kept
+                  when the document has no revisions (true when it is not written), report the key on any other kind of
+                  part as an error that names the kind and the line, and report a value that is not true or false as an
+                  error (PM0012) with its file and line, and never as an unknown key (PM0013).
+                justification: |
+                  A project must be able to say that an empty revision history is left out, and the key must stay an
+                  error on a part that has no revisions to omit, so that a misplaced key never passes silently.
+                tests:
+                  - ProjectFile_Parse_RevisionsShowEmpty_IsReadAndDefaultsToTrue
+                  - ProjectFile_Parse_RevisionsShowEmpty_BadValueOrOtherKind_IsErrorWithLine

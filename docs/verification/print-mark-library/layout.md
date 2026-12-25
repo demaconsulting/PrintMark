@@ -555,7 +555,39 @@ listed with `Layout/LayoutSubsystemTests.cs` and its parts in the SysML model of
   (`PrintMark-Layout-StackedSignatoryRowOmission`): of seven row templates (literal text, literal text with a role, a
   missing field with a role, a field with a white space value, a name and a role, a line, and two braces) the signer
   without a role keeps the literal row, the name row, the line row, and the braces, the signer with a role also keeps
-  the two rows with the role, and nothing is reported.
+  the two rows with the role, and the only report is the `MissingField` warning for the missing field, which nothing
+  defines, that the omitted rows do not add to.
+- `LayoutSubsystem_StackedSignatories_RowFields_GroupIndexAndNumber_AreOnEverySignersRow`
+  (`PrintMark-Layout-SignatoryRowFields`): with one author and thirty approvers and the row `{group} {index}/{n}` plus a
+  line, every one of the 31 signing lines starts with its own group (`Author 1/1`, `Approver 1/2`, ... `Approver
+  30/31`), the place restarts in each group, the number counts over the document, the group that needs a second page
+  repeats the label on its rows there, nothing is reported, and a row with `{group.heading}` is reported once as a
+  `MissingField` warning for all signers.
+- `LayoutSubsystem_SignatoriesLayerBox_BottomAnchoredWithoutMax_GrowsOnlyToTheContentTop`,
+  `LayoutSubsystem_SignatoriesLayerBox_TopAnchoredWithoutHeight_StopsAtTheContentBottom`,
+  `LayoutSubsystem_SignatoriesLayerBox_ExactFit_NeverDropsASigner`,
+  `LayoutSubsystem_SignatoriesLayerBox_ManySigners_SpreadOverSeveralContinuationPages`, and
+  `LayoutSubsystem_SignatoriesLayerBox_TableLayout_EndsAtBottomAndContinues` (`PrintMark-Layout-SignatoryLayerBounds`,
+  in `Layout/SignatoriesLayerBoxTests.cs`; the border is read back as the stroked rectangle, 0.75 points inside the
+  box): with 40 approvers and `bottom: 66` the box ends at y 726 and its top is between the content top (72) and one
+  signer below it; with `top: 400` and the page as reference 30 approvers end the box at or above y 720; the smallest
+  `max-height` (found by halving to 0.01 points) at which three signers stay on the cover is the height of the box, a
+  fraction less continues one signer on a second page, for the stacked layout and the table; 60 approvers in 200 points
+  fill at least two continuation pages; 14 approvers in a table of 250 points end at y 726 and continue; in every case
+  each name is there once and in order.
+- `LayoutSubsystem_SignatoriesLayerBox_DateLayer_FollowsTheTopOfTheBox`,
+  `LayoutSubsystem_SignatoriesLayerBox_DateLayer_KeepsItsDistanceWhileTheBoxGrows`,
+  `LayoutSubsystem_SignatoriesLayerBox_ChainOfLayers_FollowsEveryEdge`, and
+  `LayoutSubsystem_SignatoriesLayerBox_BelowALateFieldText_SettlesWithoutDroppingASigner`
+  (`PrintMark-Layout-LayerRelativeEdges`): a text layer with `bottom: {above: approvals, gap: 6pt}` stands within 10
+  points above the box for 0, 1, 5, and 13 signers (the same distance for 1, 3, and 6 signers while the top of the box
+  rises), a note above the Date line above the box follows both edges, and an approvals box placed below a note whose
+  text is the page count (`Pages {pages}`, which includes the continuation pages) settles with every signer once and the
+  right count printed.
+- `PrintMark-Layout-SignatoryLayerNoLoss` has no test of its own: it is proved by the tests of its children,
+  `PrintMark-PageLayerPainter-SignatoriesNoRoom` (a box with no room for a signer is a `PM0032` error in every mode, a
+  box lower than one signer continues every signer) and `PrintMark-PageLayerPainter-ContinuationEdges` (a layer placed
+  against a layer that a continuation page leaves out is placed as if the edge was not written, with no report).
 - `LayoutSubsystem_StackedSignatories_Lines_AreDrawnAtTheirLengthAndShortenedToFit`
   (`PrintMark-Layout-StackedSignatoryLines`): a signature line of 20 characters and a date line of 50 points are rules
   of 20 underscore widths and of 50 points below the text of their row, as underscores they are decoration and not
@@ -644,6 +676,34 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   in `Layout/LayoutSubsystemTests.Tokens.cs`): a trace matrix with two 75-character test names is laid out with no
   `PM0027`, no run past the right margin, two names that start a fragment and whose fragments all hold the whole name; a
   table that has room has no fragment; and paginating the matrix twice gives the same lines and bounds.
+- `LayoutSubsystem_ShortIds_StayWholeInATableWithANarrowIdColumn` (`PrintMark-Layout-BreakTokens`, in the same file):
+  the table of issue 59 (an ID column that the delimiter row makes far narrower than its IDs) with a 75-character test
+  name in one row and a paragraph with two IDs is laid out with no diagnostic, no run past the right margin, each ID as
+  one run (`REQ-001` in the table and in the paragraph, `REQ-002`) and none as `REQ-`, its digits, or a piece of
+  `SYS-1042`, the long name as fragments of the whole name, and the same runs and bounds when paginated twice.
+- `LayoutSubsystem_BreakLadder_WordDescendsAloneAndOtherColumnsStayWhole` (`PrintMark-Layout-BreakTokens`, in the same
+  file): a table with `REQ-001`, `REQ-002`, a hash of 200 characters, and short text is laid out with one `PM0027`, no
+  run past the right margin, both IDs whole without a fragment, the hash in fragments that join to it, and the same text
+  and bounds when paginated twice.
+- `LayoutSubsystem_BreakLadder_FloorScalesTheTableTextAndRoomyTablesKeepTheirSize` (`PrintMark-Layout-BreakTokens`, in
+  the same file): forty columns of ten capitals are laid out through the paginator with one `PM0027` whose message holds
+  "one character per line in every column; text is scaled", no run past the right margin, runs smaller than those of a
+  table that has room, all 400 capitals present, and no report for the table that has room.
+- `LayoutSubsystem_BreakHints_ParagraphTableCellAndInlineCode_BreakAtHintsAndKeepTheTokenWhole`
+  (`PrintMark-Layout-BreakHints`, in the same file): a paragraph with `<wbr>`, a table cell with `&shy;`, and inline
+  code with a zero-width space, each with a token wider than a line, are laid out through the paginator with no report,
+  no run past the margin, no hint character in a run, three tokens broken with the whole token as the fragment of each
+  piece (three first pieces and three last pieces), hyphens only at the end of runs that break at a soft hyphen, a short
+  token with hints that fits a line as plain text, and the same layout when paginated twice.
+- `LayoutSubsystem_BreakHints_Heading_BreaksAtTheHintsAndTheOutlineHasNone` (`PrintMark-Layout-BreakHints`, in the same
+  file): a level 1 heading of eight pieces with soft hyphens is broken over several lines, every run a fragment of the
+  whole word (one first, one last), each line but the last ends with a whole piece and a drawn hyphen, no run holds a
+  hint character, no run is past the margin, and the outline entry is the plain word.
+- `LayoutSubsystem_ShortTokensWithSeparators_StayWholeInATableWithNarrowColumns` (`PrintMark-Layout-BreakTokens`, in the
+  same file): a table whose delimiter row makes five columns far narrower than their short tokens (`SYS_REQ-001`,
+  `pump.driver`, `src/main`, `key:value`, `camelCaseId`) and a paragraph with two of them are laid out with no
+  diagnostic, no run past the right margin, each token as one run without a fragment, and the same runs and bounds when
+  paginated twice.
 
 #### Appendices
 

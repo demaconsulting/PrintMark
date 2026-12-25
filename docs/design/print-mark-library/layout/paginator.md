@@ -146,7 +146,10 @@ itself), and a signatories layer on a page that is not planned (an inserted blan
 `PM0032`: no signer is silently dropped. For each layer with signers left, the page template of the continuation is
 chosen (the `continuation-template` of the layer, else of the `signatories` of the theme, else
 `defaults.content-template`; a name that the theme does not define is reported as `PM0023` and the content template is
-used) and copied without its signatories layers, so a continuation page never continues again. The rest request is laid
+used) and copied by `PageLayerPainter.ForContinuation` without its signatories layers, so a continuation page never
+continues again, and without the relative edges (`top: {below: id}`, `bottom: {above: id}`) of the other layers that
+named one of the removed layers: such a layer is placed as if the edge was not written and nothing is reported (the
+target is absent by design; an id that never existed is refused at bind time). The rest request is laid
 out by `BuildSignatoryLayout` in the styles of the page of the layer at the content width of the continuation template,
 with the title (the `continuation-title` of the layer, else the `title` followed by the continued marker; the plain
 `title` when nothing was drawn on the first page, as the headings then do not continue anything) and the height of the
@@ -157,7 +160,10 @@ therefore numbered in that run by pass 1c, count in `{pages}`, in the blank page
 page labels (a run that continues keeps one label range), and in the destinations of the contents and the bookmarks,
 while the runs of the parts that follow are not changed. Several layers on one page add their pages one after the other,
 in the order of the layers. A blank page does not roll over. Pass 2 draws the signers that fit on the page of the layer
-from the same plan (see *PageLayerPainter Design*).
+from the same plan (see *PageLayerPainter Design*). A layer whose box is placed against another layer
+(`bottom: {above: id}`) is placed by the same resolution of edges in both passes, from the same frame, fields, and
+fonts, so the plan and the paint give the same box; a layer that another layer is placed against, and that reads a late
+field, is settled by the same comparison of what continues.
 
 ##### Settling the page numbers of generated parts
 

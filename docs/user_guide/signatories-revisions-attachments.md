@@ -110,7 +110,8 @@ A group has an `id`, which parts and layers use to select it, and these optional
 | `show-empty` | `false` leaves an empty group out unless a part or layer names it; the default is `true` |
 
 A column has a `field`, a `header`, a `width`, and an `align`. The `field` is `signature` or `date`, which are lines to
-write on, or the key of the signer entry in the metadata (`name`, `role`, `company`, or any other). The `width` is a
+write on, the built-in `group`, `index`, or `n` (see *Row Fields*), or the key of the signer entry in the metadata
+(`name`, `role`, `company`, or any other). The `width` is a
 relative weight, so `{width: 26}` and `{width: 26%}` are equal, and the `header` defaults to the field with a capital
 letter. `align` is `left`, `center`, or `right`. When the columns cannot all be given the width of their longest word,
 a warning says that words are broken between characters (`PM0027`).
@@ -163,17 +164,28 @@ same layout, columns, and order, so a cover can keep a fixed "Approvals" frame w
 is never split between the box and the next page. A group that was started in the box has its heading marked as
 continued on the next page (`Approvers (continued)`), and so has the title (`Approvals (continued)`); a group that
 continues over three or more pages repeats its heading and column header on each of them, as in a part. A box without a
-`height` is limited by what is left of the page below its top, so signers never run off the page. A layer that is not
-shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover: on
-a template that many pages use, the layer is drawn on each of them and continues from each.
+`height` takes the height of the signers it keeps and stays in the content area, so signers never run off the page or
+over the margins: a box fixed at its `top` stops at the bottom of the content area, and a box fixed at its `bottom` (a
+`bottom` and no `top`, the approvals block at the foot of a cover) ends at its `bottom`, grows upward only to the top of
+the content area, and continues the signers that do not fit. `min-height` and `max-height` bound it (a `max-height`
+replaces the content area as the limit), `height: auto` with a `top` and a `bottom` stops it at the `top`, and another
+layer can follow it with `bottom: {above: approvals}`, see *Layers* in the chapter on page templates. A box that has
+signers but no room for a signer column (a zero width, or `padding` as wide as the box) prints none of them, which is an
+error (`PM0032`, also without `strict`) that names the layer and the page template; widen the box or reduce the
+padding. A box that is lower than one signer (`max-height` or `height`) keeps none on its page, and every signer
+continues on the continuation pages, each of which holds at least one. A layer that is
+not shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover:
+on a template that many pages use, the layer is drawn on each of them and continues from each.
 
 The continuation pages belong to the same part and the same page run as the page of the layer, so they are counted in
 the page numbers (`{page}`, `{pages}`), in the contents, in the bookmarks, and in the PDF page labels, and the page runs
 that follow (a body that restarts at 1) are not disturbed. They use the page template `continuation-template`: the key
 of the layer, else the `continuation-template` of the `signatories` of the theme, else the content template of the theme
 (`body`); a name that the theme does not define is an error (`PM0023`). The signatories layers of that template are left
-out, so a continuation page never continues again. The tags and anchors travel with their signer, so the DocuSign
-anchors of a signer that moved are on the continuation page, and the page is tagged like any page of a part.
+out, so a continuation page never continues again, and a layer of that template that was placed against one of them
+(`bottom: {above: approvals}`) is placed as if the edge was not written, without a report. The tags and anchors travel
+with their signer, so the DocuSign anchors of a signer that moved are on the continuation page, and the page is tagged
+like any page of a part.
 
 The `when` condition, the title, and the row templates of a layer may use the page fields (`{page}`, `{pages}`,
 `{physical-page}`, `{section}`): the layer is planned with the values that its page has in the finished document, and
@@ -204,7 +216,7 @@ The table is not the only way to print the signers. In the stacked layout each s
 the lines to sign and date on in the rows, as on a paper form:
 
 ```text
-Approved by: ____________________________ Date ____________
+Approver ________________________ Date ____________
 T. Vasquez
 Head of field service
 Harbor Light Works
@@ -216,7 +228,7 @@ You choose it with `layout: stacked` in the `signatories` key of the theme, and 
 signatories:
   layout: stacked
   rows:
-    - "{label} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
+    - "{group} {signature-line:36ch} [Date]{.label} {date-line:14ch}"
     - "{name}"
     - "{role}"
     - "{company}"
@@ -272,8 +284,9 @@ The space in a stacked block comes from a few places, and some settings of the t
 ### Row Templates
 
 A row template is a text. It is expanded for each signer with the fields of the signer (`name`, `role`, `company`, and
-any other key the entry has, such as a `label`) and, for a field the signer does not have, with the fields of the
-document (`{company}` can be written once in the metadata for all signers). Everything of a field template works:
+any other key the entry has, such as a `badge`), the row fields below, and, for a field the signer does not have, with
+the fields of the document (`{company}` can be written once in the metadata for all signers). Everything of a field
+template works:
 `{field|default}` (`{role|}` is "empty is fine"), `{{` and `}}` for literal braces, and character styles written
 `[text]{.class}`. The special names are the two line tokens:
 
@@ -289,11 +302,34 @@ left edge (or as the alignment of the row style says). If the row is wider than 
 the same proportion; a row whose texts alone are too wide is reported (`PM0032`). A row without a line token wraps like
 a paragraph. A row whose fields all have no value is left out, so a signer without a role has no empty line: put an
 optional field on a row of its own (`{role}`), not between other text (`{name}, {role}` leaves its comma behind when the
-role is missing). A field that a signer lacks is not reported as missing in a row template.
+role is missing), or in a conditional group (`{name}{?, {role}}`). A field that a signer lacks, but that another signer
+or the document has, is not reported as missing in a row template; a field that nothing defines is, see *Row Fields*.
 
 The first signature line of a signer carries the anchor `\s{n}\` and, when the signature fields are on, the field; the
 first date line carries `\d{n}\`. A second line of the same kind is only a line. The field sits on the signature line,
 and the row is made tall enough for the field above the line.
+
+### Row Fields
+
+Three fields are built in, so that a row can say which group and which place a signer has:
+
+- `{group}` is the heading of the group of the signer, such as `Author` or `Approver`: the same text as the heading
+  above the group, on the row of every signer.
+- `{index}` is the place of the signer in its group, counted from 1; it starts again at 1 in every group.
+- `{n}` is the number of the signer over all groups of the document, counted from 1, the number of the anchors.
+
+A row such as `"{group}  {signature-line:200pt}  Date {date-line:80pt}"` therefore begins every signing line with
+`Author` or `Approver`, as the standard cover of a controlled document does. The fields work in every row and in a
+conditional group (`{?{group} {index}}`). The table layout has them as columns (`columns: [group, index, name]`). Of the
+three names, only `{group}` differs between rows and the patterns of the anchors and the signature fields:
+there `{group}` is the `id` of the group (`approvers`), which is what an e-signature service matches, not the heading.
+
+If the entry of a signer has a key of the same name (`index: A-7`), the key of the signer wins. The built-in fields win
+over a key of the same name in the metadata of the document. A name that is not a key of any signer of any group of the
+theme, not one of the three, not `name`, `role`, or `company`, and not a metadata path, `{part.x}`, `{theme.x}`, or a
+field of the page (`{page}`), is reported with `PM0015`, once for each row template: a warning, and an error in a strict
+build. The usual mistakes are `{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be
+missing and should not be reported.
 
 ### Lines
 
@@ -411,6 +447,21 @@ parts:
 The heading of the part ("Revision History" by default) is listed in the table of contents like any heading. With
 `toc: false` on the part it is left out of the contents, while the part is still in the document, with its place in the
 bookmarks. The same key works on a `signatories` part and on a `content` part.
+
+A document that has no revisions yet prints the heading and the text of the `empty` key on a page of its own. To leave
+that page out, write `show-empty: false` on the part:
+
+```yaml
+parts:
+  - {id: history, kind: revisions, start: next, show-empty: false}
+  - {id: body, files: [guide.md], start: next}
+```
+
+When the document has no revisions (no `revisions` key, or an empty list), the part is omitted entirely: it has no page,
+no heading, no entry in the table of contents, and no bookmark, and the page count, `{pages}`, and the page numbers of
+the later parts follow the pages that remain. As soon as there is one revision (also one that `--meta` or the host
+adds), the part is printed as usual. The default is `true`, which keeps today's page with the text for no revisions. The
+key is valid on `revisions` parts only; on any other kind it is an error (`PM0012`) that names the kind.
 
 An entry is a map of keys, or a plain text, which is taken as the description. A description with several lines keeps
 its line breaks inside the cell. The table is an ordinary table of the document, so the style `table` decides the look,

@@ -122,6 +122,11 @@ is a failure.
   `A`, and `a_b-9` are class names, and the empty text, `9a`, `-a`, `a b`, and `a.b` are not.
 - `FieldTemplate_SplitSpans_SpanInsideGroup_IsFound` (`PrintMark-FieldTemplate-SplitSpans-Groups`): the opener of a
   conditional group is not an opaque field, so a span inside a group is cut out.
+- `FieldTemplate_FieldNames_FieldsGroupsAndMarkers_ListsOnlyFields` (`PrintMark-FieldTemplate-FieldNames`): the fields
+  of a template are listed in order with their defaults (the name before the bar, trimmed), also those inside
+  conditional groups, while literal braces, the opener and the end of a group, a character style marker, an expression
+  the caller accepts as not a field, and an unclosed brace list nothing; an empty template lists nothing and a null
+  template is rejected.
 - `FieldTemplate_ResolveGroups_SpanInsideGroup_IsKeptOrDroppedWithTheGroup`
   (`PrintMark-FieldTemplate-SplitSpans-Groups`): a span in a group that stays is kept with its marker, and a group
   without a value takes its span along, with no report.

@@ -6,7 +6,8 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 /// <summary>
 ///     Unit tests for the breaking of long unbroken tokens in <see cref="LineBreaker"/>: the natural break points, the
 ///     placement of a token that is wider than a line, the fall-back to breaking anywhere, the fragments that tell the
-///     renderer to keep the token whole, the hard minimum width for table columns, and the unchanged behavior of text
+///     renderer to keep the token whole, the narrowest widths of table columns at each rung of the break ladder, and the
+///     unchanged behavior of text
 ///     without the flag.
 /// </summary>
 public class LineBreakerTokenTests
@@ -179,31 +180,32 @@ public class LineBreakerTokenTests
     }
 
     /// <summary>
-    ///     Proves the widths for table columns: the hard minimum is the widest piece between natural points, never more than
-    ///     the narrowest width, and equal to it for text without the flag and for words without points; the other two widths
-    ///     are the same as without the flag.
+    ///     Proves the widths for table columns: the natural minimum is the widest piece between natural points, never more
+    ///     than the whole-word width, and equal to it for text without the flag and for words without points; the whole and
+    ///     the widest widths are the same as without the flag.
     /// </summary>
     [Fact]
-    public void LineBreaker_NaturalWidthsWithBreaks_Token_HardMinimumIsTheWidestPiece()
+    public void LineBreaker_NaturalWidthsLadder_Token_NaturalIsTheWidestPiece()
     {
         // Arrange
         var widest = new[] { "Configuration", "Manager_", "Load", "Settings_", "From", "File_", "And", "Save", "The", "Result" }.Max(piece => Breaking.Measure(piece));
 
         // Act
-        var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks([Run(Token, Breaking)]);
-        var (offMin, offMax, offHard) = LineBreaker.NaturalWidthsWithBreaks([Run(Token)]);
-        var (plainMin, _, plainHard) = LineBreaker.NaturalWidthsWithBreaks([Run("alpha beta", Breaking)]);
+        var ladder = LineBreaker.NaturalWidthsLadder([Run(Token, Breaking)]);
+        var off = LineBreaker.NaturalWidthsLadder([Run(Token)]);
+        var plain = LineBreaker.NaturalWidthsLadder([Run("alpha beta", Breaking)]);
         var (twoMin, twoMax) = LineBreaker.NaturalWidths([Run(Token, Breaking)]);
 
         // Assert
-        Assert.Equal(widest, hard, 6);
-        Assert.Equal(Breaking.Measure(Token), min, 6);
-        Assert.Equal(min, max, 6);
-        Assert.Equal((offMin, offMax), (min, max));
-        Assert.Equal(offMin, offHard, 6);
-        Assert.Equal(plainMin, plainHard, 6);
-        Assert.Equal((min, max), (twoMin, twoMax));
-        Assert.Equal((0.0, 0.0, 0.0), LineBreaker.NaturalWidthsWithBreaks([]));
+        Assert.Equal(widest, ladder.Natural, 6);
+        Assert.Equal(widest, ladder.Hyphen, 6);
+        Assert.Equal(Breaking.Measure(Token), ladder.Whole, 6);
+        Assert.Equal(ladder.Whole, ladder.Max, 6);
+        Assert.Equal((off.Whole, off.Max), (ladder.Whole, ladder.Max));
+        Assert.Equal(off.Whole, off.Natural, 6);
+        Assert.Equal(plain.Whole, plain.Natural, 6);
+        Assert.Equal((ladder.Whole, ladder.Max), (twoMin, twoMax));
+        Assert.Equal(default, LineBreaker.NaturalWidthsLadder([]));
     }
 
     /// <summary>
@@ -229,5 +231,176 @@ public class LineBreakerTokenTests
         Assert.False(spaced[0].Segments[^1].WordContinues);
         Assert.False(off[0].Segments[^1].WordContinues);
         Assert.False(forced[0].Segments[^1].WordContinues);
+    }
+
+    /// <summary>
+    ///     Proves the widths of a short ID at the rungs of the ladder: it is one unbreakable chunk, so the whole, hint, and
+    ///     natural widths are the whole ID, and only the hyphen rung counts it by its parts at the hyphen; the floor is one
+    ///     glyph.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_ShortHyphenatedId_StaysWholeUntilTheHyphenRung()
+    {
+        // Act
+        var ladder = LineBreaker.NaturalWidthsLadder([Run("REQ-001", Breaking)]);
+        var plain = LineBreaker.NaturalWidthsLadder([Run("REQ-001")]);
+
+        // Assert
+        Assert.Equal(Width("REQ-001"), ladder.Whole, 6);
+        Assert.Equal(ladder.Whole, ladder.Max, 6);
+        Assert.Equal(ladder.Whole, ladder.Hint, 6);
+        Assert.Equal(ladder.Whole, ladder.Natural, 6);
+        Assert.Equal(Math.Max(Width("REQ-"), Width("001")), ladder.Hyphen, 6);
+        Assert.Equal("REQ-001".Max(c => Width(c.ToString())), ladder.Glyph, 6);
+
+        // Assert: a style that does not break tokens has no rungs 3 and 4, so the widths down to the hyphen rung are the whole ID
+        Assert.Equal((ladder.Whole, ladder.Max), (plain.Whole, plain.Max));
+        Assert.Equal(plain.Whole, plain.Hint, 6);
+        Assert.Equal(plain.Whole, plain.Natural, 6);
+        Assert.Equal(plain.Whole, plain.Hyphen, 6);
+        Assert.Equal(ladder.Glyph, plain.Glyph, 6);
+    }
+
+    /// <summary>
+    ///     Proves the widths of a long token and of a cell that holds both kinds: the long token is whole in the whole width
+    ///     and counted by its natural points in the natural width, the short ID in the same cell stays whole until the hyphen
+    ///     rung, so a column follows the lowest rung that its words need.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_LongTokenAndShortId_ShrinkInTiers()
+    {
+        // Arrange
+        var widest = new[] { "Configuration", "Manager_", "Load", "Settings_", "From", "File_", "And", "Save", "The", "Result" }.Max(piece => Breaking.Measure(piece));
+
+        // Act
+        var longToken = LineBreaker.NaturalWidthsLadder([Run(Token, Breaking)]);
+        var mixed = LineBreaker.NaturalWidthsLadder([Run("REQ-001 " + Token, Breaking)]);
+
+        // Assert: a long token is whole in the whole width, by its pieces at the natural and hyphen rungs
+        Assert.Equal(Breaking.Measure(Token), longToken.Whole, 6);
+        Assert.Equal(widest, longToken.Natural, 6);
+        Assert.Equal(widest, longToken.Hyphen, 6);
+
+        // Assert: the ID of the same cell is whole at the natural rung and breaks at its hyphen at the hyphen rung
+        Assert.Equal(longToken.Whole, mixed.Whole, 6);
+        Assert.Equal(Math.Max(widest, Width("REQ-001")), mixed.Natural, 6);
+        Assert.Equal(Math.Max(widest, Math.Max(Width("REQ-"), Width("001"))), mixed.Hyphen, 6);
+        Assert.True(mixed.Glyph <= mixed.Hyphen && mixed.Hyphen <= mixed.Natural && mixed.Natural <= mixed.Hint && mixed.Hint <= mixed.Whole);
+    }
+
+    /// <summary>
+    ///     Proves the boundary of the short-token limit in the widths: a token of 20 characters is whole at the natural rung and
+    ///     counted by all its natural points (a hyphen or an underscore alike) only at the hyphen rung, a token of 21 characters
+    ///     is counted by its natural points already at the natural rung.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_TokenLengthBoundary_IsTwentyCharacters()
+    {
+        // Arrange
+        const string twenty = "Configuration_Manage";
+        const string twentyOne = "Configuration_Manager";
+        const string hyphenTwenty = "Configuration-Manage";
+        const string hyphenTwentyOne = "Configuration-Manager";
+        Assert.Equal(20, twenty.Length);
+
+        // Act
+        var short20 = LineBreaker.NaturalWidthsLadder([Run(twenty, Breaking)]);
+        var long21 = LineBreaker.NaturalWidthsLadder([Run(twentyOne, Breaking)]);
+        var hyphenShort = LineBreaker.NaturalWidthsLadder([Run(hyphenTwenty, Breaking)]);
+        var hyphenLong = LineBreaker.NaturalWidthsLadder([Run(hyphenTwentyOne, Breaking)]);
+
+        // Assert: the underscore of a short token is a rung 4 point too, that of a token of 21 characters a rung 3 point
+        Assert.Equal(short20.Whole, short20.Natural, 6);
+        Assert.True(short20.Hyphen < short20.Natural);
+        Assert.True(long21.Natural < long21.Whole);
+        Assert.Equal(long21.Natural, long21.Hyphen, 6);
+
+        // Assert: the hyphen of a short token is a rung 4 point, the hyphen of a long token a rung 3 point
+        Assert.Equal(hyphenShort.Whole, hyphenShort.Natural, 6);
+        Assert.True(hyphenShort.Hyphen < hyphenShort.Natural);
+        Assert.True(hyphenLong.Natural < hyphenLong.Whole);
+        Assert.Equal(hyphenLong.Natural, hyphenLong.Hyphen, 6);
+    }
+
+    /// <summary>
+    ///     Proves the widths of empty input and of a picture: nothing gives zeros, a picture counts as a long token (half
+    ///     its width at every rung below the whole width, because the layout scales it down).
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_EmptyInputAndPicture_AreZeroAndScalable()
+    {
+        // Arrange
+        IInlineItem[] items = [Run("a-", Breaking), new InlineImageItem(80, new InlinePicture(10, null, null, null), Breaking)];
+
+        // Act
+        var empty = LineBreaker.NaturalWidthsLadder([]);
+        var picture = LineBreaker.NaturalWidthsLadder(items);
+
+        // Assert
+        Assert.Equal(default, empty);
+        Assert.Equal(Width("a-") + 80, picture.Whole, 6);
+        Assert.True(picture.Natural < picture.Whole);
+        Assert.Equal(picture.Natural, picture.Hyphen, 6);
+        Assert.Equal(40, picture.Glyph, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a short hyphenated token of a style that breaks tokens, which is wider than a line, breaks at its
+    ///     natural points (the hyphen among them) and keeps the token whole for the extraction, while a style that does not
+    ///     break tokens splits it between characters.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtTheHyphenWhenTokensBreak()
+    {
+        // Arrange: a width that holds "REQ-" or "001" but not the whole ID
+        var width = Width("REQ-") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("REQ-001", Breaking)], width, false);
+
+        // Assert
+        Assert.Equal(["REQ-", "001"], lines.Select(line => line.Text));
+        Assert.All(lines.SelectMany(line => line.Segments), segment => Assert.Equal("REQ-001", segment.Fragment!.Whole));
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen at the end of a token (before a space) and a hyphen after a space stay what they were: the
+    ///     trailing hyphen belongs to its word and the line may break after the space.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_TrailingHyphenBeforeSpace_KeepsTheWordAndTheSpaceBreak()
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("pre- and post-war", Breaking)], Math.Max(Width("pre- and"), Width("post-war")) + 1, false);
+
+        // Assert
+        Assert.Equal(["pre- and", "post-war"], lines.Select(line => line.Text));
+    }
+
+    /// <summary>
+    ///     Proves the boundary of the line width for a short ID: a width exactly the ID's keeps it whole on one line, a width one
+    ///     character narrower breaks it at the hyphen for a style that breaks tokens (the pieces fit) and between characters
+    ///     for a style that does not, and no line is ever wider than the width.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortIdExactlyTheWidthOrOneCharacterWider_StaysWholeOrBreaks()
+    {
+        // Arrange
+        var exact = Width("REQ-001");
+        var oneNarrower = Width("REQ-00");
+
+        // Act
+        var whole = LineBreaker.Break([Run("REQ-001", Breaking)], exact, false);
+        var wholeOff = LineBreaker.Break([Run("REQ-001")], exact, false);
+        var broken = LineBreaker.Break([Run("REQ-001", Breaking)], oneNarrower, false);
+        var brokenOff = LineBreaker.Break([Run("REQ-001")], oneNarrower, false);
+
+        // Assert
+        Assert.Equal(["REQ-001"], whole.Select(line => line.Text));
+        Assert.Equal(["REQ-001"], wholeOff.Select(line => line.Text));
+        Assert.Equal(["REQ-", "001"], broken.Select(line => line.Text));
+        Assert.True(brokenOff.Count > 1);
+        Assert.Equal("REQ-001", string.Concat(brokenOff.Select(line => line.Text)));
+        Assert.All(broken.Concat(brokenOff), line => Assert.True(line.Width <= oneNarrower + 0.001, line.Text));
     }
 }

@@ -244,6 +244,231 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves which metadata counts as a revision history for <c>show-empty: false</c>: a missing key and an empty list
+    ///     have none, while one entry (a map or a plain text) and a single scalar value are one revision.
+    /// </summary>
+    /// <param name="metadata">The metadata as YAML.</param>
+    /// <param name="expected">Whether the part has revisions to show.</param>
+    [Theory]
+    [InlineData("title: T", false)]
+    [InlineData("revisions: []", false)]
+    [InlineData("revisions: [{version: '1.0'}]", true)]
+    [InlineData("revisions: [First release.]", true)]
+    [InlineData("revisions: First release.", true)]
+    [InlineData("revisions: [{version: '1.0'}, {version: '1.1'}]", true)]
+    public void PrintMarkCompiler_GeneratedParts_HasRevisions_ZeroOneAndManyEntries(string metadata, bool expected)
+    {
+        // Arrange
+        var theme = BuiltInTheme.Create(PageSize.Letter);
+        var diagnostics = new List<Diagnostic>();
+        var meta = DocumentMetadata.FromRoot(YamlReader.Read(metadata, "m.yaml", diagnostics), diagnostics, DiagnosticSeverity.Error);
+
+        // Act
+        var has = GeneratedParts.HasRevisions(theme, meta);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        Assert.Equal(expected, has);
+    }
+
+    /// <summary>
+    ///     Proves that <c>show-empty: false</c> leaves a revisions part out when the document has no revisions (zero entries,
+    ///     as a missing key and as an empty list): one page for the body, and nothing of the part in the text.
+    /// </summary>
+    /// <param name="metadata">The metadata of the document.</param>
+    [Theory]
+    [InlineData("{title: Doc}")]
+    [InlineData("{title: Doc, revisions: []}")]
+    public void PrintMarkCompiler_Revisions_ShowEmptyFalse_NoRevisions_OmitsThePart(string metadata)
+    {
+        // Arrange
+        var yaml = $"printmark: 1\nmetadata: {metadata}\nparts:\n  - {{id: rev, kind: revisions, start: next, show-empty: false}}\n  - {{id: body, files: [a.md], start: next}}\n";
+
+        // Act
+        using var pdf = Build(yaml, "# Intro\n\nBody.\n", out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(1, pdf.PageCount);
+        Assert.Contains("Body.", pdf.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", pdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("No revisions recorded.", pdf.AllText, StringComparison.Ordinal);
+        Assert.Equal(["Intro"], pdf.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that with exactly one revision the part stays although <c>show-empty</c> is <c>false</c>: its heading and a
+    ///     one-row table on a page of its own, so the key leaves out only an empty part.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_ShowEmptyFalse_OneRevision_KeepsThePartAndItsTable()
+    {
+        // Arrange
+        const string Yaml = "printmark: 1\nmetadata:\n  title: Doc\n  revisions:\n    - {version: \"1.0\", date: 2026-01-02, description: First release., author: Ann}\nparts:\n  - {id: rev, kind: revisions, start: next, show-empty: false}\n  - {id: body, files: [a.md], start: next}\n";
+
+        // Act
+        using var pdf = Build(Yaml, "# Intro\n\nBody.\n", out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, pdf.PageCount);
+        Assert.Contains("Revision History", pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains(pdf.Elements, e => e.Type == "TD" && e.Text == "First release.");
+        Assert.Contains("Body.", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Equal(["Revision History", "Intro"], pdf.Document.Outline.Descendants().Select(item => item.Title));
+    }
+
+    /// <summary>
+    ///     Proves that a revisions part with <c>show-empty: true</c>, or without the key, keeps today's page for a document
+    ///     without revisions (the heading and the text for no revisions), and that both forms produce the same file, byte
+    ///     for byte.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_ShowEmptyTrueOrAbsent_KeepsHeadingAndEmptyText()
+    {
+        // Arrange
+        const string Yaml = "printmark: 1\nmetadata: {title: Doc}\nparts:\n  - {id: rev, kind: revisions, start: next KEY}\n  - {id: body, files: [a.md], start: next}\n";
+        var options = new CompileOptions { CompressStreams = false, CreationDate = Date };
+
+        // Act
+        using var absent = Build(Yaml.Replace(" KEY", string.Empty, StringComparison.Ordinal), "# Intro\n\nBody.\n", out var absentResult, options);
+        using var explicitTrue = Build(Yaml.Replace("KEY", ", show-empty: true", StringComparison.Ordinal), "# Intro\n\nBody.\n", out var trueResult, options);
+
+        // Assert
+        Assert.DoesNotContain(absentResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(trueResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(2, absent.PageCount);
+        Assert.Contains("Revision History", absent.Text(0), StringComparison.Ordinal);
+        Assert.Contains("No revisions recorded.", absent.Text(0), StringComparison.Ordinal);
+        Assert.Equal(absent.Bytes, explicitTrue.Bytes);
+    }
+
+    /// <summary>
+    ///     Proves that an omitted revisions part leaves nothing behind in a document of several parts with page numbering:
+    ///     no entry in the generated contents and none in the outline (the destination of the part is gone with them), and
+    ///     the page count that <c>{pages}</c> prints and the page labels follow the pages that
+    ///     remain, while the same project with revisions has the page and the entry.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_OmittedPart_NoContentsEntryBookmarkOrAnchorAndPagesFollow()
+    {
+        // Arrange: contents in a front run, then the revisions part and the body in the main run, which numbers its pages
+        const string Yaml = """
+            printmark: 1
+            page-runs:
+              front: {style: lower-roman, start: 1}
+              main: {style: arabic, start: 1}
+            metadata: {title: Doc, METADATA}
+            parts:
+              - {id: contents, kind: toc, title: Contents, run: front}
+              - {id: rev, kind: revisions, start: next, run: main, show-empty: false}
+              - {id: body, files: [a.md], start: next, run: main}
+            """;
+        const string History = "revisions: [{version: '1.0', date: 2026-01-02, description: First release., author: Ann}]";
+
+        // Act
+        using var omitted = Build(Yaml.Replace("METADATA", "author: Ann", StringComparison.Ordinal), "# Intro\n\nBody.\n", out var omittedResult);
+        using var present = Build(Yaml.Replace("METADATA", History, StringComparison.Ordinal), "# Intro\n\nBody.\n", out var presentResult);
+
+        // Assert: without revisions, the contents list only the body, the outline has only the body, and the pages are 2
+        Assert.Equal(2, omitted.PageCount);
+        Assert.Contains("Intro", omitted.Text(0), StringComparison.Ordinal);
+        Assert.DoesNotContain("Revision History", omitted.AllText, StringComparison.Ordinal);
+        Assert.Equal(["Intro"], omitted.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Equal("Page 1 of 1", omitted.Lines(1).Single(l => l.Text.StartsWith("Page", StringComparison.Ordinal)).Text);
+        Assert.DoesNotContain(omittedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+
+        // Assert: with a revision, the contents list the part, the outline has it, and the document has three pages
+        Assert.DoesNotContain(presentResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(3, present.PageCount);
+        Assert.Contains("Revision History", present.Text(0), StringComparison.Ordinal);
+        Assert.Equal(["Revision History", "Intro"], present.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Equal("Page 1 of 2", present.Lines(1).Single(l => l.Text.StartsWith("Page", StringComparison.Ordinal)).Text);
+        Assert.Equal("Page 2 of 2", present.Lines(2).Single(l => l.Text.StartsWith("Page", StringComparison.Ordinal)).Text);
+    }
+
+    /// <summary>
+    ///     Proves what the design says about an omitted revisions part and the parts after it: the part index
+    ///     (<c>{part.index}</c>) of the later parts closes the gap (it counts the parts that remain), and a <c>restart</c> of the
+    ///     omitted part is omitted with it, so the page numbering of its run goes on; with the part present the index counts it
+    ///     and its restart applies.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_OmittedPart_PartIndexClosesTheGapAndItsRestartIsOmittedWithIt()
+    {
+        // Arrange: two pages in the main run, then the revisions part (which restarts the run), then the body; a header shows
+        // the index of the part, its identifier, and the page label
+        const string Yaml = """
+            printmark: 1
+            page-runs:
+              main: {style: arabic, start: 1}
+            metadata: {title: Doc, METADATA}
+            overrides:
+              page-templates: {default: {header: {all: {left: "Part {part.index} {part.id} label {page}"}}}}
+            parts:
+              - {id: one, files: [a.md], run: main}
+              - {id: two, files: [b.md], start: next, run: main}
+              - {id: rev, kind: revisions, start: next, run: main, restart: true, show-empty: false}
+              - {id: body, files: [c.md], start: next, run: main}
+            """;
+        const string History = "revisions: [{version: '1.0', date: 2026-01-02, description: First release., author: Ann}]";
+
+        static PdfReadback Make(string metadata, out CompileResult result)
+        {
+            using var scratch = ScratchDirectory.Create("printmark_test_");
+            foreach (var name in new[] { "a", "b", "c" })
+            {
+                Write(scratch, $"{name}.md", "Text.\n");
+            }
+
+            Write(scratch, "printmark.yaml", Yaml.Replace("METADATA", metadata, StringComparison.Ordinal));
+            var project = Load(scratch, "printmark.yaml");
+            Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+            return PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out result));
+        }
+
+        // Act
+        using var omitted = Make("author: Ann", out var omittedResult);
+        using var present = Make(History, out var presentResult);
+
+        // Assert: without revisions the body is part 3 (the index closes the gap) on page 3 (nothing restarted the run)
+        Assert.DoesNotContain(omittedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(3, omitted.PageCount);
+        Assert.Contains("Part 1 one label 1", omitted.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Part 2 two label 2", omitted.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Part 3 body label 3", omitted.Text(2), StringComparison.Ordinal);
+
+        // Assert: with a revision the part is index 3 and restarts the run at 1, so the body is part 4 on page 2 of the run
+        Assert.DoesNotContain(presentResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(4, present.PageCount);
+        Assert.Contains("Part 3 rev label 1", present.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Part 4 body label 2", present.Text(3), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a revision history that overflows its page, with <c>show-empty: false</c> and many revisions, is
+    ///     laid out as before: the table continues on the next page and repeats its header row there.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_ShowEmptyFalse_ManyRevisions_ContinueOverPagesWithTheHeader()
+    {
+        // Arrange: 80 revisions, which do not fit on one page
+        var rows = string.Concat(Enumerable.Range(1, 80).Select(i => $"    - {{version: \"1.{i}\", date: 2026-01-02, description: Change number {i}., author: Ann}}\n"));
+        var yaml = $"printmark: 1\nmetadata:\n  title: Doc\n  revisions:\n{rows}parts:\n  - {{id: body, files: [a.md]}}\n  - {{id: rev, kind: revisions, start: next, show-empty: false}}\n";
+
+        // Act
+        using var pdf = Build(yaml, "# Intro\n\nBody.\n", out var result);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.True(pdf.PageCount >= 3);
+        Assert.Contains("Change number 1.", pdf.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Change number 80.", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+        Assert.All(Enumerable.Range(1, pdf.PageCount - 1), page => Assert.Contains("Description", pdf.Text(page), StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Proves that the heading of a signatories part splits <c>[text]{.class}</c> in its title into span inlines (a title
     ///     without a class stays one text run), and that a class the theme does not define is one warning (PM0036) that names
     ///     the part and no line, because the generated heading has no line in a file, while a defined class is not reported.

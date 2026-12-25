@@ -35,7 +35,7 @@ examples:
         repeat-headings: true
         continued-marker: "(cont.)"
         continuation-template: sign-more
-        rows: ["{signature-line:40ch} {date-line:100pt}", "{name}, {role}"]
+        rows: ["{group}  {signature-line:36ch} {date-line:100pt}", "{name}, {role}"]
         row-style: sig-row
         signer-gap: 16
         row-gap: 4
@@ -120,7 +120,9 @@ names, even an empty one, whatever the `show-empty` of the group says.
 `rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`, `{name}`;
 the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. A row may use a conditional group that
 disappears with an empty field, as in `{name}{?, {role}}` (see [[metadata/fields]]); a row that has only a group
-that is left out is not drawn. Two numbers space the blocks, each an
+that is left out is not drawn. A row may also use `{group}` (the heading of the group of the signer, on every signer's
+row), `{index}` (the place in the group, from 1), and `{n}` (the number over all groups); a field that nothing
+defines is reported with `PM0015` (see [[signatures]]). Two numbers space the blocks, each an
 absolute length (a plain number is points; `%` and `em` are errors):
 
 - `signer-gap`: 0 to 200 points, default 14: the distance between signers.
@@ -133,8 +135,11 @@ that every layer has, it takes the settings below; everything else (the columns,
 lines, the empty text, the spacing, and the styles of headings and rows) comes from the `signatories`
 section of the theme, which a layer cannot change. It writes no signature fields.
 
-Every signer appears: the signers that do not fit a box with a height continue, whole, on the pages that follow, see
-[[signatures]].
+Every signer appears: the signers that do not fit the box continue, whole, on the pages that follow, see
+[[signatures]]. A box without a `height` takes the height of its signers and stays in the content area
+(fixed at its `top` it stops at the bottom of the area, fixed at its `bottom` it grows up to the top of the area and
+ends at its `bottom`). `min-height` and `max-height` bound it, and `top` or `bottom` may be placed against another
+layer; see [[theme/layers]].
 
 - `groups`: a list of group ids; the layer prints each of them, even when empty. Without it the layer follows the
   theme, with `show-empty`.
@@ -153,5 +158,6 @@ Every signer appears: the signers that do not fit a box with a height continue, 
 ## Diagnostics
 
 `PM0012`: a `layout` or `style` that is not valid, a `rows` list of zero or too many templates, or a
-group without an `id`. `PM0032`: a style that is not defined. `PM0023`: a `continuation-template` that the theme
+group without an `id`. `PM0032`: a style that is not defined, or a box with signers but no room for one (a zero width,
+or `padding` as wide as the box), an error with or without `strict`. `PM0023`: a `continuation-template` that the theme
 does not define. `PM0022` (an error with `strict`): a signer block taller than a page; it is split, never dropped.

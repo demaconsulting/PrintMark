@@ -110,8 +110,16 @@ Liberation Sans 9.5 points, line height 1.3), the table takes `text-transform`, 
 ## Long words
 
 `break-tokens` (`true` by default) lets a word in a cell that is wider than its column (a test name, an identifier,
-a path) break after `_ . / \ - :` and at camelCase boundaries, and sizes the columns for it; `false` keeps words
-whole.
+a path) go down a strict ladder, only as far as it needs: your break hints (`<wbr>`, U+200B, `&shy;`, see
+[[markdown/spans]]); then `_ . / \ - :` and camelCase boundaries (never between a hyphen and a digit); then, if a
+piece is still too wide, a short id such as `SYS_REQ-001` at all its natural points; last between characters. The
+columns are sized for it (a column needs only its widest piece between hints). A word of 20 characters or fewer stays
+whole at every separator while the table allows it: its column is at least as wide as the word wherever there is room,
+also when the dashes of a pipe table give it less, and the columns of long words give up width first. When even one
+character per line is too much, the widest columns are cut first. With `true` a longer hyphenated word stays whole
+while it fits a line. `false` skips the natural points and the id points, not the hints nor the standard Unicode
+(UAX #14) wrap after a hyphen: a hyphenated word of more than 20 characters wraps after its hyphens (never before a
+digit), and any other word that is too wide breaks between characters, so text never overflows.
 
 ## Captions
 
@@ -121,5 +129,6 @@ The caption text is styled by the `caption` style, see [[theme/figures]]. A tabl
 ## Diagnostics
 
 - `PM0012`: a value outside its range or set, such as `borders: lines` or a `width` above 100%.
-- `PM0027` (warning): the columns of a table are too narrow even when long words break at their natural points
-  (see `break-tokens`), so words are broken between characters; shorten the text.
+- `PM0027` (warning): words in a table are broken between characters, or the table has so many columns that its text
+  is scaled down ("cannot fit one character per line in every column"); shorten the text, use fewer columns, or a
+  landscape part.

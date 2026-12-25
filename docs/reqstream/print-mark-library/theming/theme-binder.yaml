@@ -1124,3 +1124,30 @@ sections:
                   - ThemeBinder_CrossReferences_EveryKey_IsBound
                   - ThemeBinder_CrossReferences_PartialSection_KeepsDefaultsAndSingularStandsForPlural
                   - ThemeBinder_CrossReferences_WrongValues_AreReportedAndKeepTheDefaults
+
+              - id: PrintMark-ThemeBinder-LayerBoxLimits
+                title: >-
+                  The ThemeBinder shall read `min-height`, `max-height`, `height: auto`, and a `top` or a `bottom`
+                  that is a map placing the edge `below` or `above` another layer with a `gap`, into the box of a layer,
+                  and report as PM0012 with the line a negative limit, a least height above the greatest, the wrong
+                  direction, a map without its target, a negative gap, three vertical values, and an edge map in a box
+                  with an anchor, and an unknown key of an edge map as the unknown-key warning.
+                justification: |
+                  A wrong box must not silently leave a block of signers unbounded.
+                tests:
+                  - ThemeBinder_Bind_LayerBoxLimitsAndRelativeEdges_AreRead
+                  - ThemeBinder_Bind_BadLayerBox_IsReportedWithTheLine
+                  - ThemeBinder_Bind_UnknownKeyInAnEdgeMap_IsAWarning
+
+              - id: PrintMark-ThemeBinder-LayerEdgeReferences
+                title: >-
+                  The ThemeBinder shall check the layer-relative edges on the layers that a page template ends up with
+                  (after inheritance) and report as PM0012 at the line of the edge an id that no layer has (naming the
+                  ids and the possibility that the layer is disabled), an id that several layers have, a layer placed
+                  against itself, and a circle (naming the layers in order).
+                justification: |
+                  The painter must never meet a reference that it cannot resolve, and the author must be told which
+                  layers are at fault.
+                tests:
+                  - ThemeBinder_Bind_BadLayerReference_IsAnErrorWithTheLine
+                  - ThemeBinder_Bind_InheritedLayers_AreCheckedAsMerged

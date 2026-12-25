@@ -158,8 +158,10 @@ A short maintenance procedure for a fictitious LED beacon, set the way a control
 written as a paper form, not as a table. The cover (a `kind: cover` part whose template inherits the default template
 and says `header: inherit` and `footer: inherit`) has a letter-spaced title (`letter-spacing` on `cover-title` and
 `cover-id`) and a `signatories` layer with `layout: stacked` and rows of its own: a label, a signature line of 30
-characters, `[Date]{.label}`, and a date line. The box of the layer has a fixed height and the document has five
-approvers, so the approvers that do not fit continue, whole, on the page after the cover under "Approvals (continued)"
+characters, `[Date]{.label}`, and a date line. The box of the layer has no height: it takes the height of its approvers
+and ends 0.4 inch above the foot of the content area (`bottom`), growing upward to `max-height: 3.4in` at most, and a
+text layer above it (`bottom: {above: approvals, gap: 6pt}`) follows its top. The document has five approvers, so the
+approvers that do not fit continue, whole, on the page after the cover under "Approvals (continued)"
 (`continuation-template` and `continued-marker` can name that page and its marker). The signatories part uses the
 theme's rows in the same layout, with `line: {style: underscore}` (the lines are artifacts, the anchors `\s1\` and
 `\d1\` stay on them), a `label` key on each signer for the text before the line (a signer without a role simply has no
@@ -171,9 +173,9 @@ smaller `size`, and a monospaced unit); the text uses the same classes (`[the da
 (`heading-numbers: {gap: [28, 36, 44]}`, `navigation.toc.number-gap`), code in running text keeps one size
 (`styles.inline-code: {size: 9.5}`), lists have their own line height (`styles.list`), and the body starts at the rule
 of the header (`rule: {content-gap: 0}`). Features: `signatories.layout`, `rows`, `row-style`, `signer-gap`,
-`line.style`, `empty-text`, a signatories layer with `layout` and `rows`, `styles.spans`, `letter-spacing`,
-`heading-numbers.gap`, `navigation.toc.number-gap`, `styles.inline-code`, `styles.list.line-height`, and
-`rule.content-gap`.
+`line.style`, `empty-text`, a signatories layer with `layout`, `rows`, and `max-height`, a layer placed above it
+(`bottom: {above: id}`), `styles.spans`, `letter-spacing`, `heading-numbers.gap`, `navigation.toc.number-gap`,
+`styles.inline-code`, `styles.list.line-height`, and `rule.content-gap`.
 
 ### typeset-handbook
 

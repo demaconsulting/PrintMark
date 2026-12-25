@@ -503,6 +503,38 @@ nothing; standard error has exactly one `PM0012` warning for the pattern, the to
 file; with `--strict` there is exactly one `PM0012` error, exit code 1, and no file. This scenario is tested by
 `PrintMarkTool_Project_PatternMatchingNothing_IsReportedOnce`.
 
+**PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict**: With the exact command line of issue 58
+(`docs/printmark.yaml --file-access within --allow-root docs --strict -o out.pdf`), a project of a revisions part and
+a body with no `revisions` metadata gives a PDF file of two pages ("No revisions recorded." and the body) and no `PM`
+finding without the key, and a PDF file of one page with the body text only (no "Revision History" and no empty text)
+and no `PM` finding with `show-empty: false`, both with exit code 0; a project that puts `show-empty: false` on a
+content part gives a `PM0012` error that names the key, exit code 1, and no file. This scenario is tested by
+`PrintMarkTool_RevisionsShowEmpty_False_OmitsTheEmptyPartUnderStrict`.
+
+**PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly**: With the exact command line of issue
+59 (`docs/printmark.yaml --file-access within --allow-root docs --strict -o out.pdf`), a project of one body part whose
+Markdown file has a pipe table with delimiter dashes 3, 3, and 66 and the rows `REQ-001` and `REQ-002` gives exit code 0
+and no warning on standard error; the text extracted from the PDF file has `REQ-001 pump_driver` and
+`REQ-002 pump_driver`, the letters of each ID are drawn on one baseline (a split ID has `REQ-` and its digits on two
+baselines, which is what the tool did before the fix), and both rows are complete; a second build with the same input
+writes the same bytes. This scenario is tested by
+`PrintMarkTool_NativeProject_TableWithShortIds_KeepsEveryIdWholeAndReproducibly`.
+
+**PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly**: A project of three
+parts (a table of six columns of the ID `SYS-REQ-0001234`, a table with `REQ-001` and a hash of 200 characters, and a
+table of forty columns) built with `--strict` gives exit code 0; the standard error has `PM0027` exactly twice (the hash
+and the forty columns, so the crowded IDs, which break at their hyphens, are not reported), with the words "between
+characters" and "text is scaled"; a second build writes the same bytes; and the extracted text has the six IDs whole and
+the row of the hash table. This scenario is tested by
+`PrintMarkTool_NativeProject_BreakLadder_ReportsCharacterBreaksAndScaleAsWarningsAndReproducibly`.
+
+**PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole**: A project with a paragraph with
+`<wbr>` between the pieces of a long word, a table cell with `&shy;`, and inline code with a zero-width space, built
+with `--strict`, gives exit code 0 and no `PM0004` or any other warning on the standard error; a second build writes the
+same bytes; and the extracted text has each word whole, the text of a backtick code span `<wbr>` as typed, no hint
+character, and no hyphen after a piece. This scenario is tested by
+`PrintMarkTool_NativeProject_WbrAndSoftHyphen_BreakWithoutReportAndExtractWhole`.
+
 **PrintMarkTool_ThemeOption_Provided_StylesTheDocumentAndReportsBadThemes**: Plain Markdown is compiled with
 `--number-headings`, once with a theme file that sets the heading number format and once without; only the first file
 prints the numbers in the theme format. A theme with an unknown key is named in the report as a warning and the document

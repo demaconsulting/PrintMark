@@ -51,6 +51,11 @@ examples:
                 - {text: "{title|Untitled}", align: left}
                 - {style: cover-sub, text: "{subtitle|}", align: right}
             - {id: line, kind: rule, style: double, color: $accent, thickness: 2, gap: 1, box: {of: content, bottom: 2in}}
+            - id: byline
+              kind: text
+              text: Planting notes for the orchard
+              box: {left: 1in, right: 1in, top: {below: title, gap: 6pt}, min-height: 0.25in, max-height: 0.5in}
+            - {id: stamp, kind: text, text: Approved for planting, align: right, box: {left: 1in, right: 1in, bottom: {above: line, gap: 6pt}}}
             - id: note
               kind: text
               text: Orchard Lane Press
@@ -114,8 +119,30 @@ each axis a box takes at most two of the edges and the size (`left`, `right`, `w
 are `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, and
 `bottom-right`. With no box a layer covers the page. Pictures are described in [[theme/backgrounds]].
 
+`min-height` and `max-height` (not negative; `min-height` may not exceed `max-height`) bound the height of
+a box of any layer, a fixed `height` included; where they disagree `max-height` wins. A `text` layer or a
+`signatories` layer without a `height` takes the height of its content. A `signatories` layer without a
+`height` is also limited, by the content area: a box fixed at its top stops at the bottom of the
+content area, a box fixed at its bottom (`bottom`, no `top`) grows up only to the top of the content area
+and never moves its bottom, and what does not fit continues on the next page. An explicit `max-height`
+replaces that limit. With `top`, `bottom`, and `height: auto` the box takes the height of its content,
+stays on its `bottom`, and stops at its `top`.
+
+A `top` or a `bottom` may place the box against another layer of the same template, by its `id`, instead of
+a length: a `top` map takes `below` and `gap`, a `bottom` map takes `above` and `gap`.
+`bottom: {above: id, gap: 6pt}` puts the bottom of the box `gap` (default 0) above the top of
+that layer and `top: {below: id, gap: 6pt}` puts the top `gap` below its bottom. The edge used is the
+one the other layer actually has on that page: a `signatories` layer after it has cut its rows, a `text`
+layer at the height of its text. A layer that is not drawn on the page, or has nothing to show, counts as
+a box without height at its own anchor edge. Layers may not be placed against themselves, against a
+layer that does not exist or is disabled, or in a circle (`PM0012`). On the continuation pages of a `signatories`
+layer, a layer placed against a `signatories` layer that the page leaves out is placed as if that edge was not
+written, with no report. Lengths that are written as a
+map are for `edges` boxes only, not for an `anchor`.
+
 ## Diagnostics
 
 - `PM0019` (warning): the image is missing or cannot be read; the layer is dropped.
 - `PM0022` (warning, an error with `strict`): the text does not fit its box and is clipped.
-- `PM0012`: a missing or unknown `kind`, a missing `fill`, `src`, or `text`, or a bad box.
+- `PM0012`: a missing or unknown `kind`, a missing `fill`, `src`, or `text`, a bad box, or a layer that is placed
+  against an unknown or disabled layer, against itself, or in a circle (the message names the layers).

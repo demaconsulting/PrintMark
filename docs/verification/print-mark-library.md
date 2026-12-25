@@ -293,7 +293,9 @@ with an independent reader.
   strict project; the other characters of the text are unchanged.
 - `PrintMarkLibrary_UnencodableCharacters_ZeroWidthBreakCharacters_AreNotReported`
   (`PrintMark-Lib-UnencodableCharacters`): A zero-width space, a word joiner, and a byte-order mark inside text are
-  neither replaced nor reported.
+  neither replaced nor reported; the soft hyphen is neither reported (`PrintMarkLibrary_BreakHints_*` documents with
+  `&shy;` have no diagnostic) nor replaced, and the layout keeps the zero-width space and the soft hyphen for the line
+  breaker in a font without their glyph (`BlockLayouter_Layout_HintCharacters_SurviveInEveryBundledFamily`).
 - `PrintMarkLibrary_Fonts_MixedSymbolsParagraph_RendersWithoutPM0035AndEmbedsExpectedFaces`
   (`PrintMark-Lib-SymbolFallback`): A paragraph with Latin text and a check mark, a cross, a warning sign, an arrow, and
   an emoji compiles without a `PM0035` (and without the retired `PM0008`), the symbols are not replaced by substitute
@@ -715,6 +717,52 @@ reads the PDF file back.
   company, and two signers (one with a role and a company, one with a name only) read "Approvers Name: Ann, Writer
   Signer Co Name: Bob, Document Co": the company of the signer wins over that of the document, a signer without it gets
   the company of the document, the label is bold and the name is not, and the accessibility checker reports nothing.
+- `PrintMarkLibrary_Signatories_StackedGroupField_EverySigningLineBeginsWithItsGroup`
+  (`PrintMark-Lib-SignatoryRowFields`, a theory of 0, 1, and 25 approvers): the project of issue 60 (one author, a theme
+  with the rows `{group}  {signature-line:200pt}  Date {date-line:80pt}` and `{name}{?, {role}}{?, {company}}`, built
+  with strict) has no diagnostic, one signing line for the author and one for each approver, the first beginning with
+  `Author` and every other with `Approver` however many pages the approvers need, every approver once, and no
+  accessibility finding.
+- `PrintMarkLibrary_Signatories_RowFields_PdfAAndAccessibilityPassAndAreDeterministic`
+  (`PrintMark-Lib-SignatoryRowFields`, a theory of the three PDF/A levels): the rows `{group} {index} (no. {n})` plus a
+  line, with strict and a PDF/A level, give a valid file with no PDF/A or accessibility finding and no warning, the
+  text `Author 1 (no. 1)`, `Approver 1 (no. 2)`, and `Approver 2 (no. 3)`, and the same bytes on a second run.
+- `PrintMarkLibrary_Signatories_StackedUnknownField_WarnsAndFailsInStrictMode` (`PrintMark-Lib-SignatoryRowFields`): the
+  row `{group.heading} ...` of the issue gives one `MissingField` warning that names `{group.heading}` and a successful
+  build, and with strict the same report is an error and the build fails.
+- `PrintMarkTool_NativeProject_StackedSignatoryGroupField_StartsEveryLineAndReportsUnknownField`
+  (`PrintMark-Lib-SignatoryRowFields`): the tool run with the command of issue 60 (`--file-access within --allow-root
+  docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, and has `Author`, `Approver`, and
+  `Approver` before the anchors and `Date` of its three signing lines; with `{group.heading}` the strict run exits
+  with a non-zero code and reports `PM0015`, and the run without `--strict` exits with 0 and reports `PM0015` as a
+  warning.
+- `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_EndsAtBottomStopsBelowTitleAndContinues`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the cover of issue 61 (a title, an approvals layer with `top: {below: title,
+  gap: 12pt}`, `bottom: 66`, `height: auto`, and a Date layer above it; one author and twelve approvers; built with
+  strict) has no diagnostic and no accessibility finding, its box ends at y 726 and starts below the title (150 + 60 +
+  12), the title is above the box, the signers are inside the box, the Date line stands within 10 points above the box,
+  there are a continuation page ("Approvals: (continued)") and the body page, and all 13 names are there once and in
+  order.
+- `PrintMarkLibrary_SignatoriesLayerBox_MaxHeight_LimitsTheBoxAndContinues` (`PrintMark-Lib-SignatoryLayerLimits`): the
+  same cover with `bottom: 66` and `max-height: 300` has a box of at most 300 points ending at y 726 and every name once
+  and in order over at least three pages.
+- `PrintMarkLibrary_SignatoriesLayerBox_IssueCover_IsDeterministicPdfAAndAccessible`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the cover of the issue with PDF/A-3u gives the same bytes in two runs, no
+  diagnostic, no accessibility finding, no PDF/A finding, and every name once and in order.
+- `PrintMarkLibrary_SignatoriesLayerBox_BadLayerReferences_AreRefusedWithPM0012` and
+  `PrintMarkLibrary_SignatoriesLayerBox_DisabledTarget_IsRefused` (`PrintMark-Lib-SignatoryLayerLimits`): projects whose
+  theme has two layers above each other, three layers in a circle, a layer against itself, a layer against an id that
+  does not exist, or against a layer that is disabled are refused with exactly one `PM0012` error with a line whose
+  message names the layers (`a -> b -> a`, `a -> b -> c -> a`, `against itself`, `ghost`, or "disabled").
+- `PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle`
+  (`PrintMark-Lib-SignatoryLayerLimits`): the tool run with the command of issue 61 (`--file-access within --allow-root
+  docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, has at least three pages, and prints
+  all 13 names once and in order; a theme with two layers above each other makes the strict run exit with a non-zero
+  code and report `PM0012` with `a -> b -> a` and the theme file and line.
+
+  The requirement `PrintMark-Lib-SignatoryLayerNoLoss` is proved by its children: the tests of
+  `PrintMark-PageLayerPainter-SignatoriesNoRoom` and `PrintMark-PageLayerPainter-ContinuationEdges` (see the
+  verification of the Layout subsystem and of the PageLayerPainter unit).
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore
@@ -1096,6 +1144,19 @@ reads the PDF file back.
   prints the heading and the table of the revisions of the metadata; the second repeats the table header on every page
   for many revisions and shows the text of the theme when there are none. These scenarios, and the signatory ones, are
   in `SignatoryTests.cs` and `SignatureFieldTests.cs` and carry the system prefix.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_IssueReproduction_OneNotTwoPages` (`PrintMark-Lib-RevisionHistory`): The
+  exact project of issue 58 (a revisions part and a body, no `revisions` metadata) has two pages without the key (the
+  page of "No revisions recorded." and the body, footers "Page 2 of 2") and one page with `show-empty: false` (footer
+  "Page 1 of 1", no heading or empty text, one outline item), with no diagnostic in either.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_Omitted_LeavesNoContentsEntryAndMovesPageNumbers`
+  (`PrintMark-Lib-RevisionHistory`): With a contents part before it, the omitted part has no contents entry and the
+  body is listed on page 2; with one revision the contents list "Revision History" on page 2 and the body on page 3.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_Output_IsDeterministicAndPdfAAndPdfUaValid`
+  (`PrintMark-Lib-RevisionHistory`): For every PDF/A-3 level, the document with the omitted part is identical for two
+  compilations, has no PDF/A or accessibility finding, and passes the accessibility check of the file.
+- `PrintMarkLibrary_Revisions_ShowEmptyFalse_MetaOverrideCreatesTheFirstRevision_KeepsThePart`
+  (`PrintMark-Lib-RevisionHistory`): A revision that the host creates with `Meta` (`revisions.0.*`) keeps the part of a
+  `show-empty: false` project; without the override the part is omitted.
 - `PrintMarkLibrary_Attachments_Sources_AreEmbeddedAsAssociatedFiles` (`PrintMark-Lib-Attachments`): The two sources
   `docs/a.md` and `docs/b.md` are embedded as `a.md` and `b.md` (relative to their common folder, never to the working
   folder), as UTF-8 text without a byte-order mark, with the media type of Markdown, the relationship Source, the
@@ -1263,6 +1324,96 @@ The tests are in `PrintMarkLibraryLongTokenTests.cs`.
 - `PrintMarkLibrary_LongTokens_Output_IsDeterministicAndPdfACompliant` (`PrintMark-Lib-LongTokens`): the matrix compiled
   at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no accessibility finding, and
   passes the PDF/A and accessibility checkers.
+- `PrintMarkLibrary_LongTokens_IssueReproduction_RequirementIdsStayWhole` (`PrintMark-Lib-LongTokens`, issue 59): the
+  exact document of the issue (a heading and a pipe table whose delimiter row has 3, 3, and 66 dashes, with `REQ-001`
+  and `REQ-002`, `pump_driver`, and a long sentence per row) is compiled under the default theme, `break-tokens` on and
+  off on the table style, and on and off on the typography: no diagnostic, no line past the margin, the line of each row
+  starts with its ID followed by `pump_driver` (the ID is not cut at the hyphen: no line starts with `REQ- ` or with the
+  digits), both rows are complete in the extracted text, and the accessibility checker has no finding.
+- `PrintMarkLibrary_LongTokens_ShortIdsAndLongNamesInOneTable_IdsWholeNamesBroken` (`PrintMark-Lib-LongTokens`): a table
+  with the ID `REQ-001` in one row and an ID of exactly 20 characters in another, in front of two test names that cannot
+  fit their columns whole, has no diagnostic, both IDs at the start of their lines, the long names broken (none whole on
+  a line, the first piece begins with `PrintMarkLibrary_`), no line past the margin, and the ID and the names in reading
+  order in the extracted text.
+- `PrintMarkLibrary_LongTokens_IssueDocument_IsDeterministicAndPdfAAndPdfUaValid` (`PrintMark-Lib-LongTokens`): the
+  document of the issue compiled at PDF/A-3a and 3b is byte for byte the same when compiled twice, has no PDF/A and no
+  accessibility finding, passes the PDF/A and PDF/UA checkers, and has the whole ID at the start of its row.
+
+The break ladder tests (`PrintMark-Lib-BreakLadder`, and `PrintMark-Lib-LongTokens`) are in the same file:
+
+- `PrintMarkLibrary_Ladder_RoomForEverything_IdsAndNamesWhole`: a table with room has no diagnostic and each row on one
+  line (`REQ-001 Short_Name`).
+- `PrintMarkLibrary_Ladder_LongTestName_BreaksAtNaturalPointsNeverBeforeADigit`: four columns of a test name with `-001`
+  in it have no `PM0027`, no line past the margin, no name whole on a line, no piece that ends at a hyphen, `Ladder-001`
+  on a line, and the names whole in the extracted text.
+- `PrintMarkLibrary_Ladder_CrowdedTable_ShortIdsBreakAtTheirHyphenBeforeAnyCharacterBreak`: six columns of the ID
+  `SYS-REQ-0001234` have no `PM0027`, only pieces that end at a hyphen or are the digits, the whole IDs in the extracted
+  text, and no accessibility finding.
+- `PrintMarkLibrary_Ladder_ShortIdsWithAnySeparator_WholeWithRoomAndBrokenAtSeparatorsWhenCrowded`: a table with room
+  has `SYS_REQ-001`, `pump.driver`, `src/main`, `key:value`, and `camelCaseId` whole on one line each and no
+  diagnostic; eight columns of `SYS_REQ-001` have no `PM0027`, no line past the margin, only pieces `SYS_`, `REQ-`,
+  `SYS_REQ-`, or `001` (never the whole ID), the whole IDs in the extracted text, and no accessibility finding.
+- `PrintMarkLibrary_Ladder_TwoHundredCharacterHash_CharacterBreaksWithPm0027`: a table with `REQ-001`, a hash of 200
+  characters, and a sentence has exactly one `PM0027` warning that names breaking between characters, no line past the
+  margin, the ID at the start of its row, the row whole in the extracted text, and no accessibility finding.
+- `PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs`: with `break-tokens: false` the crowded table is
+  reported once, no line goes past the margin, and every character is drawn.
+- `PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit`: with `break-tokens:
+  false` a long hyphenated word of a crowded table still wraps after its hyphens (the standard Unicode UAX #14 wrap),
+  never between `delta-` and `2024`, no line goes past the margin, and the word is on no line whole.
+- `PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell` and
+  `PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse`
+  (`PrintMark-Lib-BreakLadder`): with `break-tokens: false` the eight columns of a crowded table that each hold
+  `alpha-bravo-charlie-delta-echo` (and the token with a hyphen before `2024`), and a paragraph that holds a long
+  hyphenated token, in the default theme and with `typography: {break-tokens: false}`, wrap after hyphens (no line holds
+  the whole token) and the extracted text is the original token with every real hyphen and no space added at a break,
+  and no accessibility finding.
+- `PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInATableCell` and
+  `PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInProse` (`PrintMark-Lib-BreakLadder`): with an en dash and with
+  an em dash, and with `break-tokens` false and true, the eight columns of a crowded table that each hold a token of
+  dash joined words, and a paragraph that holds a long token of dash joined words, wrap at a dash (no line holds the
+  whole token) and the extracted text is the original token, with no space added at a break.: forty columns have one
+  `PM0027` warning with the floor message and the advice for a landscape part, no accessibility finding, every letter
+  smaller than 9.5 points and inside the margins, no two letters of a line overlapping, and every header and word whole
+  in the extracted text.
+- `PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid`: the crowded table, the hash table, and the forty
+  columns at PDF/A-3a and 3b are byte for byte the same when compiled twice, have no PDF/A and no accessibility finding,
+  and pass the PDF/A and PDF/UA checkers.
+
+The break hint tests (`PrintMark-Lib-BreakHints`) are in `PrintMarkLibraryHintTests.cs`. Each uses a token of eight
+pieces that is wider than a line and reads the PDF file back:
+
+- `PrintMarkLibrary_BreakHints_Paragraph_BreakAtTheHintsAndExtractWhole`,
+  `PrintMarkLibrary_BreakHints_TableCell_BreakAtTheHintsAndExtractWhole`, and
+  `PrintMarkLibrary_BreakHints_InlineCode_BreakAtTheHintsAndExtractWhole`: for `<wbr>`, the zero-width space, and
+  `&shy;` in a paragraph, a pipe-table cell, and inline code (the element `<code>` with the tag, and typed characters in
+  a backtick span) the token is drawn over several lines that each end at a whole piece, nothing is reported (no
+  `PM0004` for `<wbr>`), nothing is past the margin, the extracted text has the token whole with no hint character and
+  no hyphen, and a hyphen is drawn at the end of the broken lines for the soft hyphen only.
+- `PrintMarkLibrary_BreakHints_BacktickCodeSpan_KeepsTheMarkupLiteral`: `a<wbr>b` and `c&shy;d` in backticks are drawn
+  and extracted as typed.
+- `PrintMarkLibrary_BreakHints_CrowdedTable_ColumnsNeedOnlyTheWidestPiece`: four columns whose tokens are far wider than
+  the page but whose pieces fit have no report, every cell breaks at its hints and nowhere else (the pieces have
+  camelCase points, which come later), and the hyphens are drawn for the soft hyphen only.
+- `PrintMarkLibrary_BreakHints_TableCell_HintComesBeforeNaturalPoints`: pieces that are full of underscores break at the
+  hint, never at an underscore, as long as a piece fits.
+- `PrintMarkLibrary_BreakHints_Heading_TitleAndAnchorHaveNoHints`: the document title taken from a heading with a hint
+  and a soft hyphen has neither character, and the heading is drawn and extracted without them.
+- `PrintMarkLibrary_BreakHints_Names_TitleOutlineContentsCaptionsAndAltTextHaveNoHints`: in a project with a contents
+  part and lists of figures and tables, headings, a table caption, a figure caption, and an inline picture with hints
+  and soft hyphens give the title of the document (from the first heading), the outline entries, the entries of the
+  contents and of the two lists, the captions, and the alternative texts without a hint character or a drawn hyphen
+  (`HeadingName`, the long word whole, `Figure 1: CaptionFigure`, `Table 1: CaptionTable`, the alternative texts
+  `CaptionFigure` and `InlineAlt`), the entries are links whose descriptions hold no hint and no hyphen, and the checker
+  has no finding. The entry of the long heading in the contents is drawn from the plain text, so it may break between
+  characters; the test only requires every letter in order.
+- `PrintMarkLibrary_BreakHints_LinkText_DescriptionIsTheOriginalTextWithoutAHyphen`: for `<wbr>`, the zero-width space,
+  and `&shy;` a link whose text is the long token is drawn over several lines (with a hyphen only for the soft hyphen)
+  and the description of every area is the whole original word, never a piece or a hyphen; a short link with hints is
+  described by its text without them.
+- `PrintMarkLibrary_BreakHints_Output_IsDeterministicAndPdfAAndPdfUaValid`: a document with every kind of hint in a
+  paragraph, a table, a heading, and inline code at PDF/A-3a and 3b is byte for byte the same when compiled twice, has
+  no PDF/A and no accessibility finding, and passes the PDF/A and PDF/UA checkers.
 
 The text extraction of the PDF library applies the replacement text (`/ActualText`) of a span once for the whole span,
 which is what these tests rely on; a break at a hyphen that is not inside a table cell or inline code (ordinary text

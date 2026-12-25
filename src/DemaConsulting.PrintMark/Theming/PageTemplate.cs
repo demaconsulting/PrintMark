@@ -310,7 +310,19 @@ internal sealed record SlotSet(
 ///     A box on a page, in one of two forms.
 /// </summary>
 /// <param name="Of">The rectangle the box is positioned in.</param>
-internal abstract record Box(BoxReference Of);
+internal abstract record Box(BoxReference Of)
+{
+    /// <summary>
+    ///     Gets the least height of the box, or <see langword="null"/> for none (<c>min-height</c>).
+    /// </summary>
+    public Length? MinHeight { get; init; }
+
+    /// <summary>
+    ///     Gets the greatest height of the box, or <see langword="null"/> for none (<c>max-height</c>). On a layer whose
+    ///     height is that of its content it replaces the default limit (the content frame).
+    /// </summary>
+    public Length? MaxHeight { get; init; }
+}
 
 /// <summary>
 ///     A box given by its edges: any two per axis (left, right, width and top, bottom, height).
@@ -329,7 +341,34 @@ internal sealed record EdgeBox(
     Length? Top,
     Length? Bottom,
     Length? Width,
-    Length? Height) : Box(Of);
+    Length? Height) : Box(Of)
+{
+    /// <summary>
+    ///     Gets the top edge as a position relative to another layer (<c>top: {below: id}</c>), or <see langword="null"/>.
+    ///     It stands in for <see cref="Top"/> until the painter has resolved it to a distance.
+    /// </summary>
+    public LayerEdge? TopEdge { get; init; }
+
+    /// <summary>
+    ///     Gets the bottom edge as a position relative to another layer (<c>bottom: {above: id}</c>), or <see langword="null"/>.
+    ///     It stands in for <see cref="Bottom"/> until the painter has resolved it to a distance.
+    /// </summary>
+    public LayerEdge? BottomEdge { get; init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether a box with both a top and a bottom (<c>height: auto</c>) takes the height of its
+    ///     content, anchored at its bottom edge, with the top edge as the limit, instead of being as tall as the space
+    ///     between the edges.
+    /// </summary>
+    public bool FitHeight { get; init; }
+}
+
+/// <summary>
+///     An edge of a box that is placed against the actual edge of another layer of the same template.
+/// </summary>
+/// <param name="Layer">The identifier of the other layer.</param>
+/// <param name="Gap">The distance between the two edges; never negative.</param>
+internal sealed record LayerEdge(string Layer, Length Gap);
 
 /// <summary>
 ///     A box given by an anchor point and offsets that move inward from it.

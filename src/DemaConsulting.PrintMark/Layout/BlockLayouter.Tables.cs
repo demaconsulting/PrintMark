@@ -81,26 +81,62 @@ internal sealed partial class BlockLayouter
             }
         }
 
-        // Column widths from the content, or from the widths the source gave
-        var measures = new List<TableLayouter.CellMeasure>();
-        foreach (var cell in plans.SelectMany(plan => plan.Cells))
-        {
-            var (min, max, hard) = LineBreaker.NaturalWidthsWithBreaks(cell.Items);
-            measures.Add(new TableLayouter.CellMeasure(cell.Column, cell.Span, min + padSides, max + padSides, hard + padSides));
-        }
-
-        var (minWidths, maxWidths, hardWidths) = TableLayouter.MeasureColumnsWithBreaks(columnCount, measures, padSides + 1);
+        // Column widths from the content, or from the widths the source gave. The break ladder decides how narrow a column
+        // may get (see TableLayouter.Fit); when even one character per line does not fit, the text of the table is scaled
+        // down until the floors fit, and the rows are measured again
         var relative = table.Columns.Count == columnCount && table.Columns.All(column => column.RelativeWidth is > 0)
             ? table.Columns.Select(column => column.RelativeWidth).ToArray()
             : null;
         var available = style.WidthFraction is { } fraction ? frame.Width * fraction : frame.Width;
-        var widths = TableLayouter.AllocateWidths(minWidths, maxWidths, relative, available, style.FullWidth, out var squeezed, hardWidths);
-        if (squeezed)
+        var tiers = MeasureTableTiers(plans, columnCount, padSides);
+        var fit = TableLayouter.Fit(tiers, relative, available, style.FullWidth);
+        var scaledText = fit.NeedsScaling;
+        if (scaledText)
+        {
+            var scale = 1.0;
+            var scaledPlans = plans;
+            var scaledStyle = style;
+            for (var pass = 0; pass < MaxScalePasses; pass++)
+            {
+                // A little less than the closed form, so that rounding and the fixed 1 point floor of a column never leave
+                // the floors wider than the table
+                scale *= fit.Scale * ScaleMargin;
+                scaledStyle = ScaleTableStyle(style, scale);
+                scaledPlans = plans.Select(plan => plan with { Cells = plan.Cells.Select(cell => cell with { Items = ScaleItems(cell.Items, scale) }).ToList() }).ToList();
+                tiers = MeasureTableTiers(scaledPlans, columnCount, scaledStyle.PadLeft + scaledStyle.PadRight);
+                fit = TableLayouter.Fit(tiers, relative, available, style.FullWidth);
+                if (!fit.NeedsScaling)
+                {
+                    break;
+                }
+            }
+
+            plans = scaledPlans;
+            style = scaledStyle;
+            headerText = style.Text with
+            {
+                Bold = style.HeaderBold || style.Text.Bold,
+                Color = style.HeaderColor,
+                Size = style.HeaderSize ?? style.Text.Size
+            };
+        }
+
+        var widths = fit.Widths;
+        if (scaledText)
         {
             _diagnostics.Add(new Diagnostic(
                 DiagnosticSeverity.Warning,
                 DiagnosticCodes.TableTooNarrow,
-                "The columns of the table are too narrow for their longest words, even where long words break at their natural points, so some words are broken between characters; shorten the text, use fewer columns, or a smaller table font.",
+                "The table has too many columns for the width of the page: the table cannot fit one character per line in every column; text is scaled. Use a landscape part or fewer columns.",
+                table.SourceName,
+                table.Line));
+        }
+        else if (fit.BreaksCharacters)
+        {
+            _diagnostics.Add(new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.TableTooNarrow,
+                "The columns of the table are too narrow for their longest words, even where long words break at their natural points and hyphens, so some words are broken between characters; shorten the text, use fewer columns or a smaller table font, or use a landscape part.",
                 table.SourceName,
                 table.Line));
         }
@@ -176,6 +212,91 @@ internal sealed partial class BlockLayouter
             KeepRowsTogether(captionStart);
             _pending = Math.Max(_pending, style.SpaceAfter);
         }
+    }
+
+    /// <summary>
+    ///     The most times that the text of a table is scaled and measured again before the widths are taken as they are.
+    /// </summary>
+    private const int MaxScalePasses = 4;
+
+    /// <summary>
+    ///     The share of the closed-form scale that is applied, so that rounding and the fixed 1 point minimum of a column
+    ///     never leave the one-glyph floors wider than the table.
+    /// </summary>
+    private const double ScaleMargin = 0.999;
+
+    /// <summary>
+    ///     Measures the columns of a table at every rung of the break ladder from the flat content of its cells.
+    /// </summary>
+    /// <param name="plans">The planned rows.</param>
+    /// <param name="columnCount">The number of columns.</param>
+    /// <param name="padSides">The padding left and right of the text of a cell.</param>
+    /// <returns>The widths of the columns at the rungs.</returns>
+    private static TableLayouter.ColumnTiers MeasureTableTiers(List<RowPlan> plans, int columnCount, double padSides)
+    {
+        var measures = new List<TableLayouter.CellMeasure>();
+        foreach (var cell in plans.SelectMany(plan => plan.Cells))
+        {
+            var ladder = LineBreaker.NaturalWidthsLadder(cell.Items);
+            measures.Add(new TableLayouter.CellMeasure(
+                cell.Column,
+                cell.Span,
+                ladder.Whole + padSides,
+                ladder.Max + padSides,
+                ladder.Hint + padSides,
+                ladder.Natural + padSides,
+                ladder.Hyphen + padSides,
+                ladder.Glyph + padSides));
+        }
+
+        return TableLayouter.MeasureColumnTiers(columnCount, measures, padSides + 1);
+    }
+
+    /// <summary>
+    ///     Scales the text and the padding of a table style by one factor.
+    /// </summary>
+    /// <param name="style">The table style.</param>
+    /// <param name="scale">The factor, at most 1.</param>
+    /// <returns>The style with the sizes of the text and of the header text, the letter spacing, and the padding scaled.</returns>
+    private static TableStyle ScaleTableStyle(TableStyle style, double scale) =>
+        style with
+        {
+            Text = style.Text with { Size = style.Text.Size * scale, LetterSpacing = style.Text.LetterSpacing * scale },
+            HeaderSize = style.HeaderSize * scale,
+            PaddingVertical = style.PaddingVertical * scale,
+            PaddingHorizontal = style.PaddingHorizontal * scale,
+            CellPadding = style.CellPadding is { } pad
+                ? new Insets(pad.Top * scale, pad.Right * scale, pad.Bottom * scale, pad.Left * scale)
+                : null
+        };
+
+    /// <summary>
+    ///     Scales the text and the pictures of the flat content of a cell by one factor: the size, letter spacing, and rise
+    ///     of every style, and the size of every inline picture.
+    /// </summary>
+    /// <param name="items">The flat content.</param>
+    /// <param name="scale">The factor, at most 1.</param>
+    /// <returns>A copy of the content that is scaled.</returns>
+    private static List<IInlineItem> ScaleItems(List<IInlineItem> items, double scale)
+    {
+        RunStyle Scaled(RunStyle run) => run with { Size = run.Size * scale, LetterSpacing = run.LetterSpacing * scale, Rise = run.Rise * scale };
+        var scaled = new List<IInlineItem>(items.Count);
+        foreach (var item in items)
+        {
+            scaled.Add(item switch
+            {
+                TextItem text => text with { Style = Scaled(text.Style) },
+                InlineImageItem image => image with
+                {
+                    Width = image.Width * scale,
+                    Picture = image.Picture with { Height = image.Picture.Height * scale, Descent = image.Picture.Descent * scale },
+                    Style = Scaled(image.Style)
+                },
+                _ => item
+            });
+        }
+
+        return scaled;
     }
 
     /// <summary>

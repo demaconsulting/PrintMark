@@ -54,7 +54,7 @@ used). See *Command-Line Reference*.
 | `PM0012` | Error (some Warning) | A project, metadata, or theme file has a problem |
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
-| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing |
+| `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
 | `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
@@ -66,12 +66,12 @@ used). See *Command-Line Reference*.
 | `PM0024` | Warning (Error, strict) | The image of a figure was not found |
 | `PM0025` | Warning (Error, strict) | A figure image is damaged, unsupported, over 8000000 units, or lacks a page |
 | `PM0026` | Warning (Error, strict; Info for notes) | A diagram cannot be drawn; a note, for example low resolution |
-| `PM0027` | Warning | Table columns were squeezed even with long words broken; words are cut |
+| `PM0027` | Warning | A table is too narrow: words are broken between characters, or the table text is scaled down |
 | `PM0028` | Warning (Error, strict) | A link names a heading that does not exist |
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
 | `PM0031` | Warning | A code block with `wrap=false` is too wide even at the smallest size |
-| `PM0032` | Warning (Error with PDF/A) | A signer, a signature field, or an attachment has a problem |
+| `PM0032` | Warning (Error: PDF/A, no room) | A signer, a signature field, or an attachment has a problem |
 | `PM0033` | Info | PDF/A or an attachment needs a date and none was given |
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
 | `PM0035` | Warning (Error, strict) | No font has a character; it became a question mark |
@@ -104,7 +104,8 @@ used). See *Command-Line Reference*.
   dropped and its text kept, and `<br>` breaks the line and bold, italic, strikethrough, and code tags apply their
   style. A tag of any other name, such as `<file>` used as a placeholder, is written as typed, so it stays visible in
   the PDF file. The warning names the tag. They are warnings that a strict build does not turn into errors. An HTML
-  comment is dropped without a report.
+  comment is dropped without a report. `<wbr>` is not reported either: it is a break hint (see *Break Hints* in the
+  Markdown chapter), and only a stray closing tag `</wbr>` is.
 - `PM0005` means that a footnote cannot be placed: a note inside a note (the inner one is written as text), a footnote
   definition that no reference uses (it is left out), or a heading, table, figure, or box inside a note (written as a
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
@@ -182,6 +183,8 @@ used). See *Command-Line Reference*.
   or `right`, or `empty-text.columns` that is not two names), and a `header: inherit` or `footer: inherit` on a template
   that has no parent that supplies it are reported here too. Read the message: it names the file and the line. A file
   pattern that matches no file (reported once for each pattern), and a problem in a front matter block, are warnings.
+- `PM0012` is also the report for a layer that is placed against a layer that does not exist, against itself, or in a
+  circle (`bottom: {above: id}`); the message names the layers and the file and line.
 - `PM0013` names a key that is not known in the place where it is written, with the closest known key when there is one.
   Most often it is a typo. Keys that start with `x-` are never reported. `font-variant` and `small-caps-size` on the
   `code`, `quote`, `list`, `rule`, `link`, and `inline-code` styles, `keep-space-at-top` on the `caption` style, and a
@@ -193,7 +196,9 @@ used). See *Command-Line Reference*.
 - `PM0015` means that a field such as `{status}` has no value. Add the value to the metadata, or write
   `{status|draft}`, or `{status|}` when empty is fine. The value `none` is empty on purpose and is not reported. The
   same report is made for a theme constant such as `{theme.template-pn}` that the theme does not define: add it under
-  `constants` in the theme, or write a default.
+  `constants` in the theme, or write a default. A field of a stacked signatory row that no signer, no built-in row field
+  (`{group}`, `{index}`, `{n}`), and no metadata defines, such as the `{group.heading}` of a row, is reported with the
+  same code as a warning, and as an error in strict mode (see *Signatories, Revisions, and Attachments*).
 - `PM0016` is an error in the syntax of a field, such as an unpaired brace, a conditional group `{? ...}` inside
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
@@ -297,9 +302,13 @@ used). See *Command-Line Reference*.
 ### Layout and Navigation
 
 - `PM0009` is a note that the sources have no content.
-- `PM0027` means that the columns of a table, or of a signatory table, cannot all have the width of their longest word,
-  even where long words of a table break at their natural points (after `_ . / \ - :` and at camelCase boundaries).
-  Shorten the words, use fewer columns, or a smaller table font.
+- `PM0027` is a warning about the width of a table (or of a signatory table). Its message says one of two things. "Some
+  words are broken between characters" means that the columns cannot all have the width of their longest piece even
+  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at all
+  their natural points; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table
+  cannot fit one character per line in every column; text is scaled" means that there are too many columns for the page,
+  so the text and padding of the table were made smaller until one character per line fits in each; use a landscape part
+  or fewer columns.
 - `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
   pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
   part after it.
@@ -314,7 +323,9 @@ used). See *Command-Line Reference*.
   name that the theme does not define (also the `row-style` of the stacked layout), a signature field name that is used
   twice, a row of the stacked layout whose texts are wider than the block, columns of `empty-text` that are not two of
   the columns drawn, and an attachment whose name another attachment already has. Empty signature fields in a PDF/A file
-  are an error, because the fields cannot conform: turn off `pdfa` or the fields.
+  are an error, because the fields cannot conform: turn off `pdfa` or the fields. A signatories layer whose box has
+  signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without
+  `strict`, because none of its signers could be printed: widen the box or reduce the padding.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.

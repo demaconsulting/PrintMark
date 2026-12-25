@@ -72,4 +72,33 @@ public class PdfRendererTokenTests
         Assert.Equal("alpha-beta", joined.FoldedAllText);
         Assert.Equal("alpha- beta", spaced.FoldedAllText);
     }
+
+    /// <summary>
+    ///     Proves that the description of a link whose word a line broke inside is the whole original word, on each line
+    ///     that holds a piece of it, and not the piece and the hyphen that a soft hyphen drew at the end of the line: the pieces
+    ///     of one word in several runs of a line count once, text around the word stays as it is.
+    /// </summary>
+    [Fact]
+    public void PdfRenderer_Render_LinkOfABrokenWord_DescribesTheWholeWordWithoutTheDrawnHyphen()
+    {
+        // Arrange: "see Foo_Ba-" (the hyphen drawn at a soft hyphen, part of the piece) over two lines, the second line holds
+        // the rest of the word in two runs (two styles) and a plain word that follows
+        var paragraph = new StructureNode(StructureKind.Paragraph, null);
+        var link = new StructureNode(StructureKind.Link, paragraph, uri: "https://example.com/");
+        var intro = Run("see ", 72, link);
+        var piece = Run("Foo_Ba-", intro.X + intro.Width, link) with { Fragment = new TokenFragment("Foo_BarBaz", true, false) };
+        var rest = Run("rB", 72, link) with { Fragment = new TokenFragment("Foo_BarBaz", false, false) };
+        var tail = Run("az", rest.X + rest.Width, link) with { Fragment = new TokenFragment("Foo_BarBaz", false, true) };
+        var more = Run(" end", tail.X + tail.Width, link);
+        var first = Line(paragraph, 100, 0, intro, piece);
+        var second = Line(paragraph, 120, 0, rest, tail, more);
+
+        // Act
+        using var pdf = Render(RenderingTestSupport.Layout([first, second]), out var rendered);
+
+        // Assert: each line's area describes the whole word once, never the piece or its hyphen
+        Assert.Equal(["see Foo_BarBaz", "Foo_BarBaz end"], pdf.Links(0).Select(a => a.Contents));
+        Assert.Empty(rendered.Diagnostics);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
 }

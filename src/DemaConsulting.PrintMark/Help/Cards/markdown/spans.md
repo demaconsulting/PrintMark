@@ -63,6 +63,15 @@ text alone. Braces with no class, identifier, or pair (`[text]{field}`) are text
 Small caps is a theme feature: set `font-variant: small-caps` on a text style or on a span class, and write the text
 as a span in Markdown. `small-caps-size` is 50 to 100 percent (0.5em to 1em), 80 percent by default.
 
+## Break hints
+
+`<wbr>` and the zero-width space (U+200B) are invisible places where a long word may break; `&shy;` (U+00AD) is an
+optional hyphen, drawn, in the font of the text, only where the line breaks there. They work in paragraphs, headings,
+table cells, and `<code>...</code>` (and typed U+200B or U+00AD in a backtick span); hints are tried before the
+automatic points, and copied text has the word whole. `<wbr>` is not reported. Inside a backtick span `<wbr>` and
+`&shy;` stay as typed (CommonMark), so write the element `<code>a<wbr>b</code>` to break there. See
+[[markdown/tables]].
+
 ## Typography facts
 
 Kerning is on by default. The text is left aligned unless the theme sets `justify: true`. Widows and orphans are 1 to 10

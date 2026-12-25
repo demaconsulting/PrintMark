@@ -28,7 +28,7 @@ examples:
           - {version: "1.0", date: 2026-01-10, description: First release, author: A. Writer}
           - {version: "1.1", date: 2026-03-02, description: Added the repair chapter, author: S. Reed}
       parts:
-        - {id: history, kind: revisions}
+        - {id: history, kind: revisions, show-empty: false}
         - {id: manual, files: [manual.markdown], start: next}
   - name: theme
     kind: source
@@ -62,8 +62,14 @@ entries, the theme [[#theme]] shapes the table, and [[#manual]] is the document.
 
 ## The part
 
-The keys are the page keys of [[project/parts]], `title` (default `Revision History`), and `toc`. The heading is
-a destination of the document, so it appears in the contents and the bookmarks.
+The keys are the page keys of [[project/parts]], `title` (default `Revision History`), `toc`, and `show-empty`.
+The heading is a destination of the document, so it appears in the contents and the bookmarks.
+
+`show-empty: false` leaves the part out when the document has no revisions (no key, or an empty list at the metadata
+key): the part then has no page, heading, contents entry, or bookmark, and the page count, `{pages}`, and the page
+numbers follow the pages that remain. With at least one revision the part is kept, and with `show-empty: true` or no
+key an empty history prints the heading and the `empty` text, as before. The project [[#project]] says it; its
+history has two entries, so the part stays.
 
 ## The entries
 
@@ -91,5 +97,6 @@ list it.
 ## Diagnostics
 
 - `PM0013`: an unknown key under `revisions`.
-- `PM0012`: a `columns` entry with no `field`, a value of the wrong kind, or a `newest-first` that is not a
-  boolean.
+- `PM0012`: a `columns` entry with no `field`, a value of the wrong kind, a `newest-first` that is not a
+  boolean, or a `show-empty` of the part that is not `true` or `false` (or the key on a part that is not a
+  `revisions` part).

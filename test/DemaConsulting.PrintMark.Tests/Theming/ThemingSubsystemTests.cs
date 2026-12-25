@@ -1139,6 +1139,24 @@ public partial class ThemingSubsystemTests
     }
 
     /// <summary>
+    ///     Proves that the names of the fields of a template can be read without any value, in order, with whether a default is
+    ///     given, also from a conditional group that would be left out, and that literal braces and the closing of a group
+    ///     are not fields (issue 60).
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_Fields_FieldNames_ListTheFieldsOfATemplateWithoutValues()
+    {
+        // Act
+        var fields = FieldTemplate.FieldNames("{docnumber}{? Rev {docrev}} {{literal}} {edition|First} {note|}");
+
+        // Assert
+        Assert.Equal(
+            [new TemplateField("docnumber", false), new TemplateField("docrev", false), new TemplateField("edition", true), new TemplateField("note", true)],
+            fields);
+        Assert.Empty(FieldTemplate.FieldNames("plain {{text}}"));
+    }
+
+    /// <summary>
     ///     Proves that the page masters that parts use when they name none are the built-in body, cover, table of
     ///     contents, and back cover masters, with no master of its own for blank pages, and that a theme can name others.
     /// </summary>
@@ -3274,5 +3292,67 @@ public partial class ThemingSubsystemTests
         Assert.All(problems, d => Assert.Equal((DiagnosticSeverity.Error, "project.theme.yaml"), (d.Severity, d.Source)));
         Assert.Contains(problems, d => d.Line == 3 && d.Message.Contains("'continued-marker'", StringComparison.Ordinal));
         Assert.Contains(problems, d => d.Line == 7 && d.Message.Contains("'continuation-template'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Proves that the Theming subsystem reads the limits and the layer-relative edges of a layer box from a theme file
+    ///     (<c>min-height</c>, <c>max-height</c>, <c>height: auto</c>, <c>top: {below}</c>, <c>bottom: {above}</c> with
+    ///     <c>gap</c>) into the page template, and that a theme without them has none.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LayerBox_LimitsAndEdges_AreBoundFromAThemeFile()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              cover:
+                layers:
+                  - {id: title, kind: text, text: [T], box: {left: 0, right: 0, top: 150, height: 60}}
+                  - {id: approvals, kind: signatories, box: {left: 0, right: 0, top: {below: title, gap: 12pt}, bottom: 66, height: auto, min-height: 40, max-height: 300}}
+                  - {id: date, kind: text, text: [D], box: {left: 0, right: 0, bottom: {above: approvals, gap: 6pt}}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        var theme = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert
+        Assert.Empty(diagnostics);
+        var layers = theme.Templates["cover"].Layers;
+        Assert.Null(((EdgeBox)layers[0].Box).TopEdge);
+        var approvals = (EdgeBox)layers[1].Box;
+        Assert.Equal((new LayerEdge("title", Length.Points(12)), Length.Points(66), true), (approvals.TopEdge, approvals.Bottom, approvals.FitHeight));
+        Assert.Equal((Length.Points(40), Length.Points(300)), (approvals.MinHeight, approvals.MaxHeight));
+        Assert.Equal(new LayerEdge("approvals", Length.Points(6)), ((EdgeBox)layers[2].Box).BottomEdge);
+    }
+
+    /// <summary>
+    ///     Proves that the Theming subsystem refuses layers that are placed against each other in a circle, against
+    ///     themselves, or against a layer that is not there, as PM0012 errors at the line of the edge in the theme file.
+    /// </summary>
+    [Fact]
+    public void ThemingSubsystem_LayerBox_BadReferences_AreRefusedAtTheLineOfTheEdge()
+    {
+        // Arrange
+        const string yaml = """
+            page-templates:
+              cover:
+                layers:
+                  - {id: a, kind: text, text: [A], box: {left: 0, bottom: {above: b}}}
+                  - {id: b, kind: text, text: [B], box: {left: 0, bottom: {above: a}}}
+                  - {id: c, kind: text, text: [C], box: {left: 0, top: {below: ghost}}}
+
+            """;
+        var diagnostics = new List<Diagnostic>();
+
+        // Act
+        _ = BindOverBuiltIn(yaml, diagnostics);
+
+        // Assert: the circle is reported at the edge that closes it (line 6), the unknown layer at its own line (7)
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.All(errors, d => Assert.Equal(DiagnosticCodes.ProjectFileProblem, d.Code));
+        Assert.Contains(errors, d => d.Line == 6 && d.Message.Contains("a -> b -> a", StringComparison.Ordinal));
+        Assert.Contains(errors, d => d.Line == 7 && d.Message.Contains("'ghost'", StringComparison.Ordinal));
     }
 }

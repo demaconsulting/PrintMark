@@ -198,6 +198,68 @@ public class SignatoryModelTests
     }
 
     /// <summary>
+    ///     Proves that the built-in row fields give the group heading, the place in the group (restarting for each group),
+    ///     and the document-wide number, that a key of the signer itself wins, and that anything else is not a field.
+    /// </summary>
+    [Fact]
+    public void SignatoryModel_FieldValue_BuiltInsAndOwnKeys_SignerKeyWins()
+    {
+        // Arrange: approvers come after authors, so the first approver is signer 2 and place 1
+        var metadata = Map(
+            ("author", List(Text("Ann Author"))),
+            ("approver", List(Text("Bob Boss"), Map(("name", Text("Cy Chief")), ("index", Text("A-7")), ("group", Text("Mine"))))));
+        var signers = SignatoryModel.Resolve(SignatoryStyle.Default, metadata, []).SelectMany(group => group.Signers).ToList();
+
+        // Act / Assert: built-ins
+        Assert.Equal("Authors", SignatoryModel.FieldValue(signers[0], "group"));
+        Assert.Equal("Approvers", SignatoryModel.FieldValue(signers[1], "group"));
+        Assert.Equal(["1", "1", "A-7"], signers.Select(signer => SignatoryModel.FieldValue(signer, "index")));
+        Assert.Equal(["1", "2", "3"], signers.Select(signer => SignatoryModel.FieldValue(signer, "n")));
+
+        // Assert: a key of the signer itself wins over the built-in of the same name; the others stay built in
+        Assert.Equal("A-7", SignatoryModel.FieldValue(signers[2], "index"));
+        Assert.Equal("Mine", SignatoryModel.FieldValue(signers[2], "group"));
+        Assert.Equal("3", SignatoryModel.FieldValue(signers[2], "n"));
+        Assert.Equal("Cy Chief", SignatoryModel.FieldValue(signers[2], "name"));
+
+        // Assert: neither a key nor a built-in
+        Assert.Null(SignatoryModel.FieldValue(signers[0], "heading"));
+        Assert.Null(SignatoryModel.FieldValue(signers[0], "group.heading"));
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.FieldValue(null!, "group"));
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.FieldValue(signers[0], null!));
+    }
+
+    /// <summary>
+    ///     Proves the boundaries of the built-in fields: no signer gives no keys beyond the standard three, a single signer
+    ///     is place 1 and number 1, and a signer made without a heading has an empty group field.
+    /// </summary>
+    [Fact]
+    public void SignatoryModel_FieldValueAndKnownKeys_ZeroOneAndManySigners_Boundaries()
+    {
+        // Arrange
+        var none = Map();
+        var one = Map(("author", Text("Ann Author")));
+        var many = Map(("author", List(Map(("name", Text("A")), ("badge", Text("7"))), Text("B"))), ("approver", List(Map(("name", Text("C")), ("seat", Text("9"))))));
+
+        // Act
+        var noneKeys = SignatoryModel.KnownKeys(SignatoryStyle.Default, none);
+        var oneKeys = SignatoryModel.KnownKeys(SignatoryStyle.Default, one);
+        var manyKeys = SignatoryModel.KnownKeys(SignatoryStyle.Default, many);
+        var single = SignatoryModel.Resolve(SignatoryStyle.Default, one, []).SelectMany(group => group.Signers).Single();
+        var bare = new Signer("g", 5, 2, new Dictionary<string, string>());
+
+        // Assert
+        Assert.Equal(["company", "name", "role"], noneKeys.Order(StringComparer.Ordinal));
+        Assert.Equal(noneKeys.Order(StringComparer.Ordinal), oneKeys.Order(StringComparer.Ordinal));
+        Assert.Equal(["badge", "company", "name", "role", "seat"], manyKeys.Order(StringComparer.Ordinal));
+        Assert.Equal(("1", "1", "Authors"), (SignatoryModel.FieldValue(single, "index"), SignatoryModel.FieldValue(single, "n"), SignatoryModel.FieldValue(single, "group")));
+        Assert.Equal(string.Empty, SignatoryModel.FieldValue(bare, "group"));
+        Assert.Equal("5", SignatoryModel.FieldValue(bare, "n"));
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.KnownKeys(null!, none));
+        Assert.Throws<ArgumentNullException>(() => SignatoryModel.KnownKeys(SignatoryStyle.Default, null!));
+    }
+
+    /// <summary>
     ///     Proves that null arguments are rejected.
     /// </summary>
     [Fact]

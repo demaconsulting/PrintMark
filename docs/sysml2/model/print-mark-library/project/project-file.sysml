@@ -32,7 +32,7 @@ package PrintMarkLibrary_ProjectFile {
     }
 
     attribute def PartSpec {
-        doc /* One part of a document: its kind, templates, start rule, page run, files, and the settings of the generated kinds. */
+        doc /* One part of a document: its kind, templates, start rule, page run, files, and the settings of the generated kinds (a revisions part may say show-empty: false to be left out when the document has no revisions). */
         attribute id : String;
         attribute kind : PartKind;
         attribute template : String [0..1];
@@ -50,6 +50,8 @@ package PrintMarkLibrary_ProjectFile {
         attribute groups : String [0..*];
         attribute anchors : Boolean [0..1];
         attribute signatureFields : Boolean [0..1];
+        // Whether a revisions part is kept when the document has no revisions (show-empty; false leaves the part out)
+        attribute showEmpty : Boolean;
     }
 
     attribute def RunSpec {

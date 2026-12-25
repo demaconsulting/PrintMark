@@ -71,3 +71,16 @@ sections:
                 tests:
                   - SignatoryModel_Resolve_ResolvedValues_AreIsolatedFromTheirSources
                   - SignatoryModel_Select_NullGroups_ThrowArgumentNullException
+
+              - id: PrintMark-SignatoryModel-RowFields
+                title: >-
+                  The SignatoryModel shall give the value of the field `group` (the heading of the group of the signer),
+                  `index` (the place in the group from one), or `n` (the number over all groups from one) of a signer,
+                  let a key of the signer of the same name win, give no value for any other name that the signer lacks,
+                  and list the keys that any signer of any group has together with name, role, and company.
+                justification: |
+                  A row or a column shows which group and place a signer has; the keys that signers have tell a
+                  field of a row from a misspelled one.
+                tests:
+                  - SignatoryModel_FieldValue_BuiltInsAndOwnKeys_SignerKeyWins
+                  - SignatoryModel_FieldValueAndKnownKeys_ZeroOneAndManySigners_Boundaries

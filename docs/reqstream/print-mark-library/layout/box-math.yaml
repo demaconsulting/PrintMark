@@ -124,3 +124,33 @@ sections:
                   would move it away from the box.
                 tests:
                   - BoxMath_FitImage_CoverFocus
+
+              - id: PrintMark-BoxMath-HeightLimits
+                title: >-
+                  BoxMath shall bound the height of an edge box and of an anchored box by `min-height` and
+                  `max-height` (lengths, percentages of the height of the reference, or em), let the greatest win when
+                  they disagree, keep the edge that a box is fixed at in place, and, for a box with a top, a bottom, and
+                  `height: auto`, take the height of the content at the bottom edge within the space between the edges.
+                justification: |
+                  A block of signers must be able to end at a fixed bottom and be bounded in height; the arithmetic is
+                  the one place that places it.
+                tests:
+                  - BoxMath_MinAndMaxHeight_BoundTheHeightOfAnyBox
+                  - BoxMath_MinAndMaxHeight_BoundAnAnchoredBox
+                  - BoxMath_FitHeight_TakesTheContentAtTheBottomEdgeAndStopsAtTheTop
+
+              - id: PrintMark-BoxMath-AutoHeightLimit
+                title: >-
+                  BoxMath shall give the greatest height of a box that takes the height of its content: the content
+                  frame below the top of a box fixed at its top, above the bottom of a box fixed at its bottom (without
+                  moving that edge), or the height of the frame for a centered box, the `max-height` in place of the
+                  frame when the box has one, the space between the edges for a box with `height: auto`, and never a
+                  negative number.
+                justification: |
+                  Content that grows must stop at the margins and not over the layers above it, and an author must be
+                  able to say otherwise.
+                tests:
+                  - BoxMath_AutoHeightLimit_IsTheContentFrameFromTheEdgeThatIsFixed
+                  - BoxMath_AutoHeightLimit_OutsideTheFrame_IsZero
+                  - BoxMath_AutoHeightLimit_MaxHeightReplacesTheFrameButNotTheEdges
+                  - BoxMath_AutoHeightLimit_AnchoredBoxes_AreLimitedByTheFrame

@@ -87,8 +87,10 @@ stay at the bottom of a page. There is no hyphenation.
 `script-scale` (0.3 to 1, default 0.7), `superscript-rise` (0 to 1, default 0.35), and `subscript-drop` (0 to 1,
 default 0.15) set the size and shift of superscripts and subscripts, see [[markdown/lists]].
 
-`break-tokens` (`false`) lets long words of text break after `_ . / \ - :` and at camelCase boundaries; tables
-and inline code have their own switch, on by default.
+`break-tokens: true` lets a word wider than a line break after `_ . / \ - :` and at camelCase boundaries; `false` (the
+default) skips them, but not the Unicode (UAX #14) wrap after the hyphens of a word of more than 20 characters (never
+before a digit): `SYS_REQ-001` stays whole until it is too wide. Break hints work either way. Tables and inline code
+have their own switch.
 
 ## Keys
 
@@ -129,8 +131,8 @@ and links in [[theme/inline]]; code in [[theme/code]]; figures and captions in [
 A `font` can name a built-in family (from the Fonts packages): Liberation Sans, Liberation Serif,
 Liberation Mono, Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, or Noto Emoji.
 `fonts` maps a family name to the files of its `regular`, `bold`, `italic`, and `bold-italic` faces, as in
-[[#fonts]]; `regular` is required, and paths are
-relative to the theme file, then to `resource-path`. A family that the theme defines wins over a built-in
+[[#fonts]]; `regular` is required, and paths are relative to the theme file, then to
+`resource-path`. A family that the theme defines wins over a built-in
 family of the same name. A `font` that is neither built in nor defined is `PM0018`, and the previous font stays.
 The font files must exist when the project is compiled, so [[#fonts]] is checked as a theme but not compiled.
 

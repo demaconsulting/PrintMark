@@ -237,9 +237,9 @@ internal sealed record ProjectFile(
 
     private static readonly string[] SignatoryKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "groups", "anchors", "signature-fields", "toc"];
 
-    private static readonly string[] RevisionKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "toc"];
+    private static readonly string[] RevisionKeys = ["id", "kind", "template", "first-template", "start", "run", "restart", "title", "toc", "show-empty"];
 
-    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys).Union(SignatoryKeys)];
+    private static readonly string[] AllPartKeys = [.. ContentKeys.Union(FrameKeys).Union(TocKeys).Union(SignatoryKeys).Union(RevisionKeys)];
 
     /// <summary>
     ///     Reads a native project file.
@@ -832,7 +832,8 @@ internal sealed record ProjectFile(
             bool? anchors = kind == PartKind.Signatories && map.Find("anchors") is { } anchorsEntry ? binder.AsBool(anchorsEntry.Value, "'anchors'") : null;
             bool? fields = kind == PartKind.Signatories && map.Find("signature-fields") is { } fieldsEntry ? binder.AsBool(fieldsEntry.Value, "'signature-fields'") : null;
             var restartPart = map.Find("restart") is { } restartPartEntry && binder.AsBool(restartPartEntry.Value, "'restart'") == true;
-            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), ReadStart(map, binder), run, restartPart, [], Title: TextOf(map, "title", binder), Groups: groups, Anchors: anchors, SignatureFields: fields, InToc: ReadInToc(map, binder));
+            var showEmpty = kind != PartKind.Revisions || map.Find("show-empty") is not { } showEmptyEntry || binder.AsBool(showEmptyEntry.Value, "'show-empty'") != false;
+            return new PartSpec(id, kind, template, TextOf(map, "first-template", binder), ReadStart(map, binder), run, restartPart, [], Title: TextOf(map, "title", binder), Groups: groups, Anchors: anchors, SignatureFields: fields, InToc: ReadInToc(map, binder), ShowEmpty: showEmpty);
         }
 
         if (kind != PartKind.Content)

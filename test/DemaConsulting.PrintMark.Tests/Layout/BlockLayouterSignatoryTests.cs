@@ -582,7 +582,11 @@ public class BlockLayouterSignatoryTests
             TextOf(rows));
         Assert.Equal([2, 2], new[] { rows.Skip(1).Take(5), rows.Skip(6) }.Select(block => block.Count(row => row.Items.OfType<RowBox>().Any())));
         Assert.Equal(1 + 5 + 7, rows.Count);
-        Assert.Empty(layouter.Diagnostics);
+
+        // Assert: the only report is the one for the field that nothing defines (issue 60); the other rows say nothing
+        var report = Assert.Single(layouter.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingField), (report.Severity, report.Code));
+        Assert.Contains("'{ghost}'", report.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -706,7 +710,11 @@ public class BlockLayouterSignatoryTests
         var text = TextOf(rows);
         Assert.Equal(["Signers", "Ann Author, Writer", "Company: Signer Co", "x", "Bob Boss", "x"], text);
         Assert.Equal(2, rows.SelectMany(row => row.Items).OfType<RowBox>().Count(box => box.Height < 1));
-        Assert.Empty(layouter.Diagnostics);
+
+        // Assert: the only report is the one for the field that nothing defines (issue 60); a group left out is not one
+        var report = Assert.Single(layouter.Diagnostics);
+        Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.MissingField), (report.Severity, report.Code));
+        Assert.Contains("'{docnumber}'", report.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -976,5 +984,230 @@ public class BlockLayouterSignatoryTests
         Assert.Equal("WRITER AND MORE", plainRow.Line.Text);
         Assert.Equal(plainRow.Line.Segments.Sum(segment => segment.Width), plainRow.Line.Width, 9);
         Assert.Contains(plainRow.Line.Segments, segment => Math.Abs(segment.Style.Size - (size * 0.7)) < 1e-9);
+    }
+
+    private const string TwoGroups = "signatories:\n  layout: stacked\n  groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]\n";
+
+    private static MetaMap TwoGroupMetadata(MetaValue author, MetaValue approver, params (string Key, string Value)[] more) =>
+        new(new[]
+            {
+                new KeyValuePair<string, MetaValue>("author", author),
+                new KeyValuePair<string, MetaValue>("approver", approver)
+            }.Concat(more.Select(pair => new KeyValuePair<string, MetaValue>(pair.Key, new MetaScalar(pair.Value)))));
+
+    private static MetaMap Person(params (string Key, string Value)[] fields) =>
+        new(fields.Select(pair => new KeyValuePair<string, MetaValue>(pair.Key, new MetaScalar(pair.Value))));
+
+    private static MetaList Persons(params MetaMap[] people) => new(people);
+
+    private static string RowText(FlowRow row) => string.Concat(row.Items.OfType<RowText>().Where(text => !text.Decoration).Select(text => text.Line.Text));
+
+    /// <summary>
+    ///     Proves the issue 60 reproduction at the layouter: a row <c>{group}  line  Date line</c> starts every signing line
+    ///     with the heading of the group of its signer (Author, Approver), not once for the group, and reports nothing.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_GroupField_StartsEverySigningLineWithTheHeading()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(TwoGroups + "  rows: [\"{group}  {signature-line:200pt}  Date {date-line:80pt}\", \"{name}{?, {role}}\"]\n", out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(
+            Persons(Person(("name", "Ada Quill"), ("role", "Lead"))),
+            Persons(Person(("name", "Sam Reed")), Person(("name", "Pat Nair"))));
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata), 0);
+
+        // Assert: three signing lines, each starting with its own group heading and holding the date line
+        var signing = rows.Where(row => row.Items.OfType<RowBox>().Any(box => box.Height < 1)).Select(RowText).ToList();
+        Assert.Equal(3, signing.Count);
+        Assert.StartsWith("Author", signing[0], StringComparison.Ordinal);
+        Assert.StartsWith("Approver", signing[1], StringComparison.Ordinal);
+        Assert.StartsWith("Approver", signing[2], StringComparison.Ordinal);
+        Assert.All(signing, text => Assert.Contains("Date", text, StringComparison.Ordinal));
+        Assert.Empty(layouter.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that <c>{index}</c> restarts at 1 in every group, that <c>{n}</c> counts over the document, that both work
+    ///     inside a conditional group, that the signer's own key beats a built-in of the same name, and that a built-in beats a
+    ///     key of the document metadata.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_IndexAndNumber_RestartPerGroupAndInGroups()
+    {
+        // Arrange: the third signer has an index key of its own; the document has a group key and an n key
+        var theme = TableTestSupport.BindTheme(TwoGroups + "  rows: [\"{group} {index}/{n}{? [{note}]}\"]\n", out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(
+            Persons(Person(("name", "A"), ("note", "x"))),
+            Persons(Person(("name", "B")), Person(("name", "C"), ("index", "own"))),
+            ("group", "meta"),
+            ("n", "meta"));
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        var rows = layouter.BuildSignatoryRows(Request(theme, metadata), 0);
+
+        // Assert
+        Assert.Equal(["Author", "Author 1/1 [x]", "Approver", "Approver 1/2", "Approver own/3"], TextOf(rows).Select(text => text.TrimEnd()));
+        Assert.Empty(layouter.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Proves that the table layout shows the built-in fields <c>group</c>, <c>index</c>, and <c>n</c> as columns, and that
+    ///     a key of the signer wins there too.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Table_BuiltInFieldColumns_ShowGroupIndexAndNumber()
+    {
+        // Arrange
+        var theme = TableTestSupport.BindTheme(
+            "signatories:\n  layout: table\n  groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]\n"
+            + "  columns: [{field: group, header: Role}, {field: index, header: No}, {field: n, header: All}, {field: name, header: Who}]\n",
+            out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(
+            Persons(Person(("name", "Ann"))),
+            Persons(Person(("name", "Bob")), Person(("name", "Cy"), ("index", "own"))));
+
+        // Act
+        var rows = new BlockLayouter(theme, FontLibrary.Default).BuildSignatoryRows(Request(theme, metadata), 0);
+
+        // Assert: one cell text per column and signer row
+        var cells = rows.Where(row => row.Items.OfType<RowText>().Count() == 4 && !row.IsTableHeader).Select(row => TextOf([row])).ToList();
+        Assert.Equal([["Author", "1", "1", "Ann"], ["Approver", "1", "2", "Bob"], ["Approver", "own", "3", "Cy"]], cells);
+    }
+
+    /// <summary>
+    ///     Proves that a field of a stacked row that nothing defines is reported with PM0015 once (a warning; an error when
+    ///     the run is strict), also inside a conditional group that is left out, and that a field is not reported when it has a
+    ///     default, when a signer has the key, when it is built in, a late field, a constant, a part field, or in the metadata.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError()
+    {
+        // Arrange: heading and group.heading are not fields; nickname is only in a group that is left out; badge is only a key of the second signer
+        const string rows = "  rows: [\"{group.heading} {heading} {heading}\", \"{name}{?, {nickname}}\", \"{x|} {role} {badge} {title} {part.p|} {theme.t|} {page} {n} {author.0.name}\"]\n";
+        var theme = TableTestSupport.BindTheme(TwoGroups + rows, out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(
+            Persons(Person(("name", "Ann"))),
+            Persons(Person(("name", "Bob"), ("badge", "7"))),
+            ("title", "T"));
+        var groups = SignatoryModel.Resolve(theme.Signatories, metadata, []);
+        SignatoryRequest Make(bool strict) => new(groups, theme.Signatories.Columns, Width, true, false, new FieldContext(metadata, null, strict), null);
+        var warning = new BlockLayouter(theme, FontLibrary.Default);
+        var strictLayouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        _ = warning.BuildSignatoryRows(Make(false), 0);
+        _ = strictLayouter.BuildSignatoryRows(Make(true), 0);
+
+        // Assert: three fields, each once, in the order of the templates
+        var reported = warning.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(3, reported.Count);
+        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Contains("{group.heading}", reported[0].Message, StringComparison.Ordinal);
+        Assert.Contains("{heading}", reported[1].Message, StringComparison.Ordinal);
+        Assert.Contains("'{nickname}'", reported[2].Message, StringComparison.Ordinal);
+        Assert.All(reported, d => Assert.Contains("'{group}'", d.Message, StringComparison.Ordinal));
+        Assert.All(strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField), d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.Equal(3, strictLayouter.Diagnostics.Count(d => d.Code == DiagnosticCodes.MissingField));
+    }
+
+    /// <summary>
+    ///     Proves that a misspelled name under <c>part.</c> or <c>theme.</c> in a stacked row is reported with PM0015 (a
+    ///     warning; an error when the run is strict) instead of printing nothing, and that a name the part or the theme
+    ///     defines is silent.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError()
+    {
+        // Arrange: the row uses a valid and a misspelled part field, and a valid and a misspelled theme constant
+        const string rows = "  rows: [\"{part.approver} {part.approvers}\", \"{theme.company} {theme.companies}\"]\n";
+        var theme = TableTestSupport.BindTheme(TwoGroups + rows, out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(Persons(Person(("name", "Ann"))), Persons());
+        var groups = SignatoryModel.Resolve(theme.Signatories, metadata, []);
+        var part = new Dictionary<string, string> { ["approver"] = "Bob" };
+        var constants = new Dictionary<string, string> { ["company"] = "Acme" };
+        SignatoryRequest Make(bool strict) =>
+            new(groups, theme.Signatories.Columns, Width, true, false, new FieldContext(metadata, part, strict, constants), null);
+        var warning = new BlockLayouter(theme, FontLibrary.Default);
+        var strictLayouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        _ = warning.BuildSignatoryRows(Make(false), 0);
+        _ = strictLayouter.BuildSignatoryRows(Make(true), 0);
+
+        // Assert: only the two misspelled names are reported, each once, in the order of the templates
+        var reported = warning.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(2, reported.Count);
+        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Contains("{part.approvers}", reported[0].Message, StringComparison.Ordinal);
+        Assert.Contains("{theme.companies}", reported[1].Message, StringComparison.Ordinal);
+        var strictReported = strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(2, strictReported.Count);
+        Assert.All(strictReported, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that fields of the part and constants of the theme that exist are not reported, even when their value is
+    ///     empty (a value that exists but is empty is deliberate).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported()
+    {
+        // Arrange
+        const string rows = "  rows: [\"{part.approver} {part.blank}\", \"{theme.company} {theme.legal.line}\"]\n";
+        var theme = TableTestSupport.BindTheme(TwoGroups + rows, out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(Persons(Person(("name", "Ann"))), Persons());
+        var groups = SignatoryModel.Resolve(theme.Signatories, metadata, []);
+        var part = new Dictionary<string, string> { ["approver"] = "Bob", ["blank"] = string.Empty };
+        var constants = new Dictionary<string, string> { ["company"] = "Acme", ["legal.line"] = "All rights reserved" };
+        var request = new SignatoryRequest(groups, theme.Signatories.Columns, Width, true, false, new FieldContext(metadata, part, true, constants), null);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        _ = layouter.BuildSignatoryRows(request, 0);
+
+        // Assert
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+    }
+
+    /// <summary>
+    ///     Proves the boundaries of the unknown field report: with no signer at all the shown empty groups still report a
+    ///     misspelled field once, a table layout never reports (it has no row templates), and a row with a default for the
+    ///     unknown field (also the empty default) is silent.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries()
+    {
+        // Arrange
+        var stacked = TableTestSupport.BindTheme(TwoGroups + "  rows: [\"{typo}\", \"{typo}\"]\n", out _);
+        var defaults = TableTestSupport.BindTheme(TwoGroups + "  rows: [\"{typo|}{other|none}\"]\n", out _);
+        var table = TableTestSupport.BindTheme("signatories:\n  layout: table\n  groups: [{id: authors, key: author, heading: Author}]\n", out _);
+        var none = TwoGroupMetadata(Persons(), Persons());
+        var one = TwoGroupMetadata(Persons(Person(("name", "Ann"))), Persons());
+
+        // Act
+        var emptyLayouter = new BlockLayouter(stacked, FontLibrary.Default);
+        _ = emptyLayouter.BuildSignatoryRows(Request(stacked, none), 0);
+        var oneLayouter = new BlockLayouter(stacked, FontLibrary.Default);
+        _ = oneLayouter.BuildSignatoryRows(Request(stacked, one), 0);
+        var defaultLayouter = new BlockLayouter(defaults, FontLibrary.Default);
+        _ = defaultLayouter.BuildSignatoryRows(Request(defaults, one), 0);
+        var tableLayouter = new BlockLayouter(table, FontLibrary.Default);
+        _ = tableLayouter.BuildSignatoryRows(Request(table, one), 0);
+
+        // Assert
+        Assert.Single(emptyLayouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Single(oneLayouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        Assert.Empty(defaultLayouter.Diagnostics);
+        Assert.Empty(tableLayouter.Diagnostics);
     }
 }

@@ -11,7 +11,8 @@ namespace DemaConsulting.PrintMark.Layout;
 /// <param name="Number">The one-based number of the signer over all groups of the document, in the order of the groups of the theme.</param>
 /// <param name="Index">The one-based place of the signer in the group.</param>
 /// <param name="Fields">The values of the signer by key (<c>name</c>, <c>role</c>, <c>company</c>, and any other).</param>
-internal sealed record Signer(string Group, int Number, int Index, IReadOnlyDictionary<string, string> Fields)
+/// <param name="GroupHeading">The heading of the group (the value of the row field <c>{group}</c>); empty when not given.</param>
+internal sealed record Signer(string Group, int Number, int Index, IReadOnlyDictionary<string, string> Fields, string GroupHeading = "")
 {
     /// <summary>
     ///     Gets the values of the signer by key, as a read-only copy of the dictionary that was given, so that the signer
@@ -79,7 +80,7 @@ internal static class SignatoryModel
                     }
 
                     number++;
-                    signers.Add(new Signer(definition.Id, number, signers.Count + 1, fields));
+                    signers.Add(new Signer(definition.Id, number, signers.Count + 1, fields, definition.Heading));
                 }
             }
 
@@ -122,6 +123,76 @@ internal static class SignatoryModel
             .Replace("{n}", signer.Number.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{group}", signer.Group, StringComparison.Ordinal)
             .Replace("{index}", signer.Index.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     The names of the fields that every signer row has without the metadata: the heading of the group, the place in the
+    ///     group, and the number in the document.
+    /// </summary>
+    public static readonly IReadOnlyList<string> BuiltInFields = ["group", "index", "n"];
+
+    /// <summary>
+    ///     Gets the value of a field of a signer for a row of a stacked block or a column of a table.
+    /// </summary>
+    /// <remarks>
+    ///     A key of the signer itself wins over the built-in fields <c>group</c> (the group heading), <c>index</c> (the
+    ///     one-based place in the group), and <c>n</c> (the one-based number over all groups); a signer entry that has a key
+    ///     of one of these names keeps it.
+    /// </remarks>
+    /// <param name="signer">The signer. Must not be null.</param>
+    /// <param name="field">The name of the field. Must not be null.</param>
+    /// <returns>The value, or <see langword="null"/> when the signer has no such field and it is not a built-in one.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    public static string? FieldValue(Signer signer, string field)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(field);
+
+        if (signer.Fields.TryGetValue(field, out var own))
+        {
+            return own;
+        }
+
+        return field switch
+        {
+            "group" => signer.GroupHeading,
+            "index" => signer.Index.ToString(CultureInfo.InvariantCulture),
+            "n" => signer.Number.ToString(CultureInfo.InvariantCulture),
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    ///     Collects the keys that any signer of any group of a style has, with <c>name</c>, <c>role</c>, and <c>company</c>,
+    ///     so that a row field can be told from a misspelled one.
+    /// </summary>
+    /// <param name="style">The signatory style with the groups. Must not be null.</param>
+    /// <param name="metadata">The metadata of the document. Must not be null.</param>
+    /// <returns>The keys, compared by ordinal.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
+    public static IReadOnlySet<string> KnownKeys(SignatoryStyle style, MetaMap metadata)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        ArgumentNullException.ThrowIfNull(metadata);
+
+        var keys = new HashSet<string>(["name", "role", "company"], StringComparer.Ordinal);
+        foreach (var definition in style.Groups)
+        {
+            if (!metadata.TryGet(definition.Key, out var value))
+            {
+                continue;
+            }
+
+            foreach (var entry in value is MetaList list ? list.Items : [value])
+            {
+                if (ReadFields(entry) is { } fields)
+                {
+                    keys.UnionWith(fields.Keys);
+                }
+            }
+        }
+
+        return keys;
     }
 
     /// <summary>

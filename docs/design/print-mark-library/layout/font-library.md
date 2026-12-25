@@ -154,8 +154,11 @@ itself replaced belongs to that character and is dropped, whether or not a face 
 behind a `?` means nothing). A visible mark that the face of its character lacks cannot be drawn on that character and
 is reported; a visible mark with no character to belong to (at the start of the text, or after white space) is a missing
 glyph like any other and becomes `?`. A text of characters that every face covers is returned as the same string
-instance. Preconditions: `face` and `text` are not null. `BlockLayouter.MakeShowable` reports the `missing` characters
-as `PM0035` (Warning), once per distinct character; the compiler escalates the warning in a strict project.
+instance. Preconditions: `face` and `text` are not null. The break hints of the author (the zero-width space U+200B and
+the soft hyphen U+00AD) are not special here: a face without a glyph for one drops it (Liberation Mono has none for the
+zero-width space), which is why `BlockLayouter` keeps them for the line breaker itself (see its design).
+`BlockLayouter.MakeShowable` reports the `missing` characters as `PM0035` (Warning), once per distinct character; the
+compiler escalates the warning in a strict project.
 
 ##### Installed fonts: FontLibrary.ChooseSystemFace, FontLibrary.SystemFontReport
 

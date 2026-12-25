@@ -1711,4 +1711,96 @@ public class PageLayerPainterTests
         Assert.True(lines.Count <= normal.Count);
         Assert.All(normal.SelectMany(line => line.Runs), run => Assert.Equal(10, run.Size));
     }
+
+    // ----- layers that are placed against other layers (issue 61) -----
+
+    private const string Anchor = """
+                  - {id: low, kind: rect, fill: "#334455", box: {left: 72, right: 72, bottom: {above: mid, gap: 4pt}, height: 5}}
+                  - {id: mid, kind: rect, fill: "#223344", box: {left: 72, right: 72, top: {below: note, gap: 10pt}, height: 20}}
+                  - {id: note, kind: text, text: [Hello], background: "#EEEEEE", box: {left: 72, right: 72, top: 100}}
+            """;
+
+    /// <summary>
+    ///     Proves that a layer follows the actual edge of the layer it is placed against, whatever the order of the layers: a
+    ///     text layer that is as tall as its text, a rectangle 10 points below it, and a rectangle 4 points above that.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_LayerRelativeEdges_FollowTheActualEdgeOfTheOtherLayer()
+    {
+        // Arrange
+        var theme = ThemeWithLayers(Anchor);
+
+        // Act
+        var layout = Lay(theme);
+        var shapes = Shapes(layout.Pages[0]);
+
+        // Assert: the layers are painted in their own order (low, mid, note)
+        Assert.Empty(layout.Diagnostics);
+        var note = shapes[2].Bounds;
+        Assert.Equal(100, note.Y);
+        Assert.True(note.Height is > 5 and < 30, $"the note is as tall as its text: {note.Height}");
+        Assert.Equal(new Area(72, note.Bottom + 10, 468, 20), shapes[1].Bounds);
+        Assert.Equal(shapes[1].Bounds.Y - 4, shapes[0].Bounds.Bottom, 0.001);
+        Assert.Equal(5, shapes[0].Bounds.Height, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a layer that is not drawn on the page (restricted to the other side) is a box without height at its
+    ///     own anchor edge, so the layer that is placed against it sits there, and that a reference in a box that is
+    ///     positioned in the content is the same place.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_LayerRelativeEdges_HiddenTargetIsAZeroHeightBoxAtItsAnchor()
+    {
+        // Arrange
+        var theme = ThemeWithLayers("""
+                  - {id: note, kind: text, text: [Hello], on: verso, box: {left: 72, right: 72, top: 100}}
+                  - {id: page, kind: rect, fill: "#223344", box: {left: 72, right: 72, top: {below: note, gap: 10pt}, height: 20}}
+                  - {id: frame, kind: rect, fill: "#223344", box: {of: content, left: 0, right: 0, top: {below: note, gap: 10pt}, height: 20}}
+            """);
+
+        // Act
+        var shapes = Shapes(Lay(theme).Pages[0]);
+
+        // Assert: recto page; the note is hidden, so both rectangles start at 100 + 10
+        Assert.Equal(2, shapes.Count);
+        Assert.Equal(110, shapes[0].Bounds.Y, 0.001);
+        Assert.Equal(110, shapes[1].Bounds.Y, 0.001);
+        Assert.Equal(72, shapes[1].Bounds.X, 0.001);
+    }
+
+    /// <summary>
+    ///     Proves that a template that a theme object (not a theme file) has with layers that are placed against each other in
+    ///     a circle, against themselves, or against a layer that is not there, is reported as an error and laid out as if the
+    ///     edge was not written (the binder refuses the same theme file earlier).
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_Paint_HandBuiltBadReferences_AreReportedAndIgnored()
+    {
+        // Arrange: the layers are made without the binder, which would refuse them
+        var theme = ThemeWithLayers("""
+                  - {id: placeholder, kind: rect, fill: "#223344", box: {left: 0, top: 0, width: 10, height: 10}}
+            """);
+        var template = theme.Templates["default"];
+        static EdgeBox Box(LayerEdge? top, LayerEdge? bottom) => new(BoxReference.Page, Length.Points(72), Length.Points(72), null, null, null, Length.Points(10)) { TopEdge = top, BottomEdge = bottom };
+        static RectLayer Rect(string id, Box box) => new(id, LayerZ.Under, null, null, 1, box, new Rgb(1, 2, 3), null, 0, 0);
+        var layers = new Layer[]
+        {
+            Rect("a", Box(new LayerEdge("b", Length.Zero), null)),
+            Rect("b", Box(null, new LayerEdge("a", Length.Zero))),
+            Rect("c", Box(new LayerEdge("c", Length.Zero), null)),
+            Rect("d", Box(new LayerEdge("ghost", Length.Zero), null))
+        };
+        var cyclic = theme with { Templates = new Dictionary<string, PageTemplate> { ["default"] = template with { Layers = layers } } };
+
+        // Act
+        var layout = Lay(cyclic);
+
+        // Assert: one error for each of the three problems, the page still has its four rectangles
+        var errors = layout.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error && d.Code == DiagnosticCodes.ProjectFileProblem).Select(d => d.Message).Distinct().ToList();
+        Assert.Contains(errors, message => message.Contains("a -> b -> a", StringComparison.Ordinal));
+        Assert.Contains(errors, message => message.Contains("against itself", StringComparison.Ordinal));
+        Assert.Contains(errors, message => message.Contains("'ghost'", StringComparison.Ordinal));
+        Assert.Equal(4, Shapes(layout.Pages[0]).Count);
+    }
 }
