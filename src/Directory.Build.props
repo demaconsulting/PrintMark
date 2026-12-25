@@ -57,19 +57,22 @@
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, reviewed 2026-12-23" />
     <SbomMarkConclude Include="DemaConsulting.CanvasNet.Vsdx" Version="[0.4.0, 0.5.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library, reviewed 2026-12-23" />
-    <!-- Fonts: MIT wrapper code AND the license of the embedded unmodified fonts, as the Fonts repository concludes it -->
-    <SbomMarkConclude Include="DemaConsulting.Fonts" Version="[0.1.0, 0.2.0)" Declared="MIT"
+    <!-- Fonts: MIT wrapper code AND the license of the embedded unmodified fonts, as the Fonts repository concludes it.
+         The ranges start at the first 0.2.0 prerelease so that a local development build (0.2.0-local.N) is covered. -->
+    <SbomMarkConclude Include="DemaConsulting.Fonts" Version="[0.2.0-0, 0.3.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; DEMA Consulting's own library without font data, reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.Fonts.Liberation" Version="[0.1.0, 0.2.0)" Declared="OFL-1.1-RFN"
+    <SbomMarkConclude Include="DemaConsulting.Fonts.Liberation" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-RFN"
                       License="MIT AND OFL-1.1-RFN" Reason="nuspec OFL-1.1-RFN (Liberation Fonts, Reserved Font Names stated); MIT wrapper code; reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoSans" Version="[0.1.0, 0.2.0)" Declared="OFL-1.1-no-RFN"
+    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoSans" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-no-RFN"
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Sans, no Reserved Font Name); MIT wrapper code; reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoMath" Version="[0.1.0, 0.2.0)" Declared="OFL-1.1-no-RFN"
+    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoMath" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-no-RFN"
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Sans Math, no Reserved Font Name); MIT wrapper code; reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoSymbols" Version="[0.1.0, 0.2.0)" Declared="OFL-1.1-no-RFN"
+    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoSymbols" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-no-RFN"
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Sans Symbols and Symbols 2, no Reserved Font Name); MIT wrapper code; reviewed 2026-12-23" />
-    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoEmoji" Version="[0.1.0, 0.2.0)" Declared="OFL-1.1-no-RFN"
+    <SbomMarkConclude Include="DemaConsulting.Fonts.NotoEmoji" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-no-RFN"
                       License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Noto Emoji, no Reserved Font Name); MIT wrapper code; reviewed 2026-12-23" />
+    <SbomMarkConclude Include="DemaConsulting.Fonts.Montserrat" Version="[0.2.0-0, 0.3.0)" Declared="OFL-1.1-no-RFN"
+                      License="MIT AND OFL-1.1-no-RFN" Reason="nuspec OFL-1.1-no-RFN (Montserrat 7.222, no Reserved Font Name; unmodified upstream files); MIT wrapper code; reviewed 2026-12-25" />
   </ItemGroup>
 
 </Project>

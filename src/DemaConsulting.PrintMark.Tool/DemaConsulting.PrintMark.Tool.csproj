@@ -104,7 +104,7 @@
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
-  <!-- The tool package bundles the assemblies of the font packages, which embed the Liberation and Noto fonts, so the
+  <!-- The tool package bundles the assemblies of the font packages, which embed the Liberation, Noto, and Montserrat fonts, so the
        license texts and the provenance documents of the fonts travel in the tool package too (SIL Open Font License 1.1
        requires it). The font packages carry them under licenses/thirdparty/. This target finds each restored
        DemaConsulting.Fonts.* package from the references of the build (package id and version come from the restored
