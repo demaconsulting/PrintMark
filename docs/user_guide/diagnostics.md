@@ -111,8 +111,9 @@ used). See *Command-Line Reference*.
   paragraph of its text). It is a warning that a strict build does not turn into an error. Footnotes that can be placed
   are not reported, see *Footnotes*.
 - `PM0006` names a link target that is not an `http`, `https`, or `mailto` address, a heading, or a file of the
-  document. A link to a file outside the document needs `link-base-url` in the project, see *Links, Contents, and
-  Bookmarks*. It is an error in a strict build.
+  document. A link to a file outside the document needs `link-base-url` in the project, which is not asked for again
+  when it is already set (the target is then one that has no address: empty, rooted, a drive letter, another scheme, or
+  the project folder itself); see *Links, Contents, and Bookmarks*. It is an error in a strict build.
 - `PM0007` is a catch-all for constructs that the parser does not know, and for Markdown that is nested more than 64
   levels deep.
 - `PM0050` is reported for text that has a line of dash groups (as `----- -----`) but is not a Pandoc table: a header

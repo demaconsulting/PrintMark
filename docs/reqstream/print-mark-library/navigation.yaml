@@ -100,14 +100,17 @@ sections:
           - id: PrintMark-Navigation-ExternalLinks
             title: >-
               The Navigation subsystem shall turn a link to a file that is not part of the document into an address
-              under a configured base address, relative to the root folder of the document.
+              under a configured base address, relative to the root folder of the document, resolving a path that
+              leaves the root folder as a relative reference against the base address.
             justification: |
               Documents link to source code and other files of the repository that the PDF file does not contain. A
-              base address lets the reader open them on the web.
+              base address lets the reader open them on the web, also for a file beside or above the project folder.
             tests:
               - NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning
+              - NavigationSubsystem_Parse_FileOutsideRootFolder_ResolvesAgainstBase
             children:
               - PrintMark-LinkTargets-ExternalAddress
+              - PrintMark-LinkTargets-ExternalOutsideRoot
               - PrintMark-LinkTargets-ExternalFragment
               - PrintMark-LinkTargets-ExternalPathNormalization
               - PrintMark-LinkTargets-BaseUrlValidation
@@ -115,14 +118,16 @@ sections:
           - id: PrintMark-Navigation-ExternalLinkFallback
             title: >-
               The Navigation subsystem shall report a link to a file that is not part of the document, and keep the
-              text of the link, when no base address is configured or the file lies outside the root folder.
+              text of the link, when no base address is configured or no address can be made for the target under it;
+              the report shall ask for a base address only when none is configured.
             justification: |
-              Without a base address, or outside the root folder, the link cannot work and the author must be told
-              rather than given a dead link; the text still has to read.
+              Without a base address, or for a target that has no address under it, the link cannot work and the
+              author must be told rather than given a dead link; the text still has to read, and the advice must not
+              ask for a setting that is already made.
             tests:
               - NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning
               - NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText
-              - NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText
+              - NavigationSubsystem_Parse_TargetWithoutAddress_WithBaseUrl_DoesNotAskToSetIt
             children:
               - PrintMark-LinkTargets-NoAddress
 

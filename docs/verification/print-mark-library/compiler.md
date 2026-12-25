@@ -367,6 +367,11 @@ others, or a diagnostic out of the order of the stages is a failure.
   missing figure image is a `PM0024` warning and the result is successful.
 - `PrintMarkCompiler_Compile_LinkBaseUrl_MakesLinksToOtherFilesAbsolute`: a link to a file outside the document is
   reported and written as text without the option, and is a link annotation to the base address plus the path with it.
+- `PrintMarkCompiler_CompileProject_LinkBaseUrl_ResolvesLinksOutsideTheProjectFolder` (issue 79, a theory over a trusted
+  and a contained scope with the outside file present or absent): links one level up, to a file that does not exist,
+  and two levels up from a subfolder become annotations that step up from the project's `link-base-url`, with no
+  diagnostic in a strict project; the contained scope, which refuses paths outside the project folder, makes no
+  difference because only the address is made.
 - `PrintMarkCompiler_Compile_ImageScope_ReadsPicturesRelativeToTheMarkdownFile`: a picture next to the Markdown file is
   drawn with the scope and reported as not found without one.
 - `PrintMarkCompiler_Compile_ByteAndStreamOverloads_WriteNoFileAndReadOnlyThroughImageScope`: the byte and the stream

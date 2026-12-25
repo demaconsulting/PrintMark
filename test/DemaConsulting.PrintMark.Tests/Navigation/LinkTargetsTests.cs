@@ -103,19 +103,215 @@ public class LinkTargetsTests
     }
 
     /// <summary>
-    ///     Proves that the path appended to the base address is relative to the root folder and that a file outside the
-    ///     root folder gets no address.
+    ///     Proves that the path appended to the base address is relative to the root folder, that a file outside the
+    ///     root folder is resolved against the base address too (stepping up from it), and that without a base address
+    ///     there is no address.
     /// </summary>
     [Fact]
-    public void LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside()
+    public void LinkTargets_MakeUrl_RootFolder_StripsRootAndResolvesOutside()
     {
         // Arrange
         var targets = LinkTargets.ForNames([], "https://example.com/blob/main", "proj", false);
 
         // Act and assert
         Assert.Equal("https://example.com/blob/main/src/x.cs#L1", targets.MakeUrl("proj/src/x.cs", "L1"));
-        Assert.Null(targets.MakeUrl("other/x.cs", string.Empty));
+        Assert.Equal("https://example.com/blob/other/x.cs", targets.MakeUrl("other/x.cs", string.Empty));
         Assert.Null(LinkTargets.None.MakeUrl("x.cs", string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that a path that leaves the root folder is an RFC 3986 relative reference against the base address:
+    ///     one or two levels up, from the base folder of the scope or from a folder below it.
+    /// </summary>
+    [Theory]
+    [InlineData("", "../other/README.md", "https://example.com/repo/docs/other/README.md")]
+    [InlineData("", "../../other/README.md", "https://example.com/repo/other/README.md")]
+    [InlineData("proj", "other/README.md", "https://example.com/repo/docs/other/README.md")]
+    [InlineData("proj", "../other/README.md", "https://example.com/repo/other/README.md")]
+    [InlineData("a/b", "a/other/README.md", "https://example.com/repo/docs/other/README.md")]
+    [InlineData("a/b", "other/README.md", "https://example.com/repo/other/README.md")]
+    [InlineData("a/b", "a/b/../../../other/README.md", "https://example.com/other/README.md")]
+    public void LinkTargets_MakeUrl_OutsideRoot_StepsUpFromBase(string root, string path, string expected)
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", root, false);
+
+        // Act
+        var url = targets.MakeUrl(path, string.Empty);
+
+        // Assert
+        Assert.Equal(expected, url);
+    }
+
+    /// <summary>
+    ///     Proves that a base address without a trailing slash is a folder, so that stepping up leaves its last name
+    ///     and not the name before it.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_BaseWithoutTrailingSlash_IsAFolder()
+    {
+        // Arrange
+        var withoutSlash = LinkTargets.ForNames([], "https://example.com/repo/docs/proj", string.Empty, false);
+        var withSlash = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", string.Empty, false);
+
+        // Act and assert
+        Assert.Equal("https://example.com/repo/docs/other/x.md", withoutSlash.MakeUrl("../other/x.md", string.Empty));
+        Assert.Equal(withSlash.MakeUrl("../other/x.md", string.Empty), withoutSlash.MakeUrl("../other/x.md", string.Empty));
+        Assert.Equal("https://example.com/repo/docs/proj/x.md", withoutSlash.MakeUrl("x.md", string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that steps up beyond the host root stop at the host root (RFC 3986 section 5.2.4), without an error.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_AboveHostRoot_IsClampedAtTheRoot()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/a/", string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl("../../../x.md", string.Empty);
+
+        // Assert
+        Assert.Equal("https://example.com/x.md", url);
+    }
+
+    /// <summary>
+    ///     Proves that a path that is only steps up is the folder above the base address.
+    /// </summary>
+    [Theory]
+    [InlineData("..", "https://example.com/repo/docs/")]
+    [InlineData("../..", "https://example.com/repo/")]
+    public void LinkTargets_MakeUrl_OnlyStepsUp_IsTheParentFolder(string path, string expected)
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl(path, string.Empty);
+
+        // Assert
+        Assert.Equal(expected, url);
+    }
+
+    /// <summary>
+    ///     Proves that a root folder above the base folder of the scope has no relative path to a path that is not
+    ///     under it, so that no address is made.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_RootAboveScopeBase_GivesNoAddress()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/", "../proj", false);
+
+        // Act and assert
+        Assert.Null(targets.MakeUrl("x.md", string.Empty));
+        Assert.Null(targets.MakeUrl("sub/x.md", string.Empty));
+        Assert.Equal("https://example.com/repo/x.md", targets.MakeUrl("../proj/x.md", string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that the root folder itself has no address, as before.
+    /// </summary>
+    [Theory]
+    [InlineData("proj", "proj")]
+    [InlineData("proj", "proj/")]
+    [InlineData("", "")]
+    [InlineData("", ".")]
+    public void LinkTargets_MakeUrl_PathIsTheRootFolder_GivesNoAddress(string root, string path)
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/", root, false);
+
+        // Act and assert
+        Assert.Null(targets.MakeUrl(path, string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that the fragment of a path outside the root folder is kept and encoded.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_OutsideRootWithFragment_KeepsEncodedFragment()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl("../other/README.md", "Get started");
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/other/README.md#Get%20started", url);
+    }
+
+    /// <summary>
+    ///     Proves that a colon in a name outside the root folder cannot turn the relative reference into an address
+    ///     with another scheme.
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_OutsideRootWithColon_StaysAPath()
+    {
+        // Arrange
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", string.Empty, false);
+
+        // Act
+        var url = targets.MakeUrl("../x:y/z", string.Empty);
+
+        // Assert
+        Assert.Equal("https://example.com/repo/docs/x%3Ay/z", url);
+    }
+
+    /// <summary>
+    ///     Proves that a path written with backslashes resolves like the one written with slashes on Windows, where the
+    ///     backslash separates folders (elsewhere it is a character of a name).
+    /// </summary>
+    [Fact]
+    public void LinkTargets_MakeUrl_BackslashPath_ResolvesLikeSlashesOnWindows()
+    {
+        // Arrange
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var targets = LinkTargets.ForNames([], "https://example.com/repo/docs/proj/", string.Empty, false);
+
+        // Act and assert
+        Assert.Equal(targets.MakeUrl("../other/README.md", string.Empty), targets.MakeUrl("..\\other\\README.md", string.Empty));
+    }
+
+    /// <summary>
+    ///     Proves that an address for a file outside the project folder is made without opening any file: a project
+    ///     read through a contained scope (whose policy refuses paths outside it) gives the address, whether the target
+    ///     exists or not, and the same through a trusted scope.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void LinkTargets_Parse_OutsideFolderThroughScope_MakesAddressWithoutOpeningTheFile(bool contained, bool targetExists)
+    {
+        // Arrange
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        Write(scratch, "proj/intro.md", "# Intro\n\n[A](../other/README.md#install)\n");
+        if (targetExists)
+        {
+            Write(scratch, "other/README.md", "# Other\n");
+        }
+
+        var proj = Path.Join(scratch.Path, "proj");
+        using var scope = contained ? Scope.Contained(proj, [proj], LinkMode.Block) : Scope.Trusted(scratch.Path);
+        var name = contained ? "intro.md" : "proj/intro.md";
+        var sources = new[] { MarkdownSource.FromFile(scope, name) };
+        var targets = LinkTargets.ForScope(sources, scope, "https://example.com/repo/docs/proj/", contained ? string.Empty : "proj", true);
+
+        // Act
+        var result = MarkdownParser.Parse(sources, targets);
+
+        // Assert
+        var link = result.Document.Blocks.OfType<Paragraph>().SelectMany(p => p.Content).OfType<Link>().Single();
+        Assert.Equal("https://example.com/repo/docs/other/README.md#install", link.Uri);
+        Assert.Empty(result.Diagnostics);
     }
 
     /// <summary>
@@ -171,19 +367,19 @@ public class LinkTargetsTests
     }
 
     /// <summary>
-    ///     Proves that a path segment of an address is escaped and that a path that is empty or climbs out of the folder
-    ///     gets no address.
+    ///     Proves that a path segment of an address is escaped, that a path that climbs out of the folder is the folder
+    ///     above the base address, and that an empty path gets no address.
     /// </summary>
     [Fact]
-    public void LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused()
+    public void LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrResolved()
     {
         // Arrange
         var targets = LinkTargets.ForNames([], "https://example.com/blob/main/", string.Empty, false);
 
         // Act and assert
         Assert.Equal("https://example.com/blob/main/src/a%20b.cs", targets.MakeUrl("src/a b.cs", string.Empty));
-        Assert.Null(targets.MakeUrl("..", string.Empty));
-        Assert.Null(targets.MakeUrl("../x.cs", string.Empty));
+        Assert.Equal("https://example.com/blob/", targets.MakeUrl("..", string.Empty));
+        Assert.Equal("https://example.com/blob/x.cs", targets.MakeUrl("../x.cs", string.Empty));
         Assert.Null(targets.MakeUrl(string.Empty, string.Empty));
     }
 
@@ -210,10 +406,10 @@ public class LinkTargetsTests
     }
 
     /// <summary>
-    ///     Proves that a path that leaves the root folder through dot segments is refused.
+    ///     Proves that a path that leaves the root folder through dot segments resolves against the base address.
     /// </summary>
     [Fact]
-    public void LinkTargets_MakeUrl_DotSegmentsLeavingRoot_AreRefused()
+    public void LinkTargets_MakeUrl_DotSegmentsLeavingRoot_ResolveAgainstBase()
     {
         // Arrange
         var targets = LinkTargets.ForNames([], "https://example.com/blob/main", "./proj", false);
@@ -222,7 +418,7 @@ public class LinkTargetsTests
         var outside = targets.MakeUrl("proj/../other/x.cs", string.Empty);
 
         // Assert
-        Assert.Null(outside);
+        Assert.Equal("https://example.com/blob/other/x.cs", outside);
     }
 
     /// <summary>

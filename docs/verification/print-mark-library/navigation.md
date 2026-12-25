@@ -65,10 +65,12 @@ output that differs between two compilations of the same input is a failure.
   with the destination and no address.
 - `NavigationSubsystem_Parse_FileOutsideDocument_BecomesAddressOrWarning`: an address under the base address, or a
   report and plain text without one.
-- `NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText`,
-  `NavigationSubsystem_Parse_FileOutsideRootFolder_ReportsAndKeepsTheLinkText`: with no base address, and with a file
-  outside the root folder under a base address, the link is reported with PM0006 and the text of the link stays in the
-  paragraph; a link to a file inside the root folder of the same document gets its address.
+- `NavigationSubsystem_Parse_FileOutsideDocumentWithoutBase_ReportsAndKeepsTheLinkText`: with no base address the link
+  is reported with PM0006 and the text of the link stays in the paragraph.
+- `NavigationSubsystem_Parse_FileOutsideRootFolder_ResolvesAgainstBase`: a file outside the root folder gets an address
+  that steps up from the base address, like a file inside the root folder gets one under it, and nothing is reported.
+- `NavigationSubsystem_Parse_TargetWithoutAddress_WithBaseUrl_DoesNotAskToSetIt`: the project folder itself has no
+  address; PM0006 names `link-base-url` only when none is set.
 - `NavigationSubsystem_Parse_RelativePathWithDotSegments_ResolvesAgainstTheLinkingFile`: paths with `./` and `..`
   segments resolve against the folder of the linking file.
 - `NavigationSubsystem_Parse_LinkToFileWithoutAnchor_GoesToTheFirstHeadingOfThatFile`: a link to a file goes to its

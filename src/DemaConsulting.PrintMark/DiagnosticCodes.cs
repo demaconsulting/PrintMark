@@ -47,8 +47,9 @@ internal static class DiagnosticCodes
 
     /// <summary>
     ///     A link target cannot be linked: it is not an absolute <c>http</c>, <c>https</c>, or <c>mailto</c> address, a heading,
-    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known; the link text
-    ///     is written without a link (Warning; an Error in strict mode).
+    ///     or a file of the document, or it is a file outside the document and no <c>link-base-url</c> is known or no address
+    ///     can be made for it under the base address; the link text is written without a link (Warning; an Error in strict
+    ///     mode).
     /// </summary>
     public const string UnsupportedLinkTarget = "PM0006";
 

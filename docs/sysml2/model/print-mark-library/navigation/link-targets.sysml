@@ -3,7 +3,7 @@ package PrintMarkLibrary_LinkTargets {
     private import ScalarValues::*;
 
     part def LinkTargets {
-        doc /* Knows which files make up the document, so that a link from one of them to another can become a jump inside the PDF file: finds an input by its real path or normalized name, makes the web address of a file outside the document under a base address, and carries the base address, root folder, and strict-mode setting that decide what a link to a missing target does. */
+        doc /* Knows which files make up the document, so that a link from one of them to another can become a jump inside the PDF file: finds an input by its real path or normalized name, makes the web address of a file outside the document by resolving its path against the base address as a relative reference (so ../ steps up from the base, and no file is opened), and carries the base address, root folder, and strict-mode setting that decide what a link to a missing target does. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.PrintMark/Navigation/LinkTargets.cs");

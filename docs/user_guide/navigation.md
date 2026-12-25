@@ -15,7 +15,7 @@ underlined by default. These targets are followed:
 | A heading of the same file | `[Setup](#setup)` | A jump inside the PDF file |
 | A heading of another file | `[Storage](b.md#storage)` | A jump inside the PDF file |
 | A file of the document | `[Next chapter](b.md)` | A jump to the first heading of that file |
-| A file outside the document | `[The script](../tools/build.ps1)` | An external link when `link-base-url` is set |
+| A file outside the document | `[The script](../tools/build.ps1)` | An external link with `link-base-url` |
 
 A bare address such as `https://example.com` and an address in angle brackets are links too. A link with no text shows
 its address.
@@ -39,9 +39,16 @@ link-base-url: https://github.com/example/orchid/blob/main/
 ```
 
 With it, `[the script](../tools/build.ps1)` in `notes/a.md` links to
-`https://github.com/example/orchid/blob/main/tools/build.ps1`. Without it, or for a file outside the project folder,
-the link text is written without a link and a warning explains why (`PM0006`); with `--strict` it is an error. The
-library offers the same as `CompileOptions.LinkBaseUrl`.
+`https://github.com/example/orchid/blob/main/tools/build.ps1`. Without it the link text is written without a link and a
+warning explains why (`PM0006`); with `--strict` it is an error. The library offers the same as
+`CompileOptions.LinkBaseUrl`.
+
+A file outside the project folder works too: the base address stands for the project folder, so the path is resolved
+against it as a relative reference and `../` steps up from it, whether or not the file exists. With
+`link-base-url: https://example.com/repo/docs/proj/`, `[Samples](../other/README.md#install)` links to
+`https://example.com/repo/docs/other/README.md#install`. A step above the top of the web address stops at the top. The
+link text is still written without a link, with `PM0006`, for an empty target, a target that starts with `/` or `\`, a
+drive letter, another scheme, and the project folder itself.
 
 ### Anchors
 

@@ -43,13 +43,33 @@ sections:
               - id: PrintMark-LinkTargets-ExternalAddress
                 title: >-
                   The LinkTargets shall make the absolute address of a file that is not an input of the document from
-                  a base address and the path relative to the root folder, with each path segment escaped.
+                  a base address and the path relative to the root folder (which may step up with .. as an RFC 3986
+                  relative reference), with each path segment escaped.
                 justification: |
                   A link from a document to source code or another file of a repository can open that file on the
                   web when the base address says where it lives; an unescaped segment would make an invalid address.
                 tests:
-                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside
-                  - LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused
+                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndResolvesOutside
+                  - LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrResolved
+
+              - id: PrintMark-LinkTargets-ExternalOutsideRoot
+                title: >-
+                  The LinkTargets shall resolve a path that leaves the root folder as an RFC 3986 relative reference
+                  against the base address, so that .. steps up from the base address and stops at the host root,
+                  whether or not the file exists and without opening any file.
+                justification: |
+                  A user guide in a subfolder links to the samples or the sources beside the project folder with
+                  ../ in its links; the base address stands for the project folder, so the same steps must lead
+                  from it to the same place on the web. Only an address is built: the file is never read, so the
+                  file scope and its link policy are not involved and a .. in a link cannot read a file.
+                tests:
+                  - LinkTargets_MakeUrl_OutsideRoot_StepsUpFromBase
+                  - LinkTargets_MakeUrl_BaseWithoutTrailingSlash_IsAFolder
+                  - LinkTargets_MakeUrl_AboveHostRoot_IsClampedAtTheRoot
+                  - LinkTargets_MakeUrl_OnlyStepsUp_IsTheParentFolder
+                  - LinkTargets_MakeUrl_OutsideRootWithColon_StaysAPath
+                  - LinkTargets_MakeUrl_BackslashPath_ResolvesLikeSlashesOnWindows
+                  - LinkTargets_Parse_OutsideFolderThroughScope_MakesAddressWithoutOpeningTheFile
 
               - id: PrintMark-LinkTargets-ExternalFragment
                 title: >-
@@ -61,30 +81,36 @@ sections:
                   address or one that names another place.
                 tests:
                   - LinkTargets_MakeUrl_FragmentWithReservedCharacters_IsEncoded
-                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside
+                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndResolvesOutside
+                  - LinkTargets_MakeUrl_OutsideRootWithFragment_KeepsEncodedFragment
 
               - id: PrintMark-LinkTargets-ExternalPathNormalization
                 title: >-
-                  The LinkTargets shall judge whether a file lies inside the root folder by where the path points, so
-                  that a root folder or a path written with dot segments (as a project file given as
+                  The LinkTargets shall judge where a file lies relative to the root folder by where the path points,
+                  so that a root folder or a path written with dot segments (as a project file given as
                   ./printmark.yaml produces) is treated like the plain path.
                 justification: |
                   A project file named with a leading dot segment must give the same addresses as one named without
-                  it; comparing the spelling of the paths would refuse valid links to files inside the root folder.
+                  it; comparing the spelling of the paths would give different addresses for valid links.
                 tests:
                   - LinkTargets_MakeUrl_DotSegmentsInRootOrPath_AreNormalized
-                  - LinkTargets_MakeUrl_DotSegmentsLeavingRoot_AreRefused
+                  - LinkTargets_MakeUrl_DotSegmentsLeavingRoot_ResolveAgainstBase
 
               - id: PrintMark-LinkTargets-NoAddress
                 title: >-
-                  The LinkTargets shall make no address when there is no usable base address or the file lies outside
-                  the root folder.
+                  The LinkTargets shall make no address when there is no usable base address, when nothing is left of
+                  the path under the root folder (the folder itself), or when no relative path from the root folder
+                  exists (the root folder is above the base folder of the scope and the path is not under it).
                 justification: |
-                  A path that leaves the root folder has no place under the base address, and without a base address
-                  there is nothing to build on; the caller then reports the link instead of writing a wrong address.
+                  Without a base address there is nothing to build on, and the root folder itself or a path with no
+                  relative route from the root folder has no place under it; the caller then reports the link instead
+                  of writing a wrong address. A file outside the root folder that can be reached with .. is not
+                  refused: refusing it was the defect that dropped valid links to files beside the project folder.
                 tests:
-                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndRefusesOutside
-                  - LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrRefused
+                  - LinkTargets_MakeUrl_RootFolder_StripsRootAndResolvesOutside
+                  - LinkTargets_MakeUrl_SpecialCharactersAndEscapingPaths_EscapedOrResolved
+                  - LinkTargets_MakeUrl_RootAboveScopeBase_GivesNoAddress
+                  - LinkTargets_MakeUrl_PathIsTheRootFolder_GivesNoAddress
                   - LinkTargets_MakeUrl_BaseUrlWithQueryOrFragment_GivesNoAddress
 
               - id: PrintMark-LinkTargets-BaseUrlValidation

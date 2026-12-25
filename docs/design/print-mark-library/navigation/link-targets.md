@@ -40,11 +40,20 @@ the input was given.
 
 ##### LinkTargets.MakeUrl(path, fragment)
 
-Makes `base/relative#fragment` for a file that is not an input. The path and the root folder are normalized first (dot
-segments removed, so a root folder written `./` or `.` is the base folder), the path must lie under the root folder
-(compared by the path identity rule), each segment is escaped, and the fragment (decoded Markdown text) is encoded as
-one URI component. The base address loses a trailing slash. It returns null when there is no usable base address (see
-`IsValidBaseUrl`), the path lies outside the root folder, or nothing is left of the path.
+Makes `base/relative#fragment` for a file that is not an input, whether or not the file exists and whether or not it
+lies under the root folder. The path and the root folder are normalized first (dot segments removed, so a root folder
+written `./` or `.` is the base folder) and split into segments. The leading segments that the two share (compared by
+the path identity rule) are dropped; for each segment that remains of the root folder, one `..` is put in front of the
+rest of the path, so the path is expressed relative to the root folder and may step up out of it. Each name is escaped
+as one URI component (so a colon cannot turn a name into a scheme), the `..` steps stay as they are, and the result is
+resolved as an RFC 3986 relative reference against the base address, which is taken as a folder (a trailing slash is
+added when it has none, so `..` leaves its last name): `https://example.com/repo/docs/proj/` and `../other/README.md`
+give `https://example.com/repo/docs/other/README.md`. A step above the host root stops at the host root (RFC 3986
+section 5.2.4) and is not an error. The fragment (decoded Markdown text) is encoded as one URI component. Only the
+address is made: the method reads no file, calls no scope, and the result is never fetched, so a `..` in a link cannot
+read a file. It returns null when there is no usable base address (see `IsValidBaseUrl`), when nothing is left of the
+path (the path is the root folder itself), or when no relative path from the root folder exists (the root folder is
+above the base folder of the scope and the path is not under it).
 
 ##### LinkTargets.IsValidBaseUrl(text)
 

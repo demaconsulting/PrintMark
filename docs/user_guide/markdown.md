@@ -239,7 +239,7 @@ HTML and some uncommon constructs fall back to text, with a diagnostic for each:
 | Footnotes | The label is written in square brackets, the definition as a paragraph | `PM0005` |
 | An image in a cell, heading, caption, or link | The alternative text is written; the image is not drawn | `PM0002` |
 | A remote image (`https:`) | The alternative text is written; PrintMark never fetches anything | `PM0002` |
-| Other links (a file outside the document) | The link text is written without a link | `PM0006` |
+| Other links (outside, no `link-base-url`) | The link text is written without a link | `PM0006` |
 | A construct that the parser does not know | Its text is kept when it has any | `PM0007` |
 | An equation that cannot be drawn | The TeX source is written, in any place | `PM0045` |
 

@@ -2549,8 +2549,9 @@ internal static partial class MarkdownParser
         /// <remarks>
         ///     A target is a heading of this file (<c>#anchor</c>), or a file, optionally with an anchor
         ///     (<c>other.md#anchor</c>, <c>../folder/other.md</c>), resolved against the folder of the file that holds the
-        ///     link. A file of the document gives a destination; any other file gives an absolute address when a base
-        ///     address is known.
+        ///     link. A file of the document gives a destination; any other file, including one outside the project folder,
+        ///     gives an absolute address when a base address is known: the path is resolved against it as a relative
+        ///     reference, so <c>../</c> steps up from the base address. Only the address is made; the file is never opened.
         /// </remarks>
         /// <param name="address">The target as written.</param>
         /// <param name="destination">Receives the destination name for a target inside the document.</param>
@@ -2593,11 +2594,17 @@ internal static partial class MarkdownParser
                 if (!_links.TryFindSource(resolved, out targetSource!))
                 {
                     url = _links.MakeUrl(resolved, fragment);
-                    return url is not null
-                        ? null
-                        : (DiagnosticCodes.UnsupportedLinkTarget,
-                            $"The link target '{address}' is not part of the document; set 'link-base-url' to link to files outside it. The link text was written without a link.",
-                            severity);
+                    if (url is not null)
+                    {
+                        return null;
+                    }
+
+                    // The message asks for a base address only when none is set; with one set the target itself cannot be
+                    // addressed (for example the project folder itself, or a project folder above the file scope)
+                    var message = LinkTargets.IsValidBaseUrl(_links.BaseUrl)
+                        ? $"The link target '{address}' is not part of the document and has no address under the base address; the link text was written without a link."
+                        : $"The link target '{address}' is not part of the document; set 'link-base-url' to link to files outside it. The link text was written without a link.";
+                    return (DiagnosticCodes.UnsupportedLinkTarget, message, severity);
                 }
             }
 
