@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DemaConsulting.FileScope;
 using DemaConsulting.PdfKit;
 
 namespace DemaConsulting.PrintMark.Tests;
@@ -278,6 +279,122 @@ public class PrintMarkLibraryHintTests
         Assert.Contains("HeadingName", pdf.FoldedAllText, StringComparison.Ordinal);
         Assert.DoesNotContain("\u200B", pdf.AllText, StringComparison.Ordinal);
         Assert.DoesNotContain("\u00AD", pdf.AllText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a break hint never reaches a name: the title of the document (from the first heading when the project
+    ///     has none), the bookmarks, the entries of the contents and of the lists of figures and tables, the captions, and the
+    ///     alternative text of a figure and of an inline picture are the text without hint characters and without a hyphen,
+    ///     while the headings and captions still draw and extract the same text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_BreakHints_Names_TitleOutlineContentsCaptionsAndAltTextHaveNoHints()
+    {
+        // Arrange: a heading, a long heading that breaks at its soft hyphens, a table caption, a figure caption, and a picture in text
+        var markdown =
+            "# Head<wbr>ing&shy;Name\n\n"
+            + $"## {TokenOf("shy")}\n\n"
+            + "Table: Cap<wbr>tion&shy;Table\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n"
+            + "![Cap<wbr>tion&shy;Figure](pic.png)\n\n"
+            + "Inline ![Inline<wbr>&shy;Alt](pic.png) picture.\n";
+        const string Yaml = """
+            printmark: 1
+            parts:
+              - {id: contents, kind: toc, title: Contents}
+              - {id: lof, kind: list-of-figures, title: Figures, start: next}
+              - {id: lot, kind: list-of-tables, title: Tables, start: next}
+              - {id: body, files: [a.md], start: next}
+            """;
+
+        // Act
+        using var pdf = BuildProject(Yaml, markdown, out var result);
+
+        // Assert: the title comes from the first heading, without hints
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal("HeadingName", pdf.Document.Info.Title);
+
+        // Assert: the bookmarks are the heading texts without hints
+        Assert.Equal(["HeadingName", Whole], pdf.Document.Outline.Descendants().Select(item => item.Title));
+
+        // Assert: no hint character and no drawn hyphen in any extracted text; the names are whole
+        Assert.DoesNotContain("\u200B", pdf.AllText, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u00AD", pdf.AllText, StringComparison.Ordinal);
+        Assert.False(Regex.IsMatch(pdf.AllText, "[A-Za-z]-", RegexOptions.None, TimeSpan.FromSeconds(5)), "No hyphen was drawn at a soft hyphen that is part of the text.");
+        var contents = pdf.FoldedText(0);
+        Assert.Contains("HeadingName", contents, StringComparison.Ordinal);
+
+        // The entry of the long heading is drawn from its plain text (the contents do not use the hints), so it may break
+        // between characters; the letters are all there, and none is a hint or a hyphen
+        Assert.Contains(Whole, contents.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("Figure 1: CaptionFigure", pdf.FoldedText(1), StringComparison.Ordinal);
+        Assert.Contains("Table 1: CaptionTable", pdf.FoldedText(2), StringComparison.Ordinal);
+        Assert.Contains("Figure 1: CaptionFigure", pdf.FoldedText(3), StringComparison.Ordinal);
+        Assert.Contains("Table 1: CaptionTable", pdf.FoldedText(3), StringComparison.Ordinal);
+
+        // Assert: the entries of the contents and of the lists are links whose description has no hint and no drawn hyphen
+        foreach (var page in new[] { 0, 1, 2 })
+        {
+            var links = pdf.Links(page);
+            Assert.NotEmpty(links);
+            Assert.All(links, link => Assert.DoesNotMatch("[\u200B\u00AD]|[A-Za-z]-", link.Contents ?? string.Empty));
+        }
+
+        Assert.Contains(pdf.Links(0), link => link.Contents!.Contains("HeadingName", StringComparison.Ordinal));
+        Assert.Contains(pdf.Links(1), link => link.Contents!.Contains("CaptionFigure", StringComparison.Ordinal));
+        Assert.Contains(pdf.Links(2), link => link.Contents!.Contains("CaptionTable", StringComparison.Ordinal));
+
+        // Assert: the alternative text of the figure (from its caption) and of the inline picture have no hints
+        var figures = pdf.Elements.Where(element => element.Type == "Figure").ToList();
+        Assert.Equal(["CaptionFigure", "InlineAlt"], figures.Select(figure => figure.Alt));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that a link whose text a line broke at a hint has the original text as its description (the /Contents of
+    ///     its annotation), on every line of the link: no piece of the word and, for a soft hyphen, not the hyphen that was
+    ///     drawn at the end of the line.
+    /// </summary>
+    /// <param name="kind">The kind of hint.</param>
+    [Theory]
+    [InlineData("wbr")]
+    [InlineData("zws")]
+    [InlineData("shy")]
+    public void PrintMarkLibrary_BreakHints_LinkText_DescriptionIsTheOriginalTextWithoutAHyphen(string kind)
+    {
+        // Act
+        using var pdf = Compile($"See [{TokenOf(kind)}](https://example.com/x) and [short<wbr>er&shy;link](https://example.com/y) now.\n", out var result);
+
+        // Assert: the link is drawn over several lines, with a hyphen only for the soft hyphen
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(kind == "shy", pdf.Lines(0).Any(line => line.Text.EndsWith('-')));
+
+        // Assert: every area of the long link says the whole original word, the short one says its text without hints
+        var links = pdf.Links(0);
+        var broken = links.Where(link => link.Contents!.Length > 20).ToList();
+        Assert.True(broken.Count >= 2, "The link must break over several lines.");
+        Assert.All(broken, link => Assert.Equal(Whole, link.Contents));
+        Assert.Contains(links, link => link.Contents == string.Concat("short", "er", "link"));
+        Assert.DoesNotContain(links, link => link.Contents!.Contains('-', StringComparison.Ordinal));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Writes a project and its files to a scratch folder, compiles it, and opens the result.
+    /// </summary>
+    /// <param name="yaml">The text of the project file; the file <c>a.md</c> and a picture <c>pic.png</c> are next to it.</param>
+    /// <param name="markdown">The text of <c>a.md</c>.</param>
+    /// <param name="result">Receives the compile result.</param>
+    /// <returns>The PDF file read back.</returns>
+    private static PdfReadback BuildProject(string yaml, string markdown, out CompileResult result)
+    {
+        using var scratch = ScratchDirectory.Create("printmark_test_");
+        File.WriteAllText(Path.Join(scratch.Path, "a.md"), markdown);
+        File.WriteAllBytes(Path.Join(scratch.Path, "pic.png"), TestImages.Png(40, 40));
+        File.WriteAllText(Path.Join(scratch.Path, "printmark.yaml"), yaml);
+        using var scope = Scope.Trusted(scratch.Path);
+        var project = PrintMarkProject.Load(scope, "printmark.yaml");
+        Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+        return PdfReadback.Open(new PrintMarkCompiler().Compile(project, out result));
     }
 
     /// <summary>

@@ -137,12 +137,17 @@ sections:
                 title: >-
                   The PdfRenderer shall give each stretch of linked text a clickable area at the position layout gave
                   (or derived from the text when layout gave none) that opens the address of the link, describes the
-                  link with its text, and is part of the link element.
+                  link with its text (a word that a line broke inside is described as the whole original word, once,
+                  never as its pieces and never with the hyphen that was drawn at a soft hyphen), and is part of the
+                  link element.
                 justification: |
-                  Links must work on every line they cover and be reachable through the structure.
+                  Links must work on every line they cover and be reachable through the structure, and the description
+                  that a screen reader speaks must be the text that was written. The description of a broken word is
+                  added after a review found that it held the drawn hyphen.
                 tests:
                   - PdfRenderer_Render_Link_HasAnnotationInsideLinkElement
                   - PdfRenderer_Render_WrappedLink_IsOneElementWithAnAreaPerLine
+                  - PdfRenderer_Render_LinkOfABrokenWord_DescribesTheWholeWordWithoutTheDrawnHyphen
                 children:
                   - PrintMark-Shared-PdfKit-LinkAnnotations
 

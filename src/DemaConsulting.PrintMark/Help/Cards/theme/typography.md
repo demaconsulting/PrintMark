@@ -88,9 +88,9 @@ stay at the bottom of a page. There is no hyphenation.
 default 0.15) set the size and shift of superscripts and subscripts, see [[markdown/lists]].
 
 `break-tokens` (`false`) lets a word wider than a line break after `_ . / \ - :` and at camelCase boundaries; `false`
-skips them and id hyphens: it wraps a hyphenated word of more than 20 characters after its hyphens, and
-`REQ-001` stays whole until it is too wide, then breaks between characters. Break hints work either way. Tables and
-inline code have their own switch.
+skips them, but not the Unicode (UAX #14) wrap after the hyphens of a word of more than 20 characters (never before a
+digit): `SYS_REQ-001` stays whole until it is too wide. Break hints work either way. Tables and inline code have their
+own switch.
 
 ## Keys
 

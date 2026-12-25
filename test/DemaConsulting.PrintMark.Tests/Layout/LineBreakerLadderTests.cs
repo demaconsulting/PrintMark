@@ -5,8 +5,9 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 
 /// <summary>
 ///     Unit tests for the break ladder of <see cref="LineBreaker"/>: spaces first, then natural points of long tokens (never
-///     between a hyphen and a digit), then the hyphens of short tokens and before digits, and last characters, with each word
-///     descending only as far as it needs, and the five widths that table layout reads from the same ladder.
+///     between a hyphen and a digit), then all natural points of short tokens and the hyphens before digits, and last
+///     characters, with each word descending only as far as it needs, and the five widths that table layout reads from the
+///     same ladder.
 /// </summary>
 public class LineBreakerLadderTests
 {
@@ -79,6 +80,176 @@ public class LineBreakerLadderTests
         Assert.True(lines.Count >= 3);
         Assert.Equal("REQ-0123", string.Concat(lines.Select(line => line.Text)));
         Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that a short token (20 characters or fewer) stays whole at every kind of separator when there is room: an
+    ///     underscore, a dot, a slash, a backslash, a colon, a camelCase boundary, and an underscore with a hyphen, the whole
+    ///     token alone on a line and no fragment, also when it has to move to the next line to stay whole.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    [Theory]
+    [InlineData("SYS_REQ-001")]
+    [InlineData("pump_driver")]
+    [InlineData("pump.driver")]
+    [InlineData("src/main")]
+    [InlineData("dir\\file")]
+    [InlineData("key:value")]
+    [InlineData("camelCaseId")]
+    [InlineData("Configuration_Manage")]
+    public void LineBreaker_Break_ShortTokenAtEverySeparator_StaysWholeWithRoom(string token)
+    {
+        // Arrange: room for the token but not for the word before it as well
+        var width = Width(token) + 1;
+
+        // Act
+        var alone = LineBreaker.Break([Run(token, Breaking)], width, false);
+        var moved = LineBreaker.Break([Run("see " + token, Breaking)], width, false);
+
+        // Assert
+        Assert.Equal([token], alone.Select(line => line.Text));
+        Assert.Equal(["see", token], moved.Select(line => line.Text));
+        Assert.All(alone.Concat(moved).SelectMany(line => line.Segments), segment => Assert.Null(segment.Fragment));
+    }
+
+    /// <summary>
+    ///     Proves rung 4 for a short token: when the token is wider than a line it breaks at all of its natural points (an
+    ///     underscore, a dot, a slash, a backslash, a colon, a camelCase boundary, a hyphen, also before a digit), taking as
+    ///     many pieces as fit, before any break between characters, and keeps the whole token for the extraction.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="expected">The lines, separated by a vertical bar.</param>
+    [Theory]
+    [InlineData("SYS_REQ-001", "SYS_|REQ-|001")]
+    [InlineData("pump.driver", "pump.|driver")]
+    [InlineData("src/main", "src/|main")]
+    [InlineData("dir\\file", "dir\\|file")]
+    [InlineData("key:value", "key:|value")]
+    [InlineData("camelCaseId", "camel|Case|Id")]
+    public void LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtEveryNaturalPointBeforeCharacters(string token, string expected)
+    {
+        // Arrange: a line that holds the widest piece and a little more, but not two pieces
+        var pieces = expected.Split('|');
+        var width = pieces.Max(piece => Width(piece)) + 0.5;
+
+        // Act
+        var lines = LineBreaker.Break([Run(token, Breaking)], width, false);
+
+        // Assert
+        Assert.Equal(pieces, lines.Select(line => line.Text));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+        Assert.All(lines.SelectMany(line => line.Segments), segment => Assert.Equal(token, segment.Fragment!.Whole));
+    }
+
+    /// <summary>
+    ///     Proves that a short token goes on to a break between characters only when even its pieces at the natural points do
+    ///     not fit, and that nothing is dropped or too wide.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortTokenPiecesStillTooWide_FallBetweenCharacters()
+    {
+        // Arrange: narrower than "SYS_", "REQ-", and "001"
+        var width = Width("SYS") + 0.5;
+
+        // Act
+        var lines = LineBreaker.Break([Run("SYS_REQ-001", Breaking)], width, false);
+
+        // Assert
+        Assert.True(lines.Count >= 4);
+        Assert.Equal("SYS_REQ-001", string.Concat(lines.Select(line => line.Text)));
+        Assert.All(lines, line => Assert.True(line.Width <= width + 0.001, line.Text));
+    }
+
+    /// <summary>
+    ///     Proves that the long tokens did not change: a token of 21 characters breaks at its underscore at once (rung 3), as
+    ///     it did, while a short token of the same shape stays whole in the same line.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_LongTokenWithUnderscore_StillBreaksAtRungThree()
+    {
+        // Arrange: a line that holds the long token's first piece but neither whole token
+        const string Long = "Configuration_Manager";
+        const string Short = "Configuration_Manage";
+        var width = Width("Configuration_") + 1;
+
+        // Act
+        var broken = LineBreaker.Break([Run(Long, Breaking)], width, false);
+        var kept = LineBreaker.Break([Run(Short, Breaking)], Width(Short) + 1, false);
+
+        // Assert
+        Assert.Equal(["Configuration_", "Manager"], broken.Select(line => line.Text));
+        Assert.Equal([Short], kept.Select(line => line.Text));
+    }
+
+    /// <summary>
+    ///     Proves the column minimums of short tokens: for each kind of separator the whole, hint, and natural widths are the
+    ///     whole token (the token is one unit down to rung 3) and only the hyphen rung counts the pieces at all natural
+    ///     points, while a long token of the same shape is counted by its pieces at rung 3.
+    /// </summary>
+    /// <param name="token">The short token.</param>
+    /// <param name="longToken">A long token of the same shape.</param>
+    /// <param name="pieces">The pieces of the short token at its natural points, separated by a vertical bar.</param>
+    [Theory]
+    [InlineData("SYS_REQ-001", "SYSTEM_REQUIREMENT_ABC-001", "SYS_|REQ-|001")]
+    [InlineData("pump.driver", "pump.driver.controller.main", "pump.|driver")]
+    [InlineData("src/main", "src/main/resources/other/x", "src/|main")]
+    [InlineData("dir\\file", "dir\\file\\folder\\another\\x", "dir\\|file")]
+    [InlineData("key:value", "key:value:another:thing:xy", "key:|value")]
+    [InlineData("camelCaseId", "camelCaseIdentifierForTheX", "camel|Case|Id")]
+    public void LineBreaker_NaturalWidthsLadder_ShortTokenAtEverySeparator_IsWholeUntilTheHyphenRung(string token, string longToken, string pieces)
+    {
+        // Act
+        var shortLadder = LineBreaker.NaturalWidthsLadder([Run(token, Breaking)]);
+        var longLadder = LineBreaker.NaturalWidthsLadder([Run(longToken, Breaking)]);
+        var off = LineBreaker.NaturalWidthsLadder([Run(token)]);
+
+        // Assert: whole down to rung 3, the widest piece at rung 4
+        Assert.Equal(Width(token), shortLadder.Whole, 6);
+        Assert.Equal(shortLadder.Whole, shortLadder.Hint, 6);
+        Assert.Equal(shortLadder.Whole, shortLadder.Natural, 6);
+        Assert.Equal(pieces.Split('|').Max(piece => Width(piece)), shortLadder.Hyphen, 6);
+        Assert.True(shortLadder.Glyph < shortLadder.Hyphen);
+
+        // Assert: a long token is counted by its pieces at rung 3, and nothing lower is gained at rung 4 for it
+        Assert.True(longToken.Length > LineBreaker.ShortTokenLength);
+        Assert.True(longLadder.Natural < longLadder.Whole);
+        Assert.Equal(longLadder.Natural, longLadder.Hyphen, 6);
+
+        // Assert: a style that does not break tokens has no rung 3 and 4 at all
+        Assert.Equal(off.Whole, off.Hyphen, 6);
+    }
+
+    /// <summary>
+    ///     Proves that the natural points of a short token and of a long token in one text follow their own rung: the short
+    ///     token keeps its whole width at rung 3 and its pieces at rung 4, the long token is counted by its pieces from rung 3.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_NaturalWidthsLadder_ShortAndLongTokenInOneCell_FollowTheirOwnRung()
+    {
+        // Act
+        var ladder = LineBreaker.NaturalWidthsLadder([Run("SYS_REQ-001 Configuration_Manager_LoadSettings", Breaking)]);
+
+        // Assert
+        var longPieces = new[] { "Configuration_", "Manager_", "Load", "Settings" }.Max(piece => Width(piece));
+        Assert.Equal(Math.Max(Width("SYS_REQ-001"), longPieces), ladder.Natural, 6);
+        Assert.Equal(Math.Max(new[] { "SYS_", "REQ-", "001" }.Max(piece => Width(piece)), longPieces), ladder.Hyphen, 6);
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen before a digit stays the last place for a short token too, and that it is never the place of
+    ///     rung 3: the short token <c>SYS_REQ-001</c> breaks at the underscore and at the hyphen only together at rung 4.
+    /// </summary>
+    [Fact]
+    public void LineBreaker_Break_ShortTokenHyphenBeforeDigit_IsOnlyARungFourPoint()
+    {
+        // Arrange: a line that holds "SYS_REQ-" but not the token
+        var width = Width("SYS_REQ-") + 1;
+
+        // Act
+        var lines = LineBreaker.Break([Run("SYS_REQ-001", Breaking)], width, false);
+
+        // Assert: at most the hyphen before the digit, never before the digit alone and never at a character
+        Assert.Equal(["SYS_REQ-", "001"], lines.Select(line => line.Text));
     }
 
     /// <summary>

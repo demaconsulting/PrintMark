@@ -471,6 +471,61 @@ public class PrintMarkLibraryLongTokenTests
     }
 
     /// <summary>
+    ///     Proves that a short token with an underscore, a dot, a slash, a colon, or a camelCase boundary stays whole at
+    ///     every separator when the table has room (rung 3), and that a crowded table breaks such an ID at its separators
+    ///     before any character break, without a report (rung 4), with the whole ID in the extracted text.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_ShortIdsWithAnySeparator_WholeWithRoomAndBrokenAtSeparatorsWhenCrowded()
+    {
+        // Arrange
+        const string Room = "SYS_REQ-001 pump.driver src/main key:value camelCaseId";
+        var crowded = Grid(8, "SYS_REQ-001");
+
+        // Act
+        using var roomy = Compile("| A | B | C | D | E |\n|---|---|---|---|---|\n| " + Room.Replace(' ', '|') + " |\n", null, out var roomyResult);
+        using var tight = Compile(crowded, null, out var tightResult);
+
+        // Assert: with room every ID is one piece of text on one line
+        Assert.DoesNotContain(roomyResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Contains(roomy.Lines(0), line => line.Text == Room);
+
+        // Assert: crowded, nothing is reported and every drawn piece ends at a natural point of the ID
+        Assert.DoesNotContain(tightResult.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        var lines = tight.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        var pieces = lines.SelectMany(line => line.Text.Split(' ')).Where(piece => piece.StartsWith("SYS", StringComparison.Ordinal) || piece.StartsWith("REQ", StringComparison.Ordinal) || piece.StartsWith("001", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(pieces);
+        Assert.DoesNotContain("SYS_REQ-001", pieces);
+        Assert.All(pieces, piece => Assert.Contains(piece, new[] { "SYS_", "REQ-", "SYS_REQ-", "001" }));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat("SYS_REQ-001", 8)), tight.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(tight.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that <c>table.break-tokens: false</c> switches off the extra rules of PrintMark, not the standard Unicode
+    ///     (UAX #14) wrap after a hyphen: a long hyphenated word of a crowded table wraps after its hyphens but never
+    ///     between a hyphen and a digit, and nothing leaves the margins.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit()
+    {
+        // Arrange
+        const string Word = "alpha-bravo-charlie-delta-2024-foxtrot-golf-hotel";
+
+        // Act
+        using var pdf = CompileThemed(Grid(3, Word), "styles:\n  table: {break-tokens: false}\n", out _);
+
+        // Assert
+        var lines = pdf.Lines(0);
+        Assert.All(lines, line => Assert.InRange(line.Right, 0, PageWidth - 72 + 0.5));
+        var pieces = lines.SelectMany(line => line.Text.Split(' ')).ToList();
+        Assert.Contains(pieces, piece => piece.EndsWith('-'));
+        Assert.DoesNotContain(pieces, piece => piece.EndsWith("delta-", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Text.Contains(Word, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     The table of forty columns: far too many for one character per line at the table text size.
     /// </summary>
     private static readonly string FortyColumns = Grid(40, "WWWWWWWWWW");

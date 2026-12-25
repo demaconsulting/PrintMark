@@ -48,13 +48,14 @@ namespace DemaConsulting.PrintMark.Layout;
 ///     Whether a token (a word without spaces) that is wider than a line may break inside. It descends a strict ladder and
 ///     only as far as it needs: first at the natural points of a long token (after <c>_ . / \ - :</c> and at camelCase
 ///     boundaries, but never between a hyphen and a digit), then, for a stretch that is still too wide, at the hyphens of
-///     a short token (<see cref="LineBreaker.ShortTokenLength"/> characters or fewer, such as <c>REQ-001</c>) and before
-///     digits, and last between any two characters. No hyphen is drawn and text extraction keeps the original word (see
-///     <see cref="TokenFragment"/>). A token that fits a line is never broken (it moves whole to the next line). When the
-///     flag is not set the two middle rungs do not exist: a token breaks between characters when it is wider than a line,
-///     and a hyphen inside a token longer than <see cref="LineBreaker.ShortTokenLength"/> characters (not before a digit) is
-///     still a place to break, as it always was; a short token is never broken at a hyphen. Table cells and inline code
-///     switch it on.
+///     a long token before a digit and at every natural point of a short token (<see cref="LineBreaker.ShortTokenLength"/>
+///     characters or fewer, such as <c>REQ-001</c> or <c>SYS_REQ-001</c>, which stays whole at every separator until it
+///     does not fit), and last between any two characters. No hyphen is drawn and text extraction keeps the original word
+///     (see <see cref="TokenFragment"/>). A token that fits a line is never broken (it moves whole to the next line). When
+///     the flag is not set the two middle rungs do not exist: a token breaks between characters when it is wider than a
+///     line, and a hyphen inside a token longer than <see cref="LineBreaker.ShortTokenLength"/> characters (not before a
+///     digit) is still a place to break, the standard UAX #14 wrap after a hyphen that the setting does not switch off; a
+///     short token is never broken at a hyphen. Table cells and inline code switch it on.
 /// </param>
 internal sealed record RunStyle(
     FontFace Face,
@@ -245,8 +246,9 @@ internal static class LineBreaker
 
     /// <summary>
     ///     The length in text elements up to which a token (a run of characters between spaces) counts as short: a short
-    ///     token such as <c>REQ-001</c> is not broken at its hyphen at once. For a style that breaks tokens the hyphen is a
-    ///     point of the fourth rung of the break ladder (tried only when the table or line does not fit otherwise, before
+    ///     token such as <c>REQ-001</c> or <c>SYS_REQ-001</c> stays whole at every separator (a hyphen, underscore, dot,
+    ///     slash, backslash, colon, or camelCase boundary). For a style that breaks tokens all of those natural points are
+    ///     points of the fourth rung of the break ladder (tried only when the table or line does not fit otherwise, before
     ///     any character break); for a style that does not, a short token breaks inside only between characters. The limit
     ///     is a constant of the breaker, not a theme key.
     /// </summary>
@@ -328,6 +330,11 @@ internal static class LineBreaker
     ///     For a word of a style that breaks tokens, the offsets in <paramref name="Text"/> (UTF-16 units, each between 1
     ///     and the length minus 1) where a line may break when the word is wider than a line; <see langword="null"/> for none.
     /// </param>
+    /// <param name="SoftRung">
+    ///     The rung of the break ladder that the <paramref name="SoftBreaks"/> of the piece belong to: <see cref="NaturalRung"/>
+    ///     for a token longer than <see cref="ShortTokenLength"/> characters, <see cref="HyphenRung"/> for a short token, which
+    ///     stays whole at the third rung and breaks at every natural point only when it still does not fit.
+    /// </param>
     /// <param name="Fragment">The word that the piece is a piece of after a line broke it inside, or <see langword="null"/>.</param>
     /// <param name="WordContinues">
     ///     Whether the word goes on in the next piece (the piece ends at a hyphen or a zero-width space inside a word of text
@@ -375,7 +382,8 @@ internal static class LineBreaker
         bool SoftHyphen = false,
         TokenInfo? Token = null,
         int TokenOffset = 0,
-        bool DrawnHyphen = false)
+        bool DrawnHyphen = false,
+        int SoftRung = NaturalRung)
     {
         /// <summary>
         ///     Gets the offset in the token text after the text of the piece (the hyphen that a line draws has none).
@@ -507,9 +515,10 @@ internal static class LineBreaker
     ///     <para>
     ///         The ladder is strict: a line breaks at its spaces (rung 1), then at the break hints that the author wrote
     ///         (rung 2), then at the natural points of a long token (rung 3: after <c>_ . / \ - :</c> and at camelCase
-    ///         boundaries, never between a hyphen and a digit), then at the hyphens of short tokens and before digits
-    ///         (rung 4), and last between characters (rung 5). A word descends only as far as it needs, so the minimum of a
-    ///         column at a rung is the widest stretch that the column's words cannot avoid at that rung.
+    ///         boundaries, never between a hyphen and a digit), then at the hyphens before digits of long tokens and at all
+    ///         natural points of short tokens (rung 4), and last between characters (rung 5). A word descends only as far
+    ///         as it needs, so the minimum of a column at a rung is the widest stretch that the column's words cannot avoid
+    ///         at that rung.
     ///     </para>
     ///     <para>
     ///         Each minimum is never above the one before it. For text of a style that does not break tokens, rungs 3 and 4
@@ -719,8 +728,11 @@ internal static class LineBreaker
     ///         does not break before a number, so <c>-001</c> is not split) are never a place to break a line at once. For
     ///         a style that breaks tokens, a hyphen of a short token or before a digit is a point of rung 4 (tried only for
     ///         a token that the natural points of rung 3 do not make fit), and the hyphen of a long token is a point of rung
-    ///         3. A style that does not break tokens has no rungs 3 and 4: the hyphen of a long token not before a digit
-    ///         stays a place to break (as it always was), every other hyphen does not break.
+    ///         3. The other natural points of a short token (<c>_ . / \ :</c> and camelCase boundaries, see
+    ///         <see cref="Piece.SoftRung"/>) are points of rung 4 too, so a short token stays whole at every separator
+    ///         until the table or line does not fit. A style that does not break tokens has no rungs 3 and 4: the hyphen of
+    ///         a long token not before a digit stays a place to break (as it always was, the standard UAX #14 wrap after a
+    ///         hyphen), every other hyphen does not break.
     ///     </para>
     /// </remarks>
     /// <param name="pieces">The pieces; changed in place.</param>
@@ -737,6 +749,18 @@ internal static class LineBreaker
 
             var end = TokenEnd(pieces, start);
             var isShort = IsShortToken(pieces, start, end);
+
+            // A short token stays whole at rung 3 at every separator: its natural points (inside the pieces) are rung 4 too
+            if (isShort)
+            {
+                for (var i = start; i < end; i++)
+                {
+                    if (pieces[i].SoftBreaks is not null)
+                    {
+                        pieces[i] = pieces[i] with { SoftRung = HyphenRung };
+                    }
+                }
+            }
 
             // The break after the last piece of the token is the end of the token, not a hyphen inside it
             for (var i = start; i < end - 1; i++)
@@ -798,7 +822,13 @@ internal static class LineBreaker
             hyphenStretch += part;
             widestNatural = Math.Max(widestNatural, naturalStretch);
             widestHyphen = Math.Max(widestHyphen, hyphenStretch);
-            naturalStretch = 0;
+
+            // The natural points of a short token are points of rung 4: they split only the stretch of that rung
+            if (piece.SoftRung == NaturalRung)
+            {
+                naturalStretch = 0;
+            }
+
             hyphenStretch = 0;
             start = offset;
         }
@@ -1493,7 +1523,7 @@ internal static class LineBreaker
             foreach (var piece in chunk)
             {
                 var start = 0;
-                if (piece.SoftBreaks is { } softs)
+                if (piece.SoftBreaks is { } softs && piece.SoftRung == NaturalRung)
                 {
                     foreach (var offset in softs)
                     {
@@ -1529,12 +1559,25 @@ internal static class LineBreaker
                     continue;
                 }
 
-                // Rung 4: the hyphens of short tokens and before digits, only for a stretch that is still too wide
+                // Rung 4: the hyphens of short tokens and before digits, and every other natural point of a short token, only
+                // for a stretch that is still too wide
                 var part = new List<Piece>();
                 var parts = new List<List<Piece>>();
                 foreach (var piece in segment)
                 {
-                    part.Add(piece);
+                    var from = 0;
+                    if (piece.SoftBreaks is { } softs && piece.SoftRung == HyphenRung)
+                    {
+                        foreach (var offset in softs)
+                        {
+                            part.Add(Slice(piece, from, offset));
+                            parts.Add(part);
+                            part = [];
+                            from = offset;
+                        }
+                    }
+
+                    part.Add(from == 0 ? piece : Slice(piece, from, piece.Text.Length));
                     if (piece.HyphenTier == HyphenRung)
                     {
                         parts.Add(part);

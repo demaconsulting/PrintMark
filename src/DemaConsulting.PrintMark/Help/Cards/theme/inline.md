@@ -84,9 +84,10 @@ lower theme defines keeps the keys that you leave out; `none` as the value remov
 - `background`: a color for a panel behind the text, or `none`. The default is no panel of its own.
 - `break-tokens`: `true` by default. An identifier or path that is wider than a line breaks at your hints first
   (`<wbr>`, U+200B, `&shy;`; they work either way), then after `_ . / \ - :` and at camelCase boundaries (not between a
-  hyphen and a digit), then at the hyphen of a short word, then anywhere; only a hint's hyphen is drawn, and extracted
-  text keeps the original. `false` skips the natural points: it breaks only between characters, or after the hyphens
-  of a word of more than 20 characters. A code span of 20 characters or fewer stays whole while it fits a line. Inside
+  hyphen and a digit), then, for a span of 20 characters or fewer, at all its natural points, then anywhere; only a
+  hint's hyphen is drawn, and extracted text keeps the original. `false` skips the natural points: it breaks only
+  between characters, or after the hyphens of a word of more than 20 characters (the standard Unicode UAX #14 wrap).
+  A code span of 20 characters or fewer stays whole at every separator while it fits a line. Inside
   backticks `<wbr>` and `&shy;` stay as typed; use `<code>a<wbr>b</code>` or type U+200B or U+00AD.
 
 Give `size` or `scale`, not both: both in one map is a `PM0012` error at the `scale`, and neither value is

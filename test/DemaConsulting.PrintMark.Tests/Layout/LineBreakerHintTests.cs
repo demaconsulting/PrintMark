@@ -376,7 +376,7 @@ public class LineBreakerHintTests
         var zeroWidth = LineBreaker.NaturalWidthsLadder([Run("alpha" + Zws + Middle + Zws + "gam")]);
         var soft = LineBreaker.NaturalWidthsLadder([Run("alpha" + Shy + Middle + Shy + "gam")]);
         var plain = LineBreaker.NaturalWidthsLadder([Run(All)]);
-        var breaking = LineBreaker.NaturalWidthsLadder([Run("Foo_Bar" + Shy + "Baz_Qux", Breaking)]);
+        var breaking = LineBreaker.NaturalWidthsLadder([Run("foo_bar_baz" + Shy + "one_two_three", Breaking)]);
 
         // Assert: the zero-width space: the middle piece is the widest
         Assert.Equal(Width(Middle), zeroWidth.Hint, 0.001);
@@ -391,9 +391,9 @@ public class LineBreakerHintTests
         Assert.Equal(plain.Whole, plain.Hint);
         Assert.True(zeroWidth.Hint < plain.Hint);
 
-        // Assert: a hint rung of "Foo_Bar-" and "Baz_Qux"; the natural rung splits at the underscores; never wider than before
-        Assert.Equal(Math.Max(Width("Foo_Bar-"), Width("Baz_Qux")), breaking.Hint, 0.001);
-        Assert.Equal(Math.Max(Width("Foo_"), Math.Max(Width("Bar-"), Math.Max(Width("Baz_"), Width("Qux")))), breaking.Natural, 0.001);
+        // Assert: a hint rung of "foo_bar_baz-" and "one_two_three" (a long token); the natural rung splits at the underscores; never wider than before
+        Assert.Equal(Math.Max(Width("foo_bar_baz-"), Width("one_two_three")), breaking.Hint, 0.001);
+        Assert.Equal(new[] { "foo_", "bar_", "baz-", "one_", "two_", "three" }.Max(piece => Width(piece)), breaking.Natural, 0.001);
         Assert.True(breaking.Whole >= breaking.Hint && breaking.Hint >= breaking.Natural && breaking.Natural >= breaking.Hyphen && breaking.Hyphen >= breaking.Glyph);
         Assert.True(soft.Whole >= soft.Hint && soft.Hint >= soft.Natural && soft.Natural >= soft.Hyphen && soft.Hyphen >= soft.Glyph);
 

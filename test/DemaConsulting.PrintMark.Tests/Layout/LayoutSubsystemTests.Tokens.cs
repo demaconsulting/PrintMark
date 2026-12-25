@@ -72,6 +72,39 @@ public partial class LayoutSubsystemTests
     }
 
     /// <summary>
+    ///     Proves through the paginator that short tokens with any separator (an underscore, a dot, a slash, a colon, a
+    ///     camelCase boundary) are placed whole in a table whose delimiter row makes their columns far narrower than the
+    ///     tokens, and in a paragraph: one run for each token, none cut at the separator, nothing reported, every run inside
+    ///     the margins, and the same layout for the same input.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_ShortTokensWithSeparators_StayWholeInATableWithNarrowColumns()
+    {
+        // Arrange
+        var markdown = "| ID | Name | Path | Key | Id | Notes |\n| :-- | :-- | :-- | :-- | :-- | :---------------------------------------------- |\n"
+            + "| SYS_REQ-001 | pump.driver | src/main | key:value | camelCaseId | The pump driver shall report a stall fault to the supervisor. |\n\n"
+            + "See SYS_REQ-001 and pump.driver in the notes.\n";
+
+        // Act
+        var layout = PaginateMarkdown(markdown);
+        var again = PaginateMarkdown(markdown);
+        var runs = layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs).ToList();
+
+        // Assert
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
+        foreach (var token in new[] { "SYS_REQ-001", "pump.driver", "src/main", "key:value", "camelCaseId" })
+        {
+            Assert.Contains(runs, run => run.Text == token && run.Fragment is null);
+        }
+
+        Assert.All(runs, run => Assert.Null(run.Fragment));
+        Assert.Equal(
+            layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)),
+            again.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)));
+    }
+
+    /// <summary>
     ///     Proves through the paginator that a word descends the break ladder alone: in one table, a short ID that fits its
     ///     column is placed whole while a hash in the next column breaks between characters (one report), and the IDs of
     ///     other rows that fit stay whole.
@@ -167,5 +200,40 @@ public partial class LayoutSubsystemTests
         Assert.Equal(
             layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)),
             again.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Select(text => (text.Text, text.Bounds)));
+    }
+
+    /// <summary>
+    ///     Proves through the paginator that a heading breaks at its hints like any other text: the lines of the heading are
+    ///     fragments of the heading word (one first, one last), a soft hyphen draws a hyphen only at the end of a line, and the
+    ///     outline entry of the heading is the word without hint characters and without a hyphen.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_BreakHints_Heading_BreaksAtTheHintsAndTheOutlineHasNone()
+    {
+        // Arrange: eight pieces together wider than a line, in a heading at its large size
+        string[] pieces = ["ConfigurationManager", "RepositoryFactory", "ControllerService", "ProviderBuilder", "ValidationHandler", "SerializationContext", "DispatcherRegistry", "ResolverStrategy"];
+        var whole = string.Concat(pieces);
+        var markdown = $"# {string.Join("&shy;", pieces)}\n\nText.\n";
+
+        // Act
+        var layout = PaginateMarkdown(markdown);
+        var heading = layout.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).Where(text => text.Node?.OutlineLevel > 0).ToList();
+        var runs = heading.SelectMany(text => text.Runs).ToList();
+
+        // Assert: the heading is broken over several lines, each run a fragment of the whole word
+        Assert.DoesNotContain(layout.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.True(heading.Count >= 2);
+        Assert.All(runs, run => Assert.Equal(whole, run.Fragment!.Whole));
+        Assert.Single(runs, run => run.Fragment!.IsFirst);
+        Assert.Single(runs, run => run.Fragment!.IsLast);
+        Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
+
+        // Assert: a line ends with a whole piece and a drawn hyphen (never the last line), and no hint character is in a run
+        Assert.All(heading.Take(heading.Count - 1), text => Assert.True(text.Text.EndsWith('-') && pieces.Any(piece => text.Text.TrimEnd('-').EndsWith(piece, StringComparison.Ordinal)), text.Text));
+        Assert.DoesNotContain(runs, run => run.Text.Contains('\u200B', StringComparison.Ordinal) || run.Text.Contains('\u00AD', StringComparison.Ordinal));
+        Assert.False(heading[^1].Text.EndsWith('-'));
+
+        // Assert: the outline entry is the plain word
+        Assert.Equal([whole], layout.Outline.Select(entry => entry.Title));
     }
 }

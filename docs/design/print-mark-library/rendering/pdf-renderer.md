@@ -221,7 +221,11 @@ For each stretch of linked text the renderer takes the clickable area that layou
 left edge of the stretch), or derives the same rectangle from the runs when there is none. The address is made absolute
 and ASCII (`Uri.AbsoluteUri`); an address that is not valid gives the warning `PM0010` and the text stays without an
 area. Otherwise the area is added to the page as a link annotation with the text of the stretch as description (the
-address when the text is empty) and to the link element through the tagger, so it is part of the structure. A link that
+address when the text is empty) and to the link element through the tagger, so it is part of the structure. The text of
+a stretch (`LinkText`) is the text of its runs, except that a word that a line broke inside (a run with a
+`TokenFragment`) is given once as the whole word of the fragment, as text extraction gives it: a piece of a broken word
+may end with the hyphen that a soft hyphen drew, which belongs to the drawing and not to the text, so neither the piece
+nor the hyphen reaches the description. A link that
 wraps over lines has one area per line and stays one element, because the tagger keeps the element open while
 consecutive lines continue it.
 

@@ -110,15 +110,21 @@ long. After tokenizing, `DemoteHyphenBreaks` goes through every token and decide
 break ladder* below) of every piece that ends at a hyphen-minus or a hyphen inside the token (not at its end). A hyphen
 is a rung 4 point (`Piece.HyphenTier = HyphenRung`) when the token is short (20 text elements or fewer) or the next
 piece starts with a decimal digit (UAX #14, HY x NU: a hyphen does not break before a number), and a rung 3 point
-(`NaturalRung`) otherwise; the tier is recorded only for a style that breaks tokens (`BreakTokens`). The opportunistic
-break after the hyphen is cleared (`BreakAfter = false`) in every case except a long token of a style without the flag
-whose hyphen is not before a digit: that is the legacy wrapping of long compound words and stays (decision D3 of the
-plan). The en dash and the em dash and the break hints of the author stay break opportunities everywhere. The result: a
-short token such as `REQ-001`, `SYS-1042`, or `well-known` is one unbreakable chunk under both values of the flag and
-moves whole to the next line when it does not fit the line it is on; a token of 21 or more text elements of a style
-without the flag still breaks after each of its hyphens that is not before a digit; a token of a style with the flag
-stays whole while it fits a line. The piece keeps its `HyphenBreak` mark and its tier: the hyphen remains a place where
-a token that is wider than a line may break, at the rung that the tier names.
+(`NaturalRung`) otherwise; the tier is recorded only for a style that breaks tokens (`BreakTokens`). The other natural
+points of a token (the soft breaks inside its pieces: after `_ . / \ :` and at camelCase boundaries) follow the same
+rule: `DemoteHyphenBreaks` sets `Piece.SoftRung` to `HyphenRung` on every piece of a short token, so a short token such
+as `SYS_REQ-001` stays whole at every separator at rung 3 and all its natural points are rung 4 points; a long token
+keeps `SoftRung = NaturalRung`. The opportunistic break after the hyphen is cleared (`BreakAfter = false`) in every case
+except a long token of a style without the flag whose hyphen is not before a digit: that is the legacy wrapping of long
+compound words and stays, and the owner decided it stays on purpose: it is the standard Unicode (UAX #14) opportunity
+after a hyphen, which `break-tokens: false` does not disable (the setting switches off the extra rules of PrintMark, not
+the standard line breaking), and it is never taken before a digit. The en dash and the em dash and the break hints of
+the author stay break opportunities everywhere. The result: a short token such as `REQ-001`, `SYS_REQ-001`, `SYS-1042`,
+or `well-known` is one unbreakable chunk under both values of the flag and moves whole to the next line when it does not
+fit the line it is on; a token of 21 or more text elements of a style without the flag still breaks after each of its
+hyphens that is not before a digit; a token of a style with the flag stays whole while it fits a line. The piece keeps
+its `HyphenBreak` mark and its tier: the hyphen remains a place where a token that is wider than a line may break, at
+the rung that the tier names.
 
 ##### The break ladder
 
@@ -135,10 +141,13 @@ The owner's ladder is strict, nothing is ever clipped or dropped, and a word des
    *LineBreaker.NaturalWidthsLadder*).
 3. **Natural points of long tokens.** A chunk wider than a whole line (of a style with the flag) is cut at its soft
    break points (`FindSoftBreaks`) and after the pieces with tier 3; a stretch that fits a line is a unit and never
-   descends. `FindSoftBreaks` never puts a point between a hyphen (U+002D or U+2010) and a digit.
-4. **Hyphens of short tokens (and before digits).** Only for a stretch that is still wider than a line: it is cut after
-   the pieces with tier 4. The protection of short IDs is a preference that yields here, before rung 5, never a hard
-   rule that skips straight to character breaks.
+   descends. `FindSoftBreaks` never puts a point between a hyphen (U+002D or U+2010) and a digit. The soft break points
+   of a short token are not used here (`SoftRung = HyphenRung`).
+4. **All natural points of short tokens (and hyphens before digits).** Only for a stretch that is still wider than a
+   line: it is cut after the pieces with tier 4 and at the soft break points of the pieces of a short token (`SoftRung
+   = HyphenRung`: `_ . / \ :` and camelCase boundaries, which `LadderUnits` slices out of the piece at this rung). The
+   protection of short IDs is a preference that yields here, before rung 5, never a hard rule that skips straight to
+   character breaks.
 5. **Characters.** Only for what is still too wide: one unit per text element, the floor of one glyph per line. A style
    without the flag skips rungs 3 and 4 and takes this rung directly for a chunk wider than a line.
 
@@ -192,9 +201,10 @@ inside a word carries `WordContinues` (the mark is taken back when a space or a 
 adds no line-end space after it.
 
 The fall-backs for text without the flag are the same as before: a chunk that is wider than a line is split between text
-elements. A short token of a style that breaks tokens, when it is wider than a line, is split at its hyphen (rung 4)
-before any character, so `REQ-001` in a column that is narrower than the whole ID but wider than `REQ-` breaks after the
-hyphen and still gives `REQ-001` when the text is extracted.
+elements. A short token of a style that breaks tokens, when it is wider than a line, is split at all its natural points
+(rung 4: its hyphens, underscores, dots, slashes, backslashes, colons, and camelCase boundaries) before any character,
+so `REQ-001` in a column that is narrower than the whole ID but wider than `REQ-` breaks after the hyphen and still
+gives `REQ-001` when the text is extracted.
 
 ##### LineBreaker.NaturalWidths(items)
 
@@ -214,13 +224,15 @@ each rung of the break ladder. The pieces of the input are cut into tokens as in
 the unit tracks the widest token with the author's hints ignored (`Whole`: only a space or a break of the text itself,
 such as a dash, ends it), the widest unbreakable chunk (`Hint`: the widest piece between hints, a piece that ends at a
 soft hyphen counted with the width of its hyphen, measured in the style of the piece), the widest stretch that no rung 3
-point splits (`Natural`: the soft break points and the pieces with tier 3; a style without the flag has none, so
-`Natural = Hint`; the last stretch of a soft hyphen piece carries its hyphen), the widest stretch that no rung 3 or rung
-4 point splits (`Hyphen`), and the widest single text element (`Glyph`: elements measured with the run style, so letter
-spacing counts, the last element of a soft hyphen piece with its hyphen; a picture counts at half its width, the share
-it can be scaled down to). Every width is the widest of its kind over all tokens, and each is never above the one before
-it (the hyphen of a soft hyphen can make a piece wider than the whole token, which then is the narrower choice, so
-`Hint` is clamped to `Whole`): `Glyph <= Hyphen <= Natural <= Hint <= Whole <= Max`. A column of IDs therefore has a
+point splits (`Natural`: the soft break points of long tokens and the pieces with tier 3; a short token has no rung 3
+point, so it stays whole here; a style without the flag has none, so `Natural = Hint`; the last stretch of a soft hyphen
+piece carries its hyphen), the widest stretch that no rung 3 or rung 4 point splits (`Hyphen`: the pieces with tier 4
+and the soft break points of short tokens, so a short token such as `SYS_REQ-001` is counted by its pieces `SYS_`,
+`REQ-`, and `001` only here), and the widest single text element (`Glyph`: elements measured with the run style, so
+letter spacing counts, the last element of a soft hyphen piece with its hyphen; a picture counts at half its width, the
+share it can be scaled down to). Every width is the widest of its kind over all tokens, and each is never above the one
+before it (the hyphen of a soft hyphen can make a piece wider than the whole token, which then is the narrower choice,
+so `Hint` is clamped to `Whole`): `Glyph <= Hyphen <= Natural <= Hint <= Whole <= Max`. A column of IDs therefore has a
 `Natural` that is the whole ID and a lower `Hyphen`, a column of long test names a `Natural` that is the widest piece
 between natural points, and a mixed cell the larger of the two. Table layout uses the widths to size every column at the
 lowest rung that its words need. Input without text gives all zeros.

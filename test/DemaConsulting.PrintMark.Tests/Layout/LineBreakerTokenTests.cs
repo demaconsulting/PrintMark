@@ -289,9 +289,9 @@ public class LineBreakerTokenTests
     }
 
     /// <summary>
-    ///     Proves the boundary of the short-token limit in the widths: a token of 20 characters is whole at the natural rung
-    ///     and counted by its hyphens only at the hyphen rung when it has one, a token of 21 characters is counted by its
-    ///     natural points.
+    ///     Proves the boundary of the short-token limit in the widths: a token of 20 characters is whole at the natural rung and
+    ///     counted by all its natural points (a hyphen or an underscore alike) only at the hyphen rung, a token of 21 characters
+    ///     is counted by its natural points already at the natural rung.
     /// </summary>
     [Fact]
     public void LineBreaker_NaturalWidthsLadder_TokenLengthBoundary_IsTwentyCharacters()
@@ -309,9 +309,11 @@ public class LineBreakerTokenTests
         var hyphenShort = LineBreaker.NaturalWidthsLadder([Run(hyphenTwenty, Breaking)]);
         var hyphenLong = LineBreaker.NaturalWidthsLadder([Run(hyphenTwentyOne, Breaking)]);
 
-        // Assert: underscores are natural points of a token of any length
-        Assert.True(short20.Natural < short20.Whole);
+        // Assert: the underscore of a short token is a rung 4 point too, that of a token of 21 characters a rung 3 point
+        Assert.Equal(short20.Whole, short20.Natural, 6);
+        Assert.True(short20.Hyphen < short20.Natural);
         Assert.True(long21.Natural < long21.Whole);
+        Assert.Equal(long21.Natural, long21.Hyphen, 6);
 
         // Assert: the hyphen of a short token is a rung 4 point, the hyphen of a long token a rung 3 point
         Assert.Equal(hyphenShort.Whole, hyphenShort.Natural, 6);

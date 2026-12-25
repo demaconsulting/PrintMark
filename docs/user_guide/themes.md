@@ -499,10 +499,12 @@ between a term and its definition, `item-spacing` (default 8) is the space betwe
 `inline-code` styles the code that is written inside a line of text, with backticks. `break-tokens` (`true` by default)
 lets an identifier or a path that is wider than a line break at your break hints first (`<wbr>`, a zero-width space,
 `&shy;`, see *Break Hints* in the Markdown chapter; they work with either value), then after `_ . / \ - :` and at
-camelCase boundaries (never between a hyphen and a digit), then at the hyphen of a short word, and anywhere when a piece
-is still too wide, each only as far as the word needs; `false` breaks such a word only between characters (after your
-hints), or after the hyphens of a word of more than 20 characters. A hyphen does not break a code span of 20 characters
-or fewer while it fits a line. In a backtick code span `<wbr>` and `&shy;` stay literal; use the element `<code>` or
+camelCase boundaries (never between a hyphen and a digit), then, for a span of 20 characters or fewer, at all its
+natural points, and anywhere when a piece is still too wide, each only as far as the word needs; `false` breaks such a
+word only between characters (after your
+hints), or after the hyphens of a word of more than 20 characters (the standard Unicode UAX #14 wrap, never before a
+digit, which the setting does not switch off). A code span of 20 characters or fewer is not broken at any separator
+while it fits a line. In a backtick code span `<wbr>` and `&shy;` stay literal; use the element `<code>` or
 type the characters U+200B and U+00AD to break there. Without the style a code span is in the font of `code` at 0.9
 times the size of the text around it, in the color of that text, with no panel. `font` is a family (the family of `code`
 when not written), `color` is the color of the code, and `background` is the color of the panel behind it (`none` for no
@@ -553,7 +555,7 @@ styles:
 | `width` | `full` fills the width, `auto` fits the content, `80%` is that share of the content width | `full` |
 | `space-before`, `space-after` | The space around the table | 8 and 12 |
 | `repeat-header` | Repeats the header on every page that continues the table | `true` |
-| `break-tokens` | Lets long words in cells break down a ladder; `REQ-001` breaks last | `true` |
+| `break-tokens` | Lets long words in cells break down a ladder; short ids such as `REQ-001` break last | `true` |
 | `caption` | `above` or `below` | `above` |
 | `number` | Whether table captions are numbered | `true` |
 | `label` | The label before the number; `{n}` is the number | `Table {n}: ` |
@@ -565,13 +567,17 @@ styles:
 as it needs: the word stays whole while it fits; then it breaks at the hints that you wrote (`<wbr>`, a zero-width
 space, or `&shy;`, which draws a hyphen only where the line breaks); then at its natural points (after `_ . / \ - :` and
 at camelCase boundaries, never between a hyphen and a digit); then, only when the table is still too narrow, a short id
-such as `REQ-001` breaks at its hyphen; and last the word breaks between characters, with the report `PM0027`. `false`
-skips the natural points and the hyphens of short ids (a word that is too wide breaks between characters, so text never
-overflows, but your hints still work) and lets a hyphenated word of more than 20 characters wrap after each hyphen, as
-ordinary text does. A word of 20 characters or fewer, such as the requirement id `REQ-001`, is not broken at its hyphen
-while the table allows it, and its column is at least as wide as the word wherever the table allows it, also when the
-dashes of a pipe table give the column less. A table with so many columns that not even one character per line fits in
-each is laid out with smaller text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The
+such as `SYS_REQ-001` breaks at all its natural points (it stays whole at every separator until then); and last the word
+breaks between characters, with the report `PM0027`. `false` skips the natural points and the points of short ids (a
+word that is too wide breaks between characters, so text never overflows, but your hints still work) and keeps the
+standard Unicode (UAX #14) wrap after a hyphen: a hyphenated word of more than 20 characters wraps after each hyphen, as
+ordinary text does, never before a digit; the setting switches off the extra rules of PrintMark, not the standard line
+breaking. A word of 20 characters or fewer, such as the requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any
+separator while the table allows it, and its column is at least as wide as the word wherever the table allows it, also
+when the dashes of a pipe table give the column less. When the table cannot give every column even that, the columns
+give up width rung by rung, and below the width of one character per line the widest columns are cut first. A table with
+so many columns that not even one character per line fits in each is laid out with smaller text and reported (`PM0027`,
+"text is scaled"); use a landscape part or fewer columns. The
 same switch of the `typography` style does this for ordinary text, where the default is `false`.
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.

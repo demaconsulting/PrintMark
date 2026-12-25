@@ -621,7 +621,8 @@ The scenarios of footnotes are in `Layout/BlockLayouterFootnoteTests.cs`:
   (`PrintMark-BlockLayouter-BreakTokens`): 30 variants of a paragraph with an ID and a 38-character hyphenated token at
   different places of the lines: the ID is whole in every variant under both values; with
   `typography: {break-tokens: true}` the long token is whole in every variant, and with `false` it wraps at its hyphens
-  in at least one variant, and the pieces always join to the token.
+  (the standard Unicode UAX #14 wrap, which the switch does not disable) in at least one variant, and the pieces always
+  join to the token.
 
 The scenarios of appendix numbering are in `Layout/BlockLayouterAppendixTests.cs`:
 

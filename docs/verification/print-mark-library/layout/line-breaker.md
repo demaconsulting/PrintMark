@@ -20,12 +20,14 @@ All scenarios below pass on every target framework. A line wider than the width 
 reordered, or duplicated character, a line that could have taken the next word, a wrong merge of styles, a justified
 line that does not fill the width, a justified line that should not be stretched, a lost break opportunity at a hyphen
 across styled pieces in a token longer than 20 characters, or a lost blank line between trailing forced breaks is a
-failure. A short token (20 characters or fewer, such as `REQ-001` or `well-known`) that is broken at its hyphen when it
-fits a line, a short ID that is broken between characters while its pieces at the hyphen fit a line, a hyphen that is
-separated from the digit after it at the natural points, a token of 21 characters that is not a long token, a width of
-the ladder that is wider than the one before it, a floor that is not the widest single character, a word that descends
-further than it needs, a lost or clipped character at any width, and a break-tokens switch that does not decide the
-hyphens of a long token are failures too (`PrintMark-LineBreaker-ShortTokensWhole`,
+failure. A short token (20 characters or fewer, such as `REQ-001`, `SYS_REQ-001`, or `well-known`) that is broken at any
+separator (a hyphen, underscore, dot, slash, backslash, colon, or camelCase boundary) when it fits a line, a short ID
+that is broken between characters while its pieces at its natural points fit a line, a hyphen that is separated from the
+digit after it at the natural points, a token of 21 characters that is not a long token, a width of the ladder that is
+wider than the one before it, a floor that is not the widest single character, a word that descends further than it
+needs, a lost or clipped character at any width, and a break-tokens switch that does not decide the hyphens of a long
+token (with the standard UAX #14 wrap after a hyphen kept when it is off, never before a digit) are failures too
+(`PrintMark-LineBreaker-ShortTokensWhole`, `PrintMark-LineBreaker-ShortTokensEverySeparator`,
 `PrintMark-LineBreaker-BreakTokensOffHyphen`, `PrintMark-LineBreaker-TokenTiers`, `PrintMark-LineBreaker-BreakLadder`,
 `PrintMark-LineBreaker-HyphenBeforeDigit`, `PrintMark-LineBreaker-GlyphFloor`). For small capitals a lower case letter
 that is not a capital at the small size, another character that is not at the full size, a piece that carries the flag,
@@ -210,9 +212,31 @@ used before a hint when the pieces between hints fit a line, and a hint width th
   `REQ-001` has the whole ID as its whole, hint, and natural width, the longer of `REQ-` and `001` as its hyphen width,
   and its widest glyph as its floor (for text without the flag the first four are all the whole ID); a 59-character test
   name has the widest piece between natural points as its natural and hyphen width; a cell with both has the larger of
-  each; a token of 20 characters has a natural width equal to its whole width when it has a hyphen and a lower hyphen
-  width, one of 21 characters a lower natural width; input without text gives zeros, and a picture counts at half its
-  width at every rung below the whole width.
+  each; a token of 20 characters has a natural width equal to its whole width, whether its separator is a hyphen or an
+  underscore, and a lower hyphen width, one of 21 characters a lower natural width; input without text gives zeros, and
+  a picture counts at half its width at every rung below the whole width.
+- `LineBreaker_Break_ShortTokenAtEverySeparator_StaysWholeWithRoom` (`PrintMark-LineBreaker-ShortTokensEverySeparator`):
+  `SYS_REQ-001`, `pump_driver`, `pump.driver`, `src/main`, `dir\file`, `key:value`, `camelCaseId`, and a token of 20
+  characters stay one whole piece of text without a fragment in a line that holds them, alone and moved to the next
+  line behind a word.
+- `LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtEveryNaturalPointBeforeCharacters`
+  (`PrintMark-LineBreaker-ShortTokensEverySeparator`): in a line that holds the widest piece and a little more, the
+  same six tokens break exactly at their natural points (`SYS_|REQ-|001`, `pump.|driver`, `src/|main`, `dir\|file`,
+  `key:|value`, `camel|Case|Id`), each line a fragment of the whole token, and no line is wider than the width;
+  `LineBreaker_Break_ShortTokenPiecesStillTooWide_FallBetweenCharacters`: in a line narrower than `SYS_` the pieces
+  break between characters, nothing is lost; `LineBreaker_Break_ShortTokenHyphenBeforeDigit_IsOnlyARungFourPoint`:
+  `SYS_REQ-001` in a line that holds `SYS_REQ-` gives `SYS_REQ-` and `001`.
+- `LineBreaker_Break_LongTokenWithUnderscore_StillBreaksAtRungThree`
+  (`PrintMark-LineBreaker-ShortTokensEverySeparator`): `Configuration_Manager` (21 characters) breaks at its underscore
+  in a line that holds `Configuration_`, while `Configuration_Manage` (20 characters) stays whole in a line that holds
+  it.
+- `LineBreaker_NaturalWidthsLadder_ShortTokenAtEverySeparator_IsWholeUntilTheHyphenRung` and
+  `LineBreaker_NaturalWidthsLadder_ShortAndLongTokenInOneCell_FollowTheirOwnRung`
+  (`PrintMark-LineBreaker-ShortTokensEverySeparator`, `PrintMark-LineBreaker-TokenTiers`): for each of the six
+  separators a short token has equal whole, hint, and natural widths and the widest of its pieces as its hyphen width
+  (the floor below it), a long token of the same shape has a natural width below its whole width and the same hyphen
+  width, a style without the flag has no rung 3 and 4; in one cell the natural width is the larger of the whole short
+  token and the widest piece of the long one, the hyphen width the larger of the pieces of both.
 - `LineBreaker_NaturalWidthsLadder_IdColumnAndLongNameColumn_FollowTheirOwnRung` (`PrintMark-LineBreaker-TokenTiers`): a
   column of IDs has equal whole and natural widths and a lower hyphen width, a long test name has a natural width below
   its whole width and no hyphen width of its own, and the hyphen before a digit in a long token is a rung 4 point (the
@@ -239,7 +263,8 @@ used before a hint when the pieces between hints fit a line, and a hint width th
 - `LineBreaker_Break_BreakTokensFalse_LegacyLongHyphenWrapKept` and
   `LineBreaker_Break_BreakTokensFalse_HonorsHintsAndStillBreaksBetweenCharacters`
   (`PrintMark-LineBreaker-BreakTokensOffHyphen`, `PrintMark-LineBreaker-BreakLadder`): without the flag a 30-character
-  token still wraps after its hyphens (not before a digit), a short hyphenated word stays whole, a word wider than the
+  token still wraps after its hyphens (not before a digit, the standard Unicode UAX #14 wrap that the switch does not
+  disable), a short hyphenated word stays whole, a word wider than the
   line breaks between characters with no fragment, and a zero-width space is still a break.
 - `LineBreaker_Break_AtTheGlyphFloor_OneCharacterPerLineAndNothingDropped` (`PrintMark-LineBreaker-GlyphFloor`): at the
   width of the floor an ID, a test name, and a 64-character hash join back to the token and no line is wider than the

@@ -663,6 +663,15 @@ These scenarios are in `Layout/LayoutSubsystemTests.Markdown.cs` and run documen
   no run past the margin, no hint character in a run, three tokens broken with the whole token as the fragment of each
   piece (three first pieces and three last pieces), hyphens only at the end of runs that break at a soft hyphen, a short
   token with hints that fits a line as plain text, and the same layout when paginated twice.
+- `LayoutSubsystem_BreakHints_Heading_BreaksAtTheHintsAndTheOutlineHasNone` (`PrintMark-Layout-BreakHints`, in the same
+  file): a level 1 heading of eight pieces with soft hyphens is broken over several lines, every run a fragment of the
+  whole word (one first, one last), each line but the last ends with a whole piece and a drawn hyphen, no run holds a
+  hint character, no run is past the margin, and the outline entry is the plain word.
+- `LayoutSubsystem_ShortTokensWithSeparators_StayWholeInATableWithNarrowColumns` (`PrintMark-Layout-BreakTokens`, in the
+  same file): a table whose delimiter row makes five columns far narrower than their short tokens (`SYS_REQ-001`,
+  `pump.driver`, `src/main`, `key:value`, `camelCaseId`) and a paragraph with two of them are laid out with no
+  diagnostic, no run past the right margin, each token as one run without a fragment, and the same runs and bounds when
+  paginated twice.
 
 #### Appendices
 

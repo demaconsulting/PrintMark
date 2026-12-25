@@ -541,6 +541,12 @@ others, or a diagnostic out of the order of the stages is a failure.
   runs, the omitted part leaves no contents entry and no outline item and the footer of the body counts the pages that
   remain ("Page 1 of 1"), while the same project with one revision lists the part, has three pages, and counts "Page
   1 of 2" and "Page 2 of 2".
+- `PrintMarkCompiler_Revisions_OmittedPart_PartIndexClosesTheGapAndItsRestartIsOmittedWithIt`
+  (`PrintMark-Compiler-OmitEmptyRevisions`): in a project of two parts, a revisions part with `restart: true` and
+  `show-empty: false`, and a body, all in one page run, with a header that prints `{part.index}`, the part identifier,
+  and the page label, the omitted part leaves the body as part 3 on page label 3 (the index closes the gap and the
+  restart is omitted with the part, so the run's numbering goes on), while the same project with one revision has the
+  revisions part as part 3 with label 1 (its restart applies) and the body as part 4 with label 2.
 - `PrintMarkCompiler_Revisions_ShowEmptyFalse_ManyRevisions_ContinueOverPagesWithTheHeader`
   (`PrintMark-Compiler-OmitEmptyRevisions`): 80 revisions with `show-empty: false` continue over several pages and the
   table repeats its header on each of them, as without the key.

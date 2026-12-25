@@ -9,7 +9,8 @@ namespace DemaConsulting.PrintMark.Layout;
 ///         Every column has a widest width (its longest cell on a single line, plus padding) and five narrower widths, one
 ///         for each rung of the break ladder (see <see cref="ColumnTiers"/>): the width at which every word stays whole, the
 ///         width at which the author's break hints are used, the width at which long tokens break at their natural points,
-///         the width at which the hyphens of short tokens also break, and the floor, one character per line. A table that
+///         the width at which all natural points of short tokens and the hyphens before digits also break, and the floor,
+///         one character per line. A table that
 ///         fits at the widest widths uses them. Otherwise the table takes the first rung whose narrow widths fit and shares
 ///         the width between the widths of the rung before and the rung itself, so each column gives up width only in
 ///         proportion to what it can give at that rung: a column of short IDs gives last, and a column of long test names
@@ -41,7 +42,7 @@ internal static class TableLayouter
     /// <param name="Max">The widest width of the cell including padding.</param>
     /// <param name="HintMin">The narrowest width including padding when the pieces between break hints are the units, or <see langword="null"/> when it is the same as <paramref name="Min"/>.</param>
     /// <param name="NaturalMin">The narrowest width including padding when long tokens break at their natural points, or <see langword="null"/> when it is the same as <paramref name="HintMin"/>.</param>
-    /// <param name="HyphenMin">The narrowest width including padding when the hyphens of short tokens break too, or <see langword="null"/> when it is the same as <paramref name="NaturalMin"/>.</param>
+    /// <param name="HyphenMin">The narrowest width including padding when the natural points of short tokens and the hyphens before digits break too, or <see langword="null"/> when it is the same as <paramref name="NaturalMin"/>.</param>
     /// <param name="GlyphMin">The narrowest width including padding when the text breaks between characters (one glyph per line), or <see langword="null"/> when it is the same as <paramref name="HyphenMin"/>.</param>
     internal readonly record struct CellMeasure(
         int Column,
@@ -66,7 +67,7 @@ internal static class TableLayouter
     /// <param name="Whole">The narrowest width of each column when every word stays whole (rung 1).</param>
     /// <param name="Hint">The narrowest width of each column when the pieces between break hints are the units (rung 2).</param>
     /// <param name="Natural">The narrowest width of each column when long tokens break at their natural points (rung 3).</param>
-    /// <param name="Hyphen">The narrowest width of each column when the hyphens of short tokens break too (rung 4).</param>
+    /// <param name="Hyphen">The narrowest width of each column when the natural points of short tokens and the hyphens before digits break too (rung 4).</param>
     /// <param name="Glyph">The narrowest width of each column at one glyph per line, the floor (rung 5).</param>
     internal sealed record ColumnTiers(double[] Max, double[] Whole, double[] Hint, double[] Natural, double[] Hyphen, double[] Glyph)
     {
@@ -82,7 +83,7 @@ internal static class TableLayouter
     /// <param name="Widths">The width of each column; they add up to the table width, or to less when the content is narrower and the table is not full width.</param>
     /// <param name="Rung">
     ///     The rung of the break ladder that the table needs: 1 when every word fits whole (or the table is wide enough for the
-    ///     widest widths), 2 for break hints, 3 for natural points, 4 for the hyphens of short tokens, 5 when words have to be
+    ///     widest widths), 2 for break hints, 3 for natural points, 4 for the natural points of short tokens, 5 when words have to be
     ///     broken between characters, and 6 when even one character per line does not fit.
     /// </param>
     /// <param name="Scale">The factor by which the text (and the padding) must shrink for the floors to fit; 1 unless <paramref name="Rung"/> is 6.</param>

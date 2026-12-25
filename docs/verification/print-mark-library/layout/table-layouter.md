@@ -90,7 +90,8 @@ the floors fit, or an exception for any of the inputs listed is a failure.
   in 15 points.
 - `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
   width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
-  keeps its hyphen rung), and in 100 points both are at one common level, never below their floors.
+  keeps its hyphen rung), and in 100 points both are at one common level, never below their floors (the widest column
+  is cut first; the cut is not in proportion to the widths).
 - `BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints` (`PrintMark-TableLayouter-Ladder`, in
   `TableLayouterLadderTests.cs`): a table of four columns whose cells hold a token of three camelCase pieces with
   `<wbr>`, a zero-width space, or `&shy;` between them is reported as nothing and breaks every token at its hints (each

@@ -54,9 +54,10 @@ sections:
                 title: >-
                   The LineBreaker shall allow a line to break after a hyphen that follows a letter or digit inside a
                   word only when the word (the characters between two spaces) is longer than 20 characters, its style
-                  does not break tokens, and the hyphen is not followed by a digit, and shall allow it after an en dash
-                  or an em dash that follows a letter or digit in any word, also when the dash starts a piece of text
-                  of another style than the letter before it, and not after any other hyphen or dash.
+                  does not break tokens, and the hyphen is not followed by a digit (the standard Unicode line breaking
+                  of UAX #14, which the break-tokens switch of a style does not turn off), and shall allow it after an
+                  en dash or an em dash that follows a letter or digit in any word, also when the dash starts a piece
+                  of text of another style than the letter before it, and not after any other hyphen or dash.
                 justification: |
                   Long compound words and ranges are common in prose; breaking after the hyphen avoids splitting them
                   in the middle of a syllable, while a minus sign must stay with its number, a hyphen must not be
@@ -65,7 +66,9 @@ sections:
                   and search it. Emphasis often ends just before a hyphen, which must not hide the opportunity. This
                   requirement replaces the earlier one that allowed the break after every hyphen inside a word,
                   whatever its length; a hyphen of a short token is no break opportunity any more (see the
-                  requirements for short tokens).
+                  requirements for short tokens). The setting break-tokens: false disables the extra rules of
+                  PrintMark (natural points, the points of short tokens), not the opportunity that UAX #14 gives after
+                  a hyphen, so a long hyphenated word of text that does not break tokens still wraps there.
                 tests:
                   - LineBreaker_Break_HyphenInsideLongWord_AllowsBreakAfterHyphen
                   - LineBreaker_Break_HyphenAtStartOfStyledItem_AllowsBreakAfterHyphen
@@ -76,19 +79,22 @@ sections:
               - id: PrintMark-LineBreaker-ShortTokensWhole
                 title: >-
                   The LineBreaker shall not break a token of 20 characters or fewer (a run of characters between two
-                  spaces, such as REQ-001, SYS-1042, or well-known) at a hyphen at once, and shall break such a token
-                  inside only when it is wider than a whole line: for a style that breaks tokens at its hyphen, the
-                  fourth rung of the break ladder, before any break between characters, and between characters
-                  otherwise or when the pieces at the hyphen are still too wide; a token that fits a line, also one of
-                  exactly the width of the line, moves whole to the next line, also when its pieces have different
-                  styles, and a token of 21 characters is not short.
+                  spaces, such as REQ-001, SYS_REQ-001, SYS-1042, or well-known) at a hyphen or at any other
+                  separator at once, and shall break such a token inside only when it is wider than a whole line: for
+                  a style that breaks tokens at its natural points, the fourth rung of the break ladder, before any
+                  break between characters, and between characters otherwise or when the pieces at the natural points
+                  are still too wide; a token that fits a line, also one of exactly the width of the line, moves whole
+                  to the next line, also when its pieces have different styles, and a token of 21 characters is not
+                  short.
                 justification: |
                   IDs in requirement, trace, and review tables are keyed on tokens such as REQ-001; a hyphen in a short
                   token that wraps the ID over two lines ("REQ-" over "001") is hard to scan and to search, so the
                   protection holds while the ID fits. It is a preference, not a hard rule: when the table is crowded the
                   hyphen yields before a character break, because nothing may be clipped or dropped. The limit of 20
                   characters is a constant of the breaker, not a theme key; long names and paths are not IDs and keep
-                  breaking at natural points.
+                  breaking at natural points. This requirement replaces the earlier wording that protected only the
+                  hyphen of a short token; the owner decided that an ID such as SYS_REQ-001 stays whole at its
+                  underscore too (see the requirement for every separator).
                 tests:
                   - LineBreaker_Break_ShortHyphenatedToken_IsNeverBrokenAtTheHyphen
                   - LineBreaker_Break_TokenLengthBoundary_KeepsShortTokensWholeAndBreaksLongOnes
@@ -100,11 +106,37 @@ sections:
                   - LineBreaker_Break_ShortIdWiderThanLine_BreaksAtHyphenBeforeCharacters
                   - LineBreaker_Break_ShortIdPiecesStillTooWide_FallBetweenCharacters
 
+              - id: PrintMark-LineBreaker-ShortTokensEverySeparator
+                title: >-
+                  The LineBreaker shall keep a token of 20 characters or fewer whole at every separator when it fits
+                  (a hyphen, underscore, dot, slash, backslash, colon, and a camelCase boundary alike, so that
+                  SYS_REQ-001, pump.driver, and key:value stay in one piece), shall make all of its natural points
+                  (those separators, camelCase boundaries, and a hyphen before a digit) the places of the fourth rung
+                  of the break ladder, used only for a token that is wider than a line and before any break between
+                  characters, and shall leave the long tokens as they were (their natural points, never before a digit,
+                  are rung 3).
+                justification: |
+                  The owner decided that the protection of short IDs is not about hyphens alone: an ID or a short name
+                  with an underscore, dot, slash, backslash, colon, or camelCase boundary is as hard to scan and
+                  search when it is torn apart, so it descends the ladder only as far as it needs. This requirement is
+                  new; the earlier ones kept only the hyphen of a short token whole and are amended to say so.
+                tests:
+                  - LineBreaker_Break_ShortTokenAtEverySeparator_StaysWholeWithRoom
+                  - LineBreaker_Break_ShortTokenWiderThanALine_BreaksAtEveryNaturalPointBeforeCharacters
+                  - LineBreaker_Break_ShortTokenPiecesStillTooWide_FallBetweenCharacters
+                  - LineBreaker_Break_LongTokenWithUnderscore_StillBreaksAtRungThree
+                  - LineBreaker_Break_ShortTokenHyphenBeforeDigit_IsOnlyARungFourPoint
+                  - LineBreaker_NaturalWidthsLadder_ShortTokenAtEverySeparator_IsWholeUntilTheHyphenRung
+                  - LineBreaker_NaturalWidthsLadder_ShortAndLongTokenInOneCell_FollowTheirOwnRung
+                  - LineBreaker_NaturalWidthsLadder_TokenLengthBoundary_IsTwentyCharacters
+
               - id: PrintMark-LineBreaker-BreakTokensOffHyphen
                 title: >-
                   The LineBreaker shall make the break-tokens switch of a style decide the hyphens of a token longer
                   than 20 characters: with the switch off, the line may break after each hyphen of such a token that
-                  is not followed by a digit; with the switch on, a hyphen is no break opportunity at once, the token
+                  is not followed by a digit (the standard Unicode UAX #14 wrap after a hyphen, which the switch does
+                  not disable: the switch turns off the extra rules of PrintMark, not the opportunities of the
+                  standard); with the switch on, a hyphen is no break opportunity at once, the token
                   moves whole to the next line when it fits a line, and when it is wider than a line it goes down the
                   break ladder (its hyphen is a natural point of the third rung, or of the fourth rung before a digit).
                 justification: |
@@ -122,7 +154,8 @@ sections:
                   The LineBreaker shall measure for a text the widest width and five narrower widths, one for each rung
                   of the break ladder: the width at which every word is whole, the width at which the pieces between
                   the break opportunities that the author gives are the units, the width at which long tokens break at
-                  their natural points, the width at which the hyphens of short tokens and before digits break too, and
+                  their natural points, the width at which all natural points of short tokens and the hyphens before
+                  digits break too, and
                   the floor, the widest single text element; each never wider than the one before it, with a picture
                   counted at the share that it can be scaled down to.
                 justification: |
@@ -405,8 +438,8 @@ sections:
                   a strict ladder, each part of the word only as far as it needs: at its natural points (after an
                   underscore, dot, slash, backslash, colon, hyphen or dash of a long token, and at camelCase
                   boundaries, never inside a text element and never between a hyphen and a digit), then, for a stretch
-                  that is still too wide, at the hyphens of short tokens and before digits, and last between
-                  characters, without a hyphen.
+                  that is still too wide, at the hyphens before digits of long tokens and at all natural points of short
+                  tokens, and last between characters, without a hyphen.
                 justification: |
                   Identifiers, paths, and test names have no spaces; without natural break points they run off the page
                   or break at random places, and a character break is the last resort so that nothing is clipped.
@@ -418,13 +451,14 @@ sections:
               - id: PrintMark-LineBreaker-BreakLadder
                 title: >-
                   The LineBreaker shall try the places to break a line in a fixed order: spaces, then the break hints of
-                  the author, then the natural points of long tokens, then the hyphens of short tokens (and of hyphens
-                  before digits), and only then between characters; a word shall descend only as far as it needs, so a
-                  word or a stretch of a word that fits a line never descends, and the other words of the same text
-                  stay as they were; a word of a style that does not break tokens skips the natural points and the
-                  hyphens of short tokens and still breaks between characters when it is wider than a line, so that no
-                  text is dropped, clipped, or wider than its line (except one glyph that is wider than the line); the
-                  result shall be the same for the same input.
+                  the author, then the natural points of long tokens, then all natural points of short tokens (and the
+                  hyphens before digits), and only then between characters; a word shall descend only as far as it
+                  needs, so a word or a stretch of a word that fits a line never descends, and the other words of the
+                  same text stay as they were; a word of a style that does not break tokens skips the natural points
+                  and the points of short tokens, keeps the standard Unicode (UAX #14) wrap after a hyphen of a token
+                  longer than 20 characters, and still breaks between characters when it is wider than a line, so that
+                  no text is dropped, clipped, or wider than its line (except one glyph that is wider than the line);
+                  the result shall be the same for the same input.
                 justification: |
                   A reader wants an ID whole, a long name broken at a place that makes sense, and a hash broken as a
                   last resort; each word needs only the rung that makes it fit, and the owner of the document must
@@ -444,8 +478,8 @@ sections:
                 title: >-
                   The LineBreaker shall not make the place between a hyphen and a digit a natural point of a word (UAX
                   #14, HY x NU), and shall treat the hyphen before a digit in a long token as a place of the fourth
-                  rung, the hyphens of short tokens, so that it breaks there only when the natural points do not make
-                  the stretch fit.
+                  rung, together with the natural points of short tokens, so that it breaks there only when the natural
+                  points do not make the stretch fit.
                 justification: |
                   A code such as -001, a negative number, or a range keeps its sign with its digits where a break
                   elsewhere is possible; where it is not, the hyphen is still better than a break between characters.

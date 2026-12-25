@@ -300,11 +300,11 @@ used). See *Command-Line Reference*.
 - `PM0009` is a note that the sources have no content.
 - `PM0027` is a warning about the width of a table (or of a signatory table). Its message says one of two things. "Some
   words are broken between characters" means that the columns cannot all have the width of their longest piece even
-  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at
-  their hyphens; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table cannot fit
-  one character per line in every column; text is scaled" means that there are too many columns for the page, so the
-  text and padding of the table were made smaller until one character per line fits in each; use a landscape part or
-  fewer columns.
+  where long words break at their natural points (after `_ . / \ - :` and at camelCase boundaries) and short ids at all
+  their natural points; shorten the words, use fewer columns, a smaller table font, or a landscape part. "The table
+  cannot fit one character per line in every column; text is scaled" means that there are too many columns for the page,
+  so the text and padding of the table were made smaller until one character per line fits in each; use a landscape part
+  or fewer columns.
 - `PM0029` means that the page numbers of a table of contents (or the pages named by cross-references) changed on each
   pass. The last numbers are printed and some may be off by a page; shorten the contents or add `start: next` to the
   part after it.

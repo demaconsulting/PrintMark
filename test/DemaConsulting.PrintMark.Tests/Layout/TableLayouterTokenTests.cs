@@ -229,8 +229,9 @@ public class TableLayouterTokenTests
         var singleFit = TableLayouter.Fit(single, null, 70, false);
         var noneFit = TableLayouter.Fit(none, null, 70, false);
 
-        // Assert: between the hyphen widths (80) and the floors (20), proportionally
+        // Assert: between the hyphen widths (80) and the floors (20), the widest column is cut first (not in proportion)
         Assert.Equal(60, chars.Widths.Sum(), 6);
+        Assert.Equal([30.0, 30.0], chars.Widths);
         Assert.Equal(5, chars.Rung);
         Assert.True(chars.BreaksCharacters);
         Assert.False(chars.NeedsScaling);

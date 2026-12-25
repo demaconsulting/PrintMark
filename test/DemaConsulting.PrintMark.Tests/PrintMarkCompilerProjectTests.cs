@@ -389,6 +389,64 @@ public class PrintMarkCompilerProjectTests
     }
 
     /// <summary>
+    ///     Proves what the design says about an omitted revisions part and the parts after it: the part index
+    ///     (<c>{part.index}</c>) of the later parts closes the gap (it counts the parts that remain), and a <c>restart</c> of the
+    ///     omitted part is omitted with it, so the page numbering of its run goes on; with the part present the index counts it
+    ///     and its restart applies.
+    /// </summary>
+    [Fact]
+    public void PrintMarkCompiler_Revisions_OmittedPart_PartIndexClosesTheGapAndItsRestartIsOmittedWithIt()
+    {
+        // Arrange: two pages in the main run, then the revisions part (which restarts the run), then the body; a header shows
+        // the index of the part, its identifier, and the page label
+        const string Yaml = """
+            printmark: 1
+            page-runs:
+              main: {style: arabic, start: 1}
+            metadata: {title: Doc, METADATA}
+            overrides:
+              page-templates: {default: {header: {all: {left: "Part {part.index} {part.id} label {page}"}}}}
+            parts:
+              - {id: one, files: [a.md], run: main}
+              - {id: two, files: [b.md], start: next, run: main}
+              - {id: rev, kind: revisions, start: next, run: main, restart: true, show-empty: false}
+              - {id: body, files: [c.md], start: next, run: main}
+            """;
+        const string History = "revisions: [{version: '1.0', date: 2026-01-02, description: First release., author: Ann}]";
+
+        static PdfReadback Make(string metadata, out CompileResult result)
+        {
+            using var scratch = ScratchDirectory.Create("printmark_test_");
+            foreach (var name in new[] { "a", "b", "c" })
+            {
+                Write(scratch, $"{name}.md", "Text.\n");
+            }
+
+            Write(scratch, "printmark.yaml", Yaml.Replace("METADATA", metadata, StringComparison.Ordinal));
+            var project = Load(scratch, "printmark.yaml");
+            Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
+            return PdfReadback.Open(new PrintMarkCompiler(new CompileOptions { CompressStreams = false }).Compile(project, out result));
+        }
+
+        // Act
+        using var omitted = Make("author: Ann", out var omittedResult);
+        using var present = Make(History, out var presentResult);
+
+        // Assert: without revisions the body is part 3 (the index closes the gap) on page 3 (nothing restarted the run)
+        Assert.DoesNotContain(omittedResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(3, omitted.PageCount);
+        Assert.Contains("Part 1 one label 1", omitted.Text(0), StringComparison.Ordinal);
+        Assert.Contains("Part 2 two label 2", omitted.Text(1), StringComparison.Ordinal);
+        Assert.Contains("Part 3 body label 3", omitted.Text(2), StringComparison.Ordinal);
+
+        // Assert: with a revision the part is index 3 and restarts the run at 1, so the body is part 4 on page 2 of the run
+        Assert.DoesNotContain(presentResult.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.Equal(4, present.PageCount);
+        Assert.Contains("Part 3 rev label 1", present.Text(2), StringComparison.Ordinal);
+        Assert.Contains("Part 4 body label 2", present.Text(3), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Proves that a revision history that overflows its page, with <c>show-empty: false</c> and many revisions, is
     ///     laid out as before: the table continues on the next page and repeats its header row there.
     /// </summary>
