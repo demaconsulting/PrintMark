@@ -373,7 +373,8 @@ sections:
                   that limit.
                 justification: |
                   A table of generated test names keeps the names of up to 70 characters whole where the table has
-                  room, but one name of 100 characters must not push every other column down the break ladder: it
+                  room and breaking them saves no line, but one name of 100 characters must not push every other
+                  column down the break ladder: it
                   breaks at its natural points instead. The signatory layout measures its own columns and must not
                   change.
                 tests:

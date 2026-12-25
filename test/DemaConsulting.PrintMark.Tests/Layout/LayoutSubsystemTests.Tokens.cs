@@ -31,7 +31,7 @@ public partial class LayoutSubsystemTests
         // Assert
         Assert.DoesNotContain(layout.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
         Assert.All(runs, run => Assert.True(run.X + run.Width <= layout.Setup.Margins.Left + layout.Setup.ContentWidth + 0.5, run.Text));
-        Assert.Equal(2, runs.Count(run => run.Fragment is { IsFirst: true }));
+        Assert.Equal(2, runs.Count(run => run.Fragment is { IsFirst: true } && run.Fragment.Whole == Name));
         Assert.All(runs.Where(run => run.Fragment is not null), run => Assert.Equal(Name, run.Fragment!.Whole));
         Assert.All(roomy.Pages.SelectMany(page => page.Items.OfType<PlacedText>()).SelectMany(text => text.Runs), run => Assert.Null(run.Fragment));
         Assert.Equal(

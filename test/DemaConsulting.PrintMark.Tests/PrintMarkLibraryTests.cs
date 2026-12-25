@@ -1611,7 +1611,8 @@ public class PrintMarkLibraryTests
 
     /// <summary>
     ///     Proves the table of issue 69 end to end: a table whose separator row has equal dashes is laid out by its content, so
-    ///     the numeric columns are narrow and the title column keeps the free width, the identifiers stay whole, no warning is
+    ///     the numeric columns are narrow and the title column keeps the free width, a long identifier that costs the title
+    ///     column lines breaks after its hyphens (the fewest lines win) while the short ones stay whole, no warning is
     ///     reported, the output is identical on a second run, and the file passes the PDF/A and accessibility checks.
     /// </summary>
     [Fact]
@@ -1634,9 +1635,11 @@ public class PrintMarkLibraryTests
         Assert.Empty(pdf.AccessibilityIssues);
         Assert.Equal(first, second);
 
-        // Assert: the identifiers are on one line each (a line of the readback is a whole table row)
-        Assert.Contains(texts, text => text.StartsWith("Example-App-Host-Conversation-Lifecycle-Restore ", StringComparison.Ordinal));
+        // Assert: the second table's identifiers are on one line each (a line of the readback is a whole table row); the long review
+        // ID of the first table costs the title column lines, so it breaks, but only after its hyphens and in order
         Assert.Contains(texts, text => text.StartsWith("ApiMark_NuGetPackageContainsDocs ", StringComparison.Ordinal));
+        var pieces = texts.Where(text => text is "Example-App-Host-" or "Conversation-Lifecycle-" or "Restore").ToList();
+        Assert.Equal("Example-App-Host-Conversation-Lifecycle-Restore", string.Concat(pieces));
 
         // Assert: the numeric columns of the second table are narrow: "Failed" starts less than 15 % of the text width after "Passed"
         var letters = pdf.Letters(0);

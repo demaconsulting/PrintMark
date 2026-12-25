@@ -1069,7 +1069,8 @@ reads the PDF file back.
   cell that spans two columns has that cell once among its data cells, next to its header cells, and no diagnostic.
 - `PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths` (`PrintMark-Lib-Tables`,
   `PrintMark-TableLayouter-ContentWidths`): The two tables of the issue with separator rows of equal dashes compile with
-  no diagnostic, the identifiers are on one line each, "Failed" starts less than 15 % of the text width after "Passed"
+  no diagnostic, the second table's identifiers are on one line each and the long review ID of the first breaks only
+  after its hyphens (it costs the title column lines), "Failed" starts less than 15 % of the text width after "Passed"
   (the numeric columns are narrow), the output is the same on a second run, and the accessibility checker reports
   nothing.
 - `PrintMarkLibrary_TableRowSpans_RowSpan_FallsBackToOneRowAndReportsInfo` (`PrintMark-Lib-TableRowSpans`): A grid table

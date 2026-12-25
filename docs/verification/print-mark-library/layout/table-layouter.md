@@ -22,8 +22,8 @@ All scenarios below pass on every target framework. A column narrower than its m
 reported as squeezed, widths that do not add up to the width of the table where they must, a spanning cell that distorts
 columns that already have room, a column below its floor (one glyph per line) at any rung but the last, a rung that is
 wider than the one before it, a column of short tokens that loses width before the columns of long tokens do, a column
-that fits at the hyphen rung and is cut because another column is far wider than the page, a scale that does not make
-the floors fit, or an exception for any of the inputs listed is a failure.
+that fits and is cut because another column is far wider than the page, a lower rung taken that saves no line, a scale
+that does not make the floors fit, or an exception for any of the inputs listed is a failure.
 
 #### Test Scenarios
 
@@ -96,10 +96,17 @@ the floors fit, or an exception for any of the inputs listed is a failure.
   not fit the ratio is dropped and the table takes the natural widths (60 and 240 in 300 points, rung 3), then the
   hyphen widths (100 points, rung 4), then the floors (60 points, rung 5), and is rung 6 with the scale 0.75 in 15
   points.
-- `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (hyphen
-  width 54) and a hash column that holds a word far wider than the table, in 468 points, get 54 and 414 (the ID column
-  keeps its hyphen rung), and in 100 points both are at one common level, never below their floors (the widest column
-  is cut first; the cut is not in proportion to the widths).
+- `TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst` (`PrintMark-TableLayouter-Ladder`): an ID column (whole
+  width 100, hyphen width 54) and a hash column that holds a word far wider than the table, in 468 points, get 100 and
+  368 (the ID column keeps its whole width while room is left), and in 100 points both are at one common level, never
+  below their floors (the widest column is cut first; the cut is not in proportion to the widths).
+- `TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
+  200, hyphen width 80) and a text column (40 whole, 300 widest) in 468 points wrap once either way, so the whole words
+  stay (rung 1, 200 for the ID column).
+- `TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
+  240, hyphen width 80) and a text column of 1000 points widest in 468 points: whole words leave the text about four
+  lines, the natural rung about three, so the table takes rung 3 (no character break), the ID column between 80 and
+  239 points and the text column more than the 228 points that whole words leave it.
 - `BlockLayouter_Layout_HintPieces_SetTheColumnMinimumBeforeNaturalPoints` (`PrintMark-TableLayouter-Ladder`, in
   `TableLayouterLadderTests.cs`): a table of four columns whose cells hold a token of three camelCase pieces with
   `<wbr>`, a zero-width space, or `&shy;` between them is reported as nothing and breaks every token at its hints (each

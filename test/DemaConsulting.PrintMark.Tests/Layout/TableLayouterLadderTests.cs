@@ -103,14 +103,14 @@ public class TableLayouterLadderTests
     }
 
     /// <summary>
-    ///     Proves that the step to the floors shrinks the widest column first: a column whose words fit at the hyphen rung
-    ///     keeps that width while a column that holds a word far wider than the table takes the loss, so a word descends only
-    ///     as far as it needs.
+    ///     Proves that the step to the floors shrinks the widest column first from the whole words: a column whose words fit
+    ///     keeps its whole width (even above its hyphen rung) while a column that holds a word far wider than the table takes
+    ///     the loss, so a word descends only as far as it needs.
     /// </summary>
     [Fact]
     public void TableLayouter_Fit_CharacterRung_ShrinksTheWidestColumnFirst()
     {
-        // Arrange: an ID column (hyphen rung 54) and a hash column (nothing to give above one glyph per line)
+        // Arrange: an ID column (whole 100, hyphen rung 54) and a hash column (nothing to give above one glyph per line)
         var tiers = new TableLayouter.ColumnTiers([100, 1100], [100, 1100], [100, 1100], [100, 1100], [54, 1100], [15, 10]);
 
         // Act
@@ -120,7 +120,7 @@ public class TableLayouterLadderTests
         // Assert
         Assert.Equal(5, fit.Rung);
         Assert.True(fit.BreaksCharacters);
-        Assert.Equal([54.0, 414.0], fit.Widths);
+        Assert.Equal([100.0, 368.0], fit.Widths);
 
         // Assert: when the table is narrower, the common level goes below the ID column's width, never below a floor
         Assert.Equal(100, tight.Widths.Sum(), 6);
@@ -213,10 +213,10 @@ public class TableLayouterLadderTests
     }
 
     /// <summary>
-    ///     Proves that the same table with a separator row without a ratio (equal dashes) is laid out by its content: the
-    ///     hash breaks between characters in the room that the short columns leave (one report, pieces that join back, fewer
-    ///     and longer pieces than with a ratio), no prose word is broken, and the short ID descends only to its hyphen (rung
-    ///     4: <c>REQ-</c> and <c>001</c>), never between characters.
+    ///     Proves that the same table with a separator row without a ratio (equal dashes) is laid out by its content: the hash
+    ///     breaks between characters in the room that the short columns leave (one report, pieces that join back, fewer and
+    ///     longer pieces than with a ratio), no prose word is broken, and the short ID stays whole (it is never cut at its
+    ///     hyphen before a digit while any room is left).
     /// </summary>
     [Fact]
     public void BlockLayouter_Layout_TwoHundredCharacterHashWithoutRatio_ContentGivesTheHashTheRoom()
@@ -235,8 +235,48 @@ public class TableLayouterLadderTests
         Assert.InRange(hashPieces.Count, 2, 3);
         Assert.Equal(hash, string.Concat(hashPieces.Select(segment => segment.Text)));
         Assert.Contains(segments, segment => segment.Text.Contains("pump", StringComparison.Ordinal) && segment.Fragment is null);
-        var idPieces = segments.Where(segment => segment.Fragment?.Whole == "REQ-001").Select(segment => segment.Text).ToList();
-        Assert.True(idPieces.Count == 0 || idPieces.SequenceEqual(["REQ-", "001"]), string.Join("|", idPieces));
+        Assert.DoesNotContain(segments, segment => segment.Fragment?.Whole == "REQ-001");
+        Assert.Contains(segments, segment => segment.Text == "REQ-001");
+    }
+
+    /// <summary>
+    ///     Proves that whole words are kept when breaking saves no line: the table wraps, but a lower rung would not make the
+    ///     tallest cell a line shorter, so the identifier column keeps its whole width.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords()
+    {
+        // Arrange: an ID column (whole 200, 80 at its hyphens) and a text column that wraps once either way
+        var tiers = new TableLayouter.ColumnTiers([200, 300], [200, 40], [200, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(200, fit.Widths[0], 6);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a lower rung is taken when it saves lines: whole identifiers would leave the text column about four
+    ///     lines, breaking them at their hyphens leaves it about three, and the identifiers are never cut between characters.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung()
+    {
+        // Arrange: an ID column (whole 240, 80 at its hyphens) and a long text column
+        var tiers = new TableLayouter.ColumnTiers([240, 1000], [240, 40], [240, 40], [80, 40], [80, 40], [10, 10]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: the natural rung, not the character rung, and the text column gets the room that the IDs gave up
+        Assert.Equal(3, fit.Rung);
+        Assert.False(fit.BreaksCharacters);
+        Assert.InRange(fit.Widths[0], 80, 239);
+        Assert.True(fit.Widths[1] > 468 - 240);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
     }
 
     /// <summary>

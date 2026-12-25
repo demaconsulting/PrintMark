@@ -114,8 +114,9 @@ a path) go down a strict ladder, only as far as it needs: your break hints (`<wb
 [[markdown/spans]]); then `_ . / \ - :` and camelCase boundaries (never between a hyphen and a digit); then, if a
 piece is still too wide, a short id such as `SYS_REQ-001` at all its natural points; last between characters. The
 columns are sized for it (a column needs only its widest piece between hints). A word of 20 characters or fewer stays
-whole at every separator while the table allows it: its column is at least as wide as the word wherever there is room,
-also when the dashes of a pipe table give it less, and the columns of long words give up width first. A word of more
+whole at every separator while the table allows it and breaking it saves no line: its column is at least as wide as the
+word wherever there is room, also when the dashes of a pipe table give it less, and the columns of long words give up
+width first (a wrapping table takes narrower ids when that saves a line). A word of more
 than 70 characters needs only its widest piece between natural points, so one very long name does not shrink the other
 columns. Without an explicit ratio in the separator the columns are as wide as their content needs (the longest word
 at least, the text on one line at most, the free width to the columns that wrap most). When even one

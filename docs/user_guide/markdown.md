@@ -323,22 +323,25 @@ camelCase boundaries, also a hyphen before a digit), and last a piece that is st
 is drawn, and copying or extracting the text gives the word back whole. A short word of 20 characters or fewer, such as
 the requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any separator while the table allows it: the column is
 at least as wide as the whole id wherever the table has room, even when the dashes of the separator row give the column
-less, and the columns of long words give up their width first. A word of more than 70 characters does not ask the table
-for its whole width: it needs only its widest piece between natural points, so one very long name does not break the ids
-in the other columns. The column widths take the breaks of long words into account, so one column that holds a very long
-word (a hash) does not break the ids in the other columns. The ladder is strict: a word breaks at its spaces first, then
-at the break hints that you wrote (`<wbr>`, a zero-width space, `&shy;`, see *Break Hints*), then at the natural points
-of a long word, then at all natural points of a short id, and last between characters. When the table is too narrow for
-the whole words, the columns give up width rung by rung, and when even that is not enough for one character per line the
-widest columns are cut first (a column whose words still fit is not cut because another column holds a hash). When words
-must be broken between characters the table is reported (`PM0027`, a warning); when the table has so many columns that
-not even one character per line fits in each, the text of the table is made smaller until it fits and `PM0027` says so
-(use a landscape part or fewer columns). The `break-tokens` key of the table style decides what a long word does: `true`
-(the default) keeps a word whole while it fits a line and uses the ladder when it does not; `false` skips the natural
-points and the ids' points (a word that is too wide for its column breaks between characters, so text never overflows)
-but keeps the standard Unicode (UAX #14) wrapping after a hyphen: a hyphenated word of more than 20 characters wraps
-after each of its hyphens, as ordinary text does, never before a digit. The setting switches off the extra rules of
-PrintMark, not the standard line breaking.
+less, and the columns of long words give up their width first. The whole words are kept only while that costs no line:
+when the table fits with whole words but wraps, and breaking the ids at their natural points (never between characters)
+would make the tallest cell at least one line shorter (estimated as the widest width of a column over its width), the
+table takes the narrower ids, so a long id column does not leave the title column a third of the page. A word of more
+than 70 characters does not ask the table for its whole width: it needs only its widest piece between natural points, so
+one very long name does not break the ids in the other columns. The column widths take the breaks of long words into
+account, so one column that holds a very long word (a hash) does not break the ids in the other columns. The ladder is
+strict: a word breaks at its spaces first, then at the break hints that you wrote (`<wbr>`, a zero-width space, `&shy;`,
+see *Break Hints*), then at the natural points of a long word, then at all natural points of a short id, and last
+between characters. When the table is too narrow for the whole words, the columns give up width rung by rung, and when
+even that is not enough for one character per line the widest columns are cut first (a column whose words still fit is
+not cut because another column holds a hash). When words must be broken between characters the table is reported
+(`PM0027`, a warning); when the table has so many columns that not even one character per line fits in each, the text of
+the table is made smaller until it fits and `PM0027` says so (use a landscape part or fewer columns). The `break-tokens`
+key of the table style decides what a long word does: `true` (the default) keeps a word whole while it fits a line and
+uses the ladder when it does not; `false` skips the natural points and the ids' points (a word that is too wide for its
+column breaks between characters, so text never overflows) but keeps the standard Unicode (UAX #14) wrapping after a
+hyphen: a hyphenated word of more than 20 characters wraps after each of its hyphens, as ordinary text does, never
+before a digit. The setting switches off the extra rules of PrintMark, not the standard line breaking.
 
 ## Figures
 

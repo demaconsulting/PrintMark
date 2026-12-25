@@ -1253,11 +1253,10 @@ sections:
                   text of inline code that of the `inline-code` style, and other text that of the typography, measure
                   the cells with the widths of their tokens at every rung of the break ladder (a token of 20 characters
                   or fewer, such as REQ-001 or SYS_REQ-001, is whole until the hyphen rung), keep every such ID on one
-                  line in a table
-                  whose columns allow it, also when the source gives the column a width that is narrower than the ID,
-                  break an ID at all its natural points before any break between characters when the table is crowded,
-                  skip the natural and hyphen rungs when the switch is off, and report a table as too narrow (PM0027,
-                  Warning)
+                  line in a table whose columns allow it and where breaking it would not save a line (the rule of the
+                  TableLayouter), also when the source gives the column a width that is narrower than the ID, break an
+                  ID at all its natural points before any break between characters when the table is crowded, skip the
+                  natural and hyphen rungs when the switch is off, and report a table as too narrow (PM0027, Warning)
                   only when words are broken between characters, with a message that says so.
                 justification: |
                   The line breaker and the table layouter only act on what the layouter asks of them; the switches of
