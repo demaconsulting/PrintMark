@@ -91,7 +91,7 @@ rows of signatories, and the `output` of a project.
 
 ## The PDF title
 
-`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a title the host gives beats it.
+`pdf-title: "{docnumber} {title}{? - {subtitle}}"` sets the PDF title; a host title beats it.
 
 ## Line breaks in values
 
