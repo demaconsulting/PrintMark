@@ -550,8 +550,8 @@ internal sealed partial class BlockLayouter
     /// </summary>
     /// <remarks>
     ///     The check reads the names from the templates (also inside a conditional group that is removed for a signer), and
-    ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a name under <c>part.</c> or <c>theme.</c>, a
-    ///     key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
+    ///     counts as defined: <c>group</c>, <c>index</c>, <c>n</c>, a late field, a field of the part (<c>part.</c>) or a constant
+    ///     of the theme (<c>theme.</c>) that exists, a key of any signer of any group of the theme (and <c>name</c>, <c>role</c>, <c>company</c>), and a path or wildcard
     ///     that the metadata has. A field with a default (<c>{x|}</c> too) is deliberate. The severity is a warning, and an
     ///     error when the surface is strict. A malformed name is left to the expansion, which reports it.
     /// </remarks>
@@ -596,11 +596,23 @@ internal sealed partial class BlockLayouter
 
         if (SignatoryModel.BuiltInFields.Contains(name, StringComparer.Ordinal)
             || FieldContext.LateFieldNames.Contains(name)
-            || name.StartsWith("part.", StringComparison.Ordinal)
-            || name.StartsWith("theme.", StringComparison.Ordinal)
             || signerKeys.Contains(name))
         {
             return true;
+        }
+
+        // A name under part. or theme. is resolved like the expansion does (the part fields, the theme constants, never the
+        // metadata), so a misspelled suffix is unknown here and reported instead of printing nothing
+        const string partPrefix = "part.";
+        if (name.StartsWith(partPrefix, StringComparison.Ordinal))
+        {
+            return context.Part.ContainsKey(name[partPrefix.Length..]);
+        }
+
+        const string themePrefix = "theme.";
+        if (name.StartsWith(themePrefix, StringComparison.Ordinal))
+        {
+            return context.Constants.ContainsKey(name[themePrefix.Length..]);
         }
 
         return segments.Contains("*") ? context.Metadata.Select(segments).Any() : context.Metadata.TryGet(name, out _);

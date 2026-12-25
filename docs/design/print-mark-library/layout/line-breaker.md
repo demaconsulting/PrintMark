@@ -40,12 +40,12 @@ for code.
   with a fraction or a subscript); the line breaker does not use either number, it only keeps them with the picture.
 - **`LineSegment`**: text of one style on a line with its natural width; an inline picture or equation is a segment of
   its own with no text and the optional `Picture` (the same `InlinePicture` object that the item had, so its height and
-  its depth reach the layout; neighbors are never merged with it). `Fragment` (a `TokenFragment`: the whole
-  word, whether the segment starts it, whether it ends it) is set when a line broke a token inside (a token with a
-  break hint of the author, or a token of a style that breaks tokens), and `WordContinues` when the line broke at a
-  hyphen or at a break hint inside the word; the renderer uses both (see *Replacement text of broken tokens* in the
-  PdfRenderer design). The hyphen that a line draws at a soft hyphen is part of a segment of the broken token, so it
-  is inside the replacement text and never extracted.
+  its depth reach the layout; neighbors are never merged with it). `Fragment` (a `TokenFragment`: the whole word,
+  whether the segment starts it, whether it ends it) is set when a line broke a token inside (a token with a break hint
+  of the author, or a token of a style that breaks tokens), and `WordContinues` when the line broke at a hyphen, an en
+  or em dash, or a break hint inside the word; the renderer uses both (see *Replacement text of broken tokens* in the
+  PdfRenderer design). The hyphen that a line draws at a soft hyphen is part of a segment of the broken token, so it is
+  inside the replacement text and never extracted.
 - **`TextLine`**: the segments of a line, its natural width, and `ExtraSpace` (points that justification adds to every
   space character). `Text`, `SpaceCount`, and `JustifiedWidth` are derived.
 - **`SmallCaps`** (an internal static class in the same file): the one place that decides which character of a text is
@@ -179,7 +179,8 @@ with it goes to the next line even when the next chunk would have fitted beside 
 
 Text extraction must give the token back whole. Tokenizing gives every piece of a token that has a hint, that has a
 hyphen a line may end at in a style that does not break tokens (the standard UAX #14 wrap, which `DemoteHyphenBreaks`
-leaves in place and marks with `WordContinues`), or that is of a style that breaks tokens, a reference to its token
+leaves in place and marks with `WordContinues`), that has an en or em dash (a place to break in every style, marked by
+`TokenizeText` for every style), or that is of a style that breaks tokens, a reference to its token
 (`TokenInfo`, the text of the token without hint characters) and the offset of the piece in it; pieces cut later
 (`Slice`, `CharacterUnits`) keep the reference and their offset, and the drawn hyphen has the offset of the end of its
 piece. When a line is made (`CreateLine`) the part of every token that the line holds is known (the smallest offset to
@@ -198,9 +199,9 @@ of capitals followed by a lower case letter the break is before the last capital
 `Server`). A break point is never inside a text element (a surrogate pair, a letter with its combining marks). The
 points do not change the greedy filling: a chunk that fits on a line is placed exactly as before (CSS `overflow-wrap`
 semantics), so the output of text that did not overflow is unchanged. Only a chunk wider than a whole line goes down the
-ladder (see *The break ladder*). No hyphen is added at a natural point. A piece that ends at a hyphen or at a break hint
-inside a word carries `WordContinues` (the mark is taken back when a space or a forced break follows, a line feed inside
-a text included), so the renderer
+ladder (see *The break ladder*). No hyphen is added at a natural point. A piece that ends at a hyphen, an en or em dash,
+or a break hint inside a word carries `WordContinues` (the mark is taken back when a space or a forced break follows, a
+line feed inside a text included), so the renderer
 adds no line-end space after it.
 
 The fall-backs for text without the flag are the same as before: a chunk that is wider than a line is split between text

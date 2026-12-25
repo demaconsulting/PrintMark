@@ -572,13 +572,14 @@ breaks between characters, with the report `PM0027`. `false` skips the natural p
 word that is too wide breaks between characters, so text never overflows, but your hints still work) and keeps the
 standard Unicode (UAX #14) wrap after a hyphen: a hyphenated word of more than 20 characters wraps after each hyphen, as
 ordinary text does, never before a digit; the setting switches off the extra rules of PrintMark, not the standard line
-breaking. A word of 20 characters or fewer, such as the requirement id `REQ-001` or `SYS_REQ-001`, is not broken at any
-separator while the table allows it, and its column is at least as wide as the word wherever the table allows it, also
-when the dashes of a pipe table give the column less. When the table cannot give every column even that, the columns
-give up width rung by rung, and below the width of one character per line the widest columns are cut first. A table with
-so many columns that not even one character per line fits in each is laid out with smaller text and reported (`PM0027`,
-"text is scaled"); use a landscape part or fewer columns. The
-same switch of the `typography` style does this for ordinary text, where the default is `false`.
+breaking. A word that wraps at a hyphen, an en dash, or an em dash is still one word when the text is extracted or
+copied: no space is added at the break. A word of 20 characters or fewer, such as the requirement id `REQ-001` or
+`SYS_REQ-001`, is not broken at any separator while the table allows it, and its column is at least as wide as the word
+wherever the table allows it, also when the dashes of a pipe table give the column less. When the table cannot give
+every column even that, the columns give up width rung by rung, and below the width of one character per line the widest
+columns are cut first. A table with so many columns that not even one character per line fits in each is laid out with
+smaller text and reported (`PM0027`, "text is scaled"); use a landscape part or fewer columns. The same switch of the
+`typography` style does this for ordinary text, where the default is `false`.
 
 `horizontal` draws the outer top and bottom lines, a line between rows, and the header rule, and no vertical lines.
 `grid` boxes every cell, `box` draws a frame around the whole table, `vertical` draws the frame and a line between every

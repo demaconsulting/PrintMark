@@ -702,15 +702,17 @@ ignores the key.
 visible group (also when no signer is listed), before any row is built. For each row template it reads the field names
 with `FieldTemplate.FieldNames` (the line tokens are not fields), so a field inside a conditional group that is left out
 for every signer is checked too, and reports with `MissingField` (PM0015, source `signatories`) every name once that has
-no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a name under
-`part.` or `theme.`, a key of any signer of any group of the theme or `name`, `role`, `company`
-(`SignatoryModel.KnownKeys`, from the metadata of the whole theme, not only of the groups drawn, so a layer that shows
-one group does not warn about a key that only another group has), or a path (or wildcard) that the metadata has. A
-malformed name is left to the expansion, which reports it as `BadField`. The severity is Warning, and Error when
-`request.Fields.Strict`: the layouter chooses it itself, because the central escalation of strict mode
-(`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and `MissingField` is not among them (raising it would turn
-every missing field of a project into an error). The table layout has no row templates and reports nothing. Duplicate
-reports from the several passes are removed by the caller, as for every other diagnostic.
+no default (the empty default `{x|}` counts) and that is none of: `group`, `index`, `n`, a late field, a field of the
+part (`part.` plus a name that `request.Fields.Part` has) or a constant of the theme (`theme.` plus a name that
+`request.Fields.Constants` has), as the expansion resolves them (a misspelled suffix is reported, because it would show
+nothing), a key of any signer of any group of the theme or `name`, `role`, `company` (`SignatoryModel.KnownKeys`, from
+the metadata of the whole theme, not only of the groups drawn, so a layer that shows one group does not warn about a key
+that only another group has), or a path (or wildcard) that the metadata has. A malformed name is left to the expansion,
+which reports it as `BadField`. The severity is Warning, and Error when `request.Fields.Strict`: the layouter chooses it
+itself, because the central escalation of strict mode (`PrintMarkCompiler.ApplyStrictToLayout`) names fixed codes and
+`MissingField` is not among them (raising it would turn every missing field of a project into an error). The table
+layout has no row templates and reports nothing. Duplicate reports from the several passes are removed by the caller, as
+for every other diagnostic.
 
 ###### Empty text of a group
 

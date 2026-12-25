@@ -1119,6 +1119,67 @@ public class BlockLayouterSignatoryTests
     }
 
     /// <summary>
+    ///     Proves that a misspelled name under <c>part.</c> or <c>theme.</c> in a stacked row is reported with PM0015 (a
+    ///     warning; an error when the run is strict) instead of printing nothing, and that a name the part or the theme
+    ///     defines is silent.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError()
+    {
+        // Arrange: the row uses a valid and a misspelled part field, and a valid and a misspelled theme constant
+        const string rows = "  rows: [\"{part.approver} {part.approvers}\", \"{theme.company} {theme.companies}\"]\n";
+        var theme = TableTestSupport.BindTheme(TwoGroups + rows, out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(Persons(Person(("name", "Ann"))), Persons());
+        var groups = SignatoryModel.Resolve(theme.Signatories, metadata, []);
+        var part = new Dictionary<string, string> { ["approver"] = "Bob" };
+        var constants = new Dictionary<string, string> { ["company"] = "Acme" };
+        SignatoryRequest Make(bool strict) =>
+            new(groups, theme.Signatories.Columns, Width, true, false, new FieldContext(metadata, part, strict, constants), null);
+        var warning = new BlockLayouter(theme, FontLibrary.Default);
+        var strictLayouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        _ = warning.BuildSignatoryRows(Make(false), 0);
+        _ = strictLayouter.BuildSignatoryRows(Make(true), 0);
+
+        // Assert: only the two misspelled names are reported, each once, in the order of the templates
+        var reported = warning.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(2, reported.Count);
+        Assert.All(reported, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.Contains("{part.approvers}", reported[0].Message, StringComparison.Ordinal);
+        Assert.Contains("{theme.companies}", reported[1].Message, StringComparison.Ordinal);
+        var strictReported = strictLayouter.Diagnostics.Where(d => d.Code == DiagnosticCodes.MissingField).ToList();
+        Assert.Equal(2, strictReported.Count);
+        Assert.All(strictReported, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+    }
+
+    /// <summary>
+    ///     Proves that fields of the part and constants of the theme that exist are not reported, even when their value is
+    ///     empty (a value that exists but is empty is deliberate).
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported()
+    {
+        // Arrange
+        const string rows = "  rows: [\"{part.approver} {part.blank}\", \"{theme.company} {theme.legal.line}\"]\n";
+        var theme = TableTestSupport.BindTheme(TwoGroups + rows, out var bound);
+        Assert.Empty(bound);
+        var metadata = TwoGroupMetadata(Persons(Person(("name", "Ann"))), Persons());
+        var groups = SignatoryModel.Resolve(theme.Signatories, metadata, []);
+        var part = new Dictionary<string, string> { ["approver"] = "Bob", ["blank"] = string.Empty };
+        var constants = new Dictionary<string, string> { ["company"] = "Acme", ["legal.line"] = "All rights reserved" };
+        var request = new SignatoryRequest(groups, theme.Signatories.Columns, Width, true, false, new FieldContext(metadata, part, true, constants), null);
+        var layouter = new BlockLayouter(theme, FontLibrary.Default);
+
+        // Act
+        _ = layouter.BuildSignatoryRows(request, 0);
+
+        // Assert
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+    }
+
+    /// <summary>
     ///     Proves the boundaries of the unknown field report: with no signer at all the shown empty groups still report a
     ///     misspelled field once, a table layout never reports (it has no row templates), and a row with a default for the
     ///     unknown field (also the empty default) is silent.

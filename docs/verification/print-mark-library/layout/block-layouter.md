@@ -540,10 +540,15 @@ one baseline, a column that an equation squeezes, a plain text that is reported 
   `{title}`, `{part.p|}`, `{theme.t|}`, `{page}`, `{n}`, and `{author.0.name}`, exactly `{group.heading}`, `{heading}`,
   and `{nickname}` are reported, once each, as `MissingField` warnings, and as errors when the context is strict; each
   message names `{group}`.
-- `BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries`
-  (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a misspelled field that
-  two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports nothing, and the table
-  layout reports nothing.
+- `BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError` and
+  `BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported`
+  (`PrintMark-BlockLayouter-SignatoryUnknownField`): of `{part.approver}`, `{part.approvers}`, `{theme.company}`, and
+  `{theme.companies}` with a part that has `approver` and a theme that has `company`, exactly the two misspelled names
+  are reported, once each, as `MissingField` warnings, and as errors when the context is strict; `{part.approver}`,
+  `{part.blank}` (a value that exists and is empty), `{theme.company}`, and `{theme.legal.line}` report nothing in a
+  strict context. (`PrintMark-BlockLayouter-SignatoryUnknownField`): with no signer at all and with one signer a
+  misspelled field that two templates repeat is reported once, a row with the fields `{x|}` and `{y|none}` reports
+  nothing, and the table layout reports nothing.
 - `BlockLayouter_RestAfter_CutInsideAGroup_KeepsTheLaterSignersAndMarksTheGroupContinued`
   (`PrintMark-BlockLayouter-SignatoryRestAfter`, `-SignatoryContinuedHeading`, `-SignatoryAnchorsContinuation`): of
   three approvers a cut at the row of the second keeps the second and third with their numbers 2 and 3, marks the group

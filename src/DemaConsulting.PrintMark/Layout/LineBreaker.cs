@@ -1133,7 +1133,11 @@ internal static class LineBreaker
             if (previous is { } before && IsBreakableDash(rune) && Rune.IsLetterOrDigit(before))
             {
                 FlushWord(word, style, pieces, breakAfter: true, hyphenBreak: rune.Value is 0x2D or 0x2010);
-                MarkContinuation(pieces, style);
+
+                // An en or em dash always is a place to break, in every style: the word goes on in the next piece, so that
+                // extraction gives the token back with no space there. A hyphen is marked where its break is decided
+                // (a style that breaks tokens here, DemoteHyphenBreaks for the others).
+                MarkContinuation(pieces, style, always: rune.Value is 0x2013 or 0x2014);
                 previous = null;
                 continue;
             }

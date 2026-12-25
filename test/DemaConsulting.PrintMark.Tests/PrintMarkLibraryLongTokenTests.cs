@@ -577,6 +577,62 @@ public class PrintMarkLibraryLongTokenTests
     }
 
     /// <summary>
+    ///     Proves that a token that wraps at an en or em dash is extracted whole, with no space added at the break, in a table
+    ///     cell, whether or not the style breaks tokens: the dash always is a place to break, and extraction gives the
+    ///     original token back.
+    /// </summary>
+    /// <param name="dash">The dash character.</param>
+    /// <param name="breakTokens">The value of <c>table.break-tokens</c>.</param>
+    [Theory]
+    [InlineData("\u2013", false)]
+    [InlineData("\u2013", true)]
+    [InlineData("\u2014", false)]
+    [InlineData("\u2014", true)]
+    public void PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInATableCell(string dash, bool breakTokens)
+    {
+        // Arrange
+        var word = string.Join(dash, "alpha", "bravo", "charlie", "delta", "echo", "foxtrot");
+        var theme = "styles:\n  table: {break-tokens: " + (breakTokens ? "true" : "false") + "}\n";
+
+        // Act
+        using var pdf = CompileThemed(Grid(8, word), theme, out _);
+
+        // Assert: the token wrapped (no line holds it whole), and extraction gives it back exactly, with no added space
+        Assert.DoesNotContain(pdf.Lines(0), line => line.Text.Contains(word, StringComparison.Ordinal));
+        Assert.Contains(string.Join(' ', Enumerable.Repeat(word, 8)), pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.DoesNotContain(dash + " ", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the same for ordinary text: a long token with en or em dashes wider than a line wraps at a dash and is
+    ///     extracted exactly as written, for both values of <c>typography.break-tokens</c>.
+    /// </summary>
+    /// <param name="dash">The dash character.</param>
+    /// <param name="breakTokens">The value of <c>typography.break-tokens</c>.</param>
+    [Theory]
+    [InlineData("\u2013", false)]
+    [InlineData("\u2013", true)]
+    [InlineData("\u2014", false)]
+    [InlineData("\u2014", true)]
+    public void PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInProse(string dash, bool breakTokens)
+    {
+        // Arrange
+        var token = string.Join(dash, "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "kilo", "lima", "mike", "november", "oscar", "papa", "quebec", "romeo", "sierra", "tango", "uniform");
+        var markdown = "See " + token + " end.\n";
+        var theme = "typography: {break-tokens: " + (breakTokens ? "true" : "false") + "}\n";
+
+        // Act
+        using var pdf = CompileThemed(markdown, theme, out var result);
+
+        // Assert: the token wrapped, and the text is the one that was written
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        Assert.DoesNotContain(pdf.Lines(0), line => line.Text.Contains(token, StringComparison.Ordinal));
+        Assert.Contains("See " + token + " end.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     The table of forty columns: far too many for one character per line at the table text size.
     /// </summary>
     private static readonly string FortyColumns = Grid(40, "WWWWWWWWWW");

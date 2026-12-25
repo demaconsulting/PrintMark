@@ -1659,15 +1659,17 @@ sections:
               - id: PrintMark-BlockLayouter-SignatoryUnknownField
                 title: >-
                   The BlockLayouter shall report once for each row template of a stacked layout, as PM0015, a field that
-                  is not a row field, a late field, a field of the part or the theme, a key of any signer of any group
-                  (or name, role, or company), or a metadata path, and that has no default (also the empty default
-                  `{x|}`), also when it stands in a conditional group that is left out, as a warning and as an error
-                  when the surface is strict, and report nothing for the table layout.
+                  is not a row field, a late field, a field of the part or a constant of the theme that exists, a key of
+                  any signer of any group (or name, role, or company), or a metadata path, and that has no default (also
+                  the empty default `{x|}`), also when it stands in a conditional group that is left out, as a warning
+                  and as an error when the surface is strict, and report nothing for the table layout.
                 justification: |
                   A misspelled field prints nothing, which is hard to see in an approval block; an optional field a
                   signer lacks, or one with a default, is not a mistake.
                 tests:
                   - BlockLayouter_BuildSignatoryRows_Stacked_UnknownField_IsReportedAsWarningOrStrictError
+                  - BlockLayouter_BuildSignatoryRows_Stacked_UnknownPartAndThemeField_IsReportedAsWarningOrStrictError
+                  - BlockLayouter_BuildSignatoryRows_Stacked_DefinedPartAndThemeFields_AreNotReported
                   - BlockLayouter_BuildSignatoryRows_UnknownField_ZeroSignersTableAndDefaults_Boundaries
                   - BlockLayouter_BuildSignatoryRows_Stacked_RowEmptiness_LeavesOutOnlyRowsWithoutValueOrText
                   - BlockLayouter_BuildSignatoryRows_Stacked_ConditionalGroups_DecideTextAndRows

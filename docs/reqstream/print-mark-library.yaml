@@ -3431,6 +3431,8 @@ sections:
           - PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit
           - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell
           - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse
+          - PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInATableCell
+          - PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInProse
           - PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage
           - PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid
 

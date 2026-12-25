@@ -1368,9 +1368,14 @@ The break ladder tests (`PrintMark-Lib-BreakLadder`, and `PrintMark-Lib-LongToke
   hyphenated token, in the default theme and with `typography: {break-tokens: false}`, wrap after hyphens (no line holds
   the whole token) and the extracted text is the original token with every real hyphen and no space added at a break,
   and no accessibility finding.
-- `PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage`: forty columns have one `PM0027` warning with
-  the floor message and the advice for a landscape part, no accessibility finding, every letter smaller than 9.5 points
-  and inside the margins, no two letters of a line overlapping, and every header and word whole in the extracted text.
+- `PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInATableCell` and
+  `PrintMarkLibrary_Ladder_DashWrappedTokenExtractsWholeInProse` (`PrintMark-Lib-BreakLadder`): with an en dash and with
+  an em dash, and with `break-tokens` false and true, the eight columns of a crowded table that each hold a token of
+  dash joined words, and a paragraph that holds a long token of dash joined words, wrap at a dash (no line holds the
+  whole token) and the extracted text is the original token, with no space added at a break.: forty columns have one
+  `PM0027` warning with the floor message and the advice for a landscape part, no accessibility finding, every letter
+  smaller than 9.5 points and inside the margins, no two letters of a line overlapping, and every header and word whole
+  in the extracted text.
 - `PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid`: the crowded table, the hash table, and the forty
   columns at PDF/A-3a and 3b are byte for byte the same when compiled twice, have no PDF/A and no accessibility finding,
   and pass the PDF/A and PDF/UA checkers.
