@@ -59,10 +59,11 @@ percent. `scale=`, `size=`, `background=`, `theme=`, and `param-NAME=` change ho
 The kind comes from the extension of the file: PNG, JPEG, GIF, BMP, TIFF, JPEG 2000, SVG, `.mmd` (Mermaid), `.puml`
 (PlantUML), `.vl.json` (Vega-Lite), `.mml` (MathML), and pages of `.pdf`, `.pptx`, `.vsdx`, and `.vsdm` files and
 `.scad` models, which take a fragment such as `#page=2`, see [[markdown/figures/other-formats]]. A fence with the
-language `mermaid`, `plantuml` (`puml`), or `vega-lite` (`vegalite`, `vl`), or `openscad` with the class `draw`, is a
-diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays readable as
-code when the diagram cannot be drawn. The Pandoc form, ```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, is the
-same diagram, also with `.plantuml`, `.puml`, and `.vega-lite`. The attributes that only a Pandoc filter reads
+language `mermaid`, `plantuml` (`puml`), `vega-lite` (`vegalite`, `vl`), `mathml` (`mml`), or `openscad` with the class
+`draw`, is a diagram too; it takes `caption=`, `alt=`, `width=`, and `height=` after the language, and its source stays
+readable as code when the diagram cannot be drawn. The Pandoc form,
+```` ```{.mermaid #fig:id caption="Flow" width=60%} ````, is the same diagram, with `{.mathml}` too. The attributes that
+only a Pandoc filter reads
 (`imageClass`, `format`) are ignored with a note (`PM0014`, information). A raster file may have at most
 {{maxRasterPixels}} pixels.
 

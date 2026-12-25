@@ -1002,8 +1002,8 @@ internal static partial class MarkdownParser
         }
 
         /// <summary>
-        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, or OpenSCAD with the class
-        ///     <c>draw</c>) as a figure.
+        ///     Reads a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, MathML, or OpenSCAD with the
+        ///     class <c>draw</c>) as a figure.
         /// </summary>
         /// <remarks>
         ///     The first word of the info string names the language; the rest is read as attributes, with or without
@@ -1064,14 +1064,14 @@ internal static partial class MarkdownParser
             // that its format does not use; anything else is not an option of a picture at all
             ReportUnknownPictureAttributes(
                 attributeText,
-                extension == ".scad" ? "an OpenSCAD model" : $"a {name} diagram",
+                extension switch { ".scad" => "an OpenSCAD model", ".mml" => "a MathML equation", _ => $"a {name} diagram" },
                 line,
                 fence: true);
             var fallback = ConvertCode(code, line, withOptions: false);
             var caption = attributes.TryGetValue("caption", out var captionText) && captionText.Length > 0
                 ? new List<IInline> { new TextRun(captionText) }
                 : [];
-            var alt = $"{name} {(extension == ".scad" ? "model" : "diagram")}";
+            var alt = $"{name} {extension switch { ".scad" => "model", ".mml" => "equation", _ => "diagram" }}";
             if (captionText is { Length: > 0 })
             {
                 alt = captionText;
@@ -1096,6 +1096,7 @@ internal static partial class MarkdownParser
             "plantuml" or "puml" => (".puml", "PlantUML"),
             "vega-lite" or "vegalite" or "vl" => (".vl.json", "Vega-Lite"),
             "openscad" or "scad" => (".scad", "OpenSCAD"),
+            "mathml" or "mml" => (".mml", "MathML"),
             _ => (string.Empty, string.Empty)
         };
 

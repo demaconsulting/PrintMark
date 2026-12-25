@@ -49,7 +49,8 @@ PrintMark provides:
   page, character styles for spans of text in a line, and styles
 - 📊 **Tables, Figures, and Diagrams**: Pipe and grid tables with column lines, a frame color, vertical alignment, per
   side padding, striping, and percentage widths, captioned PNG and JPEG figures, and Mermaid, PlantUML, Vega-Lite,
-  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a picture that cannot be
+  MathML, and SVG diagrams that are drawn as vector graphics with real, selectable text (a `mathml` fence draws an
+  equation like an `.mml` file; a picture that cannot be
   vector, such as one with a pattern, falls back to pixels with a warning, `PM0038`, which `--strict` makes an error);
   every other picture that CanvasNet draws is accepted too: pages of PDF files (`spec.pdf#page=2`), PowerPoint slides,
   Visio pages (`.vsdx`, `.vsdm`), and OpenSCAD models (a file or an `openscad` fence with `.draw`), and an SVG may link

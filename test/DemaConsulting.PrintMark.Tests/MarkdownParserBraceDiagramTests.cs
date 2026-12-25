@@ -136,4 +136,110 @@ public class MarkdownParserBraceDiagramTests
         Assert.Equal(severity, problem.Severity);
         Assert.Contains("footnote [1]", problem.Message, StringComparison.Ordinal);
     }
+
+    private const string Equation = "<math><mi>x</mi><mo>=</mo><mn>1</mn></math>";
+
+    /// <summary>
+    ///     Proves that a MathML fence, in every spelling of the language and of the class, is a figure with the extension
+    ///     <c>.mml</c>, the source, and the default alternative text "MathML equation", and is reported as nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("```mathml\n{0}\n```\n")]
+    [InlineData("```MathML\n{0}\n```\n")]
+    [InlineData("```mml\n{0}\n```\n")]
+    [InlineData("```{.mathml}\n{0}\n```\n")]
+    [InlineData("``` {.MathML}\n{0}\n```\n")]
+    [InlineData("```{.foo .mml}\n{0}\n```\n")]
+    public void MarkdownParser_Parse_MathMlFence_IsAnEquationFigure(string template)
+    {
+        // Act
+        var result = Parse(template.Replace("{0}", Equation, StringComparison.Ordinal));
+
+        // Assert
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(".mml", figure.Picture.Extension);
+        Assert.Null(figure.Picture.Path);
+        Assert.Equal(Equation, figure.Picture.Text);
+        Assert.Equal("MathML equation", figure.Alt);
+        Assert.Empty(figure.Caption);
+        Assert.Equal(Equation, figure.Fallback!.Text);
+    }
+
+    /// <summary>
+    ///     Proves that the caption, the width, the alternative text, the label, and the display option of a MathML fence are
+    ///     read as for the other diagram fences, in the brace form and in the plain form.
+    /// </summary>
+    [Theory]
+    [InlineData("```{.mathml caption=\"An equation\" width=50% alt=\"x equals one\" #eq:one display=block}\n")]
+    [InlineData("```mathml {caption=\"An equation\" width=50% alt=\"x equals one\" #eq:one display=block}\n")]
+    [InlineData("```mathml caption=\"An equation\" width=50% alt=\"x equals one\" #eq:one display=block\n")]
+    public void MarkdownParser_Parse_MathMlFence_ReadsTheAttributes(string opening)
+    {
+        // Act
+        var result = Parse(opening + Equation + "\n```\n");
+
+        // Assert: nothing is reported (display is an option of an equation), the caption does not replace the alt
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("An equation", InlineText.ToPlainText(figure.Caption));
+        Assert.Equal("x equals one", figure.Alt);
+        Assert.Equal("eq:one", figure.Label);
+        Assert.NotNull(figure.Picture.Width);
+        Assert.Contains(new KeyValuePair<string, string>("display", "block"), figure.Picture.Options!);
+    }
+
+    /// <summary>
+    ///     Proves that the caption is the alternative text when there is no <c>alt</c>, and that an extra class
+    ///     (<c>.draw</c>) is ignored.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MathMlFence_CaptionIsTheAltAndExtraClassesAreIgnored()
+    {
+        // Act
+        var result = Parse("```{.mathml .draw caption=\"An equation\"}\n" + Equation + "\n```\n");
+
+        // Assert
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("An equation", figure.Alt);
+    }
+
+    /// <summary>
+    ///     Proves that an attribute that is not an option of a picture is reported against "a MathML equation".
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MathMlFence_UnknownAttribute_NamesTheEquation()
+    {
+        // Act
+        var result = Parse("```{.mathml bogus=1}\n" + Equation + "\n```\n");
+
+        // Assert
+        Assert.IsType<FigureBlock>(Assert.Single(result.Document.Blocks));
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Contains("a MathML equation", note.Message, StringComparison.Ordinal);
+        Assert.Contains("bogus", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an empty MathML fence is still a figure (the renderer reports that it cannot be drawn), and that a
+    ///     MathML fence in a list item and in a block quotation is a figure like the other diagram fences.
+    /// </summary>
+    [Fact]
+    public void MarkdownParser_Parse_MathMlFence_EmptyAndNested()
+    {
+        // Act
+        var empty = Parse("```mathml\n```\n");
+        var nested = Parse("- Item\n\n  ```mathml\n  " + Equation + "\n  ```\n\n> ```mathml\n> " + Equation + "\n> ```\n");
+
+        // Assert
+        var figure = Assert.IsType<FigureBlock>(Assert.Single(empty.Document.Blocks));
+        Assert.Equal(string.Empty, figure.Picture.Text);
+        Assert.Empty(empty.Diagnostics);
+        Assert.Empty(nested.Diagnostics);
+        var list = Assert.IsType<ListBlock>(nested.Document.Blocks[0]);
+        Assert.IsType<FigureBlock>(list.Items[0].Blocks[1]);
+        var quote = Assert.IsType<BlockQuote>(nested.Document.Blocks[1]);
+        Assert.IsType<FigureBlock>(Assert.Single(quote.Blocks));
+    }
 }

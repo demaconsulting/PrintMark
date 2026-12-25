@@ -394,16 +394,23 @@ reported.
 
 A fence whose info string starts with `{` is read as an attribute block (`ParseAttributes` over the info and the
 arguments, whose braces are removed): its classes are the keys that start with a dot, and the first class that names a
-diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, `openscad`, `scad`, in
-any case; a model only with the class or the word `draw`, otherwise the block stays code) makes the block the same
-`FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the label (`#`) from the
-braces and the code block as the fallback. A brace fence with no such class stays code (its language is the first class,
-as before). The keys other than the classes, the label, `draw`, the picture options, and `caption`, `alt`, `width`, and
-`height`: `imageClass` and `format` are the attributes that only a Pandoc filter reads, and they are reported once for
-the block as `Info` with `PM0014` (they never fail a strict build); any other key is an attribute that nothing reads and
-is `PM0044`, as for an image (`ReportUnknownPictureAttributes`). The `background` of the Pandoc filter is an option of
-the picture that is applied, not an ignored attribute. A diagram in a footnote is replaced there by its text
-(`KeepNoteBlocks`), and that is also reported as `PM0026`, a warning, and an error when the targets are strict.
+diagram language (`DiagramKind`: `mermaid`, `plantuml`, `puml`, `vega-lite`, `vegalite`, `vl`, `mathml`, `mml`,
+`openscad`, `scad`, in any case; a model only with the class or the word `draw`, otherwise the block stays code) makes
+the block the same `FigureBlock` that the plain form gives, with the caption, the size, the alternative text, and the
+label (`#`) from the braces and the code block as the fallback. A brace fence with no such class stays code (its
+language is the first class, as before). The keys other than the classes, the label, `draw`, the picture options, and
+`caption`, `alt`, `width`, and `height`: `imageClass` and `format` are the attributes that only a Pandoc filter reads,
+and they are reported once for the block as `Info` with `PM0014` (they never fail a strict build); any other key is an
+attribute that nothing reads and is `PM0044`, as for an image (`ReportUnknownPictureAttributes`). The `background` of
+the Pandoc filter is an option of the picture that is applied, not an ignored attribute. A diagram in a footnote is
+replaced there by its text (`KeepNoteBlocks`), and that is also reported as `PM0026`, a warning, and an error when the
+targets are strict.
+
+A `mathml` (or `mml`) fence is the same `FigureBlock` with the extension `.mml`: the MathML text is the picture, so
+CanvasNet draws it exactly as it draws an `.mml` file, with the picture options (`display`, `width`, `alt`, `caption`).
+The default alternative text is "MathML equation" and an unknown attribute is reported against "a MathML equation".
+MathML that CanvasNet cannot draw (a syntax error, or an empty fence) is `PM0026` and shows the code block, and the
+layouter names the figure "The equation (.mml)" in its messages (`BlockLayouter.Describe`).
 
 #### Anchors of other files (`ResolveRelative`)
 

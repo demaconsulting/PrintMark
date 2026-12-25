@@ -793,9 +793,9 @@ sections:
 
           - id: PrintMark-MarkdownParser-Diagrams
             title: >-
-              The MarkdownParser shall turn a fenced code block of a diagram language (Mermaid, PlantUML, or Vega-Lite)
-              into a figure whose picture is the diagram text, with a caption, alternative text, and size from the
-              attributes after the language (with or without braces).
+              The MarkdownParser shall turn a fenced code block of a diagram language (Mermaid, PlantUML, Vega-Lite, or
+              MathML) into a figure whose picture is the diagram text, with a caption, alternative text, and size from
+              the attributes after the language (with or without braces).
             justification: |
               Diagrams written as text keep documentation reviewable and reproducible.
             tests:
@@ -1150,6 +1150,24 @@ sections:
               - MarkdownParser_Parse_PandocOnlyAttributes_AreInfoOnly
               - MarkdownParser_Parse_BraceFenceOfCode_StaysCode
               - MarkdownParser_Parse_DiagramInFootnote_IsPM0026
+
+          - id: PrintMark-MarkdownParser-MathMlFences
+            title: >-
+              The MarkdownParser shall read a fence whose language is `mathml` or `mml` (plain, or as the class of a
+              brace fence, in any case) as a figure whose picture is the MathML text with the extension `.mml`, with the
+              caption, the width, the alternative text (the `alt` attribute, else the caption, else "MathML equation"),
+              the label, and the picture options (such as `display`) of the attributes, keep the code block as the
+              fallback, name "a MathML equation" for an attribute that nothing reads (PM0044), and read an empty fence
+              and a fence in a list item or a block quotation as a figure as well.
+            justification: |
+              A MathML fence that is printed as a code listing without a report is silent wrong output, where the
+              equation file form draws the equation.
+            tests:
+              - MarkdownParser_Parse_MathMlFence_IsAnEquationFigure
+              - MarkdownParser_Parse_MathMlFence_ReadsTheAttributes
+              - MarkdownParser_Parse_MathMlFence_CaptionIsTheAltAndExtraClassesAreIgnored
+              - MarkdownParser_Parse_MathMlFence_UnknownAttribute_NamesTheEquation
+              - MarkdownParser_Parse_MathMlFence_EmptyAndNested
 
           - id: PrintMark-MarkdownParser-DocumentWideLinks
             title: >-

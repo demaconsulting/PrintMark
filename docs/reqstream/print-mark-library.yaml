@@ -3621,6 +3621,24 @@ sections:
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagram_BadSourceIsPM0026
           - PrintMarkLibraryFenceAndLinkParity_BraceDiagrams_AreDeterministicAndPdfACompliant
 
+      - id: PrintMark-Lib-MathMlFences
+        title: >-
+          The library shall draw a `mathml` fence (plain, or `{.mathml caption="..."}`) as an equation figure with the
+          caption, the width, and the alternative text of a picture, as the same file that the picture of an `.mml` file
+          gives, report MathML that cannot be drawn as PM0026 (an error in a strict project) and show its source, and
+          give the same file for the same input, which stays PDF/A and accessible with the alternative text.
+        tags: [system]
+        justification: |
+          Documents written for the Pandoc pipeline write equations in a `mathml` fence; printing them as a code listing
+          without a report is silent wrong output.
+        children:
+          - PrintMark-MarkdownParser-MathMlFences
+        tests:
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026
+          - PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant
+
       - id: PrintMark-Lib-DocumentWideLinks
         title: >-
           The library shall resolve a link `#anchor` that names no heading of its own file to the one heading of another

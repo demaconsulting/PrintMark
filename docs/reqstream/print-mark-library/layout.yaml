@@ -1178,6 +1178,8 @@ sections:
             tests:
               - LayoutSubsystem_FigureDiagram_MermaidDrawnWithCaption
               - LayoutSubsystem_FigureFallback_InvalidDiagram_SourceShownAsCode
+              - LayoutSubsystem_FigureDiagram_MathMlDrawnAsEquation
+              - LayoutSubsystem_FigureFallback_InvalidMathMl_SourceShownAsCode
             children:
               - PrintMark-ImageLibrary-Diagrams
 

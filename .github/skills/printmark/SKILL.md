@@ -85,7 +85,7 @@ examples before writing a key.
 | TeX math (`$x^2$`, `$$...$$ {#eq:id}`, `@eq:id`, `canvasnet-math`) | `markdown/math` |
 | Long names, IDs like SYS_REQ-001 (`break-tokens`), widths | `markdown/tables`, `theme/tables`, `theme/inline` |
 | Breaking long words (`<wbr>`, `&shy;`, the 5-rung ladder) | `markdown/spans`, `markdown/tables`, `theme/inline` |
-| Images, diagrams, PDF pages, slides, and models as figures | `markdown/figures` and its child cards |
+| Images, diagrams, PDF pages, slides, and models as figures; `mathml` fences | `markdown/figures` and its child cards |
 | Pandoc Markdown (`(a)` lists, `{-}` headings, `\newpage`, line blocks) | `markdown/pandoc` |
 | Theme: look of the pages | `theme` and its child cards |
 | Header and footer | `theme/header-footer` |

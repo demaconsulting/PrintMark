@@ -33,7 +33,8 @@ examples:
       See @eq:expected: a build that fails once in ten runs takes $1.11$ times as long.
 ---
 TeX math is written between dollar signs with the rules of Pandoc (`tex_math_dollars`) and drawn as vector graphics:
-paths and real text in the bundled math font, never an image. The document [[#document]] uses every form.
+paths and real text in the bundled math font, never an image. MathML is a `mathml` fence or an `.mml` file, see
+[[markdown/figures]]. The document [[#document]] uses every form.
 
 ## Syntax
 

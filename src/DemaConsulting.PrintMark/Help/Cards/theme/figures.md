@@ -77,8 +77,8 @@ examples:
         <circle cx="60" cy="30" r="15" fill="#369"/>
       </svg>
 ---
-A figure is a picture or diagram on a line of its own, see [[markdown/figures]]. The `figure` style
-places it, and the `caption` style styles the caption text. The theme [[#theme]] changes both;
+A figure is a picture, diagram, or equation on a line of its own, see [[markdown/figures]]. The
+`figure` style places it, and the `caption` style styles the caption text. The theme [[#theme]] changes both;
 [[#project]] applies it to [[#map]], which shows [[#picture]].
 
 ## Figure

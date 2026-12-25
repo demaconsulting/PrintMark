@@ -1519,6 +1519,20 @@ The brace form of diagram fences and the links to headings of other files are in
   bytes, the PDF/A level (a3a, a3b, a3u) and the conformance letter are in the metadata, and there is no PDF/A or
   accessibility finding.
 
+The `mathml` fence is in the same file (`PrintMark-Lib-MathMlFences`):
+
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreEquationFiguresNotListings`: the two fences of the issue, compiled
+  as a strict project, are two Figure elements (alternative texts "MathML equation" and "An equation") with one numbered
+  caption, no listing, no MathML text, no report, and no accessibility finding.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_IsTheSameFileAsThePicture`: the fence with a caption and a width gives
+  the same bytes as `![An equation](x.mml){width=40%}`, and `alt=` is the alternative text of the figure.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFence_CannotBeDrawn_IsPM0026`: text that is not MathML, unfinished MathML,
+  and an empty fence are one PM0026 error in a strict project, on the line of the fence, with the source shown as code
+  and no Figure element.
+- `PrintMarkLibraryFenceAndLinkParity_MathMlFences_AreDeterministicAndPdfACompliant`: two compiles give the same bytes,
+  at the PDF/A levels a3a, a3b, and a3u, with the alternative text on both Figure elements and no PDF/A or accessibility
+  finding.
+
 #### TeX math
 
 The scenarios are in `PrintMarkLibraryMathTests.cs` (the library, in memory and through a contained scope),

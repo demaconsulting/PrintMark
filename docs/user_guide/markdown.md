@@ -33,7 +33,7 @@ readable text and is reported with a diagnostic, so a build never fails because 
 | Simple, headerless, and multiline tables | A real table as well, see *Pandoc Syntax* |
 | An image alone in a paragraph | A figure with a caption, see *Figures* |
 | An image inside a sentence | A picture drawn on the line, see *Pictures Inside a Sentence* |
-| A fenced `mermaid`, `plantuml`, or `vega-lite` block | A drawn diagram, see *Diagrams* |
+| A fenced `mermaid`, `plantuml`, `vega-lite`, or `mathml` block | A drawn diagram or equation, see *Diagrams* |
 | A fenced div, `::: warning` | An admonition box, see *Admonitions* |
 | Links, autolinks, and bare addresses | Clickable links in the link color, see *Links, Contents, and Bookmarks* |
 
@@ -489,9 +489,10 @@ also holds a bracketed span are dropped.
 
 ## Diagrams
 
-A fenced block whose language is `mermaid`, `plantuml` (or `puml`), or `vega-lite` (or `vegalite`, `vl`) is drawn as a
-figure, and so is one whose language is `openscad` and that has the class `draw`. The attributes after the language are
-the same as for images, with or without braces, and `caption` replaces the alternative text as the caption:
+A fenced block whose language is `mermaid`, `plantuml` (or `puml`), `vega-lite` (or `vegalite`, `vl`), or `mathml` (or
+`mml`, an equation) is drawn as a figure, and so is one whose language is `openscad` and that has the class `draw`. The
+attributes after the language are the same as for images, with or without braces, and `caption` replaces the alternative
+text as the caption:
 
 ````markdown
 ```mermaid {caption="Build flow" width=70%}
@@ -515,6 +516,16 @@ The attributes that only a Pandoc filter reads, `imageClass` and `format`, have 
 are reported as information (`PM0014`) that never fails a strict build; `theme`, `scale`, `size`, `background`, and
 `param-NAME` are applied, see *Picture Options*. An attribute that nothing reads is `PM0044`. A diagram in a footnote
 cannot be drawn, because a footnote holds no figure: that is `PM0026` too.
+
+A `mathml` fence draws an equation, the same as `![An equation](x.mml)` with the MathML in the file. The `caption`,
+`width`, `alt`, and `display` attributes work as above, and without `alt` the alternative text is the caption, or
+"MathML equation" when there is no caption. `{.mathml}` and `{.mml}` work in the Pandoc form:
+
+````markdown
+```{.mathml caption="An equation" width=50%}
+<math><mi>y</mi><mo>=</mo><mn>2</mn></math>
+```
+````
 
 A diagram with an error in its source, or a chart whose data file (or a diagram whose include) is missing or refused by
 the file access mode, cannot

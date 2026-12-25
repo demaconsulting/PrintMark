@@ -481,6 +481,14 @@ and `Navigation/MarkdownParserDocumentWideLinkTests.cs`:
 - `MarkdownParser_Parse_BraceFenceOfCode_StaysCode` and `MarkdownParser_Parse_DiagramInFootnote_IsPM0026`
   (`PrintMark-MarkdownParser-BraceDiagrams`): `{.cs}` is code with its language and no report; a diagram in a footnote
   is PM0026, a warning, and an error with the strict targets.
+- `MarkdownParser_Parse_MathMlFence_IsAnEquationFigure`, `MarkdownParser_Parse_MathMlFence_ReadsTheAttributes`,
+  `MarkdownParser_Parse_MathMlFence_CaptionIsTheAltAndExtraClassesAreIgnored`,
+  `MarkdownParser_Parse_MathMlFence_UnknownAttribute_NamesTheEquation`, and
+  `MarkdownParser_Parse_MathMlFence_EmptyAndNested` (`PrintMark-MarkdownParser-MathMlFences`): `mathml`, `MathML`,
+  `mml`, and the brace classes (after other classes too) are a figure with the extension `.mml`, the text, and the
+  default alt "MathML equation"; `caption`, `width`, `alt`, `#label`, and `display` are read and nothing is reported;
+  the caption is the alt without `alt=`; an unknown attribute is PM0044 naming "a MathML equation"; an empty fence and a
+  fence in a list item and a block quotation are figures.
 - `MarkdownParser_Parse_AnchorOfOneOtherFile_ResolvesToThatHeading` and
   `MarkdownParser_Parse_CustomIdOfOtherFile_Resolves` (`PrintMark-MarkdownParser-DocumentWideLinks`): the heading of
   another file that comes before or after, by anchor, custom identifier, or automatic anchor, is the destination, with
