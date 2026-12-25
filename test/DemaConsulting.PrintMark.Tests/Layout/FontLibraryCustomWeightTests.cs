@@ -44,7 +44,7 @@ public class FontLibraryCustomWeightTests
     /// <summary>
     ///     Proves that the faces of the weight slots are loaded with the weight and slant of their slot and that a request
     ///     for a weight gives the face of that slot, or the nearest face by CSS rules where the family has none: below 400
-    ///     the lighter faces first, from 600 up the heavier ones first (so 700 gets the extra-bold face when bold is missing).
+    ///     the lighter faces first, above 500 the heavier ones first (so 700 gets the extra-bold face when bold is missing).
     /// </summary>
     [Theory]
     [InlineData(300, "light.ttf")]

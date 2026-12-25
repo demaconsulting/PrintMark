@@ -58,8 +58,8 @@ public class FontLibraryWeightTests
     }
 
     /// <summary>
-    ///     Proves that a family with a regular and a bold face gives the regular face below 600 and the bold face from
-    ///     600 up.
+    ///     Proves that a family with a regular and a bold face gives the regular face up to 500 and the bold face from
+    ///     501 up (CSS: above 500 the heavier faces come first).
     /// </summary>
     [Theory]
     [InlineData("Liberation Sans", 100, 400)]

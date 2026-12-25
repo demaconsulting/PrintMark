@@ -6,8 +6,8 @@ namespace DemaConsulting.PrintMark.Tests.Layout;
 ///     Tests for the <c>font-weight</c> of SVG text in the SVG translator: a number from 1 to 1000 or a keyword
 ///     (<c>normal</c>, <c>bold</c>, <c>bolder</c>, <c>lighter</c>) selects the face of the family whose weight is nearest to
 ///     it through the weight request of the font library, so that Montserrat Light, Regular, Bold, and ExtraBold are drawn
-///     for 300, 400, 700, and 800, while a family with a regular and a bold face gives the regular face below 600 and the
-///     bold face from 600 up.
+///     for 300, 400, 700, and 800, while a family with a regular and a bold face gives the regular face up to 500 and the
+///     bold face from 501 up.
 /// </summary>
 public class SvgTranslatorFontWeightTests
 {
@@ -70,8 +70,8 @@ public class SvgTranslatorFontWeightTests
     }
 
     /// <summary>
-    ///     Proves that a family with only a regular and a bold face draws the regular face for weights below 600 and the bold
-    ///     face from 600 up, whatever the number: Liberation Sans for the weights of a heading and of a footnote.
+    ///     Proves that a family with only a regular and a bold face draws the regular face for weights up to 500 and the bold
+    ///     face from 501 up, whatever the number: Liberation Sans for the weights of a heading and of a footnote.
     /// </summary>
     [Theory]
     [InlineData("100", 400)]
