@@ -1,3 +1,5 @@
+using DemaConsulting.PrintMark.Theming;
+
 namespace DemaConsulting.PrintMark.Project;
 
 /// <summary>
@@ -8,7 +10,11 @@ namespace DemaConsulting.PrintMark.Project;
 /// <param name="Subject">The subject (from <c>subject</c>, else <c>description</c>), or null.</param>
 /// <param name="Keywords">The keywords; empty when there are none.</param>
 /// <param name="Language">The language tag (from <c>language</c>, else <c>lang</c>), or null.</param>
-internal sealed record PdfInfo(string? Title, string? Author, string? Subject, IReadOnlyList<string> Keywords, string? Language);
+/// <param name="PdfTitle">
+///     The title of the PDF information that the <c>pdf-title</c> template expanded to, or null when there is no
+///     <c>pdf-title</c> (or it was not expanded yet) and <paramref name="Title"/> is the PDF title.
+/// </param>
+internal sealed record PdfInfo(string? Title, string? Author, string? Subject, IReadOnlyList<string> Keywords, string? Language, string? PdfTitle = null);
 
 /// <summary>
 ///     Builds, layers, and interprets the metadata tree of a document.
@@ -27,6 +33,11 @@ internal sealed record PdfInfo(string? Title, string? Author, string? Subject, I
 /// </remarks>
 internal static class DocumentMetadata
 {
+    /// <summary>
+    ///     The metadata key of the template for the title of the PDF information.
+    /// </summary>
+    internal const string PdfTitleKey = "pdf-title";
+
     /// <summary>
     ///     Converts a YAML tree to a metadata value; the plain word <c>none</c> becomes empty text ("deliberately empty").
     /// </summary>
@@ -110,6 +121,64 @@ internal static class DocumentMetadata
         var author = authors.Count == 0 ? null : string.Join(", ", authors);
 
         return new PdfInfo(title, author, subject, Keywords(metadata), language);
+    }
+
+    /// <summary>
+    ///     Expands the <c>pdf-title</c> template of the metadata, the title of the PDF information (and of the XMP
+    ///     metadata) when the document wants one that differs from <c>title</c>, such as a document number and a title.
+    /// </summary>
+    /// <remarks>
+    ///     The template is a field template like the cells of a page header, against the metadata: <c>title</c> falls back
+    ///     to <paramref name="fallbackTitle"/> (the first heading, else the first file name) when the metadata has none, a
+    ///     missing field is reported like in a header cell (PM0015, a warning in strict mode), and a late field such as
+    ///     <c>{page}</c> is a PM0016 error. White space of the result is collapsed to single spaces. The result is
+    ///     <see langword="null"/>, and <c>title</c> is the PDF title, when there is no template, when the expansion
+    ///     reported an error, or when it came out empty (which is reported).
+    /// </remarks>
+    /// <param name="metadata">The layered metadata.</param>
+    /// <param name="fallbackTitle">The title that fields use when the metadata has none.</param>
+    /// <param name="constants">The theme constants, or null for none.</param>
+    /// <param name="strict">Whether a missing field is a warning.</param>
+    /// <param name="diagnostics">Receives the problems of the expansion.</param>
+    /// <param name="source">The file that holds the project, for diagnostics; may be null.</param>
+    /// <returns>The title, or null when <c>title</c> is the PDF title.</returns>
+    public static string? ExpandPdfTitle(
+        MetaMap metadata,
+        string fallbackTitle,
+        IReadOnlyDictionary<string, string>? constants,
+        bool strict,
+        List<Diagnostic> diagnostics,
+        string? source)
+    {
+        var template = TextOf(metadata, PdfTitleKey);
+        if (template is null)
+        {
+            return null;
+        }
+
+        var values = TextOf(metadata, "title") is null && fallbackTitle.Length > 0
+            ? metadata.With("title", new MetaScalar(fallbackTitle))
+            : metadata;
+        var errorsBefore = diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+        var expanded = FieldTemplate.Expand(template, new FieldContext(values, null, strict, constants), diagnostics, source);
+        if (diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error) > errorsBefore)
+        {
+            return null;
+        }
+
+        var title = string.Join(' ', expanded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length > 0)
+        {
+            return title;
+        }
+
+        diagnostics.Add(new Diagnostic(
+            strict ? DiagnosticSeverity.Warning : DiagnosticSeverity.Info,
+            DiagnosticCodes.MissingField,
+            $"The '{PdfTitleKey}' template '{template}' expands to nothing; the title is used for the PDF information instead.",
+            source,
+            null));
+        return null;
     }
 
     /// <summary>

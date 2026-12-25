@@ -189,6 +189,13 @@ internal static class ProjectLoader
         var themeAssets = new ThemeAssets();
         var configurationFiles = new[] { rootPath, model.Path }.Where(file => !string.IsNullOrEmpty(file)).Select(file => file!).Distinct(StringComparer.Ordinal).ToList();
         var theme = BuildTheme(scope, model, overrides, diagnostics, themeAssets, configurationFiles, out var themeTree);
+
+        // The template for the PDF title needs the theme constants; a title given on the command line (or in the overrides) is the title as is
+        if (overrides.Title is null)
+        {
+            info = info with { PdfTitle = DocumentMetadata.ExpandPdfTitle(metadata, fallbackTitle, theme.Constants, strict, diagnostics, SourceOf(model.Path)) };
+        }
+
         var themeResolver = themeAssets.In(scope);
         var customFonts = CustomFonts.Load(theme.Fonts.Values, themeResolver, diagnostics);
         var images = new ImageLibrary(scope, model.ResourcePath, null, null, themeAssets.IsEmpty ? null : themeResolver);

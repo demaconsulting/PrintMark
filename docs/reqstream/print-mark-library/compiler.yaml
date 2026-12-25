@@ -852,6 +852,21 @@ sections:
               - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_FillsWhatTheOptionsLeaveUnset
               - PrintMarkCompiler_Compile_PlainSourcesFrontMatter_ProblemsAreReportedLikeInAProject
 
+          - id: PrintMark-Compiler-PdfTitle
+            title: >-
+              The Compiler shall write the title of the PDF information and of the XMP metadata from the `pdf-title`
+              template of the metadata of a project or of the front matter of plain sources, expanded with the theme
+              constants, in this order of precedence: the title option, the title of the overrides, the template, the
+              title of the document, so that both titles agree and the file stays valid PDF/A and PDF/UA, while the
+              fields of the page furniture keep reading `title`.
+            justification: |
+              The title that a reader shows and an archive indexes is often longer than the title printed in the header
+              (a document number and a subtitle); the build must be able to set it from the metadata, and a title given
+              on the command line must still win because it is the last word of the person who runs the build.
+            tests:
+              - PrintMarkCompiler_CompileProject_PdfTitle_SetsInfoAndXmpTitle
+              - PrintMarkCompiler_PdfTitle_Precedence_OptionsAndOverridesWinOverTheTemplate
+
           - id: PrintMark-Compiler-StrictMode
             title: >-
               The Compiler shall report a link to a heading or file of the document that cannot be found as an error

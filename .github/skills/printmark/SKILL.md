@@ -77,7 +77,7 @@ examples before writing a key.
 | Project file, its keys, and the kinds of parts | `project`, `project/schema`, `project/parts` |
 | A `definition.yaml` (Pandoc defaults) project | `project/pandoc` |
 | Add a document, section, or other part to a project | `project/parts` |
-| Title, author, date, and fields such as `{title}` | `metadata`, `metadata/fields` |
+| Title, author, date, fields such as `{title}`, the PDF title (`pdf-title`) | `metadata`, `metadata/fields` |
 | What Markdown renders (tables, code, figures, links) | `markdown` and its child cards |
 | Definition lists, task lists, superscript and subscript | `markdown/lists` |
 | Footnotes and inline notes | `markdown/footnotes` |

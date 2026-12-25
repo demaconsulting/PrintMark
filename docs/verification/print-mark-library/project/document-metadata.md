@@ -74,6 +74,14 @@ that changes when a copy is made, or a wrong mapping to the PDF information is a
   description or `lang`, a blank title and author give nothing, and the preferred key wins when both are set.
 - `DocumentMetadata_ToPdfInfo_AuthorShapes_MapToNames`: one text, a list of texts, a list of maps with a name, one map
   with a name, and a mixed list in which blank and nameless entries are skipped each give the joined names.
+- `DocumentMetadata_ExpandPdfTitle_NoTemplate_GivesNothing`: metadata without `pdf-title` gives no title and no
+  diagnostic, and `ToPdfInfo` still maps `title`.
+- `DocumentMetadata_ExpandPdfTitle_Template_ExpandsLikeAHeaderCell`: fields, a conditional group that drops with its
+  field, the heading as the fallback `title`, a theme constant, and collapsed white space.
+- The edge cases through a project (`PrintMarkCompiler_CompileProject_PdfTitle_EdgeCases_FollowHeaderCellRules` and
+  `PrintMarkCompiler_CompileProject_PdfTitle_BadFields_AreReportedAsInHeaderCells` in the Compiler tests): an empty
+  result falls back to `title` with a note, a missing field is a note and a strict warning, and a late field is a
+  PM0016 error.
 
 The parsing of front matter from a Markdown file is not a scenario of this unit: it is verified by
 `MarkdownParser_Parse_FrontMatter_SurfacedWithOffsetAndNotPrinted` in `MarkdownParserTests.cs`, which belongs to the

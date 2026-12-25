@@ -1503,6 +1503,32 @@ public class PrintMarkLibraryTests
     }
 
     /// <summary>
+    ///     Proves that a <c>pdf-title</c> template in the front matter becomes the title of the information dictionary and
+    ///     of the XMP metadata alike, that the page furniture and the outline keep the plain title, that the file is valid
+    ///     PDF/A-3 and PDF/UA, and that a title option wins.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle()
+    {
+        // Arrange
+        const string Markdown = "---\ntitle: Product Requirements\ndocnumber: TBD-1.0\npdf-title: \"{docnumber} {title}{? - {subtitle}}\"\ndate: 2026-11-30\n---\n\n# Product Requirements\n\nText\n";
+        var options = new CompileOptions { PdfA = PdfALevel.A3u, CompressStreams = false };
+
+        // Act
+        using var pdf = Compile(Markdown, options, out var result);
+        using var overridden = Compile(Markdown, new CompileOptions { Title = "Option", CompressStreams = false });
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal("TBD-1.0 Product Requirements", pdf.Document.Info.Title);
+        Assert.Equal("TBD-1.0 Product Requirements", pdf.Document.GetXmpInfo()?.Title);
+        Assert.Equal(["Product Requirements"], pdf.Document.Outline.Descendants().Select(item => item.Title));
+        Assert.Empty(PdfAChecker.Check(pdf.Document));
+        Assert.Equal(1, pdf.Document.GetXmpInfo()?.PdfUaPart);
+        Assert.Equal("Option", overridden.Document.Info.Title);
+    }
+
+    /// <summary>
     ///     Proves that a file made with the default options names the library and the release that made it, in the
     ///     information dictionary and in the XMP metadata alike, without the build metadata of the version.
     /// </summary>

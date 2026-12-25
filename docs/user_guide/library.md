@@ -407,7 +407,9 @@ compiled it is the metadata of the project (which includes the front matter), an
 their YAML front matter, read the same way (a broken block is a warning, and a language that is not a language tag is an
 error). The options are set when
 the object is created, and the keyword list is copied at that moment, so one instance can be shared and a list that you
-change later has no effect.
+change later has no effect. The PDF title is the `Title` option, else (and also in the `Title` of
+`ProjectOverrides`, which wins too) the `pdf-title` template of the metadata, else the title above; see *Metadata and
+Fields*.
 
 ### Installed Fonts
 

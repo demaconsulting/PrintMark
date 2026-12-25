@@ -351,6 +351,9 @@ with an independent reader.
 - `PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp` (`PrintMark-Lib-Metadata`): Title, author, subject,
   keywords, language, and date are in the information dictionary and the XMP metadata (with XML characters escaped);
   without a title option the title is the first level-1 heading, then the name of the source.
+- `PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle` (`PrintMark-Lib-Metadata`): A `pdf-title`
+  template in the front matter is the title of the information dictionary and of the XMP metadata, the outline keeps
+  the heading, the file is valid PDF/A-3 and PDF/UA, and a title option wins.
 - `PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata` (`PrintMark-Lib-Metadata`): A file
   made with the default options has the producer `DemaConsulting.PrintMark` followed by a space and the release
   version of the library assembly without the commit after the plus sign, and the XMP producer and creator tool equal

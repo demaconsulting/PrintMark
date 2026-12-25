@@ -778,7 +778,8 @@ sections:
           The library shall record the title, author, subject, keywords, and language that the caller gives, and the
           creation date when the caller gives one (or the fixed date of the PDF/A and attachment exception of the
           deterministic output), in the PDF file, shall name itself and its version as the producer, and shall derive
-          a title when none is given.
+          a title when none is given, and shall set the title of the PDF information from a `pdf-title` template of the
+          metadata when the document has one.
         tags: [system]
         justification: |
           Metadata identifies a document in file managers and archives, and the title and language are required for an
@@ -790,8 +791,10 @@ sections:
           - PrintMark-Rendering-MetadataCreationDate
           - PrintMark-Rendering-MetadataEscaping
           - PrintMark-Compiler-Title
+          - PrintMark-Compiler-PdfTitle
         tests:
           - PrintMarkLibrary_Metadata_Options_AreWrittenToInfoAndXmp
+          - PrintMarkLibrary_Metadata_PdfTitle_FrontMatterTemplateSetsInfoAndXmpTitle
           - PrintMarkLibrary_Metadata_Producer_NamesTheLibraryVersionWithoutBuildMetadata
           - PrintMarkLibrary_PdfA_WithoutDate_RecordsTheFixedDateAndNeverTheClock
 
