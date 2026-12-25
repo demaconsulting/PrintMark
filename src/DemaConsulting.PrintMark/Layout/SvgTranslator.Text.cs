@@ -414,7 +414,7 @@ internal sealed partial class SvgTranslator
     {
         if (face.FindMissing(text) is [var codePoint, ..])
         {
-            throw new SvgUnsupportedException($"the text has the character U+{codePoint:X4}, which the bundled fonts do not have");
+            throw new SvgUnsupportedException($"the text has the character U+{codePoint:X4}, which no font has (not the bundled fonts, the fallback fonts of the theme, or the installed fonts that are on)");
         }
     }
 }

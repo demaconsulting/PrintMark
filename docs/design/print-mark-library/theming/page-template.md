@@ -89,8 +89,11 @@ cases are:
 | `SignatoriesLayer` | the signatory blocks (groups, columns, title, anchors, layout, rows, continuation) |
 | `RowLayer`, `RuleLayer` | the lowered form of a header or footer row and of its rule |
 
-Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans, and the scale, rise,
-and drop of superscripts and subscripts, 0.7, 0.35, and 0.15 by default), `HeadingNumbering` (`Enabled`, `Format`,
+Other values of a theme file kept in this unit: `Typography` (kerning, justify, widows, orphans, the scale, rise,
+and drop of superscripts and subscripts, 0.7, 0.35, and 0.15 by default, `BreakTokens`, and `FallbackFonts`: the names
+of the theme fonts that draw the characters that no bundled font has, in order, empty by default; the list is kept as a
+private read-only copy, `with` copies keep the snapshot, and the record compares and hashes the list by content, so two
+themes read from the same text are equal), `HeadingNumbering` (`Enabled`, `Format`,
 `Depth`, and `Gap`), `LevelGaps` (a distance for each level, see below), `FontSpec` (family and the file of each face of
 a custom family), and `ThemeDefaults` (the masters for content, cover, table of contents, and back cover parts, and an
 optional master for inserted blank pages).

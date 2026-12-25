@@ -214,7 +214,8 @@ destination inside the document.
 - **Never fail on Markdown**: Markdown has no syntax errors; unsupported constructs and unusable pictures degrade to
   text and are reported (a comment of HTML is the one construct that is dropped without a report). Mistakes in project
   and theme files are reported with a file and a line. A character that none of the fonts has (neither the font of the
-  text nor any face of the fallback chain, so not a check mark, an arrow, a mathematical symbol, or an emoji) is
+  text nor any face of the fallback chain, so not a check mark, an arrow, a mathematical symbol, or an emoji, and not a
+  character of a font that the theme names in `typography.fallback-fonts`) is
   replaced by a question mark, and each distinct such character is reported once as a warning (`PM0035`, an error in a
   strict project); the zero-width characters that only allow or forbid a line break, and the soft hyphen, are not
   reported.

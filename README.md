@@ -65,8 +65,10 @@ PrintMark provides:
   appendices (A, B, C with A.1) by a part key or a `{.appendix}` heading class
 - 🏷️ **Tagged and Accessible**: PDF/UA structure and embedded fonts (Liberation and Noto, with a fallback chain that
   draws symbols and emoji), so the output does not depend on
-  installed fonts unless you ask for them: `--system-fonts` lets an installed font that may be embedded draw a
-  character that no bundled font has (CJK, Hangul, Thai), as the last resort, with a note for each font used; the
+  installed fonts unless you ask for them: a theme can ship a font for the characters that no bundled font has (CJK,
+  Hangul) with `typography.fallback-fonts`, drawn only for those characters and the same on every machine, and
+  `--system-fonts` lets an installed font that may be embedded draw what is still missing, as the last resort, with a
+  note for each font used; the
   sample documents are validated against PDF/UA-1 with veraPDF in CI
 - 🗄️ **PDF/A-3**: `--pdfa a3a`, `a3b`, or `a3u` selects the conformance level; `--attach-sources` embeds the Markdown
   sources, and `attachments: {project-files: true}` in the project embeds the project and theme files; the sample

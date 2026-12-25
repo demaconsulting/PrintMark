@@ -150,7 +150,8 @@ name. A font name that is neither bundled nor defined is an error (`PM0018`).
 Whatever font a style uses, each character that the font lacks is drawn with the first face of a fixed fallback chain
 that has it: Liberation (Sans, Serif, or Mono, as the font asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
 Sans Symbols 2, and Noto Emoji. A custom font therefore needs no check marks, arrows, or emoji of its own. Only a
-character that no font of the chain has is replaced by a question mark and reported (`PM0035`). The same chain serves
+character that no font of the chain has is replaced by a question mark and reported (`PM0035`), unless the theme names
+a font for it (see *Fallback Fonts*). The same chain serves
 the text of diagrams and SVG pictures, where the common names in a `font-family` list map to the Liberation families
 (Arial, Helvetica, Segoe UI, Verdana, and `sans-serif` to Liberation Sans; Times New Roman, Georgia, and `serif` to
 Liberation Serif; Courier New, Consolas, and `monospace` to Liberation Mono). Fonts that are installed on the machine
@@ -173,6 +174,35 @@ subset, so the PDF file embeds only the glyphs that the document shows. A few ca
 The `fonts` of the `overrides` key of a project work the same way, with the folder of the project file in place of the
 folder of the theme file: a face path is looked for next to the project file, then in the `resource-path`. Even so, keep
 the `fonts` of a design in a theme file, and use `overrides` for the few values that a build changes.
+
+### Fallback Fonts
+
+The bundled fonts have no CJK ideographs, kana, or Hangul. A theme can supply a font for them and put it at the end of
+the fallback chain with `fallback-fonts` of `typography`, so that only the characters that nothing else has are drawn
+with it and the Latin text keeps the font of its style:
+
+```yaml
+fonts:
+  Cjk:
+    regular: fonts/NotoSansJP-Regular.ttf
+typography:
+  fallback-fonts: [Cjk]
+```
+
+The value is a list of names of families that the theme defines under `fonts`, one name, or `none` (which clears a list
+that a lower theme layer set). The chain for a character is: the font of the style, the bundled fonts, the fallback
+fonts in the order of the list (the first one that has the character draws it), the installed fonts when you chose
+`--system-fonts`, and then a question mark with `PM0035`. The font files are read through the same file access as every
+other font of the theme, so the PDF file is the same on every machine and on every build, a CI build or a release build
+needs no installed font, and `--strict` passes. The fonts work everywhere text is drawn: body text, headings, tables,
+captions, headers and footers, mathematics, and the text of diagrams and SVG pictures that are drawn as vector
+graphics. Only the glyphs that the document draws are embedded, so a large font adds only those glyphs. A bold or italic
+request uses the matching face of the family when the theme defines it, else the regular face.
+
+A name that the theme does not define under `fonts` is an error that names the key and the name, and a font file that
+cannot be read or used is `PM0018`; in both cases the characters stay question marks and are reported as `PM0035`. Use a
+font whose license allows embedding in a PDF file (a font that forbids it is `PM0018`); Noto Sans JP, for example, is
+licensed under the SIL Open Font License.
 
 ## Constants
 
@@ -231,6 +261,7 @@ A constant that is not defined expands to nothing and is reported (`PM0015`) as 
 | `superscript-rise` | How far a superscript is raised, as a multiple of the size around it; 0 to 1, default 0.35 |
 | `subscript-drop` | How far a subscript is lowered, as a multiple of the size around it; 0 to 1, default 0.15 |
 | `break-tokens` | `true` lets a word wider than a line break at natural points; default `false`; see *Tables* |
+| `fallback-fonts` | Theme fonts (names under `fonts`, or `none`) for characters no bundled font has; see below |
 
 With `justify` the lines of a paragraph reach both margins, and the space between the words grows to make them. The
 figure sets one paragraph both ways:

@@ -269,22 +269,26 @@ internal sealed partial class BlockLayouter
     }
 
     /// <summary>
-    ///     Words the message about a character that no font has. With installed fonts off, a character of a script that
-    ///     installed fonts commonly cover (CJK, Hangul, Thai, Devanagari, Arabic, and so on) gets the suggestion to turn them on.
+    ///     Words the message about a character that no font has. A character of a script that fonts commonly cover (CJK,
+    ///     Hangul, Thai, Devanagari, Arabic, and so on) gets the suggestions to name a theme font that has it (the output
+    ///     stays the same on every machine) and, with installed fonts off, to turn them on.
     /// </summary>
     /// <param name="codePoint">The Unicode scalar value of the character.</param>
     /// <returns>The message.</returns>
     private string MissingGlyphMessage(int codePoint)
     {
         var name = $"U+{codePoint.ToString("X4", CultureInfo.InvariantCulture)}";
+        var theme = _fonts.HasThemeFallbackFonts ? " or the fallback fonts of the theme" : string.Empty;
         if (_fonts.UsesSystemFonts)
         {
-            return $"The character {name} is not in any of the bundled fonts or of the installed fonts that may be embedded, and was replaced by '?'.";
+            return $"The character {name} is not in any of the bundled fonts{theme} or of the installed fonts that may be embedded, and was replaced by '?'.";
         }
 
-        var message = $"The character {name} is not in any of the bundled fonts and was replaced by '?'.";
+        var message = $"The character {name} is not in any of the bundled fonts{theme} and was replaced by '?'.";
+        var themeAdvice = _fonts.HasThemeFallbackFonts ? "add a font that has it to" : "name a font that has it in";
         return SystemFonts.ScriptOf(codePoint) is { } script
-            ? $"{message} It is {script} text: use --system-fonts (CompileOptions.UseSystemFonts) to draw it with an installed font; "
+            ? $"{message} It is {script} text: {themeAdvice} 'typography.fallback-fonts' of the theme (the font is read from the theme, so the output is the same on every machine), "
+                + "or use --system-fonts (CompileOptions.UseSystemFonts) to draw it with an installed font; "
                 + "the output then depends on the fonts installed on the machine that builds the document."
             : message;
     }

@@ -413,12 +413,15 @@ change later has no effect.
 
 `UseSystemFonts` is off by default: no installed font is consulted, and the output is the same on every machine. A
 character that no bundled and no theme font has (a CJK ideograph, a Hangul syllable, a Thai letter) is then replaced by
-a question mark and reported as `PM0035`, whose message suggests the option. With `UseSystemFonts = true`, an installed
-font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts and the
-fonts of the theme still decide everything they have, so a document that they cover gives the same bytes with and
-without the option. Each installed font that was used is reported once as `DiagnosticCodes.SystemFontUsed` (`PM0046`,
-severity `Info`, never an error in a strict project), with the family, the file name, and the characters, because the
-document now depends on the machine that builds it. A character that no installed font has stays `PM0035`.
+a question mark and reported as `PM0035`, whose message suggests, first, naming a font in `typography.fallback-fonts` of
+the theme (the font is read through `CompileOptions.Resources` or the project like any font of a theme, so the output
+stays the same on every machine; see *Fallback Fonts* in *Themes*) and then the option. With `UseSystemFonts = true`, an
+installed font that may be embedded in a PDF file draws such a character, and only such a character: the bundled fonts
+and the fonts of the theme (also its fallback fonts) still decide everything they have, so a document that they cover
+gives the same bytes with and without the option. Each installed font that was used is reported once as
+`DiagnosticCodes.SystemFontUsed` (`PM0046`, severity `Info`, never an error in a strict project), with the family, the
+file name, and the characters, because the document now depends on the machine that builds it. A character that no
+installed font has stays `PM0035`.
 
 ```csharp
 using DemaConsulting.PrintMark;

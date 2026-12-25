@@ -59,6 +59,27 @@ sections:
                   - ThemeBinder_Bind_Fonts_DefineFamiliesAndReportUnknownOnes
                   - ThemeBinder_Bind_Styles_OverrideOnlyWhatTheyName
 
+              - id: PrintMark-ThemeBinder-FallbackFonts
+                title: >-
+                  The ThemeBinder shall bind `fallback-fonts` of the typography section as the names of the fonts that
+                  the theme defines, in order, accepting a list, a single name, `none`, and an empty list (which clear
+                  the fonts of a lower layer), matching a name to a defined font without regard to case, dropping a
+                  repeated name, and reporting a name that no font of the theme has as an error that names the key and
+                  the name, and a value that is not a name or a list of names.
+                justification: |
+                  A fallback font that the theme does not define can never be loaded; the author has to be told which
+                  name is wrong, while the other names keep working, and a later layer must be able to remove the
+                  fonts that an earlier one named.
+                tests:
+                  - ThemeBinder_FallbackFonts_Default_IsEmpty
+                  - ThemeBinder_FallbackFonts_ListAndSingleName_BindInOrder
+                  - ThemeBinder_FallbackFonts_UnknownName_IsReportedAndDropped
+                  - ThemeBinder_FallbackFonts_DuplicateName_IsDropped
+                  - ThemeBinder_FallbackFonts_NoneAndEmptyList_ClearTheList
+                  - ThemeBinder_FallbackFonts_Layers_ChildNamesTheFontOfTheParentAndListsReplace
+                  - ThemeBinder_FallbackFonts_WrongShape_IsReportedAndKeepsTheInheritedValue
+                  - ThemeBinder_FallbackFonts_Typography_IsASnapshot
+
               - id: PrintMark-ThemeBinder-Typography
                 title: >-
                   The ThemeBinder shall bind the typographic switches (kerning, justification, widow lines, and orphan

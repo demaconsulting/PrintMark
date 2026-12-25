@@ -334,7 +334,9 @@ public sealed class CompileOptions
     ///     <para>
     ///         <see langword="false"/> by default: nothing about the installed fonts is consulted, and the output is the same
     ///         on every machine. With <see langword="true"/> an installed font draws a character only when nothing else has it
-    ///         (the bundled fonts and the fonts of the theme always win, so text that they cover is unchanged), only a font
+    ///         (the bundled fonts and the fonts of the theme always win, so text that they cover is unchanged; the fonts of
+    ///         <c>typography.fallback-fonts</c> of the theme come before the installed fonts and are the way to a result that does not
+    ///         depend on the machine), only a font
     ///         whose license flag allows embedding in a PDF file is used (a font that forbids it is never used, so PDF/A
     ///         stays valid), and the choice is the same for the same machine. Each installed font that was used is reported
     ///         once as <see cref="DiagnosticCodes.SystemFontUsed"/> (PM0046, information, which a strict build accepts), and a

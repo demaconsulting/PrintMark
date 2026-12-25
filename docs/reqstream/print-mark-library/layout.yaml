@@ -677,6 +677,23 @@ sections:
               - PrintMark-FontLibrary-SystemFontReport
               - PrintMark-BlockLayouter-MissingGlyphHint
 
+          - id: PrintMark-Layout-ThemeFallbackFonts
+            title: >-
+              The Layout subsystem shall, when it is given the fallback fonts of the theme, measure and draw a character
+              that no bundled font has with the first of those fonts that has it, in the text of the body, of tables, of
+              headings, and of the running header and footer, after the bundled fonts and before any installed font,
+              leaving every character that a bundled font has (and so the Latin text) with its style font, and shall
+              report a character that none of them has as before.
+            justification: |
+              Layout owns the measuring and the drawing of text; a font that is added at the end of the chain must give
+              the same width that is drawn, and must never change text that the bundled fonts already cover.
+            tests:
+              - LayoutSubsystem_Paginate_ThemeFallbackFonts_DrawBodyTableAndFurnitureWithTheThemeFont
+            children:
+              - PrintMark-FontLibrary-ThemeFallbackFonts
+              - PrintMark-FontLibrary-ThemeFallbackFontsUnusable
+              - PrintMark-BlockLayouter-MissingGlyphThemeFallback
+
           - id: PrintMark-Layout-StructureInformation
             title: >-
               The Layout subsystem shall tell, for every piece of content it places, which element of the document

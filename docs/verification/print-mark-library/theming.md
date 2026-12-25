@@ -62,6 +62,10 @@ is named and not defined without one error for each text, or a field that does n
   the bundled families.
 - `ThemingSubsystem_Binder_ThemeFontFamily_IsDefinedAndUsedByAStyle`: a family that a theme defines with two faces is
   available and used by the body and the headings, and the built-in look defines none.
+- `ThemingSubsystem_Binder_FallbackFonts_AreBoundCheckedAndLayered` (`PrintMark-Theming-FallbackFonts`): a theme that
+  defines two fonts and names three in `typography.fallback-fonts` has the two in order and one error that names the key
+  and the unknown name, a higher layer with one name replaces the list (the font of the lower layer stays defined), and
+  the built-in look has no fallback fonts.
 - `ThemingSubsystem_BuiltInTheme_VariantWithOptions_DoesNotAffectDefault`: a variant with justified body text and
   numbered headings has the options and everything else of the default, and the original and a freshly created default
   are unchanged.

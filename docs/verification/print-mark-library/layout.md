@@ -154,6 +154,11 @@ stated and changes a page (`PrintMark-Layout-FidelityPolishDefaults`).
   paragraph with an ideograph that only an installed (fixture) font has, a check mark, and Latin text is laid out as
   written with no diagnostic, the ideograph in the installed face and everything else in bundled faces, one installed
   font is reported, and the same paragraph laid out without installed fonts shows a question mark and one `PM0035`.
+- `LayoutSubsystem_Paginate_ThemeFallbackFonts_DrawBodyTableAndFurnitureWithTheThemeFont`
+  (`PrintMark-Layout-ThemeFallbackFonts`): a library with the fixture CJK font as a theme fallback font lays out an
+  ideograph in the body, in a table cell, and in the header and the footer of a page template with no diagnostic, each
+  text as written, the body text in stretches of the bundled face and the theme face, and the same document laid out
+  without the font shows question marks and four `PM0035` warnings.
 - `LayoutSubsystem_Paginate_Content_CarriesStructureNodes`: heading, paragraph, list marker, quotation, code, and link
   boxes carry the right structure elements with the right nesting.
 - `LayoutSubsystem_Paginate_OversizedAndUnknownContent_StillLaysOutEverything`: a page shorter than a line and a block

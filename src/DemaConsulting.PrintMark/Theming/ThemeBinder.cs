@@ -308,7 +308,50 @@ internal sealed partial class ThemeBinder
             map.Find("script-scale") is { } scale ? Number(scale.Value, "'script-scale'", 0.3, 1) ?? result.ScriptScale : result.ScriptScale,
             map.Find("superscript-rise") is { } rise ? Number(rise.Value, "'superscript-rise'", 0, 1) ?? result.SuperscriptRise : result.SuperscriptRise,
             map.Find("subscript-drop") is { } drop ? Number(drop.Value, "'subscript-drop'", 0, 1) ?? result.SubscriptDrop : result.SubscriptDrop,
-            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? result.BreakTokens : result.BreakTokens);
+            map.Find("break-tokens") is { } breakTokens ? _binder.AsBool(breakTokens.Value, "'break-tokens'") ?? result.BreakTokens : result.BreakTokens,
+            map.Find("fallback-fonts") is { } fallback ? ReadFallbackFonts(fallback.Value) ?? result.FallbackFonts : result.FallbackFonts);
+    }
+
+    /// <summary>
+    ///     Reads <c>fallback-fonts</c> of the typography: the families of the <c>fonts</c> section that draw the characters
+    ///     none of the bundled fonts has, as a list of names, a single name, or <c>none</c> for no fallback fonts.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="ReadFonts"/> runs first, so a name is checked against the families that the theme defines (ignoring
+    ///     case). An unknown name is reported with the key and the name and left out, a repeated name is left out, and the
+    ///     order of the rest is kept (the first font that has a character draws it).
+    /// </remarks>
+    /// <param name="node">The value of the key.</param>
+    /// <returns>The family names as the theme defines them, in order; <see langword="null"/> after a problem with the shape of the value was reported.</returns>
+    private IReadOnlyList<string>? ReadFallbackFonts(YamlNode node)
+    {
+        const string What = "'fallback-fonts' of 'typography'";
+        if (node is YamlScalar { IsNone: true })
+        {
+            return [];
+        }
+
+        var items = node is YamlSequence sequence ? sequence.Items : [node];
+        var names = new List<string>();
+        foreach (var item in items)
+        {
+            if (item is not YamlScalar { IsNone: false } scalar || string.IsNullOrWhiteSpace(scalar.Value))
+            {
+                _binder.Error(item, $"{What} must be the name of a font or a list of names of fonts that the theme defines under 'fonts'.");
+                return null;
+            }
+
+            if (!_fonts.TryGetValue(scalar.Value.Trim(), out var font))
+            {
+                _binder.Error(scalar, $"{What} names the font '{scalar.Value.Trim()}', which the theme does not define under 'fonts'.");
+            }
+            else if (!names.Contains(font.Family, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(font.Family);
+            }
+        }
+
+        return names;
     }
 
     /// <summary>

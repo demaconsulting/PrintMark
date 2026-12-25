@@ -781,13 +781,15 @@ The text is set in Liberation Sans at 11 points, and code in Liberation Mono, un
 fonts come from the DemaConsulting.Fonts packages, and PrintMark embeds the characters it uses as subsets in every PDF
 file, so the output does not depend on the fonts that are installed on the machine that compiles it; fonts on the
 machine are used only when you ask for them (`--system-fonts`, see *Command-Line Reference*), and then only for a
-character that no bundled or theme font has. A theme can use other TrueType or CFF fonts, see *Themes*.
+character that no bundled or theme font has. A theme can use other TrueType or CFF fonts, see *Themes*, and can name a
+font for the characters that the bundled fonts lack (`typography.fallback-fonts`, see *Fallback Fonts* in *Themes*).
 
 Every character that the font of the text lacks is drawn with the first face of a fixed fallback chain that has it:
 Liberation (Sans, Serif, or Mono, as the font of the text asks), Noto Sans, Noto Sans Math, Noto Sans Symbols, Noto
 Sans Symbols 2, and Noto Emoji. So the status symbols that tools write in reports (✓ ✔ ✅ ☑ ❌ ✗ ⚠), arrows such as
 →, mathematical symbols, and emoji are drawn as written. The emoji are monochrome. Only a character that no font of
-the chain has, such as a private-use code point or Japanese text, is replaced by a question mark and reported once
+the chain has, such as a private-use code point or Japanese text (unless the theme names a font for it in
+`typography.fallback-fonts`), is replaced by a question mark and reported once
 (`PM0035`, a warning, and an error in a strict build).
 
 The zero-width space (U+200B), `<wbr>`, and the soft hyphen (`&shy;`) tell a long word where it may break, see *Break

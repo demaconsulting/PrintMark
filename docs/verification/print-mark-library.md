@@ -313,6 +313,24 @@ with an independent reader.
   warning without the suggestion; the result is successful either way; and a PDF/A-3u file with the option has no PDF/A
   and no accessibility finding. The behavior with known fonts (which face, in what order, which is skipped) is verified
   with the fixture fonts by the tests of the FontLibrary and Compiler units.
+- `PrintMarkLibrary_FallbackFonts_AcceptanceText_IsStrictCleanAndLatinKeepsStyleFont`
+  (`PrintMark-Lib-ThemeFallbackFonts`): A strict project whose theme defines the fixture CJK font (a subset of Noto Sans
+  JP) next to the theme and names it in `typography.fallback-fonts` compiles `Japanese 日本語 and Chinese 中文.` with no
+  diagnostic above information, on a machine where the installed fonts must not be asked (the face source of the options
+  fails when called); the text of the PDF file has the sentence, the Latin letters are drawn with Liberation Sans, the
+  five ideographs with one other font (the theme font), every embedded subset holds the glyphs that are drawn, and the
+  accessibility checker finds nothing. This is the acceptance case of the issue.
+- `PrintMarkLibrary_FallbackFonts_EveryPlaceThatDrawsText_UsesTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  heading, body text, a table header and cell, a list item, a quotation, an admonition, inline code, a figure caption,
+  and a header and a footer written from a constant and a field draw their ideographs with the theme font, with no
+  diagnostic above information and no question mark in the text.
+- `PrintMarkLibrary_FallbackFonts_SvgText_IsVectorTextWithTheThemeFont` (`PrintMark-Lib-ThemeFallbackFonts`): A
+  diagram-like SVG file whose label has Latin and Japanese words is drawn as vector text (no `PM0038`, no image object
+  in the file), the ideographs with the theme font and the Latin letters with Liberation Sans, and the text of the file
+  has the label.
+- `PrintMarkLibrary_FallbackFonts_BundledText_IsByteIdenticalWithAndWithoutTheKey` (`PrintMark-Lib-ThemeFallbackFonts`):
+  A document of Latin text, a check mark, an arrow, and an accented letter gives the same bytes whether or not the theme
+  names the fallback font, so the key acts only on characters that no bundled font has.
 - `PrintMarkLibrary_TaggedPdf_CompiledDocument_PassesAccessibilityChecker` (`PrintMark-Lib-TaggedPdf`): The structure of
   a rich document that starts below level one and skips levels is tagged with repaired heading levels, the title and
   language are recorded, page decoration is not in the structure, and the accessibility checker of PdfKit

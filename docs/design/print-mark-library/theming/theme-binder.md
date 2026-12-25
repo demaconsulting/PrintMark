@@ -36,10 +36,11 @@ The keys that are honored are listed per section of the theme file:
   with a letter or digit and hold only letters, digits, `-`, and `_`.
 - **`typography` and `heading-numbers`**: `kerning`, `justify`, `widows`, and `orphans`, and the three numbers of
   superscripts and subscripts, `script-scale` (0.3 to 1), `superscript-rise`, and `subscript-drop` (0 to 1 each, as a
-  multiple of the size of the text around), and `break-tokens` (a switch, default off, for the breaking of long unbroken
-  words of ordinary text; the `table` and `inline-code` styles have their own `break-tokens`, default on); `enabled`,
-  `format`, `depth`,
-  and `gap`, and the map `appendix` (`prefix` and `style`, see below).
+  multiple of the size of the text around), `break-tokens` (a switch, default off, for the breaking of long unbroken
+  words of ordinary text; the `table` and `inline-code` styles have their own `break-tokens`, default on), and
+  `fallback-fonts` (`ReadFallbackFonts`: a list of names, one name, or `none` or an empty list for no fallback fonts;
+  the fonts that draw the characters no bundled font has, see below); `enabled`, `format`, `depth`, and `gap`, and the
+  map `appendix` (`prefix` and `style`, see below).
 - **`navigation`**: `bookmarks` (`enabled`, `depth`, `open-depth`) and `toc` (`depth`, `leader` as one character or a
   map of `glyph` and `spacing`, `indent`, `page-gap`, `title`, `page-numbers`, `number-gap`, `connector` with `style`,
   `glyph`, `width`, `length`, `color`, and `levels`).
@@ -108,7 +109,8 @@ Types the merged tree and returns the theme. In order: the top-level keys are ch
 than one that starts with the free-form prefix `x-`, is a warning with a suggestion); the palette and fonts are read
 first, because later values refer to them; then the constants (`ReadConstants`, which flattens the `constants` map into
 the dotted names of `Theme.Constants` and reports each bad name, or a `constants` that is not a map, as `PM0012` at its
-node and leaves that entry out); then typography, heading numbers, navigation, signatories, and revisions are
+node and leaves that entry out); then typography (`ReadTypography`, whose `fallback-fonts` key is read by
+`ReadFallbackFonts`, see below), heading numbers, navigation, signatories, and revisions are
 read; then the `styles`, which apply to the baseline one style at a time. The table and caption styles and the styles
 of the table of contents are read last of the styles, because they follow the body text and the headings, which must be
 final by then. When the typography switches justification on, the body text is justified. The `defaults` and the page
@@ -334,6 +336,21 @@ not state it, and only different sides are kept as `CellPadding`. `width` is `fu
 percentage greater than 0 and at most 100 read with the length parser (`100%` is the same as `full`; another percentage
 is stored as a share of the width of the content and the table is full width at that share); a unit other than a
 percentage, 0%, and a share above 100% are `PM0012` errors at the node.
+
+##### ThemeBinder.ReadFallbackFonts(node)
+
+Reads `typography.fallback-fonts`: the theme fonts that draw the characters that none of the bundled fonts has. The
+value is a list of names, a single name (a list of one), or the word `none` (or an empty list) for no fallback fonts,
+which also clears a list that a lower layer set, because layers replace a list as a whole (they do not extend it; see
+*ThemeLayers Design*). The families of the `fonts` section are read before the typography, so each name is looked up
+among them ignoring case and is stored as the family is written in the theme. A name that no font of the theme defines
+is an error at its node that names the key and the name
+(`'fallback-fonts' of 'typography' names the font 'X', which the theme does not define under 'fonts'`) and is left out,
+while the other names stay; a repeated name keeps its first place; a value that is not a name, an item that is not text,
+or an empty name is an error and the inherited list stays. Because the name must be a font of the theme, the font is
+read through the resolver of the theme (the same path as every font file of the theme), and the key does not belong
+under `fonts`, where every key is a family name whose value is a map of face files (a `fallback` entry there would
+collide with a family of that name).
 
 ##### ThemeBinder.CheckKeys(map, keys, place)
 

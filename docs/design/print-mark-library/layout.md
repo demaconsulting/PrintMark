@@ -16,7 +16,8 @@ The subsystem has thirteen units. In the order in which data flows through them:
 - **FontLibrary**: finds the faces of the font packages and the custom fonts of the theme, gives the face for a family,
   weight, and slant (`FontFace`), measures text (with kerning when the theme asks for it) as the sum of the stretches
   that each use the face that has the glyphs (`FontFace.Runs`, with the fallback chain of the font packages for check
-  marks, arrows, mathematical symbols, and emoji), tells which characters a face can show, and replaces the characters
+  marks, arrows, mathematical symbols, and emoji, then the fallback fonts that the theme names with
+  `typography.fallback-fonts`), tells which characters a face can show, and replaces the characters
   that no face can show.
 - **LineBreaker**: breaks styled inline text into lines that fit a width, with optional justification, measures the
   natural widths of text, wraps preformatted and highlighted text (code), and cuts text of small capitals into the
