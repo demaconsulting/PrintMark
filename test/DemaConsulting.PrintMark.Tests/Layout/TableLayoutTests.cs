@@ -161,6 +161,48 @@ public class TableLayoutTests
     }
 
     /// <summary>
+    ///     Proves the layout of a generated trace matrix whose separator (<c>| :- | -----------: | :-: |</c>) carries the ratio
+    ///     2:12:3:3:3 in rows of more than 72 characters, with identifiers of more than 70 characters: the ratio would give the
+    ///     identifier column about 7 % of the width and the identifiers eight lines or more; the content layout is taken
+    ///     because it saves lines, so each identifier needs at most three lines, is broken only in whole pieces that join
+    ///     back, and nothing is reported as too narrow.
+    /// </summary>
+    [Fact]
+    public void BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths()
+    {
+        // Arrange
+        string[] ids =
+        [
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-NavRailFitsAtTheSmallestWindowSize",
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-WindowActivationPicksUpNewlyInstalledPrograms",
+            "Example-App-HostUI-Shell-MainWindowFrame-Window-DocumentListUnreadableNotice"
+        ];
+        var markdown = "| ID | Tests Linked | Passed | Failed | Not Executed |\n| :- | -----------: | :-: | :-: | :-: |\n"
+            + string.Concat(ids.Select(id => $"| {id} | 1 | 1 | 0 | 0 |\n"));
+        var table = Assert.IsType<TableBlock>(Assert.Single(TableTestSupport.Parse(markdown).Document.Blocks));
+        Assert.Equal(5, table.Columns.Count(column => column.RelativeWidth is > 0));
+        var layouter = new BlockLayouter(LayoutTestSupport.DefaultTheme(), FontLibrary.Default);
+
+        // Act
+        var rows = LayOut(markdown, null, layouter);
+
+        // Assert: no report, every identifier on at most three lines, and the lines join to the identifier
+        Assert.DoesNotContain(layouter.Diagnostics, d => d.Code == DiagnosticCodes.TableTooNarrow);
+        Assert.All(LinesPerBodyRow(rows), lines => Assert.InRange(lines, 1, 3));
+        var header = Texts(rows.Where(row => row.IsTableHeader)).ToDictionary(text => text.Line.Text, text => text.X);
+        var idLines = Texts(rows.Where(row => !row.IsTableHeader))
+            .Where(text => text.X < header["Tests"] - 1 && text.Line.Text.Length > 0)
+            .GroupBy(text => text.Node.Parent)
+            .Select(group => string.Concat(group.Select(text => text.Line.Text.Replace("\u200B", string.Empty, StringComparison.Ordinal))))
+            .ToList();
+        Assert.Equal(ids, idLines);
+
+        // Assert: the identifier column is the widest and the numeric columns are narrow
+        Assert.True(header["Tests"] - header["ID"] > 0.3 * FrameWidth, $"ID column {header["Tests"] - header["ID"]}");
+        Assert.True(header["Failed"] - header["Passed"] < 0.15 * FrameWidth);
+    }
+
+    /// <summary>
     ///     Proves that the shares of a separator row with distinct dashes still win: a long table with 1:4 dashes gives the
     ///     columns the 20/80 split, and never takes a column below its longest word.
     /// </summary>

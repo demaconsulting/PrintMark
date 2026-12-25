@@ -299,6 +299,74 @@ public class TableLayouterLadderTests
     }
 
     /// <summary>
+    ///     Proves the issue of a generated trace matrix (an identifier of more than 70 characters, whose whole width counts
+    ///     only as its widest piece, next to numeric columns, with the separator ratio 2:12:3:3:3): the ratio would leave the
+    ///     identifier column at its piece and the identifiers on about eight lines, so the content layout, which saves lines,
+    ///     is taken and the identifiers need about three lines.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines()
+    {
+        // Arrange: the measured columns of the generic repro (an 83-character identifier, three narrow numeric columns)
+        var tiers = new TableLayouter.ColumnTiers(
+            [460.8, 67.4, 43.3, 37.5, 70.7], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [59.1, 40.6, 43.3, 37.5, 52.2], [19, 15.8, 16.3, 15.8, 16.9]);
+        double?[] ratio = [2.0 / 23, 12.0 / 23, 3.0 / 23, 3.0 / 23, 3.0 / 23];
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, ratio, 468, false);
+
+        // Assert: the identifier column gets the room (about 3 lines for the identifier, not 8), nothing breaks between characters
+        Assert.False(fit.BreaksCharacters);
+        Assert.True(460.8 / fit.Widths[0] <= 3, $"ID column {fit.Widths[0]}");
+        Assert.True(fit.Widths[0] >= tiers.Whole[0]);
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a ratio that costs no line is kept: the first column is lifted to its whole words, but the content
+    ///     layout would not make the tallest cell a line shorter, so the author's shares stay.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept()
+    {
+        // Arrange: an ID column (100 whole and widest) and a text column that fits one line in the rest
+        var tiers = new TableLayouter.ColumnTiers([100, 300], [100, 40], [100, 40], [60, 40], [60, 40], [10, 10]);
+        double?[] ratio = [0.1, 0.9];
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, ratio, 380, false);
+
+        // Assert: the ID column is lifted from its 38 points to its 100, the text column gets the rest (280 of its 300
+        // is about one line, as the content layout gives), and the ratio path is kept (rung 1)
+        Assert.Equal(1, fit.Rung);
+        Assert.Equal(100, fit.Widths[0], 6);
+        Assert.Equal(280, fit.Widths[1], 6);
+    }
+
+    /// <summary>
+    ///     Proves that a table that needs the natural rung is balanced by the fewest lines too, not only a table that fits at
+    ///     the whole words: the interpolation between whole words and natural points (an ID column of 394 points widest and a
+    ///     title column of 1236) would leave the title eight lines, the natural rung with the shared rest about five.
+    /// </summary>
+    [Fact]
+    public void TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines()
+    {
+        // Arrange: an ID column and a long title column of a generated review plan, and two narrow columns
+        var tiers = new TableLayouter.ColumnTiers(
+            [394.3, 1236.4, 31.7, 60.1], [341.5, 184.8, 31.7, 60.1], [341.5, 184.8, 31.7, 60.1], [101.9, 114.0, 31.7, 60.1], [72.8, 79.1, 31.7, 60.1], [19, 19, 15.8, 15.8]);
+
+        // Act
+        var fit = TableLayouter.Fit(tiers, null, 468, false);
+
+        // Assert: the natural rung, with the title column wider than the interpolation gave it (150.6), no character break
+        Assert.Equal(3, fit.Rung);
+        Assert.False(fit.BreaksCharacters);
+        Assert.True(fit.Widths[1] > 200, $"Title column {fit.Widths[1]}");
+        Assert.True(1236.4 / fit.Widths[1] < 6, $"Title lines {1236.4 / fit.Widths[1]}");
+        Assert.Equal(468, fit.Widths.Sum(), 6);
+    }
+
+    /// <summary>
     ///     Proves that with <c>break-tokens: false</c> the natural and hyphen rungs are skipped (a crowded table of short IDs
     ///     goes straight to character breaks and is reported), a hyphenated word that is short stays whole where it fits, and
     ///     no text runs past its cell.

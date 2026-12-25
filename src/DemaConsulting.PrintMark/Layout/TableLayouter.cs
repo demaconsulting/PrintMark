@@ -240,11 +240,14 @@ internal static class TableLayouter
     ///         the ratio keeps deciding: a column is lifted rung by rung, as before.
     ///     </para>
     ///     <para>
-    ///         Whole words are kept for their own sake only while that costs a line: when the table fits at rung 1 but
-    ///         wraps, the layout is also tried at the natural rungs (hints, natural points, hyphens; never between
-    ///         characters) and takes the rung with the fewest lines in its tallest cell, estimated as the widest width of a
-    ///         column over its width. A lower rung must save at least one line; otherwise the whole words stay, so a table
-    ///         whose identifiers cost the other columns no line keeps them whole.
+    ///         Whole words are kept for their own sake only while that costs a line: when the table wraps without breaking
+    ///         between characters (the ladder chose a rung up to the hyphen rung), the layout is also tried at the natural
+    ///         rungs (hints, natural points, hyphens; never between characters) and takes the rung with the fewest lines in
+    ///         its tallest cell, estimated as the widest width of a column over its width. A lower rung must save at least
+    ///         one line; otherwise the choice stays, so a table whose identifiers cost the other columns no line keeps them
+    ///         whole. When the shares of a ratio give some column less than its whole words (the ratio lifts it to them, or
+    ///         to a piece of a very long token), the content layout is tried too and wins when it saves a line; a ratio
+    ///         that costs no line is kept.
     ///     </para>
     /// </remarks>
     /// <param name="tiers">The widths of the columns at the rungs.</param>
@@ -261,14 +264,27 @@ internal static class TableLayouter
         ArgumentNullException.ThrowIfNull(tiers);
 
         var fit = FitByLadder(tiers, relative, width, fullWidth);
-        if (fit.Rung != 1 || tiers.Whole.Length < 2 || tiers.Max.Sum() <= width + Tolerance)
+        if (fit.Rung > HyphenRungIndex + 1 || tiers.Whole.Length < 2 || tiers.Max.Sum() <= width + Tolerance)
         {
             return fit;
         }
 
-        // The table wraps although its whole words fit: a lower rung that saves a line is taken (a tie keeps the words whole)
+        // The table wraps without breaking between characters. When the author's ratio gave a column less than its whole
+        // words (they are lifted to them, or to a piece of them), the content layout is tried as well: it wins when it saves
+        // a line, and a ratio that costs no line is kept
         var best = fit;
         var bestLines = EstimatedLines(tiers.Max, fit.Widths);
+        if (relative is not null && RatioGivesLessThanWholeWords(relative, tiers.Whole, width))
+        {
+            var content = Fit(tiers, null, width, fullWidth);
+            var contentLines = EstimatedLines(tiers.Max, content.Widths);
+            if (content.Rung <= HyphenRungIndex + 1 && contentLines <= bestLines - 1 + Tolerance)
+            {
+                return content;
+            }
+        }
+
+        // A lower rung that saves a line is taken (a tie keeps the whole words, or the rung that the ladder chose)
         for (var k = 1; k <= HyphenRungIndex; k++)
         {
             if (tiers.Minimums[k].Sum() > width + Tolerance || tiers.Minimums[k].Sum() >= tiers.Whole.Sum() - Tolerance)
@@ -287,6 +303,24 @@ internal static class TableLayouter
         }
 
         return best;
+    }
+
+    /// <summary>
+    ///     Determines whether the shares of a ratio give some column less than the width of its whole words.
+    /// </summary>
+    /// <param name="relative">The relative widths.</param>
+    /// <param name="whole">The width of every column when every word is whole.</param>
+    /// <param name="width">The width available to the table.</param>
+    /// <returns><see langword="true"/> when a column's share is below its whole width.</returns>
+    private static bool RatioGivesLessThanWholeWords(IReadOnlyList<double?> relative, IReadOnlyList<double> whole, double width)
+    {
+        if (relative.Count != whole.Count || relative.Any(value => value is not > 0))
+        {
+            return false;
+        }
+
+        var total = relative.Sum(value => value!.Value);
+        return Enumerable.Range(0, whole.Count).Any(i => (width * relative[i]!.Value / total) < whole[i] - Tolerance);
     }
 
     /// <summary>

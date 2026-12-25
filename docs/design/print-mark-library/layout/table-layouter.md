@@ -85,19 +85,26 @@ Chooses the widths in the first case that applies, going down the break ladder o
    not cut at its hyphen before a digit) while any room is left, so a word descends only as far as it needs.
 5. **Not even the floors fit**: rung 6, with `Scale = width / sum(floors)` and the floors scaled by it (`Scaled`); they
    add up to the width of the table. The caller shrinks the text and the padding by the scale and fits again.
-6. **Fewest lines** (`Fit`, after cases 1 to 5, only when the result is rung 1, the table has two or more columns and
-   does not fit at the widest widths): the table wraps although its whole words fit, so the natural rungs 2 to 4 (never
-   between characters; a rung whose widths are not below the whole widths is skipped) are tried as well, each as the
-   whole widths replaced by that rung's narrow widths plus the shared rest (`Share`, the explicit ratio is not applied).
-   The estimate of a layout is the lines of its tallest cell, the widest width of a column over its width at the most of
-   all columns (`EstimatedLines`, at least 1, not rounded). Real lines are whole numbers, so an estimated saving of
-   less than one line is a tie, and a tie keeps the whole words: a lower rung replaces the result only when its estimate
-   is at least one line below the best so far (`lines <= best - 1`, within the tolerance of 0.001): with a 240-point ID
-   column (80 at its hyphens) and a 600-point text column whole words leave the text 2.63 lines and the natural rung
-   1.93 (a saving of 0.70 line, a tie, the whole words stay), while with a 1000-point text column the saving is more
-   than a line and the natural rung is taken. A generated requirements table whose ID column would take
-   40 % of the page and leave the title a third of the lines more is laid out with the IDs broken after their hyphens;
-   a table whose IDs cost no line keeps them whole.
+6. **Fewest lines** (`Fit`, after cases 1 to 5, when the result is not at the character rung (rung 5 or 6), the table
+   has two or more columns and does not fit at the widest widths): the table wraps without breaking between characters,
+   so the natural rungs 2 to 4 (never between characters; a rung whose widths are not below the whole widths is skipped)
+   are tried as well, each as the whole widths replaced by that rung's narrow widths plus the shared rest (`Share`, the
+   explicit ratio is not applied). When relative widths were given and their shares give some column less than its whole
+   words (`RatioGivesLessThanWholeWords`; the ratio lifted that column to its whole words, or to the widest piece of a
+   token of more than 70 characters, which counts only so wide), the content layout (`Fit` without relative widths) is
+   tried first and replaces the ratio result when it is at least one line below it; a ratio that lifts a column and
+   costs no line is kept, and so is every ratio that gives each column at least its whole words. Without that rule a
+   generated matrix with the separator `| :- | -----------: | :-: | :-: | :-: |` (ratio 2:12:3:3:3) and identifiers of
+   83 characters left the identifier column at 59 points and each identifier on eight lines; the content layout gives it
+   about 255 points and three lines. The estimate of a layout is the lines of its tallest cell, the widest width of a
+   column over its width at the most of all columns (`EstimatedLines`, at least 1, not rounded). Real lines are whole
+   numbers, so an estimated saving of less than one line is a tie, and a tie keeps the whole words: a lower rung
+   replaces the result only when its estimate is at least one line below the best so far (`lines <= best - 1`, within
+   the tolerance of 0.001): with a 240-point ID column (80 at its hyphens) and a 600-point text column whole words leave
+   the text 2.63 lines and the natural rung 1.93 (a saving of 0.70 line, a tie, the whole words stay), while with a
+   1000-point text column the saving is more than a line and the natural rung is taken. A generated requirements table
+   whose ID column would take 40 % of the page and leave the title a third of the lines more is laid out with the IDs
+   broken after their hyphens; a table whose IDs cost no line keeps them whole.
 
 A table without columns gets an empty result at rung 1. Postcondition: the widths add up to `width` in the cases that
 wrap or scale, and no column is ever narrower than its floor except at rung 6.

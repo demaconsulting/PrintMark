@@ -110,6 +110,25 @@ that does not make the floors fit, or an exception for any of the inputs listed 
   column (whole 240, hyphen width 80) and a text column (40 whole, 600 widest) in 468 points: whole words leave the
   text 2.63 lines and the natural rung 1.93, a saving of 0.70 line, which is a tie because real lines are whole, so the
   whole words stay (rung 1, 240 for the ID column).
+- `TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines` (`PrintMark-TableLayouter-FewestLines`): an ID
+  column (394 points widest, 342 whole, 102 natural) and a title column (1236 widest, 185 whole, 114 natural) with two
+  narrow columns in 468 points get the natural rung with the title column wider than the 151 points of the
+  interpolation (about five lines for the title, not eight), and no character break.
+- `TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines`
+  (`PrintMark-TableLayouter-FewestLines`): the columns of the generic trace matrix (an identifier of 461 points widest
+  and 59 points whole, three narrow numeric columns) with the ratio 2:12:3:3:3 in 468 points: the ratio lifts the
+  identifier column only to 59 points (eight lines), so the content layout is taken, the identifier column has at least
+  its whole width, the identifier needs at most three lines, and nothing breaks between characters.
+- `TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept` (`PrintMark-TableLayouter-FewestLines`): the
+  ratio 0.1:0.9 for an ID column of 100 points whole and widest and a text column of 300 widest in 380 points lifts the
+  ID column from 38 to 100 points; the content layout would not save a line, so the ratio result (100 and 280, rung 1)
+  is kept.
+- `BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths`
+  (`PrintMark-TableLayouter-FewestLines`, in `TableLayoutTests.cs`): the generic repro (the separator
+  `| :- | -----------: | :-: | :-: | :-: |`, three identifiers of 76 to 93 characters, rows over 72 characters, so the
+  ratio is read) has every body row on one to three lines, the lines of each identifier join to the identifier, the
+  identifier column is more than 30 % of the frame, the numeric columns are narrow, and nothing is reported as too
+  narrow.
 - `TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung` (`PrintMark-TableLayouter-FewestLines`): an ID column (whole
   240, hyphen width 80) and a text column of 1000 points widest in 468 points: whole words leave the text about four
   lines, the natural rung about three, so the table takes rung 3 (no character break), the ID column between 80 and

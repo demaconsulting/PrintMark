@@ -104,21 +104,31 @@ sections:
 
               - id: PrintMark-TableLayouter-FewestLines
                 title: >-
-                  The TableLayouter shall, when the whole words of a table fit but the table wraps, also try the natural
-                  rungs of the break ladder (never between characters) and take the rung whose estimated tallest cell
-                  (the widest width of a column over its width, at most over the columns) has the fewest lines, where a
-                  lower rung has to save at least one line (a saving of less than a line, which the estimate cannot tell
-                  from a tie because real lines are whole, is a tie) and on a tie the whole words stay, also for a table
-                  whose relative widths gave every column its whole words.
+                  The TableLayouter shall, when a table wraps without breaking words between characters (the ladder
+                  chose a rung up to the hyphen rung), also try the natural rungs of the break ladder (never between
+                  characters) and take the rung whose estimated tallest cell (the widest width of a column over its
+                  width, at most over the columns) has the fewest lines, where a lower rung has to save at least one
+                  line (a saving of less than a line, which the estimate cannot tell from a tie because real lines are
+                  whole, is a tie) and on a tie the choice stays (the whole words), also for a table whose relative
+                  widths gave every column its whole words, and shall, when the shares of the relative widths give a
+                  column less than its whole words, take the content layout when it saves at least one line, and keep a
+                  ratio that costs no line.
                 justification: |
                   Whole identifiers are kept for the reader, not at any price: a long ID column that leaves the title
                   column a third of the page makes every row several lines taller, and breaking the ID after its
                   hyphens costs fewer lines. Real lines are whole numbers, so an estimated saving under one line is a
-                  tie, and a tie keeps the identifiers whole.
+                  tie, and a tie keeps the identifiers whole. Equally, a ratio that a generator writes without intent
+                  (2:12:3:3:3 for an identifier column of more than 70 characters, whose whole width counts only as its
+                  widest piece) must not leave the identifiers eight lines each, while a ratio that costs no line is
+                  the author's.
                 tests:
                   - TableLayouter_Fit_BreakingSavesNoLine_KeepsWholeWords
                   - TableLayouter_Fit_BreakingSavesLessThanALine_IsATieAndKeepsWholeWords
                   - TableLayouter_Fit_BreakingSavesLines_TakesTheLowerRung
+                  - TableLayouter_Fit_NaturalRungSavesLines_IsBalancedByTheFewestLines
+                  - TableLayouter_Fit_RatioThatForcesBreaksBelowTheWholeWords_YieldsToTheContentWhenItSavesLines
+                  - TableLayouter_Fit_RatioLiftedToTheWholeWordsThatCostsNoLine_IsKept
+                  - BlockLayouter_Layout_GeneratedMatrixWithRatioForcingTinyIdColumn_UsesContentWidths
                   - BlockLayouter_Layout_MatrixWithEqualDashes_UsesContentWidthsInsteadOfEqualShares
                   - PrintMarkLibrary_Tables_EqualDashSeparator_UsesContentWidths
 
