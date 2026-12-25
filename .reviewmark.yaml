@@ -673,6 +673,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterPandocTests.cs"      # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryTests.cs"   # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryHeadingTests.cs"  # unit tests (headings)
+      - "test/DemaConsulting.PrintMark.Tests/Layout/BlockLayouterSignatoryWidthTests.cs"  # unit tests (row widths)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureLayoutTests.cs"             # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayoutTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/TableLayouterTokenTests.cs"        # unit tests

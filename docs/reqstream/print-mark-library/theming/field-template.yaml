@@ -361,3 +361,19 @@ sections:
                   it never reports text that the expansion does not read as a field.
                 tests:
                   - FieldTemplate_FieldNames_FieldsGroupsAndMarkers_ListsOnlyFields
+
+              - id: PrintMark-FieldTemplate-Widths
+                title: >-
+                  The FieldTemplate shall, for a caller that opts in (the rows of a stacked signatory block), read the
+                  part of a field name after its last colon as a width and not as part of the name: expansion, the
+                  decision of a conditional group, and the list of fields use the name without the width (also with a
+                  default), the list gives the text of the width unchecked, and a caller can split a name from its
+                  width; and shall leave a colon in a name for every caller that does not opt in.
+                justification: |
+                  A width must never change which field a name is or whether a group stays, and headers, footers, and
+                  output names must read their names as before.
+                tests:
+                  - FieldTemplate_FieldNames_Widths_ListsTheNameAndTheWidth
+                  - FieldTemplate_SplitWidth_SplitsAtTheLastColon
+                  - FieldTemplate_Expand_Widths_StripTheWidthFromTheName
+                  - FieldTemplate_ResolveGroups_Widths_DecideByTheNameWithoutTheWidth

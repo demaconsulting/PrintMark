@@ -95,6 +95,8 @@ internal class FieldContext
 ///         <c>*</c> matches every key or index (<c>{author.*.name}</c>) and several values are joined with ", ".
 ///         <c>{name|default}</c> uses the default when the field is missing or empty (<c>{edition|}</c> is "empty is fine").
 ///         <c>{{</c> and <c>}}</c> are literal braces. A list or map value expands to all its text values joined with ", ".
+///         The rows of a stacked signatory block opt in to widths: <c>{group:60pt}</c> is the field <c>group</c> with a width
+///         (the text after the last colon of the name), which the layout of the row reads and this class ignores.
 ///     </para>
 ///     <para>
 ///         <c>{? ...}</c> is a conditional group: the whole group, literal text included, is left out when every field in it
@@ -136,6 +138,11 @@ internal static class FieldTemplate
     /// <param name="filter">
     ///     A function applied to each field value (not to the literal text), such as a file name sanitizer; or null.
     /// </param>
+    /// <param name="widths">
+    ///     Whether a field may carry a width (<c>{name:60pt}</c>, <c>{name:12ch|default}</c>): the part after the last colon of
+    ///     the name is then a width and not part of the name, and is ignored here (the caller reads it with
+    ///     <see cref="SplitWidth"/>). Off by default, so a colon stays part of a name everywhere but in a signatory row.
+    /// </param>
     /// <returns>The expanded text.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="template"/>, <paramref name="context"/>, or <paramref name="diagnostics"/> is null.
@@ -146,14 +153,15 @@ internal static class FieldTemplate
         List<Diagnostic> diagnostics,
         string? source = null,
         int? line = null,
-        Func<string, string>? filter = null)
+        Func<string, string>? filter = null,
+        bool widths = false)
     {
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
         // Conditional groups are decided first, on the unfiltered values, so that every caller of Expand gets them
-        template = ResolveGroups(template, context, diagnostics, source, line);
+        template = ResolveGroups(template, context, diagnostics, source, line, widths: widths);
 
         var result = new System.Text.StringBuilder();
         var index = 0;
@@ -184,7 +192,7 @@ internal static class FieldTemplate
                     break;
                 }
 
-                var value = ExpandField(template.Substring(index + 1, end - index - 1), template, context, diagnostics, source, line);
+                var value = ExpandField(template.Substring(index + 1, end - index - 1), template, context, diagnostics, source, line, widths);
                 result.Append(filter is null ? value : filter(value));
                 index = end + 1;
             }
@@ -229,6 +237,7 @@ internal static class FieldTemplate
     ///     A predicate for the text between the braces of a brace expression that is not a field (the line tokens of a
     ///     signatory row), which therefore does not count as a field of a group; or null when every expression is a field.
     /// </param>
+    /// <param name="widths">Whether a field may carry a width (see <see cref="Expand"/>); the width does not change the name that decides a group.</param>
     /// <returns>The template without conditional groups.</returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="template"/>, <paramref name="context"/>, or <paramref name="diagnostics"/> is null.
@@ -239,7 +248,8 @@ internal static class FieldTemplate
         List<Diagnostic> diagnostics,
         string? source = null,
         int? line = null,
-        Func<string, bool>? isNotAField = null)
+        Func<string, bool>? isNotAField = null,
+        bool widths = false)
     {
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(context);
@@ -350,7 +360,7 @@ internal static class FieldTemplate
                 {
                     fieldCount++;
                     scratch.Clear();
-                    var value = ExpandField(expression, template, context, scratch, source, line);
+                    var value = ExpandField(expression, template, context, scratch, source, line, widths);
                     hasValue |= value.Length > 0;
 
                     // Only a problem with the field itself is kept; the missing value of a field is no problem here
@@ -375,6 +385,33 @@ internal static class FieldTemplate
     }
 
     /// <summary>
+    ///     Splits the name part of a field expression (the text before the <c>|</c>) into the field name and the text of its
+    ///     width: <c>group:60pt</c> is the field <c>group</c> with the width <c>60pt</c>. The split is at the last colon.
+    /// </summary>
+    /// <remarks>
+    ///     Only callers that opt in to widths (the rows of the stacked signatory layout) use it; everywhere else a colon is
+    ///     part of the name. The text of the width is not checked here.
+    /// </remarks>
+    /// <param name="namePart">The expression up to the <c>|</c>. Must not be null.</param>
+    /// <param name="width">Receives the trimmed text after the colon (empty for <c>name:</c>); <see langword="null"/> when there is no colon.</param>
+    /// <returns>The trimmed field name without the width.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="namePart"/> is null.</exception>
+    public static string SplitWidth(string namePart, out string? width)
+    {
+        ArgumentNullException.ThrowIfNull(namePart);
+
+        var colon = namePart.LastIndexOf(':');
+        if (colon < 0)
+        {
+            width = null;
+            return namePart.Trim();
+        }
+
+        width = namePart[(colon + 1)..].Trim();
+        return namePart[..colon].Trim();
+    }
+
+    /// <summary>
     ///     Expands one field expression (the text between the braces).
     /// </summary>
     /// <param name="expression">The expression, <c>name</c> or <c>name|default</c>.</param>
@@ -383,6 +420,7 @@ internal static class FieldTemplate
     /// <param name="diagnostics">Receives problems.</param>
     /// <param name="source">The file name for diagnostics.</param>
     /// <param name="line">The line for diagnostics.</param>
+    /// <param name="widths">Whether a width suffix (<c>name:60pt</c>) is cut off the name.</param>
     /// <returns>The value.</returns>
     private static string ExpandField(
         string expression,
@@ -390,10 +428,16 @@ internal static class FieldTemplate
         FieldContext context,
         List<Diagnostic> diagnostics,
         string? source,
-        int? line)
+        int? line,
+        bool widths)
     {
         var bar = expression.IndexOf('|', StringComparison.Ordinal);
         var name = (bar < 0 ? expression : expression[..bar]).Trim();
+        if (widths)
+        {
+            name = SplitWidth(name, out _);
+        }
+
         var fallback = bar < 0 ? null : expression[(bar + 1)..];
 
         if (name.Length == 0 || name.Split('.').Any(segment => segment.Length == 0))
@@ -711,9 +755,10 @@ internal static class FieldTemplate
     ///     A predicate for the text between the braces of an expression that is not a field (the line tokens of a signatory
     ///     row); or null when every expression is a field.
     /// </param>
+    /// <param name="widths">Whether a field may carry a width (see <see cref="Expand"/>): the names are then listed without it, and the text of the width is in <see cref="TemplateField.Width"/>.</param>
     /// <returns>The fields in order of appearance, with duplicates; empty when there is none.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="template"/> is null.</exception>
-    public static IReadOnlyList<TemplateField> FieldNames(string template, Func<string, bool>? isNotAField = null)
+    public static IReadOnlyList<TemplateField> FieldNames(string template, Func<string, bool>? isNotAField = null, bool widths = false)
     {
         ArgumentNullException.ThrowIfNull(template);
 
@@ -744,7 +789,14 @@ internal static class FieldTemplate
                 if (!isMarker)
                 {
                     var bar = expression.IndexOf('|', StringComparison.Ordinal);
-                    fields.Add(new TemplateField((bar < 0 ? expression : expression[..bar]).Trim(), bar >= 0));
+                    var name = (bar < 0 ? expression : expression[..bar]).Trim();
+                    string? width = null;
+                    if (widths)
+                    {
+                        name = SplitWidth(name, out width);
+                    }
+
+                    fields.Add(new TemplateField(name, bar >= 0, width));
                 }
 
                 index = end + 1;
@@ -772,4 +824,5 @@ internal readonly record struct TemplateSpan(string Text, string? Class);
 /// </summary>
 /// <param name="Name">The name of the field, trimmed, without the default.</param>
 /// <param name="HasDefault">Whether a default follows the name (<c>{name|default}</c>, and <c>{name|}</c> for an empty one).</param>
-internal readonly record struct TemplateField(string Name, bool HasDefault);
+/// <param name="Width">The text of the width after the colon (<c>{name:60pt}</c>), unchecked; <see langword="null"/> when the field has none or widths were not asked for.</param>
+internal readonly record struct TemplateField(string Name, bool HasDefault, string? Width = null);

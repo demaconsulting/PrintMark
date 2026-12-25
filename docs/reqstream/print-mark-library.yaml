@@ -3722,3 +3722,30 @@ sections:
           - PrintMarkLibrary_Signatories_HiddenHeadings_NoContinuedHeadingOnContinuationPages
           - PrintMarkLibrary_Signatories_HiddenHeadings_IsDeterministicPdfAAndPdfUA
           - PrintMarkTool_NativeProject_HiddenGroupHeadings_ExitsZeroInStrictModeAndPrintsRowLabelOnce
+
+      - id: PrintMark-Lib-SignatoryRowWidths
+        title: >-
+          The library shall let a text field of a stacked signatory row carry a width (`{group:60pt}`, `{name:30ch}`,
+          any field of a signer, the metadata, the part, or the theme, also inside a conditional group; units pt, mm,
+          cm, in, and ch) and let a row reserve empty space (`{gap:60pt}`), so that the signing lines start at the same
+          place in every row whatever the label, the font, or the size, and a name row can start at the line; wrap a
+          text that is longer than its width inside it, never cut it, and let the row grow taller; never drop a signer;
+          not report a field with a width as an unknown field (PM0015); report a malformed width (PM0016) as a warning
+          and as an error with --strict, writing the field without a width; and give a file that stays PDF/A and
+          accessible and is the same for the same input.
+        tags: [system]
+        justification: |
+          A controlled-document cover that puts a label, a signing line, and a date in one row can only be set with
+          spaces that match the longest label in one font and size, and they break when the font, the size, or the
+          label changes.
+        children:
+          - PrintMark-Layout-SignatoryRowWidths
+          - PrintMark-Theming-SignatoryRowWidths
+        tests:
+          - PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows
+          - PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges
+          - PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn
+          - PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict
+          - PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA
+          - PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped
+          - PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth

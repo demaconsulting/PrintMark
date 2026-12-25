@@ -703,6 +703,33 @@ in the color of the line. The first signature line and the first date line of a 
 `RowText`, as in the table) and the signature line the signature field (a `RowSignatureField` under the division of the
 signer, whose height the row makes room for); texts belong to the paragraph of their row.
 
+A text field can carry a width (`{group:60pt}`, `{name:30ch|none}`, `{company:2in}`) and `{gap:60pt}` reserves empty
+space. `ReadRowAtoms` opts in to widths in `FieldTemplate` (`widths: true`), so that `Expand` and `ResolveGroups` use
+the name without the width; it expands the field as before (the value, the default, the line breaks, the rule for an
+empty value, and the count that decides whether the row is left out), and, when the text after the colon is a width
+(`SignatoryRowWidth.TryParse`: `pt`, `mm`, `cm`, `in`, no unit, or whole characters with `ch`, which `ToPoints` turns
+into points with the width of "0" in the style of the piece), makes a cell atom (`RowAtom.Width`) of that width, also
+for an empty value so that the columns stay in place. `SignatoryRowToken.IsGap` recognizes a gap (the name `gap` with a
+colon; a bare `{gap}` is a field) and `IsNotAField` joins it with the line tokens, so that neither counts as a field of
+a conditional group or is checked by `ReportUnknownRowFields`, which lists names without widths, so `{group:60pt}` is
+the field `group`. A malformed width is not an atom: the field is written without a width and a gap is left out, so
+nothing is dropped, and `ReportBadRowWidths` (the same once-for-each-template pass as the unknown fields) reports each
+distinct malformed width of each template once with `PM0016`, a warning, and an error when the surface is strict.
+
+A row that has a cell or a gap is laid out in columns by `BuildLineRow` (a row that has a line and neither keeps the
+natural widths of the texts, the proportional shortening of the lines, and `PM0032` of before, and a row with neither is
+a paragraph). `CutRow` cuts the atoms into the pieces from left to right: a gap and a cell take exactly their width; the
+text of a cell is broken by `LineBreaker.Break` into the width (at spaces and separators first, then between characters,
+so a text that is longer than its width wraps and is never cut, and a letter that is wider than the width stands alone
+and overflows), so shorter text stands at the left edge of its width; other texts keep their natural width. When the row
+is wider than the block, `WrapLastText` breaks the last text (when only empty space follows it) in the room that is left
+to the right edge, hanging at the place where it starts. The row is as tall as its tallest cell, the lines, anchors, and
+signature fields are laid out on the first line of text (the height of the text of one line is that of a row without
+wrapping, so the lines of all signers have the same x and the same offset from the top of their row), and each wrapped
+line is a `RowText` of the paragraph of the row, in the order of the cells, so the reading order is left to right. The
+row is one `FlowRow` that keeps with the rows of its signer. The table layout, the group headings, the empty texts, the
+anchors, and the names of signature fields do not read widths.
+
 The `RowGap` of the signatory style (`signatories.row-gap`, 0 by default) is the space between the row templates of one
 signer: `BuildStackedSigner` sets `GapBefore = RowGap` on the first row of every template after the first template that
 produced rows (a template that is left out has no rows and so adds none; a template that wraps has the gap above its

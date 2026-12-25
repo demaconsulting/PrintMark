@@ -382,6 +382,12 @@ package PrintMarkLibrary_Theme {
         enum Underscore;
     }
 
+    attribute def SignatoryRowWidth {
+        doc /* The width of a text field or a gap of a stacked row (such as 60pt or 12ch): a length in points, or a number of characters of the width of "0" in the font of the row. */
+        attribute points : Real [0..1];
+        attribute characters : Integer [0..1];
+    }
+
     enum def SignatoryLayout {
         doc /* How the signers are arranged: as a table, or as stacked blocks of rows. */
         enum Table;

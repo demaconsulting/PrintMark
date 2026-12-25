@@ -213,6 +213,16 @@ failure.
   heading, and with them on a group that chooses `false` does not; a null group is rejected; the two switches make two
   styles unequal with different hash codes. `Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash` also covers
   the theme switch and the choice of a group.
+- `Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit` (`PrintMark-Theme-SignatoryRowWidth`, a theory): `60pt`, `60`,
+  `12.5 pt`, `25.4mm`, `2.54cm`, `1in`, `0.1pt`, `2000pt` are widths in points (72 for the last three of the
+  inches) and `12ch`, ` 1 ch`, and `200ch` are widths in characters, with no problem, and a character is the width
+  that the caller gives.
+- `Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem` (`PrintMark-Theme-SignatoryRowWidth`, a theory): `60xx`,
+  `0pt`, `0`, `-5pt`, `abc`, nothing, white space, `pt`, `2em`, `10%`, `2000.1pt`, `0ch`, `201ch`, `1.5ch`, `-3ch`,
+  `ch`, and null are not widths and have a problem that says what a width is.
+- `Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon` (`PrintMark-Theme-SignatoryRowWidth`, a theory): `gap:60pt`,
+  `gap : 5mm`, `gap:`, and `gap:bad` are gaps with the text after the colon, `gap`, `gaps:60pt`, and `name:60pt` are
+  not, a line token is not a field, `group:60pt` is, and a null expression is rejected.
 
 The scenarios of the Markdown styles are in `Theming/MarkdownStyleTests.cs`:
 

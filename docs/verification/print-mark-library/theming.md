@@ -407,6 +407,9 @@ valid value, because the layers are merged before the values are read).
   `ThemeBinder` unit (`PrintMark-ThemeBinder-SignatoryGroupHeadings`: `group-headings` and `show-heading` default, bind,
   layer, and are a `PM0012` error with the file and line when they are not booleans) and the `Theme` unit
   (`PrintMark-Theme-SignatoryGroupHeadings`: the default, the choice of the group, and equality).
+- `PrintMark-Theming-SignatoryRowWidths` has no test of its own: it is proved by the tests of its children, the `Theme`
+  unit (`PrintMark-Theme-SignatoryRowWidth`: every unit of a width, the malformed widths, and the gap) and the
+  `FieldTemplate` unit (`PrintMark-FieldTemplate-Widths`: the width cut off the name, the opt-in, and the groups).
 - `ThemingSubsystem_SignatoryContinuation_Keys_LayerOverridesThemeAndReportInvalid`
   (`PrintMark-Theming-SignatoryContinuation`): the default style has the marker `(continued)` and no continuation
   template, a theme with a marker and a template binds them, a layer with its own template and title binds those while a

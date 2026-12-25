@@ -265,6 +265,112 @@ internal sealed record SignatoryLineToken(SignatoryLineKind Kind, int? Character
 }
 
 /// <summary>
+///     The width of a text field or a gap in a row template of the stacked layout: <c>{group:60pt}</c>,
+///     <c>{name:30ch}</c>, <c>{gap:5mm}</c>.
+/// </summary>
+/// <remarks>
+///     The syntax is that of the length of a line token (<see cref="SignatoryLineToken"/>): a number with <c>pt</c>,
+///     <c>mm</c>, <c>cm</c>, <c>in</c>, or no unit (points), or a whole number of characters with <c>ch</c>, the width of the
+///     digit "0" in the font of the row. <c>em</c> and <c>%</c> are not widths here. A width must be greater than zero and
+///     at most <see cref="MaxPoints"/>.
+/// </remarks>
+/// <param name="Points">The width in points, or <see langword="null"/> when it is in characters.</param>
+/// <param name="Characters">The width in characters (<c>ch</c>), or <see langword="null"/> when it is in points.</param>
+internal readonly record struct SignatoryRowWidth(double? Points, int? Characters)
+{
+    /// <summary>
+    ///     The most characters that a width may have.
+    /// </summary>
+    public const int MaxCharacters = SignatoryLineToken.MaxCharacters;
+
+    /// <summary>
+    ///     The widest field or gap in points.
+    /// </summary>
+    public const double MaxPoints = SignatoryLineToken.MaxPoints;
+
+    /// <summary>
+    ///     Tries to read the text after the colon of a field or gap as a width.
+    /// </summary>
+    /// <param name="text">The text (surrounding white space is ignored); <see langword="null"/> is not a width.</param>
+    /// <param name="width">Receives the width; the default value when the text is not a width.</param>
+    /// <param name="problem">Receives what is wrong with the text; <see langword="null"/> when it is a width.</param>
+    /// <returns><see langword="true"/> when the text is a width.</returns>
+    public static bool TryParse(string? text, out SignatoryRowWidth width, out string? problem)
+    {
+        width = default;
+        problem = null;
+        var trimmed = (text ?? string.Empty).Trim();
+        if (trimmed.EndsWith("ch", StringComparison.Ordinal))
+        {
+            if (int.TryParse(trimmed[..^2].Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var characters)
+                && characters is >= 1 and <= MaxCharacters)
+            {
+                width = new SignatoryRowWidth(null, characters);
+                return true;
+            }
+        }
+        else if (Length.TryParse(trimmed, out var parsed) && parsed.Unit is not (LengthUnit.Percent or LengthUnit.Em))
+        {
+            var points = parsed.ToPoints(0);
+            if (points > 0 && points <= MaxPoints)
+            {
+                width = new SignatoryRowWidth(points, null);
+                return true;
+            }
+        }
+
+        problem = $"must be more than 0 and at most {MaxPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)}pt in points, millimeters, centimeters, or inches (such as 60pt or 2cm), or a whole number of characters such as 12ch";
+        return false;
+    }
+
+    /// <summary>
+    ///     Gets the width in points.
+    /// </summary>
+    /// <param name="characterWidth">The width of the digit "0" in the font of the row, in points; what <c>ch</c> counts.</param>
+    /// <returns>The width in points.</returns>
+    public double ToPoints(double characterWidth) => Points ?? ((Characters ?? 0) * characterWidth);
+}
+
+/// <summary>
+///     The brace expressions of a row template of the stacked layout that are not fields: the lines
+///     (<see cref="SignatoryLineToken"/>) and the gap <c>{gap:60pt}</c>.
+/// </summary>
+internal static class SignatoryRowToken
+{
+    /// <summary>
+    ///     Tells whether an expression is a gap: the name <c>gap</c> followed by a colon and a width. <c>{gap}</c> without a colon
+    ///     is an ordinary field named <c>gap</c>.
+    /// </summary>
+    /// <param name="expression">The text between the braces. Must not be null.</param>
+    /// <param name="widthText">Receives the text after the colon (not yet checked); <see langword="null"/> when it is not a gap.</param>
+    /// <returns><see langword="true"/> when the expression is a gap.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="expression"/> is null.</exception>
+    public static bool IsGap(string expression, out string? widthText)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+
+        widthText = null;
+        var colon = expression.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0 || expression[..colon].Trim() != "gap")
+        {
+            return false;
+        }
+
+        widthText = expression[(colon + 1)..].Trim();
+        return true;
+    }
+
+    /// <summary>
+    ///     Tells whether an expression is a line token or a gap, and so not a field.
+    /// </summary>
+    /// <param name="expression">The text between the braces. Must not be null.</param>
+    /// <returns><see langword="true"/> when the expression is a line token (valid or not) or a gap.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="expression"/> is null.</exception>
+    public static bool IsNotAField(string expression) =>
+        (SignatoryLineToken.TryParse(expression, out var token, out _) && token is not null) || IsGap(expression, out _);
+}
+
+/// <summary>
 ///     The empty PDF signature fields that can be written on the signature lines (off by default).
 /// </summary>
 /// <param name="Enabled">Whether a signature field is written for each signer.</param>

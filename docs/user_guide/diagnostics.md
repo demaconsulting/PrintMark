@@ -55,7 +55,7 @@ used). See *Command-Line Reference*.
 | `PM0013` | Warning (Error, strict) | A key is not known where it is written; it is ignored |
 | `PM0014` | Warning or Info | A Pandoc key or diagram fence attribute has no equivalent and is ignored |
 | `PM0015` | Info (Warning, strict) | A field has no value and expands to nothing (or is unknown in a signatory row) |
-| `PM0016` | Error (some Warning) | A field is malformed or uses a page field where none is known, or hides a key |
+| `PM0016` | Error (some Warning) | A malformed field, a bad page field, a hidden key, or a bad row width |
 | `PM0017` | Warning | A key belongs to a later release; it is ignored |
 | `PM0018` | Error or Info | A font file cannot be used, or is embedded whole |
 | `PM0019` | Warning (Error, strict) | The image of a layer cannot be used; the layer is left out |
@@ -204,7 +204,9 @@ used). See *Command-Line Reference*.
   another one or one that is never closed, or a page field such as `{page}` in the
   `output` of a project. Write `{{` and `}}` for literal braces. It is a warning when a field such as
   `{theme.template-pn}` reads a theme constant and the metadata also has a key at that path: the constant wins and the
-  metadata key is ignored there. Rename or remove one of them.
+  metadata key is ignored there. Rename or remove one of them. It is also a warning (an error in strict mode) for a
+  width of a field or a gap in a stacked signatory row that is not a width, such as `{group:60xx}` or `{gap:0pt}`: the
+  field is written without it (see *Signatories, Revisions, and Attachments*).
 - `PM0017` is reported for a key that a later release will honor, such as `content.columns`. Remove the key.
   (`text-transform`, `font-variant`, and `letter-spacing` are supported; a wrong value is a `PM0012` error, and any of
   these keys on the code,

@@ -1166,6 +1166,58 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process and the command of issue 65 (--file-access within --allow-root docs --strict), that
+    ///     the theme of the issue with a width on the group label and a gap on the name row builds strict clean (PM0015 does
+    ///     not fire for <c>{group:60pt}</c>), prints every signer once and gives the same bytes in two runs, and that a
+    ///     malformed width fails a strict build with PM0016 and only warns without --strict, printing every signer.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth()
+    {
+        // Arrange: the project of issue 64 and the theme of issue 65 with the name row under the signing line
+        const string groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]";
+        const string good = "rows: [\"{group:60pt}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:60pt}{name}{?, {role}}{?, {company}}\"]";
+        const string bad = "rows: [\"{group:60xx}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:60pt}{name}{?, {role}}{?, {company}}\"]";
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(
+            folder,
+            "docs/printmark.yaml",
+            "printmark: 1\ntheme: [sign.theme.yaml]\nmetadata:\n  title: Release Approval\n  author: [{name: Jane Doe, role: Lead Engineer, company: ACME}]\n"
+            + "  approver: [{name: John Smith, role: Program Manager, company: ACME}, {name: Mary Major, role: Quality Manager, company: ACME}]\n"
+            + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
+        Write(folder, "docs/body.md", "# Release\n\nThe signers approve this release.\n");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, " + groups + ", " + good + "}\n");
+
+        // Act
+        var first = Runner.RunSeparately(out _, out var error, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "out.pdf");
+        var second = Runner.RunSeparately(out _, out _, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "again.pdf");
+        Write(folder, "docs/sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories: {layout: stacked, " + groups + ", " + bad + "}\n");
+        var strict = Runner.RunSeparately(out _, out var strictError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "--strict", "-o", "strict.pdf");
+        var lenient = Runner.RunSeparately(out _, out var lenientError, folder.Path, "dotnet", _dllPath, "docs/printmark.yaml", "--file-access", "within", "--allow-root", "docs", "-o", "lenient.pdf");
+
+        // Assert: success without a report, identical rebuilds, and every signer once
+        Assert.Equal([0, 0], [first, second]);
+        Assert.DoesNotContain("PM00", error, StringComparison.Ordinal);
+        var bytes = File.ReadAllBytes(Path.Join(folder.Path, "out.pdf"));
+        Assert.Equal(bytes, File.ReadAllBytes(Path.Join(folder.Path, "again.pdf")));
+        using var document = PdfDocument.Open(bytes);
+        var text = Regex.Replace(PdfFile.AllText(document), @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(5));
+        Assert.Contains("Jane Doe, Lead Engineer, ACME", text, StringComparison.Ordinal);
+        Assert.Contains("John Smith, Program Manager, ACME", text, StringComparison.Ordinal);
+        Assert.Contains("Mary Major, Quality Manager, ACME", text, StringComparison.Ordinal);
+
+        // Assert: a malformed width is an error with --strict and a warning without it, and the build still prints the signers
+        Assert.NotEqual(0, strict);
+        Assert.Contains("PM0016", strictError, StringComparison.Ordinal);
+        Assert.Equal(0, lenient);
+        Assert.Contains("Warning:", lenientError, StringComparison.Ordinal);
+        Assert.Contains("PM0016", lenientError, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0015", lenientError, StringComparison.Ordinal);
+        using var lenientDocument = PdfDocument.Open(File.ReadAllBytes(Path.Join(folder.Path, "lenient.pdf")));
+        Assert.Contains("Mary Major", PdfFile.AllText(lenientDocument), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process and the command of issue 61 (--file-access within --allow-root docs --strict), that
     ///     the approvals box of a cover with an author and twelve approvers ends at its bottom, stops below the title, and
     ///     continues on a further page with all thirteen names once and in order, that two runs give the same bytes, and that

@@ -1695,3 +1695,48 @@ sections:
                   - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_EmptyGroupPrintsEmptyTextWithoutHeading
                   - BlockLayouter_BuildSignatoryLayout_GroupHeadingsOff_GapBetweenGroupsEqualsSignerGap
                   - BlockLayouter_RestAfter_GroupHeadingsOff_ContinuesEverySignerOnce
+
+              - id: PrintMark-BlockLayouter-SignatoryRowWidths
+                title: >-
+                  The BlockLayouter shall lay out a stacked row that has a field with a width (`{name:W}`, with a
+                  default `{name:W|default}`, also of the group, the index, the number, the part, the theme, and the
+                  metadata, and inside a conditional group) or a gap (`{gap:W}`) in columns, from left to right: a gap
+                  and a field take exactly their width (pt, mm, cm, in, or ch, the width of "0" in the font of the row),
+                  shorter text stands at the left edge of its width, longer text wraps inside it (between words, then
+                  between characters) and is never cut, the row is as tall as its tallest field, the signing and date
+                  lines, the anchors, and the signature fields stay on the first line at the same x in every row, the
+                  last text without a width wraps under its own start in the room that is left, a row whose fields are
+                  all empty is left out unless it has a line, a row wider than the block is reported (PM0032) and never
+                  dropped, and a row without a width or a gap is laid out as before.
+                justification: |
+                  The signing lines of all signers must start at the same place whatever the label, the font, and the
+                  size, and no text of a signer may be cut or lost.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GroupWidth_StartsEverySigningLineAtTheSameX
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ChWidth_IsTheWidthOfZeroInTheRowFont
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LongLabelWrapsWithinWidthAndGrowsTheRow
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WordWiderThanWidth_IsBrokenAndNeverCut
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_ShorterTextIsLeftAlignedInItsWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_GapOnlyRowsKeepTheLeaveOutRule
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_Units_GiveTheWidthInPoints
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnEveryKindOfField_StartsEachCellAtItsPlace
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_LastRunWrapsInTheRemainingWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthWiderThanTheBlock_IsReportedAndNothingDropped
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_AnchorsAndSignatureFieldStayOnTheFirstLine
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_RowsWithoutWidths_AreLaidOutAsBefore
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_NoSignerInAGroup_KeepsTheOtherGroupAligned
+
+              - id: PrintMark-BlockLayouter-SignatoryBadRowWidth
+                title: >-
+                  The BlockLayouter shall report a malformed width of a field or a gap of a stacked row (an unknown
+                  unit, em, a percentage, zero, a negative number, nothing, a word, more than 2000 pt, and characters
+                  that are zero, more than 200, or not whole) with PM0016, once for each width of a template, as a
+                  warning and as an error when the run is strict; shall write the field without a width and leave a
+                  malformed gap out, so that nothing a signer has is dropped; and shall not report a field with a
+                  width as a field that nothing defines (PM0015) while still reporting a name that nothing defines.
+                justification: |
+                  A misspelled width must not silently change a form, and a width must not turn a known field into an
+                  error.
+                tests:
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_BadWidth_IsWarningOrStrictErrorPM0016ThenWrittenWithoutWidth
+                  - BlockLayouter_BuildSignatoryLayout_Stacked_WidthOnKnownField_IsNotPM0015_ButUnknownFieldIs

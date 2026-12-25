@@ -44,11 +44,13 @@ public class PrintMarkLibrarySignatoryRowTests
     /// <param name="approvers">The number of approvers besides the one author.</param>
     /// <param name="result">Receives the result of the compilation.</param>
     /// <param name="pdfa">The PDF/A level, or null for none.</param>
-    private static byte[] BuildIssue64(string signatories, int approvers, out CompileResult result, PdfALevel? pdfa = null)
+    /// <param name="themeExtra">More top-level sections of the theme (such as <c>styles</c>), each line ending in a line feed.</param>
+    /// <param name="strict">Whether the run is strict (as the command of the issue is).</param>
+    private static byte[] BuildIssue64(string signatories, int approvers, out CompileResult result, PdfALevel? pdfa = null, string themeExtra = "", bool strict = true)
     {
         using var scratch = ScratchDirectory.Create("printmark_test_");
         Write(scratch, "body.md", "# Release\n\nThe signers approve this release.\n");
-        Write(scratch, "sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories:\n  layout: stacked\n  " + signatories.Replace("\n", "\n  ", StringComparison.Ordinal) + "\n");
+        Write(scratch, "sign.theme.yaml", "printmark-theme: 1\nname: sign\nsignatories:\n  layout: stacked\n  " + signatories.Replace("\n", "\n  ", StringComparison.Ordinal) + "\n" + themeExtra);
         Write(
             scratch,
             "printmark.yaml",
@@ -56,7 +58,7 @@ public class PrintMarkLibrarySignatoryRowTests
             + People("Approver Person", approvers)
             + "parts: [{id: body, files: [body.md]}, {id: sign, kind: signatories, start: next}]\n");
         using var scope = Scope.Trusted(scratch.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = strict });
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
         return new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = FixedDate, PdfA = pdfa }).Compile(project, out result);
     }
@@ -185,6 +187,212 @@ public class PrintMarkLibrarySignatoryRowTests
         Assert.Equal(first, second);
         using var pdf = PdfReadback.Open(first);
         Assert.Equal(1, Count(pdf.AllText, "Author"));
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    private const string AlignedLabelRows = "rows: [\"{group:60pt}{signature-line:200pt}  Date {date-line:80pt}\", \"{gap:60pt}{name}{?, {role}}{?, {company}}\"]";
+
+    /// <summary>
+    ///     Reads the left edge of every signing line (a filled rectangle 200 points wide and thin) on every page, in order.
+    /// </summary>
+    private static List<double> SigningLineLefts(PdfReadback pdf) =>
+        [.. Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Rectangles(page)).Where(rule => Math.Abs(rule.Width - 200) < 0.5 && rule.Height < 3).Select(rule => rule.Left)];
+
+    /// <summary>
+    ///     Reads the left edge of every line of text that starts with a prefix, on every page, in order.
+    /// </summary>
+    private static List<double> LinesStartingWith(PdfReadback pdf, string prefix) =>
+        [.. Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Lines(page)).Where(line => line.Text.StartsWith(prefix, StringComparison.Ordinal)).Select(line => line.Left)];
+
+    /// <summary>
+    ///     Proves the reproduction of issue 65 (the project of issue 64 with two approvers, and the theme of the issue,
+    ///     strict): the build is clean (a width on <c>{group:60pt}</c> is no unknown field), the signing line of the author and
+    ///     of both approvers starts at the same place although "Author" is shorter than "Approver", the name row of the
+    ///     issue stays at the left edge, and the variant <c>{gap:60pt}{name}</c> starts the name where the line starts.
+    /// </summary>
+    /// <param name="nameRow">The second row of the theme.</param>
+    /// <param name="indented">Whether the name stands under the signing line.</param>
+    [Theory]
+    [InlineData("{name}{?, {role}}{?, {company}}", false)]
+    [InlineData("{gap:60pt}{name}{?, {role}}{?, {company}}", true)]
+    public void PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows(string nameRow, bool indented)
+    {
+        // Arrange
+        var rows = "rows: [\"{group:60pt}{signature-line:200pt}  Date {date-line:80pt}\", \"" + nameRow + "\"]";
+
+        // Act
+        var bytes = BuildIssue64(Groups + "\n" + rows, 2, out var result);
+
+        // Assert: strict clean, and the lines of the author and the two approvers start at one place
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
+
+        // Assert: the names stand at the left edge, or under the line when the row has a gap of the width of the label
+        var edge = lines[0] - 60;
+        var jane = LinesStartingWith(pdf, "Jane Doe");
+        var approvers = LinesStartingWith(pdf, "Approver Person");
+        Assert.Single(jane);
+        Assert.Equal(2, approvers.Count);
+        Assert.All([.. jane, .. approvers], left => Assert.Equal(indented ? lines[0] : edge, left, 0));
+        Assert.Contains("Jane Doe, Lead Engineer, ACME", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that the alignment does not depend on the font or its size: with a row style of another size and with another
+    ///     font family the signing lines start at 60 points from the left edge of the block in every row, and with a width in
+    ///     <c>ch</c> they still start at the same place in every row.
+    /// </summary>
+    /// <param name="style">The row style.</param>
+    /// <param name="width">The width of the label and the gap.</param>
+    [Theory]
+    [InlineData("{size: 8}", "60pt")]
+    [InlineData("{size: 14}", "60pt")]
+    [InlineData("{size: 12, bold: true}", "60pt")]
+    [InlineData("{size: 8}", "9ch")]
+    [InlineData("{size: 14}", "9ch")]
+    public void PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges(string style, string width)
+    {
+        // Arrange
+        var rows = $"rows: [\"{{group:{width}}}{{signature-line:200pt}}  Date {{date-line:80pt}}\", \"{{gap:{width}}}{{name}}\"]\nrow-style: sign";
+
+        // Act
+        var bytes = BuildIssue64(Groups + "\n" + rows, 2, out var result, themeExtra: "styles:\n  sign: " + style + "\n");
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
+        Assert.All(LinesStartingWith(pdf, "Approver Person"), left => Assert.Equal(lines[0], left, 0));
+        if (width == "60pt")
+        {
+            Assert.Equal(lines[0] - 60, LinesStartingWith(pdf, "Author")[0], 0);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that a label that is longer than its width wraps inside it and is never cut: with a 60-point column and a
+    ///     long group label every word of the label is in the file, in order, on lines that stay inside the column, the
+    ///     label takes more than one line, and the signing line starts where the one of a short label starts.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn()
+    {
+        // Arrange
+        const string label = "Chief Approving Officer Group";
+        var groups = "groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: " + label + "}]";
+
+        // Act
+        var bytes = BuildIssue64("group-headings: false\n" + groups + "\n" + AlignedLabelRows, 2, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.Equal(2, Count(pdf.FoldedAllText, label));
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(3, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
+        var edge = lines[0] - 60;
+        var wrapped = Enumerable.Range(0, pdf.PageCount).SelectMany(page => pdf.Lines(page))
+            .Where(line => line.Text is "Chief" or "Approving" or "Officer" or "Group" or "Chief Approving")
+            .ToList();
+        Assert.True(wrapped.Count >= 2 * 2, "each label takes more than one line");
+        Assert.All(wrapped, line => Assert.InRange(line.Right, edge, edge + 60.5));
+        Assert.True(wrapped.Select(line => Math.Round(line.Top)).Distinct().Count() >= 4);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed width gives PM0016: a warning that leaves the build successful without --strict, an error
+    ///     with --strict, and that without --strict the signers are all printed (the field without a width), so nothing is
+    ///     dropped.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict()
+    {
+        // Arrange
+        const string signatories = Groups + "\nrows: [\"{group:60xx}{signature-line:200pt}\", \"{gap:-5pt}{name}\"]";
+
+        // Act
+        var lenient = BuildIssue64(signatories, 2, out var warned, strict: false);
+        _ = BuildIssue64(signatories, 2, out var strict);
+
+        // Assert
+        Assert.True(warned.Success, string.Join("; ", warned.Diagnostics.Select(d => d.Message)));
+        var warnings = warned.Diagnostics.Where(d => d.Code == DiagnosticCodes.BadField).ToList();
+        Assert.Equal(2, warnings.Count);
+        Assert.All(warnings, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+        Assert.DoesNotContain(warned.Diagnostics, d => d.Code == DiagnosticCodes.MissingField);
+        using var pdf = PdfReadback.Open(lenient);
+        Assert.Contains("Approver Person 01", pdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("Approver Person 02", pdf.AllText, StringComparison.Ordinal);
+        Assert.Contains("Jane Doe", pdf.AllText, StringComparison.Ordinal);
+        Assert.False(strict.Success);
+        Assert.Equal(2, strict.Diagnostics.Count(d => d.Code == DiagnosticCodes.BadField && d.Severity == DiagnosticSeverity.Error));
+    }
+
+    /// <summary>
+    ///     Proves that the rows with widths give valid PDF/A-3 files at every level, an empty report of accessibility
+    ///     findings, the same bytes for the same input, and the same structure (one paragraph for each row) as the rows
+    ///     without widths.
+    /// </summary>
+    /// <param name="level">The PDF/A level.</param>
+    [Theory]
+    [InlineData(PdfALevel.A3a)]
+    [InlineData(PdfALevel.A3b)]
+    [InlineData(PdfALevel.A3u)]
+    public void PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA(PdfALevel level)
+    {
+        // Arrange
+        const string signatories = "group-headings: false\n" + Groups + "\n" + AlignedLabelRows;
+
+        // Act
+        var first = BuildIssue64(signatories, 3, out var result, level);
+        var second = BuildIssue64(signatories, 3, out _, level);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is DiagnosticCodes.PdfAFinding or DiagnosticCodes.AccessibilityFinding || d.Severity >= DiagnosticSeverity.Warning);
+        Assert.Equal(first, second);
+        using var pdf = PdfReadback.Open(first);
+        Assert.Equal(4, SigningLineLefts(pdf).Count);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves that no signer is dropped when the rows with widths run over several pages: with 40 approvers every one of
+    ///     the 41 signers is printed once, in order, and the signing lines of all of them start at the same place on every
+    ///     page.
+    /// </summary>
+    [Fact]
+    public void PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped()
+    {
+        // Arrange
+        const int approvers = 40;
+
+        // Act
+        var bytes = BuildIssue64("group-headings: false\nrepeat-headings: true\n" + Groups + "\n" + AlignedLabelRows, approvers, out var result);
+
+        // Assert
+        Assert.True(result.Success, string.Join("; ", result.Diagnostics.Select(d => d.Message)));
+        Assert.Empty(result.Diagnostics);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.True(pdf.PageCount >= 3);
+        var names = System.Text.RegularExpressions.Regex.Matches(pdf.AllText, @"Approver Person (\d\d)", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5))
+            .Select(match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .ToList();
+        Assert.Equal(Enumerable.Range(1, approvers), names);
+        Assert.Equal(1, Count(pdf.AllText, "Jane Doe"));
+        var lines = SigningLineLefts(pdf);
+        Assert.Equal(approvers + 1, lines.Count);
+        Assert.All(lines, left => Assert.Equal(lines[0], left, 3));
         Assert.Empty(pdf.AccessibilityIssues);
     }
 }

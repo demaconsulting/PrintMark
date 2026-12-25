@@ -1953,3 +1953,17 @@ sections:
               group must not bring the heading back.
             children:
               - PrintMark-BlockLayouter-SignatoryGroupHeadings
+
+          - id: PrintMark-Layout-SignatoryRowWidths
+            title: >-
+              The Layout subsystem shall lay out the text fields of a stacked signatory row that have a width, and the
+              gaps, in columns: every field takes exactly its width, shorter text stands at its left edge, longer text
+              wraps inside it and is never cut, the row grows taller by the extra lines, and the lines, the anchors, and
+              the signature fields stay on the first line of text at the place that the widths before them give; shall
+              wrap the last text of such a row in the room that is left; shall report a malformed width; and shall lay
+              out a row without a width as before.
+            justification: |
+              Rows of a controlled form must line up whatever the text, and a label must never be cut or lost.
+            children:
+              - PrintMark-BlockLayouter-SignatoryRowWidths
+              - PrintMark-BlockLayouter-SignatoryBadRowWidth

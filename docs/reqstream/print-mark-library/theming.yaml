@@ -1356,3 +1356,16 @@ sections:
             children:
               - PrintMark-ThemeBinder-SignatoryGroupHeadings
               - PrintMark-Theme-SignatoryGroupHeadings
+
+          - id: PrintMark-Theming-SignatoryRowWidths
+            title: >-
+              The Theming subsystem shall read the width of a field or a gap of a signatory row (`{group:60pt}`,
+              `{gap:5mm}`) as a number with pt, mm, cm, in, or no unit, or a whole number of characters with ch, more
+              than 0 and at most 2000 pt or 200 characters, and tell a malformed width as a problem; and shall let a
+              template opt in to widths, so that the name that decides a conditional group and a missing field is the
+              name without the width, while everywhere else a colon stays part of a name.
+            justification: |
+              The width syntax is that of the lines of a row; headers, footers, and file names must not change.
+            children:
+              - PrintMark-Theme-SignatoryRowWidth
+              - PrintMark-FieldTemplate-Widths

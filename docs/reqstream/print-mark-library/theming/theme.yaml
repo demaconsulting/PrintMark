@@ -630,3 +630,18 @@ sections:
                 tests:
                   - Theme_SignatoryStyle_GroupHeadings_DefaultToShownAndTheChoiceOfAGroupWins
                   - Theme_SignatoryStyle_EveryMember_TakesPartInEqualityAndHash
+
+              - id: PrintMark-Theme-SignatoryRowWidth
+                title: >-
+                  The Theme shall read the width of a field or a gap of a signatory row as a number with pt, mm, cm, in,
+                  or no unit (points, more than 0 and at most 2000), or a whole number of characters with ch (1 to 200),
+                  with white space around it, convert it to points (a character is the width of "0" of the font of the
+                  row), report anything else (an unknown unit, em, a percentage, zero, a negative number, nothing, a
+                  word, too large, characters that are not whole) as a problem, and tell a gap (the name gap with a
+                  colon) and a line token from a field.
+                justification: |
+                  Every width must be one length with one meaning, and a bare `{gap}` must stay an ordinary field.
+                tests:
+                  - Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit
+                  - Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem
+                  - Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon

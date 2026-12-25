@@ -36,7 +36,7 @@ examples:
         repeat-headings: true
         continued-marker: "(cont.)"
         continuation-template: sign-more
-        rows: ["{group}  {signature-line:36ch} {date-line:100pt}", "{name}, {role}"]
+        rows: ["{group:60pt}{signature-line:36ch} {date-line:100pt}", "{gap:60pt}{name}, {role}"]
         row-style: sig-row
         signer-gap: 16
         row-gap: 4
@@ -123,9 +123,10 @@ names, even an empty one, whatever the `show-empty` of the group says.
 `rows` lists one to {{maxSignatoryRows}} templates, as in `{signature-line:44ch}`, `{date-line:120pt}`, `{name}`;
 the default is four rows: both lines, `{name}`, `{role}`, and `{company}`. A row may use a conditional group that
 disappears with an empty field, as in `{name}{?, {role}}` (see [[metadata/fields]]); a row that has only a group
-that is left out is not drawn. A row may also use `{group}` (the heading of the group of the signer, on every signer's
-row), `{index}` (the place in the group, from 1), and `{n}` (the number over all groups); a field that nothing
-defines is reported with `PM0015` (see [[signatures]]). Two numbers space the blocks, each an
+that is left out is not drawn. A row may also use `{group}` (the group heading), `{index}` (the place in the group, from
+1), and `{n}` (the number over all groups); a field that nothing defines is reported with `PM0015` (see
+[[signatures]]). A field takes a width (`{group:60pt}`); `{gap:60pt}` is empty space.
+Two numbers space the blocks, each an
 absolute length (a plain number is points; `%` and `em` are errors):
 
 - `signer-gap`: 0 to 200 points, default 14: the distance between signers.

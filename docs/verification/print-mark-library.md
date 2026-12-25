@@ -786,6 +786,33 @@ reads the PDF file back.
   (`--file-access within --allow-root docs --strict`) and `group-headings: false` exits with 0 and reports nothing,
   writes the same bytes twice, and has `Author` once and `Approver` twice with the anchors and `Date` of the signing
   lines after the label; a `group-headings: sometimes` exits with a non-zero code and reports `PM0012`.
+- `PrintMarkLibrary_Signatories_Issue65Repro_AlignsSigningLinesAndIndentsNameRows` (`PrintMark-Lib-SignatoryRowWidths`,
+  a theory of two name rows): the project of issue 64 (one author and two approvers) with the theme of issue 65, built
+  with strict, has no diagnostic (`{group:60pt}` is no unknown field); the three signing lines (rectangles of 200
+  points) start at the same x on the page, the names (`Jane Doe, Lead Engineer, ACME` among them) start at the left
+  edge for the row `{name}{?, {role}}{?, {company}}` and at the x of the line for `{gap:60pt}{name}...`, and there is no
+  accessibility finding.
+- `PrintMarkLibrary_Signatories_WidthRows_KeepAlignmentWhenFontOrSizeChanges` (`PrintMark-Lib-SignatoryRowWidths`, a
+  theory of row styles of 8, 14, and 12 points bold, with `60pt` and `9ch`): the three lines start at the same x, the
+  names under them start there too, and with `60pt` the label starts 60 points to the left of the line.
+- `PrintMarkLibrary_Signatories_Issue65Repro_LongGroupLabel_WrapsInsideItsColumn` (`PrintMark-Lib-SignatoryRowWidths`):
+  a group label of four words in a column of 60 points is in the file twice (once per signer of the group) with its
+  words in order, on at least four lines that end inside the column, and the three lines start at the same x.
+- `PrintMarkLibrary_Signatories_BadWidth_IsWarningWithoutStrictAndErrorWithStrict` (`PrintMark-Lib-SignatoryRowWidths`):
+  the rows `{group:60xx}...` and `{gap:-5pt}{name}` give two `PM0016` warnings and a successful build without
+  `--strict`, with every signer printed and no `PM0015`, and two errors and a failed build with it.
+- `PrintMarkLibrary_Signatories_WidthRows_AreDeterministicPdfAAndPdfUA` (`PrintMark-Lib-SignatoryRowWidths`, a theory of
+  the three PDF/A levels): rows with widths and a gap with strict and a PDF/A level give a valid file with four signing
+  lines, no PDF/A or accessibility finding and no warning, and the same bytes on a second run.
+- `PrintMarkLibrary_Signatories_PartWith40Approvers_WidthRows_NoSignerDropped` (`PrintMark-Lib-SignatoryRowWidths`): an
+  author and forty approvers in a signatories part with the rows of issue 65 need at least three pages, every approver
+  is there once and in order, the author once, the 41 signing lines start at the same x on every page, and there is no
+  diagnostic and no accessibility finding.
+- `PrintMarkTool_NativeProject_StackedRowWidths_AlignLinesAndFailStrictOnBadWidth` (`PrintMark-Lib-SignatoryRowWidths`):
+  the tool run with the command of issue 65 (`--file-access within --allow-root docs --strict`) exits with 0 and reports
+  nothing for the theme with `{group:60pt}` and `{gap:60pt}`, writes the same bytes twice, and has every signer with the
+  role and the company; with `{group:60xx}` it exits with a non-zero code and reports `PM0016` with `--strict`, and
+  exits with 0 with a warning that names `PM0016` (and not `PM0015`) and every signer without it.
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore

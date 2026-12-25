@@ -336,6 +336,49 @@ The first signature line of a signer carries the anchor `\s{n}\` and, when the s
 first date line carries `\d{n}\`. A second line of the same kind is only a line. The field sits on the signature line,
 and the row is made tall enough for the field above the line.
 
+#### Widths and Gaps
+
+A text field of a row can have a width, written like the length of a line token: `{group:60pt}`, `{name:30ch}`,
+`{role:2in|n/a}`. It works for every field of a row (`group`, `index`, `n`, the keys of a signer such as `name`,
+`role`, and `company`, the metadata, `{part.x}`, and `{theme.x}`), also inside a conditional group. The units are `pt`
+(or no unit), `mm`, `cm`, `in`, and `ch`, the width of the digit "0" in the font of the row (a whole number from 1 to
+200). A width is more than 0 and at most 2000 points. `{gap:60pt}` reserves that much empty space.
+
+| Written | Meaning |
+| ------- | ------- |
+| `{group:60pt}` | The field takes exactly 60 points, whatever its text |
+| `{name:30ch\|none}` | The same for a field with a default; the default is written after the width |
+| `{gap:60pt}` | Empty space of 60 points (a bare `{gap}` is an ordinary field named `gap`) |
+
+A field with a width takes exactly that width: shorter text stands at the left edge of it, and longer text wraps inside
+it, between words and, when a word is wider than the width, between characters. Text is never cut, so every word of a
+label is in the file, and the row grows taller by the extra lines. The signing line, the anchor, and the signature field
+stay on the first line of the row. This is what lines the signing lines up, whatever the label, the font, and the size:
+
+```yaml
+signatories:
+  layout: stacked
+  group-headings: false
+  groups: [{id: authors, key: author, heading: Author}, {id: approvers, key: approver, heading: Approver}]
+  rows:
+    - "{group:60pt}{signature-line:200pt}  Date {date-line:80pt}"
+    - "{gap:60pt}{name}{?, {role}}{?, {company}}"
+```
+
+The label of every signer takes 60 points, so the lines of "Author" and "Approver" start at the same place, and the
+second row starts at that place with `{gap:60pt}`. Use `ch` to follow the font and the size (`{group:9ch}` and
+`{gap:9ch}`). The last text of a row with widths, such as the name above, that does not fit the rest of the line wraps
+in the room that is left, under its own start. A row with a field that has a width, or a gap, but no line is laid out
+the same way; a row without a width or a gap is laid out as before. A row whose fields are all empty is left out unless
+it has a line (a gap is not a field); a row with a line keeps the width of an empty field blank, so that the lines stay
+in place. Widths are read in the rows of the stacked layout only, not in the table layout, the headings, the empty
+texts, or the patterns of the anchors and the signature fields. A row whose widths alone are wider than the block is
+reported (`PM0032`) and still printed.
+
+A width that is not a width (`{group:60xx}`, `{gap:0pt}`, `{name:-5pt}`, `{group:2em}`, `{group:10%}`, `{name:3000pt}`,
+`{name:1.5ch}`, or `{group:}`) is reported with `PM0016`, once for each row template: a warning, and an error in a
+strict build. The field is then written without a width and a malformed gap is left out, so that no signer is lost.
+
 ### Row Fields
 
 Three fields are built in, so that a row can say which group and which place a signer has:
@@ -346,7 +389,8 @@ Three fields are built in, so that a row can say which group and which place a s
 - `{n}` is the number of the signer over all groups of the document, counted from 1, the number of the anchors.
 
 A row such as `"{group}  {signature-line:200pt}  Date {date-line:80pt}"` therefore begins every signing line with
-`Author` or `Approver`, as the standard cover of a controlled document does. The fields work in every row and in a
+`Author` or `Approver`, as the standard cover of a controlled document does; write `{group:60pt}` to give the label a
+width, so that all the lines start at the same place (see *Widths and Gaps*). The fields work in every row and in a
 conditional group (`{?{group} {index}}`). The table layout has them as columns (`columns: [group, index, name]`). Of the
 three names, only `{group}` differs between rows and the patterns of the anchors and the signature fields:
 there `{group}` is the `id` of the group (`approvers`), which is what an e-signature service matches, not the heading.
@@ -355,8 +399,9 @@ If the entry of a signer has a key of the same name (`index: A-7`), the key of t
 over a key of the same name in the metadata of the document. A name that is not a key of any signer of any group of the
 theme, not one of the three, not `name`, `role`, or `company`, and not a metadata path, `{part.x}`, `{theme.x}`, or a
 field of the page (`{page}`), is reported with `PM0015`, once for each row template: a warning, and an error in a strict
-build. The usual mistakes are `{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be
-missing and should not be reported.
+build. A width does not make the name another one (`{group:60pt}` is `{group}`). The usual mistakes are
+`{group.heading}` and `{heading}`; write `{group}`. Write `{x|}` for a field that may be missing and should not be
+reported.
 
 ### Lines
 

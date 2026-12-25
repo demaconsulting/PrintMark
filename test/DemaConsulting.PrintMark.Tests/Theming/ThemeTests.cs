@@ -1789,6 +1789,100 @@ public class ThemeTests
     }
 
     /// <summary>
+    ///     Proves how the width of a field or a gap of a stacked row is read: points with and without the unit, millimeters,
+    ///     centimeters, inches, a whole number of characters, white space around the number, the smallest and the greatest
+    ///     width, and how a width becomes points (a character is the width of "0" of the row font).
+    /// </summary>
+    [Theory]
+    [InlineData("60pt", 60d, null)]
+    [InlineData("60", 60d, null)]
+    [InlineData(" 12.5 pt ", 12.5, null)]
+    [InlineData("25.4mm", 72d, null)]
+    [InlineData("2.54cm", 72d, null)]
+    [InlineData("1in", 72d, null)]
+    [InlineData("0.1pt", 0.1, null)]
+    [InlineData("2000pt", 2000d, null)]
+    [InlineData("12ch", null, 12)]
+    [InlineData(" 1 ch", null, 1)]
+    [InlineData("200ch", null, 200)]
+    public void Theme_SignatoryRowWidth_TryParse_ReadsEveryUnit(string text, double? points, int? characters)
+    {
+        // Act
+        var parsed = SignatoryRowWidth.TryParse(text, out var width, out var problem);
+
+        // Assert
+        Assert.True(parsed);
+        Assert.Null(problem);
+        Assert.Equal(characters, width.Characters);
+        Assert.Equal(points is null, width.Points is null);
+        var expected = points ?? (characters * 6.5);
+        Assert.Equal(expected!.Value, width.ToPoints(6.5), 6);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed width is not a width and has a problem to report: an unknown unit, zero, a negative number,
+    ///     a word, nothing, <c>em</c> and a percentage, more than the greatest width, and characters that are zero, too many, or
+    ///     not whole.
+    /// </summary>
+    [Theory]
+    [InlineData("60xx")]
+    [InlineData("0pt")]
+    [InlineData("0")]
+    [InlineData("-5pt")]
+    [InlineData("abc")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("pt")]
+    [InlineData("2em")]
+    [InlineData("10%")]
+    [InlineData("2000.1pt")]
+    [InlineData("0ch")]
+    [InlineData("201ch")]
+    [InlineData("1.5ch")]
+    [InlineData("-3ch")]
+    [InlineData("ch")]
+    public void Theme_SignatoryRowWidth_TryParse_Malformed_IsAProblem(string text)
+    {
+        // Act
+        var parsed = SignatoryRowWidth.TryParse(text, out var width, out var problem);
+
+        // Assert
+        Assert.False(parsed);
+        Assert.Equal(default, width);
+        Assert.Contains("must be more than 0", problem!, StringComparison.Ordinal);
+        Assert.False(SignatoryRowWidth.TryParse(null, out _, out var nullProblem));
+        Assert.NotNull(nullProblem);
+    }
+
+    /// <summary>
+    ///     Proves how the brace expressions of a row that are not fields are told apart: a gap needs the name <c>gap</c> and a
+    ///     colon (a bare <c>{gap}</c> is a field), a line token (also with a length) is not a field, and an ordinary name with
+    ///     a width is a field.
+    /// </summary>
+    [Theory]
+    [InlineData("gap:60pt", true, "60pt")]
+    [InlineData(" gap : 5mm ", true, "5mm")]
+    [InlineData("gap:", true, "")]
+    [InlineData("gap:bad", true, "bad")]
+    [InlineData("gap", false, null)]
+    [InlineData("gaps:60pt", false, null)]
+    [InlineData("name:60pt", false, null)]
+    public void Theme_SignatoryRowToken_IsGap_NeedsTheNameAndAColon(string expression, bool gap, string? widthText)
+    {
+        // Act
+        var isGap = SignatoryRowToken.IsGap(expression, out var text);
+
+        // Assert
+        Assert.Equal(gap, isGap);
+        Assert.Equal(widthText, text);
+        Assert.Equal(gap || expression.StartsWith("signature", StringComparison.Ordinal), SignatoryRowToken.IsNotAField(expression));
+        Assert.True(SignatoryRowToken.IsNotAField("signature-line:200pt"));
+        Assert.True(SignatoryRowToken.IsNotAField("date-line"));
+        Assert.False(SignatoryRowToken.IsNotAField("group:60pt"));
+        Assert.Throws<ArgumentNullException>(() => SignatoryRowToken.IsGap(null!, out _));
+    }
+
+    /// <summary>
     ///     Proves that a theme has no character styles unless it is given some, that it holds its own copy of the dictionary
     ///     that was supplied, that the styles take part in equality, and that a character style inherits every value it does
     ///     not state.
