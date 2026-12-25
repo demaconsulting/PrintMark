@@ -340,7 +340,30 @@ public class LineBreakerLadderTests
         Assert.Equal(["well-known"], shortWhole.Select(line => line.Text));
         Assert.Equal("REQ-001", string.Concat(shortNarrow.Select(line => line.Text)));
         Assert.All(shortNarrow, line => Assert.True(line.Width <= Width("REQ-0") + 0.001, line.Text));
-        Assert.All(wrapped.Concat(digit).Concat(shortNarrow).SelectMany(line => line.Segments), segment => Assert.Null(segment.Fragment));
+        // The standard wrap keeps the token for extraction: a token that the line holds a part of carries the whole text
+        // (so that no space is added at the break); a short token that breaks only between characters has none
+        Assert.All(wrapped.SelectMany(line => line.Segments), segment => Assert.Equal(Long, segment.Fragment!.Whole));
+        Assert.All(digit.SelectMany(line => line.Segments), segment => Assert.Equal(BeforeDigit, segment.Fragment!.Whole));
+        Assert.Contains(wrapped.SelectMany(line => line.Segments), segment => segment.WordContinues);
+        Assert.All(shortNarrow.SelectMany(line => line.Segments), segment => Assert.Null(segment.Fragment));
+    }
+
+    /// <summary>
+    ///     Proves that a hyphen right before a line feed inside a text does not mark the word as going on: the forced break
+    ///     ends the word, so the line adds its separating space to the extracted text, in both kinds of style.
+    /// </summary>
+    /// <param name="breakTokens">Whether the style breaks tokens.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LineBreaker_Break_HyphenBeforeALineFeed_EndsTheWord(bool breakTokens)
+    {
+        // Act
+        var lines = LineBreaker.Break([Run("alpha-bravo-charlie-delta-\nnext", Style() with { BreakTokens = breakTokens })], Width("alpha-bravo-charlie-delta-next") + 50, false);
+
+        // Assert
+        Assert.Equal(["alpha-bravo-charlie-delta-", "next"], lines.Select(line => line.Text));
+        Assert.All(lines.SelectMany(line => line.Segments), segment => Assert.False(segment.WordContinues));
     }
 
     /// <summary>

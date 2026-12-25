@@ -563,3 +563,16 @@ sections:
                 tests:
                   - LineBreaker_Break_InlineImageItem_IsUnbreakableAndMeasured
                   - LineBreaker_NaturalWidthsLadder_InlinePicture_CanBeScaledDownToHalfInTheNaturalWidth
+
+              - id: PrintMark-LineBreaker-StandardHyphenWrapKeepsToken
+                title: >-
+                  The LineBreaker shall carry the token and the continuation of the word through the standard Unicode
+                  (UAX #14) wrap after a hyphen of a style that does not break tokens, so that a line that ends at such
+                  a hyphen holds a fragment of the whole token and adds no separating space to the extracted text, keep
+                  the real hyphen, and end the word at a line feed written inside a text.
+                justification: |
+                  A reader who copies a long hyphenated identifier from a table cell or a paragraph must get it in one
+                  piece whichever way the line broke inside it.
+                tests:
+                  - LineBreaker_Break_BreakTokensFalse_LegacyLongHyphenWrapKept
+                  - LineBreaker_Break_HyphenBeforeALineFeed_EndsTheWord

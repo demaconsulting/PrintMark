@@ -3429,6 +3429,8 @@ sections:
           - PrintMarkLibrary_Ladder_TwoHundredCharacterHash_CharacterBreaksWithPm0027
           - PrintMarkLibrary_Ladder_BreakTokensFalse_SkipsNaturalAndHyphenRungs
           - PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell
+          - PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse
           - PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage
           - PrintMarkLibrary_Ladder_Output_IsDeterministicAndPdfAAndPdfUaValid
 
@@ -3680,3 +3682,17 @@ sections:
           - PrintMarkLibrary_SignatoriesLayerBox_BadLayerReferences_AreRefusedWithPM0012
           - PrintMarkLibrary_SignatoriesLayerBox_DisabledTarget_IsRefused
           - PrintMarkTool_NativeProject_SignatoriesLayerBottomAnchored_FitsContinuesAndRefusesACircle
+
+      - id: PrintMark-Lib-SignatoryLayerNoLoss
+        title: >-
+          The library shall never leave a signer out of the signatories layer of a page template without a word: a box
+          with signers but no room for a signer column (a zero width, or padding as wide as the box) is an error in
+          every mode, a box that is lower than one signer continues every signer, once and in order, on the pages that
+          follow, and a layer that was placed against the signatories layer is placed on the continuation pages, which
+          do not have that layer, as if the edge was not written, so that a strict build still succeeds.
+        tags: [system]
+        justification: |
+          A controlled document with a signer missing from its approvals block, or a build that fails on the pages that
+          carry the rest of them, is a defect that an author cannot find in a long document.
+        children:
+          - PrintMark-Layout-SignatoryLayerNoLoss

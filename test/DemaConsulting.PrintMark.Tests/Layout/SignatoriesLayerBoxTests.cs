@@ -522,6 +522,121 @@ public class SignatoriesLayerBoxTests
         Assert.Contains("disabled", error.Message, StringComparison.Ordinal);
     }
 
+    // ----- a box that cannot hold a signer never drops one silently (COV-001) -----
+
+    /// <summary>
+    ///     Proves that a box with no room for even one signer column (no width, padding as wide as the box) is an error
+    ///     (PM0032) in every mode, strict or not, that names the layer and the page template, fails the result, and prints no
+    ///     signer, so that no signer is left out without a report; and that the same box with no signers reports nothing.
+    /// </summary>
+    /// <param name="box">The box of the layer.</param>
+    /// <param name="keys">More keys of the layer.</param>
+    /// <param name="strict">Whether the project is strict.</param>
+    [Theory]
+    [InlineData("left: 100%, right: 0, bottom: 66", "", true)]
+    [InlineData("left: 100%, right: 0, bottom: 66", "", false)]
+    [InlineData("left: 1.25in, right: 1.25in, bottom: 66", ", padding: 400", false)]
+    [InlineData("left: 1.25in, right: 1.25in, bottom: 66", ", padding: 216", true)]
+    [InlineData("left: 1.25in, width: 0, bottom: 66", "", false)]
+    public void PageLayerPainter_SignatoriesLayerBox_NoRoomForASigner_IsAnErrorInEveryMode(string box, string keys, bool strict)
+    {
+        // Arrange / Act
+        var bytes = Compile(ThemeText(box, approvalsKeys: keys), Metadata(2), out var result, strict);
+        var empty = Compile(ThemeText(box, approvalsKeys: keys), string.Empty, out var emptyResult, strict);
+
+        // Assert: one error, with the layer and the template, that fails the result; nothing is printed
+        var error = Assert.Single(result.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("'approvals'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("'cover'", error.Message, StringComparison.Ordinal);
+        Assert.Contains("no room for a signer", error.Message, StringComparison.Ordinal);
+        Assert.False(result.Success);
+        using var pdf = PdfReadback.Open(bytes);
+        Assert.DoesNotContain("Approver 01", pdf.AllText, StringComparison.Ordinal);
+
+        // Assert: nothing is left out when there is nothing to show
+        Assert.DoesNotContain(emptyResult.Diagnostics, d => d.Code == DiagnosticCodes.SignatoryProblem);
+        Assert.NotEmpty(empty);
+    }
+
+    /// <summary>
+    ///     Proves that a box that is lower than one signer (a <c>max-height</c> or a height below the height of a row) keeps
+    ///     none of them on its page and still shows every signer exactly once and in order, on the continuation pages that
+    ///     follow, with no report: each continuation page places at least one signer, so the pages do not repeat forever.
+    /// </summary>
+    /// <param name="layout">The layout of the signers.</param>
+    /// <param name="box">The box.</param>
+    [Theory]
+    [InlineData("stacked", "left: 1.25in, right: 1.25in, bottom: 66, max-height: 20")]
+    [InlineData("table", "left: 1.25in, right: 1.25in, bottom: 66, max-height: 20")]
+    [InlineData("stacked", "left: 1.25in, right: 1.25in, top: 300, height: 10")]
+    [InlineData("table", "left: 1.25in, right: 1.25in, top: 300, height: 10")]
+    public void PageLayerPainter_SignatoriesLayerBox_LowerThanOneSigner_ContinuesEverySignerOnce(string layout, string box)
+    {
+        // Arrange / Act
+        using var pdf = Open(ThemeText(box, layout), Metadata(8), out var result);
+
+        // Assert: strict, so nothing at all is reported; the cover keeps no signer and the continuation pages hold them all
+        AssertNoProblems(result);
+        Assert.True(result.Success);
+        Assert.DoesNotContain("Approver", pdf.Text(0), StringComparison.Ordinal);
+        Assert.True(pdf.PageCount >= 3, $"{pdf.PageCount} pages");
+        AssertEachOnceInOrder(pdf, NamesOf(8));
+        Assert.Contains("Body", pdf.Text(pdf.PageCount - 1), StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    // ----- layers placed against a signatories layer that a continuation page does not have (COV-002) -----
+
+    /// <summary>
+    ///     Proves that a continuation page made from the cover template (whose signatories layer is left out) places a layer
+    ///     whose edge was placed against that layer as if the edge was not written, with no report: the strict compilation
+    ///     succeeds, every signer is there once and in order, and the Date layer is on the cover above the box and on the
+    ///     continuation pages at its own box.
+    /// </summary>
+    /// <param name="edge">The edge of the Date layer: it is placed above, or below, the approvals layer.</param>
+    [Theory]
+    [InlineData("bottom: {above: approvals, gap: 6pt}")]
+    [InlineData("top: {below: approvals, gap: 6pt}")]
+    public void PageLayerPainter_SignatoriesLayerBox_RelativeLayerOnAContinuationPage_FallsBackAndReportsNothing(string edge)
+    {
+        // Arrange: the Date layer follows the approvals layer, and the continuation pages use the cover template
+        var date = "      - {id: date, kind: text, box: {left: 1.25in, right: 1.25in, " + edge + "}, text: [\"" + Date + "\"]}\n";
+        var theme = ThemeText(Box + ", max-height: 100", extraLayers: date, approvalsKeys: ", continuation-template: cover");
+
+        // Act
+        using var pdf = Open(theme, Metadata(12), out var result);
+
+        // Assert: no PM0012 and nothing else is reported, in the strict project
+        AssertNoProblems(result);
+        Assert.True(result.Success);
+        Assert.Empty(pdf.AccessibilityIssues);
+
+        // Assert: the signers rolled over, each once and in order, and the layer is on every page of the cover template
+        Assert.True(pdf.PageCount >= 3);
+        AssertEachOnceInOrder(pdf, NamesOf(12));
+        Assert.Contains(Date, pdf.Text(0), StringComparison.Ordinal);
+        Assert.Contains(Date, pdf.Text(1), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that an id that no layer of the template has is still an error when the theme is read, also for a template
+    ///     that continues the signers of a layer: the fallback is only for a layer that was left out of a continuation page.
+    /// </summary>
+    [Fact]
+    public void PageLayerPainter_SignatoriesLayerBox_UnknownIdOnACoverWithContinuation_IsStillRefused()
+    {
+        // Arrange
+        var date = "      - {id: date, kind: text, box: {left: 1.25in, right: 1.25in, bottom: {above: ghost}}, text: [\"" + Date + "\"]}\n";
+
+        // Act
+        var problems = Problems(ThemeText(Box + ", max-height: 100", extraLayers: date, approvalsKeys: ", continuation-template: cover"), Metadata(12));
+
+        // Assert
+        var error = Assert.Single(problems, d => d.Code == DiagnosticCodes.ProjectFileProblem && d.Severity == DiagnosticSeverity.Error);
+        Assert.Contains("'ghost'", error.Message, StringComparison.Ordinal);
+    }
+
     // ----- output: deterministic, PDF/A, accessible -----
 
     /// <summary>

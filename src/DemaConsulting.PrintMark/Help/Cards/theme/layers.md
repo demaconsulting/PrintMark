@@ -135,7 +135,9 @@ that layer and `top: {below: id, gap: 6pt}` puts the top `gap` below its bottom.
 one the other layer actually has on that page: a `signatories` layer after it has cut its rows, a `text`
 layer at the height of its text. A layer that is not drawn on the page, or has nothing to show, counts as
 a box without height at its own anchor edge. Layers may not be placed against themselves, against a
-layer that does not exist or is disabled, or in a circle (`PM0012`). Lengths that are written as a
+layer that does not exist or is disabled, or in a circle (`PM0012`). On the continuation pages of a `signatories`
+layer, a layer placed against a `signatories` layer that the page leaves out is placed as if that edge was not
+written, with no report. Lengths that are written as a
 map are for `edges` boxes only, not for an `anchor`.
 
 ## Diagnostics

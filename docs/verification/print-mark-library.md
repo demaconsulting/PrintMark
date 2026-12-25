@@ -759,6 +759,10 @@ reads the PDF file back.
   docs --strict`) exits with 0 and reports nothing, writes the same bytes twice, has at least three pages, and prints
   all 13 names once and in order; a theme with two layers above each other makes the strict run exit with a non-zero
   code and report `PM0012` with `a -> b -> a` and the theme file and line.
+
+  The requirement `PrintMark-Lib-SignatoryLayerNoLoss` is proved by its children: the tests of
+  `PrintMark-PageLayerPainter-SignatoriesNoRoom` and `PrintMark-PageLayerPainter-ContinuationEdges` (see the
+  verification of the Layout subsystem and of the PageLayerPainter unit).
 - `PrintMarkLibrary_StackedSignatories_Lines_AreRulesOrUnderscoresOfTheStatedLength`
   (`PrintMark-Lib-StackedSignatories-Lines`): For the rows `{signature-line:120pt} {date-line:5cm}`, `{signature-line}`,
   and `{signature-line:20ch}` the rule style draws four rules of 120, 141.7, and 160 points and one of 20 underscore
@@ -1357,6 +1361,13 @@ The break ladder tests (`PrintMark-Lib-BreakLadder`, and `PrintMark-Lib-LongToke
 - `PrintMarkLibrary_Ladder_BreakTokensFalse_KeepsTheStandardWrapAfterAHyphenNeverBeforeADigit`: with `break-tokens:
   false` a long hyphenated word of a crowded table still wraps after its hyphens (the standard Unicode UAX #14 wrap),
   never between `delta-` and `2024`, no line goes past the margin, and the word is on no line whole.
+- `PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell` and
+  `PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse`
+  (`PrintMark-Lib-BreakLadder`): with `break-tokens: false` the eight columns of a crowded table that each hold
+  `alpha-bravo-charlie-delta-echo` (and the token with a hyphen before `2024`), and a paragraph that holds a long
+  hyphenated token, in the default theme and with `typography: {break-tokens: false}`, wrap after hyphens (no line holds
+  the whole token) and the extracted text is the original token with every real hyphen and no space added at a break,
+  and no accessibility finding.
 - `PrintMarkLibrary_Ladder_FortyColumns_ScalesTextAndReportsFloorMessage`: forty columns have one `PM0027` warning with
   the floor message and the advice for a landscape part, no accessibility finding, every letter smaller than 9.5 points
   and inside the margins, no two letters of a line overlapping, and every header and word whole in the extracted text.

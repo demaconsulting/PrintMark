@@ -21,7 +21,7 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0004 | Warning | Inline HTML: known tags dropped (`<br>` breaks; `<wbr>` is a hint, no report); others show. |
 | PM0005 | Warning | A footnote that cannot be placed: a note in a note, an unused definition. |
 | PM0006 | Warning, Error in strict | A link target cannot be linked. Fix the link or set `link-base-url`. |
-| PM0007 | Warning | An unknown construct or too deep nesting: its text is kept. Simplify. |
+| PM0007 | Warning | An unknown construct or too deep nesting: text is kept. Simplify. |
 | PM0050 | Warning, Error in strict | Dash-group text is no Pandoc table: it is written as text. |
 | PM0051 | Info | A heading or span attribute is unsupported and dropped; the text stays. |
 | PM0009 | Info | The sources have no content: one blank page. Add content. |
@@ -68,14 +68,14 @@ line when a file is involved. Strict mode changes some severities, see [[errors/
 | PM0043 | Warning, Error in strict | Several files have the `#anchor` of a link; it is dropped. |
 | PM0044 | Warning, Error in strict | A picture option does nothing: unknown, or unused by that picture. |
 | PM0045 | Warning, Error in strict | An equation cannot be drawn and is shown as TeX. |
-| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); the output depends on this machine. |
+| PM0046 | Info | An installed font drew characters (`UseSystemFonts`); output depends on this machine. |
 
 ## Output, accessibility, and signatures
 
 | Code | Level | Raised when, and the fix |
 | --- | --- | --- |
 | PM0011 | Warning | An accessibility check found an issue. Fix what the message names. |
-| PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error with PDF/A and empty fields. |
+| PM0032 | Warning, Error | A signer, field, style, or attachment problem; Error: PDF/A empty fields, no box room. |
 | PM0033 | Info | PDF/A or attachments need a date; none is set, so 1970-01-01 is used. Set one. |
 | PM0034 | Warning, Error in strict | The PDF/A check found an issue. Fix what the message names. |
 

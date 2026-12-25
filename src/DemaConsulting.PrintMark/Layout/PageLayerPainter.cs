@@ -428,7 +428,10 @@ internal static partial class PageLayerPainter
     ///         not on the page at all. Nothing is dropped here: the caller continues what is not kept.
     ///     </para>
     ///     <para>
-    ///         Problems of reading the signers and of laying them out are added to <paramref name="diagnostics"/>.
+    ///         Problems of reading the signers and of laying them out are added to <paramref name="diagnostics"/>. A box that has
+    ///         signers but no width for them (a zero width, or padding as wide as the box) is an error (PM0032) and has no plan,
+    ///         so that signers are never dropped without a report. A box too low for one signer is not a problem here: it
+    ///         keeps no row and every signer continues on the pages that follow.
     ///     </para>
     /// </remarks>
     /// <param name="layer">The layer.</param>
@@ -439,7 +442,7 @@ internal static partial class PageLayerPainter
     /// <param name="fields">The field values of the page.</param>
     /// <param name="context">The shared context.</param>
     /// <param name="diagnostics">Receives the problems found.</param>
-    /// <returns>The plan, or <see langword="null"/> when the layer has no width or nothing to show.</returns>
+    /// <returns>The plan, or <see langword="null"/> when the layer has no width (reported as an error when it has signers) or nothing to show.</returns>
     private static SignatoryPlan? PlanSignatories(
         SignatoriesLayer layer,
         PageTemplate template,
@@ -455,8 +458,21 @@ internal static partial class PageLayerPainter
         var padding = layer.Padding;
         var first = BoxMath.Resolve(layer.Box, page, content, null, 0, em);
         var innerWidth = Math.Max(0, first.Width - padding.Left - padding.Right);
+        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, FieldTemplate.WithLineBreaks(fields.Metadata), diagnostics), layer.Groups);
         if (innerWidth <= 0)
         {
+            // A box that cannot hold even one signer column (no width, or padding as wide as the box) would print nothing, so
+            // the signers would be dropped without a word: it is an error that no mode downgrades, and nothing is printed
+            if (groups.Any(group => group.Signers.Count > 0))
+            {
+                diagnostics.Add(new Diagnostic(
+                    DiagnosticSeverity.Error,
+                    DiagnosticCodes.SignatoryProblem,
+                    $"The signatories layer '{layer.Id ?? "(unnamed)"}' of the page template '{template.Name}' has no room for a signer: its box is {first.Width:0.##} points wide with {padding.Left + padding.Right:0.##} points of padding, so the signers cannot be printed. Widen the box or reduce the padding.",
+                    null,
+                    null));
+            }
+
             return null;
         }
 
@@ -468,7 +484,6 @@ internal static partial class PageLayerPainter
         var layouter = context.Layouter;
         var known = layouter.Diagnostics.Count;
         layouter.UseTheme(theme);
-        var groups = SignatoryModel.Select(SignatoryModel.Resolve(style, FieldTemplate.WithLineBreaks(fields.Metadata), diagnostics), layer.Groups);
         var request = new SignatoryRequest(groups, columns, innerWidth, layer.Anchors ?? style.Anchors.Enabled, layer.Groups is not null, fields, layer.Title, layer.TitleStyle)
         {
             Layout = layer.Layout,

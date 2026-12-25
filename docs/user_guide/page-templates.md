@@ -348,7 +348,12 @@ is not negative and is 0 when it is not written. The edge of the other layer is 
 signatories layer after it has cut its rows to what fits, a text layer at the height of its text. A layer that is not
 drawn on the page, or that has nothing to show, counts as a box without height at its own anchor edge. A layer may not
 be placed against itself, against an `id` that no layer of the template has (a layer that is disabled has none), or in a
-circle: each is a `PM0012` error with the line of the edge. The cover of a controlled document, with the approvals at
+circle: each is a `PM0012` error with the line of the edge. A continuation page of a signatories layer (made from the
+page template named by `continuation-template`, for example the cover itself) has no signatories layer, so a layer of
+that template whose `top` or `bottom` was placed against such a layer is placed on the continuation page as if that edge
+was not written (at the other edge or the size of its own box, or at the top of its reference when it has no other
+vertical edge), and nothing is reported: the target is absent on purpose. An `id` that no layer of the template has is
+still an error. The cover of a controlled document, with the approvals at
 the foot, a Date line right above the block that follows it, and the block stopped below the title, is:
 
 ```yaml

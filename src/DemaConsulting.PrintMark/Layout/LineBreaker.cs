@@ -776,7 +776,10 @@ internal static class LineBreaker
                 // Only a long token of a style that does not break tokens keeps the old break at a hyphen, and not before a
                 // digit; a break that the author asked for as well (a hint after the hyphen) always stays
                 var keepsBreak = (!breakTokens && rung == NaturalRung) || pieces[i].Hint;
-                pieces[i] = pieces[i] with { BreakAfter = keepsBreak, HyphenTier = breakTokens ? rung : 0 };
+
+                // A hyphen that a line may end at in a style that does not break tokens is a break inside a token like the
+                // others: the word goes on in the next piece, so that extraction gives the token back with no space there
+                pieces[i] = pieces[i] with { BreakAfter = keepsBreak, HyphenTier = breakTokens ? rung : 0, WordContinues = pieces[i].WordContinues || keepsBreak };
             }
 
             start = end;
@@ -1019,7 +1022,8 @@ internal static class LineBreaker
 
     /// <summary>
     ///     Gives every piece of a token that text extraction must be able to give back whole a reference to the token: a
-    ///     token with a break hint of the author, and a token of a style that breaks tokens.
+    ///     token with a break hint of the author, a token with a hyphen that a line may end at (a style that does not break
+    ///     tokens still wraps after the hyphen of a long token), and a token of a style that breaks tokens.
     /// </summary>
     /// <remarks>
     ///     The line that a piece ends up on decides whether the token is broken (see <see cref="LineBuilder"/>); the
@@ -1041,7 +1045,7 @@ internal static class LineBreaker
             var needed = false;
             for (var i = start; i < end; i++)
             {
-                needed |= pieces[i].Hint || pieces[i].Style!.BreakTokens;
+                needed |= pieces[i].Hint || pieces[i].WordContinues || pieces[i].Style!.BreakTokens;
             }
 
             if (needed)
@@ -1088,6 +1092,7 @@ internal static class LineBreaker
                 // A line feed inside a text (a field value that holds a line break) ends the line like a forced break;
                 // white space around it is dropped, and a break at the end makes no empty line
                 FlushWord(word, style, pieces, breakAfter: true);
+                EndContinuation(pieces);
                 pieces.Add(new Piece(PieceKind.Forced, string.Empty, null, 0, true));
                 afterSpace = true;
                 previous = null;

@@ -71,7 +71,7 @@ used). See *Command-Line Reference*.
 | `PM0029` | Warning | The page numbers of a contents part did not settle |
 | `PM0030` | Info | A contents part or a list found nothing to list |
 | `PM0031` | Warning | A code block with `wrap=false` is too wide even at the smallest size |
-| `PM0032` | Warning (Error with PDF/A) | A signer, a signature field, or an attachment has a problem |
+| `PM0032` | Warning (Error: PDF/A, no room) | A signer, a signature field, or an attachment has a problem |
 | `PM0033` | Info | PDF/A or an attachment needs a date and none was given |
 | `PM0034` | Warning (Error, strict) | The PDF/A checker found something in the finished file |
 | `PM0035` | Warning (Error, strict) | No font has a character; it became a question mark |
@@ -323,7 +323,9 @@ used). See *Command-Line Reference*.
   name that the theme does not define (also the `row-style` of the stacked layout), a signature field name that is used
   twice, a row of the stacked layout whose texts are wider than the block, columns of `empty-text` that are not two of
   the columns drawn, and an attachment whose name another attachment already has. Empty signature fields in a PDF/A file
-  are an error, because the fields cannot conform: turn off `pdfa` or the fields.
+  are an error, because the fields cannot conform: turn off `pdfa` or the fields. A signatories layer whose box has
+  signers but no room for one (a zero width, or `padding` as wide as the box) is an error too, with or without
+  `strict`, because none of its signers could be printed: widen the box or reduce the padding.
 - `PM0033` is a note that the file records 1970-01-01 as its date, because PDF/A or an attachment needs one and none was
   given. Set `SOURCE_DATE_EPOCH` or a `date` in the metadata.
 - `PM0034` reports a finding of the PDF/A checker, which finds common problems but is not a full validator.

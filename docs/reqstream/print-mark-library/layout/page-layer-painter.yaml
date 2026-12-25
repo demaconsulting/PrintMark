@@ -492,3 +492,30 @@ sections:
                   - PageLayerPainter_Paint_LayerRelativeEdges_FollowTheActualEdgeOfTheOtherLayer
                   - PageLayerPainter_Paint_LayerRelativeEdges_HiddenTargetIsAZeroHeightBoxAtItsAnchor
                   - PageLayerPainter_Paint_HandBuiltBadReferences_AreReportedAndIgnored
+
+              - id: PrintMark-PageLayerPainter-SignatoriesNoRoom
+                title: >-
+                  The PageLayerPainter shall report a signatories layer whose box has signers but no room for a signer
+                  column (a zero width, or padding as wide as the box) as one error, PM0032, in every mode, naming the
+                  layer and the page template and printing nothing for it, report nothing for such a box without
+                  signers, and, for a box that is lower than one signer, keep no row on the page of the layer and hand
+                  every signer on to the pages that follow.
+                justification: |
+                  A signer that is left out of an approval block without a word is a silent loss in a controlled
+                  document; the author must be told, or the signer must still appear.
+                tests:
+                  - PageLayerPainter_SignatoriesLayerBox_NoRoomForASigner_IsAnErrorInEveryMode
+                  - PageLayerPainter_SignatoriesLayerBox_LowerThanOneSigner_ContinuesEverySignerOnce
+
+              - id: PrintMark-PageLayerPainter-ContinuationEdges
+                title: >-
+                  The PageLayerPainter shall make the template of the continuation pages of a signatories layer without
+                  its signatories layers and without the layer-relative edges of the other layers that name a layer that
+                  is left out, so that such a layer is placed as if the edge was not written and nothing is reported,
+                  while an id that no layer of the template has is still refused when the theme is read.
+                justification: |
+                  A Date line that follows the approvals box of a cover must not make a strict build fail on the
+                  continuation pages that are made from the cover, where the approvals box is absent by design.
+                tests:
+                  - PageLayerPainter_SignatoriesLayerBox_RelativeLayerOnAContinuationPage_FallsBackAndReportsNothing
+                  - PageLayerPainter_SignatoriesLayerBox_UnknownIdOnACoverWithContinuation_IsStillRefused

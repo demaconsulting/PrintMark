@@ -225,7 +225,8 @@ internal static class DiagnosticCodes
     ///     The data of a signatory block, the revision history, or the attachments has a problem: an entry that is neither
     ///     text nor a map, an unknown style name, a duplicate signature field name, or a duplicate attachment name (Warning);
     ///     a PDF/A level together with visible empty signature fields is an Error, because the file cannot conform and
-    ///     carries no PDF/A claim.
+    ///     carries no PDF/A claim; so is a signatories layer whose box has no room for a signer (no width, or padding as wide
+    ///     as the box), in any mode, because every signer would be left out.
     /// </summary>
     public const string SignatoryProblem = "PM0032";
 

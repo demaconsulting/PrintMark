@@ -169,7 +169,11 @@ over the margins: a box fixed at its `top` stops at the bottom of the content ar
 `bottom` and no `top`, the approvals block at the foot of a cover) ends at its `bottom`, grows upward only to the top of
 the content area, and continues the signers that do not fit. `min-height` and `max-height` bound it (a `max-height`
 replaces the content area as the limit), `height: auto` with a `top` and a `bottom` stops it at the `top`, and another
-layer can follow it with `bottom: {above: approvals}`, see *Layers* in the chapter on page templates. A layer that is
+layer can follow it with `bottom: {above: approvals}`, see *Layers* in the chapter on page templates. A box that has
+signers but no room for a signer column (a zero width, or `padding` as wide as the box) prints none of them, which is an
+error (`PM0032`, also without `strict`) that names the layer and the page template; widen the box or reduce the
+padding. A box that is lower than one signer (`max-height` or `height`) keeps none on its page, and every signer
+continues on the continuation pages, each of which holds at least one. A layer that is
 not shown on a page (`on`, `when`) adds no page. A layer belongs on a page that its template uses once, such as a cover:
 on a template that many pages use, the layer is drawn on each of them and continues from each.
 
@@ -178,8 +182,10 @@ the page numbers (`{page}`, `{pages}`), in the contents, in the bookmarks, and i
 that follow (a body that restarts at 1) are not disturbed. They use the page template `continuation-template`: the key
 of the layer, else the `continuation-template` of the `signatories` of the theme, else the content template of the theme
 (`body`); a name that the theme does not define is an error (`PM0023`). The signatories layers of that template are left
-out, so a continuation page never continues again. The tags and anchors travel with their signer, so the DocuSign
-anchors of a signer that moved are on the continuation page, and the page is tagged like any page of a part.
+out, so a continuation page never continues again, and a layer of that template that was placed against one of them
+(`bottom: {above: approvals}`) is placed as if the edge was not written, without a report. The tags and anchors travel
+with their signer, so the DocuSign anchors of a signer that moved are on the continuation page, and the page is tagged
+like any page of a part.
 
 The `when` condition, the title, and the row templates of a layer may use the page fields (`{page}`, `{pages}`,
 `{physical-page}`, `{section}`): the layer is planned with the values that its page has in the finished document, and

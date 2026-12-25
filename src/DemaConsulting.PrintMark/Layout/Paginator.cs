@@ -581,8 +581,9 @@ internal static partial class Paginator
                 var name = layer.ContinuationTemplate ?? signatories.ContinuationTemplate ?? theme.Defaults.ContentTemplate;
                 var chosen = ChooseContinuation(name, layer, template, theme, templates, diagnostics);
 
-                // A continuation page never rolls over again: it has no signatories layer of its own
-                var continuation = chosen with { Layers = chosen.Layers.Where(l => l is not SignatoriesLayer).ToList() };
+                // A continuation page never rolls over again: it has no signatories layer of its own, and a layer that was
+                // placed against one of them is placed as if it had no relative edge
+                var continuation = PageLayerPainter.ForContinuation(chosen);
                 var (top, bottom) = ContentArea(continuation, context);
                 var marker = signatories.ContinuedMarker;
                 var title = layer.Title;

@@ -99,7 +99,10 @@ its own styles). Per kind:
   it keeps. An optional border is drawn around that whole box, and not at all when nothing is kept. The layer hands its
   own layout (table or stacked) and row templates, when it has them, to the block layouter in the request, so that a
   cover can stack its signers while the part stays a table (or the reverse); the signer numbers, the anchors, and the
-  signature fields are those of the part.
+  signature fields are those of the part. A layer whose box has signers but no inner width (a zero width, or padding as
+  wide as the box) has no plan: `PlanSignatories` adds one `PM0032` Error (any mode; the layer and the template are
+  named), because the signers cannot be placed and would be left out without a word; a layer without signers has none.
+  A box that is lower than one signer keeps no row, and `PlanRollover` hands on every signer.
 
 ##### Layer-relative edges (`PageLayerPainter.Edges.cs`)
 
@@ -118,7 +121,11 @@ edge of the other layer plus or minus the gap, less the edge of the reference), 
 that distance and no `LayerEdge`. A signatories rollover keeps the original layer, so the paginator compares what
 continues. An unknown id, a layer placed against itself, and a circle (which the binder already refuses in a theme file)
 are reported as `PM0012` (Error) and the edge is left out. The result is deterministic: the order is that of the
-template and ids are compared by ordinal comparison.
+template and ids are compared by ordinal comparison. `ForContinuation` makes the template of the continuation pages of a
+signatories layer from the chosen one: it removes the signatories layers (a continuation page never rolls over again)
+and clears every `LayerEdge` of the other layers that names a removed layer, so that the edge resolves as if it was not
+written (the edge of the box itself; a box with no other vertical edge stands at the top of its reference) and the
+absence is not an unknown id, which is reported at bind time. Nothing is reported for it.
 
 ##### LayerPainters.Lower(template, side, role) and LayerPainters.Paint(layers, template, frame, fields, context)
 

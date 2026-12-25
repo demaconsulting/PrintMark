@@ -260,3 +260,17 @@ of the last segment kept, and a layer line that is wider than its box are failur
   100), for a box of the page and of the content alike; layers of a hand-built template that are placed against each
   other in a circle, against themselves, and against an unknown id give errors that name `a -> b -> a`,
   `against itself`, and `'ghost'`, and every layer is still painted.
+- `PageLayerPainter_SignatoriesLayerBox_NoRoomForASigner_IsAnErrorInEveryMode` and
+  `PageLayerPainter_SignatoriesLayerBox_LowerThanOneSigner_ContinuesEverySignerOnce`
+  (`PrintMark-PageLayerPainter-SignatoriesNoRoom`, in `Layout/SignatoriesLayerBoxTests.cs`): a box with `left: 100%`
+  and `right: 0`, one with a `width` of 0, and one whose padding is wider than the box (400 points, and exactly the
+  432 points of the box) each give one `PM0032` error that names the layer `approvals` and the template `cover`, in a
+  strict and in a normal project, fail the result, and print no signer, while the same box without signers reports
+  nothing; a `max-height` of 20 or a `height` of 10, for the stacked layout and the table, keeps no signer on the cover
+  and shows the eight signers once and in order on the continuation pages, with nothing reported in a strict build.
+- `PageLayerPainter_SignatoriesLayerBox_RelativeLayerOnAContinuationPage_FallsBackAndReportsNothing` and
+  `PageLayerPainter_SignatoriesLayerBox_UnknownIdOnACoverWithContinuation_IsStillRefused`
+  (`PrintMark-PageLayerPainter-ContinuationEdges`): with `continuation-template: cover`, a Date layer placed `above` or
+  `below` the approvals layer compiles in a strict project with no report on the continuation pages, which are made from
+  the cover, shows all twelve approvers once and in order, and has the Date text on the cover and on a continuation
+  page; a layer placed above an id that does not exist is still the `PM0012` error that names `'ghost'`.

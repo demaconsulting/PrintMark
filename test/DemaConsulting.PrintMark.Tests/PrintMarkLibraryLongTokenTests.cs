@@ -526,6 +526,57 @@ public class PrintMarkLibraryLongTokenTests
     }
 
     /// <summary>
+    ///     Proves that a token that wraps at its hyphens in a style that does not break tokens is extracted whole: the crowded
+    ///     table of long hyphenated words (<c>table.break-tokens: false</c>), with and without a hyphen before a digit, wraps
+    ///     after hyphens, keeps every real hyphen, and gives the original token back with no space added at a break.
+    /// </summary>
+    /// <param name="word">The token.</param>
+    [Theory]
+    [InlineData("alpha-bravo-charlie-delta-echo")]
+    [InlineData("alpha-bravo-charlie-delta-2024-foxtrot-golf-hotel")]
+    public void PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInATableCell(string word)
+    {
+        // Act
+        using var pdf = CompileThemed(Grid(8, word), "styles:\n  table: {break-tokens: false}\n", out _);
+
+        // Assert: the token did wrap at a hyphen (it is not on one line), and never right before a digit
+        var lines = pdf.Lines(0);
+        Assert.DoesNotContain(lines, line => line.Text.Contains(word, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.Contains("alpha-", StringComparison.Ordinal) || line.Text.EndsWith('-'));
+        Assert.DoesNotContain(lines, line => line.Text.EndsWith("delta-", StringComparison.Ordinal) && word.Contains("delta-2024", StringComparison.Ordinal));
+
+        // Assert: extraction gives the original token, every real hyphen kept, no space added where a line broke
+        Assert.Contains(string.Join(' ', Enumerable.Repeat(word, 8)), pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
+    ///     Proves the same for ordinary text, where <c>typography.break-tokens</c> is off by default: a long hyphenated token
+    ///     wider than a line wraps after hyphens and is extracted whole, in the default theme and with the switch set.
+    /// </summary>
+    /// <param name="themeYaml">The theme, or empty for the default theme.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("typography: {break-tokens: false}\n")]
+    public void PrintMarkLibrary_Ladder_BreakTokensFalse_HyphenWrappedTokenExtractsWholeInProse(string themeYaml)
+    {
+        // Arrange
+        const string Token = "alpha-bravo-charlie-delta-echo-foxtrot-golf-hotel-india-kilo-lima-mike-november-oscar-papa-quebec-romeo-sierra-tango-uniform";
+        var markdown = "See " + Token + " end.\n";
+
+        // Act
+        using var pdf = themeYaml.Length == 0 ? Compile(markdown, null, out var result) : CompileThemed(markdown, themeYaml, out result);
+
+        // Assert: the token wrapped after a hyphen, and the text is the one that was written
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity != DiagnosticSeverity.Info);
+        var lines = pdf.Lines(0);
+        Assert.DoesNotContain(lines, line => line.Text.Contains(Token, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Text.EndsWith('-'));
+        Assert.Contains("See " + Token + " end.", pdf.FoldedAllText, StringComparison.Ordinal);
+        Assert.Empty(pdf.AccessibilityIssues);
+    }
+
+    /// <summary>
     ///     The table of forty columns: far too many for one character per line at the table text size.
     /// </summary>
     private static readonly string FortyColumns = Grid(40, "WWWWWWWWWW");

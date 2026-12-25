@@ -177,14 +177,16 @@ produces because the glyph floor includes the hyphen, draws none rather than dra
 the middle of a line draws nothing. The reservation is conservative: a chunk that would fit without its hyphen but not
 with it goes to the next line even when the next chunk would have fitted beside it.
 
-Text extraction must give the token back whole. Tokenizing gives every piece of a token that has a hint, or that is of a
-style that breaks tokens, a reference to its token (`TokenInfo`, the text of the token without hint characters) and the
-offset of the piece in it; pieces cut later (`Slice`, `CharacterUnits`) keep the reference and their offset, and the
-drawn hyphen has the offset of the end of its piece. When a line is made (`CreateLine`) the part of every token that the
-line holds is known (the smallest offset to the largest end of its pieces): a token that the line holds whole is plain
-text (no fragment); otherwise every piece gets a `TokenFragment` (the whole token, whether the piece starts it, whether
-it ends it), so the first segment of the token carries the whole text as its replacement text and the later ones, with
-the drawn hyphen, an empty one (the #42 mechanism, which needs no change in the renderer).
+Text extraction must give the token back whole. Tokenizing gives every piece of a token that has a hint, that has a
+hyphen a line may end at in a style that does not break tokens (the standard UAX #14 wrap, which `DemoteHyphenBreaks`
+leaves in place and marks with `WordContinues`), or that is of a style that breaks tokens, a reference to its token
+(`TokenInfo`, the text of the token without hint characters) and the offset of the piece in it; pieces cut later
+(`Slice`, `CharacterUnits`) keep the reference and their offset, and the drawn hyphen has the offset of the end of its
+piece. When a line is made (`CreateLine`) the part of every token that the line holds is known (the smallest offset to
+the largest end of its pieces): a token that the line holds whole is plain text (no fragment); otherwise every piece
+gets a `TokenFragment` (the whole token, whether the piece starts it, whether it ends it), so the first segment of the
+token carries the whole text as its replacement text and the later ones, with the drawn hyphen, an empty one (the #42
+mechanism, which needs no change in the renderer).
 
 ##### Breaking long tokens
 
@@ -197,7 +199,8 @@ of capitals followed by a lower case letter the break is before the last capital
 points do not change the greedy filling: a chunk that fits on a line is placed exactly as before (CSS `overflow-wrap`
 semantics), so the output of text that did not overflow is unchanged. Only a chunk wider than a whole line goes down the
 ladder (see *The break ladder*). No hyphen is added at a natural point. A piece that ends at a hyphen or at a break hint
-inside a word carries `WordContinues` (the mark is taken back when a space or a forced break follows), so the renderer
+inside a word carries `WordContinues` (the mark is taken back when a space or a forced break follows, a line feed inside
+a text included), so the renderer
 adds no line-end space after it.
 
 The fall-backs for text without the flag are the same as before: a chunk that is wider than a line is split between text

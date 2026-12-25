@@ -257,6 +257,33 @@ public partial class PrintMarkHelpThemeFactTests
     }
 
     /// <summary>
+    ///     Test <c>typography.break-tokens</c> as the card states it: it is off by default, and it is <c>true</c> (not
+    ///     <c>false</c>) that lets a word wider than a line break at its natural points, while <c>false</c> keeps the
+    ///     standard wrap after the hyphens of a long word.
+    /// </summary>
+    [Fact]
+    public void PrintMarkHelpThemeFacts_TypographyBreakTokens_TrueBreaksAndFalseIsTheDefault()
+    {
+        // Arrange: the card, the built-in theme, and themes that set the key both ways
+        var body = Flat("theme/typography");
+        var builtIn = BuiltInTheme.Create(PageSize.Letter);
+
+        // Act
+        var on = Bind("typography: {break-tokens: true}\n", out var onDiagnostics);
+        var off = Bind("typography: {break-tokens: false}\n", out var offDiagnostics);
+
+        // Assert: the default of the card is the default of the theme, and the key is read both ways
+        Assert.Contains("`break-tokens: true` lets a word wider than a line break", body, StringComparison.Ordinal);
+        Assert.Contains("`false` (the default) skips them", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("`break-tokens` (`false`) lets", body, StringComparison.Ordinal);
+        Assert.False(builtIn.Typography.BreakTokens);
+        Assert.True(on.Typography.BreakTokens);
+        Assert.False(off.Typography.BreakTokens);
+        Assert.Empty(onDiagnostics);
+        Assert.Empty(offDiagnostics);
+    }
+
+    /// <summary>
     ///     Gets the text of a card.
     /// </summary>
     /// <param name="id">The id of the card.</param>

@@ -1794,6 +1794,7 @@ sections:
               - PrintMark-LineBreaker-BreakLadder
               - PrintMark-LineBreaker-HyphenBeforeDigit
               - PrintMark-LineBreaker-GlyphFloor
+              - PrintMark-LineBreaker-StandardHyphenWrapKeepsToken
               - PrintMark-TableLayouter-WholeTokenMinimum
               - PrintMark-TableLayouter-BreakTokens
               - PrintMark-TableLayouter-BreakTokensSqueezed
@@ -1926,3 +1927,16 @@ sections:
               - LayoutSubsystem_SignatoriesLayerBox_BelowALateFieldText_SettlesWithoutDroppingASigner
             children:
               - PrintMark-PageLayerPainter-LayerRelativeEdges
+
+          - id: PrintMark-Layout-SignatoryLayerNoLoss
+            title: >-
+              The Layout subsystem shall never leave a signer out of a signatories layer without a word: a box with
+              signers but no room for a signer column is an error in every mode, a box that is lower than one signer
+              continues every signer on the pages that follow, and the continuation pages of a layer place the layers
+              that were placed against a layer they do not have as if the edge was not written, without a report.
+            justification: |
+              The approvals of a controlled document are all there or the author is told why not, and a continuation
+              page made from a cover must not fail a strict build on an edge to a layer it leaves out.
+            children:
+              - PrintMark-PageLayerPainter-SignatoriesNoRoom
+              - PrintMark-PageLayerPainter-ContinuationEdges

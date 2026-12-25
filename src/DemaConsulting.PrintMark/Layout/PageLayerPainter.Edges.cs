@@ -25,6 +25,49 @@ namespace DemaConsulting.PrintMark.Layout;
 internal static partial class PageLayerPainter
 {
     /// <summary>
+    ///     Makes the template of the continuation pages of a signatories layer from the template that is chosen for them: the
+    ///     signatories layers are removed (a continuation page never rolls over again), and so are the relative edges of the
+    ///     other layers that were placed against a layer that is removed.
+    /// </summary>
+    /// <remarks>
+    ///     A layer that was placed <c>{below: id}</c> or <c>{above: id}</c> a signatories layer that the generated page does not
+    ///     have is placed as if the edge was not written, at its own box (the same as an edge that is left out), and nothing
+    ///     is reported: the target is absent on purpose. An id that no layer of the template ever had is not touched; the
+    ///     binder reports it when the theme is read.
+    /// </remarks>
+    /// <param name="chosen">The template that the continuation pages use.</param>
+    /// <returns>The template without the signatories layers and without the edges that pointed at them.</returns>
+    internal static PageTemplate ForContinuation(PageTemplate chosen)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+
+        var removed = chosen.Layers.Where(layer => layer is SignatoriesLayer).Select(layer => layer.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var kept = new List<Layer>();
+        foreach (var layer in chosen.Layers)
+        {
+            if (layer is SignatoriesLayer)
+            {
+                continue;
+            }
+
+            if (layer.Box is EdgeBox box)
+            {
+                var top = box.TopEdge is { } above && removed.Contains(above.Layer) ? null : box.TopEdge;
+                var bottom = box.BottomEdge is { } below && removed.Contains(below.Layer) ? null : box.BottomEdge;
+                if (!ReferenceEquals(top, box.TopEdge) || !ReferenceEquals(bottom, box.BottomEdge))
+                {
+                    kept.Add(layer with { Box = box with { TopEdge = top, BottomEdge = bottom } });
+                    continue;
+                }
+            }
+
+            kept.Add(layer);
+        }
+
+        return chosen with { Layers = kept };
+    }
+
+    /// <summary>
     ///     Replaces the layer-relative edges of the layers of a template by distances from the reference of their boxes.
     /// </summary>
     /// <remarks>

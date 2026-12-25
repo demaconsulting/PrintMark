@@ -158,5 +158,6 @@ layer; see [[theme/layers]].
 ## Diagnostics
 
 `PM0012`: a `layout` or `style` that is not valid, a `rows` list of zero or too many templates, or a
-group without an `id`. `PM0032`: a style that is not defined. `PM0023`: a `continuation-template` that the theme
+group without an `id`. `PM0032`: a style that is not defined, or a box with signers but no room for one (a zero width,
+or `padding` as wide as the box), an error with or without `strict`. `PM0023`: a `continuation-template` that the theme
 does not define. `PM0022` (an error with `strict`): a signer block taller than a page; it is split, never dropped.

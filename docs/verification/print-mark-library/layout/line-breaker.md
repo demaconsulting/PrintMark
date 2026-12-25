@@ -266,6 +266,11 @@ used before a hint when the pieces between hints fit a line, and a hint width th
   token still wraps after its hyphens (not before a digit, the standard Unicode UAX #14 wrap that the switch does not
   disable), a short hyphenated word stays whole, a word wider than the
   line breaks between characters with no fragment, and a zero-width space is still a break.
+  The wrapped token and the digit case carry a fragment with the whole token and the mark that the word goes on, so no
+  separating space is added to the extracted text, and a short token that breaks between characters has no fragment.
+- `LineBreaker_Break_HyphenBeforeALineFeed_EndsTheWord` (`PrintMark-LineBreaker-StandardHyphenWrapKeepsToken`): a hyphen
+  right before a line feed inside a text, with and without the flag, leaves no segment marked as going on, and the two
+  lines are as written.
 - `LineBreaker_Break_AtTheGlyphFloor_OneCharacterPerLineAndNothingDropped` (`PrintMark-LineBreaker-GlyphFloor`): at the
   width of the floor an ID, a test name, and a 64-character hash join back to the token and no line is wider than the
   floor.
