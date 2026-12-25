@@ -102,6 +102,65 @@ public class ProjectIntegrationTests
     }
 
     /// <summary>
+    ///     Test, with the tool as a process, that a theme whose body asks for a weight that its family has no face of
+    ///     (Light in Liberation Sans) gives one <c>PM0052</c> warning on the error stream however many paragraphs use it,
+    ///     exit code 0 and the PDF file, and that the same project with <c>--strict</c> reports it as an error, exits with 1,
+    ///     and writes no file; the exact weights of the same project (bold text in the heading) report nothing.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_IsOneWarningAndAnErrorInStrict()
+    {
+        // Arrange: a light body with many paragraphs, strong words, and a bold heading
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Light, date: 2026-01-01}\ntheme: [light.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "light.theme.yaml", "printmark-theme: 1\nstyles: {body: {weight: light}}\n");
+        Write(folder, "a.md", "# Heading\n\n" + string.Concat(Enumerable.Range(1, 40).Select(n => $"Paragraph {n} with **strong** words.\n\n")));
+
+        // Act
+        var warned = Runner.RunSeparately(out _, out var warnings, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "out.pdf");
+        var strict = Runner.RunSeparately(out _, out var errors, folder.Path, "dotnet", _dllPath, "printmark.yaml", "--strict", "-o", "strict.pdf");
+
+        // Assert: one warning, the file written; with --strict one error, a failed run, and no file
+        Assert.Equal(0, warned);
+        Assert.Single(Regex.Matches(warnings, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("Warning: PM0052: The font 'Liberation Sans' has no Light face; its Regular face is used instead.", warnings, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Join(folder.Path, "out.pdf")));
+        Assert.Equal(1, strict);
+        Assert.Single(Regex.Matches(errors, "PM0052", RegexOptions.None, TimeSpan.FromSeconds(5)));
+        Assert.Contains("Error: PM0052: The font 'Liberation Sans' has no Light face", errors, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Join(folder.Path, "strict.pdf")));
+    }
+
+    /// <summary>
+    ///     Test, with the tool as a process, that a font of the theme that declares only a regular face is reported when the
+    ///     text is bold (the family is named as the theme names it), that declaring the bold face (the same file) removes
+    ///     the report, and that neither project reports anything about the characters that the fallback chain draws.
+    /// </summary>
+    [Fact]
+    public void PrintMarkTool_FaceNotAvailable_CustomFamilyWithoutBold_IsReportedUntilTheFaceIsDeclared()
+    {
+        // Arrange: the same project twice, with the bold face missing and declared
+        using var folder = ScratchDirectory.Create("printmark_test_");
+        File.Copy(Path.Join(AppContext.BaseDirectory, "Fixtures", "Fonts", "PrintMarkTestCff-Regular.otf"), Path.Join(folder.Path, "brand.otf"));
+        Write(folder, "printmark.yaml", "printmark: 1\nmetadata: {title: Brand, date: 2026-01-01}\ntheme: [brand.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "brand.theme.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.otf}\nstyles: {body: {font: Brand}}\n");
+        Write(folder, "declared.yaml", "printmark: 1\nmetadata: {title: Brand, date: 2026-01-01}\ntheme: [declared.theme.yaml]\nfiles: [a.md]\n");
+        Write(folder, "declared.theme.yaml", "printmark-theme: 1\nfonts:\n  Brand: {regular: brand.otf, bold: brand.otf}\nstyles: {body: {font: Brand}}\n");
+        Write(folder, "a.md", "Plain **strong** words and Greek \u03B1\u03B2 letters.\n");
+
+        // Act
+        var missing = Runner.RunSeparately(out _, out var missingReport, folder.Path, "dotnet", _dllPath, "printmark.yaml", "-o", "missing.pdf");
+        var declared = Runner.RunSeparately(out _, out var declaredReport, folder.Path, "dotnet", _dllPath, "declared.yaml", "--strict", "-o", "declared.pdf");
+
+        // Assert
+        Assert.Equal(0, missing);
+        Assert.Contains("Warning: PM0052: The font 'Brand' has no Bold face; its Regular face is used instead.", missingReport, StringComparison.Ordinal);
+        Assert.Equal(0, declared);
+        Assert.DoesNotContain("PM0052", declaredReport, StringComparison.Ordinal);
+        Assert.DoesNotContain("PM0035", declaredReport, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test, with the tool as a process, that a project whose theme names the bundled family Montserrat (and defines no
     ///     font) compiles with <c>--file-access within --allow-root docs --strict</c> and PDF/A-3 with nothing reported and the
     ///     text of the four styles drawn with the four Montserrat faces, and that a second build gives the same bytes.

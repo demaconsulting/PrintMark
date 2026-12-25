@@ -117,6 +117,25 @@ public class FontWeightTests
     }
 
     /// <summary>
+    ///     Proves that the name of a face for messages is the weight name, followed by Italic for a slanted face, only
+    ///     Italic for the regular italic, and the number for a weight without a keyword.
+    /// </summary>
+    [Theory]
+    [InlineData(400, false, "Regular")]
+    [InlineData(400, true, "Italic")]
+    [InlineData(300, false, "Light")]
+    [InlineData(300, true, "Light Italic")]
+    [InlineData(700, true, "Bold Italic")]
+    [InlineData(800, true, "Extra-Bold Italic")]
+    [InlineData(350, false, "weight 350")]
+    [InlineData(350, true, "weight 350 italic")]
+    public void FontWeight_FaceName_WeightAndSlant_ReturnsTheNameOfTheFace(int weight, bool italic, string expected)
+    {
+        // Act and Assert
+        Assert.Equal(expected, FontWeight.FaceName(weight, italic));
+    }
+
+    /// <summary>
     ///     Proves that the list of names has one keyword for each of the nine weights, in weight order, without the alias.
     /// </summary>
     [Fact]

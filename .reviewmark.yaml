@@ -106,6 +106,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryHelpTests.cs"      # integration tests (help cards)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryMontserratTests.cs"  # integration (bundled Montserrat)
       - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFontWeightTests.cs"  # integration (font weights)
+      - "test/DemaConsulting.PrintMark.Tests/PrintMarkLibraryFaceFallbackTests.cs"  # integration (missing faces)
       - "test/DemaConsulting.PrintMark.Tests/PdfReadback.cs"                    # test helper: reads PDF files back
       - "test/DemaConsulting.PrintMark.Tests/Layout/FigureVectorRenderingTests.cs"  # integration tests (vector figures)
       - "test/DemaConsulting.PrintMark.Tests/Layout/SignatoryTests.cs"          # integration tests (signing)
@@ -626,6 +627,7 @@ reviews:
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryTests.cs"              # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryWeightTests.cs"        # unit tests
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryCustomWeightTests.cs"  # unit tests
+      - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryFaceFallbackTests.cs"  # unit tests (missing faces)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibrarySystemFontTests.cs"    # unit tests (installed fonts)
       - "test/DemaConsulting.PrintMark.Tests/Layout/FontLibraryThemeFallbackTests.cs"  # unit tests (fallback fonts)
       - "test/DemaConsulting.PrintMark.Tests/Fixtures/Fonts/**"                       # test fixtures

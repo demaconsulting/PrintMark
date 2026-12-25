@@ -493,6 +493,9 @@ public sealed class PrintMarkCompiler
         // The installed fonts that were used (only with UseSystemFonts), reported once each now that every face has been asked for
         diagnostics.AddRange(fonts.SystemFontReport());
 
+        // The faces that a family lacks (a weight or slant it has no face of), reported once for each family, weight, and slant
+        diagnostics.AddRange(ApplyStrictToLayout(fonts.FaceFallbackReport(), project?.Spec.Strict ?? false));
+
         // Stage 4: ask the accessibility checker (and, for PDF/A, the PDF/A checker) about the finished file and pass its findings on.
         // A file that the renderer refused to identify as PDF/A (empty signature fields) makes no claim, so the PDF/A checker
         // would only repeat the error that was reported with its own findings
@@ -1047,8 +1050,8 @@ public sealed class PrintMarkCompiler
     /// <summary>
     ///     Makes the problems of the layout stage that lose content errors in strict mode, so that a document with a missing
     ///     picture, a diagram or chart that cannot be drawn, a picture that lost its vector drawing, a character that no
-    ///     font has, or text and signers that cannot be placed cannot pass a strict build. The placeholder text, the source
-    ///     shown as code, the pixels, the question mark, or the clipped text is still laid out, and without strict mode
+    ///     font has, a face that the family lacks, or text and signers that cannot be placed cannot pass a strict build. The placeholder text, the source
+    ///     shown as code, the pixels, the question mark, the nearest face, or the clipped text is still laid out, and without strict mode
     ///     nothing changes.
     /// </summary>
     /// <remarks>
@@ -1057,7 +1060,8 @@ public sealed class PrintMarkCompiler
     ///     (the picture of a figure), <see cref="DiagnosticCodes.DiagramRenderFailed"/> (a diagram or chart that cannot be
     ///     drawn, such as a chart whose data file the scope refuses), <see cref="DiagnosticCodes.VectorFallback"/> (a vector
     ///     drawing lost to pixels), <see cref="DiagnosticCodes.MissingGlyph"/> (a character that no bundled font has,
-    ///     replaced by a question mark), <see cref="DiagnosticCodes.UnknownReference"/>,
+    ///     replaced by a question mark), <see cref="DiagnosticCodes.FaceNotAvailable"/> (a weight or slant that the family has
+    ///     no face of, so that the nearest face is drawn), <see cref="DiagnosticCodes.UnknownReference"/>,
     ///     <see cref="DiagnosticCodes.DuplicateLabel"/>, and <see cref="DiagnosticCodes.LabelWithoutNumber"/> (a numbered cross-reference to a label that does not exist, a label that two targets have, and a target without a number), <see cref="DiagnosticCodes.PictureOptionIgnored"/> (a parameter of a picture that its kind does not use, which the author asked for and did not get), <see cref="DiagnosticCodes.MathProblem"/> (TeX math that is shown as its source because it cannot be drawn), and <see cref="DiagnosticCodes.TextOverflow"/> (text of a layer that does not fit
     ///     its box and is clipped, and a signatory block that is taller than a page and cannot be placed whole). The other
     ///     warnings of the layout stage stay warnings. Only warnings are changed, so a note of the same code (the notes of a
@@ -1072,7 +1076,7 @@ public sealed class PrintMarkCompiler
                 .Select(d => d.Severity == DiagnosticSeverity.Warning
                     && d.Code is DiagnosticCodes.ImageProblem or DiagnosticCodes.ImageNotFound or DiagnosticCodes.ImageNotDecodable or DiagnosticCodes.DiagramRenderFailed or DiagnosticCodes.VectorFallback or DiagnosticCodes.MissingGlyph or DiagnosticCodes.TextOverflow
                         or DiagnosticCodes.UnknownReference or DiagnosticCodes.DuplicateLabel or DiagnosticCodes.LabelWithoutNumber
-                        or DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.MathProblem
+                        or DiagnosticCodes.PictureOptionIgnored or DiagnosticCodes.MathProblem or DiagnosticCodes.FaceNotAvailable
                         ? d with { Severity = DiagnosticSeverity.Error }
                         : d)
                 .ToList()

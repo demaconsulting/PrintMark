@@ -140,9 +140,17 @@ public class PrintMarkLibraryFontWeightTests
         // Act
         var pdf = Compile(WeightTheme, WeightMarkdown, "[{id: a, files: [a.md]}]", "trusted", strict: false, pdfa: null, out var result);
 
-        // Assert: success with nothing reported
+        // Assert: success, and the only findings are the three requests that Montserrat has no face for, each reported once:
+        // light italic (emphasis in the light paragraph), medium (the span class), and black (the 900 heading)
         Assert.True(result.Success, Describe(result));
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(
+            [
+                ("PM0052", "The font 'Montserrat' has no Light Italic face; its Italic face is used instead."),
+                ("PM0052", "The font 'Montserrat' has no Medium face; its Regular face is used instead."),
+                ("PM0052", "The font 'Montserrat' has no Black face; its Extra-Bold face is used instead.")
+            ],
+            result.Diagnostics.Select(d => (d.Code, d.Message.Split(" Choose", StringSplitOptions.None)[0])));
+        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
         using var readback = PdfReadback.Open(pdf);
 
         // Assert: the body is Light and the heading ExtraBold (a strong word in it stays ExtraBold); a 900 heading has only
@@ -278,11 +286,11 @@ public class PrintMarkLibraryFontWeightTests
         const string markdown = "# Lightheading\n\n## Blackheading\n\nSemibodyword text.\n";
 
         // Act
-        var pdf = Compile(theme, markdown, "[{id: a, files: [a.md]}]", "within", strict: true, pdfa: null, out var result);
+        var pdf = Compile(theme, markdown, "[{id: a, files: [a.md]}]", "within", strict: false, pdfa: null, out var result);
 
-        // Assert
+        // Assert: the three requests that Liberation Sans has no face for are reported (see the tests of PM0052)
         Assert.True(result.Success, Describe(result));
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(["PM0052", "PM0052", "PM0052"], result.Diagnostics.Select(d => d.Code));
         using var readback = PdfReadback.Open(pdf);
         Assert.EndsWith("+LiberationSans", FontOfWord(readback, 0, "Lightheading"), StringComparison.Ordinal);
         Assert.EndsWith("+LiberationSans-Bold", FontOfWord(readback, 0, "Blackheading"), StringComparison.Ordinal);
@@ -292,8 +300,8 @@ public class PrintMarkLibraryFontWeightTests
     /// <summary>
     ///     Proves that a theme's custom family with weight slots (a regular face, a light face, and an extra-bold face, as
     ///     font files in the project folder) draws a Light subtitle and an ExtraBold title with the files of those slots,
-    ///     with a scope that confines file access and in strict mode with nothing reported, the nearest slot for a weight
-    ///     that has none, and the fonts embedded in PDF/A-3.
+    ///     with a scope that confines file access, the nearest slot for a weight or slant that has none (each reported once as
+    ///     a warning), and the fonts embedded in PDF/A-3.
     /// </summary>
     /// <param name="kind">The kind of scope.</param>
     /// <param name="pdfa">Whether PDF/A-3 output is requested.</param>
@@ -327,16 +335,23 @@ public class PrintMarkLibraryFontWeightTests
         folder.WriteText("a.md", markdown);
         folder.WriteText("printmark.yaml", "printmark: 1\nmetadata: {title: Custom weights, date: 2026-01-01}\ntheme: [theme.yaml]\nfiles: [a.md]\n");
         using var scope = OpenScope(kind, folder.Path);
-        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = true });
+        var project = PrintMarkProject.Load(scope, "printmark.yaml", new ProjectOverrides { Strict = false });
         Assert.False(project.HasErrors, string.Join("; ", project.Diagnostics.Select(d => d.Message)));
 
         // Act
         var pdf = new PrintMarkCompiler(new CompileOptions { CompressStreams = false, CreationDate = Date, PdfA = pdfa ? PdfALevel.A3u : null }).Compile(project, out var result);
 
         // Assert: the body is the light file, the title the extra-bold file, weight 900 has only extra-bold to take, and an
-        // italic request is drawn with the nearest face of the family (the family has no italic: the regular file)
+        // italic request is drawn with the nearest face of the family (the family has no italic: the regular file); both
+        // findings are reported once as warnings: no light italic, and no black face (the extra-bold one is drawn)
         Assert.True(result.Success, Describe(result));
-        Assert.Empty(result.Diagnostics);
+        Assert.Equal(
+            [
+                "The font 'Brand' has no Light Italic face; its Light face is used instead.",
+                "The font 'Brand' has no Black face; its Extra-Bold face is used instead."
+            ],
+            result.Diagnostics.Select(d => d.Message.Split(" Choose", StringSplitOptions.None)[0]));
+        Assert.All(result.Diagnostics, d => Assert.Equal((DiagnosticSeverity.Warning, DiagnosticCodes.FaceNotAvailable), (d.Severity, d.Code)));
         using var readback = PdfReadback.Open(pdf);
         Assert.EndsWith("+Montserrat-Light", FontOfWord(readback, 0, "Lightword"), StringComparison.Ordinal);
         Assert.EndsWith("+Montserrat-ExtraBold", FontOfWord(readback, 0, "Titleword"), StringComparison.Ordinal);

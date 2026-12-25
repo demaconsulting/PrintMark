@@ -352,4 +352,17 @@ internal static class DiagnosticCodes
     ///     installed on this machine: another machine, or the same machine without the font, gives another result.
     /// </summary>
     public const string SystemFontUsed = "PM0046";
+
+    /// <summary>
+    ///     A face that the text asked for does not exist, so a different face of the family is drawn (Warning; an error in a
+    ///     strict project): a weight or a slant that the family has no face of (<c>weight: light</c> in Noto Sans, bold or
+    ///     italic text in a custom family that declares only a regular face, a numeric SVG <c>font-weight</c> that no face
+    ///     has). The face of the family that is nearest to the request is drawn instead, so the text is complete but not as
+    ///     designed. It is reported once for each family, requested weight, and requested slant, however many runs of text ask
+    ///     for it; the message names the family, the face that was asked for, and the face that is used. A character that a
+    ///     face lacks and that another family of the fallback chain draws is not a missing face and is never reported here
+    ///     (<see cref="MissingGlyph"/> covers the characters that nothing draws), and neither is a family that could not be
+    ///     loaded (<see cref="FontProblem"/>).
+    /// </summary>
+    public const string FaceNotAvailable = "PM0052";
 }

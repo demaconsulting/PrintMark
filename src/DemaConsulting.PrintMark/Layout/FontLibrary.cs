@@ -461,6 +461,12 @@ internal sealed class FontFace
 ///         never looks at an installed font.
 ///     </para>
 ///     <para>
+///         <b>A face that the family lacks.</b> A request for a weight or slant that the family has no face of is answered
+///         with the nearest face (see <see cref="Resolve(string, int, bool)"/>), and <see cref="FaceFallbackReport"/> reports
+///         it once for each family, requested weight, and requested slant. Only a request counts: a character that a face
+///         lacks and another family of the chain draws is a fallback of the chain, not a missing face.
+///     </para>
+///     <para>
 ///         Thread safety: all members are safe for concurrent use. <see cref="Default"/> is a process-wide instance;
 ///         fonts are immutable, so sharing it between compilations is safe.
 ///     </para>
@@ -553,6 +559,12 @@ internal sealed class FontLibrary
     ///     The installed faces that were used, each with the characters it was used for.
     /// </summary>
     private readonly ConcurrentDictionary<SourceFace, ConcurrentDictionary<int, byte>> _usedSystemFaces = new();
+
+    /// <summary>
+    ///     The requests for a face that the family does not have, by the resolved family and the weight and slant that were
+    ///     asked for; the value is the weight and slant of the face that is drawn instead.
+    /// </summary>
+    private readonly ConcurrentDictionary<(string Family, int Weight, bool Italic), (int UsedWeight, bool UsedItalic)> _unavailable = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="FontLibrary"/> class with all faces registered but none loaded
@@ -652,14 +664,17 @@ internal sealed class FontLibrary
 
         // A family of the theme whose fonts could not be used (already reported when they were loaded) is drawn with
         // the bundled sans-serif face, so that one bad font file does not stop the document
-        var request = _customFonts.IsUnusable(family) ? BuiltInTheme.SansFamily : family;
+        var unusable = _customFonts.IsUnusable(family);
+        var request = unusable ? BuiltInTheme.SansFamily : family;
         var resolved = _resolver.Resolve(Quote(request), weight, italic, out var failure);
         if (failure is not null)
         {
             throw new ArgumentException($"'{family}' is not a bundled font family.", nameof(family));
         }
 
-        return Wrap(resolved, weight, italic);
+        // The bundled face of an unusable family is no answer to what the author asked for, and the unusable family was
+        // reported when its fonts were loaded, so it is not reported again as a missing face
+        return Wrap(resolved, weight, italic, report: !unusable);
     }
 
     /// <summary>
@@ -979,17 +994,58 @@ internal sealed class FontLibrary
         family.AsSpan().IndexOfAny(",\"'\\") < 0 ? family : $"\"{family.Replace("\\", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal)}\"";
 
     /// <summary>
-    ///     Wraps the face that a request resolved to, once for each request of the same family, weight, and slant.
+    ///     Wraps the face that a request resolved to, once for each request of the same family, weight, and slant, and notes
+    ///     a request that the family could only answer with another face.
     /// </summary>
+    /// <remarks>
+    ///     Every request for a face of a family (text of any kind, a layer, a table, a picture) passes through here, so this
+    ///     is the one place that sees a substitution. A request is substituted when the face that was found has another
+    ///     weight or slant than the request: the requested weight is compared with the real weight of the face, so a
+    ///     request that a face satisfies exactly is never noted, whichever way it was written. A character that the face
+    ///     lacks and that another family of the chain draws is not a request for a face and never reaches this method.
+    /// </remarks>
     /// <param name="resolved">The resolved font.</param>
     /// <param name="weight">The weight that was asked for.</param>
     /// <param name="italic">The slant that was asked for.</param>
+    /// <param name="report">Whether a substitution is noted; <see langword="false"/> for the stand-in of a family that could not be loaded.</param>
     /// <returns>The shared primary face.</returns>
-    private FontFace Wrap(ResolvedFont resolved, int weight, bool italic) =>
+    private FontFace Wrap(ResolvedFont resolved, int weight, bool italic, bool report = true)
+    {
+        // Noted on every request (a dictionary lookup only for a substitution), not in the factory below: one wrapped face
+        // serves the request of an unusable family too, and the first request must not decide whether the others are noted
+        if (report && (resolved.Weight != weight || resolved.Italic != italic))
+        {
+            _unavailable.TryAdd((resolved.Family, weight, italic), (resolved.Weight, resolved.Italic));
+        }
+
         // The weight and slant that were asked for are kept in the key, so one font used for two requests is wrapped twice
-        _primary.GetOrAdd(
+        return _primary.GetOrAdd(
             (resolved.Face, resolved.Family, weight, italic),
             key => new FontFace(key.Family, key.Weight, key.Italic, PdfFontOf(key.Face), _kerning, key.Face, this));
+    }
+
+    /// <summary>
+    ///     Reports the requests for a face that the family does not have, one warning for each family, requested weight,
+    ///     and requested slant, so that a document that is not drawn as designed says so.
+    /// </summary>
+    /// <remarks>
+    ///     Call it after the layout and the rendering, when every face has been asked for. The warnings are in the order of
+    ///     the family, the weight, and the slant (upright first), so the same input gives the same warnings.
+    /// </remarks>
+    /// <returns>One <see cref="DiagnosticCodes.FaceNotAvailable"/> (Warning) for each request that was substituted; empty when none was.</returns>
+    public IReadOnlyList<Diagnostic> FaceFallbackReport() =>
+        [.. _unavailable
+            .OrderBy(entry => entry.Key.Family, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(entry => entry.Key.Family, StringComparer.Ordinal)
+            .ThenBy(entry => entry.Key.Weight)
+            .ThenBy(entry => entry.Key.Italic)
+            .Select(entry => new Diagnostic(
+                DiagnosticSeverity.Warning,
+                DiagnosticCodes.FaceNotAvailable,
+                $"The font '{entry.Key.Family}' has no {FontWeight.FaceName(entry.Key.Weight, entry.Key.Italic)} face; its {FontWeight.FaceName(entry.Value.UsedWeight, entry.Value.UsedItalic)} face is used instead. "
+                    + "Choose a weight and style that the family has, or declare the face under 'fonts'.",
+                null,
+                null))];
 
     /// <summary>
     ///     Gets the face that draws the characters of a primary face that it lacks.

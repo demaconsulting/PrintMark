@@ -53,4 +53,49 @@ public partial class LayoutSubsystemTests
         Assert.Equal(700, FaceOf("Tabhead").Font.Weight);
         Assert.Equal(300, FaceOf("Cellword").Font.Weight);
     }
+
+    /// <summary>
+    ///     Proves that the library of a layout reports a face that the family lacks once, however many parts of the
+    ///     document (body paragraphs, a table, the running header) ask for it, with the nearest face drawn, and that a
+    ///     layout whose styles ask only for faces that exist reports nothing.
+    /// </summary>
+    [Fact]
+    public void LayoutSubsystem_Paginate_FaceTheFamilyLacks_IsReportedOncePerFamilyWeightAndSlant()
+    {
+        // Arrange: Liberation Sans has no Light face; the body, the table, and the header all ask for it
+        var lacking = TemplateTheme("""
+            styles:
+              body: {weight: light}
+              furn: {weight: light}
+              table: {weight: light}
+            page-templates:
+              default:
+                size: letter
+                margins: {top: 72, bottom: 72, left: 72, right: 72}
+                header: {all: {center: "Headword"}}
+            """);
+        var exact = TemplateTheme("""
+            styles:
+              body: {font: Montserrat, weight: light}
+              h1: {font: Montserrat, weight: extra-bold}
+            """);
+        var markdown = "# Heading\n\n" + string.Concat(Enumerable.Range(1, 30).Select(n => $"Paragraph {n} **strong**.\n\n")) + "| Head | B |\n|---|---|\n| Cell | x |\n";
+        var document = TableTestSupport.Parse(markdown).Document;
+        var lackingLibrary = new FontLibrary();
+        var exactLibrary = new FontLibrary();
+
+        // Act
+        var lackingLayout = Paginator.Paginate([new PartInput("a", 0, null, false, document)], lacking, lackingLibrary, MetaMap.Empty);
+        _ = Paginator.Paginate([new PartInput("a", 0, null, false, document)], exact, exactLibrary, MetaMap.Empty);
+
+        // Assert: one finding for Light, the layout carries no PM0052 itself (the compiler asks for the report after
+        // the render), the nearest face (regular) is drawn, and exact requests report nothing
+        var finding = Assert.Single(lackingLibrary.FaceFallbackReport());
+        Assert.Equal(DiagnosticCodes.FaceNotAvailable, finding.Code);
+        Assert.Contains("'Liberation Sans' has no Light face", finding.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(lackingLayout.Diagnostics, d => d.Code == DiagnosticCodes.FaceNotAvailable);
+        var runs = lackingLayout.Pages[0].Items.OfType<PlacedText>().SelectMany(text => text.Runs).ToList();
+        Assert.Equal(400, runs.First(run => run.Text.Contains("Paragraph", StringComparison.Ordinal)).Face.Font.Weight);
+        Assert.Empty(exactLibrary.FaceFallbackReport());
+    }
 }

@@ -105,6 +105,31 @@ internal static class FontWeight
     }
 
     /// <summary>
+    ///     Gets the name of a face for messages: the weight keyword, followed by <c>Italic</c> for a slanted face
+    ///     (<c>Light</c>, <c>Bold Italic</c>), just <c>Italic</c> for the regular italic, and <c>weight 350</c> for a weight
+    ///     that has no keyword.
+    /// </summary>
+    /// <param name="weight">The weight of the face.</param>
+    /// <param name="italic">Whether the face is italic.</param>
+    /// <returns>The name of the face.</returns>
+    public static string FaceName(int weight, bool italic)
+    {
+        var name = NameOf(weight);
+        if (char.IsDigit(name[0]))
+        {
+            name = $"weight {name}";
+            return italic ? $"{name} italic" : name;
+        }
+
+        if (!italic)
+        {
+            return name;
+        }
+
+        return weight == Regular ? "Italic" : $"{name} Italic";
+    }
+
+    /// <summary>
     ///     The face slots of a custom font family under <c>fonts</c>: for each of the nine weights a key named like the
     ///     weight keyword for the upright face and with <c>-italic</c> added for the italic one, except that the regular
     ///     weight is <c>regular</c> and <c>italic</c>. The four slots that a family always could have (<c>regular</c>,
